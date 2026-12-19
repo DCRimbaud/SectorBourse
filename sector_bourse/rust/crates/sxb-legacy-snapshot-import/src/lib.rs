@@ -9,9 +9,9 @@
 //!   仅读取调用方传入的原始字节，不连接持久化、JNI、游戏或生产写入路径；预览与重建不修改源 bytes，也不补默认值。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区、参与者上下文及 ACCOUNTS 引用的非默认 ORDER fill-policy 以稳定缺口显式拒绝猜测。
+//!   MARKET v5 sealed 分区、参与者上下文及 ACCOUNTS 引用的 `DAY` ORDER fill-policy 以稳定缺口显式拒绝猜测。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 
 #![forbid(unsafe_code)]
