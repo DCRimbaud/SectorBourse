@@ -44,6 +44,8 @@ mod commodities;
 mod company_catalog_candidate;
 #[path = "live_runtime_company_catalog_instrument_eligibility.rs"]
 mod company_catalog_instrument_eligibility;
+#[path = "live_runtime_company_catalog_lifecycle_migration.rs"]
+mod company_catalog_lifecycle_migration;
 #[path = "live_runtime_company_lifecycle.rs"]
 mod company_lifecycle;
 #[path = "live_runtime_company_news_projection.rs"]
@@ -156,6 +158,7 @@ pub(super) use commodities::{
 };
 pub(crate) use company_catalog_candidate::project_json as project_company_candidates_json;
 pub(crate) use company_catalog_instrument_eligibility::project_json as project_company_catalog_eligibility_json;
+pub(crate) use company_catalog_lifecycle_migration::evaluate_json as migrate_company_catalog_lifecycle_json;
 pub(crate) use company_lifecycle::{company_lifecycle_command, read_company_lifecycle_snapshot};
 pub(crate) use company_news_projection::{
     project_condition_rows_json as project_company_condition_news_rows_json,

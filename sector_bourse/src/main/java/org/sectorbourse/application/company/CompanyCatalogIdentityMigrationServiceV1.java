@@ -1,7 +1,8 @@
 /*
  * 职责：以固定公司目录迁移预览为输入，生成整份 Core runtime 的不可变迁移候选。
- * 边界：只读旧快照并深拷贝重写受影响 owner；不直接写 StateStore、不修改当前 runtime。
- * 失败语义：目录缺失、主键冲突或任一 owner 闭包失败时抛出异常，不返回半成品候选。
+ * 边界：只读旧快照，生命周期身份与嵌入状态经显式 Rust 端口迁移；不直接写 StateStore、不修改当前 runtime。
+ * 失败语义：端口缺失、目录缺失、主键冲突或任一 owner 闭包失败时抛出异常，不返回半成品候选。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.application.company;
 
@@ -28,18 +29,20 @@ public final class CompanyCatalogIdentityMigrationServiceV1 {
    * <p>调用方必须在候选完整构造成功后才可将其编码并发布为新代次；旧快照保持只读。
    */
   public static MigrationResultV1 migrate(
-      CoreSessionRuntimeSnapshotV1 source, CompanyCatalogMigrationPlanV1 plan) {
+      CoreSessionRuntimeSnapshotV1 source,
+      CompanyCatalogMigrationPlanV1 plan,
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
     Objects.requireNonNull(source, "source");
     Objects.requireNonNull(plan, "plan");
-    if (plan.hasMissingCatalogEntry()) {
-      throw new IllegalArgumentException("company migration plan contains missing catalog entries");
-    }
+    Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    CompanyCatalogLifecycleMigrationV1.ResultV1 lifecycle =
+        Objects.requireNonNull(
+            lifecycleMigrationPort.migrate(source.companyLifecycle(), plan),
+            "lifecycleMigrationPort result");
     CompanyCatalogInstrumentMigrationMapV1 mapping =
         CompanyCatalogInstrumentMigrationMapV1.from(plan);
     CompanyCatalogInstrumentMigrationImpactAnalyzerV1.ImpactV1 impact =
         CompanyCatalogInstrumentMigrationImpactAnalyzerV1.analyze(source, mapping);
-    CompanyCatalogLifecycleMigrationV1.ResultV1 lifecycle =
-        CompanyCatalogLifecycleMigrationV1.migrate(source.companyLifecycle(), plan);
     CompanyCatalogRuntimeInstrumentMigrationV1 instrumentMigration =
         new CompanyCatalogRuntimeInstrumentMigrationV1(mapping);
     CompanyCatalogRuntimeTerminationMigrationV1.PreparedV1 terminationPrepared =

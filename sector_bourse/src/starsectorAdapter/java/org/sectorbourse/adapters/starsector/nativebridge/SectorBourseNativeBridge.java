@@ -4,7 +4,7 @@
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -365,6 +365,9 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态成交后市场 lane 状态转移 ABI109。 */
   public static final int LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE = 109;
+
+  /** 无状态公司生命周期目录迁移 ABI110。 */
+  public static final int LIVE_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE = 110;
 
   /** 无状态多 lane 市场集合推进、闭市与次日开盘 ABI111。 */
   public static final int LIVE_OPERATION_TRANSITION_MARKET_LANE_SET = 111;
@@ -1180,6 +1183,17 @@ public final class SectorBourseNativeBridge {
   public static String rekeyCompanyCatalogHistory(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_REKEY_COMPANY_CATALOG_HISTORY, requestJson);
+  }
+
+  /**
+   * 以纯值方式迁移公司生命周期身份、嵌入状态和哈希映射，不创建或修改 live handle。
+   *
+   * @param requestJson 严格 camelCase 的生命周期快照与迁移计划请求
+   * @return 闭合迁移快照、重绑定映射和计数，或稳定失败诊断
+   */
+  public static String migrateCompanyCatalogLifecycle(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, requestJson);
   }
 
   /**

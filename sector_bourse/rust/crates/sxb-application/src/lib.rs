@@ -36,6 +36,7 @@ mod committed_stock_risk_projection;
 mod commodity_cashflow_ledger;
 mod company_catalog_candidate_directory;
 mod company_catalog_instrument_eligibility;
+mod company_catalog_lifecycle_migration;
 mod company_catalog_runtime_rekey;
 mod company_category;
 mod company_financial_projection;
@@ -129,6 +130,12 @@ pub use company_catalog_candidate_directory::{
 pub use company_catalog_instrument_eligibility::{
     company_catalog_public_group_key, CompanyCatalogEligibilityEntryV1,
     CompanyCatalogEligibilityIdentityV1, CompanyCatalogInstrumentEligibilityErrorV1,
+};
+pub use company_catalog_lifecycle_migration::{
+    migrate_company_catalog_lifecycle, CompanyCatalogLifecycleAliasV1,
+    CompanyCatalogLifecycleMigrationErrorCodeV1, CompanyCatalogLifecycleMigrationErrorV1,
+    CompanyCatalogLifecycleMigrationResultV1, CompanyCatalogLifecycleMigrationStatusV1,
+    CompanyCatalogLifecyclePlanItemV1, CompanyCatalogLifecyclePlanV1,
 };
 pub use company_catalog_runtime_rekey::CompanyCatalogRustRekeyV1;
 pub use company_financial_projection::{

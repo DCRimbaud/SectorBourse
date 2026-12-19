@@ -1670,6 +1670,8 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1.previewPending("));
     assertTrue(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey("));
     assertTrue(plugin.contains("new StarsectorCompanyCatalogRustRekeyPortV1()"));
+    assertTrue(plugin.contains("CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort"));
+    assertTrue(plugin.contains("lifecycleMigrationPort);"));
     assertTrue(plugin.contains("MarketSealedMigrationTransactionV1.upgradeIfNeeded("));
     assertTrue(
         plugin.indexOf("CompanyCatalogIdentityMigrationTransactionV1.previewPending(")
