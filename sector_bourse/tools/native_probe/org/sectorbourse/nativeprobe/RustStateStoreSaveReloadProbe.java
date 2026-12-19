@@ -9,6 +9,8 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.TreeMap;
+import org.sectorbourse.adapters.starsector.market.StarsectorRuntimeCompositionIdentityPortV1;
+import org.sectorbourse.adapters.starsector.nativebridge.StarsectorLedgerDigestPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorPersistentDataStateStore;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
@@ -111,7 +113,11 @@ public final class RustStateStoreSaveReloadProbe {
             "Rust StateStore reload did not select an active generation");
       }
       CoreSessionRuntimePersistenceCoordinator restored =
-          CoreSessionRuntimePersistenceCoordinator.restore(rebound, loaded);
+          CoreSessionRuntimePersistenceCoordinator.restore(
+              rebound,
+              loaded,
+              StarsectorLedgerDigestPortV1.INSTANCE,
+              StarsectorRuntimeCompositionIdentityPortV1.INSTANCE);
       try {
         String restoredSnapshot = restored.rustLiveSnapshotText();
         if (!rustSnapshot.equals(restoredSnapshot)) {

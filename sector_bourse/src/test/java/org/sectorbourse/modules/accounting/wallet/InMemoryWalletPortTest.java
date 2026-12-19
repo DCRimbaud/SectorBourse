@@ -22,6 +22,7 @@ import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.WalletSagaPortException;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** Action-id 幂等性和本地钱包拒绝测试。 */
 class InMemoryWalletPortTest {
@@ -59,7 +60,8 @@ class InMemoryWalletPortTest {
   @Test
   void ledgerWalletAdapterRejectsDifferentAccount() {
     InMemoryLedgerWalletPort ledgerPort =
-        new InMemoryLedgerWalletPort(new InMemoryLedgerService(), ACCOUNT_ID);
+        new InMemoryLedgerWalletPort(
+            new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE), ACCOUNT_ID);
 
     assertThrows(
         WalletSagaPortException.class,
@@ -70,7 +72,8 @@ class InMemoryWalletPortTest {
   void boundAdaptersKeepSharedLedgerAccountsIsolatedAndRejectCrossAccountCommit() throws Exception {
     String accountA = "account-a";
     String accountB = "account-b";
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerWalletPort ledgerA = new InMemoryLedgerWalletPort(ledger, accountA);
     InMemoryLedgerWalletPort ledgerB = new InMemoryLedgerWalletPort(ledger, accountB);
 

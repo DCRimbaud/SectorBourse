@@ -26,6 +26,7 @@ import org.sectorbourse.modules.accounting.AccountBalance;
 import org.sectorbourse.modules.accounting.AccountProjection;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 class LedgerRustParityVectorTest {
   @Test
@@ -33,7 +34,8 @@ class LedgerRustParityVectorTest {
     Properties fixture = loadFixture("rust/fixtures/ledger/opening-balance-v1.properties");
     LedgerTransaction transaction = openingTransaction(fixture);
 
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(transaction);
     AccountProjection projection = ledger.accountProjection(fixture.getProperty("accountId"));
     AccountBalance cash = projection.balanceOf(AccountCode.CASH_FREE);
@@ -61,7 +63,8 @@ class LedgerRustParityVectorTest {
     assertEquals(snapshot, RuntimeLedgerSnapshotCodec.decode(canonicalJson));
     assertEquals(
         snapshot,
-        InMemoryLedgerService.restoreSnapshot(new ReentrantMutationBarrierV1(), snapshot)
+        InMemoryLedgerService.restoreSnapshot(
+                new ReentrantMutationBarrierV1(), snapshot, TestLedgerSnapshotDigestPortV1.INSTANCE)
             .captureSnapshot());
   }
 
@@ -73,7 +76,8 @@ class LedgerRustParityVectorTest {
     LedgerPartitionVersion expectedVersion =
         LedgerPartitionVersion.of(Long.parseLong(fixture.getProperty("expectedStagedVersion")));
     MutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-    InMemoryLedgerService ledger = new InMemoryLedgerService(barrier);
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging = new InMemoryLedgerStaging(ledger, generation, barrier);
 
     LedgerStagingResult prepared =
@@ -123,7 +127,8 @@ class LedgerRustParityVectorTest {
             "secondTick",
             "secondAmountMinor");
     ReentrantMutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-    InMemoryLedgerService ledger = new InMemoryLedgerService(barrier);
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging = new InMemoryLedgerStaging(ledger, generation, barrier);
 
     LedgerAtomicCommitResultV1 result =
@@ -178,7 +183,8 @@ class LedgerRustParityVectorTest {
                     terminationHash,
                     1,
                     "memo-\"slash\\1")));
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(transaction);
     RuntimeLedgerSnapshotV1 snapshot = ledger.captureSnapshot();
     String canonicalJson = loadTextFixture("rust/fixtures/ledger/rich-snapshot-v1.json");

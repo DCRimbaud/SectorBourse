@@ -4,7 +4,7 @@
  * 生命周期：只在游戏主线程读取平台对象；钱包、市场、NPC 股票和 opening journal 必须同代组装。
  * 失败语义：无有效市场/钱包或首代未确认时 fail closed，不发布半运行时。
  * 已知风险：真实游戏 map、平台 API 与物理存档行为需游戏副本集成验证。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector.persistence;
 
@@ -34,9 +34,11 @@ import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionV
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketPriceTransitionPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorRuntimeCompositionIdentityPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCommittedStockRiskEvaluationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
+import org.sectorbourse.adapters.starsector.nativebridge.StarsectorLedgerDigestPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorOpeningBalanceBootstrapPortV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameIndustryObservation;
@@ -291,6 +293,8 @@ public final class StarsectorFreshSessionBootstrap {
             .withIndustryDisruptionValuationPort(
                 StarsectorIndustryDisruptionValuationPortV1.INSTANCE)
             .withPriceTransitionPort(StarsectorMarketPriceTransitionPortV1.INSTANCE)
+            .withLedgerDigestPort(StarsectorLedgerDigestPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(StarsectorRuntimeCompositionIdentityPortV1.INSTANCE)
             .withCompanyCatalog(companyCatalog)
             .withMarketDayOpenSource(initialDaySource)
             .withOpeningTransactions(opening.transactions())

@@ -65,7 +65,9 @@ import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSnapshotV1;
 import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
 import org.sectorbourse.contracts.runtime.SessionRuntimeRestoreJournalEntryKindV1;
 import org.sectorbourse.contracts.runtime.SessionRuntimeRestoreJournalV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 显式 Stage 4 核心会话 runtime 组合根的端到端测试。 */
 class CoreSessionRuntimeTest {
@@ -288,8 +290,10 @@ class CoreSessionRuntimeTest {
 
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(snapshot)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(snapshot, restored.captureStateSnapshot());
@@ -363,10 +367,12 @@ class CoreSessionRuntimeTest {
   void subCreditPriceWithProductionFeeStillExecutesAtFinalTick() {
     CoreSessionRuntime runtime =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withRuntimeId("runtime-sub-credit-final-tick")
             .withGenerationId(GENERATION)
             .withInitialMarketState(marketState(12, 899L))
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .withImpactTransitionPolicy(impactPolicy())
             .withReservationPolicy(
                 new OrderReservationPolicyV1(
@@ -430,8 +436,10 @@ class CoreSessionRuntimeTest {
 
     CoreSessionRuntime direct =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(snapshot)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(snapshot, direct.captureStateSnapshot());
@@ -636,8 +644,10 @@ class CoreSessionRuntimeTest {
 
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(snapshot)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(snapshot, restored.captureStateSnapshot());
@@ -924,11 +934,13 @@ class CoreSessionRuntimeTest {
       String runtimeId, int ticksPerDay, FillStagedCommitMarketStateV1 marketState) {
     CoreSessionRuntime.Builder builder =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withRuntimeId(runtimeId)
             .withGenerationId(GENERATION)
             .withInitialMarketState(marketState)
             .withStockRiskEvaluationPort(TestStockRiskEvaluationPorts.closedOracle())
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .withImpactTransitionPolicy(impactPolicy())
             .withReservationPolicy(reservationPolicy())
             .withOpeningTransactions(Arrays.asList(openingTransaction(runtimeId)));

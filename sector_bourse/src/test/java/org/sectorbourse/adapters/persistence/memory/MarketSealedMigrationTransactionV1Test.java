@@ -68,7 +68,9 @@ import org.sectorbourse.contracts.save.SaveAttemptRecoveryRecordV1;
 import org.sectorbourse.contracts.save.SaveDiskEvidenceV1;
 import org.sectorbourse.contracts.wallet.WalletPersistenceScopeV1;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 完整 MARKET 到 sealed v5 的显式 StateStore 迁移事务回归。 */
 class MarketSealedMigrationTransactionV1Test {
@@ -222,8 +224,10 @@ class MarketSealedMigrationTransactionV1Test {
     InMemoryStateStore v5Store = new InMemoryStateStore(new TreeMap<String, String>());
     CoreSessionRuntime fresh =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(fixture.snapshot)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.createFresh(
@@ -421,7 +425,9 @@ class MarketSealedMigrationTransactionV1Test {
         OrderCapacityPolicyV1.defaults(),
         CompanyCatalogV1.empty(),
         null,
-        TestMarketPriceTransitionPortV1.INSTANCE);
+        TestMarketPriceTransitionPortV1.INSTANCE,
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static CoreSessionRuntimePersistenceCoordinator restoreWithPriceTransition(
@@ -435,7 +441,9 @@ class MarketSealedMigrationTransactionV1Test {
         OrderCapacityPolicyV1.defaults(),
         CompanyCatalogV1.empty(),
         null,
-        TestMarketPriceTransitionPortV1.INSTANCE);
+        TestMarketPriceTransitionPortV1.INSTANCE,
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static InMemoryStateStore seededStore(Map<GenerationDomain, String> parts) {
@@ -535,6 +543,7 @@ class MarketSealedMigrationTransactionV1Test {
     FillStagedCommitMarketStateV1 initial = fullLane.marketHistory().get(0);
     SessionRuntimeIdentityV1 identity =
         CoreSessionRuntimeCompositionIdentityV1.derive(
+            TestRuntimeCompositionIdentityPortV1.INSTANCE,
             RUNTIME_ID,
             CashOrderTestFixture.GENERATION_ID,
             Collections.singletonMap(instrumentId, initial),

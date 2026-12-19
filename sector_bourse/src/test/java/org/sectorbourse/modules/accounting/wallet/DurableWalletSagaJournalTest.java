@@ -26,6 +26,7 @@ import org.sectorbourse.contracts.wallet.WalletSagaPortException;
 import org.sectorbourse.contracts.wallet.WalletSagaResult;
 import org.sectorbourse.contracts.wallet.WalletSnapshot;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 钱包日志适配器的耐用性和恢复锁定测试。 */
 class DurableWalletSagaJournalTest {
@@ -97,7 +98,8 @@ class DurableWalletSagaJournalTest {
     DurableWalletSagaJournal journal = journal(checkpoint);
     WalletSagaTestFixtures.ScriptedWalletPort wallet =
         new WalletSagaTestFixtures.ScriptedWalletPort(100L);
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     WalletSagaTestFixtures.seedCash(ledger, Money.ofCredits(1L), "durable-seed", 0L);
     int transactionCountBefore = ledger.snapshot(ACCOUNT_ID).transactionCount();
     WalletSagaService service =

@@ -55,6 +55,7 @@ import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
 import org.sectorbourse.modules.accounting.InMemoryPositionLotStore;
 import org.sectorbourse.modules.execution.ExecutionProjectionPlanner;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** 共享第 3A 阶段测试组件，具有一个真实的承诺账本和共享屏障。 */
@@ -128,7 +129,7 @@ public final class CashOrderTestFixture {
   public CashOrderTestFixture(
       OrderReservationPolicyV1 policy, FillStagedCommitFaultInjectorV1 fillFaultInjector) {
     barrier = new ReentrantMutationBarrierV1();
-    ledger = new InMemoryLedgerService(barrier);
+    ledger = new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     lotStore = new InMemoryPositionLotStore(barrier);
     accountReadModel = new InMemoryCashAccountReadModel(ledger, lotStore);
     staging = new InMemoryLedgerStaging(ledger, GENERATION_ID, barrier);

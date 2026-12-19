@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,12 +28,15 @@ import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
 import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 原子提交、冲突、预测和现金保护服务测试。 */
 class InMemoryLedgerServiceTest {
   @Test
   void fullLedgerSnapshotRestoresAllAccountsAndSupportsFurtherCommit() {
-    InMemoryLedgerService source = new InMemoryLedgerService(new ReentrantMutationBarrierV1());
+    InMemoryLedgerService source =
+        new InMemoryLedgerService(
+            new ReentrantMutationBarrierV1(), TestLedgerSnapshotDigestPortV1.INSTANCE);
     source.commit(LedgerTestFixtures.cashFunding("funding-a-1", 1L, Money.ofCredits(100L)));
     source.commit(LedgerTestFixtures.cashFunding("funding-a-2", 2L, Money.ofCredits(50L)));
     source.commit(
@@ -47,7 +51,8 @@ class InMemoryLedgerServiceTest {
 
     RuntimeLedgerSnapshotV1 snapshot = source.captureSnapshot();
     InMemoryLedgerService restored =
-        InMemoryLedgerService.restoreSnapshot(new ReentrantMutationBarrierV1(), snapshot);
+        InMemoryLedgerService.restoreSnapshot(
+            new ReentrantMutationBarrierV1(), snapshot, TestLedgerSnapshotDigestPortV1.INSTANCE);
 
     assertEquals(snapshot, restored.captureSnapshot());
     assertEquals(
@@ -67,7 +72,9 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void fullLedgerSnapshotRestoreRejectsNonCanonicalTransactionOrder() {
-    InMemoryLedgerService source = new InMemoryLedgerService(new ReentrantMutationBarrierV1());
+    InMemoryLedgerService source =
+        new InMemoryLedgerService(
+            new ReentrantMutationBarrierV1(), TestLedgerSnapshotDigestPortV1.INSTANCE);
     source.commit(LedgerTestFixtures.cashFunding("funding-1", 1L, Money.ofCredits(10L)));
     source.commit(LedgerTestFixtures.cashFunding("funding-2", 2L, Money.ofCredits(10L)));
     Map<String, List<LedgerTransaction>> reversed =
@@ -82,12 +89,61 @@ class InMemoryLedgerServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> InMemoryLedgerService.restoreSnapshot(new ReentrantMutationBarrierV1(), tampered));
+        () ->
+            InMemoryLedgerService.restoreSnapshot(
+                new ReentrantMutationBarrierV1(),
+                tampered,
+                TestLedgerSnapshotDigestPortV1.INSTANCE));
+  }
+
+  @Test
+  void fullLedgerSnapshotRestoreRejectsDuplicateCanonicalTransactionOrder() {
+    LedgerTransaction transaction =
+        LedgerTestFixtures.cashFunding("funding-1", 1L, Money.ofCredits(10L));
+    List<LedgerTransaction> duplicate = new ArrayList<LedgerTransaction>();
+    duplicate.add(transaction);
+    duplicate.add(transaction);
+    RuntimeLedgerSnapshotV1 tampered =
+        new RuntimeLedgerSnapshotV1(
+            Collections.singletonMap(LedgerTestFixtures.ACCOUNT_ID, duplicate));
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            InMemoryLedgerService.restoreSnapshot(
+                new ReentrantMutationBarrierV1(),
+                tampered,
+                TestLedgerSnapshotDigestPortV1.INSTANCE));
+  }
+
+  @Test
+  void unboundDigestPortFailsClosedForCommitSnapshotAndRestore() {
+    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    LedgerTransaction transaction =
+        LedgerTestFixtures.cashFunding("funding", 1L, Money.ofCredits(10L));
+
+    assertThrows(IllegalStateException.class, () -> ledger.commit(transaction));
+    assertFalse(
+        ledger
+            .findByTransactionId(LedgerTestFixtures.ACCOUNT_ID, transaction.transactionId())
+            .isPresent());
+    assertThrows(IllegalStateException.class, () -> ledger.snapshot(LedgerTestFixtures.ACCOUNT_ID));
+    assertThrows(
+        IllegalStateException.class, () -> ledger.ledgerHash(LedgerTestFixtures.ACCOUNT_ID));
+
+    RuntimeLedgerSnapshotV1 snapshot =
+        new RuntimeLedgerSnapshotV1(
+            Collections.singletonMap(
+                LedgerTestFixtures.ACCOUNT_ID, Collections.singletonList(transaction)));
+    assertThrows(
+        IllegalStateException.class,
+        () -> InMemoryLedgerService.restoreSnapshot(new ReentrantMutationBarrierV1(), snapshot));
   }
 
   @Test
   void commitsCashFreezeReclassificationWithoutChangingCashTotal() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     assertEquals(
         LedgerCommitStatus.COMMITTED,
         ledger
@@ -112,7 +168,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void commitsStockPurchaseWithFeeUsingInstrumentQuantityAndMemo() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(LedgerTestFixtures.cashFunding("funding", 1L, Money.ofCredits(1000L)));
     Money positionValue = Money.ofMinorUnits(1000000L);
     Money fee = Money.ofMinorUnits(5000L);
@@ -151,7 +208,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void explicitRoundingPostingKeepsTransactionBalanced() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(LedgerTestFixtures.cashFunding("funding", 1L, Money.ofCredits(100L)));
     LedgerTransaction rounding =
         LedgerTestFixtures.transaction(
@@ -185,7 +243,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void exactReplayReturnsOriginalTransactionAndAddsNoEntry() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction transaction =
         LedgerTestFixtures.cashFunding("funding", 1L, Money.ofCredits(10L));
     ledger.commit(transaction);
@@ -209,7 +268,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void idempotencyKeyConflictDoesNotPartiallyWrite() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction first = LedgerTestFixtures.cashFunding("first", 1L, Money.ofCredits(10L));
     ledger.commit(first);
     String hashBefore = ledger.ledgerHash(LedgerTestFixtures.ACCOUNT_ID);
@@ -233,7 +293,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void transactionIdConflictDoesNotPartiallyWrite() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction first = LedgerTestFixtures.cashFunding("same-id", 1L, Money.ofCredits(10L));
     ledger.commit(first);
     String hashBefore = ledger.ledgerHash(LedgerTestFixtures.ACCOUNT_ID);
@@ -258,7 +319,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void serviceRejectsPreparedTransactionAndNegativeCashWithoutMutation() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction prepared =
         LedgerTestFixtures.transaction(
             "prepared",
@@ -289,7 +351,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void serviceRejectsNonMonotonicTickWithoutMutation() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(LedgerTestFixtures.cashFunding("later", 5L, Money.ofCredits(10L)));
 
     LedgerCommitResult result =
@@ -301,7 +364,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void cashSubaccountsReconcileWithControlBalanceAndProjectionIsReadOnly() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(LedgerTestFixtures.cashFunding("funding", 1L, Money.ofCredits(500L)));
     ledger.commit(
         LedgerTestFixtures.cashReclassification(
@@ -344,7 +408,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void rejectsCandidateCashSubaccountAggregateOverflowBeforePublishingIndexes() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     Money maximum = Money.ofMinorUnits(Long.MAX_VALUE);
     ledger.commit(LedgerTestFixtures.cashFunding("fund-maximum", 1L, maximum));
     LedgerSnapshot before = ledger.snapshot(LedgerTestFixtures.ACCOUNT_ID);
@@ -373,7 +438,8 @@ class InMemoryLedgerServiceTest {
   void accountPartitionsKeepProjectionHashAndTickIndependent() {
     String accountA = "account-a";
     String accountB = "account-b";
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction fundingA =
         LedgerTestFixtures.cashFunding(accountA, "funding-a", 10L, Money.ofCredits(100L));
     assertEquals(LedgerCommitStatus.COMMITTED, ledger.commit(fundingA).status());
@@ -403,7 +469,8 @@ class InMemoryLedgerServiceTest {
 
   @Test
   void emptyLedgerHashesAreAccountDomainSeparatedAndStable() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
 
     String accountAHash = ledger.ledgerHash("account-a");
     String accountBHash = ledger.ledgerHash("account-b");
@@ -417,7 +484,8 @@ class InMemoryLedgerServiceTest {
   void transactionAndIdempotencyIdentitiesRemainGlobalAcrossAccounts() {
     String accountA = "account-a";
     String accountB = "account-b";
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(LedgerTestFixtures.cashFunding(accountA, "shared-id", 1L, Money.ofCredits(10L)));
 
     LedgerTransaction sameTransactionId =
@@ -452,7 +520,8 @@ class InMemoryLedgerServiceTest {
   void negativeCashValidationIsScopedToTheTransactionAccount() {
     String accountA = "account-a";
     String accountB = "account-b";
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(LedgerTestFixtures.cashFunding(accountA, "funding-a", 1L, Money.ofCredits(100L)));
     LedgerTransaction overdraftB =
         LedgerTestFixtures.transactionForAccount(

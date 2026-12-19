@@ -82,6 +82,7 @@ import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
 import org.sectorbourse.modules.accounting.InMemoryPositionLotStore;
 import org.sectorbourse.modules.settlement.NpcCompanyTerminationService;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 完整终止存储 codec 的 canonical 往返与 fail-closed 测试。 */
 class TerminationStoreSnapshotCodecTest {
@@ -538,7 +539,8 @@ class TerminationStoreSnapshotCodecTest {
     private static final long STATE_GENERATION = 7L;
 
     private final ReentrantMutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-    private final InMemoryLedgerService ledgerOwner = new InMemoryLedgerService(barrier);
+    private final InMemoryLedgerService ledgerOwner =
+        new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     private final InMemoryLedgerStaging ledger =
         new InMemoryLedgerStaging(ledgerOwner, GenerationId.of(1L), barrier);
     private final InMemoryPositionLotStore positions = new InMemoryPositionLotStore(barrier);

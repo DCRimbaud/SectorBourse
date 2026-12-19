@@ -3,7 +3,7 @@
  * 关键契约：在同一变更屏障内捕获跨 owner 状态，映射六域后只提交一个完整 root-last 代际。
  * 恢复语义：只接受同代且已校验的六域快照；不得混合 owner、半恢复或写入候选引用环。
  * 失败与线程：协调器方法串行执行，未确认保存或 journal 非法时 fail closed。
- * 最近修改：2026-12-13。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.bootstrap.runtime;
 
@@ -48,6 +48,7 @@ import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSealedSnapshotV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
 import org.sectorbourse.contracts.wallet.WalletPersistenceScopeV1;
 import org.sectorbourse.contracts.wallet.WalletSagaJournalSnapshotV1;
+import org.sectorbourse.modules.accounting.LedgerSnapshot;
 
 /**
  * 持有一个活动核心运行时及其 canonical StateStore 保存/恢复边界。
@@ -332,6 +333,26 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
     return restore(stateStore, stateStore.load(), StockRiskPolicyV1.currentRetailDefault(), null);
   }
 
+  /** 从默认参数恢复运行时，并显式注入 runtime 组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    Objects.requireNonNull(stateStore, "stateStore");
+    return restore(
+        stateStore,
+        stateStore.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        LedgerSnapshot.PortV1.unbound(),
+        runtimeCompositionIdentity);
+  }
+
   /**
    * 从待恢复快照解析运行时业务代次，供下一日市场来源与快照内市场身份保持一致。
    *
@@ -374,6 +395,47 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
   public static CoreSessionRuntimePersistenceCoordinator restore(
       StateStore stateStore, LoadOutcome loaded) {
     return restore(stateStore, loaded, StockRiskPolicyV1.currentRetailDefault(), null);
+  }
+
+  /** 从已捕获加载结果恢复运行时，并显式注入 runtime 组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        loaded,
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        LedgerSnapshot.PortV1.unbound(),
+        runtimeCompositionIdentity);
+  }
+
+  /** 从已捕获加载结果恢复运行时，并同时注入账本摘要与 runtime 组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        loaded,
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        runtimeCompositionIdentity);
   }
 
   /**
@@ -481,7 +543,80 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
         CompanyCatalogV1.empty(),
         null,
         FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
-        industryDisruptionValuation);
+        industryDisruptionValuation,
+        LedgerSnapshot.PortV1.unbound(),
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 使用默认策略恢复，并显式绑定停产估值与账本摘要端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return restore(
+        stateStore,
+        industryDisruptionValuation,
+        ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 使用默认风险与容量策略恢复，并显式注入停产与组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        industryDisruptionValuation,
+        LedgerSnapshot.PortV1.unbound(),
+        runtimeCompositionIdentity);
+  }
+
+  /** 使用默认策略恢复，并同时绑定停产估值、账本摘要与组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    Objects.requireNonNull(stateStore, "stateStore");
+    return restore(
+        stateStore,
+        stateStore.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        industryDisruptionValuation,
+        ledgerDigestPort,
+        runtimeCompositionIdentity);
+  }
+
+  /** 恢复运行时并显式注入公司目录、旧配置与组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        LedgerSnapshot.PortV1.unbound(),
+        runtimeCompositionIdentity);
   }
 
   /**
@@ -513,6 +648,57 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
         orderCapacityPolicy,
         companyCatalog,
         legacyCampaignStartConfiguration);
+  }
+
+  /** 恢复运行时并显式注入账本摘要端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 恢复运行时并显式注入公司目录、旧配置、账本摘要与组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        runtimeCompositionIdentity);
   }
 
   /**
@@ -586,6 +772,61 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
         CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound());
   }
 
+  /** 恢复运行时并显式注入市场价格与账本摘要端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        stockRiskEvaluation,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 恢复运行时并同时注入市场价格、账本摘要与 runtime 组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        stockRiskEvaluation,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        runtimeCompositionIdentity);
+  }
+
   /** 恢复运行时并额外注入 Rust 停产现金流暴露与差分重估端口。 */
   public static CoreSessionRuntimePersistenceCoordinator restore(
       StateStore stateStore,
@@ -598,6 +839,90 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
       CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
       FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
       CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        stockRiskEvaluation,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        industryDisruptionValuation,
+        LedgerSnapshot.PortV1.unbound(),
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 恢复运行时并注入完整 Rust 价格、停产与账本摘要端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        stockRiskEvaluation,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        industryDisruptionValuation,
+        ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 恢复运行时并显式注入价格转移与 runtime 组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        stockRiskEvaluation,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        LedgerSnapshot.PortV1.unbound(),
+        runtimeCompositionIdentity);
+  }
+
+  /** 恢复运行时并注入完整 Rust 价格、停产、账本摘要与组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(loaded, "loaded");
     Objects.requireNonNull(riskPolicy, "riskPolicy");
@@ -606,6 +931,8 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
     Objects.requireNonNull(companyCatalog, "companyCatalog");
     Objects.requireNonNull(priceTransition, "priceTransition");
     Objects.requireNonNull(industryDisruptionValuation, "industryDisruptionValuation");
+    Objects.requireNonNull(ledgerDigestPort, "ledgerDigestPort");
+    Objects.requireNonNull(runtimeCompositionIdentity, "runtimeCompositionIdentity");
     LoadOutcome effective = loaded;
     if (stateStore instanceof SaveAttemptStateStore) {
       effective =
@@ -630,7 +957,9 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
             .withOrderCapacityPolicy(orderCapacityPolicy)
             .withCompanyCatalog(companyCatalog)
             .withPriceTransitionPort(priceTransition)
+            .withRuntimeCompositionIdentityPort(runtimeCompositionIdentity)
             .withIndustryDisruptionValuationPort(industryDisruptionValuation)
+            .withLedgerDigestPort(ledgerDigestPort)
             .withIndustryDisruptionLedger(journal.industryDisruptionLedger());
     if (marketDayOpenSource != null) {
       builder.withMarketDayOpenSource(marketDayOpenSource);
@@ -652,6 +981,46 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
     coordinator.bindCompanyCatalog(companyCatalog);
     coordinator.initializeRestoredWriteGate(effective.writeAllowed());
     return coordinator;
+  }
+
+  /** 使用默认策略恢复，并显式注入账本规范排序与快照摘要端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore, LedgerSnapshot.PortV1 ledgerDigestPort) {
+    Objects.requireNonNull(stateStore, "stateStore");
+    return restore(
+        stateStore,
+        stateStore.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 使用默认策略恢复，并同时注入账本摘要与 runtime 组合身份端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    Objects.requireNonNull(stateStore, "stateStore");
+    return restore(
+        stateStore,
+        stateStore.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound(),
+        ledgerDigestPort,
+        runtimeCompositionIdentity);
   }
 
   /**
@@ -727,12 +1096,87 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
       CompanyCatalogV1 companyCatalog,
       CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
       FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+    return restoreSealed(
+        stateStore,
+        loaded,
+        riskPolicy,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        LedgerSnapshot.PortV1.unbound(),
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 使用显式 Rust 价格与账本摘要端口恢复 MARKET v5 sealed 运行时。 */
+  public static CoreSessionRuntimePersistenceCoordinator restoreSealed(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return restoreSealed(
+        stateStore,
+        loaded,
+        riskPolicy,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound());
+  }
+
+  /** 使用显式 Rust 价格与组合身份端口恢复 MARKET v5 sealed 运行时。 */
+  public static CoreSessionRuntimePersistenceCoordinator restoreSealed(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
+    return restoreSealed(
+        stateStore,
+        loaded,
+        riskPolicy,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        LedgerSnapshot.PortV1.unbound(),
+        runtimeCompositionIdentity);
+  }
+
+  /** 使用显式 Rust 价格、账本摘要与组合身份端口恢复 MARKET v5 sealed 运行时。 */
+  public static CoreSessionRuntimePersistenceCoordinator restoreSealed(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      LedgerSnapshot.PortV1 ledgerDigestPort,
+      CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(loaded, "loaded");
     Objects.requireNonNull(riskPolicy, "riskPolicy");
     Objects.requireNonNull(orderCapacityPolicy, "orderCapacityPolicy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
     Objects.requireNonNull(priceTransition, "priceTransition");
+    Objects.requireNonNull(ledgerDigestPort, "ledgerDigestPort");
+    Objects.requireNonNull(runtimeCompositionIdentity, "runtimeCompositionIdentity");
     LoadOutcome effective = loaded;
     if (stateStore instanceof SaveAttemptStateStore) {
       effective =
@@ -756,6 +1200,8 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
             .withOrderCapacityPolicy(orderCapacityPolicy)
             .withCompanyCatalog(companyCatalog)
             .withPriceTransitionPort(priceTransition)
+            .withLedgerDigestPort(ledgerDigestPort)
+            .withRuntimeCompositionIdentityPort(runtimeCompositionIdentity)
             .withIndustryDisruptionLedger(journal.industryDisruptionLedger());
     if (marketDayOpenSource != null) {
       builder.withMarketDayOpenSource(marketDayOpenSource);

@@ -34,6 +34,8 @@ import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
 import org.sectorbourse.contracts.wallet.WalletFloatConverter;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 class StarsectorOpeningBalanceBootstrapPortV1Test {
   private static final String JOURNAL_TEXT =
@@ -143,7 +145,11 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
                 RateBps.ofMinorUnits(0L),
                 org.sectorbourse.contracts.ledger.Money.zero()),
             opening.transactions());
-    try (CoreSessionRuntime runtime = CoreSessionRuntimeBootstrapFactory.create(spec)) {
+    try (CoreSessionRuntime runtime =
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertTrue(runtime.accountReads().snapshot("player").cashFree().minorUnits() > 0L);
       OrderSubmissionCommandV1 command =
           new OrderSubmissionCommandV1(

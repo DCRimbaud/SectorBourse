@@ -93,6 +93,7 @@ mod price_direction_color_convention;
 mod product_index_definition_planner;
 mod public_market_signal_interpreter;
 mod risk_event_timeline_projection;
+mod runtime_composition_identity;
 mod runtime_fill_portfolio_snapshot;
 mod runtime_fill_portfolio_snapshot_codec;
 mod runtime_fill_snapshot;
@@ -364,6 +365,11 @@ pub use risk_event_timeline_projection::{
     project_risk_event_timeline, RiskEventKindV1, RiskEventMarketInputV1,
     RiskEventOrderEventInputV1, RiskEventRiskResultInputV1, RiskEventSeverityV1,
     RiskEventTimelineErrorV1, RiskEventTimelineEventV1,
+};
+pub use runtime_composition_identity::{
+    derive_runtime_identity_v1, recovered_portfolio_composition_hash_v1,
+    MarketRuntimeConfigurationV1, RuntimeComponentIdentityV1, RuntimeCompositionErrorV1,
+    RuntimeCompositionIdentityV1, RuntimeCompositionMarketV1, RUNTIME_COMPONENT_NAMES_V1,
 };
 pub use runtime_fill_portfolio_snapshot::RuntimeFillPortfolioSnapshotV1;
 pub use runtime_fill_portfolio_snapshot_codec::{

@@ -92,6 +92,7 @@ import org.sectorbourse.modules.accounting.InMemoryCashAccountReadModel;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
 import org.sectorbourse.modules.accounting.InMemoryPositionLotStore;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** NPC普通退市现金结算定向测试。 */
 class NpcCompanyTerminationServiceTest {
@@ -1085,7 +1086,8 @@ class NpcCompanyTerminationServiceTest {
 
   private static final class Fixture {
     private final ReentrantMutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-    private final InMemoryLedgerService ledgerOwner = new InMemoryLedgerService(barrier);
+    private final InMemoryLedgerService ledgerOwner =
+        new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     private final InMemoryLedgerStaging ledger =
         new InMemoryLedgerStaging(ledgerOwner, GenerationId.of(1L), barrier);
     private final InMemoryPositionLotStore positions = new InMemoryPositionLotStore(barrier);

@@ -47,7 +47,9 @@ import org.sectorbourse.contracts.runtime.RuntimePositionSnapshotV1;
 import org.sectorbourse.contracts.settlement.CompanyTerminationEventV1;
 import org.sectorbourse.contracts.settlement.SettlementHashV1;
 import org.sectorbourse.contracts.settlement.TerminationKindV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** sealed 运行时跨 owner 快照恢复与 fail-closed 约束。 */
 class CoreSessionRuntimeSealedSnapshotV1Test {
@@ -82,8 +84,10 @@ class CoreSessionRuntimeSealedSnapshotV1Test {
 
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withSealedStateSnapshot(sealed)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(sealed, restored.captureSealedStateSnapshot());
@@ -244,8 +248,10 @@ class CoreSessionRuntimeSealedSnapshotV1Test {
           IllegalArgumentException.class,
           () ->
               CoreSessionRuntime.builder()
+                  .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                   .withSealedStateSnapshot(sealed)
                   .withRuntimeId("mixed")
+                  .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
                   .build());
     } finally {
       source.close();
@@ -270,7 +276,10 @@ class CoreSessionRuntimeSealedSnapshotV1Test {
             reservationPolicy(),
             Collections.singletonList(openingTransaction(runtimeId)));
     return CoreSessionRuntimeBootstrapFactory.create(
-        spec, TestMarketPriceTransitionPortV1.INSTANCE);
+        spec,
+        TestMarketPriceTransitionPortV1.INSTANCE,
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static void fillBuy(CoreSessionRuntime runtime, String suffix) {

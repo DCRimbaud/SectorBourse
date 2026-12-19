@@ -28,6 +28,8 @@ import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSealedSnapshotV1;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSnapshotV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 已迁移 v5 代次的旧 journal 配置推断回归。 */
 class StarsectorCampaignStartSettingsV5Test {
@@ -51,7 +53,11 @@ class StarsectorCampaignStartSettingsV5Test {
             Collections.emptyList(),
             3L);
     Map<GenerationDomain, String> parts;
-    try (CoreSessionRuntime runtime = CoreSessionRuntimeBootstrapFactory.create(spec)) {
+    try (CoreSessionRuntime runtime =
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       CoreSessionRuntimeSnapshotV1 full = runtime.captureStateSnapshot();
       CoreSessionRuntimeSealedSnapshotV1 sealed =
           CoreSessionRuntimeSealedSnapshotV1.fromFull(

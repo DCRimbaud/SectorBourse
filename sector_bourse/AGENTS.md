@@ -180,6 +180,16 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/tools/verify-comment
    涉及新参考时同步更新 `docs/reference/github-reference-matrix.md`。API 版本变更后必须
    重新读取游戏代码并核验签名、行为和编译门禁，旧结论不能沿用。
 
+## 共享中心批量 cutover 与代理所有权
+
+1. `CoreSessionRuntime`、持久化总线和协议总装等共享中心入口采用单一批量 cutover：
+   先冻结完整契约，再在长期隔离分支完成全部模块、调用方迁移和旧实现删除。
+2. 分支内部可以按互不重叠模块独立编译和单测，但不得把半接线状态合入 `main`，不得保留
+   双生产回退，也不得把同一批共享总装拆成多个同时改写同一组 runtime/bootstrap/restore
+   文件的并发小切片。
+3. 整批完成后统一审查、集成门禁，并通过一个 PR 合并。每个完整模块由一个代理从头负责到
+   尾，禁止在代理之间转交未完成实现；主会话只负责冻结契约、审查、冲突合并和最终验收。
+
 ## 快轨竖切片与门禁分层
 
 本节是长期执行约定，不因当前目标完成、WP 结束或迁移文档归档而删除。

@@ -34,6 +34,7 @@ import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 分阶段账本的候选隐形、屏蔽、重放、丢弃和并发测试。 */
 class InMemoryLedgerStagingTest {
@@ -42,7 +43,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void prepareBuildsPrivateCandidateWithoutChangingAnyPublicLedgerRead() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -76,7 +78,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void committedTransactionQueryReturnsOnlyTheExactOwnerAndIdentity() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -100,7 +103,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void sameStagedPayloadReturnsTheSameTokenAndPreparedResult() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -118,7 +122,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void sameValueForgedTokenCannotCommitOrDiscardThePreparedCapability() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -140,7 +145,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void legitimateTokenStillDiscardsAfterSameValueForgeryIsRejected() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -158,8 +164,10 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void stagingRequiresTheExactLedgerBarrierAndCannotMixIndependentLedgers() {
-    InMemoryLedgerService first = new InMemoryLedgerService();
-    InMemoryLedgerService second = new InMemoryLedgerService();
+    InMemoryLedgerService first =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
+    InMemoryLedgerService second =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     MutationBarrierV1 unrelated = new ReentrantMutationBarrierV1();
 
     assertThrows(
@@ -176,7 +184,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void stagedTransactionIdentityCannotBeReusedByAnotherPayloadOrAccount() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction original =
@@ -213,7 +222,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void stagedIdempotencyIdentityCannotBeReusedByAnotherTransaction() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction original = LedgerTestFixtures.cashFunding("first", 1L, Money.ofCredits(10L));
@@ -236,7 +246,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void directCommitCannotBypassAStagedGlobalIdentityReservation() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -250,7 +261,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void samePayloadPrepareWithStaleVersionAfterDirectCommitIsRejectedAndDiscarded() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -271,7 +283,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void samePayloadPrepareWithNullVersionAfterDirectCommitIsRejectedAndDiscarded() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -291,7 +304,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void samePayloadPrepareRejectsStoredCandidateVersionThatIsBehindCurrentLedger() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -311,7 +325,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void directCommitPreservesNonMonotonicTickBeforeStagedIdentityConflict() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     ledger.commit(LedgerTestFixtures.cashFunding("latest-tick", 10L, Money.ofCredits(100L)));
@@ -334,7 +349,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void directCommitPreservesNegativeCashBeforeStagedIdentityConflict() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction reserved =
@@ -357,7 +373,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void prepareRejectsStaleGenerationAndVersionBeforePublishing() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -375,7 +392,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void commitRepublishesOnlyOnceAndReturnsTheOriginalResult() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -401,7 +419,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void prepareAfterCommitReturnsReplayAndStagingDiscardAfterCommitIsNoOp() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -423,7 +442,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void discardIsIdempotentAndCommitAfterDiscardIsRejected() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -452,7 +472,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void unknownTokenCommitAndDiscardAreStableRejections() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerStagingToken unknown = new LedgerStagingToken("unknown-token");
@@ -466,7 +487,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void commitRechecksLiveGenerationAndVersionFences() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     AtomicReference<GenerationId> generation = new AtomicReference<GenerationId>(GENERATION);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, generation::get, ledger.mutationBarrier());
@@ -496,7 +518,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void concurrentPrepareReturnsOneTokenAndConcurrentCommitPublishesOnce() throws Exception {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =
@@ -537,7 +560,8 @@ class InMemoryLedgerStagingTest {
 
   @Test
   void terminalCommitDiscardAndStalePathsReleasePreparedCandidateReferences() throws Exception {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerStagingResult committed =

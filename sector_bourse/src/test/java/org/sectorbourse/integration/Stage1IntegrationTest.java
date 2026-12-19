@@ -41,6 +41,7 @@ import org.sectorbourse.modules.accounting.wallet.InMemoryLedgerWalletPort;
 import org.sectorbourse.modules.accounting.wallet.InMemoryWalletPort;
 import org.sectorbourse.modules.accounting.wallet.InMemoryWalletSagaJournal;
 import org.sectorbourse.modules.accounting.wallet.WalletSagaService;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /**
  * 已提交 Stage 1 组件的离线端到端门禁。
@@ -52,7 +53,8 @@ class Stage1IntegrationTest {
   @Test
   void fullStage1FlowRoundTripsExactStateAndReplaysWalletCommandIdempotently() throws Exception {
     Stage1IntegrationFixtures.GuardedStorage storage = Stage1IntegrationFixtures.guardedStorage();
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryWalletPort wallet =
         new InMemoryWalletPort(Collections.singletonMap(ACCOUNT_ID, credits(100L)));
     InMemoryWalletSagaJournal journal = new InMemoryWalletSagaJournal();
@@ -174,7 +176,8 @@ class Stage1IntegrationTest {
   void rejectsLedgerAndIntentFromDifferentAccountsDespiteSameTransactionId() throws Exception {
     Stage1Context firstAccount = committedContext();
     String secondAccountId = "player-fleet-stage1-secondary";
-    InMemoryLedgerService secondLedger = new InMemoryLedgerService();
+    InMemoryLedgerService secondLedger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryWalletPort secondWallet =
         new InMemoryWalletPort(Collections.singletonMap(secondAccountId, credits(100L)));
     InMemoryWalletSagaJournal secondJournal = new InMemoryWalletSagaJournal();
@@ -295,7 +298,8 @@ class Stage1IntegrationTest {
   }
 
   private static Stage1Context committedContext() throws Exception {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryWalletPort wallet =
         new InMemoryWalletPort(Collections.singletonMap(ACCOUNT_ID, credits(100L)));
     InMemoryWalletSagaJournal journal = new InMemoryWalletSagaJournal();

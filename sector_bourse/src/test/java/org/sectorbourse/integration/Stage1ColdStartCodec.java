@@ -25,6 +25,7 @@ import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.LedgerSnapshot;
 import org.sectorbourse.modules.accounting.wallet.InMemoryWalletPort;
 import org.sectorbourse.modules.accounting.wallet.InMemoryWalletSagaJournal;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /**
  * 仅用于 Stage 1 集成夹具的已完成存款冷启动解码器。
@@ -92,7 +93,8 @@ final class Stage1ColdStartCodec {
     reconstructedJournal.save(intent);
     InMemoryWalletPort reconstructedWallet =
         new InMemoryWalletPort(Collections.singletonMap(accountId, postWalletBalance));
-    InMemoryLedgerService reconstructedLedger = new InMemoryLedgerService();
+    InMemoryLedgerService reconstructedLedger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerCommitResult replay = reconstructedLedger.commit(depositTransaction(intent));
     if (!replay.accepted()) {
       throw new IllegalArgumentException("ledger-cold-start-replay-rejected");

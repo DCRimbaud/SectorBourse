@@ -52,6 +52,7 @@ import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** 用于填充阶段提交测试的共享有效图和窄包装器。 */
@@ -691,7 +692,8 @@ public final class FillStagedCommitTestFixture {
       this.beforeMarket = beforeMarket;
       this.context = context;
       this.mutationBarrier = mutationBarrier;
-      this.ledger = new InMemoryLedgerService(mutationBarrier);
+      this.ledger =
+          new InMemoryLedgerService(mutationBarrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
       this.ledger.commit(openingTransaction());
       this.support =
           new InMemoryFillStagedCommitTestSupport(

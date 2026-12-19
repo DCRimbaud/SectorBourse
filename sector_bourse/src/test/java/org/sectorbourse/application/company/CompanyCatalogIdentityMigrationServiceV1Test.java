@@ -124,9 +124,11 @@ import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
 import org.sectorbourse.testfixtures.TestCompanyCatalogLifecycleMigrationPortV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
 class CompanyCatalogIdentityMigrationServiceV1Test {
@@ -211,10 +213,22 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
                 plan,
                 (lifecycleSource, migrationPlan) -> {
                   throw new IllegalStateException("rust lifecycle port unavailable");
-                }));
+                },
+                TestRuntimeCompositionIdentityPortV1.INSTANCE));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            CompanyCatalogIdentityMigrationServiceV1.migrate(
+                source,
+                plan,
+                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+                CompanyCatalogIdentityMigrationServiceV1.PortV1.unbound()));
     CompanyCatalogIdentityMigrationServiceV1.MigrationResultV1 result =
         CompanyCatalogIdentityMigrationServiceV1.migrate(
-            source, plan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
+            source,
+            plan,
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE);
     CoreSessionRuntimeSnapshotV1 migrated = result.candidate();
 
     assertNotEquals(source, migrated);
@@ -253,7 +267,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
                 "testmod", "hegemony", "industry", "company.hegemony.test_profile"));
     CompanyCatalogIdentityMigrationServiceV1.MigrationResultV1 repeated =
         CompanyCatalogIdentityMigrationServiceV1.migrate(
-            migrated, repeatedPlan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
+            migrated,
+            repeatedPlan,
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE);
     assertEquals(migrated, repeated.candidate());
     assertEquals(0, repeated.remappedCompanies());
     assertEquals(0, repeated.remappedInstruments());
@@ -267,8 +284,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
 
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(migrated)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(
@@ -306,12 +325,17 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
       before = runtime.captureStateSnapshot();
       assertThrows(
           NullPointerException.class,
-          () -> CompanyCatalogIdentityMigrationServiceV1.migrate(before, missingPlan, null));
+          () ->
+              CompanyCatalogIdentityMigrationServiceV1.migrate(
+                  before, missingPlan, null, TestRuntimeCompositionIdentityPortV1.INSTANCE));
       assertThrows(
           IllegalArgumentException.class,
           () ->
               CompanyCatalogIdentityMigrationServiceV1.migrate(
-                  before, missingPlan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE));
+                  before,
+                  missingPlan,
+                  TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+                  TestRuntimeCompositionIdentityPortV1.INSTANCE));
       assertEquals(before, runtime.captureStateSnapshot());
     } finally {
       runtime.close();
@@ -391,7 +415,8 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             successfulStore,
             plan,
             "apply-catalog-migration",
-            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE);
 
     assertTrue(applied.saveResult().confirmed());
     assertEquals(1L, successfulStore.loadControlState().record().ordinal());
@@ -439,8 +464,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     assertEquals(disruptionLedger, persistedJournal.industryDisruptionLedger());
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withSealedStateSnapshot(decoded.snapshot())
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(
@@ -473,7 +500,8 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             failingStore,
             plan,
             "apply-catalog-failure",
-            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE);
 
     assertFalse(failed.saveResult().confirmed());
     assertEquals(beforeFailedRoot, failingStore.load().root().get().rootCommitId().value());
@@ -520,7 +548,8 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             plan,
             "apply-catalog-rust-migration",
             fakeRustPort,
-            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE);
     assertTrue(rustApplied.saveResult().confirmed());
     assertEquals(1L, rustStore.loadControlState().record().ordinal());
     LoadOutcome rustLoaded = rustStore.load();
@@ -614,7 +643,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
 
     CoreSessionRuntimeSnapshotV1 migrated =
         CompanyCatalogIdentityMigrationServiceV1.migrate(
-                source, plan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE)
+                source,
+                plan,
+                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+                TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .candidate();
 
     CompanyTerminationEventV1 event = migrated.terminationEvents().events().get(0);
@@ -848,12 +880,17 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
                 sealedStore,
                 plan,
                 "sealed-ui-review-apply",
-                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE));
+                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+                TestRuntimeCompositionIdentityPortV1.INSTANCE));
     assertEquals(sealedRootBefore, sealedStore.load().root().get().rootCommitId().value());
 
     assertTrue(
         CompanyCatalogIdentityMigrationTransactionV1.apply(
-                store, plan, "ui-review-apply", TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE)
+                store,
+                plan,
+                "ui-review-apply",
+                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
+                TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .saveResult()
             .confirmed());
     CompanyCatalogMigrationUiPort.PreviewV1 completed =
@@ -1297,7 +1334,9 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             java.util.Optional.of(participant.context())),
         SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
         (barrier, catalog, snapshot) -> new InMemoryCompanyLifecycleService(barrier, catalog),
-        TestMarketPriceTransitionPortV1.INSTANCE);
+        TestMarketPriceTransitionPortV1.INSTANCE,
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static LedgerTransaction openingTransaction() {

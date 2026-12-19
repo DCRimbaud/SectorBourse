@@ -19,13 +19,15 @@ import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 测试仅承诺现金账户重建。 */
 class InMemoryCashAccountReadModelTest {
   @Test
   void snapshotReadsLedgerAndLotsAndDiscardsUncommittedCandidates() {
     ReentrantMutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-    InMemoryLedgerService ledger = new InMemoryLedgerService(barrier);
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryPositionLotStore lots = new InMemoryPositionLotStore(barrier);
     InMemoryCashAccountReadModel readModel = new InMemoryCashAccountReadModel(ledger, lots);
     ledger.commit(

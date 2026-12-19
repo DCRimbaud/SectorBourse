@@ -25,6 +25,7 @@ import org.sectorbourse.contracts.ledger.LedgerPartitionVersion;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.persistence.GenerationId;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 针对内存账本的原子批处理、回滚和屏障干预测试。 */
 class LedgerAtomicBatchTest {
@@ -33,7 +34,8 @@ class LedgerAtomicBatchTest {
 
   @Test
   void callbackFailureRestoresTheLedgerAndIdempotentRollbackRuns() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction transaction =
         LedgerTestFixtures.cashFunding("atomic-callback-fail", 1L, Money.ofCredits(10L));
     AtomicBoolean rolledBack = new AtomicBoolean();
@@ -59,7 +61,8 @@ class LedgerAtomicBatchTest {
 
   @Test
   void rollbackFailureReturnsRecoveryEvidence() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction transaction =
         LedgerTestFixtures.cashFunding("atomic-rollback-fail", 1L, Money.ofCredits(10L));
     AtomicBoolean ownerChanged = new AtomicBoolean();
@@ -86,7 +89,8 @@ class LedgerAtomicBatchTest {
 
   @Test
   void nestedLedgerMutationsAreStructuredRejectionsAndOuterPublicationFails() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction transaction =
         LedgerTestFixtures.cashFunding("atomic-intervene", 1L, Money.ofCredits(10L));
     LedgerTransaction intervening =
@@ -183,7 +187,8 @@ class LedgerAtomicBatchTest {
 
   @Test
   void nestedCommitThenCallbackFailureLeavesNoTransactionVisible() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction transaction =
         LedgerTestFixtures.cashFunding("atomic-reentrant-throw", 1L, Money.ofCredits(10L));
     LedgerTransaction nested =
@@ -215,7 +220,8 @@ class LedgerAtomicBatchTest {
 
   @Test
   void aSecondThreadCannotCommitBetweenAtomicBatchPublicationAndFinalization() throws Exception {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     LedgerTransaction transaction =
         LedgerTestFixtures.cashFunding("atomic-hold", 1L, Money.ofCredits(10L));
     LedgerTransaction second =
@@ -256,7 +262,8 @@ class LedgerAtomicBatchTest {
 
   @Test
   void repeatedRollbackOfTheSameTentativeCandidateIsIdempotent() {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GENERATION, ledger.mutationBarrier());
     LedgerTransaction transaction =

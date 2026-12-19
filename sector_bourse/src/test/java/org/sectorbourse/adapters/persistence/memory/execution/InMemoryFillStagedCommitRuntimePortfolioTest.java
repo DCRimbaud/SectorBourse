@@ -35,7 +35,9 @@ import org.sectorbourse.contracts.runtime.RuntimeFillPortfolioSnapshotV1;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
 import org.sectorbourse.modules.accounting.InMemoryPositionLotStore;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护共享多 lane fill runtime 容器。 */
 class InMemoryFillStagedCommitRuntimePortfolioTest {
@@ -276,7 +278,10 @@ class InMemoryFillStagedCommitRuntimePortfolioTest {
 
   private static FillStagedCommitMarketStateV1 initialMarket(String instrumentId, long dayId) {
     try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(spec(instrumentId, dayId))) {
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec(instrumentId, dayId),
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.currentMarketState().get();
     }
   }
@@ -419,7 +424,8 @@ class InMemoryFillStagedCommitRuntimePortfolioTest {
 
   private static final class Shared {
     private final ReentrantMutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-    private final InMemoryLedgerService ledger = new InMemoryLedgerService(barrier);
+    private final InMemoryLedgerService ledger =
+        new InMemoryLedgerService(barrier, TestLedgerSnapshotDigestPortV1.INSTANCE);
     private final InMemoryLedgerStaging staging =
         new InMemoryLedgerStaging(ledger, GenerationId.of(1L), barrier);
     private final InMemoryPositionLotStore positions = new InMemoryPositionLotStore(barrier);

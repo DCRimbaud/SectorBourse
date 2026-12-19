@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.ledger.AccountCode;
 import org.sectorbourse.contracts.ledger.LedgerPosting;
 import org.sectorbourse.contracts.ledger.LedgerStatus;
@@ -27,6 +28,8 @@ import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护 Java 市场投影到 Rust 配置值的生产接线契约。 */
 class RustLiveRuntimeConfigMapperV1Test {
@@ -105,7 +108,11 @@ class RustLiveRuntimeConfigMapperV1Test {
             impactPolicy(),
             reservationPolicy(),
             Arrays.asList(openingTransaction())),
-        TestStockRiskEvaluationPorts.closedOracle());
+        TestStockRiskEvaluationPorts.closedOracle(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static LedgerTransaction openingTransaction() {
