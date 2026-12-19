@@ -130,6 +130,12 @@ class OpaqueStage3PermitTest {
     }
 
     @Override
+    public org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort.PriceTransitionPortV1
+        priceTransitionPort() {
+      return delegate.priceTransitionPort();
+    }
+
+    @Override
     public Optional<FillStagedCommitRecordV1> findRecord(String journalIdempotencyKey) {
       return delegate.findRecord(journalIdempotencyKey);
     }

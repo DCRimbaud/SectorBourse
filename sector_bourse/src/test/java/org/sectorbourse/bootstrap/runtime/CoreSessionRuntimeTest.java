@@ -286,7 +286,11 @@ class CoreSessionRuntimeTest {
       source.close();
     }
 
-    CoreSessionRuntime restored = CoreSessionRuntime.builder().withStateSnapshot(snapshot).build();
+    CoreSessionRuntime restored =
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(snapshot)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try {
       assertEquals(snapshot, restored.captureStateSnapshot());
       assertEquals(cashAfterSell, restored.accountReads().snapshot(ACCOUNT_ID).cashFree());
@@ -424,7 +428,11 @@ class CoreSessionRuntimeTest {
       runtime.close();
     }
 
-    CoreSessionRuntime direct = CoreSessionRuntime.builder().withStateSnapshot(snapshot).build();
+    CoreSessionRuntime direct =
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(snapshot)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try {
       assertEquals(snapshot, direct.captureStateSnapshot());
       assertEquals(TICKS_PER_DAY, direct.currentMarketState().get().dayState().tickCursor());
@@ -626,7 +634,11 @@ class CoreSessionRuntimeTest {
       source.close();
     }
 
-    CoreSessionRuntime restored = CoreSessionRuntime.builder().withStateSnapshot(snapshot).build();
+    CoreSessionRuntime restored =
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(snapshot)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try {
       assertEquals(snapshot, restored.captureStateSnapshot());
       assertEquals(snapshot.stateHash(), restored.captureStateSnapshot().stateHash());

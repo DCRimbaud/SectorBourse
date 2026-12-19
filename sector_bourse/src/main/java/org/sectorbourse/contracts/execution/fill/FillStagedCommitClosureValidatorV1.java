@@ -42,31 +42,7 @@ public final class FillStagedCommitClosureValidatorV1 {
    */
   static void validateContext(FillStagedCommitContextV1 context) {
     Objects.requireNonNull(context, "context");
-    validate(
-        new Closure(
-            context.fillId(),
-            context.accountId(),
-            context.generationId(),
-            context.participantLiquidityInputHash(),
-            context.marketBaseSnapshotHash(),
-            context.beforeBudget(),
-            context.afterBudget(),
-            context.beforeMarketState(),
-            null,
-            context.afterImpactState(),
-            context.impactTransitionPolicy(),
-            context.actualFillQuantity(),
-            context.actualFillPrice(),
-            context.fee(),
-            context.intent(),
-            context.proposal(),
-            context.remainderInstruction().orElse(null),
-            context.ledgerTransaction(),
-            context.participantImpactRecordId(),
-            context.journalIdempotencyKey(),
-            null,
-            null,
-            null));
+    validate(contextClosure(context));
   }
 
   /**
@@ -122,6 +98,27 @@ public final class FillStagedCommitClosureValidatorV1 {
                 .equals(record.stage3Evidence().get().evidenceHash()))) {
       throw new IllegalArgumentException("record Stage 3 evidence hash is inconsistent");
     }
+    validate(recordClosure(record));
+    if (record.stage3Evidence().isPresent()) {
+      validateStageThreeEvidence(recordContext(record), record.stage3Evidence().get());
+    }
+  }
+
+  /**
+   * 校验已提交记录的冲击状态确实由冻结策略和成交输入推导得出。
+   *
+   * @param record 已提交成交记录
+   * @param priceTransition 由 Rust 单源提供的价格与冲击转移端口
+   */
+  public static void validateRecordImpactTransition(
+      FillStagedCommitRecordV1 record,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+    validateImpactTransition(
+        recordClosure(Objects.requireNonNull(record, "record")), priceTransition);
+  }
+
+  /** 从已提交记录构造统一闭包形状。 */
+  private static Closure recordClosure(FillStagedCommitRecordV1 record) {
     FillParticipantImpactRecordV1 attribution = record.attributionRecord();
     FillJournalEntryV1 journal = record.journalEntry();
     Quantity tickConsumedBefore = attribution.tickConsumedBefore();
@@ -142,34 +139,58 @@ public final class FillStagedCommitClosureValidatorV1 {
             tickConsumedAfter,
             dayConsumedAfter,
             record.afterMarketState().impactState().lastFillSeq());
-    validate(
-        new Closure(
-            record.fillId(),
-            record.accountId(),
-            record.generationId(),
-            journal.participantLiquidityInputHash(),
-            journal.marketBaseSnapshotHash(),
-            beforeBudget,
-            afterBudget,
-            record.beforeMarketState(),
-            record.afterMarketState(),
-            record.afterMarketState().impactState(),
-            record.impactTransitionPolicy(),
-            record.proposal().executableQuantity(),
-            record.proposal().fillPrice(),
-            record.fee(),
-            record.intent(),
-            record.proposal(),
-            record.remainderInstruction().orElse(null),
-            record.ledgerTransaction(),
-            record.attributionRecord().participantImpactRecordId(),
-            journal.journalIdempotencyKey(),
-            record.ledgerStagingTokenId(),
-            attribution,
-            journal));
-    if (record.stage3Evidence().isPresent()) {
-      validateStageThreeEvidence(recordContext(record), record.stage3Evidence().get());
-    }
+    return new Closure(
+        record.fillId(),
+        record.accountId(),
+        record.generationId(),
+        journal.participantLiquidityInputHash(),
+        journal.marketBaseSnapshotHash(),
+        beforeBudget,
+        afterBudget,
+        record.beforeMarketState(),
+        record.afterMarketState(),
+        record.afterMarketState().impactState(),
+        record.impactTransitionPolicy(),
+        record.proposal().executableQuantity(),
+        record.proposal().fillPrice(),
+        record.fee(),
+        record.intent(),
+        record.proposal(),
+        record.remainderInstruction().orElse(null),
+        record.ledgerTransaction(),
+        record.attributionRecord().participantImpactRecordId(),
+        journal.journalIdempotencyKey(),
+        record.ledgerStagingTokenId(),
+        attribution,
+        journal);
+  }
+
+  /** 从不可变成交上下文构造统一闭包形状。 */
+  private static Closure contextClosure(FillStagedCommitContextV1 context) {
+    return new Closure(
+        context.fillId(),
+        context.accountId(),
+        context.generationId(),
+        context.participantLiquidityInputHash(),
+        context.marketBaseSnapshotHash(),
+        context.beforeBudget(),
+        context.afterBudget(),
+        context.beforeMarketState(),
+        null,
+        context.afterImpactState(),
+        context.impactTransitionPolicy(),
+        context.actualFillQuantity(),
+        context.actualFillPrice(),
+        context.fee(),
+        context.intent(),
+        context.proposal(),
+        context.remainderInstruction().orElse(null),
+        context.ledgerTransaction(),
+        context.participantImpactRecordId(),
+        context.journalIdempotencyKey(),
+        null,
+        null,
+        null);
   }
 
   /** 校验特定于 Stage 3 上下文的批次与账本闭包。 */
@@ -581,7 +602,6 @@ public final class FillStagedCommitClosureValidatorV1 {
 
   private static void validateChildRecords(Closure value) {
     if (value.attribution == null || value.journal == null) {
-      validateImpactTransition(value);
       return;
     }
     if (value.ledgerStagingTokenId != null) {
@@ -649,18 +669,21 @@ public final class FillStagedCommitClosureValidatorV1 {
             .equals(value.afterMarketState.impactState().inventoryPressureBps())) {
       throw new IllegalArgumentException("journal or attribution closure is inconsistent");
     }
-    validateImpactTransition(value);
   }
 
   private static String remainderId(Closure value) {
     return value.remainder == null ? "" : value.remainder.remainderInstructionId();
   }
 
-  private static void validateImpactTransition(Closure value) {
+  /** 通过显式 Rust 端口校验成交前后的冲击状态推导关系。 */
+  private static void validateImpactTransition(
+      Closure value, FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+    Objects.requireNonNull(priceTransition, "priceTransition");
     ImpactState expected;
     try {
       expected =
-          value.impactPolicy.transition(
+          priceTransition.transitionImpact(
+              value.impactPolicy,
               value.beforeMarketState.impactState(),
               value.intent.side(),
               value.quantity,

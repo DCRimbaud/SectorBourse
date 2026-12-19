@@ -1206,17 +1206,20 @@ public final class CashOrderLifecycleService implements CashOrderLifecyclePort {
                     command.proposal().executableQuantity().units())),
             Math.addExact(beforeBudget.fillSequence(), 1L));
     ImpactState afterImpact =
-        policy.transition(
-            before.impactState(),
-            transition.order.side(),
-            command.proposal().executableQuantity(),
-            before.snapshot().baseVolumeAtOpen(),
-            command.proposal().participantLiquidityInputHash(),
-            command.fillId(),
-            command.transactionTick(),
-            afterBudget.fillSequence(),
-            command.proposal().realizedPermanentImpactBps(),
-            Math.addExact(before.impactState().stateVersion(), 1L));
+        fillCommits
+            .priceTransitionPort()
+            .transitionImpact(
+                policy,
+                before.impactState(),
+                transition.order.side(),
+                command.proposal().executableQuantity(),
+                before.snapshot().baseVolumeAtOpen(),
+                command.proposal().participantLiquidityInputHash(),
+                command.fillId(),
+                command.transactionTick(),
+                afterBudget.fillSequence(),
+                command.proposal().realizedPermanentImpactBps(),
+                Math.addExact(before.impactState().stateVersion(), 1L));
     String impactRecordId = deterministicShortId("impact", command.accountId(), command.fillId());
     String journalKey =
         FillStagedCommitContextV1.canonicalJournalIdempotencyKey(

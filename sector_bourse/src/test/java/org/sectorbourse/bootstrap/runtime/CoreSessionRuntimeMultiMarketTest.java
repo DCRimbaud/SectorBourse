@@ -819,7 +819,10 @@ class CoreSessionRuntimeMultiMarketTest {
       assertEquals(0, committed.fillPortfolio().markets().get("equity:a").records().size());
 
       CoreSessionRuntime restored =
-          CoreSessionRuntime.builder().withStateSnapshot(committed).build();
+          CoreSessionRuntime.builder()
+              .withStateSnapshot(committed)
+              .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+              .build();
       try {
         assertEquals(committed, restored.captureStateSnapshot());
       } finally {

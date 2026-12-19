@@ -79,7 +79,8 @@ class InMemoryFillStagedCommitRuntimePortfolioTest {
             restoredShared.barrier,
             restoredShared.positions,
             restoredShared.authority,
-            configuration);
+            configuration,
+            TestMarketPriceTransitionPortV1.INSTANCE);
     assertEquals(snapshot, restored.captureSnapshot());
   }
 

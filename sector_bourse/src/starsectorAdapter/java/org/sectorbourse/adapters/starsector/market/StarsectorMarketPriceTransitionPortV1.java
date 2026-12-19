@@ -1,5 +1,5 @@
 /*
- * 职责：把市场价格转移与 lane 推进/闭市输入转发给 Rust ABI103/107，并严格解析闭合结果。
+ * 职责：把市场价格转移、lane 推进/闭市与成交冲击转移输入转发给 Rust ABI103/107/108，并严格解析闭合结果。
  * 边界：只序列化不可变市场值、校验协议字段并复制 Rust 返回的派生标量，不计算公式、版本或日游标。
  * 失败语义：畸形协议、非法价格、状态不一致或 Rust 拒绝全部 fail closed，禁止回退到 Java 算法。
  */
@@ -19,6 +19,8 @@ import java.util.function.UnaryOperator;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.contracts.execution.OrderSide;
+import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.market.ImpactState;
@@ -26,6 +28,7 @@ import org.sectorbourse.contracts.market.LiquidityDayState;
 import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
+import org.sectorbourse.contracts.market.RateBps;
 
 /** 市场 tick 价格转移与 lane 状态推进的 Starsector Rust 端口。 */
 public final class StarsectorMarketPriceTransitionPortV1
@@ -47,15 +50,36 @@ public final class StarsectorMarketPriceTransitionPortV1
           "askRaw",
           "executablePriceRaw",
           "diagnosticCode");
+  private static final Set<String> IMPACT_RESULT_FIELDS =
+      fields(
+          "schemaVersion",
+          "status",
+          "impactSchemaVersion",
+          "canonicalEncodingVersion",
+          "instrumentId",
+          "permanentImpact",
+          "permanentImpactCapBps",
+          "inventoryPressureBps",
+          "inventoryPressureCapBps",
+          "lastPressureInputHash",
+          "lastPressureFillId",
+          "lastDecayTick",
+          "lastFillSeq",
+          "mathAlgorithmVersion",
+          "stateVersion",
+          "impactStateHash",
+          "diagnosticCode");
 
   /** 生产原生化实例。 */
   public static final StarsectorMarketPriceTransitionPortV1 INSTANCE =
       new StarsectorMarketPriceTransitionPortV1(
           SectorBourseNativeBridge::transitionMarketPrice,
-          SectorBourseNativeBridge::transitionMarketLane);
+          SectorBourseNativeBridge::transitionMarketLane,
+          SectorBourseNativeBridge::transitionFillImpact);
 
   private final UnaryOperator<String> nativeCall;
   private final UnaryOperator<String> laneTransitionCall;
+  private final UnaryOperator<String> impactTransitionCall;
 
   /**
    * 使用单个调用函数创建端口，供不加载 DLL 的 ABI103/107 协议测试使用。
@@ -63,7 +87,7 @@ public final class StarsectorMarketPriceTransitionPortV1
    * @param nativeCall 只接收严格请求 JSON 的无状态原生调用
    */
   StarsectorMarketPriceTransitionPortV1(UnaryOperator<String> nativeCall) {
-    this(nativeCall, nativeCall);
+    this(nativeCall, nativeCall, nativeCall);
   }
 
   /**
@@ -74,8 +98,24 @@ public final class StarsectorMarketPriceTransitionPortV1
    */
   StarsectorMarketPriceTransitionPortV1(
       UnaryOperator<String> nativeCall, UnaryOperator<String> laneTransitionCall) {
+    this(nativeCall, laneTransitionCall, nativeCall);
+  }
+
+  /**
+   * 使用三个显式原生调用函数创建端口。
+   *
+   * @param nativeCall ABI103 价格转移调用
+   * @param laneTransitionCall ABI107 lane 推进/闭市调用
+   * @param impactTransitionCall ABI108 成交冲击状态转移调用
+   */
+  StarsectorMarketPriceTransitionPortV1(
+      UnaryOperator<String> nativeCall,
+      UnaryOperator<String> laneTransitionCall,
+      UnaryOperator<String> impactTransitionCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
     this.laneTransitionCall = Objects.requireNonNull(laneTransitionCall, "laneTransitionCall");
+    this.impactTransitionCall =
+        Objects.requireNonNull(impactTransitionCall, "impactTransitionCall");
   }
 
   @Override
@@ -122,6 +162,43 @@ public final class StarsectorMarketPriceTransitionPortV1
     return transitionLane(before, "CLOSE_DAY");
   }
 
+  @Override
+  public ImpactState transitionImpact(
+      FillImpactTransitionPolicyV1 policy,
+      ImpactState beforeState,
+      OrderSide side,
+      Quantity fillQuantity,
+      Quantity baseVolumeAtOpen,
+      String participantInputHash,
+      String fillId,
+      long tick,
+      long fillSequence,
+      RateBps realizedPermanentImpact,
+      long nextStateVersion) {
+    Objects.requireNonNull(policy, "policy");
+    Objects.requireNonNull(beforeState, "beforeState");
+    Objects.requireNonNull(side, "side");
+    Objects.requireNonNull(fillQuantity, "fillQuantity");
+    Objects.requireNonNull(baseVolumeAtOpen, "baseVolumeAtOpen");
+    Objects.requireNonNull(participantInputHash, "participantInputHash");
+    Objects.requireNonNull(fillId, "fillId");
+    Objects.requireNonNull(realizedPermanentImpact, "realizedPermanentImpact");
+    String request =
+        impactRequest(
+            policy,
+            beforeState,
+            side,
+            fillQuantity,
+            baseVolumeAtOpen,
+            participantInputHash,
+            fillId,
+            tick,
+            fillSequence,
+            realizedPermanentImpact,
+            nextStateVersion);
+    return parseImpactResponse(invoke(impactTransitionCall, request));
+  }
+
   private Optional<FillStagedCommitMarketStateV1> transitionLane(
       FillStagedCommitMarketStateV1 before, String operation) {
     Objects.requireNonNull(before, "before");
@@ -144,6 +221,43 @@ public final class StarsectorMarketPriceTransitionPortV1
     state.put("availability", before.availability().name());
     state.put("executablePriceRaw", Long.valueOf(before.executablePrice().raw()));
     root.put("state", state);
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  static String impactRequest(
+      FillImpactTransitionPolicyV1 policy,
+      ImpactState beforeState,
+      OrderSide side,
+      Quantity fillQuantity,
+      Quantity baseVolumeAtOpen,
+      String participantInputHash,
+      String fillId,
+      long tick,
+      long fillSequence,
+      RateBps realizedPermanentImpact,
+      long nextStateVersion) {
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("schemaVersion", Long.valueOf(SCHEMA_VERSION));
+    Map<String, Object> policyMap = new LinkedHashMap<String, Object>();
+    policyMap.put("pressureRetentionPpm", Long.valueOf(policy.pressureRetentionPpm().ppm()));
+    policyMap.put(
+        "pressurePerTurnoverBps", Long.valueOf(policy.pressurePerTurnoverBps().minorUnits()));
+    policyMap.put("playerPressureCapBps", Long.valueOf(policy.playerPressureCapBps().minorUnits()));
+    policyMap.put(
+        "regimePressureTargetBps", Long.valueOf(policy.regimePressureTargetBps().minorUnits()));
+    policyMap.put("mathAlgorithmVersion", policy.mathAlgorithmVersion());
+    policyMap.put("policyHash", policy.policyHash());
+    root.put("policy", policyMap);
+    root.put("beforeState", impactStateMap(beforeState));
+    root.put("side", side.name());
+    root.put("fillQuantityUnits", Long.valueOf(fillQuantity.units()));
+    root.put("baseVolumeAtOpenUnits", Long.valueOf(baseVolumeAtOpen.units()));
+    root.put("participantInputHash", participantInputHash);
+    root.put("fillId", fillId);
+    root.put("tick", Long.valueOf(tick));
+    root.put("fillSequence", Long.valueOf(fillSequence));
+    root.put("realizedPermanentImpactBps", Long.valueOf(realizedPermanentImpact.minorUnits()));
+    root.put("nextStateVersion", Long.valueOf(nextStateVersion));
     return LiveRuntimeJsonWriteV1.write(root);
   }
 
@@ -280,6 +394,78 @@ public final class StarsectorMarketPriceTransitionPortV1
               before.participantContext()));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("market lane transition returned invalid state", failure);
+    }
+  }
+
+  static ImpactState parseImpactResponse(String response) {
+    if (response == null) {
+      throw new IllegalStateException("fill impact transition response is null");
+    }
+    Map<String, Object> root = parseObject(response, "fill impact transition");
+    if (!root.keySet().equals(IMPACT_RESULT_FIELDS)) {
+      throw new IllegalStateException("fill impact transition response fields are not canonical");
+    }
+    requireSchema(root, "fill impact transition");
+    Object status = root.get("status");
+    Object diagnostic = root.get("diagnosticCode");
+    if ("INVALID_INPUT".equals(status)) {
+      requireImpactPayloadAbsent(root);
+      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty()) {
+        throw new IllegalStateException("fill impact transition failure payload is inconsistent");
+      }
+      throw new IllegalArgumentException((String) diagnostic);
+    }
+    if (!"TRANSITIONED".equals(status) || diagnostic != null) {
+      throw new IllegalStateException("fill impact transition success payload is inconsistent");
+    }
+    try {
+      int impactSchemaVersion = Math.toIntExact(requiredLong(root, "impactSchemaVersion"));
+      int canonicalEncodingVersion =
+          Math.toIntExact(requiredLong(root, "canonicalEncodingVersion"));
+      ImpactState state =
+          ImpactState.create(
+              impactSchemaVersion,
+              canonicalEncodingVersion,
+              requiredString(root, "instrumentId"),
+              RateBps.ofMinorUnits(requiredLong(root, "permanentImpact")),
+              RateBps.ofMinorUnits(requiredLong(root, "permanentImpactCapBps")),
+              RateBps.ofMinorUnits(requiredLong(root, "inventoryPressureBps")),
+              RateBps.ofMinorUnits(requiredLong(root, "inventoryPressureCapBps")),
+              Optional.ofNullable(optionalString(root, "lastPressureInputHash")),
+              Optional.ofNullable(optionalString(root, "lastPressureFillId")),
+              requiredLong(root, "lastDecayTick"),
+              requiredLong(root, "lastFillSeq"),
+              requiredString(root, "mathAlgorithmVersion"),
+              requiredLong(root, "stateVersion"));
+      if (!state.impactStateHash().equals(requiredString(root, "impactStateHash"))) {
+        throw new IllegalStateException("fill impact transition returned inconsistent state hash");
+      }
+      return state;
+    } catch (ArithmeticException | IllegalArgumentException failure) {
+      throw new IllegalStateException("fill impact transition returned invalid state", failure);
+    }
+  }
+
+  private static void requireImpactPayloadAbsent(Map<String, Object> root) {
+    for (String field :
+        Arrays.asList(
+            "impactSchemaVersion",
+            "canonicalEncodingVersion",
+            "instrumentId",
+            "permanentImpact",
+            "permanentImpactCapBps",
+            "inventoryPressureBps",
+            "inventoryPressureCapBps",
+            "lastPressureInputHash",
+            "lastPressureFillId",
+            "lastDecayTick",
+            "lastFillSeq",
+            "mathAlgorithmVersion",
+            "stateVersion",
+            "impactStateHash")) {
+      if (root.get(field) != null) {
+        throw new IllegalStateException("fill impact transition failure contains data: " + field);
+      }
     }
   }
 
@@ -422,6 +608,26 @@ public final class StarsectorMarketPriceTransitionPortV1
       throw new IllegalStateException("market transition field is not a long: " + field);
     }
     return ((Long) value).longValue();
+  }
+
+  private static String requiredString(Map<String, Object> root, String field) {
+    Object value = root.get(field);
+    if (!(value instanceof String) || ((String) value).isEmpty()) {
+      throw new IllegalStateException(
+          "market transition field is not a non-empty string: " + field);
+    }
+    return (String) value;
+  }
+
+  private static String optionalString(Map<String, Object> root, String field) {
+    Object value = root.get(field);
+    if (value == null) {
+      return null;
+    }
+    if (!(value instanceof String)) {
+      throw new IllegalStateException("market transition field is not a string: " + field);
+    }
+    return (String) value;
   }
 
   private static String invoke(UnaryOperator<String> call, String request) {

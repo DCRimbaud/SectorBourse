@@ -8,10 +8,17 @@ package org.sectorbourse.adapters.starsector.market;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.contracts.execution.OrderSide;
+import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
+import org.sectorbourse.contracts.market.ImpactState;
+import org.sectorbourse.contracts.market.Quantity;
+import org.sectorbourse.contracts.market.RateBps;
+import org.sectorbourse.contracts.market.RatePpm;
 
 class StarsectorMarketPriceTransitionPortV1Test {
   @Test
@@ -62,6 +69,108 @@ class StarsectorMarketPriceTransitionPortV1Test {
     assertThrows(
         IllegalStateException.class,
         () -> StarsectorMarketPriceTransitionPortV1.parseResponse("{}"));
+  }
+
+  @Test
+  void forwardsImpactRequestAndParsesFullRustState() {
+    AtomicReference<String> captured = new AtomicReference<String>();
+    ImpactState afterState =
+        ImpactState.create(
+            1,
+            1,
+            "equity:aaa",
+            RateBps.ofMinorUnits(5L),
+            RateBps.ofBps(400L),
+            RateBps.ofMinorUnits(1L),
+            RateBps.ofBps(400L),
+            Optional.of("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+            Optional.of("fill-0001"),
+            0L,
+            1L,
+            FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION,
+            2L);
+    String response =
+        "{\"schemaVersion\":1,\"status\":\"TRANSITIONED\","
+            + "\"impactSchemaVersion\":1,\"canonicalEncodingVersion\":1,"
+            + "\"instrumentId\":\"equity:aaa\",\"permanentImpact\":5,"
+            + "\"permanentImpactCapBps\":4000000,\"inventoryPressureBps\":1,"
+            + "\"inventoryPressureCapBps\":4000000,"
+            + "\"lastPressureInputHash\":\""
+            + afterState.lastPressureInputHash().get()
+            + "\",\"lastPressureFillId\":\"fill-0001\",\"lastDecayTick\":0,"
+            + "\"lastFillSeq\":1,\"mathAlgorithmVersion\":\""
+            + FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION
+            + "\",\"stateVersion\":2,\"impactStateHash\":\""
+            + afterState.impactStateHash()
+            + "\",\"diagnosticCode\":null}";
+    StarsectorMarketPriceTransitionPortV1 port =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> "{}",
+            request -> "{}",
+            request -> {
+              captured.set(request);
+              return response;
+            });
+    FillImpactTransitionPolicyV1 policy =
+        FillImpactTransitionPolicyV1.create(
+            RatePpm.ofUnitInterval(500_000L),
+            RateBps.ofMinorUnits(20L),
+            RateBps.ofMinorUnits(100L),
+            RateBps.ofMinorUnits(0L),
+            FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION);
+    ImpactState before =
+        ImpactState.create(
+            1,
+            1,
+            "equity:aaa",
+            RateBps.ofMinorUnits(0L),
+            RateBps.ofBps(400L),
+            RateBps.ofMinorUnits(0L),
+            RateBps.ofBps(400L),
+            Optional.empty(),
+            Optional.empty(),
+            0L,
+            0L,
+            FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION,
+            1L);
+
+    ImpactState result =
+        port.transitionImpact(
+            policy,
+            before,
+            OrderSide.BUY,
+            Quantity.ofUnits(10L),
+            Quantity.ofUnits(100L),
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "fill-0001",
+            0L,
+            1L,
+            RateBps.ofMinorUnits(5L),
+            2L);
+
+    assertEquals(afterState, result);
+    assertEquals(108, SectorBourseNativeBridge.LIVE_OPERATION_TRANSITION_FILL_IMPACT);
+    assertEquals(
+        "{\"schemaVersion\":1,\"policy\":{\"pressureRetentionPpm\":500000,"
+            + "\"pressurePerTurnoverBps\":20,\"playerPressureCapBps\":100,"
+            + "\"regimePressureTargetBps\":0,"
+            + "\"mathAlgorithmVersion\":\"market-math-liquidity-v2\","
+            + "\"policyHash\":\""
+            + policy.policyHash()
+            + "\"},\"beforeState\":{\"schemaVersion\":1,\"canonicalEncodingVersion\":1,"
+            + "\"instrumentId\":\"equity:aaa\",\"permanentImpact\":0,"
+            + "\"permanentImpactCapBps\":4000000,\"inventoryPressureBps\":0,"
+            + "\"inventoryPressureCapBps\":4000000,\"lastPressureInputHash\":null,"
+            + "\"lastPressureFillId\":null,\"lastDecayTick\":0,\"lastFillSeq\":0,"
+            + "\"mathAlgorithmVersion\":\"market-math-liquidity-v2\",\"stateVersion\":1,"
+            + "\"impactStateHash\":\""
+            + before.impactStateHash()
+            + "\"},\"side\":\"BUY\",\"fillQuantityUnits\":10,"
+            + "\"baseVolumeAtOpenUnits\":100,\"participantInputHash\":\""
+            + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            + "\",\"fillId\":\"fill-0001\",\"tick\":0,\"fillSequence\":1,"
+            + "\"realizedPermanentImpactBps\":5,\"nextStateVersion\":2}",
+        captured.get());
   }
 
   private static String success(long cleanMarkRaw, long bidRaw, long askRaw) {

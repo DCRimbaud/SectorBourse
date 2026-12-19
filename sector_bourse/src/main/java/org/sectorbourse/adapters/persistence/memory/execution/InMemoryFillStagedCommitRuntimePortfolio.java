@@ -48,6 +48,7 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
   private final Map<String, InMemoryFillStagedCommitRuntime> lanes;
   private final List<String> instrumentIds;
   private final RoutedFillStagedCommitExecutionPortV1 router;
+  private final FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition;
 
   /**
    * 在一个共享聚合屏障下创建多个全新 fill lane。
@@ -111,7 +112,7 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
       FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
     this.ledger = Objects.requireNonNull(ledger, "ledger");
     this.configuration = Objects.requireNonNull(configuration, "configuration");
-    Objects.requireNonNull(priceTransition, "priceTransition");
+    this.priceTransition = Objects.requireNonNull(priceTransition, "priceTransition");
     Map<String, FillStagedCommitMarketStateV1> checked = copyAndValidateMarkets(initialMarkets);
     if (!configuration.multiInstrumentEnabled() && checked.size() != 1) {
       throw new IllegalArgumentException(
@@ -220,7 +221,8 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
               stage3Authority,
               priceTransition));
     }
-    return new InMemoryFillStagedCommitRuntimePortfolio(ledger, restored, configuration);
+    return new InMemoryFillStagedCommitRuntimePortfolio(
+        ledger, restored, configuration, priceTransition);
   }
 
   /** 从 sealed portfolio 恢复各 lane 近期窗口并保留旧前缀归档。 */
@@ -282,15 +284,18 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
               stage3Authority,
               priceTransition));
     }
-    return new InMemoryFillStagedCommitRuntimePortfolio(ledger, restored, configuration);
+    return new InMemoryFillStagedCommitRuntimePortfolio(
+        ledger, restored, configuration, priceTransition);
   }
 
   private InMemoryFillStagedCommitRuntimePortfolio(
       LedgerAtomicStagingPort ledger,
       Map<String, InMemoryFillStagedCommitRuntime> restoredLanes,
-      MarketRuntimeConfigurationV1 configuration) {
+      MarketRuntimeConfigurationV1 configuration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
     this.ledger = Objects.requireNonNull(ledger, "ledger");
     this.configuration = Objects.requireNonNull(configuration, "configuration");
+    this.priceTransition = Objects.requireNonNull(priceTransition, "priceTransition");
     this.lanes =
         Collections.unmodifiableMap(
             new TreeMap<String, InMemoryFillStagedCommitRuntime>(
@@ -329,6 +334,12 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
   @Override
   public Optional<FillImpactTransitionPolicyV1> impactTransitionPolicy() {
     return router.impactTransitionPolicy();
+  }
+
+  /** 返回全部 lane 共享的 Rust 确定性市场转移端口。 */
+  @Override
+  public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+    return priceTransition;
   }
 
   /** 按 journal 幂等 key 查找已提交记录。 */

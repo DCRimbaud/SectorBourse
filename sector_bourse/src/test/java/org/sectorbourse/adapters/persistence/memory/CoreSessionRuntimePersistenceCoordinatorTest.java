@@ -230,7 +230,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     }
 
     try (CoreSessionRuntimePersistenceCoordinator restored =
-        CoreSessionRuntimePersistenceCoordinator.restore(stateStore)) {
+        restoreWithPriceTransition(stateStore)) {
       assertEquals(
           portable,
           restored
@@ -958,7 +958,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
 
     CoreSessionRuntimeSnapshotV1 mutated;
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restore(stateStore)) {
+        restoreWithPriceTransition(stateStore)) {
       assertEquals(initial, coordinator.runtime().captureStateSnapshot());
       OpeningBalanceIntentJournalSnapshotV1 openingSnapshot =
           coordinator.journalSnapshot().openingBalance();
@@ -1068,14 +1068,17 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     }
 
     try (CoreSessionRuntimePersistenceCoordinator restored =
-        CoreSessionRuntimePersistenceCoordinator.restore(stateStore)) {
+        restoreWithPriceTransition(stateStore)) {
       assertEquals(mutated, restored.runtime().captureStateSnapshot());
     }
 
     Map<String, String> freshStorage = new TreeMap<String, String>();
     InMemoryStateStore freshStore = new InMemoryStateStore(freshStorage);
     CoreSessionRuntime freshRuntime =
-        CoreSessionRuntime.builder().withStateSnapshot(mutated).build();
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(mutated)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try (CoreSessionRuntimePersistenceCoordinator fresh =
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             freshStore,
@@ -1088,7 +1091,10 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     }
 
     CoreSessionRuntime duplicateFresh =
-        CoreSessionRuntime.builder().withStateSnapshot(mutated).build();
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(mutated)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     assertThrows(
         IllegalStateException.class,
         () ->

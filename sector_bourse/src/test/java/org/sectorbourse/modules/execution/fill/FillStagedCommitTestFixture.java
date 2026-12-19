@@ -52,6 +52,7 @@ import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** 用于填充阶段提交测试的共享有效图和窄包装器。 */
 public final class FillStagedCommitTestFixture {
@@ -113,7 +114,8 @@ public final class FillStagedCommitTestFixture {
     ImpactState beforeImpact = impact(1L, 0L, 0L, 0L, false);
     FillImpactTransitionPolicyV1 impactPolicy = impactPolicy();
     ImpactState afterImpact =
-        impactPolicy.transition(
+        TestMarketPriceTransitionPortV1.INSTANCE.transitionImpact(
+            impactPolicy,
             beforeImpact,
             OrderSide.BUY,
             Quantity.ofUnits(10L),
@@ -423,18 +425,18 @@ public final class FillStagedCommitTestFixture {
    */
   public static FillStagedCommitMarketStateV1 afterMarketState() {
     ImpactState afterImpact =
-        impactPolicy()
-            .transition(
-                impact(1L, 0L, 0L, 0L, false),
-                OrderSide.BUY,
-                Quantity.ofUnits(10L),
-                Quantity.ofUnits(100L),
-                PARTICIPANT_HASH,
-                FILL_ID,
-                0L,
-                1L,
-                RateBps.ofMinorUnits(5L),
-                2L);
+        TestMarketPriceTransitionPortV1.INSTANCE.transitionImpact(
+            impactPolicy(),
+            impact(1L, 0L, 0L, 0L, false),
+            OrderSide.BUY,
+            Quantity.ofUnits(10L),
+            Quantity.ofUnits(100L),
+            PARTICIPANT_HASH,
+            FILL_ID,
+            0L,
+            1L,
+            RateBps.ofMinorUnits(5L),
+            2L);
     LiquidityDayState afterDay = dayState(10L, Arrays.asList(10L, 0L), 1L, 1L);
     return new FillStagedCommitMarketStateV1(snapshot(afterImpact, 10L, 2L), afterDay, afterImpact);
   }
@@ -585,7 +587,8 @@ public final class FillStagedCommitTestFixture {
         new FillStagedCommitBudgetStateV1(0L, 1L, quantity, quantity, 1L);
     FillImpactTransitionPolicyV1 policy = impactPolicy();
     ImpactState afterImpact =
-        policy.transition(
+        TestMarketPriceTransitionPortV1.INSTANCE.transitionImpact(
+            policy,
             beforeImpact,
             side,
             quantity,

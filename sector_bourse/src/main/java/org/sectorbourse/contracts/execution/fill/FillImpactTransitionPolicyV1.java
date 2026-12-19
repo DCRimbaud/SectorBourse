@@ -1,22 +1,15 @@
-// 单次已实现成交的冲击转换版本化数学策略，不可变且带规范哈希围栏。
+// 单次已实现成交的冲击转换版本化策略值对象，不可变且带规范哈希围栏。
 // 构造时校验保留率在 [0,1000000]、玩家压力上限非负，并验证 policyHash 与字段重算结果一致。
-// transition 执行均值回归与玩家压力叠加：v1 使用旧线性换手压力，
-// market-math-liquidity-v2 使用随累计流动性消耗自然饱和的压力曲线。
-// transition 要求 tick 不早于前置状态的衰减 tick、数学版本一致、数量与基础成交量均为正，否则抛 IllegalArgumentException。
+// 物理状态转移由 Rust ABI108 的单一冲击数学执行；本类只承载冻结策略字段和规范哈希校验。
 // create 静态工厂由字段自动推导规范哈希，schemaVersion 与 canonicalEncodingVersion 固定为 1。
 
 package org.sectorbourse.contracts.execution.fill;
 
-import java.math.BigInteger;
 import java.util.Objects;
-import org.sectorbourse.contracts.execution.OrderSide;
-import org.sectorbourse.contracts.market.FixedPointMath;
-import org.sectorbourse.contracts.market.ImpactState;
-import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 
-/** 针对单次已实现成交冲击转换的版本化数学策略。 */
+/** 针对单次已实现成交冲击转换的版本化策略值对象。 */
 public final class FillImpactTransitionPolicyV1 {
   /** 旧存档使用的线性冲击算法。 */
   public static final String LINEAR_MATH_VERSION = "market-math-v1";
@@ -26,7 +19,6 @@ public final class FillImpactTransitionPolicyV1 {
 
   private static final int SCHEMA_VERSION = 1;
   private static final int CANONICAL_ENCODING_VERSION = 1;
-  private static final BigInteger RATIO_DENOMINATOR = BigInteger.valueOf(RatePpm.RATIO_DENOMINATOR);
 
   private final RatePpm pressureRetentionPpm;
   private final RateBps pressurePerTurnoverBps;
@@ -130,107 +122,6 @@ public final class FillImpactTransitionPolicyV1 {
   }
 
   /**
-   * 将该策略应用于一个前置状态和已实现成交。
-   *
-   * @param beforeState 成交前已提交的冲击状态
-   * @param side 买入或卖出方向
-   * @param fillQuantity 正的已实现数量
-   * @param baseVolumeAtOpen 正的基础成交量
-   * @param participantInputHash 参与者输入哈希
-   * @param fillId 成交标识
-   * @param tick 当前非负 tick
-   * @param fillSequence 预期的已提交成交序列号
-   * @param realizedPermanentImpact 按方向幅度的已实现永久冲击
-   * @param nextStateVersion 下一个非负状态版本
-   * @return 完全推导出的下一个冲击状态
-   * @throws NullPointerException 如果必需参数为 {@code null}
-   * @throws IllegalArgumentException 如果数值或标识围栏无效
-   */
-  public ImpactState transition(
-      ImpactState beforeState,
-      OrderSide side,
-      Quantity fillQuantity,
-      Quantity baseVolumeAtOpen,
-      String participantInputHash,
-      String fillId,
-      long tick,
-      long fillSequence,
-      RateBps realizedPermanentImpact,
-      long nextStateVersion) {
-    Objects.requireNonNull(beforeState, "beforeState");
-    Objects.requireNonNull(side, "side");
-    Objects.requireNonNull(fillQuantity, "fillQuantity");
-    Objects.requireNonNull(baseVolumeAtOpen, "baseVolumeAtOpen");
-    Objects.requireNonNull(realizedPermanentImpact, "realizedPermanentImpact");
-    String checkedParticipantHash =
-        FillContractText.requireSha256(participantInputHash, "participantInputHash");
-    String checkedFillId = FillContractText.requireIdentifier(fillId, "fillId", 128);
-    if (fillQuantity.units() <= 0L || baseVolumeAtOpen.units() <= 0L) {
-      throw new IllegalArgumentException("fill quantity and base volume must be positive");
-    }
-    if (realizedPermanentImpact.minorUnits() < 0L) {
-      throw new IllegalArgumentException("realizedPermanentImpact must be non-negative");
-    }
-    if (!mathAlgorithmVersion.equals(beforeState.mathAlgorithmVersion())) {
-      throw new IllegalArgumentException("mathAlgorithmVersion must match the before state");
-    }
-    if (tick < 0L || fillSequence < 0L || nextStateVersion < 0L) {
-      throw new IllegalArgumentException("impact transition counters must be non-negative");
-    }
-    if (tick < beforeState.lastDecayTick()) {
-      throw new IllegalArgumentException("impact transition tick must not precede the decay tick");
-    }
-
-    long pressureCap = beforeState.inventoryPressureCapBps().minorUnits();
-    long clampedTarget = clamp(regimePressureTargetBps.minorUnits(), -pressureCap, pressureCap);
-    long meanReversionRaw =
-        FixedPointMath.mulDivHalfAway(
-            Math.subtractExact(clampedTarget, beforeState.inventoryPressureBps().minorUnits()),
-            Math.subtractExact(RatePpm.RATIO_DENOMINATOR, pressureRetentionPpm.ppm()),
-            RatePpm.RATIO_DENOMINATOR);
-    long signedFillUnits =
-        side == OrderSide.BUY ? fillQuantity.units() : Math.negateExact(fillQuantity.units());
-    long playerPressureRaw =
-        playerPressureRaw(
-            pressurePerTurnoverBps.minorUnits(),
-            signedFillUnits,
-            baseVolumeAtOpen.units(),
-            beforeState.inventoryPressureBps().minorUnits(),
-            mathAlgorithmVersion);
-    playerPressureRaw =
-        clamp(
-            playerPressureRaw,
-            -playerPressureCapBps.minorUnits(),
-            playerPressureCapBps.minorUnits());
-    long afterPressureRaw =
-        clamp(
-            Math.addExact(
-                Math.addExact(beforeState.inventoryPressureBps().minorUnits(), meanReversionRaw),
-                playerPressureRaw),
-            -beforeState.inventoryPressureCapBps().minorUnits(),
-            beforeState.inventoryPressureCapBps().minorUnits());
-    long signedPermanentDelta =
-        Math.multiplyExact(side == OrderSide.BUY ? 1L : -1L, realizedPermanentImpact.minorUnits());
-    long afterPermanentRaw =
-        Math.addExact(beforeState.permanentImpact().minorUnits(), signedPermanentDelta);
-
-    return ImpactState.create(
-        beforeState.schemaVersion(),
-        beforeState.canonicalEncodingVersion(),
-        beforeState.instrumentId(),
-        RateBps.ofMinorUnits(afterPermanentRaw),
-        beforeState.permanentImpactCapBps(),
-        RateBps.ofMinorUnits(afterPressureRaw),
-        beforeState.inventoryPressureCapBps(),
-        java.util.Optional.of(checkedParticipantHash),
-        java.util.Optional.of(checkedFillId),
-        tick,
-        fillSequence,
-        mathAlgorithmVersion,
-        nextStateVersion);
-  }
-
-  /**
    * 返回压力保留值。
    *
    * @return 单位区间保留值
@@ -330,43 +221,5 @@ public final class FillImpactTransitionPolicyV1 {
         regimePressureTargetBps,
         mathAlgorithmVersion,
         policyHash);
-  }
-
-  private static long clamp(long value, long minimum, long maximum) {
-    return Math.max(minimum, Math.min(maximum, value));
-  }
-
-  private static long playerPressureRaw(
-      long amplitudeBps,
-      long signedFillUnits,
-      long baseVolumeUnits,
-      long currentPressureBps,
-      String mathAlgorithmVersion) {
-    if (!LIQUIDITY_MATH_VERSION.equals(mathAlgorithmVersion)) {
-      return FixedPointMath.mulDivHalfAway(amplitudeBps, signedFillUnits, baseVolumeUnits);
-    }
-    long amplitude = Math.max(1L, amplitudeBps);
-    long boundedCurrent = Math.max(-amplitude + 1L, Math.min(amplitude - 1L, currentPressureBps));
-    BigInteger currentRatioPpm =
-        BigInteger.valueOf(boundedCurrent)
-            .multiply(RATIO_DENOMINATOR)
-            .divide(BigInteger.valueOf(amplitude - Math.abs(boundedCurrent)));
-    BigInteger fillRatioPpm =
-        BigInteger.valueOf(signedFillUnits)
-            .multiply(RATIO_DENOMINATOR)
-            .divide(BigInteger.valueOf(baseVolumeUnits));
-    BigInteger nextRatioPpm = currentRatioPpm.add(fillRatioPpm);
-    BigInteger denominator = RATIO_DENOMINATOR.add(nextRatioPpm.abs());
-    BigInteger magnitude =
-        BigInteger.valueOf(amplitude)
-            .multiply(nextRatioPpm.abs())
-            .add(denominator.shiftRight(1))
-            .divide(denominator)
-            .min(BigInteger.valueOf(amplitude));
-    long nextPressure =
-        nextRatioPpm.signum() < 0
-            ? Math.negateExact(magnitude.longValueExact())
-            : magnitude.longValueExact();
-    return Math.subtractExact(nextPressure, currentPressureBps);
   }
 }

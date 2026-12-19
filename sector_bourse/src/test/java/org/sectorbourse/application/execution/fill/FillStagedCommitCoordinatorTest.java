@@ -261,7 +261,6 @@ class FillStagedCommitCoordinatorTest {
 
     assertThrows(IllegalArgumentException.class, builder::build);
     assertNoVisibleChange(scenario);
-    assertEquals(0, scenario.ledgerPort.prepareCalls());
   }
 
   @Test
@@ -288,8 +287,7 @@ class FillStagedCommitCoordinatorTest {
     ContextBuilder builder = FillStagedCommitTestFixture.contextBuilder();
     builder.afterImpact = FillStagedCommitTestFixture.impact(2L, 6L, 2L, 1L, true);
 
-    assertThrows(IllegalArgumentException.class, builder::build);
-    assertNoVisibleChange(scenario);
+    assertImpactProofRejected(scenario, builder);
     assertEquals(0, scenario.ledgerPort.prepareCalls());
   }
 
@@ -482,8 +480,7 @@ class FillStagedCommitCoordinatorTest {
             original.lastDecayTick(),
             original.mathAlgorithmVersion());
 
-    assertThrows(IllegalArgumentException.class, builder::build);
-    assertNoVisibleChange(scenario);
+    assertImpactProofRejected(scenario, builder);
   }
 
   @Test
@@ -499,8 +496,7 @@ class FillStagedCommitCoordinatorTest {
             1L,
             original.mathAlgorithmVersion());
 
-    assertThrows(IllegalArgumentException.class, builder::build);
-    assertNoVisibleChange(scenario);
+    assertImpactProofRejected(scenario, builder);
   }
 
   @Test
@@ -559,8 +555,7 @@ class FillStagedCommitCoordinatorTest {
     builder.afterBudget =
         new FillStagedCommitBudgetStateV1(0L, 1L, Quantity.ofUnits(10L), Quantity.ofUnits(10L), 1L);
 
-    assertThrows(IllegalArgumentException.class, builder::build);
-    assertNoVisibleChange(scenario);
+    assertImpactProofRejected(scenario, builder);
   }
 
   @Test
@@ -1193,6 +1188,16 @@ class FillStagedCommitCoordinatorTest {
     assertEquals(scenario.initialJournalState, scenario.journalState());
   }
 
+  /** 由协调器在发布前通过 Rust 冲击端口拒绝篡改证明。 */
+  private static void assertImpactProofRejected(Scenario scenario, ContextBuilder builder) {
+    org.sectorbourse.contracts.execution.fill.FillStagedCommitContextV1 tampered = builder.build();
+    FillStagedCommitResultV1 result = scenario.coordinator().commit(tampered);
+    assertEquals(FillStagedCommitStatusV1.REJECTED, result.status());
+    assertEquals(FillStagedCommitReasonCodeV1.IMPACT_MISMATCH, result.reasonCode().get());
+    assertNoVisibleChange(scenario);
+    assertEquals(0, scenario.ledgerPort.prepareCalls());
+  }
+
   /** 要求测试 ledger 委托暴露 atomic 能力。 */
   private static LedgerAtomicStagingPort atomic(LedgerStagingPort port) {
     if (!(port instanceof LedgerAtomicStagingPort)) {
@@ -1388,6 +1393,12 @@ class FillStagedCommitCoordinatorTest {
 
     /** {@inheritDoc} */
     @Override
+    public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+      return delegate.priceTransitionPort();
+    }
+
+    /** {@inheritDoc} */
+    @Override
     public MutationBarrierV1 mutationBarrier() {
       return delegate.mutationBarrier();
     }
@@ -1429,6 +1440,12 @@ class FillStagedCommitCoordinatorTest {
     @Override
     public boolean containsCommittedState(FillStagedCommitMarketStateV1 state) {
       return delegate.containsCommittedState(state);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+      return delegate.priceTransitionPort();
     }
 
     /** {@inheritDoc} */
@@ -1475,6 +1492,12 @@ class FillStagedCommitCoordinatorTest {
     @Override
     public boolean containsCommittedState(FillStagedCommitMarketStateV1 state) {
       return delegate.containsCommittedState(state);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+      return delegate.priceTransitionPort();
     }
 
     /** {@inheritDoc} */
@@ -1741,6 +1764,12 @@ class FillStagedCommitCoordinatorTest {
     @Override
     public boolean containsCommittedState(FillStagedCommitMarketStateV1 state) {
       return delegate.containsCommittedState(state);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+      return delegate.priceTransitionPort();
     }
 
     /** {@inheritDoc} */

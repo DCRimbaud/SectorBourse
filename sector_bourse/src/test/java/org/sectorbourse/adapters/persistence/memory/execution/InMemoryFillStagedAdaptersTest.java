@@ -28,6 +28,7 @@ import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
 import org.sectorbourse.modules.execution.fill.FillStagedCommitTestFixture;
 import org.sectorbourse.modules.execution.fill.FillStagedCommitTestFixture.Scenario;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** fill 适配器的 staging 可见性、幂等、冲突与 discard 测试。 */
 class InMemoryFillStagedAdaptersTest {
@@ -70,7 +71,14 @@ class InMemoryFillStagedAdaptersTest {
     Scenario scenario = FillStagedCommitTestFixture.validScenario();
     InMemoryFillStagedCommitRuntime runtime =
         new InMemoryFillStagedCommitRuntime(
-            scenario.ledgerPort, scenario.beforeMarket, scenario.mutationBarrier);
+            scenario.ledgerPort,
+            scenario.beforeMarket,
+            scenario.mutationBarrier,
+            null,
+            scenario.context.impactTransitionPolicy(),
+            null,
+            null,
+            TestMarketPriceTransitionPortV1.INSTANCE);
 
     assertTrue(runtime.currentMarketState().isPresent());
     assertFalse(runtime.findAttribution(FillStagedCommitTestFixture.IMPACT_RECORD_ID).isPresent());
@@ -89,6 +97,20 @@ class InMemoryFillStagedAdaptersTest {
                 FillStagedCommitTestFixture.ACCOUNT_ID,
                 FillStagedCommitTestFixture.LEDGER_TRANSACTION_ID)
             .isPresent());
+  }
+
+  @Test
+  void unboundImpactTransitionPortRejectsFillWithoutVisibleMutation() {
+    Scenario scenario = FillStagedCommitTestFixture.validScenario();
+    InMemoryFillStagedCommitRuntime runtime =
+        new InMemoryFillStagedCommitRuntime(
+            scenario.ledgerPort, scenario.beforeMarket, scenario.mutationBarrier);
+
+    FillStagedCommitStatusV1 status = runtime.commit(scenario.context).status();
+
+    assertEquals(FillStagedCommitStatusV1.REJECTED, status);
+    assertEquals(scenario.beforeMarket, runtime.currentMarketState().get());
+    assertEquals(0, scenario.ledgerPort.prepareCalls());
   }
 
   @Test

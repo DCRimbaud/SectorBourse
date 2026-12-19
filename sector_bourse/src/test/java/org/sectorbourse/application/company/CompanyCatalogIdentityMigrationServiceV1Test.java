@@ -123,6 +123,7 @@ import org.sectorbourse.modules.company.InMemoryCompanyLifecycleService;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
@@ -252,7 +253,11 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
         CoreSessionRuntimeStateStoreMapper.decodeWithHistory(parts);
     assertEquals(migrated, decoded.snapshot());
 
-    CoreSessionRuntime restored = CoreSessionRuntime.builder().withStateSnapshot(migrated).build();
+    CoreSessionRuntime restored =
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(migrated)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try {
       assertEquals(
           portableCompanyId,
@@ -413,7 +418,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
         persistedJournal.companyCatalogBindings().portableCompanyId(legacyCompanyId));
     assertEquals(disruptionLedger, persistedJournal.industryDisruptionLedger());
     CoreSessionRuntime restored =
-        CoreSessionRuntime.builder().withSealedStateSnapshot(decoded.snapshot()).build();
+        CoreSessionRuntime.builder()
+            .withSealedStateSnapshot(decoded.snapshot())
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try {
       assertEquals(
           portableCompanyId,
@@ -1255,7 +1263,8 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             java.util.Optional.of(participant.liquidityInput()),
             java.util.Optional.of(participant.context())),
         SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
-        (barrier, catalog, snapshot) -> new InMemoryCompanyLifecycleService(barrier, catalog));
+        (barrier, catalog, snapshot) -> new InMemoryCompanyLifecycleService(barrier, catalog),
+        TestMarketPriceTransitionPortV1.INSTANCE);
   }
 
   private static LedgerTransaction openingTransaction() {

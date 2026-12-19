@@ -63,6 +63,17 @@ public interface FillStagedCommitExecutionPortV1 extends MutationBarrierAwareV1 
   Optional<FillImpactTransitionPolicyV1> impactTransitionPolicy();
 
   /**
+   * 返回成交提交所需的 Rust 确定性市场转移端口。
+   *
+   * <p>默认返回未绑定端口，生产组合缺少注入时必须 fail-closed。
+   *
+   * @return 价格与冲击转移端口
+   */
+  default FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+    return FillStagedMarketStatePort.PriceTransitionPortV1.unbound();
+  }
+
+  /**
    * 通过规范日志键查找一个已提交的成交记录。
    *
    * @param journalIdempotencyKey 规范日志键

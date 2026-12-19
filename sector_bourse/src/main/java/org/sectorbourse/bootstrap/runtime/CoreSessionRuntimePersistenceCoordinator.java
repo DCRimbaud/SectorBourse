@@ -694,11 +694,45 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
       OrderCapacityPolicyV1 orderCapacityPolicy,
       CompanyCatalogV1 companyCatalog,
       CampaignStartConfigurationV1 legacyCampaignStartConfiguration) {
+    return restoreSealed(
+        stateStore,
+        loaded,
+        riskPolicy,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound());
+  }
+
+  /**
+   * 使用显式 Rust 价格与冲击转移端口恢复 MARKET v5 sealed 运行时。
+   *
+   * @param stateStore canonical 状态存储
+   * @param loaded 恢复前刚捕获的不可变加载结果
+   * @param riskPolicy 玩家风险阈值
+   * @param marketDayOpenSource 后续开盘来源或 {@code null}
+   * @param orderCapacityPolicy 只限制新订单的当前容量策略
+   * @param companyCatalog 后续新公司身份使用的当前目录
+   * @param legacyCampaignStartConfiguration 旧 journal 过渡配置或 {@code null}
+   * @param priceTransition Rust 单源市场价格与冲击转移端口
+   * @return sealed 运行时协调器
+   */
+  public static CoreSessionRuntimePersistenceCoordinator restoreSealed(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(loaded, "loaded");
     Objects.requireNonNull(riskPolicy, "riskPolicy");
     Objects.requireNonNull(orderCapacityPolicy, "orderCapacityPolicy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
+    Objects.requireNonNull(priceTransition, "priceTransition");
     LoadOutcome effective = loaded;
     if (stateStore instanceof SaveAttemptStateStore) {
       effective =
@@ -721,6 +755,7 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
             .withRiskPolicy(riskPolicy)
             .withOrderCapacityPolicy(orderCapacityPolicy)
             .withCompanyCatalog(companyCatalog)
+            .withPriceTransitionPort(priceTransition)
             .withIndustryDisruptionLedger(journal.industryDisruptionLedger());
     if (marketDayOpenSource != null) {
       builder.withMarketDayOpenSource(marketDayOpenSource);

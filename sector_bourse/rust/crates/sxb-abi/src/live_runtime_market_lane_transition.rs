@@ -244,7 +244,7 @@ impl DayStateRequest {
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ImpactStateRequest {
+pub(super) struct ImpactStateRequest {
     schema_version: u32,
     canonical_encoding_version: u32,
     instrument_id: String,
@@ -262,7 +262,7 @@ struct ImpactStateRequest {
 }
 
 impl ImpactStateRequest {
-    fn into_domain(self) -> ApiResult<ImpactState> {
+    pub(super) fn into_domain(self) -> ApiResult<ImpactState> {
         let state = ImpactState::new(
             self.schema_version,
             self.canonical_encoding_version,
@@ -283,6 +283,27 @@ impl ImpactStateRequest {
             return Err(INPUT_DIAGNOSTIC);
         }
         Ok(state)
+    }
+
+    /// 把已校验的冲击状态转换为共享 ABI 编码形状，供无状态结果复用。
+    #[cfg(test)]
+    pub(super) fn from_domain(state: &ImpactState) -> Self {
+        Self {
+            schema_version: state.schema_version(),
+            canonical_encoding_version: state.canonical_encoding_version(),
+            instrument_id: state.instrument_id().to_owned(),
+            permanent_impact: state.permanent_impact().minor_units(),
+            permanent_impact_cap_bps: state.permanent_impact_cap_bps().minor_units(),
+            inventory_pressure_bps: state.inventory_pressure_bps().minor_units(),
+            inventory_pressure_cap_bps: state.inventory_pressure_cap_bps().minor_units(),
+            last_pressure_input_hash: Nullable(state.last_pressure_input_hash().map(str::to_owned)),
+            last_pressure_fill_id: Nullable(state.last_pressure_fill_id().map(str::to_owned)),
+            last_decay_tick: state.last_decay_tick(),
+            last_fill_seq: state.last_fill_seq(),
+            math_algorithm_version: state.math_algorithm_version().to_owned(),
+            state_version: state.state_version(),
+            impact_state_hash: state.impact_state_hash().to_owned(),
+        }
     }
 }
 

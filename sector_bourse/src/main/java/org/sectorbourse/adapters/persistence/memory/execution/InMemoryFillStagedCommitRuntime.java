@@ -20,6 +20,7 @@ import org.sectorbourse.contracts.execution.fill.FillJournalEntryV1;
 import org.sectorbourse.contracts.execution.fill.FillParticipantImpactRecordV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitArchiveMatchV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitArchivePortV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitClosureValidatorV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitContextV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitExecutionPortV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -417,6 +418,12 @@ public final class InMemoryFillStagedCommitRuntime implements FillStagedCommitEx
     return Optional.ofNullable(impactTransitionPolicy);
   }
 
+  /** 返回本成交 runtime 注入的 Rust 确定性市场转移端口。 */
+  @Override
+  public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+    return priceTransition;
+  }
+
   /**
    * 查找一条已提交归因记录。
    *
@@ -653,6 +660,7 @@ public final class InMemoryFillStagedCommitRuntime implements FillStagedCommitEx
               record.journalEntry(),
               snapshot.impactTransitionPolicy(),
               record.stage3Evidence().orElse(null));
+      FillStagedCommitClosureValidatorV1.validateRecordImpactTransition(restored, priceTransition);
       Optional<LedgerTransaction> ledgerTransaction =
           ledger.findCommittedTransaction(
               record.accountId(), record.ledgerTransaction().transactionId());

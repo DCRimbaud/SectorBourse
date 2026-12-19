@@ -43,6 +43,7 @@ import org.sectorbourse.contracts.runtime.RuntimeFillSealedPortfolioSnapshotV1;
 import org.sectorbourse.contracts.runtime.RuntimeFillSealedSnapshotV1;
 import org.sectorbourse.contracts.runtime.RuntimeFillSnapshotV1;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** sealed fill runtime 近期恢复、归档保留与 fail-closed 捕获回归。 */
 class SealedFillRuntimeRestoreTest {
@@ -58,7 +59,8 @@ class SealedFillRuntimeRestoreTest {
             sealed,
             fixture.runtime.barrier,
             fixture.runtime.lotStore,
-            fixture.runtime.stage3Authority);
+            fixture.runtime.stage3Authority,
+            TestMarketPriceTransitionPortV1.INSTANCE);
 
     assertEquals(
         sealed.currentMarketState(),
@@ -93,7 +95,8 @@ class SealedFillRuntimeRestoreTest {
             fixture.runtime.barrier,
             fixture.runtime.lotStore,
             fixture.runtime.stage3Authority,
-            configuration);
+            configuration,
+            TestMarketPriceTransitionPortV1.INSTANCE);
 
     assertEquals(sealed, restored.captureSealedSnapshot());
     assertEquals(sealed.primary().archivedRecords(), restored.archivedRecords(instrumentId));
@@ -111,7 +114,8 @@ class SealedFillRuntimeRestoreTest {
                 fixture.runtime.barrier,
                 fixture.runtime.lotStore,
                 fixture.runtime.stage3Authority,
-                wrongPrimary));
+                wrongPrimary,
+                TestMarketPriceTransitionPortV1.INSTANCE));
   }
 
   @Test
@@ -129,7 +133,8 @@ class SealedFillRuntimeRestoreTest {
             sealed,
             fixture.runtime.barrier,
             fixture.runtime.lotStore,
-            fixture.runtime.stage3Authority);
+            fixture.runtime.stage3Authority,
+            TestMarketPriceTransitionPortV1.INSTANCE);
     FillStagedCommitParticipantV1 participant = new PassThroughParticipant(fixture.runtime.barrier);
 
     FillStagedCommitContextV1 exact =

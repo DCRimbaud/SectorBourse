@@ -16,14 +16,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitRecordV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitStatusV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
+import org.sectorbourse.contracts.market.ImpactState;
 import org.sectorbourse.contracts.market.LiquidityDayState;
 import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.runtime.RuntimeFillSnapshotV1;
@@ -56,7 +59,12 @@ class InMemoryFillRuntimeSnapshotTest {
 
     InMemoryFillStagedCommitRuntime restored =
         InMemoryFillStagedCommitRuntime.restoreSnapshot(
-            scenario.ledgerPort, snapshot, scenario.mutationBarrier, null, null);
+            scenario.ledgerPort,
+            snapshot,
+            scenario.mutationBarrier,
+            null,
+            null,
+            TestMarketPriceTransitionPortV1.INSTANCE);
 
     assertEquals(snapshot, restored.captureSnapshot());
     assertNotNull(restored.findJournalEntry(record.journalEntry().journalIdempotencyKey()).get());
@@ -89,7 +97,12 @@ class InMemoryFillRuntimeSnapshotTest {
         IllegalArgumentException.class,
         () ->
             InMemoryFillStagedCommitRuntime.restoreSnapshot(
-                emptyLedger, snapshot, scenario.mutationBarrier, null, null));
+                emptyLedger,
+                snapshot,
+                scenario.mutationBarrier,
+                null,
+                null,
+                TestMarketPriceTransitionPortV1.INSTANCE));
   }
 
   @Test
@@ -203,6 +216,33 @@ class InMemoryFillRuntimeSnapshotTest {
               long spreadBps,
               long effectiveSpreadBps) {
             throw new AssertionError("ABI103 must not be invoked directly by the lane owner");
+          }
+
+          @Override
+          public ImpactState transitionImpact(
+              FillImpactTransitionPolicyV1 policy,
+              ImpactState beforeState,
+              OrderSide side,
+              Quantity fillQuantity,
+              Quantity baseVolumeAtOpen,
+              String participantInputHash,
+              String fillId,
+              long tick,
+              long fillSequence,
+              RateBps realizedPermanentImpact,
+              long nextStateVersion) {
+            return TestMarketPriceTransitionPortV1.INSTANCE.transitionImpact(
+                policy,
+                beforeState,
+                side,
+                fillQuantity,
+                baseVolumeAtOpen,
+                participantInputHash,
+                fillId,
+                tick,
+                fillSequence,
+                realizedPermanentImpact,
+                nextStateVersion);
           }
 
           @Override

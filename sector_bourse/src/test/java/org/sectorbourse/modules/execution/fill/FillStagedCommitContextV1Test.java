@@ -4,12 +4,16 @@
  */
 package org.sectorbourse.modules.execution.fill;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.execution.FillProposalV1;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitReasonCodeV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitResultV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitStatusV1;
 import org.sectorbourse.contracts.ledger.AccountCode;
 import org.sectorbourse.contracts.ledger.LedgerPosting;
 import org.sectorbourse.contracts.ledger.LedgerStatus;
@@ -130,6 +134,7 @@ class FillStagedCommitContextV1Test {
 
   @Test
   void rejectsImpactPolicyVariationThatDoesNotMatchTheProjectedState() {
+    FillStagedCommitTestFixture.Scenario scenario = FillStagedCommitTestFixture.validScenario();
     ContextBuilder builder = FillStagedCommitTestFixture.contextBuilder();
     builder.impactPolicy =
         FillImpactTransitionPolicyV1.create(
@@ -139,7 +144,10 @@ class FillStagedCommitContextV1Test {
             RateBps.ofMinorUnits(0L),
             "market-math-v1");
 
-    assertThrows(IllegalArgumentException.class, builder::build);
+    FillStagedCommitResultV1 result = scenario.coordinator().commit(builder.build());
+
+    assertEquals(FillStagedCommitStatusV1.REJECTED, result.status());
+    assertEquals(FillStagedCommitReasonCodeV1.IMPACT_MISMATCH, result.reasonCode().get());
   }
 
   @Test

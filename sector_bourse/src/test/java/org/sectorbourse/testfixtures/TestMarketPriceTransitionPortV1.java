@@ -5,16 +5,26 @@
  */
 package org.sectorbourse.testfixtures;
 
+import java.math.BigInteger;
 import java.util.Optional;
+import org.sectorbourse.contracts.execution.OrderSide;
+import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
+import org.sectorbourse.contracts.market.FixedPointMath;
+import org.sectorbourse.contracts.market.ImpactState;
 import org.sectorbourse.contracts.market.LiquidityDayState;
 import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.contracts.market.Quantity;
+import org.sectorbourse.contracts.market.RateBps;
+import org.sectorbourse.contracts.market.RatePpm;
 
 /** 测试专用的确定性价格与双边报价独立实现。 */
 public final class TestMarketPriceTransitionPortV1
     implements FillStagedMarketStatePort.PriceTransitionPortV1 {
+  private static final BigInteger RATIO_DENOMINATOR = BigInteger.valueOf(RatePpm.RATIO_DENOMINATOR);
+
   /** 无状态测试单例。 */
   public static final TestMarketPriceTransitionPortV1 INSTANCE =
       new TestMarketPriceTransitionPortV1();
@@ -199,6 +209,129 @@ public final class TestMarketPriceTransitionPortV1
             before.availability(),
             before.executablePrice(),
             before.participantContext()));
+  }
+
+  @Override
+  public ImpactState transitionImpact(
+      FillImpactTransitionPolicyV1 policy,
+      ImpactState beforeState,
+      OrderSide side,
+      Quantity fillQuantity,
+      Quantity baseVolumeAtOpen,
+      String participantInputHash,
+      String fillId,
+      long tick,
+      long fillSequence,
+      RateBps realizedPermanentImpact,
+      long nextStateVersion) {
+    String checkedParticipantHash =
+        org.sectorbourse.contracts.execution.fill.FillContractText.requireSha256(
+            participantInputHash, "participantInputHash");
+    String checkedFillId =
+        org.sectorbourse.contracts.execution.fill.FillContractText.requireIdentifier(
+            fillId, "fillId", 128);
+    if (fillQuantity.units() <= 0L || baseVolumeAtOpen.units() <= 0L) {
+      throw new IllegalArgumentException("fill quantity and base volume must be positive");
+    }
+    if (realizedPermanentImpact.minorUnits() < 0L) {
+      throw new IllegalArgumentException("realizedPermanentImpact must be non-negative");
+    }
+    if (!policy.mathAlgorithmVersion().equals(beforeState.mathAlgorithmVersion())) {
+      throw new IllegalArgumentException("mathAlgorithmVersion must match the before state");
+    }
+    if (tick < 0L || fillSequence < 0L || nextStateVersion < 0L) {
+      throw new IllegalArgumentException("impact transition counters must be non-negative");
+    }
+    if (tick < beforeState.lastDecayTick()) {
+      throw new IllegalArgumentException("impact transition tick must not precede the decay tick");
+    }
+
+    long pressureCap = beforeState.inventoryPressureCapBps().minorUnits();
+    long clampedTarget =
+        clamp(policy.regimePressureTargetBps().minorUnits(), -pressureCap, pressureCap);
+    long meanReversionRaw =
+        FixedPointMath.mulDivHalfAway(
+            Math.subtractExact(clampedTarget, beforeState.inventoryPressureBps().minorUnits()),
+            Math.subtractExact(RatePpm.RATIO_DENOMINATOR, policy.pressureRetentionPpm().ppm()),
+            RatePpm.RATIO_DENOMINATOR);
+    long signedFillUnits =
+        side == OrderSide.BUY ? fillQuantity.units() : Math.negateExact(fillQuantity.units());
+    long playerPressureRaw =
+        playerPressureRaw(
+            policy.pressurePerTurnoverBps().minorUnits(),
+            signedFillUnits,
+            baseVolumeAtOpen.units(),
+            beforeState.inventoryPressureBps().minorUnits(),
+            policy.mathAlgorithmVersion());
+    playerPressureRaw =
+        clamp(
+            playerPressureRaw,
+            -policy.playerPressureCapBps().minorUnits(),
+            policy.playerPressureCapBps().minorUnits());
+    long afterPressureRaw =
+        clamp(
+            Math.addExact(
+                Math.addExact(beforeState.inventoryPressureBps().minorUnits(), meanReversionRaw),
+                playerPressureRaw),
+            -beforeState.inventoryPressureCapBps().minorUnits(),
+            beforeState.inventoryPressureCapBps().minorUnits());
+    long signedPermanentDelta =
+        Math.multiplyExact(side == OrderSide.BUY ? 1L : -1L, realizedPermanentImpact.minorUnits());
+    long afterPermanentRaw =
+        Math.addExact(beforeState.permanentImpact().minorUnits(), signedPermanentDelta);
+
+    return ImpactState.create(
+        beforeState.schemaVersion(),
+        beforeState.canonicalEncodingVersion(),
+        beforeState.instrumentId(),
+        RateBps.ofMinorUnits(afterPermanentRaw),
+        beforeState.permanentImpactCapBps(),
+        RateBps.ofMinorUnits(afterPressureRaw),
+        beforeState.inventoryPressureCapBps(),
+        Optional.of(checkedParticipantHash),
+        Optional.of(checkedFillId),
+        tick,
+        fillSequence,
+        policy.mathAlgorithmVersion(),
+        nextStateVersion);
+  }
+
+  private static long clamp(long value, long minimum, long maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
+  }
+
+  private static long playerPressureRaw(
+      long amplitudeBps,
+      long signedFillUnits,
+      long baseVolumeUnits,
+      long currentPressureBps,
+      String mathAlgorithmVersion) {
+    if (!FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION.equals(mathAlgorithmVersion)) {
+      return FixedPointMath.mulDivHalfAway(amplitudeBps, signedFillUnits, baseVolumeUnits);
+    }
+    long amplitude = Math.max(1L, amplitudeBps);
+    long boundedCurrent = Math.max(-amplitude + 1L, Math.min(amplitude - 1L, currentPressureBps));
+    BigInteger currentRatioPpm =
+        BigInteger.valueOf(boundedCurrent)
+            .multiply(RATIO_DENOMINATOR)
+            .divide(BigInteger.valueOf(amplitude - Math.abs(boundedCurrent)));
+    BigInteger fillRatioPpm =
+        BigInteger.valueOf(signedFillUnits)
+            .multiply(RATIO_DENOMINATOR)
+            .divide(BigInteger.valueOf(baseVolumeUnits));
+    BigInteger nextRatioPpm = currentRatioPpm.add(fillRatioPpm);
+    BigInteger denominator = RATIO_DENOMINATOR.add(nextRatioPpm.abs());
+    BigInteger magnitude =
+        BigInteger.valueOf(amplitude)
+            .multiply(nextRatioPpm.abs())
+            .add(denominator.shiftRight(1))
+            .divide(denominator)
+            .min(BigInteger.valueOf(amplitude));
+    long nextPressure =
+        nextRatioPpm.signum() < 0
+            ? Math.negateExact(magnitude.longValueExact())
+            : magnitude.longValueExact();
+    return Math.subtractExact(nextPressure, currentPressureBps);
   }
 
   private static long halfSpreadRaw(long markRaw, long spreadBps) {

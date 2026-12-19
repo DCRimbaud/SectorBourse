@@ -6,6 +6,10 @@
 package org.sectorbourse.contracts.execution.fill;
 
 import java.util.Optional;
+import org.sectorbourse.contracts.execution.OrderSide;
+import org.sectorbourse.contracts.market.ImpactState;
+import org.sectorbourse.contracts.market.Quantity;
+import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.runtime.MutationBarrierAwareV1;
 
 /**
@@ -84,6 +88,39 @@ public interface FillStagedMarketStatePort extends MutationBarrierAwareV1 {
      */
     default Optional<FillStagedCommitMarketStateV1> closeDay(FillStagedCommitMarketStateV1 before) {
       throw new IllegalStateException("market lane transition port is unbound");
+    }
+
+    /**
+     * 按版本化冲击策略推导成交后的完整冲击状态。
+     *
+     * <p>实现必须由 Rust 单源数学提供；本方法只接收不可变策略和成交输入，不包含 Java 公式回退。
+     *
+     * @param policy 本次成交冻结的冲击策略
+     * @param beforeState 成交前已提交冲击状态
+     * @param side 成交方向
+     * @param fillQuantity 已实现数量
+     * @param baseVolumeAtOpen 开日基础成交量
+     * @param participantInputHash 参与者输入哈希
+     * @param fillId 成交标识
+     * @param tick 当前成交 tick
+     * @param fillSequence 下一成交序列号
+     * @param realizedPermanentImpact 已实现永久冲击
+     * @param nextStateVersion 下一冲击状态版本
+     * @return 闭合的成交后冲击状态
+     */
+    default ImpactState transitionImpact(
+        FillImpactTransitionPolicyV1 policy,
+        ImpactState beforeState,
+        OrderSide side,
+        Quantity fillQuantity,
+        Quantity baseVolumeAtOpen,
+        String participantInputHash,
+        String fillId,
+        long tick,
+        long fillSequence,
+        RateBps realizedPermanentImpact,
+        long nextStateVersion) {
+      throw new IllegalStateException("fill impact transition port is unbound");
     }
   }
 
@@ -172,4 +209,15 @@ public interface FillStagedMarketStatePort extends MutationBarrierAwareV1 {
    * @return 仅当该状态位于已提交祖先链中时为 {@code true}
    */
   boolean containsCommittedState(FillStagedCommitMarketStateV1 state);
+
+  /**
+   * 返回驱动该市场所有者的确定性价格与冲击转移端口。
+   *
+   * <p>默认返回显式未绑定端口，确保缺少生产注入时 fail-closed，而不在 Java 中重算业务结果。
+   *
+   * @return 市场价格与冲击转移端口
+   */
+  default PriceTransitionPortV1 priceTransitionPort() {
+    return PriceTransitionPortV1.unbound();
+  }
 }

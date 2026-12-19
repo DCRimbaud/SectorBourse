@@ -28,6 +28,8 @@ import org.sectorbourse.bootstrap.runtime.MarketSealedMigrationTransactionV1;
 import org.sectorbourse.bootstrap.runtime.MarketSealedMigrationTransactionV1.ResultV1;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeComponentV1;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
+import org.sectorbourse.bootstrap.runtime.SessionRuntimeRiskProjectionV1;
+import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
 import org.sectorbourse.contracts.execution.ExecutionDayTickFenceV1;
 import org.sectorbourse.contracts.execution.OrderSide;
@@ -37,6 +39,7 @@ import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.journal.SectorBourseJournalSnapshotV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.RateBps;
+import org.sectorbourse.contracts.order.OrderCapacityPolicyV1;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
@@ -54,6 +57,7 @@ import org.sectorbourse.contracts.persistence.SaveAttemptSettlementStatusV1;
 import org.sectorbourse.contracts.persistence.SaveRequest;
 import org.sectorbourse.contracts.persistence.SaveWriteModeV1;
 import org.sectorbourse.contracts.persistence.StateStore;
+import org.sectorbourse.contracts.risk.StockRiskPolicyV1;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSealedSnapshotV1;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSnapshotV1;
 import org.sectorbourse.contracts.runtime.MarketRuntimeConfigurationV1;
@@ -64,6 +68,7 @@ import org.sectorbourse.contracts.save.SaveAttemptRecoveryRecordV1;
 import org.sectorbourse.contracts.save.SaveDiskEvidenceV1;
 import org.sectorbourse.contracts.wallet.WalletPersistenceScopeV1;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** 完整 MARKET 到 sealed v5 的显式 StateStore 迁移事务回归。 */
 class MarketSealedMigrationTransactionV1Test {
@@ -115,7 +120,7 @@ class MarketSealedMigrationTransactionV1Test {
 
     CoreSessionRuntimeSealedSnapshotV1 restoredSnapshot;
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restoreSealed(store)) {
+        restoreSealedWithPriceTransition(store)) {
       restoredSnapshot = coordinator.runtime().captureSealedStateSnapshot();
       assertEquals(sealed, restoredSnapshot);
       assertEquals(0, coordinator.journalSnapshot().companyNewsArchive().entryCount());
@@ -158,9 +163,7 @@ class MarketSealedMigrationTransactionV1Test {
   void fullGenerationCannotUseExplicitSealedRestore() {
     Fixture fixture = fixture();
     InMemoryStateStore store = seededStore(fixture);
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> CoreSessionRuntimePersistenceCoordinator.restoreSealed(store));
+    assertThrows(IllegalArgumentException.class, () -> restoreSealedWithPriceTransition(store));
   }
 
   @Test
@@ -218,7 +221,10 @@ class MarketSealedMigrationTransactionV1Test {
     Fixture fixture = fixture();
     InMemoryStateStore v5Store = new InMemoryStateStore(new TreeMap<String, String>());
     CoreSessionRuntime fresh =
-        CoreSessionRuntime.builder().withStateSnapshot(fixture.snapshot).build();
+        CoreSessionRuntime.builder()
+            .withStateSnapshot(fixture.snapshot)
+            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .build();
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             v5Store,
@@ -240,13 +246,13 @@ class MarketSealedMigrationTransactionV1Test {
     assertTrue(persisted.fillPortfolio().primary().archivedRecords().size() > 0);
     assertEquals(FILL_COUNT * 2L + 1L, persisted.fillPortfolio().primary().displayHistory().size());
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restore(v5Store)) {
+        restoreWithPriceTransition(v5Store)) {
       assertEquals(persisted, coordinator.runtime().captureSealedStateSnapshot());
       assertThrows(IllegalStateException.class, coordinator.runtime()::captureStateSnapshot);
     }
     String firstMarketText = v5Store.load().selectedPartTexts().get(GenerationDomain.MARKET);
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restore(v5Store)) {
+        restoreWithPriceTransition(v5Store)) {
       SaveAttemptResult repeated =
           coordinator.save(
               "sealed-production-repeat-save",
@@ -273,7 +279,7 @@ class MarketSealedMigrationTransactionV1Test {
         CoreSessionRuntimeStateStoreMapper.marketEncodingVersion(
             legacyStore.load().selectedPartTexts()));
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restore(legacyStore)) {
+        restoreWithPriceTransition(legacyStore)) {
       assertEquals(fixture.snapshot, coordinator.runtime().captureStateSnapshot());
     }
   }
@@ -319,8 +325,7 @@ class MarketSealedMigrationTransactionV1Test {
         migratedRoot,
         repeated.loadOutcome().root().orElseThrow(AssertionError::new).rootCommitId().value());
 
-    try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restore(store)) {
+    try (CoreSessionRuntimePersistenceCoordinator coordinator = restoreWithPriceTransition(store)) {
       assertEquals(fixture.snapshot, coordinator.runtime().captureStateSnapshot());
     }
   }
@@ -397,13 +402,40 @@ class MarketSealedMigrationTransactionV1Test {
             StateStoreTestFixtures.metadata(42L));
     assertTrue(result.saveResult().confirmed());
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
-        CoreSessionRuntimePersistenceCoordinator.restoreSealed(store)) {
+        restoreSealedWithPriceTransition(store)) {
       assertTrue(coordinator.journalSnapshot().companyNewsArchive().entries().contains(historical));
     }
   }
 
   private static InMemoryStateStore seededStore(Fixture fixture) {
     return seededStore(fixture.parts);
+  }
+
+  private static CoreSessionRuntimePersistenceCoordinator restoreSealedWithPriceTransition(
+      StateStore store) {
+    return CoreSessionRuntimePersistenceCoordinator.restoreSealed(
+        store,
+        store.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        TestMarketPriceTransitionPortV1.INSTANCE);
+  }
+
+  private static CoreSessionRuntimePersistenceCoordinator restoreWithPriceTransition(
+      StateStore store) {
+    return CoreSessionRuntimePersistenceCoordinator.restore(
+        store,
+        store.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        TestMarketPriceTransitionPortV1.INSTANCE);
   }
 
   private static InMemoryStateStore seededStore(Map<GenerationDomain, String> parts) {

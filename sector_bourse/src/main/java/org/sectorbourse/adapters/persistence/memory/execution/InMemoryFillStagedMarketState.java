@@ -212,6 +212,12 @@ final class InMemoryFillStagedMarketState implements FillStagedMarketStatePort {
     return mutationBarrier;
   }
 
+  /** 返回注入的 Rust 确定性市场转移端口，供成交闭包与恢复校验复用。 */
+  @Override
+  public FillStagedMarketStatePort.PriceTransitionPortV1 priceTransitionPort() {
+    return priceTransition;
+  }
+
   /**
    * 在成交已提交后发布下一 tick 的纯市场状态。
    *

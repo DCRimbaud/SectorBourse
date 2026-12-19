@@ -32,6 +32,7 @@ use sxb_statestore::{
 mod buffer_bridge;
 mod generation_assembly_shadow;
 mod live_runtime_equity_valuation;
+mod live_runtime_fill_impact_transition;
 mod live_runtime_handle;
 mod live_runtime_industry_disruption_valuation;
 mod live_runtime_market_lane_transition;
@@ -155,6 +156,7 @@ const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE: jint = 104;
 const LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION: jint = 105;
 const LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION: jint = 106;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE: jint = 107;
+const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -979,6 +981,10 @@ fn dispatch_live_runtime_buffer_operation(
             Ok(live_runtime_market_lane_transition::evaluate_json(request))
         }
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT if handle_id == 0 => {
+            Ok(live_runtime_fill_impact_transition::evaluate_json(request))
+        }
+        LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT => Err(buffer_bridge::STATUS_INVALID_REQUEST),
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
             Ok(live_runtime_handle::snapshot(handle_id))
         }
@@ -1211,7 +1217,8 @@ mod tests {
         LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY,
         LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY, LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES,
         LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT, LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG,
-        LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT, LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE,
+        LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT, LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT,
+        LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE,
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE,
     };
 
@@ -1325,6 +1332,7 @@ mod tests {
             106
         );
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE, 107);
+        assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT, 108);
     }
 
     #[test]

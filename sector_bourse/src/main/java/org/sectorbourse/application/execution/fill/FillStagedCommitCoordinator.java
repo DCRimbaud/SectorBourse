@@ -450,7 +450,7 @@ public final class FillStagedCommitCoordinator {
   }
 
   /** 校验对象哈希、身份、预算，以及完整的 ImpactState 转移证明。 */
-  private static void validateBeforeState(
+  private void validateBeforeState(
       FillStagedCommitContextV1 context, FillStagedCommitStage3EvidenceV1 evidence) {
     if (evidence == null) {
       FillStagedCommitClosureValidatorV1.validateStageTwoContext(context);
@@ -461,7 +461,7 @@ public final class FillStagedCommitCoordinator {
   }
 
   /** 在共享闭包后校验已提交对象哈希与成交投影。 */
-  private static void validateProjectedBeforeState(FillStagedCommitContextV1 context) {
+  private void validateProjectedBeforeState(FillStagedCommitContextV1 context) {
     FillStagedCommitMarketStateV1 before = context.beforeMarketState();
     requireHash(
         MarketObjectHashVerifier.verifyLiquiditySnapshot(before.snapshot()),
@@ -507,17 +507,20 @@ public final class FillStagedCommitCoordinator {
     ImpactState expectedAfter;
     try {
       expectedAfter =
-          policy.transition(
-              before.impactState(),
-              context.intent().side(),
-              context.actualFillQuantity(),
-              snapshot.baseVolumeAtOpen(),
-              context.participantLiquidityInputHash(),
-              context.fillId(),
-              budget.tick(),
-              context.afterBudget().fillSequence(),
-              context.proposal().realizedPermanentImpactBps(),
-              FixedPointMath.checkedAdd(before.impactState().stateVersion(), 1L));
+          market
+              .priceTransitionPort()
+              .transitionImpact(
+                  policy,
+                  before.impactState(),
+                  context.intent().side(),
+                  context.actualFillQuantity(),
+                  snapshot.baseVolumeAtOpen(),
+                  context.participantLiquidityInputHash(),
+                  context.fillId(),
+                  budget.tick(),
+                  context.afterBudget().fillSequence(),
+                  context.proposal().realizedPermanentImpactBps(),
+                  FixedPointMath.checkedAdd(before.impactState().stateVersion(), 1L));
     } catch (RuntimeException exception) {
       throw new PreparationFailure(FillStagedCommitReasonCodeV1.IMPACT_MISMATCH);
     }
