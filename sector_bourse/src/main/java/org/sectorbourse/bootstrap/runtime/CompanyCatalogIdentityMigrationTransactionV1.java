@@ -1,7 +1,8 @@
 /*
  * 职责：把公司目录联合迁移候选与历史新闻档案作为一个新代次提交到 canonical StateStore。
- * 边界：不修改旧根或旧代次；Java 六域完整编码，Rust live HISTORY 经值型端口重键。
- * 失败语义：读档、预览、候选闭包、journal 重写或 StateStore 保存任一失败都不得发布半成品。
+ * 边界：不修改旧根或旧代次；Java 六域完整编码，公司生命周期迁移与 HISTORY 重键经显式 Rust 值型端口。
+ * 失败语义：端口缺失、读档、预览、候选闭包、journal 重写或 StateStore 保存任一失败都不得发布半成品。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.bootstrap.runtime;
 
@@ -19,6 +20,7 @@ import org.sectorbourse.adapters.persistence.memory.RustLiveHistoryPartCodec;
 import org.sectorbourse.adapters.persistence.memory.SectorBourseJournalCodec;
 import org.sectorbourse.application.company.CompanyCatalogIdentityMigrationServiceV1;
 import org.sectorbourse.application.company.CompanyCatalogIdentityMigrationServiceV1.MigrationResultV1;
+import org.sectorbourse.application.company.CompanyCatalogLifecycleMigrationV1;
 import org.sectorbourse.application.company.CompanyNewsArchiveDerivationV1;
 import org.sectorbourse.contracts.company.CompanyCatalogBindingJournalSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyCatalogBindingV1;
@@ -88,14 +90,24 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
 
   /** 使用当前 active root 元数据提交一个新代次。 */
   public static ResultV1 apply(
-      StateStore stateStore, CompanyCatalogMigrationPlanV1 plan, String attemptId) {
+      StateStore stateStore,
+      CompanyCatalogMigrationPlanV1 plan,
+      String attemptId,
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
     Objects.requireNonNull(stateStore, "stateStore");
+    Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
     LoadOutcome loaded = resolvePendingIfNeeded(stateStore, stateStore.load());
     if (!loaded.root().isPresent()) {
       throw new IllegalStateException("company migration requires an active root");
     }
     return applyFromLoaded(
-        stateStore, loaded, plan, attemptId, loaded.root().get().metadata(), null);
+        stateStore,
+        loaded,
+        plan,
+        attemptId,
+        loaded.root().get().metadata(),
+        null,
+        lifecycleMigrationPort);
   }
 
   /** 使用调用方显式根元数据提交一个新代次。 */
@@ -103,51 +115,65 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       StateStore stateStore,
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
-      RootMetadata metadata) {
+      RootMetadata metadata,
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(metadata, "metadata");
+    Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
     return applyFromLoaded(
         stateStore,
         resolvePendingIfNeeded(stateStore, stateStore.load()),
         plan,
         attemptId,
         metadata,
-        null);
+        null,
+        lifecycleMigrationPort);
   }
 
-  /** 使用注入的 Rust HISTORY 重键端口提交一个新代次。 */
+  /** 使用注入的 Rust HISTORY 重键端口和生命周期迁移端口提交一个新代次。 */
   public static ResultV1 applyWithRustRekey(
       StateStore stateStore,
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
-      CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort) {
+      CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort,
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(rustRekeyPort, "rustRekeyPort");
+    Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
     LoadOutcome loaded = resolvePendingIfNeeded(stateStore, stateStore.load());
     if (!loaded.root().isPresent()) {
       throw new IllegalStateException("company migration requires an active root");
     }
     return applyFromLoaded(
-        stateStore, loaded, plan, attemptId, loaded.root().get().metadata(), rustRekeyPort);
+        stateStore,
+        loaded,
+        plan,
+        attemptId,
+        loaded.root().get().metadata(),
+        rustRekeyPort,
+        lifecycleMigrationPort);
   }
 
-  /** 使用显式根元数据和 Rust HISTORY 重键端口提交一个新代次。 */
+  /** 使用显式根元数据、Rust HISTORY 重键端口和生命周期迁移端口提交一个新代次。 */
   public static ResultV1 applyWithRustRekey(
       StateStore stateStore,
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
       RootMetadata metadata,
-      CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort) {
+      CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort,
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(metadata, "metadata");
     Objects.requireNonNull(rustRekeyPort, "rustRekeyPort");
+    Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
     return applyFromLoaded(
         stateStore,
         resolvePendingIfNeeded(stateStore, stateStore.load()),
         plan,
         attemptId,
         metadata,
-        rustRekeyPort);
+        rustRekeyPort,
+        lifecycleMigrationPort);
   }
 
   private static ResultV1 applyFromLoaded(
@@ -156,10 +182,12 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
       RootMetadata metadata,
-      CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort) {
+      CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort,
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
     Objects.requireNonNull(plan, "plan");
     Objects.requireNonNull(attemptId, "attemptId");
     Objects.requireNonNull(metadata, "metadata");
+    Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
     if (!loaded.writeAllowed() || loaded.selectedPartTexts().isEmpty()) {
       throw new IllegalStateException(
           "company migration requires a writable complete generation: "
@@ -189,7 +217,8 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
     }
     DecodedRuntimeParts decoded = CoreSessionRuntimeStateStoreMapper.decodeWithHistory(sourceParts);
     MigrationResultV1 migration =
-        CompanyCatalogIdentityMigrationServiceV1.migrate(decoded.snapshot(), plan);
+        CompanyCatalogIdentityMigrationServiceV1.migrate(
+            decoded.snapshot(), plan, lifecycleMigrationPort);
     SectorBourseJournalSnapshotV1 currentJournal =
         SectorBourseJournalCodec.decode(sourceParts.get(GenerationDomain.JOURNAL));
     CompanyNewsArchiveSnapshotV1 migratedArchive =

@@ -122,6 +122,7 @@ import org.sectorbourse.contracts.wallet.WalletSagaJournalSnapshotV1;
 import org.sectorbourse.modules.company.InMemoryCompanyLifecycleService;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
+import org.sectorbourse.testfixtures.TestCompanyCatalogLifecycleMigrationPortV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
@@ -202,8 +203,18 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             catalog);
     String targetInstrumentId = plan.items().get(0).targetInstrumentId();
 
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            CompanyCatalogIdentityMigrationServiceV1.migrate(
+                source,
+                plan,
+                (lifecycleSource, migrationPlan) -> {
+                  throw new IllegalStateException("rust lifecycle port unavailable");
+                }));
     CompanyCatalogIdentityMigrationServiceV1.MigrationResultV1 result =
-        CompanyCatalogIdentityMigrationServiceV1.migrate(source, plan);
+        CompanyCatalogIdentityMigrationServiceV1.migrate(
+            source, plan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
     CoreSessionRuntimeSnapshotV1 migrated = result.candidate();
 
     assertNotEquals(source, migrated);
@@ -241,7 +252,8 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             CompanyPortableIdV1.derive(
                 "testmod", "hegemony", "industry", "company.hegemony.test_profile"));
     CompanyCatalogIdentityMigrationServiceV1.MigrationResultV1 repeated =
-        CompanyCatalogIdentityMigrationServiceV1.migrate(migrated, repeatedPlan);
+        CompanyCatalogIdentityMigrationServiceV1.migrate(
+            migrated, repeatedPlan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
     assertEquals(migrated, repeated.candidate());
     assertEquals(0, repeated.remappedCompanies());
     assertEquals(0, repeated.remappedInstruments());
@@ -293,8 +305,13 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     try {
       before = runtime.captureStateSnapshot();
       assertThrows(
+          NullPointerException.class,
+          () -> CompanyCatalogIdentityMigrationServiceV1.migrate(before, missingPlan, null));
+      assertThrows(
           IllegalArgumentException.class,
-          () -> CompanyCatalogIdentityMigrationServiceV1.migrate(before, missingPlan));
+          () ->
+              CompanyCatalogIdentityMigrationServiceV1.migrate(
+                  before, missingPlan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE));
       assertEquals(before, runtime.captureStateSnapshot());
     } finally {
       runtime.close();
@@ -371,7 +388,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
 
     CompanyCatalogIdentityMigrationTransactionV1.ResultV1 applied =
         CompanyCatalogIdentityMigrationTransactionV1.apply(
-            successfulStore, plan, "apply-catalog-migration");
+            successfulStore,
+            plan,
+            "apply-catalog-migration",
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
 
     assertTrue(applied.saveResult().confirmed());
     assertEquals(1L, successfulStore.loadControlState().record().ordinal());
@@ -450,7 +470,10 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     failingStorage.failRootWritesRemaining = 1;
     CompanyCatalogIdentityMigrationTransactionV1.ResultV1 failed =
         CompanyCatalogIdentityMigrationTransactionV1.apply(
-            failingStore, plan, "apply-catalog-failure");
+            failingStore,
+            plan,
+            "apply-catalog-failure",
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
 
     assertFalse(failed.saveResult().confirmed());
     assertEquals(beforeFailedRoot, failingStore.load().root().get().rootCommitId().value());
@@ -493,7 +516,11 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
         };
     CompanyCatalogIdentityMigrationTransactionV1.ResultV1 rustApplied =
         CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey(
-            rustStore, plan, "apply-catalog-rust-migration", fakeRustPort);
+            rustStore,
+            plan,
+            "apply-catalog-rust-migration",
+            fakeRustPort,
+            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE);
     assertTrue(rustApplied.saveResult().confirmed());
     assertEquals(1L, rustStore.loadControlState().record().ordinal());
     LoadOutcome rustLoaded = rustStore.load();
@@ -586,7 +613,9 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     String targetInstrumentId = plan.items().get(0).targetInstrumentId();
 
     CoreSessionRuntimeSnapshotV1 migrated =
-        CompanyCatalogIdentityMigrationServiceV1.migrate(source, plan).candidate();
+        CompanyCatalogIdentityMigrationServiceV1.migrate(
+                source, plan, TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE)
+            .candidate();
 
     CompanyTerminationEventV1 event = migrated.terminationEvents().events().get(0);
     assertEquals(portableCompanyId, event.companyId());
@@ -816,11 +845,15 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
         IllegalStateException.class,
         () ->
             CompanyCatalogIdentityMigrationTransactionV1.apply(
-                sealedStore, plan, "sealed-ui-review-apply"));
+                sealedStore,
+                plan,
+                "sealed-ui-review-apply",
+                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE));
     assertEquals(sealedRootBefore, sealedStore.load().root().get().rootCommitId().value());
 
     assertTrue(
-        CompanyCatalogIdentityMigrationTransactionV1.apply(store, plan, "ui-review-apply")
+        CompanyCatalogIdentityMigrationTransactionV1.apply(
+                store, plan, "ui-review-apply", TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE)
             .saveResult()
             .confirmed());
     CompanyCatalogMigrationUiPort.PreviewV1 completed =

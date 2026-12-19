@@ -4,7 +4,7 @@
  * 持久化：保存先经过共享写门、恢复日志和 root-last 提交；未确认结果不得推进活动根或伪装成已保存代际。
  * 失败语义：命令级 native 拒绝只拒绝当前动作并保留 authority；传输、协议、恢复或发布状态不可证明时才锁定交易入口。
  * 已知风险：Rust submit 与宿主市场 tick 分属两个系统；时钟桥必须按严格一步顺序推进，不能把过期票据误判成桥接死亡。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -61,6 +61,7 @@ import org.sectorbourse.adapters.starsector.telemetry.MarketDatasetRecorderV1;
 import org.sectorbourse.adapters.starsector.ui.RustClosingPriceHistoryPort;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletPort;
+import org.sectorbourse.application.company.CompanyCatalogLifecycleMigrationV1;
 import org.sectorbourse.bootstrap.runtime.CompanyCatalogIdentityMigrationTransactionV1;
 import org.sectorbourse.bootstrap.runtime.CompanyCatalogMigrationUiLogic;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
@@ -2002,12 +2003,16 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
       CompanyCatalogIdentityMigrationTransactionV1.ResultV1 applied;
       try {
+        StarsectorCompanyCatalogRustRekeyPortV1 rustPorts =
+            new StarsectorCompanyCatalogRustRekeyPortV1();
+        CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort = rustPorts;
         applied =
             CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey(
                 persistenceStateStore,
                 plan,
                 "company-catalog-v39-manual-upgrade",
-                new StarsectorCompanyCatalogRustRekeyPortV1());
+                rustPorts,
+                lifecycleMigrationPort);
       } catch (RuntimeException | LinkageError failure) {
         SectorBourseDiagnosticLog.warn(
             LOG, "SXB-COMPANY-MIGRATION-APPLY", "company catalog migration apply", failure);

@@ -41,6 +41,8 @@ class CompanyCatalogMigrationUiContractTest {
     assertTrue(plugin.contains("company-catalog-v39-manual-upgrade"));
     assertTrue(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey("));
     assertTrue(plugin.contains("new StarsectorCompanyCatalogRustRekeyPortV1()"));
+    assertTrue(plugin.contains("CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort"));
+    assertTrue(plugin.contains("lifecycleMigrationPort);"));
     assertTrue(plugin.contains("runtimeReady = hasWritableRuntimeSession()"));
     assertTrue(plugin.indexOf("previewPending(") < plugin.indexOf("upgradeIfNeeded("));
   }

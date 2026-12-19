@@ -21,6 +21,7 @@ members = [
   "crates/sxb-settlement",
   "crates/sxb-statestore",
   "crates/sxb-legacy-import",
+  "crates/sxb-legacy-snapshot-import",
   "crates/sxb-application",
   "crates/sxb-protocol",
 ]
@@ -36,9 +37,12 @@ license = "MIT OR Apache-2.0"
 flatbuffers = "26.12.11"
 sha2 = "0.10.9"
 jni = "0.22.4"
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 sxb-canonical = { path = "crates/sxb-canonical" }
+sxb-application = { path = "crates/sxb-application" }
+sxb-corporate = { path = "crates/sxb-corporate" }
 sxb-funds = { path = "crates/sxb-funds" }
 sxb-ledger = { path = "crates/sxb-ledger" }
 sxb-market = { path = "crates/sxb-market" }
@@ -47,6 +51,7 @@ sxb-orders = { path = "crates/sxb-orders" }
 sxb-positions = { path = "crates/sxb-positions" }
 sxb-products = { path = "crates/sxb-products" }
 sxb-risk = { path = "crates/sxb-risk" }
+sxb-settlement = { path = "crates/sxb-settlement" }
 sxb-short = { path = "crates/sxb-short" }
 sxb-statestore = { path = "crates/sxb-statestore" }
 sxb-types = { path = "crates/sxb-types" }

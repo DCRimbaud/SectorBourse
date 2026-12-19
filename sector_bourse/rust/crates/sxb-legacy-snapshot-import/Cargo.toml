@@ -1,0 +1,25 @@
+[package]
+name = "sxb-legacy-snapshot-import"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2.workspace = true
+sxb-application.workspace = true
+sxb-canonical.workspace = true
+sxb-corporate.workspace = true
+sxb-funds.workspace = true
+sxb-ledger.workspace = true
+sxb-orders.workspace = true
+sxb-products.workspace = true
+sxb-settlement.workspace = true
+sxb-statestore.workspace = true
+sxb-types.workspace = true
+
+[lints]
+workspace = true
