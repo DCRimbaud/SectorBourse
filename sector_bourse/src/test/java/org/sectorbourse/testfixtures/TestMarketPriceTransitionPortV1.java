@@ -5,7 +5,12 @@
  */
 package org.sectorbourse.testfixtures;
 
+import java.util.Optional;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
+import org.sectorbourse.contracts.market.LiquidityDayState;
+import org.sectorbourse.contracts.market.LiquiditySnapshot;
+import org.sectorbourse.contracts.market.Price;
 
 /** 测试专用的确定性价格与双边报价独立实现。 */
 public final class TestMarketPriceTransitionPortV1
@@ -48,6 +53,152 @@ public final class TestMarketPriceTransitionPortV1
     long bidRaw = Math.max(1L, nextRaw - halfSpread);
     long askRaw = Math.min(1_000_000_000_000L, Math.max(bidRaw, nextRaw + halfSpread));
     return new FillStagedMarketStatePort.PriceTransitionV1(nextRaw, bidRaw, askRaw);
+  }
+
+  @Override
+  public Optional<FillStagedCommitMarketStateV1> advanceSnapshotToNextTick(
+      FillStagedCommitMarketStateV1 before) {
+    LiquiditySnapshot beforeSnapshot = before.snapshot();
+    LiquidityDayState beforeDay = before.dayState();
+    long nextTick = Math.addExact(beforeSnapshot.tick(), 1L);
+    if (beforeSnapshot.tick() > beforeDay.tickCursor()) {
+      throw new IllegalStateException("market snapshot is ahead of its day cursor");
+    }
+    if (nextTick >= beforeDay.ticksPerDay()) {
+      return Optional.empty();
+    }
+    int nextTickIndex = Math.toIntExact(nextTick);
+    long targetCursor = Math.max(beforeDay.tickCursor(), nextTick);
+    long nextDayVersion = Math.addExact(beforeDay.stateVersion(), 1L);
+    long nextSnapshotVersion = Math.addExact(beforeSnapshot.stateVersion(), 1L);
+    FillStagedMarketStatePort.PriceTransitionV1 transition =
+        transition(
+            beforeSnapshot.instrumentId(),
+            beforeSnapshot.generationId(),
+            beforeSnapshot.dayId(),
+            nextTick,
+            beforeSnapshot.cleanMark().raw(),
+            beforeSnapshot.tickBudget().units(),
+            beforeSnapshot.spreadBps().minorUnits(),
+            beforeSnapshot.effectiveSpreadBps().minorUnits());
+    Price nextCleanMark = Price.ofRaw(transition.cleanMarkRaw());
+    Price nextBid = Price.ofRaw(transition.bidRaw());
+    Price nextAsk = Price.ofRaw(transition.askRaw());
+    if (nextBid.compareTo(nextCleanMark) > 0 || nextCleanMark.compareTo(nextAsk) > 0) {
+      throw new IllegalStateException("market price transition returned inconsistent quotes");
+    }
+    LiquidityDayState nextDay =
+        beforeDay.withProgress(
+            beforeDay.dailyPlayerConsumed(),
+            targetCursor,
+            beforeDay.lastCommittedFillSeq(),
+            nextDayVersion);
+    LiquiditySnapshot nextSnapshot =
+        LiquiditySnapshot.create(
+            beforeSnapshot.schemaVersion(),
+            beforeSnapshot.canonicalEncodingVersion(),
+            beforeSnapshot.instrumentId(),
+            nextTick,
+            beforeSnapshot.dayId(),
+            beforeSnapshot.generationId(),
+            nextCleanMark,
+            nextBid,
+            nextAsk,
+            beforeSnapshot.spreadBps(),
+            beforeSnapshot.effectiveSpreadBps(),
+            beforeSnapshot.lotSizeUnits(),
+            beforeSnapshot.baseVolumeAtOpen(),
+            beforeDay.tickBudget().get(nextTickIndex),
+            beforeSnapshot.dailyPlayerBudget(),
+            beforeSnapshot.dailyPlayerConsumed(),
+            beforeSnapshot.permanentImpact(),
+            beforeSnapshot.temporaryImpactCapBps(),
+            beforeSnapshot.permanentImpactCapBps(),
+            beforeSnapshot.inventoryPressureBps(),
+            beforeSnapshot.inventoryPressureCapBps(),
+            beforeSnapshot.impactStateVersion(),
+            beforeSnapshot.impactStateHash(),
+            beforeSnapshot.liquidityPolicyVersion(),
+            beforeSnapshot.liquidityPolicyHash(),
+            beforeSnapshot.marketBaseSnapshotHash(),
+            beforeSnapshot.participantOpenInputId(),
+            beforeSnapshot.participantOpenInputHash(),
+            beforeSnapshot.participantLiquidityInputId(),
+            beforeSnapshot.participantLiquidityInputHash(),
+            nextSnapshotVersion);
+    return Optional.of(
+        new FillStagedCommitMarketStateV1(
+            nextSnapshot,
+            nextDay,
+            before.impactState(),
+            before.instrumentStatus(),
+            before.availability(),
+            nextCleanMark,
+            before.participantContext()));
+  }
+
+  @Override
+  public Optional<FillStagedCommitMarketStateV1> closeDay(FillStagedCommitMarketStateV1 before) {
+    LiquiditySnapshot beforeSnapshot = before.snapshot();
+    LiquidityDayState beforeDay = before.dayState();
+    int ticksPerDay = beforeDay.ticksPerDay();
+    if (beforeDay.tickCursor() == ticksPerDay) {
+      return Optional.empty();
+    }
+    int lastTickIndex = Math.toIntExact(ticksPerDay - 1L);
+    if (beforeDay.tickCursor() != ticksPerDay - 1L || beforeSnapshot.tick() != lastTickIndex) {
+      throw new IllegalStateException("market day cannot close before its last committed tick");
+    }
+    long nextDayVersion = Math.addExact(beforeDay.stateVersion(), 1L);
+    long nextSnapshotVersion = Math.addExact(beforeSnapshot.stateVersion(), 1L);
+    LiquidityDayState nextDay =
+        beforeDay.withProgress(
+            beforeDay.dailyPlayerConsumed(),
+            ticksPerDay,
+            beforeDay.lastCommittedFillSeq(),
+            nextDayVersion);
+    LiquiditySnapshot nextSnapshot =
+        LiquiditySnapshot.create(
+            beforeSnapshot.schemaVersion(),
+            beforeSnapshot.canonicalEncodingVersion(),
+            beforeSnapshot.instrumentId(),
+            beforeSnapshot.tick(),
+            beforeSnapshot.dayId(),
+            beforeSnapshot.generationId(),
+            beforeSnapshot.cleanMark(),
+            beforeSnapshot.bid(),
+            beforeSnapshot.ask(),
+            beforeSnapshot.spreadBps(),
+            beforeSnapshot.effectiveSpreadBps(),
+            beforeSnapshot.lotSizeUnits(),
+            beforeSnapshot.baseVolumeAtOpen(),
+            beforeDay.tickBudget().get(lastTickIndex),
+            beforeSnapshot.dailyPlayerBudget(),
+            beforeSnapshot.dailyPlayerConsumed(),
+            beforeSnapshot.permanentImpact(),
+            beforeSnapshot.temporaryImpactCapBps(),
+            beforeSnapshot.permanentImpactCapBps(),
+            beforeSnapshot.inventoryPressureBps(),
+            beforeSnapshot.inventoryPressureCapBps(),
+            beforeSnapshot.impactStateVersion(),
+            beforeSnapshot.impactStateHash(),
+            beforeSnapshot.liquidityPolicyVersion(),
+            beforeSnapshot.liquidityPolicyHash(),
+            beforeSnapshot.marketBaseSnapshotHash(),
+            beforeSnapshot.participantOpenInputId(),
+            beforeSnapshot.participantOpenInputHash(),
+            beforeSnapshot.participantLiquidityInputId(),
+            beforeSnapshot.participantLiquidityInputHash(),
+            nextSnapshotVersion);
+    return Optional.of(
+        new FillStagedCommitMarketStateV1(
+            nextSnapshot,
+            nextDay,
+            before.impactState(),
+            before.instrumentStatus(),
+            before.availability(),
+            before.executablePrice(),
+            before.participantContext()));
   }
 
   private static long halfSpreadRaw(long markRaw, long spreadBps) {

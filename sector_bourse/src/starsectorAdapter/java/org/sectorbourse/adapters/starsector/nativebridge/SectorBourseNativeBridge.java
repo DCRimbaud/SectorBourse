@@ -357,6 +357,9 @@ public final class SectorBourseNativeBridge {
   /** 投影产业停产现金流暴露并计算差分重估的操作号。 */
   public static final int LIVE_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION = 106;
 
+  /** 推进完整市场 lane 到下一 tick 或闭市的纯值转换操作号。 */
+  public static final int LIVE_OPERATION_TRANSITION_MARKET_LANE = 107;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -1350,6 +1353,16 @@ public final class SectorBourseNativeBridge {
   public static String evaluateIndustryDisruptionValuation(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION, requestJson);
+  }
+
+  /**
+   * 以纯值方式推进完整市场 lane 到下一可执行 tick 或闭市游标。
+   *
+   * @param requestJson 严格 camelCase 的完整市场复合状态与操作请求
+   * @return 闭合派生标量、无转换标记或稳定诊断
+   */
+  public static String transitionMarketLane(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_TRANSITION_MARKET_LANE, requestJson);
   }
 
   /**

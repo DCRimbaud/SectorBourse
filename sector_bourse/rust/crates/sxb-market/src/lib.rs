@@ -14,6 +14,7 @@ mod fill_evidence;
 mod impact_policy;
 mod instrument;
 mod market_day_open_quote;
+mod market_lane_state;
 mod market_liquidity_bootstrap_math;
 mod market_price_transition;
 mod market_state;
@@ -30,6 +31,12 @@ pub use instrument::{
 };
 pub use market_day_open_quote::{
     calculate_market_day_open_quote_v1, MarketDayOpenQuoteErrorV1, MarketDayOpenQuoteV1,
+};
+pub use market_lane_state::{
+    advance_all_snapshots_to_next_tick_v1, advance_snapshot_to_next_tick_v1,
+    apply_next_day_open_v1, close_all_snapshots_to_day_end_v1, close_day_v1,
+    validate_market_lane_state_v1, MarketDayOpenBundleV1, MarketLaneErrorCodeV1, MarketLaneErrorV1,
+    MarketLaneSetV1,
 };
 pub use market_liquidity_bootstrap_math::{
     calculate_market_liquidity_bootstrap, MarketLiquidityBootstrapErrorV1,

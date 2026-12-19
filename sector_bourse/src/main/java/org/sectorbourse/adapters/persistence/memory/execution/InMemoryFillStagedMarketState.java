@@ -19,9 +19,6 @@ import org.sectorbourse.contracts.execution.fill.FillStagedComponentKindV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedComponentResultV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStateMutationV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
-import org.sectorbourse.contracts.market.LiquidityDayState;
-import org.sectorbourse.contracts.market.LiquiditySnapshot;
-import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 
 /** 内存中的 staged 市场状态组合单引用发布器。 */
@@ -227,103 +224,15 @@ final class InMemoryFillStagedMarketState implements FillStagedMarketStatePort {
     MutationBarrierV1.Lease lease = mutationBarrier.acquire();
     try {
       FillStagedCommitMarketStateV1 before = current;
-      LiquiditySnapshot beforeSnapshot = before.snapshot();
-      LiquidityDayState beforeDay = before.dayState();
-      long nextTick = Math.addExact(beforeSnapshot.tick(), 1L);
-      if (beforeSnapshot.tick() > beforeDay.tickCursor()) {
-        throw new IllegalStateException("market snapshot is ahead of its day cursor");
-      }
-      if (nextTick >= beforeDay.ticksPerDay()) {
+      Optional<FillStagedCommitMarketStateV1> transitioned =
+          priceTransition.advanceSnapshotToNextTick(before);
+      if (!transitioned.isPresent()) {
         return Optional.empty();
       }
-
-      int nextTickIndex = Math.toIntExact(nextTick);
-      long targetCursor = Math.max(beforeDay.tickCursor(), nextTick);
-      long nextDayVersion = Math.addExact(beforeDay.stateVersion(), 1L);
-      long nextSnapshotVersion = Math.addExact(beforeSnapshot.stateVersion(), 1L);
-      FillStagedMarketStatePort.PriceTransitionV1 transition =
-          priceTransition.transition(
-              beforeSnapshot.instrumentId(),
-              beforeSnapshot.generationId(),
-              beforeSnapshot.dayId(),
-              nextTick,
-              beforeSnapshot.cleanMark().raw(),
-              beforeSnapshot.tickBudget().units(),
-              beforeSnapshot.spreadBps().minorUnits(),
-              beforeSnapshot.effectiveSpreadBps().minorUnits());
-      Price nextCleanMark = Price.ofRaw(transition.cleanMarkRaw());
-      Price nextBid = Price.ofRaw(transition.bidRaw());
-      Price nextAsk = Price.ofRaw(transition.askRaw());
-      if (nextBid.compareTo(nextCleanMark) > 0 || nextCleanMark.compareTo(nextAsk) > 0) {
-        throw new IllegalStateException("market price transition returned inconsistent quotes");
+      FillStagedCommitMarketStateV1 next = transitioned.get();
+      if (next.equals(before)) {
+        throw new IllegalStateException("market lane advance did not change state");
       }
-      LiquidityDayState nextDay =
-          LiquidityDayState.create(
-              beforeDay.schemaVersion(),
-              beforeDay.canonicalEncodingVersion(),
-              beforeDay.instrumentId(),
-              beforeDay.dayId(),
-              beforeDay.generationId(),
-              beforeDay.liquidityPolicyVersion(),
-              beforeDay.liquidityPolicyHash(),
-              beforeDay.participantOpenInputId(),
-              beforeDay.participantOpenInputHash(),
-              beforeDay.baseVolumeAtOpen(),
-              beforeDay.ticksPerDay(),
-              beforeDay.tickAllocationPolicyVersion(),
-              beforeDay.tickAllocationPolicyHash(),
-              beforeDay.tickCumulativeBudget(),
-              beforeDay.tickBudget(),
-              beforeDay.tickAllocationCurveHash(),
-              beforeDay.effectivePlayerParticipationPpm(),
-              beforeDay.dailyPlayerBudget(),
-              beforeDay.dailyPlayerConsumed(),
-              beforeDay.tickConsumed(),
-              targetCursor,
-              beforeDay.lastCommittedFillSeq(),
-              nextDayVersion);
-      LiquiditySnapshot nextSnapshot =
-          LiquiditySnapshot.create(
-              beforeSnapshot.schemaVersion(),
-              beforeSnapshot.canonicalEncodingVersion(),
-              beforeSnapshot.instrumentId(),
-              nextTick,
-              beforeSnapshot.dayId(),
-              beforeSnapshot.generationId(),
-              nextCleanMark,
-              nextBid,
-              nextAsk,
-              beforeSnapshot.spreadBps(),
-              beforeSnapshot.effectiveSpreadBps(),
-              beforeSnapshot.lotSizeUnits(),
-              beforeSnapshot.baseVolumeAtOpen(),
-              beforeDay.tickBudget().get(nextTickIndex),
-              beforeSnapshot.dailyPlayerBudget(),
-              beforeSnapshot.dailyPlayerConsumed(),
-              beforeSnapshot.permanentImpact(),
-              beforeSnapshot.temporaryImpactCapBps(),
-              beforeSnapshot.permanentImpactCapBps(),
-              beforeSnapshot.inventoryPressureBps(),
-              beforeSnapshot.inventoryPressureCapBps(),
-              beforeSnapshot.impactStateVersion(),
-              beforeSnapshot.impactStateHash(),
-              beforeSnapshot.liquidityPolicyVersion(),
-              beforeSnapshot.liquidityPolicyHash(),
-              beforeSnapshot.marketBaseSnapshotHash(),
-              beforeSnapshot.participantOpenInputId(),
-              beforeSnapshot.participantOpenInputHash(),
-              beforeSnapshot.participantLiquidityInputId(),
-              beforeSnapshot.participantLiquidityInputHash(),
-              nextSnapshotVersion);
-      FillStagedCommitMarketStateV1 next =
-          new FillStagedCommitMarketStateV1(
-              nextSnapshot,
-              nextDay,
-              before.impactState(),
-              before.instrumentStatus(),
-              before.availability(),
-              nextCleanMark,
-              before.participantContext());
       parents.put(next, before);
       current = next;
       return Optional.of(next);
@@ -342,66 +251,14 @@ final class InMemoryFillStagedMarketState implements FillStagedMarketStatePort {
     MutationBarrierV1.Lease lease = mutationBarrier.acquire();
     try {
       FillStagedCommitMarketStateV1 before = current;
-      LiquiditySnapshot beforeSnapshot = before.snapshot();
-      LiquidityDayState beforeDay = before.dayState();
-      int ticksPerDay = beforeDay.ticksPerDay();
-      if (beforeDay.tickCursor() == ticksPerDay) {
+      Optional<FillStagedCommitMarketStateV1> transitioned = priceTransition.closeDay(before);
+      if (!transitioned.isPresent()) {
         return Optional.empty();
       }
-      int lastTickIndex = Math.toIntExact(ticksPerDay - 1L);
-      if (beforeDay.tickCursor() != ticksPerDay - 1L || beforeSnapshot.tick() != lastTickIndex) {
-        throw new IllegalStateException("market day cannot close before its last committed tick");
+      FillStagedCommitMarketStateV1 next = transitioned.get();
+      if (next.equals(before)) {
+        throw new IllegalStateException("market lane close did not change state");
       }
-      long nextDayVersion = Math.addExact(beforeDay.stateVersion(), 1L);
-      long nextSnapshotVersion = Math.addExact(beforeSnapshot.stateVersion(), 1L);
-      LiquidityDayState nextDay =
-          beforeDay.withProgress(
-              beforeDay.dailyPlayerConsumed(),
-              ticksPerDay,
-              beforeDay.lastCommittedFillSeq(),
-              nextDayVersion);
-      LiquiditySnapshot nextSnapshot =
-          LiquiditySnapshot.create(
-              beforeSnapshot.schemaVersion(),
-              beforeSnapshot.canonicalEncodingVersion(),
-              beforeSnapshot.instrumentId(),
-              beforeSnapshot.tick(),
-              beforeSnapshot.dayId(),
-              beforeSnapshot.generationId(),
-              beforeSnapshot.cleanMark(),
-              beforeSnapshot.bid(),
-              beforeSnapshot.ask(),
-              beforeSnapshot.spreadBps(),
-              beforeSnapshot.effectiveSpreadBps(),
-              beforeSnapshot.lotSizeUnits(),
-              beforeSnapshot.baseVolumeAtOpen(),
-              beforeDay.tickBudget().get(lastTickIndex),
-              beforeSnapshot.dailyPlayerBudget(),
-              beforeSnapshot.dailyPlayerConsumed(),
-              beforeSnapshot.permanentImpact(),
-              beforeSnapshot.temporaryImpactCapBps(),
-              beforeSnapshot.permanentImpactCapBps(),
-              beforeSnapshot.inventoryPressureBps(),
-              beforeSnapshot.inventoryPressureCapBps(),
-              beforeSnapshot.impactStateVersion(),
-              beforeSnapshot.impactStateHash(),
-              beforeSnapshot.liquidityPolicyVersion(),
-              beforeSnapshot.liquidityPolicyHash(),
-              beforeSnapshot.marketBaseSnapshotHash(),
-              beforeSnapshot.participantOpenInputId(),
-              beforeSnapshot.participantOpenInputHash(),
-              beforeSnapshot.participantLiquidityInputId(),
-              beforeSnapshot.participantLiquidityInputHash(),
-              nextSnapshotVersion);
-      FillStagedCommitMarketStateV1 next =
-          new FillStagedCommitMarketStateV1(
-              nextSnapshot,
-              nextDay,
-              before.impactState(),
-              before.instrumentStatus(),
-              before.availability(),
-              before.executablePrice(),
-              before.participantContext());
       parents.put(next, before);
       current = next;
       return Optional.of(next);

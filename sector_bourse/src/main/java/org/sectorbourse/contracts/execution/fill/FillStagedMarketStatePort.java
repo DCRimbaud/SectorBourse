@@ -64,6 +64,27 @@ public interface FillStagedMarketStatePort extends MutationBarrierAwareV1 {
         long tickBudgetUnits,
         long spreadBps,
         long effectiveSpreadBps);
+
+    /**
+     * 将完整已提交市场状态推进到下一可执行 tick。
+     *
+     * @param before 当前完整已提交市场状态
+     * @return 新状态；日终或无需推进时为空
+     */
+    default Optional<FillStagedCommitMarketStateV1> advanceSnapshotToNextTick(
+        FillStagedCommitMarketStateV1 before) {
+      throw new IllegalStateException("market lane transition port is unbound");
+    }
+
+    /**
+     * 将位于最后可执行 tick 的完整市场状态切换到闭市游标。
+     *
+     * @param before 当前完整已提交市场状态
+     * @return 闭市状态；已经闭市时为空
+     */
+    default Optional<FillStagedCommitMarketStateV1> closeDay(FillStagedCommitMarketStateV1 before) {
+      throw new IllegalStateException("market lane transition port is unbound");
+    }
   }
 
   /** 下一 tick 的不可变 clean mark 与双边报价原始值。 */

@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
@@ -189,6 +190,75 @@ class InMemoryFillRuntimeSnapshotTest {
   void marketOnlyTickAdvanceUsesInjectedPriceTransitionWithoutJavaFallback() {
     FillStagedCommitTestFixture.Scenario scenario = FillStagedCommitTestFixture.validScenario();
     AtomicBoolean invoked = new AtomicBoolean();
+    FillStagedMarketStatePort.PriceTransitionPortV1 injected =
+        new FillStagedMarketStatePort.PriceTransitionPortV1() {
+          @Override
+          public FillStagedMarketStatePort.PriceTransitionV1 transition(
+              String instrumentId,
+              String generationId,
+              long dayId,
+              long nextTick,
+              long currentCleanMarkRaw,
+              long tickBudgetUnits,
+              long spreadBps,
+              long effectiveSpreadBps) {
+            throw new AssertionError("ABI103 must not be invoked directly by the lane owner");
+          }
+
+          @Override
+          public Optional<FillStagedCommitMarketStateV1> advanceSnapshotToNextTick(
+              FillStagedCommitMarketStateV1 before) {
+            invoked.set(true);
+            FillStagedCommitMarketStateV1 template =
+                TestMarketPriceTransitionPortV1.INSTANCE
+                    .advanceSnapshotToNextTick(before)
+                    .orElseThrow(AssertionError::new);
+            LiquiditySnapshot old = before.snapshot();
+            LiquiditySnapshot progressed = template.snapshot();
+            LiquiditySnapshot snapshot =
+                LiquiditySnapshot.create(
+                    old.schemaVersion(),
+                    old.canonicalEncodingVersion(),
+                    old.instrumentId(),
+                    progressed.tick(),
+                    old.dayId(),
+                    old.generationId(),
+                    Price.ofRaw(100_321L),
+                    Price.ofRaw(99_000L),
+                    Price.ofRaw(101_000L),
+                    old.spreadBps(),
+                    old.effectiveSpreadBps(),
+                    old.lotSizeUnits(),
+                    old.baseVolumeAtOpen(),
+                    progressed.tickBudget(),
+                    old.dailyPlayerBudget(),
+                    old.dailyPlayerConsumed(),
+                    old.permanentImpact(),
+                    old.temporaryImpactCapBps(),
+                    old.permanentImpactCapBps(),
+                    old.inventoryPressureBps(),
+                    old.inventoryPressureCapBps(),
+                    old.impactStateVersion(),
+                    old.impactStateHash(),
+                    old.liquidityPolicyVersion(),
+                    old.liquidityPolicyHash(),
+                    old.marketBaseSnapshotHash(),
+                    old.participantOpenInputId(),
+                    old.participantOpenInputHash(),
+                    old.participantLiquidityInputId(),
+                    old.participantLiquidityInputHash(),
+                    progressed.stateVersion());
+            return Optional.of(
+                new FillStagedCommitMarketStateV1(
+                    snapshot,
+                    template.dayState(),
+                    before.impactState(),
+                    before.instrumentStatus(),
+                    before.availability(),
+                    Price.ofRaw(100_321L),
+                    before.participantContext()));
+          }
+        };
     InMemoryFillStagedCommitRuntime runtime =
         new InMemoryFillStagedCommitRuntime(
             scenario.ledgerPort,
@@ -198,17 +268,7 @@ class InMemoryFillRuntimeSnapshotTest {
             scenario.context.impactTransitionPolicy(),
             null,
             null,
-            (instrumentId,
-                generationId,
-                dayId,
-                nextTick,
-                currentCleanMarkRaw,
-                tickBudgetUnits,
-                spreadBps,
-                effectiveSpreadBps) -> {
-              invoked.set(true);
-              return new FillStagedMarketStatePort.PriceTransitionV1(100_321L, 99_000L, 101_000L);
-            });
+            injected);
     assertEquals(FillStagedCommitStatusV1.COMMITTED, runtime.commit(scenario.context).status());
 
     FillStagedCommitMarketStateV1 advanced = runtime.advanceSnapshotToNextTick().get();
