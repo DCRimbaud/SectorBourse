@@ -6,12 +6,12 @@
 //!   只读还原旧 ACCOUNTS v2/v3 的同代账本事务引用与紧凑封装，并复用现有 Rust ACCOUNTS 强类型解码器。
 //!
 //! 边界与不变量：
-//!   账本引用、订单版本、杠杆字段和账户状态哈希必须全部闭合；非默认 fill-policy 没有对应 Rust 语义时返回稳定缺口。
+//!   账本引用、订单版本、杠杆字段和账户状态哈希必须全部闭合；Rust 尚无等价语义的 fill-policy 返回稳定缺口。
 //!
 //! 已知风险：
-//!   Java 订单快照 v6 的非默认 fill-policy 尚无 Rust 强类型等价解码路径，不将默认值静默覆盖到源语义。
+//!   `DAY` fill-policy 尚不能由现有订单提交命令类型无损承载，继续显式拒绝；`REMAINING_ACTIVE` 已按强类型字段还原。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::json::{parse_object, JsonObject, JsonValue};
@@ -189,8 +189,8 @@ fn decode_referenced_orders(
             "referenced ORDER canonical_encoding_version must be v5 or v6".to_owned(),
         ));
     }
-    let has_non_default_fill_policy = inspect_and_remove_fill_policy(&object, version)?;
-    if has_non_default_fill_policy {
+    let has_unsupported_fill_policy = inspect_fill_policy(&object, version)?;
+    if has_unsupported_fill_policy {
         return Err(AccountsCodecError::ReferencedOrderFillPolicyUnsupported);
     }
 
@@ -258,16 +258,13 @@ pub(crate) fn encode_referenced_orders_payload(
     Ok(JsonValue::Object(expected).to_json_text())
 }
 
-fn inspect_and_remove_fill_policy(
-    object: &JsonObject,
-    version: i64,
-) -> Result<bool, AccountsCodecError> {
+fn inspect_fill_policy(object: &JsonObject, version: i64) -> Result<bool, AccountsCodecError> {
     let Some(submissions) = object.get("submissions").and_then(JsonValue::as_array) else {
         return Err(AccountsCodecError::Invalid(
             "ORDER submissions must be an array".to_owned(),
         ));
     };
-    let mut has_non_default = false;
+    let mut has_unsupported = false;
     for submission in submissions {
         let Some(submission_object) = submission.as_object() else {
             return Err(AccountsCodecError::Invalid(
@@ -292,8 +289,8 @@ fn inspect_and_remove_fill_policy(
                         "unknown ORDER submission fill_policy {value}"
                     )));
                 }
-                if value != "PARTIAL_CANCEL" {
-                    has_non_default = true;
+                if value == "DAY" {
+                    has_unsupported = true;
                 }
             }
             Some(_) if version == 5 => {
@@ -314,7 +311,7 @@ fn inspect_and_remove_fill_policy(
             }
         }
     }
-    Ok(has_non_default)
+    Ok(has_unsupported)
 }
 
 fn remove_reference_only_fields(
@@ -336,7 +333,6 @@ fn remove_reference_only_fields(
             AccountsCodecError::Invalid("ORDER submission must be an object".to_owned())
         })?;
         let command = required_object_mut(submission, "command")?;
-        command.remove("fill_policy");
         if remove_leverage {
             command.remove("margin_leverage_half_units");
         }
@@ -398,6 +394,18 @@ fn insert_fill_policy_fields(
             AccountsCodecError::Invalid("ORDER submission must be an object".to_owned())
         })?;
         let command = required_object_mut(submission_object, "command")?;
+        if let Some(existing) = command.get("fill_policy") {
+            if !matches!(
+                existing,
+                JsonValue::String(value)
+                    if value == submission.command().fill_policy().persisted_name()
+            ) {
+                return Err(AccountsCodecError::Invalid(
+                    "ORDER submission fill_policy differs from snapshot".to_owned(),
+                ));
+            }
+            continue;
+        }
         if !command.insert_after(
             "margin_leverage_half_units",
             "fill_policy",
@@ -415,4 +423,84 @@ fn insert_fill_policy_fields(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sxb_orders::{OrderFillPolicy, OrderSubmissionCommandV1, RuntimeOrderSubmissionEvidenceV1};
+
+    const ACCOUNTS_V2: &str = include_str!("../tests/vectors/accounts-v2.json");
+
+    fn io_error(error: impl std::fmt::Debug) -> std::io::Error {
+        std::io::Error::other(format!("{error:?}"))
+    }
+
+    #[test]
+    fn decodes_and_reencodes_referenced_order_v6_remaining_active(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let root = parse_object(ACCOUNTS_V2).map_err(io_error)?;
+        let ledger_object = required_object(&root, "ledger").map_err(io_error)?;
+        let ledger_snapshot = decode_ledger_snapshot(&ledger_object.to_json_text())?;
+        let ledger = LegacyLedgerIndex::from_snapshot(&ledger_snapshot).map_err(io_error)?;
+        let orders_object = required_object(&root, "orders").map_err(io_error)?;
+        let base =
+            decode_referenced_orders(&orders_object.to_json_text(), &ledger).map_err(io_error)?;
+
+        let submissions = base
+            .snapshot
+            .submissions()
+            .iter()
+            .map(|evidence| {
+                let command = evidence.command();
+                let rebuilt =
+                    OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+                        command.account_id().to_owned(),
+                        command.instrument_id().to_owned(),
+                        command.order_type(),
+                        command.side(),
+                        command.requested_quantity(),
+                        command.limit_price(),
+                        command.trigger_price(),
+                        command.protection_bps(),
+                        command.time_in_force(),
+                        command.generation_id(),
+                        command.idempotency_key().to_owned(),
+                        command.created_moment(),
+                        command.global_sequence_no(),
+                        command.advanced_spec().cloned(),
+                        command.margin_leverage(),
+                        OrderFillPolicy::RemainingActive,
+                    )?;
+                RuntimeOrderSubmissionEvidenceV1::new(
+                    rebuilt,
+                    evidence.account_id().to_owned(),
+                    evidence.order_id().to_owned(),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let mutated = RuntimeCashOrderSnapshotV1::new(
+            base.snapshot.orders().to_vec(),
+            base.snapshot.reservations().to_vec(),
+            base.snapshot.event_buckets().to_vec(),
+            submissions,
+            base.snapshot.fills().to_vec(),
+            base.snapshot.observation_keys().clone(),
+            base.snapshot.next_order_numbers().clone(),
+            base.snapshot.next_sequences().clone(),
+            base.snapshot.next_global_sequence(),
+        )?;
+        let encoded = encode_referenced_orders_payload(&mutated, 2, &ledger).map_err(io_error)?;
+        assert!(encoded.contains("\"canonical_encoding_version\":6"));
+        assert!(encoded.contains("\"fill_policy\":\"REMAINING_ACTIVE\""));
+
+        let decoded = decode_referenced_orders(&encoded, &ledger).map_err(io_error)?;
+        assert_eq!(decoded.snapshot, mutated);
+        assert_eq!(
+            decoded.snapshot.submissions()[0].command().fill_policy(),
+            OrderFillPolicy::RemainingActive
+        );
+        assert_eq!(decoded.canonical_referenced, encoded);
+        Ok(())
+    }
 }

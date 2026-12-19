@@ -9,9 +9,9 @@
 //!   只消费内存中的原始字节并调用不可变解码器，不写 StateStore、JNI 或生产路径；缺域或解码失败不补空对象。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区、参与者上下文及 ACCOUNTS 引用的非默认 ORDER fill-policy 仍无等价 Rust 强类型模型，显式返回稳定缺口。
+//!   MARKET v5 sealed 分区、参与者上下文及 ACCOUNTS 引用的 `DAY` ORDER fill-policy 仍无等价 Rust 强类型模型，显式返回稳定缺口。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::encoding::{decompress_stored, hash_text};
@@ -152,7 +152,7 @@ pub enum LegacyGapCode {
     MarketBusinessDecoderFailed,
     /// ACCOUNTS 已识别但当前 Rust 缺少该版本完整业务解码器。
     AccountsBusinessDecoderUnavailable,
-    /// ACCOUNTS 引用的 ORDER v6 使用非默认 fill-policy，现有 Rust 路径无法无损重建。
+    /// ACCOUNTS 引用的 ORDER v6 使用 `DAY` fill-policy，现有 Rust 路径无法无损重建。
     AccountsReferencedOrderFillPolicyUnsupported,
     /// ACCOUNTS v1 强类型解码失败。
     AccountsBusinessDecoderFailed,

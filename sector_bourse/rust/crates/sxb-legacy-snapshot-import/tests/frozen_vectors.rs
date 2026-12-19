@@ -9,7 +9,7 @@
 //!   测试只构造内存输入；正向量期望值固定为常量或冻结 fixture，不调用被测 crate 生成期望。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区与 ACCOUNTS 非默认 ORDER fill-policy 只验证稳定缺口，不写盘。
+//!   MARKET v5 sealed 分区与 ACCOUNTS `DAY` ORDER fill-policy 只验证稳定缺口，不写盘。
 //!
 //! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
@@ -1154,7 +1154,7 @@ fn reconstruction_decodes_referenced_accounts_and_market_versions() -> TestResul
 }
 
 #[test]
-fn unsupported_sealed_market_and_nondefault_order_policy_report_stable_gaps() -> TestResult {
+fn unsupported_sealed_market_and_day_order_policy_report_stable_gaps() -> TestResult {
     let sealed_market = format!(
         concat!(
             "{{\"schema_version\":1,\"canonical_encoding_version\":5,",
