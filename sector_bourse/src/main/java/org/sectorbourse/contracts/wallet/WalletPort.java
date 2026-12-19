@@ -37,9 +37,8 @@ public interface WalletPort {
   /**
    * 使用跨重试稳定的幂等 token 应用一次精确变动，并把 attemptId 仅保留为调用关联身份。
    *
-   * <p>同一 token 携带相同账户与变动时必须幂等返回且不得再次移动钱包；同一 token 携带不同载荷
-   * 必须由底层 {@link #applyExact} 拒绝。换 attemptId 不得改变去重范围，失败或未知结果也不得在
-   * 本方法内自动重试。
+   * <p>同一 token 携带相同账户与变动时必须幂等返回且不得再次移动钱包；同一 token 携带不同载荷 必须由底层 {@link #applyExact} 拒绝。换 attemptId
+   * 不得改变去重范围，失败或未知结果也不得在 本方法内自动重试。
    *
    * @param accountId 稳定的外部钱包账户标识
    * @param expectedWalletDelta 精确的非零带符号变动；负值从钱包扣款
@@ -49,10 +48,7 @@ public interface WalletPort {
    * @throws IllegalArgumentException 如果 token 或 attemptId 不是有界可见 ASCII
    */
   default void applyStableEffect(
-      String accountId,
-      Money expectedWalletDelta,
-      String idempotencyToken,
-      String attemptId)
+      String accountId, Money expectedWalletDelta, String idempotencyToken, String attemptId)
       throws WalletSagaPortException {
     String checkedToken =
         WalletContractText.requireIdentifier(idempotencyToken, "idempotencyToken", 128);

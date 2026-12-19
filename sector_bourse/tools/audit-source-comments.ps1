@@ -96,7 +96,7 @@ function Resolve-TargetFiles {
       Get-ChildItem -LiteralPath $Item.FullName -Recurse -File |
         Where-Object { $_.Extension -in @(".java", ".rs") } |
         Where-Object {
-          $_.FullName -notmatch "[\\/](?:build|target|\.gradle|node_modules|vendor)[\\/]"
+          $_.FullName -notmatch "[\\/](?:build|target|\.gradle|node_modules|vendor|generated)[\\/]"
         } |
         ForEach-Object { $Files.Add($_.FullName) }
     } elseif ($Item.Extension -in @(".java", ".rs")) {

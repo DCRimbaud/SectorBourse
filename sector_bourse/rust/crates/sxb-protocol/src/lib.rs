@@ -35,6 +35,7 @@ mod sampling;
     clippy::panic,
     clippy::unwrap_used
 )]
+#[rustfmt::skip]
 #[path = "generated/sxb_protocol_generated.rs"]
 mod generated;
 
