@@ -13,7 +13,7 @@
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-19 22:55:00 +08:00
+//! 最近修改：2026-12-20 04:10:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -36,6 +36,7 @@ mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
 mod live_runtime_handle;
 mod live_runtime_industry_disruption_valuation;
+mod live_runtime_ledger_snapshot_digest;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod stateful_shadow;
@@ -162,6 +163,7 @@ const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE: jint = 109;
 const LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE: jint = 110;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET: jint = 111;
+const LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT: jint = 112;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1008,6 +1010,10 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT if handle_id == 0 => {
+            Ok(live_runtime_ledger_snapshot_digest::evaluate_json(request))
+        }
+        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT => Err(buffer_bridge::STATUS_INVALID_REQUEST),
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
             Ok(live_runtime_handle::snapshot(handle_id))
         }
@@ -1180,6 +1186,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE,
+        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT,
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
         LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
@@ -1362,6 +1369,7 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE, 109);
         assert_eq!(LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, 110);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET, 111);
+        assert_eq!(LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT, 112);
     }
 
     #[test]
@@ -1600,6 +1608,9 @@ mod tests {
         ));
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT
         ));
         assert!(is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES

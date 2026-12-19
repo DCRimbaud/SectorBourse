@@ -47,6 +47,7 @@ import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCommodityQuot
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyCatalogRustRekeyPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyLifecycleAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyProductIndexAdapterV1;
+import org.sectorbourse.adapters.starsector.nativebridge.StarsectorLedgerDigestPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorProductCatalogObservationAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventListenerLifecycleV1;
@@ -1901,7 +1902,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 activeCompanyCatalog,
                 legacyJournal ? campaignStartConfiguration : null,
                 StarsectorMarketPriceTransitionPortV1.INSTANCE,
-                StarsectorIndustryDisruptionValuationPortV1.INSTANCE);
+                StarsectorIndustryDisruptionValuationPortV1.INSTANCE,
+                StarsectorLedgerDigestPortV1.INSTANCE);
       } finally {
         recordPersistenceStage(
             RuntimePersistenceStageV1.RUNTIME_RESTORE, System.nanoTime() - restoreStartedNanos);

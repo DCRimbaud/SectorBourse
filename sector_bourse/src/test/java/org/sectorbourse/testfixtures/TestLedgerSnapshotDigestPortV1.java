@@ -1,8 +1,9 @@
 /*
- * 职责：用于不可变账本快照的规范 SHA-256 编码器。
- * 边界：账本、余额和预占状态必须通过显式端口提交；失败不得留下半更新，集合访问保持不可变。
+ * 测试职责：为不加载原生 DLL 的 Java 回归提供独立的账本排序与 SHA-256 摘要 oracle。
+ * 边界：只存在于测试源码，不进入生产 JAR；不读取游戏、原生库或存档。
+ * 最近修改：2026-12-20。
  */
-package org.sectorbourse.modules.accounting;
+package org.sectorbourse.testfixtures;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -11,16 +12,20 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import org.sectorbourse.contracts.ledger.LedgerPosting;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
+import org.sectorbourse.modules.accounting.LedgerSnapshot;
 
-/** 用于不可变账本快照的规范 SHA-256 编码器。 */
-final class DeterministicLedgerDigest {
-  /** 规范帐户快照编码版本。 */
-  static final int ENCODING_VERSION = 2;
+/** 测试专用的规范交易排序与账户分区摘要 oracle。 */
+public final class TestLedgerSnapshotDigestPortV1 implements LedgerSnapshot.PortV1 {
+  /** 无状态测试单例。 */
+  public static final TestLedgerSnapshotDigestPortV1 INSTANCE =
+      new TestLedgerSnapshotDigestPortV1();
 
-  /** 比较器与快照构造共享以避免插入顺序依赖性。 */
-  static final Comparator<LedgerTransaction> TRANSACTION_ORDER =
+  private static final int ENCODING_VERSION = 2;
+  private static final char[] HEX = "0123456789abcdef".toCharArray();
+  private static final Comparator<LedgerTransaction> TRANSACTION_ORDER =
       new Comparator<LedgerTransaction>() {
         @Override
         public int compare(LedgerTransaction left, LedgerTransaction right) {
@@ -35,21 +40,45 @@ final class DeterministicLedgerDigest {
         }
       };
 
-  /** ASCII 用于最终输出的十六进制数字。 */
-  private static final char[] HEX = "0123456789abcdef".toCharArray();
+  private TestLedgerSnapshotDigestPortV1() {}
 
-  /** 创建一个无状态摘要助手。 */
-  private DeterministicLedgerDigest() {}
+  @Override
+  public LedgerSnapshot.DigestResultV1 digest(String accountId, List<LedgerTransaction> source) {
+    Objects.requireNonNull(accountId, "accountId");
+    Objects.requireNonNull(source, "source");
+    List<Integer> orderedIndices = new ArrayList<Integer>(source.size());
+    for (int index = 0; index < source.size(); index++) {
+      LedgerTransaction transaction = Objects.requireNonNull(source.get(index), "transaction");
+      if (!accountId.equals(transaction.accountId())) {
+        throw new IllegalArgumentException(
+            "ledger digest transaction account does not match accountId");
+      }
+      orderedIndices.add(Integer.valueOf(index));
+    }
+    boolean inputStrictlyOrdered = true;
+    for (int index = 1; index < source.size(); index++) {
+      if (TRANSACTION_ORDER.compare(source.get(index - 1), source.get(index)) >= 0) {
+        inputStrictlyOrdered = false;
+        break;
+      }
+    }
+    Collections.sort(
+        orderedIndices,
+        new Comparator<Integer>() {
+          @Override
+          public int compare(Integer left, Integer right) {
+            return TRANSACTION_ORDER.compare(
+                source.get(left.intValue()), source.get(right.intValue()));
+          }
+        });
 
-  static String hash(String accountId, List<LedgerTransaction> source) {
-    List<LedgerTransaction> transactions = new ArrayList<LedgerTransaction>(source);
-    Collections.sort(transactions, TRANSACTION_ORDER);
     MessageDigest digest = sha256();
     writeString(digest, "sector_bourse.ledger.account-snapshot");
     writeInt(digest, ENCODING_VERSION);
     writeString(digest, accountId);
-    writeInt(digest, transactions.size());
-    for (LedgerTransaction transaction : transactions) {
+    writeInt(digest, source.size());
+    for (Integer index : orderedIndices) {
+      LedgerTransaction transaction = source.get(index.intValue());
       writeString(digest, transaction.accountId());
       writeString(digest, transaction.transactionId());
       writeString(digest, transaction.idempotencyKey());
@@ -80,7 +109,8 @@ final class DeterministicLedgerDigest {
         writeOptionalString(digest, posting.memoKey().orElse(null));
       }
     }
-    return toHex(digest.digest());
+    return new LedgerSnapshot.DigestResultV1(
+        source.size(), orderedIndices, toHex(digest.digest()), inputStrictlyOrdered);
   }
 
   private static MessageDigest sha256() {

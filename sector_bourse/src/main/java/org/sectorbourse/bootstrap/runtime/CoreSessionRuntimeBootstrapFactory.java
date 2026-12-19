@@ -3,7 +3,7 @@
  * 关键输入输出：bootstrap 规格输入；完整 runtime 或不可变市场组合输出。
  * 关键契约：不执行外部 I/O；多 lane 共享 opening ledger、runtime 身份和策略版本。
  * 已知限制：Stage 3 线性 tick-share 系数固定，修改必须变更 policy/version 并审查存档兼容。
- * 最近修改：2026-12-05。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.bootstrap.runtime;
 
@@ -24,6 +24,7 @@ import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.market.allocation.TickAllocationCurveV1;
 import org.sectorbourse.contracts.market.allocation.TickAllocationPolicyV1;
+import org.sectorbourse.modules.accounting.LedgerSnapshot;
 
 /** 从一份已验证 bootstrap 规格创建确定性全新 runtime。 */
 public final class CoreSessionRuntimeBootstrapFactory {
@@ -105,6 +106,67 @@ public final class CoreSessionRuntimeBootstrapFactory {
       SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
       CompanyLifecycleRuntimePortFactoryV1 companyLifecycleFactory,
       FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+    return create(
+        spec,
+        stockRiskEvaluation,
+        companyLifecycleFactory,
+        priceTransition,
+        LedgerSnapshot.PortV1.unbound());
+  }
+
+  /**
+   * 构建全新 runtime 并显式注入账本规范排序与摘要端口。
+   *
+   * @param spec 已验证 bootstrap 输入
+   * @param ledgerDigestPort Rust 账本排序与摘要端口
+   * @return 完整组装的 runtime
+   */
+  public static CoreSessionRuntime create(
+      CoreSessionBootstrapSpecV1 spec, LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return create(
+        spec,
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        ledgerDigestPort);
+  }
+
+  /**
+   * 构建全新 runtime 并显式注入价格转移与账本摘要端口。
+   *
+   * @param spec 已验证 bootstrap 输入
+   * @param priceTransition Rust 单源市场价格转移端口
+   * @param ledgerDigestPort Rust 账本排序与摘要端口
+   * @return 完整组装的 runtime
+   */
+  public static CoreSessionRuntime create(
+      CoreSessionBootstrapSpecV1 spec,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
+    return create(
+        spec,
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        priceTransition,
+        ledgerDigestPort);
+  }
+
+  /**
+   * 构建全新 runtime，并显式注入全部无状态 Rust 端口。
+   *
+   * @param spec 已验证 bootstrap 输入
+   * @param stockRiskEvaluation Rust 已提交风险投影端口
+   * @param companyLifecycleFactory 可选公司生命周期运行时端口工厂
+   * @param priceTransition Rust 单源市场价格转移端口
+   * @param ledgerDigestPort Rust 账本排序与摘要端口
+   * @return 完整组装的 runtime
+   */
+  public static CoreSessionRuntime create(
+      CoreSessionBootstrapSpecV1 spec,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      CompanyLifecycleRuntimePortFactoryV1 companyLifecycleFactory,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      LedgerSnapshot.PortV1 ledgerDigestPort) {
     FillStagedCommitMarketStateV1 market = createMarketState(spec);
     CoreSessionRuntime.Builder builder =
         CoreSessionRuntime.builder()
@@ -113,6 +175,7 @@ public final class CoreSessionRuntimeBootstrapFactory {
             .withInitialMarketState(market)
             .withStockRiskEvaluationPort(stockRiskEvaluation)
             .withPriceTransitionPort(priceTransition)
+            .withLedgerDigestPort(ledgerDigestPort)
             .withImpactTransitionPolicy(spec.impactPolicy())
             .withReservationPolicy(spec.reservationPolicy())
             .withOpeningTransactions(spec.openingTransactions());

@@ -52,6 +52,7 @@ import org.sectorbourse.contracts.save.SaveAttemptRecoveryRecordV1.RecordState;
 import org.sectorbourse.contracts.save.SaveAttemptRecoveryRecordV1.StorageProgress;
 import org.sectorbourse.contracts.wallet.WalletPersistenceScopeV1;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** physical-map façade 上的 runtime 保存回调与重载端到端测试。 */
 class CoreSessionRuntimeSaveBridgeTest {
@@ -67,7 +68,10 @@ class CoreSessionRuntimeSaveBridgeTest {
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             store,
-            CoreSessionRuntime.builder().withStateSnapshot(initial).build(),
+            CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
+                .withStateSnapshot(initial)
+                .build(),
             emptyJournalText(),
             "bridge-fresh",
             StateStoreTestFixtures.metadata(41L))) {
@@ -121,7 +125,8 @@ class CoreSessionRuntimeSaveBridgeTest {
 
     PersistentDataStateStore reloadedStore = new PersistentDataStateStore(physicalMap::asObjectMap);
     try (CoreSessionRuntimePersistenceCoordinator restored =
-        CoreSessionRuntimePersistenceCoordinator.restore(reloadedStore)) {
+        CoreSessionRuntimePersistenceCoordinator.restore(
+            reloadedStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       assertEquals(mutated, restored.runtime().captureStateSnapshot());
       assertTrue(reloadedStore.load().writeAllowed());
       assertEquals(
@@ -140,6 +145,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             store,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-repeat"))
                 .build(),
             emptyJournalText(),
@@ -172,6 +178,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             store,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-write-gate"))
                 .build(),
             emptyJournalText(),
@@ -227,6 +234,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             store,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-preflight"))
                 .build(),
             emptyJournalText(),
@@ -259,6 +267,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             store,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-failed"))
                 .build(),
             emptyJournalText(),
@@ -282,7 +291,8 @@ class CoreSessionRuntimeSaveBridgeTest {
 
     PersistentDataStateStore reloadedStore = new PersistentDataStateStore(physicalMap::asObjectMap);
     try (CoreSessionRuntimePersistenceCoordinator restored =
-        CoreSessionRuntimePersistenceCoordinator.restore(reloadedStore)) {
+        CoreSessionRuntimePersistenceCoordinator.restore(
+            reloadedStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       assertEquals(captured, restored.runtime().captureStateSnapshot());
       assertTrue(reloadedStore.load().writeAllowed());
       assertEquals(
@@ -301,6 +311,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             store,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-checkpoint"))
                 .build(),
             emptyJournalText(),
@@ -340,6 +351,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             rollbackStore,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-rollback"))
                 .build(),
             emptyJournalText(),
@@ -365,6 +377,7 @@ class CoreSessionRuntimeSaveBridgeTest {
         CoreSessionRuntimePersistenceCoordinator.createFresh(
             lockStore,
             CoreSessionRuntime.builder()
+                .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                 .withStateSnapshot(cashOnlySnapshot(fixture, "runtime-save-bridge-lock"))
                 .build(),
             emptyJournalText(),
@@ -404,6 +417,7 @@ class CoreSessionRuntimeSaveBridgeTest {
                 fixture.fillRuntime.impactTransitionPolicy().get()));
     CoreSessionRuntime.Builder builder =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withRuntimeId(runtimeId)
             .withGenerationId(CashOrderTestFixture.GENERATION_ID)
             .withInitialMarketState(market)

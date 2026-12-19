@@ -2,12 +2,12 @@
  * 职责：在内存中执行账本提交、原子 staging、账户分区、幂等索引和快照读取。
  * 事务：posting 平衡检查、版本/fence 校验与发布必须原子；失败不得暴露部分交易或部分余额。
  * 并发：写入口持有显式 monitor/owner 约束，读快照和交易列表必须不可变。
+ * 最近修改：2026-12-20。
  */
 
 package org.sectorbourse.modules.accounting;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -43,6 +43,9 @@ import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
 public final class InMemoryLedgerService {
   /** 直接提交、分阶段发布和每个账本读取的共享屏障。 */
   private final MutationBarrierV1 mutationBarrier;
+
+  /** 规范交易排序与快照摘要的唯一显式端口。 */
+  private final LedgerSnapshot.PortV1 digestPort;
 
   /** 全局交易ID索引；键被排序以避免哈希映射迭代依赖。 */
   private NavigableMap<String, LedgerTransaction> byTransactionId =
@@ -80,13 +83,34 @@ public final class InMemoryLedgerService {
   }
 
   /**
+   * 使用显式摘要端口和独立屏障创建空账本。
+   *
+   * @param digestPort 规范交易排序与快照摘要端口
+   */
+  public InMemoryLedgerService(LedgerSnapshot.PortV1 digestPort) {
+    this(new ReentrantMutationBarrierV1(), digestPort);
+  }
+
+  /**
    * 使用一个调用者拥有的聚合屏障创建一个空的确定性分类账。
    *
    * @param mutationBarrier 屏障由每个账本参与者和读者共享
    * @throws NullPointerException 如果 {@code mutationBarrier} 是 {@code null}
    */
   public InMemoryLedgerService(MutationBarrierV1 mutationBarrier) {
+    this(mutationBarrier, LedgerSnapshot.PortV1.unbound());
+  }
+
+  /**
+   * 使用共享屏障和显式摘要端口创建空账本。
+   *
+   * @param mutationBarrier 屏障由每个账本参与者和读者共享
+   * @param digestPort 规范交易排序与快照摘要端口
+   */
+  public InMemoryLedgerService(
+      MutationBarrierV1 mutationBarrier, LedgerSnapshot.PortV1 digestPort) {
     this.mutationBarrier = Objects.requireNonNull(mutationBarrier, "mutationBarrier");
+    this.digestPort = Objects.requireNonNull(digestPort, "digestPort");
   }
 
   /**
@@ -678,9 +702,7 @@ public final class InMemoryLedgerService {
       NavigableMap<String, LedgerTransaction> accountTransactions = accountTransactions(accountId);
       List<LedgerTransaction> transactions =
           new ArrayList<LedgerTransaction>(accountTransactions.values());
-      Collections.sort(transactions, DeterministicLedgerDigest.TRANSACTION_ORDER);
-      return new LedgerSnapshot(
-          accountId, transactions, AccountProjection.fromTransactions(transactions));
+      return new LedgerSnapshot(accountId, transactions, digestPort);
     } finally {
       lease.close();
     }
@@ -718,9 +740,24 @@ public final class InMemoryLedgerService {
    */
   public static InMemoryLedgerService restoreSnapshot(
       MutationBarrierV1 mutationBarrier, RuntimeLedgerSnapshotV1 snapshot) {
+    return restoreSnapshot(mutationBarrier, snapshot, LedgerSnapshot.PortV1.unbound());
+  }
+
+  /**
+   * 使用显式摘要端口恢复并校验已提交账本快照。
+   *
+   * @param mutationBarrier 已恢复服务的共享聚合屏障
+   * @param snapshot 不可变的全账本快照
+   * @param digestPort 规范交易排序与快照摘要端口
+   * @return 恢复账本服务
+   */
+  public static InMemoryLedgerService restoreSnapshot(
+      MutationBarrierV1 mutationBarrier,
+      RuntimeLedgerSnapshotV1 snapshot,
+      LedgerSnapshot.PortV1 digestPort) {
     Objects.requireNonNull(mutationBarrier, "mutationBarrier");
     Objects.requireNonNull(snapshot, "snapshot");
-    InMemoryLedgerService restored = new InMemoryLedgerService(mutationBarrier);
+    InMemoryLedgerService restored = new InMemoryLedgerService(mutationBarrier, digestPort);
     NavigableMap<String, LedgerTransaction> restoredById = new TreeMap<String, LedgerTransaction>();
     NavigableMap<String, LedgerTransaction> restoredByKey =
         new TreeMap<String, LedgerTransaction>();
@@ -732,15 +769,17 @@ public final class InMemoryLedgerService {
       if (transactions.isEmpty()) {
         throw new IllegalArgumentException("ledger snapshot contains an empty account partition");
       }
-      LedgerTransaction previous = null;
       for (LedgerTransaction transaction : transactions) {
         if (!account.getKey().equals(transaction.accountId())) {
           throw new IllegalArgumentException("ledger snapshot account mismatch");
         }
-        if (previous != null
-            && DeterministicLedgerDigest.TRANSACTION_ORDER.compare(previous, transaction) >= 0) {
-          throw new IllegalArgumentException("ledger snapshot transaction order is invalid");
-        }
+      }
+      LedgerSnapshot.DigestResultV1 digest =
+          LedgerSnapshot.requireDigest(account.getKey(), transactions, restored.digestPort);
+      if (!digest.inputStrictlyOrdered() || !digest.preservesInputOrder()) {
+        throw new IllegalArgumentException("ledger snapshot transaction order is invalid");
+      }
+      for (LedgerTransaction transaction : transactions) {
         LedgerError validation = validate(transaction);
         if (validation != null) {
           throw new IllegalArgumentException(
@@ -757,7 +796,6 @@ public final class InMemoryLedgerService {
           restoredByAccount.put(account.getKey(), accountTransactions);
         }
         accountTransactions.put(transaction.transactionId(), transaction);
-        previous = transaction;
       }
       AccountProjection projection = AccountProjection.fromTransactions(transactions);
       if (projection.firstNegativeCashSubaccount().isPresent()
@@ -912,9 +950,12 @@ public final class InMemoryLedgerService {
       List<LedgerTransaction> candidateTransactions =
           new ArrayList<LedgerTransaction>(accountTransactions.values());
       candidateTransactions.add(transaction);
-      Collections.sort(candidateTransactions, DeterministicLedgerDigest.TRANSACTION_ORDER);
+      LedgerSnapshot.DigestResultV1 candidateDigest =
+          LedgerSnapshot.requireDigest(transaction.accountId(), candidateTransactions, digestPort);
+      List<LedgerTransaction> orderedCandidateTransactions =
+          LedgerSnapshot.orderedTransactions(candidateTransactions, candidateDigest);
       AccountProjection candidateProjection =
-          AccountProjection.fromTransactions(candidateTransactions);
+          AccountProjection.fromTransactions(orderedCandidateTransactions);
       Money candidateCashTotal = candidateProjection.cashSubaccountTotal();
       Optional<AccountCode> negativeCash = candidateProjection.firstNegativeCashSubaccount();
       if (negativeCash.isPresent()) {

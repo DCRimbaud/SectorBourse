@@ -13,7 +13,7 @@
  * 已知风险：
  *   提交与执行是相邻但不合并的屏障调用；两次调用之间若有新 tick 提交，执行可能返回过期 fence，调用方不得盲目重试。
  *
- * 最近修改：2026-12-19
+ * 最近修改：2026-12-20
  * SXB-FILE-HEADER:END
  */
 /*
@@ -22,7 +22,7 @@
  * 失败语义：提交、回滚或恢复证据不确定时 fail closed，不保留可见半状态。
  * 生命周期：builder 单次使用；多市场 lane 必须保持 generation、day 与 tick 同步。
  * 边界：不依赖 Starsector、UI、Save API 或隐藏全局状态。
- * 最近修改：2026-12-08 03:30:00 +08:00。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.bootstrap.runtime;
 
@@ -2751,6 +2751,9 @@ public final class CoreSessionRuntime
     private FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition =
         FillStagedMarketStatePort.PriceTransitionPortV1.unbound();
 
+    /** Rust 账本排序与快照摘要端口；省略时在首次账本排序或快照前 fail closed。 */
+    private LedgerSnapshot.PortV1 ledgerDigestPort = LedgerSnapshot.PortV1.unbound();
+
     /** 从 JOURNAL v4 恢复的停产恢复差分基线。 */
     private IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger =
         IndustryDisruptionLedgerSnapshotV1.empty();
@@ -2993,6 +2996,17 @@ public final class CoreSessionRuntime
     }
 
     /**
+     * 注入 Rust 账本规范排序与快照摘要端口。
+     *
+     * @param value 账本排序和摘要实现
+     * @return 当前 builder
+     */
+    public synchronized Builder withLedgerDigestPort(LedgerSnapshot.PortV1 value) {
+      ledgerDigestPort = Objects.requireNonNull(value, "ledgerDigestPort");
+      return this;
+    }
+
+    /**
      * 设置从 journal 恢复的停产差分基线。
      *
      * @param value 已验证的停产基线
@@ -3041,7 +3055,8 @@ public final class CoreSessionRuntime
                 companyLifecycleFactory,
                 industryDisruptionValuation,
                 industryDisruptionLedger,
-                priceTransition);
+                priceTransition,
+                ledgerDigestPort);
         built = true;
         return restored;
       }
@@ -3070,7 +3085,8 @@ public final class CoreSessionRuntime
                 companyLifecycleFactory,
                 industryDisruptionValuation,
                 industryDisruptionLedger,
-                priceTransition);
+                priceTransition,
+                ledgerDigestPort);
         built = true;
         return restored;
       }
@@ -3108,7 +3124,7 @@ public final class CoreSessionRuntime
       }
 
       MutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
-      InMemoryLedgerService ledger = new InMemoryLedgerService(barrier);
+      InMemoryLedgerService ledger = new InMemoryLedgerService(barrier, ledgerDigestPort);
       for (LedgerTransaction transaction : openingTransactions) {
         LedgerCommitResult result = ledger.commit(transaction);
         if (!result.accepted()) {
@@ -3211,7 +3227,8 @@ public final class CoreSessionRuntime
         CompanyLifecycleRuntimePortFactoryV1 companyLifecycleFactory,
         IndustryDisruptionValuationPortV1 industryDisruptionValuation,
         IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger,
-        FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+        FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+        LedgerSnapshot.PortV1 ledgerDigestPort) {
       Objects.requireNonNull(snapshot, "sealedStateSnapshot");
       TreeMap<String, FillStagedCommitMarketStateV1> initialMarkets =
           new TreeMap<String, FillStagedCommitMarketStateV1>();
@@ -3240,7 +3257,7 @@ public final class CoreSessionRuntime
 
       MutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
       InMemoryLedgerService ledger =
-          InMemoryLedgerService.restoreSnapshot(barrier, snapshot.ledger());
+          InMemoryLedgerService.restoreSnapshot(barrier, snapshot.ledger(), ledgerDigestPort);
       InMemoryPositionLotStore positionLots =
           InMemoryPositionLotStore.restoreSnapshot(barrier, snapshot.positions());
       InMemoryLedgerStaging staging =
@@ -3326,7 +3343,8 @@ public final class CoreSessionRuntime
         CompanyLifecycleRuntimePortFactoryV1 companyLifecycleFactory,
         IndustryDisruptionValuationPortV1 industryDisruptionValuation,
         IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger,
-        FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+        FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+        LedgerSnapshot.PortV1 ledgerDigestPort) {
       Objects.requireNonNull(snapshot, "stateSnapshot");
       if (snapshot.fills().marketHistory().isEmpty()) {
         throw new IllegalArgumentException("state snapshot has no initial market state");
@@ -3362,7 +3380,7 @@ public final class CoreSessionRuntime
 
       MutationBarrierV1 barrier = new ReentrantMutationBarrierV1();
       InMemoryLedgerService ledger =
-          InMemoryLedgerService.restoreSnapshot(barrier, snapshot.ledger());
+          InMemoryLedgerService.restoreSnapshot(barrier, snapshot.ledger(), ledgerDigestPort);
       InMemoryPositionLotStore positionLots =
           InMemoryPositionLotStore.restoreSnapshot(barrier, snapshot.positions());
       InMemoryLedgerStaging staging =

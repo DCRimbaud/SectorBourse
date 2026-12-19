@@ -29,6 +29,7 @@ import org.sectorbourse.contracts.wallet.WalletSagaJournal;
 import org.sectorbourse.contracts.wallet.WalletSagaPortException;
 import org.sectorbourse.contracts.wallet.WalletSnapshot;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 用于钱包传奇服务和适配器测试的共享确定性固定装置。 */
 final class WalletSagaTestFixtures {
@@ -43,7 +44,8 @@ final class WalletSagaTestFixtures {
   }
 
   static TestContext context(long walletBalance) {
-    InMemoryLedgerService ledger = new InMemoryLedgerService();
+    InMemoryLedgerService ledger =
+        new InMemoryLedgerService(TestLedgerSnapshotDigestPortV1.INSTANCE);
     ScriptedWalletPort wallet = new ScriptedWalletPort(walletBalance);
     RecordingJournal journal = new RecordingJournal();
     FaultingLedgerPort ledgerPort =

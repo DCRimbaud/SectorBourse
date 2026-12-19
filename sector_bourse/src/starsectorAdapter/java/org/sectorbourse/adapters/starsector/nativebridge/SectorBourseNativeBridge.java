@@ -372,6 +372,9 @@ public final class SectorBourseNativeBridge {
   /** 无状态多 lane 市场集合推进、闭市与次日开盘 ABI111。 */
   public static final int LIVE_OPERATION_TRANSITION_MARKET_LANE_SET = 111;
 
+  /** 无状态账本快照规范排序与 SHA-256 摘要 ABI112。 */
+  public static final int LIVE_OPERATION_DIGEST_LEDGER_SNAPSHOT = 112;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -1194,6 +1197,16 @@ public final class SectorBourseNativeBridge {
   public static String migrateCompanyCatalogLifecycle(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, requestJson);
+  }
+
+  /**
+   * 以纯值方式执行账本快照规范交易排序和 SHA-256 摘要。
+   *
+   * @param requestJson 严格 camelCase 的账户与 canonical 交易 JSON 数组
+   * @return 排序索引、严格顺序标志、账户回显和摘要，或稳定失败诊断
+   */
+  public static String digestLedgerSnapshot(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_DIGEST_LEDGER_SNAPSHOT, requestJson);
   }
 
   /**

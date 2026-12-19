@@ -42,6 +42,7 @@ import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
 
@@ -302,7 +303,8 @@ class RuntimeFillPortfolioSnapshotCodecTest {
               Collections.emptyList(),
               1L);
     }
-    try (CoreSessionRuntime runtime = CoreSessionRuntimeBootstrapFactory.create(spec)) {
+    try (CoreSessionRuntime runtime =
+        CoreSessionRuntimeBootstrapFactory.create(spec, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot().fills();
     }
   }

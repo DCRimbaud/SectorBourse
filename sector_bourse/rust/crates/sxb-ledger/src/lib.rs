@@ -31,7 +31,7 @@
 //!   跨 owner 回调只能恢复进程内预构造引用；宿主异常退出或存储失败仍需要外层恢复证据。
 //!   当前摘要实现依赖受校验标识符和有界集合；生产解码入口仍必须执行显式长度和数量上限。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-20 04:10:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 mod book;
@@ -50,6 +50,7 @@ pub use codec::{
 pub use contracts::{
     AccountCode, LedgerError, LedgerErrorCode, LedgerStatus, LedgerTransactionKind,
 };
+pub use digest::{digest_ledger_snapshot, LedgerDigestV1};
 pub use model::{LedgerPosting, LedgerTransaction};
 pub use snapshot::LedgerSnapshot;
 pub use staging::{

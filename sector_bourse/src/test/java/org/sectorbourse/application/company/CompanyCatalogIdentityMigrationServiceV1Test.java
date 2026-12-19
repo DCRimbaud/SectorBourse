@@ -124,6 +124,7 @@ import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
 import org.sectorbourse.testfixtures.TestCompanyCatalogLifecycleMigrationPortV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
@@ -267,6 +268,7 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
 
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(migrated)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
             .build();
@@ -439,6 +441,7 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     assertEquals(disruptionLedger, persistedJournal.industryDisruptionLedger());
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withSealedStateSnapshot(decoded.snapshot())
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
             .build();
@@ -1297,7 +1300,8 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
             java.util.Optional.of(participant.context())),
         SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
         (barrier, catalog, snapshot) -> new InMemoryCompanyLifecycleService(barrier, catalog),
-        TestMarketPriceTransitionPortV1.INSTANCE);
+        TestMarketPriceTransitionPortV1.INSTANCE,
+        TestLedgerSnapshotDigestPortV1.INSTANCE);
   }
 
   private static LedgerTransaction openingTransaction() {

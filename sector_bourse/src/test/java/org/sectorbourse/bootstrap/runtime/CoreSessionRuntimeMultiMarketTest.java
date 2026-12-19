@@ -42,6 +42,7 @@ import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.AccountCode;
@@ -97,6 +98,7 @@ import org.sectorbourse.modules.equity.NpcEquityInstrumentFactory;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
 import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
@@ -151,7 +153,10 @@ class CoreSessionRuntimeMultiMarketTest {
       assertThrows(IllegalStateException.class, runtime::captureRestoreJournal);
 
       CoreSessionRuntime restored =
-          CoreSessionRuntime.builder().withStateSnapshot(snapshot).build();
+          CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
+              .withStateSnapshot(snapshot)
+              .build();
       try {
         assertEquals(
             company.stateHash(),
@@ -206,6 +211,7 @@ class CoreSessionRuntimeMultiMarketTest {
       CoreSessionRuntimeSnapshotV1 snapshot = runtime.captureStateSnapshot();
       CoreSessionRuntime restored =
           CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(snapshot)
               .withCompanyCatalog(catalog)
               .withCompanyLifecycleFactory(testCompanyFactory())
@@ -242,6 +248,7 @@ class CoreSessionRuntimeMultiMarketTest {
           runtime.industryDisruptionLedger().orElseThrow(AssertionError::new);
       CoreSessionRuntime snapshotRuntime =
           CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(runtime.captureStateSnapshot())
               .withIndustryDisruptionLedger(ledger)
               .withIndustryDisruptionValuationPort(TestIndustryDisruptionValuationPortV1.INSTANCE)
@@ -362,7 +369,9 @@ class CoreSessionRuntimeMultiMarketTest {
                 java.util.Optional.of(participant.liquidityInput()),
                 java.util.Optional.of(participant.context())),
             SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
-            testCompanyFactory());
+            testCompanyFactory(),
+            FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+            TestLedgerSnapshotDigestPortV1.INSTANCE);
     try {
       runtime.observeCompanyLifecycle(
           companyBatch("news-signal", 1L, true, Collections.singletonList(companyObservation())),
@@ -403,6 +412,7 @@ class CoreSessionRuntimeMultiMarketTest {
         new NpcEquityInstrumentFactory().create(company, 1L).instrumentSpec().instrumentId();
     CoreSessionRuntime runtime =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withRuntimeId("runtime-termination")
             .withGenerationId(GENERATION)
             .withInitialMarketState(initialMarket(instrumentId, 100_000L))
@@ -463,6 +473,7 @@ class CoreSessionRuntimeMultiMarketTest {
         new NpcEquityInstrumentFactory().create(company, 1L).instrumentSpec().instrumentId();
     CoreSessionRuntime runtime =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withRuntimeId("runtime-authority-termination")
             .withGenerationId(GENERATION)
             .withInitialMarketState(initialMarket(instrumentId, 100_000L))
@@ -548,7 +559,10 @@ class CoreSessionRuntimeMultiMarketTest {
               snapshot, StateStoreTestFixtures.emptyJournalText());
       assertEquals(snapshot, CoreSessionRuntimeStateStoreMapper.decode(persistedParts));
       CoreSessionRuntime restored =
-          CoreSessionRuntime.builder().withStateSnapshot(snapshot).build();
+          CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
+              .withStateSnapshot(snapshot)
+              .build();
       try {
         TerminationExecutionQueueV1 queue =
             restored
@@ -586,6 +600,7 @@ class CoreSessionRuntimeMultiMarketTest {
         new NpcEquityInstrumentFactory().create(company, 1L).instrumentSpec().instrumentId();
     CoreSessionRuntime runtime =
         CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withRuntimeId("runtime-authority-recovery")
             .withGenerationId(GENERATION)
             .withInitialMarketState(initialMarket(instrumentId, 100_000L))
@@ -733,7 +748,10 @@ class CoreSessionRuntimeMultiMarketTest {
       CoreSessionRuntimeSnapshotV1 snapshot = runtime.captureStateSnapshot();
       assertEquals(1, snapshot.terminationEvents().events().size());
       CoreSessionRuntime restored =
-          CoreSessionRuntime.builder().withStateSnapshot(snapshot).build();
+          CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
+              .withStateSnapshot(snapshot)
+              .build();
       try {
         assertTrue(restored.terminationEvidence().terminationEvent(event.eventId()).isPresent());
         assertEquals(event, restored.terminationEvidence().terminationEvent(event.eventId()).get());
@@ -820,6 +838,7 @@ class CoreSessionRuntimeMultiMarketTest {
 
       CoreSessionRuntime restored =
           CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(committed)
               .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
               .build();
@@ -832,6 +851,7 @@ class CoreSessionRuntimeMultiMarketTest {
       SessionRuntimeRestoreJournalV1 journal = runtime.captureRestoreJournal();
       CoreSessionRuntime semanticRestore =
           CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withRuntimeId("runtime-multi")
               .withGenerationId(GENERATION)
               .withInitialMarkets(dualLaneMarkets(), dualLaneConfiguration())
@@ -888,7 +908,10 @@ class CoreSessionRuntimeMultiMarketTest {
     }
 
     CoreSessionRuntime restored =
-        CoreSessionRuntime.builder().withSealedStateSnapshot(sealed).build();
+        CoreSessionRuntime.builder()
+            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
+            .withSealedStateSnapshot(sealed)
+            .build();
     try {
       assertEquals(sealed, restored.captureSealedStateSnapshot());
       assertEquals(
@@ -925,7 +948,11 @@ class CoreSessionRuntimeMultiMarketTest {
               new RuntimeFillPortfolioSnapshotV1("equity:a", changedMarkets));
       assertThrows(
           IllegalArgumentException.class,
-          () -> CoreSessionRuntime.builder().withStateSnapshot(changed).build());
+          () ->
+              CoreSessionRuntime.builder()
+                  .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
+                  .withStateSnapshot(changed)
+                  .build());
     } finally {
       original.close();
     }
@@ -944,6 +971,7 @@ class CoreSessionRuntimeMultiMarketTest {
 
       CoreSessionRuntime restored =
           CoreSessionRuntime.builder()
+              .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withRuntimeId("runtime-multi")
               .withGenerationId(GENERATION)
               .withInitialMarkets(initialMarkets, dualLaneConfiguration())
@@ -1161,6 +1189,7 @@ class CoreSessionRuntimeMultiMarketTest {
   private static CoreSessionRuntime.Builder multiLaneBuilder(
       Map<String, FillStagedCommitMarketStateV1> initialMarkets) {
     return CoreSessionRuntime.builder()
+        .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
         .withRuntimeId("runtime-multi")
         .withGenerationId(GENERATION)
         .withInitialMarkets(initialMarkets, dualLaneConfiguration())
@@ -1481,7 +1510,8 @@ class CoreSessionRuntimeMultiMarketTest {
             includeOpeningCash
                 ? Collections.singletonList(openingTransaction())
                 : Collections.<LedgerTransaction>emptyList());
-    try (CoreSessionRuntime runtime = CoreSessionRuntimeBootstrapFactory.create(spec)) {
+    try (CoreSessionRuntime runtime =
+        CoreSessionRuntimeBootstrapFactory.create(spec, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot();
     }
   }

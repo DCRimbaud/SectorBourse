@@ -33,6 +33,7 @@ import org.sectorbourse.contracts.runtime.RuntimeFillSnapshotV1;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
 import org.sectorbourse.modules.execution.fill.FillStagedCommitTestFixture;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 /** fill-runtime 直接快照与恢复测试。 */
@@ -89,7 +90,8 @@ class InMemoryFillRuntimeSnapshotTest {
     RuntimeFillSnapshotV1 snapshot = source.captureSnapshot();
     InMemoryLedgerStaging emptyLedger =
         new InMemoryLedgerStaging(
-            new InMemoryLedgerService(scenario.mutationBarrier),
+            new InMemoryLedgerService(
+                scenario.mutationBarrier, TestLedgerSnapshotDigestPortV1.INSTANCE),
             scenario.context.generationId(),
             scenario.mutationBarrier);
 

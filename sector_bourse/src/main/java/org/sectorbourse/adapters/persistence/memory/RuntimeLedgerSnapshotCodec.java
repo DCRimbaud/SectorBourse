@@ -1,7 +1,7 @@
 /*
  * 职责：编解码一份完整已提交 ledger 快照及其 canonical 哈希证据。
  * 边界：固定版本与字段顺序，拒绝重复、未知、缺失字段和账本摘要篡改。
- * 最近修改：2026-12-12。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.persistence.memory;
 
@@ -19,12 +19,16 @@ import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
+import org.sectorbourse.modules.accounting.LedgerSnapshot;
 
 /** 单份完整已提交 ledger 快照的严格 canonical JSON codec。 */
 public final class RuntimeLedgerSnapshotCodec {
   private static final int SCHEMA_VERSION = 1;
   private static final int CANONICAL_ENCODING_VERSION = 1;
+  private static final long LEDGER_DIGEST_SCHEMA_VERSION = 1L;
   private static final int MAX_CANONICAL_CHARS = 16 * 1024 * 1024;
+  private static final int MAX_DIGEST_DIAGNOSTIC_CHARACTERS = 128;
+  private static final String LEDGER_DIGEST_DIAGNOSTIC_PREFIX = "SXB-LEDGER-DIGEST-";
   private static final Set<String> ROOT_KEYS =
       CanonicalSnapshotJson.keys(
           "schema_version", "canonical_encoding_version", "accounts", "state_hash");
@@ -53,6 +57,15 @@ public final class RuntimeLedgerSnapshotCodec {
           "termination_batch_identity_hash",
           "settlement_cashflow_version",
           "memo_key");
+  private static final Set<String> LEDGER_DIGEST_RESPONSE_KEYS =
+      CanonicalSnapshotJson.keys(
+          "schemaVersion",
+          "status",
+          "accountId",
+          "ledgerHash",
+          "orderedTransactionIndices",
+          "inputStrictlyOrdered",
+          "diagnosticCode");
 
   private RuntimeLedgerSnapshotCodec() {}
 
@@ -117,6 +130,124 @@ public final class RuntimeLedgerSnapshotCodec {
     appendTransaction(result, transaction);
     checkSize(result);
     return result.toString();
+  }
+
+  /**
+   * 编码 ABI112 严格 camelCase 账本摘要请求。
+   *
+   * @param accountId 拥有账户身份
+   * @param transactions 完整交易列表
+   * @return Rust ABI112 可严格解码的请求文本
+   */
+  public static String encodeLedgerDigestRequest(
+      String accountId, List<LedgerTransaction> transactions) {
+    Objects.requireNonNull(accountId, "accountId");
+    Objects.requireNonNull(transactions, "transactions");
+    StringBuilder result = new StringBuilder(512);
+    result.append('{');
+    CanonicalSnapshotJson.appendLong(result, "schemaVersion", LEDGER_DIGEST_SCHEMA_VERSION, true);
+    CanonicalSnapshotJson.appendString(result, "accountId", accountId, false);
+    CanonicalSnapshotJson.appendKey(result, "transactionsJson", false);
+    result.append('[');
+    for (int index = 0; index < transactions.size(); index++) {
+      if (index > 0) {
+        result.append(',');
+      }
+      CanonicalSnapshotJson.appendStringValue(
+          result,
+          encodeTransaction(Objects.requireNonNull(transactions.get(index), "transaction")));
+    }
+    return result.append("]}").toString();
+  }
+
+  /**
+   * 严格解析并校验 ABI112 账本摘要响应。
+   *
+   * @param source Rust ABI112 响应 JSON
+   * @param expectedAccountId 请求账户身份
+   * @param transactionCount 请求交易数量
+   * @return 已校验的不可变排序与摘要结果
+   */
+  public static LedgerSnapshot.DigestResultV1 decodeLedgerDigestResponse(
+      String source, String expectedAccountId, int transactionCount) {
+    Objects.requireNonNull(source, "source");
+    Objects.requireNonNull(expectedAccountId, "expectedAccountId");
+    if (transactionCount < 0) {
+      throw new IllegalArgumentException("transactionCount must be non-negative");
+    }
+    Map<String, Object> root = StrictJson.parseObject(source);
+    CanonicalSnapshotJson.requireExactKeys(
+        root, LEDGER_DIGEST_RESPONSE_KEYS, "ledger digest response");
+    long schemaVersion =
+        CanonicalSnapshotJson.requireLong(root.get("schemaVersion"), "schemaVersion");
+    if (schemaVersion != LEDGER_DIGEST_SCHEMA_VERSION) {
+      throw new IllegalArgumentException("ledger digest schemaVersion is unsupported");
+    }
+    String status = CanonicalSnapshotJson.requireString(root.get("status"), "status");
+    if ("INVALID_INPUT".equals(status)) {
+      if (root.get("accountId") != null
+          || root.get("ledgerHash") != null
+          || root.get("orderedTransactionIndices") != null
+          || root.get("inputStrictlyOrdered") != null) {
+        throw new IllegalArgumentException("ledger digest failure payload is not closed");
+      }
+      String diagnosticCode =
+          CanonicalSnapshotJson.requireString(root.get("diagnosticCode"), "diagnosticCode");
+      if (diagnosticCode.length() <= LEDGER_DIGEST_DIAGNOSTIC_PREFIX.length()
+          || diagnosticCode.length() > MAX_DIGEST_DIAGNOSTIC_CHARACTERS
+          || !diagnosticCode.startsWith(LEDGER_DIGEST_DIAGNOSTIC_PREFIX)) {
+        throw new IllegalArgumentException("ledger digest diagnosticCode is malformed");
+      }
+      throw new IllegalStateException("native Rust ledger digest rejected: " + diagnosticCode);
+    }
+    if (!"DIGESTED".equals(status)) {
+      throw new IllegalArgumentException("ledger digest response status is unsupported");
+    }
+    if (root.get("diagnosticCode") != null) {
+      throw new IllegalArgumentException("ledger digest success carries diagnosticCode");
+    }
+    String accountId = CanonicalSnapshotJson.requireString(root.get("accountId"), "accountId");
+    if (!expectedAccountId.equals(accountId)) {
+      throw new IllegalArgumentException("ledger digest response account drift");
+    }
+    String ledgerHash = CanonicalSnapshotJson.requireString(root.get("ledgerHash"), "ledgerHash");
+    if (!isLowercaseSha256(ledgerHash)) {
+      throw new IllegalArgumentException("ledger digest ledgerHash is malformed");
+    }
+    List<Object> encodedIndices =
+        CanonicalSnapshotJson.requireArray(
+            root.get("orderedTransactionIndices"), "orderedTransactionIndices");
+    if (encodedIndices.size() != transactionCount) {
+      throw new IllegalArgumentException("ledger digest ordered indices size mismatch");
+    }
+    List<Integer> indices = new ArrayList<Integer>(encodedIndices.size());
+    boolean[] seen = new boolean[transactionCount];
+    for (Object encodedIndex : encodedIndices) {
+      long value = CanonicalSnapshotJson.requireLong(encodedIndex, "orderedTransactionIndex");
+      if (value < 0 || value >= transactionCount || seen[(int) value]) {
+        throw new IllegalArgumentException("ledger digest ordered indices are not a permutation");
+      }
+      seen[(int) value] = true;
+      indices.add(Integer.valueOf((int) value));
+    }
+    boolean inputStrictlyOrdered =
+        CanonicalSnapshotJson.requireBoolean(
+            root.get("inputStrictlyOrdered"), "inputStrictlyOrdered");
+    return new LedgerSnapshot.DigestResultV1(
+        transactionCount, indices, ledgerHash, inputStrictlyOrdered);
+  }
+
+  private static boolean isLowercaseSha256(String value) {
+    if (value.length() != 64) {
+      return false;
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**

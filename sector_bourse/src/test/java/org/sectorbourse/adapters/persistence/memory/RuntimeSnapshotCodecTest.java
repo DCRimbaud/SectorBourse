@@ -46,6 +46,7 @@ import org.sectorbourse.contracts.runtime.RuntimePositionSnapshotV1;
 import org.sectorbourse.modules.accounting.InMemoryLedgerService;
 import org.sectorbourse.modules.accounting.InMemoryPositionLotStore;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** runtime 子快照 canonical codec 往返与篡改测试。 */
 class RuntimeSnapshotCodecTest {
@@ -53,7 +54,8 @@ class RuntimeSnapshotCodecTest {
   void ledgerSnapshotCodecRoundTripsAndRejectsHashTamper() {
     InMemoryLedgerService ledger =
         new InMemoryLedgerService(
-            new org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1());
+            new org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1(),
+            TestLedgerSnapshotDigestPortV1.INSTANCE);
     ledger.commit(
         new LedgerTransaction(
             "tx-1",

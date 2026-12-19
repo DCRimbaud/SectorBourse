@@ -25,6 +25,7 @@ import org.sectorbourse.contracts.company.CompanyMarketVisibility;
 import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
 import org.sectorbourse.contracts.company.CompanyScanStatus;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.journal.SectorBourseJournalSnapshotV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
@@ -41,6 +42,7 @@ import org.sectorbourse.contracts.settlement.CompanyTerminationEventV1;
 import org.sectorbourse.contracts.settlement.SettlementHashV1;
 import org.sectorbourse.contracts.settlement.TerminationKindV1;
 import org.sectorbourse.modules.company.InMemoryCompanyLifecycleService;
+import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** 保护多市场 StateStore 持久化与旧单市场兼容性。 */
 class CoreSessionRuntimeMultiMarketPersistenceTest {
@@ -50,8 +52,9 @@ class CoreSessionRuntimeMultiMarketPersistenceTest {
         CoreSessionRuntimeBootstrapFactory.create(
             spec("equity:a"),
             SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
-            (barrier, catalog, snapshot) ->
-                new InMemoryCompanyLifecycleService(barrier, catalog))) {
+            (barrier, catalog, snapshot) -> new InMemoryCompanyLifecycleService(barrier, catalog),
+            FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       runtime.observeCompanyLifecycle(companyBatch(), companyPolicy());
       org.sectorbourse.contracts.company.CompanyLifecycleStateV1 company =
           runtime.companyLifecycle().all().get(0);
@@ -168,14 +171,16 @@ class CoreSessionRuntimeMultiMarketPersistenceTest {
 
   private static CoreSessionRuntimeSnapshotV1 runtimeSnapshot(String instrumentId) {
     try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(spec(instrumentId))) {
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec(instrumentId), TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot();
     }
   }
 
   private static RuntimeFillSnapshotV1 runtimeFillSnapshot(String instrumentId) {
     try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(spec(instrumentId))) {
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec(instrumentId), TestLedgerSnapshotDigestPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot().fills();
     }
   }
