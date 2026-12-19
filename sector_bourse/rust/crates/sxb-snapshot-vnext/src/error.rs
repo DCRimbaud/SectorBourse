@@ -3,15 +3,15 @@
 //! Crate：sxb-snapshot-vnext
 //!
 //! 职责：
-//!   定义透明快照编码、稳定回读、提交和恢复共用的稳定错误类别与诊断载体。
+//!   定义透明快照编码、稳定回读、提交和恢复共用的稳定错误类别、诊断载体与清理报告。
 //!
 //! 边界与不变量：
-//!   错误只描述当前失败，不携带存储句柄、游戏对象或可重试副作用。
+//!   错误只描述当前失败和已尝试的块清理结果，不携带存储句柄、游戏对象或可重试副作用。
 //!
 //! 失败与恢复：
-//!   同一损坏输入必须返回稳定类别；诊断文本只辅助定位，不作为持久化协议字段。
+//!   同一损坏输入必须返回稳定类别；诊断文本只辅助定位，清理报告记录尽力删除的新写孤儿块。
 //!
-//! 最近修改：2026-12-19 21:12:37 +08:00
+//! 最近修改：2026-12-19 22:18:27 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::error::Error;
@@ -24,7 +24,7 @@ pub enum SnapshotErrorKind {
     InvalidCoreBuildId,
     /// 编码选项或解码上限自身无效。
     InvalidLimits,
-    /// 声明长度、块数、块尺寸或累计长度超过调用方上限。
+    /// 声明长度、块数、块尺寸或累计长度超过调用方资源配置或协议容量。
     LimitExceeded,
     /// manifest 或 content 块版本不受支持。
     UnsupportedVersion,
@@ -56,6 +56,10 @@ pub enum SnapshotErrorKind {
     ReadbackMismatch,
     /// 底层键值存储返回错误。
     StoreFailure,
+    /// 流式编码从 `Read` 来源读取状态字节失败。
+    SourceReadFailed,
+    /// 流式编码写出目标或恢复目标写入失败。
+    TargetWriteFailed,
     /// 当前存储中没有 manifest。
     MissingManifest,
     /// 成熟 zstd 编码器拒绝当前输入。
@@ -70,11 +74,52 @@ pub enum SnapshotErrorKind {
     RecoveryRequired,
 }
 
-/// 带稳定类别和有界诊断文本的快照错误。
+/// 发布失败前或提交后执行的不可变块清理结果。
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CleanupReport {
+    removed_block_keys: Vec<String>,
+    failures: Vec<String>,
+}
+
+impl CleanupReport {
+    /// 返回已删除的无引用块 key。
+    #[must_use]
+    pub fn removed_block_keys(&self) -> &[String] {
+        &self.removed_block_keys
+    }
+
+    /// 返回枚举或删除失败的诊断文本。
+    #[must_use]
+    pub fn failures(&self) -> &[String] {
+        &self.failures
+    }
+
+    /// 判断本次需要删除的块是否已经全部回收。
+    #[must_use]
+    pub fn is_complete(&self) -> bool {
+        self.failures.is_empty()
+    }
+
+    pub(crate) fn record_removed(&mut self, key: String) {
+        self.removed_block_keys.push(key);
+    }
+
+    pub(crate) fn record_failure(&mut self, diagnostic: String) {
+        self.failures.push(diagnostic);
+    }
+
+    pub(crate) fn merge(&mut self, other: Self) {
+        self.removed_block_keys.extend(other.removed_block_keys);
+        self.failures.extend(other.failures);
+    }
+}
+
+/// 带稳定类别、有界诊断文本和清理结果的快照错误。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SnapshotError {
     kind: SnapshotErrorKind,
     diagnostic: String,
+    cleanup_report: CleanupReport,
 }
 
 impl SnapshotError {
@@ -82,6 +127,7 @@ impl SnapshotError {
         Self {
             kind,
             diagnostic: diagnostic.into(),
+            cleanup_report: CleanupReport::default(),
         }
     }
 
@@ -95,6 +141,17 @@ impl SnapshotError {
     #[must_use]
     pub fn diagnostic(&self) -> &str {
         &self.diagnostic
+    }
+
+    /// 返回失败前尽力清理新写孤儿块的逐项结果。
+    #[must_use]
+    pub const fn cleanup_report(&self) -> &CleanupReport {
+        &self.cleanup_report
+    }
+
+    pub(crate) fn with_cleanup_report(mut self, report: CleanupReport) -> Self {
+        self.cleanup_report.merge(report);
+        self
     }
 }
 

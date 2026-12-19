@@ -3,28 +3,33 @@
 //! Crate：sxb-snapshot-vnext
 //!
 //! 职责：
-//!   在字节键值端口上发布唯一 manifest、稳定回读不可变 contents 块、提交 manifest 并回收无引用旧块。
+//!   在字节键值端口上发布唯一 manifest、稳定回读不可变 contents 块、提交 manifest 并回收无引用旧块；
+//!   同时支持从 `Read` 边编码边发布和通过 `Write` 逐块恢复，不保留完整状态副本。
 //!
 //! 边界与不变量：
 //!   单 key 替换必须按整值原子语义工作，写入方必须串行化；contents 块一旦存在不得改写。
 //!
 //! 失败与恢复：
-//!   块或 manifest 回读不稳定时回滚旧 manifest；提交前失败清理新孤儿块，提交后回收失败只报告而不否定已确认的新快照。
+//!   块或 manifest 回读不稳定时回滚旧 manifest；原 key 已存在的内容冲突绝不删除，
+//!   本次新写后在回读失败时尽力删除并报告；提交后回收失败只报告而不否定已确认的新快照。
 //!
 //! 已知风险：
 //!   端口不提供跨进程事务；并发 reader 可能在清理旧块前读到旧 manifest，真实宿主必须在单一保存栅栏内协调读写。
 //!
-//! 最近修改：2026-12-19 21:12:37 +08:00
+//! 最近修改：2026-12-19 22:18:27 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::codec::{
-    decode_content_block, decode_manifest_with_limits, encode_snapshot, verify_state_payload,
+    decode_content_block, decode_manifest_with_limits, encode_snapshot_with,
+    validate_encode_options, verify_state_digest,
 };
 use crate::{
-    SnapshotError, SnapshotErrorKind, SnapshotLimits, SnapshotManifest, SnapshotOptions,
-    CONTENT_KEY_PREFIX, MANIFEST_KEY,
+    CleanupReport, SnapshotError, SnapshotErrorKind, SnapshotLimits, SnapshotManifest,
+    SnapshotOptions, CONTENT_KEY_PREFIX, MANIFEST_KEY,
 };
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Read, Write};
 
 /// 单 key 整值原子替换的字节键值端口。
 ///
@@ -114,33 +119,6 @@ impl SnapshotBlobStore for MemorySnapshotStore {
     }
 }
 
-/// 提交后块回收结果；失败项不会撤销已经确认的新 manifest。
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub struct CleanupReport {
-    removed_block_keys: Vec<String>,
-    failures: Vec<String>,
-}
-
-impl CleanupReport {
-    /// 返回已删除的无引用块 key。
-    #[must_use]
-    pub fn removed_block_keys(&self) -> &[String] {
-        &self.removed_block_keys
-    }
-
-    /// 返回枚举或删除失败的诊断文本。
-    #[must_use]
-    pub fn failures(&self) -> &[String] {
-        &self.failures
-    }
-
-    /// 判断全部无引用块是否已经回收。
-    #[must_use]
-    pub fn is_complete(&self) -> bool {
-        self.failures.is_empty()
-    }
-}
-
 /// 已确认的新快照发布结果。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublishedSnapshot {
@@ -211,7 +189,29 @@ impl SnapshotRepository {
     where
         S: SnapshotBlobStore + ?Sized,
     {
-        let encoded = encode_snapshot(core_build_id, payload, options)?;
+        Self::publish_from_reader(store, core_build_id, payload, options)
+    }
+
+    /// 从 `Read` 边分块编码边写出版本化快照，不保留完整状态或完整块集合。
+    ///
+    /// 每个新块在写出后稳定回读确认；读取、压缩、回读或提交在 manifest 确认前失败时，
+    /// 会尽力删除本次已创建且旧 manifest 未引用的孤儿块，并把逐项结果附在返回错误中。
+    ///
+    /// # 错误
+    ///
+    /// 输入、资源配置、来源读取、块碰撞、缺失、回读或提交无法证明旧/新完整快照时返回
+    /// 对应错误，并可通过 [`SnapshotError::cleanup_report`] 查看已尝试的孤儿块清理结果。
+    pub fn publish_from_reader<S, R>(
+        store: &mut S,
+        core_build_id: &str,
+        mut reader: R,
+        options: SnapshotOptions,
+    ) -> Result<PublishedSnapshot, SnapshotError>
+    where
+        S: SnapshotBlobStore + ?Sized,
+        R: Read,
+    {
+        validate_encode_options(core_build_id, options)?;
         let previous_manifest_bytes = stable_get(store, MANIFEST_KEY)?;
         let previous_manifest = match previous_manifest_bytes.as_deref() {
             Some(bytes) => Some(decode_manifest_with_limits(bytes, options.limits())?),
@@ -223,32 +223,39 @@ impl SnapshotRepository {
             .unwrap_or_default();
 
         let mut newly_written = Vec::new();
-        for block in encoded.blocks() {
+        let encoded = match encode_snapshot_with(core_build_id, &mut reader, options, |block| {
             match ensure_content_block(store, block.key(), block.bytes()) {
-                Ok(true) => newly_written.push(block.key().to_owned()),
-                Ok(false) => {}
-                Err(failure) => {
-                    cleanup_newly_written(store, &newly_written, &previous_keys);
-                    return Err(failure);
+                Ok(ContentBlockWrite::Created) => {
+                    newly_written.push(block.key().to_owned());
+                    Ok(())
                 }
+                Ok(ContentBlockWrite::Existing) => Ok(()),
+                Err(failure) => Err(failure),
             }
-        }
+        }) {
+            Ok(encoded) => encoded,
+            Err(failure) => {
+                let cleanup = cleanup_newly_written(store, &newly_written, &previous_keys);
+                return Err(failure.with_cleanup_report(cleanup));
+            }
+        };
 
         if let Err(failure) = commit_manifest(
             store,
-            encoded.manifest_bytes(),
+            &encoded.manifest_bytes,
             previous_manifest_bytes.as_deref(),
         ) {
             if failure.kind() != SnapshotErrorKind::RecoveryRequired {
-                cleanup_newly_written(store, &newly_written, &previous_keys);
+                let cleanup = cleanup_newly_written(store, &newly_written, &previous_keys);
+                return Err(failure.with_cleanup_report(cleanup));
             }
             return Err(failure);
         }
 
-        let cleanup = cleanup_unreferenced(store, encoded.manifest());
+        let cleanup = cleanup_unreferenced(store, &encoded.manifest);
         Ok(PublishedSnapshot {
-            manifest: encoded.manifest().clone(),
-            manifest_bytes: encoded.manifest_bytes().to_vec(),
+            manifest: encoded.manifest,
+            manifest_bytes: encoded.manifest_bytes,
             cleanup,
         })
     }
@@ -262,46 +269,41 @@ impl SnapshotRepository {
     where
         S: SnapshotBlobStore + ?Sized,
     {
-        let manifest_bytes = stable_get(store, MANIFEST_KEY)?.ok_or_else(|| {
-            SnapshotError::new(
-                SnapshotErrorKind::MissingManifest,
-                "snapshot manifest key is absent",
-            )
-        })?;
-        let manifest = decode_manifest_with_limits(&manifest_bytes, limits)?;
-        let declared_payload_len = usize::try_from(manifest.payload_len()).map_err(|_| {
-            SnapshotError::new(
-                SnapshotErrorKind::LimitExceeded,
-                "declared payload length does not fit usize",
-            )
-        })?;
-
         let mut payload = Vec::new();
-        for descriptor in manifest.chunks() {
-            let key = descriptor.content_key();
-            let block = stable_get(store, &key)?.ok_or_else(|| {
-                SnapshotError::new(
-                    SnapshotErrorKind::MissingChunk,
-                    format!("referenced content block is missing: {key}"),
-                )
-            })?;
-            let raw = decode_content_block(&block, descriptor, limits)?;
-            let next_len = payload.len().checked_add(raw.len()).ok_or_else(|| {
-                SnapshotError::new(
-                    SnapshotErrorKind::PayloadLengthMismatch,
-                    "reconstructed payload length overflows usize",
-                )
-            })?;
-            if next_len > declared_payload_len {
-                return Err(SnapshotError::new(
-                    SnapshotErrorKind::PayloadLengthMismatch,
-                    "reconstructed payload exceeds manifest declaration",
-                ));
-            }
-            payload.extend_from_slice(&raw);
-        }
-        verify_state_payload(&manifest, &payload)?;
+        let manifest = reopen_with(store, limits, |raw| {
+            payload.extend_from_slice(raw);
+            Ok(())
+        })?;
         Ok(OpenedSnapshot { manifest, payload })
+    }
+
+    /// 逐块校验、解压并写入恢复目标，不在内存中拼装完整 payload。
+    ///
+    /// manifest、坏块和截断错误会在对应块写入前返回；状态哈希只在末尾确认，因此
+    /// `StateHashMismatch` 或目标写入失败时，目标可能已经收到部分或全部字节，调用方不得
+    /// 把部分输出当成完整状态。本方法不自动刷新目标缓冲。
+    ///
+    /// # 错误
+    ///
+    /// manifest 或块损坏、缺块、长度或状态哈希不符时 fail closed；目标写入失败返回
+    /// [`SnapshotErrorKind::TargetWriteFailed`]。
+    pub fn reopen_to<S, W>(
+        store: &mut S,
+        limits: SnapshotLimits,
+        writer: &mut W,
+    ) -> Result<SnapshotManifest, SnapshotError>
+    where
+        S: SnapshotBlobStore + ?Sized,
+        W: Write + ?Sized,
+    {
+        reopen_with(store, limits, |raw| {
+            writer.write_all(raw).map_err(|failure| {
+                SnapshotError::new(
+                    SnapshotErrorKind::TargetWriteFailed,
+                    format!("snapshot output write failed: {failure}"),
+                )
+            })
+        })
     }
 
     /// 删除当前 manifest 未引用的全部 contents 块，并返回逐项结果。
@@ -315,7 +317,72 @@ impl SnapshotRepository {
     }
 }
 
-fn ensure_content_block<S>(store: &mut S, key: &str, expected: &[u8]) -> Result<bool, SnapshotError>
+fn reopen_with<S, F>(
+    store: &mut S,
+    limits: SnapshotLimits,
+    mut consume: F,
+) -> Result<SnapshotManifest, SnapshotError>
+where
+    S: SnapshotBlobStore + ?Sized,
+    F: FnMut(&[u8]) -> Result<(), SnapshotError>,
+{
+    let manifest_bytes = stable_get(store, MANIFEST_KEY)?.ok_or_else(|| {
+        SnapshotError::new(
+            SnapshotErrorKind::MissingManifest,
+            "snapshot manifest key is absent",
+        )
+    })?;
+    let manifest = decode_manifest_with_limits(&manifest_bytes, limits)?;
+    let mut actual_len = 0_u64;
+    let mut state_hasher = Sha256::new();
+
+    for descriptor in manifest.chunks() {
+        let key = descriptor.content_key();
+        let block = stable_get(store, &key)?.ok_or_else(|| {
+            SnapshotError::new(
+                SnapshotErrorKind::MissingChunk,
+                format!("referenced content block is missing: {key}"),
+            )
+        })?;
+        let raw = decode_content_block(&block, descriptor, limits)?;
+        let raw_len = u64::try_from(raw.len()).map_err(|_| {
+            SnapshotError::new(
+                SnapshotErrorKind::PayloadLengthMismatch,
+                "reconstructed block length does not fit u64",
+            )
+        })?;
+        let next_len = actual_len.checked_add(raw_len).ok_or_else(|| {
+            SnapshotError::new(
+                SnapshotErrorKind::PayloadLengthMismatch,
+                "reconstructed payload length overflows u64",
+            )
+        })?;
+        if next_len > manifest.payload_len() {
+            return Err(SnapshotError::new(
+                SnapshotErrorKind::PayloadLengthMismatch,
+                "reconstructed payload exceeds manifest declaration",
+            ));
+        }
+        state_hasher.update(&raw);
+        consume(&raw)?;
+        actual_len = next_len;
+    }
+
+    let state_digest: [u8; 32] = state_hasher.finalize().into();
+    verify_state_digest(&manifest, actual_len, &state_digest)?;
+    Ok(manifest)
+}
+
+enum ContentBlockWrite {
+    Existing,
+    Created,
+}
+
+fn ensure_content_block<S>(
+    store: &mut S,
+    key: &str,
+    expected: &[u8],
+) -> Result<ContentBlockWrite, SnapshotError>
 where
     S: SnapshotBlobStore + ?Sized,
 {
@@ -328,25 +395,43 @@ where
                 ));
             }
             stable_exact(store, key, expected)?;
-            Ok(false)
+            Ok(ContentBlockWrite::Existing)
         }
         None => {
             let put_failure = store.put(key, expected).err();
             match stable_exact(store, key, expected) {
-                Ok(()) => Ok(true),
-                Err(readback_failure) => match put_failure {
-                    Some(diagnostic) => Err(SnapshotError::new(
-                        SnapshotErrorKind::StoreFailure,
-                        format!(
-                            "content put failed for {key}: {diagnostic}; readback then failed: {}",
-                            readback_failure.diagnostic()
+                Ok(()) => Ok(ContentBlockWrite::Created),
+                Err(readback_failure) => {
+                    let cleanup = cleanup_failed_orphan(store, key);
+                    let failure = match put_failure {
+                        Some(diagnostic) => SnapshotError::new(
+                            SnapshotErrorKind::StoreFailure,
+                            format!(
+                                "content put failed for {key}: {diagnostic}; readback then failed: {}",
+                                readback_failure.diagnostic()
+                            ),
                         ),
-                    )),
-                    None => Err(readback_failure),
-                },
+                        None => readback_failure,
+                    };
+                    Err(failure.with_cleanup_report(cleanup))
+                }
             }
         }
     }
+}
+
+fn cleanup_failed_orphan<S>(store: &mut S, key: &str) -> CleanupReport
+where
+    S: SnapshotBlobStore + ?Sized,
+{
+    let mut report = CleanupReport::default();
+    match store.remove(key) {
+        Ok(()) => report.record_removed(key.to_owned()),
+        Err(diagnostic) => report.record_failure(format!(
+            "failed to remove new orphan block {key}: {diagnostic}"
+        )),
+    }
+    report
 }
 
 fn commit_manifest<S>(
@@ -440,14 +525,22 @@ fn cleanup_newly_written<S>(
     store: &mut S,
     newly_written: &[String],
     protected_keys: &BTreeSet<String>,
-) where
+) -> CleanupReport
+where
     S: SnapshotBlobStore + ?Sized,
 {
+    let mut report = CleanupReport::default();
     for key in newly_written {
         if !protected_keys.contains(key) {
-            let _ = store.remove(key);
+            match store.remove(key) {
+                Ok(()) => report.record_removed(key.clone()),
+                Err(diagnostic) => report.record_failure(format!(
+                    "failed to remove new orphan block {key}: {diagnostic}"
+                )),
+            }
         }
     }
+    report
 }
 
 fn cleanup_unreferenced<S>(store: &mut S, manifest: &SnapshotManifest) -> CleanupReport
@@ -459,9 +552,7 @@ where
     let keys = match store.keys() {
         Ok(keys) => keys,
         Err(diagnostic) => {
-            report
-                .failures
-                .push(format!("failed to enumerate snapshot keys: {diagnostic}"));
+            report.record_failure(format!("failed to enumerate snapshot keys: {diagnostic}"));
             return report;
         }
     };
@@ -471,8 +562,8 @@ where
             continue;
         }
         match store.remove(&key) {
-            Ok(()) => report.removed_block_keys.push(key),
-            Err(diagnostic) => report.failures.push(format!(
+            Ok(()) => report.record_removed(key),
+            Err(diagnostic) => report.record_failure(format!(
                 "failed to remove unreferenced block {key}: {diagnostic}"
             )),
         }

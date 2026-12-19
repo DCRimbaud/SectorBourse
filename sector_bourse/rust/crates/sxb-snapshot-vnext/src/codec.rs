@@ -3,24 +3,27 @@
 //! Crate：sxb-snapshot-vnext
 //!
 //! 职责：
-//!   编解码版本化 manifest envelope 与不可变 contents 块，并以固定 zstd 参数确定性压缩状态字节。
+//!   编解码版本化 manifest envelope 与不可变 contents 块，并以固定 zstd 参数分块确定性压缩状态字节。
 //!
 //! 边界与不变量：
 //!   manifest 固定承载 schema、coreBuildId、payload/compressed 长度、分块声明与状态 SHA-256；
-//!   每个 content 块绑定块序号并以其完整物理字节 SHA-256 寻址，version 1 的压缩参数固定。
+//!   每个 content 块绑定块序号并以其完整物理字节 SHA-256 寻址，version 1 的压缩参数固定；
+//!   `SnapshotLimits` 是调用方资源配置，默认只约束单块与 manifest 占用，不按业务状态总量拒绝。
 //!
 //! 失败与恢复：
-//!   未知版本、截断、尾随数据、坏校验和、重复块、缺块、越界声明和压缩炸弹均在分配目标容量前拒绝。
+//!   未知版本、截断、尾随数据、坏校验和、重复块、缺块、越界声明和压缩炸弹均稳定分类；
+//!   流式读取失败或目标写入失败返回独立错误，已写入部分由上层按自己的事务边界处理。
 //!
 //! 已知风险：
 //!   确定性依赖固定版本 zstd 与固定参数；升级压缩实现时必须保留 version 1 解码身份或显式换版本。
 //!
-//! 最近修改：2026-12-19 21:12:37 +08:00
+//! 最近修改：2026-12-19 22:18:27 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::{SnapshotError, SnapshotErrorKind};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
+use std::io::{self, Read};
 
 /// 当前 manifest 与 content 块支持的快照 schema 版本。
 pub const SNAPSHOT_SCHEMA_VERSION: u32 = 1;
@@ -51,13 +54,16 @@ const OFF_PAYLOAD_LEN: usize = 20;
 #[cfg(test)]
 const OFF_CHUNK_COUNT: usize = 40;
 
-/// 编解码与恢复使用的资源上限。
+/// 调用方配置的编解码与恢复资源上限，不是业务状态总量语义。
+///
+/// 默认不限制 payload、压缩载荷总量或块数量；实际内存仍受块大小、编码块大小、
+/// manifest 大小和 `coreBuildId` 长度等可配置资源上限约束。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SnapshotLimits {
-    max_payload_bytes: u64,
-    max_compressed_payload_bytes: u64,
+    max_payload_bytes: Option<u64>,
+    max_compressed_payload_bytes: Option<u64>,
     max_chunk_size: u32,
-    max_chunk_count: u32,
+    max_chunk_count: Option<u32>,
     max_encoded_block_bytes: u32,
     max_manifest_bytes: usize,
     max_core_build_id_bytes: usize,
@@ -66,10 +72,10 @@ pub struct SnapshotLimits {
 impl Default for SnapshotLimits {
     fn default() -> Self {
         Self {
-            max_payload_bytes: 1_073_741_824,
-            max_compressed_payload_bytes: 1_073_741_824,
+            max_payload_bytes: None,
+            max_compressed_payload_bytes: None,
             max_chunk_size: 16_777_216,
-            max_chunk_count: 65_536,
+            max_chunk_count: None,
             max_encoded_block_bytes: 18_874_368,
             max_manifest_bytes: 8_388_608,
             max_core_build_id_bytes: 128,
@@ -78,15 +84,38 @@ impl Default for SnapshotLimits {
 }
 
 impl SnapshotLimits {
-    /// 返回最大未压缩状态字节数。
+    /// 返回最大未压缩状态字节数的兼容表示。
+    ///
+    /// 返回 `u64::MAX` 表示未配置更紧的总量上限；需要区别“未配置”时使用 [`Self::payload_limit`]。
     #[must_use]
     pub const fn max_payload_bytes(self) -> u64 {
+        match self.max_payload_bytes {
+            Some(value) => value,
+            None => u64::MAX,
+        }
+    }
+
+    /// 返回调用方配置的未压缩总字节上限；`None` 表示不按状态总量拒绝。
+    #[must_use]
+    pub const fn payload_limit(self) -> Option<u64> {
         self.max_payload_bytes
     }
 
-    /// 返回最大压缩载荷字节数。
+    /// 返回最大压缩载荷字节数的兼容表示。
+    ///
+    /// 返回 `u64::MAX` 表示未配置更紧的总量上限；需要区别“未配置”时使用
+    /// [`Self::compressed_payload_limit`]。
     #[must_use]
     pub const fn max_compressed_payload_bytes(self) -> u64 {
+        match self.max_compressed_payload_bytes {
+            Some(value) => value,
+            None => u64::MAX,
+        }
+    }
+
+    /// 返回调用方配置的压缩载荷总量上限；`None` 表示不按压缩总量拒绝。
+    #[must_use]
+    pub const fn compressed_payload_limit(self) -> Option<u64> {
         self.max_compressed_payload_bytes
     }
 
@@ -96,9 +125,21 @@ impl SnapshotLimits {
         self.max_chunk_size
     }
 
-    /// 返回最大块数量。
+    /// 返回最大块数量的兼容表示。
+    ///
+    /// 返回 `u32::MAX` 表示未配置更紧的数量上限；需要区别“未配置”时使用
+    /// [`Self::chunk_count_limit`]。
     #[must_use]
     pub const fn max_chunk_count(self) -> u32 {
+        match self.max_chunk_count {
+            Some(value) => value,
+            None => u32::MAX,
+        }
+    }
+
+    /// 返回调用方配置的块数量上限；`None` 表示不配置更紧的数量上限。
+    #[must_use]
+    pub const fn chunk_count_limit(self) -> Option<u32> {
         self.max_chunk_count
     }
 
@@ -123,14 +164,28 @@ impl SnapshotLimits {
     /// 替换最大未压缩状态字节数。
     #[must_use]
     pub const fn with_max_payload_bytes(mut self, value: u64) -> Self {
-        self.max_payload_bytes = value;
+        self.max_payload_bytes = if value == u64::MAX { None } else { Some(value) };
+        self
+    }
+
+    /// 移除未压缩状态总量上限。
+    #[must_use]
+    pub const fn without_payload_limit(mut self) -> Self {
+        self.max_payload_bytes = None;
         self
     }
 
     /// 替换最大压缩载荷字节数。
     #[must_use]
     pub const fn with_max_compressed_payload_bytes(mut self, value: u64) -> Self {
-        self.max_compressed_payload_bytes = value;
+        self.max_compressed_payload_bytes = if value == u64::MAX { None } else { Some(value) };
+        self
+    }
+
+    /// 移除压缩载荷总量上限。
+    #[must_use]
+    pub const fn without_compressed_payload_limit(mut self) -> Self {
+        self.max_compressed_payload_bytes = None;
         self
     }
 
@@ -144,7 +199,14 @@ impl SnapshotLimits {
     /// 替换最大块数量。
     #[must_use]
     pub const fn with_max_chunk_count(mut self, value: u32) -> Self {
-        self.max_chunk_count = value;
+        self.max_chunk_count = if value == u32::MAX { None } else { Some(value) };
+        self
+    }
+
+    /// 移除块数量上限。
+    #[must_use]
+    pub const fn without_chunk_count_limit(mut self) -> Self {
+        self.max_chunk_count = None;
         self
     }
 
@@ -168,6 +230,17 @@ impl SnapshotLimits {
         self.max_core_build_id_bytes = value;
         self
     }
+
+    /// 同时移除 payload、压缩载荷和块数量的总量上限。
+    ///
+    /// 单块、编码块、manifest 和 `coreBuildId` 的资源配置仍然生效。
+    #[must_use]
+    pub const fn without_total_limits(mut self) -> Self {
+        self.max_payload_bytes = None;
+        self.max_compressed_payload_bytes = None;
+        self.max_chunk_count = None;
+        self
+    }
 }
 
 /// 一次确定性快照编码选项。
@@ -187,7 +260,7 @@ impl Default for SnapshotOptions {
 }
 
 impl SnapshotOptions {
-    /// 使用指定未压缩块大小和默认上限创建选项。
+    /// 使用指定未压缩块大小和默认资源配置创建选项。
     #[must_use]
     pub fn new(chunk_size: u32) -> Self {
         Self {
@@ -196,7 +269,7 @@ impl SnapshotOptions {
         }
     }
 
-    /// 替换编码与预留 manifest 校验上限。
+    /// 替换编码与 manifest 资源配置。
     #[must_use]
     pub const fn with_limits(mut self, limits: SnapshotLimits) -> Self {
         self.limits = limits;
@@ -209,11 +282,28 @@ impl SnapshotOptions {
         self.chunk_size
     }
 
-    /// 返回编码使用上限。
+    /// 返回编码使用的资源配置。
     #[must_use]
     pub const fn limits(self) -> SnapshotLimits {
         self.limits
     }
+}
+
+/// 流式编码的原始 blocks 与 manifest 输出目标。
+///
+/// 编码器按块序号调用 [`Self::write_content_block`]，全部块成功后再调用一次
+/// [`Self::write_manifest`]。该端口不做回滚或稳定回读；需要发布事务语义时使用
+/// `SnapshotRepository::publish_from_reader`。
+pub trait SnapshotStreamSink {
+    /// 写出一个完整物理 content 块。
+    ///
+    /// 返回诊断文本表示目标拒绝本次写入。
+    fn write_content_block(&mut self, key: &str, bytes: &[u8]) -> Result<(), String>;
+
+    /// 写出确定性 manifest envelope 字节。
+    ///
+    /// 返回诊断文本表示目标拒绝本次写入。
+    fn write_manifest(&mut self, bytes: &[u8]) -> Result<(), String>;
 }
 
 /// manifest 中一个不可变 contents 块描述符。
@@ -411,176 +501,253 @@ pub fn encode_snapshot(
     payload: &[u8],
     options: SnapshotOptions,
 ) -> Result<EncodedSnapshot, SnapshotError> {
-    let limits = options.limits;
-    validate_limits(limits)?;
-    validate_core_build_id(core_build_id, &limits)?;
-
-    let chunk_size = options.chunk_size;
-    if chunk_size == 0 {
-        return Err(error(
-            SnapshotErrorKind::InvalidLimits,
-            "chunk_size must be greater than zero",
-        ));
-    }
-    if chunk_size > limits.max_chunk_size {
-        return Err(error(
-            SnapshotErrorKind::LimitExceeded,
-            "chunk_size exceeds configured maximum",
-        ));
-    }
-
-    let payload_len = u64::try_from(payload.len()).map_err(|_| {
-        error(
-            SnapshotErrorKind::LimitExceeded,
-            "payload length does not fit u64",
-        )
+    let mut blocks = Vec::new();
+    let mut reader = payload;
+    let encoded = encode_snapshot_with(core_build_id, &mut reader, options, |block| {
+        blocks.push(block);
+        Ok(())
     })?;
-    if payload_len > limits.max_payload_bytes {
-        return Err(error(
-            SnapshotErrorKind::LimitExceeded,
-            "payload length exceeds configured maximum",
-        ));
-    }
+    Ok(EncodedSnapshot {
+        manifest: encoded.manifest,
+        manifest_bytes: encoded.manifest_bytes,
+        blocks,
+    })
+}
 
-    let expected_chunks = if payload_len == 0 {
-        0
-    } else {
-        payload_len.div_ceil(u64::from(chunk_size))
-    };
-    if expected_chunks > u64::from(limits.max_chunk_count) {
-        return Err(error(
-            SnapshotErrorKind::LimitExceeded,
-            "chunk count exceeds configured maximum",
-        ));
-    }
+/// 从 `Read` 分块读取状态并编码为版本化 manifest 与不可变 contents 块。
+///
+/// 该入口不再同时持有完整原始 payload 与完整编码结果，只在内存中保留单块工作缓冲、
+/// 块描述符和最终编码块；总内存仍随输出块集合增长。需要只保留单块与 manifest
+/// 时使用 [`encode_snapshot_stream`] 或 `SnapshotRepository::publish_from_reader`。
+///
+/// # 错误
+///
+/// 来源读取失败返回 [`SnapshotErrorKind::SourceReadFailed`]；资源配置、压缩和协议校验
+/// 错误与 [`encode_snapshot`] 保持一致。
+pub fn encode_snapshot_from_reader<R>(
+    core_build_id: &str,
+    mut reader: R,
+    options: SnapshotOptions,
+) -> Result<EncodedSnapshot, SnapshotError>
+where
+    R: Read,
+{
+    let mut blocks = Vec::new();
+    let encoded = encode_snapshot_with(core_build_id, &mut reader, options, |block| {
+        blocks.push(block);
+        Ok(())
+    })?;
+    Ok(EncodedSnapshot {
+        manifest: encoded.manifest,
+        manifest_bytes: encoded.manifest_bytes,
+        blocks,
+    })
+}
 
+/// 从 `Read` 分块读取状态并逐块写出 blocks，全部成功后写出 manifest。
+///
+/// key、块哈希、manifest 字节和压缩参数与 [`encode_snapshot`] 完全一致。编码器只保留
+/// 单块输入缓冲、当前压缩块与块描述符；输出目标负责处理部分写入后的清理或重试。
+///
+/// # 错误
+///
+/// 来源读取失败返回 [`SnapshotErrorKind::SourceReadFailed`]；目标拒绝块或 manifest
+/// 写入返回 [`SnapshotErrorKind::TargetWriteFailed`]。
+pub fn encode_snapshot_stream<R, S>(
+    core_build_id: &str,
+    mut reader: R,
+    options: SnapshotOptions,
+    sink: &mut S,
+) -> Result<SnapshotManifest, SnapshotError>
+where
+    R: Read,
+    S: SnapshotStreamSink + ?Sized,
+{
+    let encoded = encode_snapshot_with(core_build_id, &mut reader, options, |block| {
+        sink.write_content_block(block.key(), block.bytes())
+            .map_err(|diagnostic| {
+                error(
+                    SnapshotErrorKind::TargetWriteFailed,
+                    format!(
+                        "failed to write stream content block {}: {diagnostic}",
+                        block.key()
+                    ),
+                )
+            })
+    })?;
+    sink.write_manifest(&encoded.manifest_bytes)
+        .map_err(|diagnostic| {
+            error(
+                SnapshotErrorKind::TargetWriteFailed,
+                format!("failed to write stream manifest: {diagnostic}"),
+            )
+        })?;
+    Ok(encoded.manifest)
+}
+
+pub(crate) struct EncodedManifestParts {
+    pub(crate) manifest: SnapshotManifest,
+    pub(crate) manifest_bytes: Vec<u8>,
+}
+
+pub(crate) fn encode_snapshot_with<R, F>(
+    core_build_id: &str,
+    reader: &mut R,
+    options: SnapshotOptions,
+    mut on_block: F,
+) -> Result<EncodedManifestParts, SnapshotError>
+where
+    R: Read + ?Sized,
+    F: FnMut(EncodedContentBlock) -> Result<(), SnapshotError>,
+{
+    validate_encode_options(core_build_id, options)?;
+    let limits = options.limits;
+    let chunk_size = options.chunk_size;
     let chunk_size_usize = usize::try_from(chunk_size).map_err(|_| {
         error(
             SnapshotErrorKind::LimitExceeded,
             "chunk size does not fit usize",
         )
     })?;
-    let mut blocks = Vec::new();
+    let mut read_buffer = vec![0_u8; chunk_size_usize];
+    let mut descriptors = Vec::new();
+    let mut state_hasher = Sha256::new();
+    let mut payload_len = 0_u64;
     let mut compressed_payload_len = 0_u64;
 
-    for (ordinal, raw_chunk) in payload.chunks(chunk_size_usize).enumerate() {
-        let index = u32::try_from(ordinal).map_err(|_| {
+    loop {
+        let raw_len = read_chunk(reader, &mut read_buffer)?;
+        if raw_len == 0 {
+            break;
+        }
+
+        let raw_len_u64 = u64::try_from(raw_len).map_err(|_| {
+            error(
+                SnapshotErrorKind::LimitExceeded,
+                "chunk raw length does not fit u64",
+            )
+        })?;
+        let next_payload_len = payload_len.checked_add(raw_len_u64).ok_or_else(|| {
+            error(
+                SnapshotErrorKind::LimitExceeded,
+                "payload length overflows u64",
+            )
+        })?;
+        if let Some(max_payload_bytes) = limits.max_payload_bytes {
+            if next_payload_len > max_payload_bytes {
+                return Err(error(
+                    SnapshotErrorKind::LimitExceeded,
+                    "payload length exceeds configured maximum",
+                ));
+            }
+        }
+
+        let next_chunk_count = u64::try_from(descriptors.len())
+            .map_err(|_| {
+                error(
+                    SnapshotErrorKind::LimitExceeded,
+                    "chunk count does not fit u64",
+                )
+            })?
+            .checked_add(1)
+            .ok_or_else(|| {
+                error(
+                    SnapshotErrorKind::LimitExceeded,
+                    "chunk count overflows u64",
+                )
+            })?;
+        if let Some(max_chunk_count) = limits.max_chunk_count {
+            if next_chunk_count > u64::from(max_chunk_count) {
+                return Err(error(
+                    SnapshotErrorKind::LimitExceeded,
+                    "chunk count exceeds configured maximum",
+                ));
+            }
+        }
+        if next_chunk_count > u64::from(u32::MAX) {
+            return Err(error(
+                SnapshotErrorKind::LimitExceeded,
+                "chunk count exceeds u32 protocol capacity",
+            ));
+        }
+        let next_chunk_count_usize = descriptors.len().checked_add(1).ok_or_else(|| {
+            error(
+                SnapshotErrorKind::LimitExceeded,
+                "chunk count overflows usize",
+            )
+        })?;
+        if manifest_encoded_len(core_build_id.len(), next_chunk_count_usize)?
+            > limits.max_manifest_bytes
+        {
+            return Err(error(
+                SnapshotErrorKind::LimitExceeded,
+                "encoded manifest exceeds configured maximum",
+            ));
+        }
+        let index = u32::try_from(descriptors.len()).map_err(|_| {
             error(
                 SnapshotErrorKind::LimitExceeded,
                 "chunk index does not fit u32",
             )
         })?;
-        let raw_len = u32::try_from(raw_chunk.len()).map_err(|_| {
+        let raw_chunk = read_buffer.get(..raw_len).ok_or_else(|| {
             error(
-                SnapshotErrorKind::LimitExceeded,
-                "raw chunk length does not fit u32",
+                SnapshotErrorKind::SourceReadFailed,
+                "reader produced a chunk longer than its buffer",
             )
         })?;
-        let compressed =
-            zstd::bulk::compress(raw_chunk, ZSTD_COMPRESSION_LEVEL).map_err(|failure| {
-                error(
-                    SnapshotErrorKind::CompressionFailed,
-                    format!("zstd compression failed: {failure}"),
-                )
-            })?;
-        let compressed_len = u32::try_from(compressed.len()).map_err(|_| {
-            error(
-                SnapshotErrorKind::LimitExceeded,
-                "compressed chunk length does not fit u32",
-            )
-        })?;
-        let compressed_len_usize = usize::try_from(compressed_len).map_err(|_| {
-            error(
-                SnapshotErrorKind::LimitExceeded,
-                "compressed chunk length does not fit usize",
-            )
-        })?;
-        let encoded_capacity = CONTENT_HEADER_LEN
-            .checked_add(compressed_len_usize)
-            .ok_or_else(|| {
-                error(
-                    SnapshotErrorKind::LimitExceeded,
-                    "encoded block length overflows usize",
-                )
-            })?;
-        let encoded_len = u32::try_from(encoded_capacity).map_err(|_| {
-            error(
-                SnapshotErrorKind::LimitExceeded,
-                "encoded block length does not fit u32",
-            )
-        })?;
-        if encoded_len > limits.max_encoded_block_bytes {
-            return Err(error(
-                SnapshotErrorKind::LimitExceeded,
-                "encoded block exceeds configured maximum",
-            ));
-        }
-
-        let mut block_bytes = Vec::with_capacity(encoded_capacity);
-        block_bytes.extend_from_slice(CONTENT_MAGIC);
-        block_bytes.extend_from_slice(&SNAPSHOT_SCHEMA_VERSION.to_be_bytes());
-        block_bytes.extend_from_slice(&index.to_be_bytes());
-        block_bytes.extend_from_slice(&raw_len.to_be_bytes());
-        block_bytes.extend_from_slice(&compressed_len.to_be_bytes());
-        block_bytes.extend_from_slice(&compressed);
-
-        let digest: [u8; 32] = Sha256::digest(&block_bytes).into();
-        let descriptor = ChunkDescriptor {
-            index,
-            raw_len,
-            encoded_len,
-            sha256: digest,
-        };
-        let key = descriptor.content_key();
-
+        let block = encode_content_block(index, raw_chunk, limits)?;
         compressed_payload_len = compressed_payload_len
-            .checked_add(u64::from(compressed_len))
+            .checked_add(u64::from(block.descriptor.compressed_len()))
             .ok_or_else(|| {
                 error(
                     SnapshotErrorKind::LimitExceeded,
                     "compressed payload length overflows u64",
                 )
             })?;
-        if compressed_payload_len > limits.max_compressed_payload_bytes {
-            return Err(error(
-                SnapshotErrorKind::LimitExceeded,
-                "compressed payload exceeds configured maximum",
-            ));
+        if let Some(max_compressed_payload_bytes) = limits.max_compressed_payload_bytes {
+            if compressed_payload_len > max_compressed_payload_bytes {
+                return Err(error(
+                    SnapshotErrorKind::LimitExceeded,
+                    "compressed payload exceeds configured maximum",
+                ));
+            }
         }
 
-        blocks.push(EncodedContentBlock {
-            key,
-            bytes: block_bytes,
-            descriptor,
-        });
+        state_hasher.update(raw_chunk);
+        payload_len = next_payload_len;
+        let descriptor = block.descriptor.clone();
+        on_block(block)?;
+        descriptors.push(descriptor);
     }
 
-    let actual_chunks = u64::try_from(blocks.len()).map_err(|_| {
+    let chunk_count = u32::try_from(descriptors.len()).map_err(|_| {
         error(
             SnapshotErrorKind::LimitExceeded,
-            "chunk count does not fit u64",
+            "chunk count does not fit u32",
         )
     })?;
-    if actual_chunks != expected_chunks {
+    let expected_chunks = if payload_len == 0 {
+        0
+    } else {
+        payload_len.div_ceil(u64::from(chunk_size))
+    };
+    if u64::from(chunk_count) != expected_chunks {
         return Err(error(
             SnapshotErrorKind::InvalidDeclaration,
             "encoded chunk count differs from declared payload",
         ));
     }
 
-    let state_sha256: [u8; 32] = Sha256::digest(payload).into();
     let manifest = SnapshotManifest {
         core_build_id: core_build_id.to_owned(),
         payload_len,
         compressed_payload_len,
         chunk_size,
-        state_sha256,
-        chunks: blocks
-            .iter()
-            .map(|block| block.descriptor.clone())
-            .collect(),
+        state_sha256: state_hasher.finalize().into(),
+        chunks: descriptors,
     };
-    let manifest_bytes = manifest.encode()?;
+    let manifest_bytes = encode_manifest_bytes(&manifest)?;
     if manifest_bytes.len() > limits.max_manifest_bytes {
         return Err(error(
             SnapshotErrorKind::LimitExceeded,
@@ -588,11 +755,153 @@ pub fn encode_snapshot(
         ));
     }
 
-    Ok(EncodedSnapshot {
+    Ok(EncodedManifestParts {
         manifest,
         manifest_bytes,
-        blocks,
     })
+}
+
+pub(crate) fn validate_encode_options(
+    core_build_id: &str,
+    options: SnapshotOptions,
+) -> Result<(), SnapshotError> {
+    let limits = options.limits;
+    validate_limits(limits)?;
+    validate_core_build_id(core_build_id, &limits)?;
+
+    if options.chunk_size == 0 {
+        return Err(error(
+            SnapshotErrorKind::InvalidLimits,
+            "chunk_size must be greater than zero",
+        ));
+    }
+    if options.chunk_size > limits.max_chunk_size {
+        return Err(error(
+            SnapshotErrorKind::LimitExceeded,
+            "chunk_size exceeds configured maximum",
+        ));
+    }
+    if manifest_encoded_len(core_build_id.len(), 0)? > limits.max_manifest_bytes {
+        return Err(error(
+            SnapshotErrorKind::LimitExceeded,
+            "encoded manifest exceeds configured maximum",
+        ));
+    }
+    Ok(())
+}
+
+fn encode_content_block(
+    index: u32,
+    raw_chunk: &[u8],
+    limits: SnapshotLimits,
+) -> Result<EncodedContentBlock, SnapshotError> {
+    let raw_len = u32::try_from(raw_chunk.len()).map_err(|_| {
+        error(
+            SnapshotErrorKind::LimitExceeded,
+            "raw chunk length does not fit u32",
+        )
+    })?;
+    let compressed =
+        zstd::bulk::compress(raw_chunk, ZSTD_COMPRESSION_LEVEL).map_err(|failure| {
+            error(
+                SnapshotErrorKind::CompressionFailed,
+                format!("zstd compression failed: {failure}"),
+            )
+        })?;
+    let compressed_len = u32::try_from(compressed.len()).map_err(|_| {
+        error(
+            SnapshotErrorKind::LimitExceeded,
+            "compressed chunk length does not fit u32",
+        )
+    })?;
+    let compressed_len_usize = usize::try_from(compressed_len).map_err(|_| {
+        error(
+            SnapshotErrorKind::LimitExceeded,
+            "compressed chunk length does not fit usize",
+        )
+    })?;
+    let encoded_capacity = CONTENT_HEADER_LEN
+        .checked_add(compressed_len_usize)
+        .ok_or_else(|| {
+            error(
+                SnapshotErrorKind::LimitExceeded,
+                "encoded block length overflows usize",
+            )
+        })?;
+    let encoded_len = u32::try_from(encoded_capacity).map_err(|_| {
+        error(
+            SnapshotErrorKind::LimitExceeded,
+            "encoded block length does not fit u32",
+        )
+    })?;
+    if encoded_len > limits.max_encoded_block_bytes {
+        return Err(error(
+            SnapshotErrorKind::LimitExceeded,
+            "encoded block exceeds configured maximum",
+        ));
+    }
+
+    let mut block_bytes = Vec::with_capacity(encoded_capacity);
+    block_bytes.extend_from_slice(CONTENT_MAGIC);
+    block_bytes.extend_from_slice(&SNAPSHOT_SCHEMA_VERSION.to_be_bytes());
+    block_bytes.extend_from_slice(&index.to_be_bytes());
+    block_bytes.extend_from_slice(&raw_len.to_be_bytes());
+    block_bytes.extend_from_slice(&compressed_len.to_be_bytes());
+    block_bytes.extend_from_slice(&compressed);
+
+    let digest: [u8; 32] = Sha256::digest(&block_bytes).into();
+    let descriptor = ChunkDescriptor {
+        index,
+        raw_len,
+        encoded_len,
+        sha256: digest,
+    };
+    let key = descriptor.content_key();
+    Ok(EncodedContentBlock {
+        key,
+        bytes: block_bytes,
+        descriptor,
+    })
+}
+
+fn read_chunk<R>(reader: &mut R, buffer: &mut [u8]) -> Result<usize, SnapshotError>
+where
+    R: Read + ?Sized,
+{
+    let mut filled = 0_usize;
+    while filled < buffer.len() {
+        let remaining = buffer.get_mut(filled..).ok_or_else(|| {
+            error(
+                SnapshotErrorKind::SourceReadFailed,
+                "read buffer offset exceeds configured chunk size",
+            )
+        })?;
+        match reader.read(remaining) {
+            Ok(0) => break,
+            Ok(read) => {
+                if read > remaining.len() {
+                    return Err(error(
+                        SnapshotErrorKind::SourceReadFailed,
+                        "reader reported more bytes than the provided buffer",
+                    ));
+                }
+                filled = filled.checked_add(read).ok_or_else(|| {
+                    error(
+                        SnapshotErrorKind::SourceReadFailed,
+                        "read offset overflows usize",
+                    )
+                })?;
+            }
+            Err(failure) if failure.kind() == io::ErrorKind::Interrupted => {}
+            Err(failure) => {
+                return Err(error(
+                    SnapshotErrorKind::SourceReadFailed,
+                    format!("snapshot source read failed: {failure}"),
+                ));
+            }
+        }
+    }
+    Ok(filled)
 }
 
 pub(crate) fn decode_manifest_with_limits(
@@ -677,17 +986,21 @@ pub(crate) fn decode_manifest_with_limits(
             "coreBuildId length exceeds configured maximum",
         ));
     }
-    if payload_len > limits.max_payload_bytes {
-        return Err(error(
-            SnapshotErrorKind::LimitExceeded,
-            "declared payload length exceeds configured maximum",
-        ));
+    if let Some(max_payload_bytes) = limits.max_payload_bytes {
+        if payload_len > max_payload_bytes {
+            return Err(error(
+                SnapshotErrorKind::LimitExceeded,
+                "declared payload length exceeds configured maximum",
+            ));
+        }
     }
-    if compressed_payload_len > limits.max_compressed_payload_bytes {
-        return Err(error(
-            SnapshotErrorKind::LimitExceeded,
-            "declared compressed payload length exceeds configured maximum",
-        ));
+    if let Some(max_compressed_payload_bytes) = limits.max_compressed_payload_bytes {
+        if compressed_payload_len > max_compressed_payload_bytes {
+            return Err(error(
+                SnapshotErrorKind::LimitExceeded,
+                "declared compressed payload length exceeds configured maximum",
+            ));
+        }
     }
     if chunk_size == 0 {
         return Err(error(
@@ -701,11 +1014,13 @@ pub(crate) fn decode_manifest_with_limits(
             "declared chunk size exceeds configured maximum",
         ));
     }
-    if chunk_count > limits.max_chunk_count {
-        return Err(error(
-            SnapshotErrorKind::LimitExceeded,
-            "declared chunk count exceeds configured maximum",
-        ));
+    if let Some(max_chunk_count) = limits.max_chunk_count {
+        if chunk_count > max_chunk_count {
+            return Err(error(
+                SnapshotErrorKind::LimitExceeded,
+                "declared chunk count exceeds configured maximum",
+            ));
+        }
     }
 
     let expected_chunks = if payload_len == 0 {
@@ -887,11 +1202,13 @@ pub(crate) fn decode_manifest_with_limits(
                     "compressed chunk sum overflows",
                 )
             })?;
-        if summed_compressed > limits.max_compressed_payload_bytes {
-            return Err(error(
-                SnapshotErrorKind::LimitExceeded,
-                "summed compressed chunks exceed configured maximum",
-            ));
+        if let Some(max_compressed_payload_bytes) = limits.max_compressed_payload_bytes {
+            if summed_compressed > max_compressed_payload_bytes {
+                return Err(error(
+                    SnapshotErrorKind::LimitExceeded,
+                    "summed compressed chunks exceed configured maximum",
+                ));
+            }
         }
         chunks.push(descriptor);
     }
@@ -1029,24 +1346,18 @@ pub(crate) fn decode_content_block(
     Ok(raw)
 }
 
-pub(crate) fn verify_state_payload(
+pub(crate) fn verify_state_digest(
     manifest: &SnapshotManifest,
-    payload: &[u8],
+    actual_len: u64,
+    actual_sha256: &[u8; 32],
 ) -> Result<(), SnapshotError> {
-    let actual_len = u64::try_from(payload.len()).map_err(|_| {
-        error(
-            SnapshotErrorKind::PayloadLengthMismatch,
-            "reconstructed payload length does not fit u64",
-        )
-    })?;
     if actual_len != manifest.payload_len {
         return Err(error(
             SnapshotErrorKind::PayloadLengthMismatch,
             "reconstructed payload length differs from manifest",
         ));
     }
-    let digest = Sha256::digest(payload);
-    if digest.as_slice() != manifest.state_sha256.as_slice() {
+    if actual_sha256.as_slice() != manifest.state_sha256.as_slice() {
         return Err(error(
             SnapshotErrorKind::StateHashMismatch,
             "reconstructed state SHA-256 differs from manifest",
@@ -1093,6 +1404,30 @@ fn encode_manifest_bytes(manifest: &SnapshotManifest) -> Result<Vec<u8>, Snapsho
     Ok(bytes)
 }
 
+fn manifest_encoded_len(
+    core_build_id_len: usize,
+    chunk_count: usize,
+) -> Result<usize, SnapshotError> {
+    let descriptor_bytes = chunk_count
+        .checked_mul(CHUNK_DESCRIPTOR_LEN)
+        .ok_or_else(|| {
+            error(
+                SnapshotErrorKind::LimitExceeded,
+                "manifest descriptor bytes overflow usize",
+            )
+        })?;
+    MANIFEST_FIXED_HEADER_LEN
+        .checked_add(core_build_id_len)
+        .and_then(|value| value.checked_add(descriptor_bytes))
+        .and_then(|value| value.checked_add(CHECKSUM_LEN))
+        .ok_or_else(|| {
+            error(
+                SnapshotErrorKind::LimitExceeded,
+                "manifest length overflows usize",
+            )
+        })
+}
+
 fn validate_limits(limits: SnapshotLimits) -> Result<(), SnapshotError> {
     let minimum_manifest = MANIFEST_FIXED_HEADER_LEN
         .checked_add(CHECKSUM_LEN)
@@ -1116,10 +1451,10 @@ fn validate_limits(limits: SnapshotLimits) -> Result<(), SnapshotError> {
         )
     })?;
 
-    if limits.max_payload_bytes == 0
-        || limits.max_compressed_payload_bytes == 0
+    if limits.max_payload_bytes == Some(0)
+        || limits.max_compressed_payload_bytes == Some(0)
         || limits.max_chunk_size == 0
-        || limits.max_chunk_count == 0
+        || limits.max_chunk_count == Some(0)
         || maximum_encoded_block < minimum_encoded_block
         || limits.max_manifest_bytes < minimum_manifest
         || limits.max_core_build_id_bytes == 0
@@ -1404,6 +1739,9 @@ mod tests {
     #[test]
     fn manifest_rejects_over_limit_declarations() -> Result<(), Box<dyn Error>> {
         let encoded = encode_snapshot("core-build-7", &[1, 2, 3], SnapshotOptions::default())?;
+        let limits = SnapshotLimits::default()
+            .with_max_payload_bytes(8)
+            .with_max_chunk_count(2);
         let mut over_payload = encoded.manifest_bytes().to_vec();
         deterministic_mutation(
             &mut over_payload,
@@ -1412,7 +1750,7 @@ mod tests {
         )?;
         refresh_checksum(&mut over_payload)?;
         assert_eq!(
-            SnapshotManifest::decode(&over_payload)
+            SnapshotManifest::decode_with_limits(&over_payload, limits)
                 .map(|_| ())
                 .err()
                 .map(|value| value.kind()),
@@ -1427,11 +1765,65 @@ mod tests {
         )?;
         refresh_checksum(&mut many_chunks)?;
         assert_eq!(
-            SnapshotManifest::decode(&many_chunks)
+            SnapshotManifest::decode_with_limits(&many_chunks, limits)
                 .map(|_| ())
                 .err()
                 .map(|value| value.kind()),
             Some(SnapshotErrorKind::LimitExceeded)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn default_limits_accept_state_and_compressed_totals_over_one_gibibyte(
+    ) -> Result<(), Box<dyn Error>> {
+        const ONE_GIBIBYTE: u64 = 1_073_741_824;
+        const CHUNK_SIZE: u32 = 16_777_216;
+        let payload_len = ONE_GIBIBYTE.checked_add(1).ok_or("payload overflow")?;
+        let chunk_count = payload_len.div_ceil(u64::from(CHUNK_SIZE));
+        let chunk_count_u32 = u32::try_from(chunk_count)?;
+        let encoded_len = CHUNK_SIZE
+            .checked_add(24)
+            .ok_or("encoded length overflow")?;
+        let compressed_payload_len = u64::from(CHUNK_SIZE)
+            .checked_mul(chunk_count)
+            .ok_or("compressed payload overflow")?;
+        let mut chunks = Vec::new();
+        for ordinal in 0..chunk_count_u32 {
+            let consumed = u64::from(ordinal)
+                .checked_mul(u64::from(CHUNK_SIZE))
+                .ok_or("consumed length overflow")?;
+            let remaining = payload_len
+                .checked_sub(consumed)
+                .ok_or("length underflow")?;
+            let raw_len = u32::try_from(remaining.min(u64::from(CHUNK_SIZE)))?;
+            let sha256: [u8; 32] = Sha256::digest(ordinal.to_be_bytes()).into();
+            chunks.push(ChunkDescriptor {
+                index: ordinal,
+                raw_len,
+                encoded_len,
+                sha256,
+            });
+        }
+        let manifest = SnapshotManifest {
+            core_build_id: "core-build-large".to_owned(),
+            payload_len,
+            compressed_payload_len,
+            chunk_size: CHUNK_SIZE,
+            state_sha256: [0x5a; 32],
+            chunks,
+        };
+        let encoded = manifest.encode()?;
+        let limits = SnapshotLimits::default();
+
+        assert_eq!(limits.payload_limit(), None);
+        assert_eq!(limits.compressed_payload_limit(), None);
+        assert_eq!(limits.chunk_count_limit(), None);
+        assert!(manifest.payload_len() > ONE_GIBIBYTE);
+        assert!(manifest.compressed_payload_len() > ONE_GIBIBYTE);
+        assert_eq!(
+            SnapshotManifest::decode_with_limits(&encoded, limits)?,
+            manifest
         );
         Ok(())
     }
