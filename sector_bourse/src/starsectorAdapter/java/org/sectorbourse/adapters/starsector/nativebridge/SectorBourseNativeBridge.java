@@ -363,6 +363,9 @@ public final class SectorBourseNativeBridge {
   /** 无状态成交冲击状态转移 ABI108。 */
   public static final int LIVE_OPERATION_TRANSITION_FILL_IMPACT = 108;
 
+  /** 无状态成交后市场 lane 状态转移 ABI109。 */
+  public static final int LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE = 109;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -1376,6 +1379,17 @@ public final class SectorBourseNativeBridge {
    */
   public static String transitionFillImpact(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_TRANSITION_FILL_IMPACT, requestJson);
+  }
+
+  /**
+   * 以纯值方式把已实现成交预算与冲击投影应用到市场 lane。
+   *
+   * @param requestJson 严格 camelCase 的成交前市场状态、预算与成交后冲击
+   * @return 闭合下一市场状态标量或稳定诊断
+   */
+  public static String transitionFillMarketState(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE, requestJson);
   }
 
   /**

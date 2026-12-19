@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.market;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -14,11 +15,15 @@ import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitContextV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.market.ImpactState;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
+import org.sectorbourse.modules.execution.fill.FillStagedCommitTestFixture;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 class StarsectorMarketPriceTransitionPortV1Test {
   @Test
@@ -173,6 +178,47 @@ class StarsectorMarketPriceTransitionPortV1Test {
         captured.get());
   }
 
+  @Test
+  void forwardsFillStateRequestAndParsesClosedHashesAndConsumption() {
+    FillStagedCommitTestFixture.Scenario scenario = FillStagedCommitTestFixture.validScenario();
+    FillStagedCommitMarketStateV1 before = scenario.beforeMarket;
+    FillStagedCommitContextV1 context = scenario.context;
+    FillStagedCommitMarketStateV1 expected =
+        TestMarketPriceTransitionPortV1.INSTANCE.transitionFillState(
+            before,
+            context.beforeBudget().tick(),
+            context.afterBudget().tickConsumed(),
+            context.afterBudget().dayConsumed(),
+            context.afterBudget().fillSequence(),
+            context.afterImpactState());
+    AtomicReference<String> captured = new AtomicReference<String>();
+    StarsectorMarketPriceTransitionPortV1 port =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> "{}",
+            request -> "{}",
+            request -> "{}",
+            request -> {
+              captured.set(request);
+              return fillStateResponse(expected);
+            });
+
+    FillStagedCommitMarketStateV1 actual =
+        port.transitionFillState(
+            before,
+            context.beforeBudget().tick(),
+            context.afterBudget().tickConsumed(),
+            context.afterBudget().dayConsumed(),
+            context.afterBudget().fillSequence(),
+            context.afterImpactState());
+
+    assertEquals(expected, actual);
+    assertEquals(109, SectorBourseNativeBridge.LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE);
+    assertTrue(captured.get().contains("\"beforeBudgetTick\":0"));
+    assertTrue(captured.get().contains("\"fillSequence\":1"));
+    assertTrue(captured.get().contains("\"afterTickConsumedUnits\":10"));
+    assertTrue(captured.get().contains("\"afterDayConsumedUnits\":10"));
+  }
+
   private static String success(long cleanMarkRaw, long bidRaw, long askRaw) {
     return "{\"schemaVersion\":1,\"status\":\"TRANSITIONED\",\"cleanMarkRaw\":"
         + cleanMarkRaw
@@ -180,6 +226,31 @@ class StarsectorMarketPriceTransitionPortV1Test {
         + bidRaw
         + ",\"askRaw\":"
         + askRaw
+        + ",\"diagnosticCode\":null}";
+  }
+
+  private static String fillStateResponse(FillStagedCommitMarketStateV1 state) {
+    StringBuilder consumed = new StringBuilder("[");
+    for (int index = 0; index < state.dayState().tickConsumed().size(); index++) {
+      if (index > 0) {
+        consumed.append(',');
+      }
+      consumed.append(state.dayState().tickConsumed().get(index).units());
+    }
+    consumed.append(']');
+    return "{\"schemaVersion\":1,\"status\":\"TRANSITIONED\","
+        + "\"snapshotStateVersion\":"
+        + state.snapshot().stateVersion()
+        + ",\"snapshotHash\":\""
+        + state.snapshot().snapshotHash()
+        + "\",\"dayStateVersion\":"
+        + state.dayState().stateVersion()
+        + ",\"dayTickCursor\":"
+        + state.dayState().tickCursor()
+        + ",\"liquidityDayStateHash\":\""
+        + state.dayState().liquidityDayStateHash()
+        + "\",\"tickConsumedUnits\":"
+        + consumed
         + ",\"diagnosticCode\":null}";
   }
 }

@@ -246,6 +246,23 @@ class InMemoryFillRuntimeSnapshotTest {
           }
 
           @Override
+          public FillStagedCommitMarketStateV1 transitionFillState(
+              FillStagedCommitMarketStateV1 before,
+              long beforeBudgetTick,
+              Quantity afterTickConsumed,
+              Quantity afterDayConsumed,
+              long fillSequence,
+              ImpactState afterImpactState) {
+            return TestMarketPriceTransitionPortV1.INSTANCE.transitionFillState(
+                before,
+                beforeBudgetTick,
+                afterTickConsumed,
+                afterDayConsumed,
+                fillSequence,
+                afterImpactState);
+          }
+
+          @Override
           public Optional<FillStagedCommitMarketStateV1> advanceSnapshotToNextTick(
               FillStagedCommitMarketStateV1 before) {
             invoked.set(true);

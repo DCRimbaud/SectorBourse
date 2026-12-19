@@ -11,11 +11,12 @@
 //! 最近修改：2026-12-19 21:15:00 +08:00。
 
 use crate::market_price_transition::{transition_market_price_v1, MarketPriceTransitionInputV1};
-use crate::{FillStagedCommitMarketStateV1, LiquiditySnapshot, MarketError};
+use crate::{FillStagedCommitMarketStateV1, ImpactState, LiquiditySnapshot, MarketError};
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
+use sxb_types::Quantity;
 
 const MARKET_DAY_OPEN_BUNDLE_HASH_DOMAIN_V1: &str = "SECTOR_BOURSE_MARKET_DAY_OPEN_BUNDLE_V1";
 
@@ -595,6 +596,129 @@ pub fn close_day_v1(
     .map_err(|error| component_failure("closed market state", &error))?;
     validate_market_lane_state_v1(&next)?;
     Ok(Some(next))
+}
+
+/// 将一笔已实现成交的预算与冲击事实应用到当前市场 lane。
+///
+/// 转换推进目标 tick 的消耗、日消耗、成交序列和游标，并把成交后冲击投影写入快照；
+/// 报价、tick 预算和其他上游引用保持不变。任何身份、预算、版本或哈希不一致都返回稳定错误。
+pub fn apply_fill_to_market_lane_v1(
+    before: &FillStagedCommitMarketStateV1,
+    before_budget_tick: u64,
+    after_tick_consumed: Quantity,
+    after_day_consumed: Quantity,
+    fill_sequence: u64,
+    after_impact: &ImpactState,
+) -> Result<FillStagedCommitMarketStateV1, MarketLaneErrorV1> {
+    validate_market_lane_state_v1(before)?;
+    let before_snapshot = before.snapshot();
+    let before_day = before.day_state();
+    if before_budget_tick != before_snapshot.tick()
+        || before_day.day_id() != before_snapshot.day_id()
+        || before_day.instrument_id() != before_snapshot.instrument_id()
+        || after_impact.instrument_id() != before_snapshot.instrument_id()
+    {
+        return Err(invalid_state(
+            "fill transition identity or tick does not match the committed lane",
+        ));
+    }
+    let impact_hash = after_impact
+        .recompute_hash()
+        .map_err(|error| component_failure("after impact state hash", &error))?;
+    if impact_hash != after_impact.impact_state_hash() {
+        return Err(invalid_state("after impact state hash does not re-derive"));
+    }
+    if after_impact.last_fill_seq() != fill_sequence {
+        return Err(invalid_state(
+            "after impact fill sequence does not match the transition",
+        ));
+    }
+
+    let ticks_per_day = before_day.ticks_per_day();
+    if before_budget_tick >= u64::from(ticks_per_day) {
+        return Err(invalid_state("fill tick is outside the market day"));
+    }
+    let tick_index = usize::try_from(before_budget_tick)
+        .map_err(|_| invalid_state("fill tick exceeds addressable range"))?;
+    let before_tick_consumed = before_day
+        .tick_consumed()
+        .get(tick_index)
+        .copied()
+        .ok_or_else(|| invalid_state("fill tick consumption slot is missing"))?;
+    if after_tick_consumed.units() < before_tick_consumed.units()
+        || after_day_consumed.units() < before_day.daily_player_consumed().units()
+        || fill_sequence < before_day.last_committed_fill_seq()
+    {
+        return Err(invalid_state(
+            "fill transition cannot decrease committed consumption or sequence",
+        ));
+    }
+    let mut consumed = before_day.tick_consumed().to_vec();
+    consumed[tick_index] = after_tick_consumed;
+    let next_cursor = before_day.tick_cursor().max(
+        before_budget_tick
+            .checked_add(1)
+            .ok_or_else(|| overflow("fill tick cursor"))?,
+    );
+    let next_day_version = next_signed_version(before_day.state_version(), "day-state version")?;
+    let next_snapshot_version =
+        next_signed_version(before_snapshot.state_version(), "snapshot version")?;
+    let next_day = before_day
+        .with_progress(
+            after_day_consumed,
+            consumed,
+            next_cursor,
+            fill_sequence,
+            next_day_version,
+        )
+        .map_err(|error| component_failure("fill day state", &error))?;
+    let next_snapshot = LiquiditySnapshot::new(
+        before_snapshot.schema_version(),
+        before_snapshot.canonical_encoding_version(),
+        before_snapshot.instrument_id().to_owned(),
+        before_snapshot.tick(),
+        before_snapshot.day_id(),
+        before_snapshot.generation_id().to_owned(),
+        before_snapshot.clean_mark(),
+        before_snapshot.bid(),
+        before_snapshot.ask(),
+        before_snapshot.spread_bps(),
+        before_snapshot.effective_spread_bps(),
+        before_snapshot.lot_size_units(),
+        before_snapshot.base_volume_at_open(),
+        before_snapshot.tick_budget(),
+        before_snapshot.daily_player_budget(),
+        after_day_consumed,
+        after_impact.permanent_impact(),
+        before_snapshot.temporary_impact_cap_bps(),
+        after_impact.permanent_impact_cap_bps(),
+        after_impact.inventory_pressure_bps(),
+        after_impact.inventory_pressure_cap_bps(),
+        after_impact.state_version(),
+        after_impact.impact_state_hash().to_owned(),
+        before_snapshot.liquidity_policy_version(),
+        before_snapshot.liquidity_policy_hash().to_owned(),
+        before_snapshot.market_base_snapshot_hash().to_owned(),
+        before_snapshot.participant_open_input_id().to_owned(),
+        before_snapshot.participant_open_input_hash().to_owned(),
+        before_snapshot.participant_liquidity_input_id().to_owned(),
+        before_snapshot
+            .participant_liquidity_input_hash()
+            .to_owned(),
+        next_snapshot_version,
+    )
+    .map_err(|error| component_failure("fill snapshot", &error))?;
+    let next = FillStagedCommitMarketStateV1::with_execution(
+        next_snapshot,
+        next_day,
+        after_impact.clone(),
+        before.instrument_status(),
+        before.availability(),
+        before.executable_price(),
+    )
+    .map_err(|error| component_failure("fill market state", &error))?;
+    validate_market_lane_state_v1(&next)?;
+    Ok(next)
 }
 
 /// 将全部共享当前 tick 的 lane 作为 all-or-none 转换推进到下一 tick。

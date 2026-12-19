@@ -122,6 +122,29 @@ public interface FillStagedMarketStatePort extends MutationBarrierAwareV1 {
         long nextStateVersion) {
       throw new IllegalStateException("fill impact transition port is unbound");
     }
+
+    /**
+     * 将一次已实现成交的预算消耗、成交序列和冲击投影应用到当前市场 lane。
+     *
+     * <p>实现必须由 Rust 单源市场状态机提供；本方法只转发不可变输入并返回闭合下一状态。
+     *
+     * @param before 成交前已提交市场状态
+     * @param beforeBudgetTick 成交前预算 tick
+     * @param afterTickConsumed 成交后目标 tick 累计消耗
+     * @param afterDayConsumed 成交后当日累计消耗
+     * @param fillSequence 成交后成交序列
+     * @param afterImpactState 成交后已校验冲击状态
+     * @return 推进后的不可变市场状态
+     */
+    default FillStagedCommitMarketStateV1 transitionFillState(
+        FillStagedCommitMarketStateV1 before,
+        long beforeBudgetTick,
+        Quantity afterTickConsumed,
+        Quantity afterDayConsumed,
+        long fillSequence,
+        ImpactState afterImpactState) {
+      throw new IllegalStateException("fill market state transition port is unbound");
+    }
   }
 
   /** 下一 tick 的不可变 clean mark 与双边报价原始值。 */

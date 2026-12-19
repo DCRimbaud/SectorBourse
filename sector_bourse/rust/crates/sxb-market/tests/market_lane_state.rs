@@ -8,11 +8,12 @@
 use std::collections::BTreeMap;
 use sxb_market::{
     advance_all_snapshots_to_next_tick_v1, advance_snapshot_to_next_tick_v1,
-    apply_next_day_open_v1, calculate_market_day_open_quote_v1, close_day_v1,
-    transition_market_price_v1, validate_market_lane_state_v1, FillStagedCommitMarketStateV1,
-    ImpactState, InstrumentAvailability, InstrumentStatus, LiquidityDayState, LiquiditySnapshot,
-    MarketDayOpenBundleV1, MarketLaneErrorCodeV1, MarketLaneSetV1, MarketPriceTransitionInputV1,
-    MARKET_CANONICAL_ENCODING_VERSION, MARKET_MATH_ALGORITHM_VERSION, MARKET_SCHEMA_VERSION,
+    apply_fill_to_market_lane_v1, apply_next_day_open_v1, calculate_market_day_open_quote_v1,
+    close_day_v1, transition_market_price_v1, validate_market_lane_state_v1,
+    FillStagedCommitMarketStateV1, ImpactState, InstrumentAvailability, InstrumentStatus,
+    LiquidityDayState, LiquiditySnapshot, MarketDayOpenBundleV1, MarketLaneErrorCodeV1,
+    MarketLaneSetV1, MarketPriceTransitionInputV1, MARKET_CANONICAL_ENCODING_VERSION,
+    MARKET_MATH_ALGORITHM_VERSION, MARKET_SCHEMA_VERSION,
 };
 use sxb_types::{Price, Quantity, RateBps, RatePpm};
 
@@ -208,6 +209,87 @@ fn next_day_lanes(
         );
     }
     Ok(lanes)
+}
+
+#[test]
+fn market_lane_fill_transition_updates_consumption_cursor_sequence_and_impact(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let before = initial_lane(INSTRUMENT_A, 100)?;
+    let after_impact = ImpactState::new(
+        MARKET_SCHEMA_VERSION,
+        MARKET_CANONICAL_ENCODING_VERSION,
+        INSTRUMENT_A.to_owned(),
+        RateBps::from_minor_units(1_000)?,
+        RateBps::from_minor_units(50_000)?,
+        RateBps::from_minor_units(500)?,
+        RateBps::from_minor_units(40_000)?,
+        Some("e".repeat(64)),
+        Some("fill.market.0001".to_owned()),
+        0,
+        1,
+        MARKET_MATH_ALGORITHM_VERSION.to_owned(),
+        2,
+    )?;
+
+    let after = apply_fill_to_market_lane_v1(
+        &before,
+        0,
+        Quantity::from_units(100_000)?,
+        Quantity::from_units(100_000)?,
+        1,
+        &after_impact,
+    )?;
+
+    validate_market_lane_state_v1(&after)?;
+    assert_eq!(1, before.snapshot().state_version());
+    assert_eq!(2, after.snapshot().state_version());
+    assert_eq!(2, after.day_state().state_version());
+    assert_eq!(1, after.day_state().tick_cursor());
+    assert_eq!(1, after.day_state().last_committed_fill_seq());
+    assert_eq!(100_000, after.snapshot().daily_player_consumed().units());
+    assert_eq!(100_000, after.day_state().tick_consumed()[0].units());
+    assert_eq!(0, after.day_state().tick_consumed()[1].units());
+    assert_eq!(1_000, after.snapshot().permanent_impact().minor_units());
+    assert_eq!(500, after.snapshot().inventory_pressure_bps().minor_units());
+    assert_eq!(2, after.snapshot().impact_state_version());
+    assert_eq!(
+        after_impact.impact_state_hash(),
+        after.snapshot().impact_state_hash()
+    );
+    assert_ne!(
+        before.snapshot().snapshot_hash(),
+        after.snapshot().snapshot_hash()
+    );
+    assert_ne!(
+        before.day_state().liquidity_day_state_hash(),
+        after.day_state().liquidity_day_state_hash()
+    );
+
+    let overflow = apply_fill_to_market_lane_v1(
+        &before,
+        0,
+        Quantity::from_units(400_001)?,
+        Quantity::from_units(400_001)?,
+        1,
+        &after_impact,
+    );
+    assert_eq!(
+        overflow.map_err(|error| error.code()),
+        Err(MarketLaneErrorCodeV1::InvalidState)
+    );
+    let wrong_tick = apply_fill_to_market_lane_v1(
+        &before,
+        1,
+        Quantity::from_units(100_000)?,
+        Quantity::from_units(100_000)?,
+        1,
+        &after_impact,
+    );
+    assert_eq!(
+        wrong_tick.map_err(|error| error.code()),
+        Err(MarketLaneErrorCodeV1::InvalidState)
+    );
+    Ok(())
 }
 
 #[test]

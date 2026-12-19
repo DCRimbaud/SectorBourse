@@ -6,6 +6,8 @@
 package org.sectorbourse.testfixtures;
 
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
@@ -294,6 +296,73 @@ public final class TestMarketPriceTransitionPortV1
         fillSequence,
         policy.mathAlgorithmVersion(),
         nextStateVersion);
+  }
+
+  @Override
+  public FillStagedCommitMarketStateV1 transitionFillState(
+      FillStagedCommitMarketStateV1 before,
+      long beforeBudgetTick,
+      Quantity afterTickConsumed,
+      Quantity afterDayConsumed,
+      long fillSequence,
+      ImpactState afterImpactState) {
+    LiquiditySnapshot beforeSnapshot = before.snapshot();
+    LiquidityDayState beforeDay = before.dayState();
+    if (beforeBudgetTick < 0L
+        || beforeBudgetTick >= beforeDay.ticksPerDay()
+        || beforeBudgetTick > Integer.MAX_VALUE) {
+      throw new IllegalArgumentException("fill tick is outside the market day");
+    }
+    int tickIndex = (int) beforeBudgetTick;
+    List<Quantity> consumed = new ArrayList<Quantity>(beforeDay.tickConsumed());
+    consumed.set(tickIndex, afterTickConsumed);
+    long nextCursor = Math.max(beforeDay.tickCursor(), Math.addExact(beforeBudgetTick, 1L));
+    long nextDayVersion = Math.addExact(beforeDay.stateVersion(), 1L);
+    long nextSnapshotVersion = Math.addExact(beforeSnapshot.stateVersion(), 1L);
+    LiquidityDayState nextDay =
+        beforeDay.withProgress(
+            afterDayConsumed, consumed, nextCursor, fillSequence, nextDayVersion);
+    LiquiditySnapshot nextSnapshot =
+        LiquiditySnapshot.create(
+            beforeSnapshot.schemaVersion(),
+            beforeSnapshot.canonicalEncodingVersion(),
+            beforeSnapshot.instrumentId(),
+            beforeSnapshot.tick(),
+            beforeSnapshot.dayId(),
+            beforeSnapshot.generationId(),
+            beforeSnapshot.cleanMark(),
+            beforeSnapshot.bid(),
+            beforeSnapshot.ask(),
+            beforeSnapshot.spreadBps(),
+            beforeSnapshot.effectiveSpreadBps(),
+            beforeSnapshot.lotSizeUnits(),
+            beforeSnapshot.baseVolumeAtOpen(),
+            beforeSnapshot.tickBudget(),
+            beforeSnapshot.dailyPlayerBudget(),
+            afterDayConsumed,
+            afterImpactState.permanentImpact(),
+            beforeSnapshot.temporaryImpactCapBps(),
+            afterImpactState.permanentImpactCapBps(),
+            afterImpactState.inventoryPressureBps(),
+            afterImpactState.inventoryPressureCapBps(),
+            afterImpactState.stateVersion(),
+            afterImpactState.impactStateHash(),
+            beforeSnapshot.liquidityPolicyVersion(),
+            beforeSnapshot.liquidityPolicyHash(),
+            beforeSnapshot.marketBaseSnapshotHash(),
+            beforeSnapshot.participantOpenInputId(),
+            beforeSnapshot.participantOpenInputHash(),
+            beforeSnapshot.participantLiquidityInputId(),
+            beforeSnapshot.participantLiquidityInputHash(),
+            nextSnapshotVersion);
+    return new FillStagedCommitMarketStateV1(
+        nextSnapshot,
+        nextDay,
+        afterImpactState,
+        before.instrumentStatus(),
+        before.availability(),
+        before.executablePrice(),
+        before.participantContext());
   }
 
   private static long clamp(long value, long minimum, long maximum) {

@@ -1,5 +1,5 @@
 /*
- * 职责：把市场价格转移、lane 推进/闭市与成交冲击转移输入转发给 Rust ABI103/107/108，并严格解析闭合结果。
+ * 职责：把市场价格转移、lane 推进/闭市、成交冲击与成交后市场状态输入转发给 Rust ABI103/107/108/109，并严格解析闭合结果。
  * 边界：只序列化不可变市场值、校验协议字段并复制 Rust 返回的派生标量，不计算公式、版本或日游标。
  * 失败语义：畸形协议、非法价格、状态不一致或 Rust 拒绝全部 fail closed，禁止回退到 Java 算法。
  */
@@ -69,17 +69,30 @@ public final class StarsectorMarketPriceTransitionPortV1
           "stateVersion",
           "impactStateHash",
           "diagnosticCode");
+  private static final Set<String> FILL_STATE_RESULT_FIELDS =
+      fields(
+          "schemaVersion",
+          "status",
+          "snapshotStateVersion",
+          "snapshotHash",
+          "dayStateVersion",
+          "dayTickCursor",
+          "liquidityDayStateHash",
+          "tickConsumedUnits",
+          "diagnosticCode");
 
   /** 生产原生化实例。 */
   public static final StarsectorMarketPriceTransitionPortV1 INSTANCE =
       new StarsectorMarketPriceTransitionPortV1(
           SectorBourseNativeBridge::transitionMarketPrice,
           SectorBourseNativeBridge::transitionMarketLane,
-          SectorBourseNativeBridge::transitionFillImpact);
+          SectorBourseNativeBridge::transitionFillImpact,
+          SectorBourseNativeBridge::transitionFillMarketState);
 
   private final UnaryOperator<String> nativeCall;
   private final UnaryOperator<String> laneTransitionCall;
   private final UnaryOperator<String> impactTransitionCall;
+  private final UnaryOperator<String> fillStateTransitionCall;
 
   /**
    * 使用单个调用函数创建端口，供不加载 DLL 的 ABI103/107 协议测试使用。
@@ -87,7 +100,7 @@ public final class StarsectorMarketPriceTransitionPortV1
    * @param nativeCall 只接收严格请求 JSON 的无状态原生调用
    */
   StarsectorMarketPriceTransitionPortV1(UnaryOperator<String> nativeCall) {
-    this(nativeCall, nativeCall, nativeCall);
+    this(nativeCall, nativeCall, nativeCall, nativeCall);
   }
 
   /**
@@ -98,7 +111,7 @@ public final class StarsectorMarketPriceTransitionPortV1
    */
   StarsectorMarketPriceTransitionPortV1(
       UnaryOperator<String> nativeCall, UnaryOperator<String> laneTransitionCall) {
-    this(nativeCall, laneTransitionCall, nativeCall);
+    this(nativeCall, laneTransitionCall, nativeCall, nativeCall);
   }
 
   /**
@@ -112,10 +125,28 @@ public final class StarsectorMarketPriceTransitionPortV1
       UnaryOperator<String> nativeCall,
       UnaryOperator<String> laneTransitionCall,
       UnaryOperator<String> impactTransitionCall) {
+    this(nativeCall, laneTransitionCall, impactTransitionCall, impactTransitionCall);
+  }
+
+  /**
+   * 使用四个显式原生调用函数创建端口。
+   *
+   * @param nativeCall ABI103 价格转移调用
+   * @param laneTransitionCall ABI107 lane 推进/闭市调用
+   * @param impactTransitionCall ABI108 成交冲击状态转移调用
+   * @param fillStateTransitionCall ABI109 成交后市场状态转移调用
+   */
+  StarsectorMarketPriceTransitionPortV1(
+      UnaryOperator<String> nativeCall,
+      UnaryOperator<String> laneTransitionCall,
+      UnaryOperator<String> impactTransitionCall,
+      UnaryOperator<String> fillStateTransitionCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
     this.laneTransitionCall = Objects.requireNonNull(laneTransitionCall, "laneTransitionCall");
     this.impactTransitionCall =
         Objects.requireNonNull(impactTransitionCall, "impactTransitionCall");
+    this.fillStateTransitionCall =
+        Objects.requireNonNull(fillStateTransitionCall, "fillStateTransitionCall");
   }
 
   @Override
@@ -199,6 +230,34 @@ public final class StarsectorMarketPriceTransitionPortV1
     return parseImpactResponse(invoke(impactTransitionCall, request));
   }
 
+  @Override
+  public FillStagedCommitMarketStateV1 transitionFillState(
+      FillStagedCommitMarketStateV1 before,
+      long beforeBudgetTick,
+      Quantity afterTickConsumed,
+      Quantity afterDayConsumed,
+      long fillSequence,
+      ImpactState afterImpactState) {
+    Objects.requireNonNull(before, "before");
+    Objects.requireNonNull(afterTickConsumed, "afterTickConsumed");
+    Objects.requireNonNull(afterDayConsumed, "afterDayConsumed");
+    Objects.requireNonNull(afterImpactState, "afterImpactState");
+    String request =
+        fillStateRequest(
+            before,
+            beforeBudgetTick,
+            afterTickConsumed,
+            afterDayConsumed,
+            fillSequence,
+            afterImpactState);
+    return parseFillStateResponse(
+        invoke(fillStateTransitionCall, request),
+        before,
+        afterDayConsumed,
+        fillSequence,
+        afterImpactState);
+  }
+
   private Optional<FillStagedCommitMarketStateV1> transitionLane(
       FillStagedCommitMarketStateV1 before, String operation) {
     Objects.requireNonNull(before, "before");
@@ -213,6 +272,29 @@ public final class StarsectorMarketPriceTransitionPortV1
     Objects.requireNonNull(before, "before");
     Map<String, Object> root = new LinkedHashMap<String, Object>();
     root.put("operation", Objects.requireNonNull(operation, "operation"));
+    root.put("state", marketStateMap(before));
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  static String fillStateRequest(
+      FillStagedCommitMarketStateV1 before,
+      long beforeBudgetTick,
+      Quantity afterTickConsumed,
+      Quantity afterDayConsumed,
+      long fillSequence,
+      ImpactState afterImpactState) {
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("schemaVersion", Long.valueOf(SCHEMA_VERSION));
+    root.put("state", marketStateMap(before));
+    root.put("beforeBudgetTick", Long.valueOf(beforeBudgetTick));
+    root.put("afterTickConsumedUnits", Long.valueOf(afterTickConsumed.units()));
+    root.put("afterDayConsumedUnits", Long.valueOf(afterDayConsumed.units()));
+    root.put("fillSequence", Long.valueOf(fillSequence));
+    root.put("afterImpactState", impactStateMap(afterImpactState));
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  private static Map<String, Object> marketStateMap(FillStagedCommitMarketStateV1 before) {
     Map<String, Object> state = new LinkedHashMap<String, Object>();
     state.put("snapshot", snapshotMap(before.snapshot()));
     state.put("dayState", dayStateMap(before.dayState()));
@@ -220,8 +302,7 @@ public final class StarsectorMarketPriceTransitionPortV1
     state.put("instrumentStatus", before.instrumentStatus().name());
     state.put("availability", before.availability().name());
     state.put("executablePriceRaw", Long.valueOf(before.executablePrice().raw()));
-    root.put("state", state);
-    return LiveRuntimeJsonWriteV1.write(root);
+    return state;
   }
 
   static String impactRequest(
@@ -469,6 +550,122 @@ public final class StarsectorMarketPriceTransitionPortV1
     }
   }
 
+  static FillStagedCommitMarketStateV1 parseFillStateResponse(
+      String response,
+      FillStagedCommitMarketStateV1 before,
+      Quantity afterDayConsumed,
+      long fillSequence,
+      ImpactState afterImpactState) {
+    Objects.requireNonNull(before, "before");
+    Objects.requireNonNull(afterDayConsumed, "afterDayConsumed");
+    Objects.requireNonNull(afterImpactState, "afterImpactState");
+    if (response == null) {
+      throw new IllegalStateException("fill state transition response is null");
+    }
+    Map<String, Object> root = parseObject(response, "fill state transition");
+    if (!root.keySet().equals(FILL_STATE_RESULT_FIELDS)) {
+      throw new IllegalStateException("fill state transition response fields are not canonical");
+    }
+    requireSchema(root, "fill state transition");
+    Object status = root.get("status");
+    Object diagnostic = root.get("diagnosticCode");
+    if ("INVALID_INPUT".equals(status)) {
+      requireFillStatePayloadAbsent(root);
+      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty()) {
+        throw new IllegalStateException("fill state transition failure payload is inconsistent");
+      }
+      throw new IllegalArgumentException((String) diagnostic);
+    }
+    if (!"TRANSITIONED".equals(status) || diagnostic != null) {
+      throw new IllegalStateException("fill state transition success payload is inconsistent");
+    }
+    long snapshotStateVersion = requiredLong(root, "snapshotStateVersion");
+    String snapshotHash = requiredString(root, "snapshotHash");
+    long dayStateVersion = requiredLong(root, "dayStateVersion");
+    long dayTickCursor = requiredLong(root, "dayTickCursor");
+    String dayStateHash = requiredString(root, "liquidityDayStateHash");
+    List<Long> tickConsumedUnits = requiredLongArray(root, "tickConsumedUnits");
+    try {
+      List<Quantity> tickConsumed = new ArrayList<Quantity>(tickConsumedUnits.size());
+      for (Long units : tickConsumedUnits) {
+        tickConsumed.add(Quantity.ofUnits(units.longValue()));
+      }
+      LiquidityDayState oldDay = before.dayState();
+      LiquidityDayState nextDay =
+          oldDay.withProgress(
+              afterDayConsumed, tickConsumed, dayTickCursor, fillSequence, dayStateVersion);
+      if (!nextDay.liquidityDayStateHash().equals(dayStateHash)) {
+        throw new IllegalStateException(
+            "fill state transition returned inconsistent day-state hash");
+      }
+      LiquiditySnapshot oldSnapshot = before.snapshot();
+      LiquiditySnapshot nextSnapshot =
+          LiquiditySnapshot.create(
+              oldSnapshot.schemaVersion(),
+              oldSnapshot.canonicalEncodingVersion(),
+              oldSnapshot.instrumentId(),
+              oldSnapshot.tick(),
+              oldSnapshot.dayId(),
+              oldSnapshot.generationId(),
+              oldSnapshot.cleanMark(),
+              oldSnapshot.bid(),
+              oldSnapshot.ask(),
+              oldSnapshot.spreadBps(),
+              oldSnapshot.effectiveSpreadBps(),
+              oldSnapshot.lotSizeUnits(),
+              oldSnapshot.baseVolumeAtOpen(),
+              oldSnapshot.tickBudget(),
+              oldSnapshot.dailyPlayerBudget(),
+              afterDayConsumed,
+              afterImpactState.permanentImpact(),
+              oldSnapshot.temporaryImpactCapBps(),
+              afterImpactState.permanentImpactCapBps(),
+              afterImpactState.inventoryPressureBps(),
+              afterImpactState.inventoryPressureCapBps(),
+              afterImpactState.stateVersion(),
+              afterImpactState.impactStateHash(),
+              oldSnapshot.liquidityPolicyVersion(),
+              oldSnapshot.liquidityPolicyHash(),
+              oldSnapshot.marketBaseSnapshotHash(),
+              oldSnapshot.participantOpenInputId(),
+              oldSnapshot.participantOpenInputHash(),
+              oldSnapshot.participantLiquidityInputId(),
+              oldSnapshot.participantLiquidityInputHash(),
+              snapshotStateVersion);
+      if (!nextSnapshot.snapshotHash().equals(snapshotHash)) {
+        throw new IllegalStateException(
+            "fill state transition returned inconsistent snapshot hash");
+      }
+      return new FillStagedCommitMarketStateV1(
+          nextSnapshot,
+          nextDay,
+          afterImpactState,
+          before.instrumentStatus(),
+          before.availability(),
+          before.executablePrice(),
+          before.participantContext());
+    } catch (IllegalStateException failure) {
+      throw failure;
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException("fill state transition returned invalid state", failure);
+    }
+  }
+
+  private static void requireFillStatePayloadAbsent(Map<String, Object> root) {
+    for (String field :
+        Arrays.asList(
+            "snapshotStateVersion",
+            "snapshotHash",
+            "dayStateVersion",
+            "dayTickCursor",
+            "liquidityDayStateHash",
+            "tickConsumedUnits")) {
+      if (root.get(field) != null) {
+        throw new IllegalStateException("fill state transition failure contains data: " + field);
+      }
+    }
+  }
+
   private static void requireTransitionPayloadAbsent(Map<String, Object> root) {
     for (String field :
         Arrays.asList(
@@ -608,6 +805,22 @@ public final class StarsectorMarketPriceTransitionPortV1
       throw new IllegalStateException("market transition field is not a long: " + field);
     }
     return ((Long) value).longValue();
+  }
+
+  private static List<Long> requiredLongArray(Map<String, Object> root, String field) {
+    Object value = root.get(field);
+    if (!(value instanceof List<?>)) {
+      throw new IllegalStateException("market transition field is not an array: " + field);
+    }
+    List<?> source = (List<?>) value;
+    List<Long> result = new ArrayList<Long>(source.size());
+    for (Object item : source) {
+      if (!(item instanceof Long)) {
+        throw new IllegalStateException("market transition array item is not a long: " + field);
+      }
+      result.add((Long) item);
+    }
+    return result;
   }
 
   private static String requiredString(Map<String, Object> root, String field) {

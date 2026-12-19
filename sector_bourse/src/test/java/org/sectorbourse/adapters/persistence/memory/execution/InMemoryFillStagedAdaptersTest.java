@@ -15,6 +15,8 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.application.execution.fill.FillStagedCommitCoordinator;
+import org.sectorbourse.contracts.execution.OrderSide;
+import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillJournalEntryV1;
 import org.sectorbourse.contracts.execution.fill.FillParticipantImpactRecordV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitReasonCodeV1;
@@ -24,6 +26,10 @@ import org.sectorbourse.contracts.execution.fill.FillStagedComponentCandidateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedComponentResultV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedComponentStatusV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStateMutationV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
+import org.sectorbourse.contracts.market.ImpactState;
+import org.sectorbourse.contracts.market.Quantity;
+import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
 import org.sectorbourse.modules.execution.fill.FillStagedCommitTestFixture;
@@ -105,6 +111,69 @@ class InMemoryFillStagedAdaptersTest {
     InMemoryFillStagedCommitRuntime runtime =
         new InMemoryFillStagedCommitRuntime(
             scenario.ledgerPort, scenario.beforeMarket, scenario.mutationBarrier);
+
+    FillStagedCommitStatusV1 status = runtime.commit(scenario.context).status();
+
+    assertEquals(FillStagedCommitStatusV1.REJECTED, status);
+    assertEquals(scenario.beforeMarket, runtime.currentMarketState().get());
+    assertEquals(0, scenario.ledgerPort.prepareCalls());
+  }
+
+  @Test
+  void unboundFillStateTransitionPortRejectsAfterImpactWithoutVisibleMutation() {
+    Scenario scenario = FillStagedCommitTestFixture.validScenario();
+    FillStagedMarketStatePort.PriceTransitionPortV1 impactOnly =
+        new FillStagedMarketStatePort.PriceTransitionPortV1() {
+          @Override
+          public FillStagedMarketStatePort.PriceTransitionV1 transition(
+              String instrumentId,
+              String generationId,
+              long dayId,
+              long nextTick,
+              long currentCleanMarkRaw,
+              long tickBudgetUnits,
+              long spreadBps,
+              long effectiveSpreadBps) {
+            throw new AssertionError("price transition must not run for a fill-state-only port");
+          }
+
+          @Override
+          public ImpactState transitionImpact(
+              FillImpactTransitionPolicyV1 policy,
+              ImpactState beforeState,
+              OrderSide side,
+              Quantity fillQuantity,
+              Quantity baseVolumeAtOpen,
+              String participantInputHash,
+              String fillId,
+              long tick,
+              long fillSequence,
+              RateBps realizedPermanentImpact,
+              long nextStateVersion) {
+            return TestMarketPriceTransitionPortV1.INSTANCE.transitionImpact(
+                policy,
+                beforeState,
+                side,
+                fillQuantity,
+                baseVolumeAtOpen,
+                participantInputHash,
+                fillId,
+                tick,
+                fillSequence,
+                realizedPermanentImpact,
+                nextStateVersion);
+          }
+        };
+    InMemoryFillStagedCommitRuntime runtime =
+        new InMemoryFillStagedCommitRuntime(
+            scenario.ledgerPort,
+            scenario.beforeMarket,
+            scenario.mutationBarrier,
+            null,
+            scenario.context.impactTransitionPolicy(),
+            null,
+            null,
+            impactOnly);
 
     FillStagedCommitStatusV1 status = runtime.commit(scenario.context).status();
 

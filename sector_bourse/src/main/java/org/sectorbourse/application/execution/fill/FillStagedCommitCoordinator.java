@@ -7,7 +7,6 @@
  */
 package org.sectorbourse.application.execution.fill;
 
-import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +53,6 @@ import org.sectorbourse.contracts.market.LiquidityDayState;
 import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.MarketObjectHashVerifier;
 import org.sectorbourse.contracts.market.MarketObjectHashVerifier.OfflineMarketVerificationStatusV1;
-import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.order.OrderQuantityRulesV1;
 import org.sectorbourse.contracts.runtime.MutationBarrierV1;
 
@@ -659,91 +657,17 @@ public final class FillStagedCommitCoordinator {
     }
   }
 
-  /** 构造下一份不可变 snapshot、day 与 impact 组合状态。 */
-  private static FillStagedCommitMarketStateV1 buildNextMarketState(
-      FillStagedCommitContextV1 context) {
-    LiquiditySnapshot beforeSnapshot = context.beforeMarketState().snapshot();
-    LiquidityDayState beforeDay = context.beforeMarketState().dayState();
-    ImpactState afterImpact = context.afterImpactState();
-    FillStagedCommitBudgetStateV1 beforeBudget = context.beforeBudget();
-    int tickIndex = tickIndex(beforeBudget.tick(), beforeDay.ticksPerDay());
-    List<Quantity> consumed = new ArrayList<Quantity>(beforeDay.tickConsumed());
-    consumed.set(tickIndex, context.afterBudget().tickConsumed());
-    long nextCursor = Math.max(beforeDay.tickCursor(), beforeBudget.tick() + 1L);
-    long nextDayVersion = FixedPointMath.checkedAdd(beforeDay.stateVersion(), 1L);
-    long nextSnapshotVersion = FixedPointMath.checkedAdd(beforeSnapshot.stateVersion(), 1L);
-    LiquidityDayState nextDay =
-        LiquidityDayState.create(
-            beforeDay.schemaVersion(),
-            beforeDay.canonicalEncodingVersion(),
-            beforeDay.instrumentId(),
-            beforeDay.dayId(),
-            beforeDay.generationId(),
-            beforeDay.liquidityPolicyVersion(),
-            beforeDay.liquidityPolicyHash(),
-            beforeDay.participantOpenInputId(),
-            beforeDay.participantOpenInputHash(),
-            beforeDay.baseVolumeAtOpen(),
-            beforeDay.ticksPerDay(),
-            beforeDay.tickAllocationPolicyVersion(),
-            beforeDay.tickAllocationPolicyHash(),
-            beforeDay.tickCumulativeBudget(),
-            beforeDay.tickBudget(),
-            beforeDay.tickAllocationCurveHash(),
-            beforeDay.effectivePlayerParticipationPpm(),
-            beforeDay.dailyPlayerBudget(),
+  /** 通过 Rust 单源市场状态机构造下一份不可变 snapshot、day 与 impact 组合状态。 */
+  private FillStagedCommitMarketStateV1 buildNextMarketState(FillStagedCommitContextV1 context) {
+    return market
+        .priceTransitionPort()
+        .transitionFillState(
+            context.beforeMarketState(),
+            context.beforeBudget().tick(),
+            context.afterBudget().tickConsumed(),
             context.afterBudget().dayConsumed(),
-            consumed,
-            nextCursor,
             context.afterBudget().fillSequence(),
-            nextDayVersion);
-    LiquiditySnapshot nextSnapshot =
-        LiquiditySnapshot.create(
-            beforeSnapshot.schemaVersion(),
-            beforeSnapshot.canonicalEncodingVersion(),
-            beforeSnapshot.instrumentId(),
-            beforeSnapshot.tick(),
-            beforeSnapshot.dayId(),
-            beforeSnapshot.generationId(),
-            beforeSnapshot.cleanMark(),
-            beforeSnapshot.bid(),
-            beforeSnapshot.ask(),
-            beforeSnapshot.spreadBps(),
-            beforeSnapshot.effectiveSpreadBps(),
-            beforeSnapshot.lotSizeUnits(),
-            beforeSnapshot.baseVolumeAtOpen(),
-            beforeSnapshot.tickBudget(),
-            beforeSnapshot.dailyPlayerBudget(),
-            context.afterBudget().dayConsumed(),
-            afterImpact.permanentImpact(),
-            beforeSnapshot.temporaryImpactCapBps(),
-            afterImpact.permanentImpactCapBps(),
-            afterImpact.inventoryPressureBps(),
-            afterImpact.inventoryPressureCapBps(),
-            afterImpact.stateVersion(),
-            afterImpact.impactStateHash(),
-            beforeSnapshot.liquidityPolicyVersion(),
-            beforeSnapshot.liquidityPolicyHash(),
-            beforeSnapshot.marketBaseSnapshotHash(),
-            beforeSnapshot.participantOpenInputId(),
-            beforeSnapshot.participantOpenInputHash(),
-            beforeSnapshot.participantLiquidityInputId(),
-            beforeSnapshot.participantLiquidityInputHash(),
-            nextSnapshotVersion);
-    requireHash(
-        MarketObjectHashVerifier.verifyLiquidityDayState(nextDay),
-        FillStagedCommitReasonCodeV1.HASH_MISMATCH);
-    requireHash(
-        MarketObjectHashVerifier.verifyLiquiditySnapshot(nextSnapshot),
-        FillStagedCommitReasonCodeV1.HASH_MISMATCH);
-    return new FillStagedCommitMarketStateV1(
-        nextSnapshot,
-        nextDay,
-        afterImpact,
-        context.beforeMarketState().instrumentStatus(),
-        context.beforeMarketState().availability(),
-        context.beforeMarketState().executablePrice(),
-        context.beforeMarketState().participantContext());
+            context.afterImpactState());
   }
 
   /** 使用候选中的已提交事实构造不可变归因记录。 */

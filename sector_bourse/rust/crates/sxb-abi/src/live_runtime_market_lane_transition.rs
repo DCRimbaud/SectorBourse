@@ -49,7 +49,7 @@ enum RequestJson {
 
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct MarketStateRequest {
+pub(super) struct MarketStateRequest {
     snapshot: SnapshotRequest,
     day_state: DayStateRequest,
     impact_state: ImpactStateRequest,
@@ -59,7 +59,7 @@ struct MarketStateRequest {
 }
 
 impl MarketStateRequest {
-    fn into_domain(self) -> ApiResult<FillStagedCommitMarketStateV1> {
+    pub(super) fn into_domain(self) -> ApiResult<FillStagedCommitMarketStateV1> {
         let snapshot = self.snapshot.into_domain()?;
         let day_state = self.day_state.into_domain()?;
         let impact_state = self.impact_state.into_domain()?;
@@ -78,6 +78,18 @@ impl MarketStateRequest {
             executable_price,
         )
         .map_err(|_| INPUT_DIAGNOSTIC)
+    }
+
+    #[cfg(test)]
+    pub(super) fn from_domain(state: &FillStagedCommitMarketStateV1) -> Self {
+        Self {
+            snapshot: SnapshotRequest::from_domain(state.snapshot()),
+            day_state: DayStateRequest::from_domain(state.day_state()),
+            impact_state: ImpactStateRequest::from_domain(state.impact_state()),
+            instrument_status: state.instrument_status().persisted_name().to_owned(),
+            availability: state.availability().persisted_name().to_owned(),
+            executable_price_raw: state.executable_price().raw(),
+        }
     }
 }
 
@@ -159,6 +171,46 @@ impl SnapshotRequest {
         }
         Ok(snapshot)
     }
+
+    #[cfg(test)]
+    fn from_domain(snapshot: &LiquiditySnapshot) -> Self {
+        Self {
+            schema_version: snapshot.schema_version(),
+            canonical_encoding_version: snapshot.canonical_encoding_version(),
+            instrument_id: snapshot.instrument_id().to_owned(),
+            tick: snapshot.tick(),
+            day_id: snapshot.day_id(),
+            generation_id: snapshot.generation_id().to_owned(),
+            clean_mark_raw: snapshot.clean_mark().raw(),
+            bid_raw: snapshot.bid().raw(),
+            ask_raw: snapshot.ask().raw(),
+            spread_bps: snapshot.spread_bps().minor_units(),
+            effective_spread_bps: snapshot.effective_spread_bps().minor_units(),
+            lot_size_units: snapshot.lot_size_units().units(),
+            base_volume_at_open_units: snapshot.base_volume_at_open().units(),
+            tick_budget_units: snapshot.tick_budget().units(),
+            daily_player_budget_units: snapshot.daily_player_budget().units(),
+            daily_player_consumed_units: snapshot.daily_player_consumed().units(),
+            permanent_impact: snapshot.permanent_impact().minor_units(),
+            temporary_impact_cap_bps: snapshot.temporary_impact_cap_bps().minor_units(),
+            permanent_impact_cap_bps: snapshot.permanent_impact_cap_bps().minor_units(),
+            inventory_pressure_bps: snapshot.inventory_pressure_bps().minor_units(),
+            inventory_pressure_cap_bps: snapshot.inventory_pressure_cap_bps().minor_units(),
+            impact_state_version: snapshot.impact_state_version(),
+            impact_state_hash: snapshot.impact_state_hash().to_owned(),
+            liquidity_policy_version: snapshot.liquidity_policy_version(),
+            liquidity_policy_hash: snapshot.liquidity_policy_hash().to_owned(),
+            market_base_snapshot_hash: snapshot.market_base_snapshot_hash().to_owned(),
+            participant_open_input_id: snapshot.participant_open_input_id().to_owned(),
+            participant_open_input_hash: snapshot.participant_open_input_hash().to_owned(),
+            participant_liquidity_input_id: snapshot.participant_liquidity_input_id().to_owned(),
+            participant_liquidity_input_hash: snapshot
+                .participant_liquidity_input_hash()
+                .to_owned(),
+            state_version: snapshot.state_version(),
+            snapshot_hash: snapshot.snapshot_hash().to_owned(),
+        }
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -239,6 +291,48 @@ impl DayStateRequest {
             return Err(INPUT_DIAGNOSTIC);
         }
         Ok(state)
+    }
+
+    #[cfg(test)]
+    fn from_domain(state: &LiquidityDayState) -> Self {
+        Self {
+            schema_version: state.schema_version(),
+            canonical_encoding_version: state.canonical_encoding_version(),
+            instrument_id: state.instrument_id().to_owned(),
+            day_id: state.day_id(),
+            generation_id: state.generation_id().to_owned(),
+            liquidity_policy_version: state.liquidity_policy_version(),
+            liquidity_policy_hash: state.liquidity_policy_hash().to_owned(),
+            participant_open_input_id: state.participant_open_input_id().to_owned(),
+            participant_open_input_hash: state.participant_open_input_hash().to_owned(),
+            base_volume_at_open_units: state.base_volume_at_open().units(),
+            ticks_per_day: state.ticks_per_day(),
+            tick_allocation_policy_version: state.tick_allocation_policy_version(),
+            tick_allocation_policy_hash: state.tick_allocation_policy_hash().to_owned(),
+            tick_cumulative_budget_units: state
+                .tick_cumulative_budget()
+                .iter()
+                .map(|quantity| quantity.units())
+                .collect(),
+            tick_budget_units: state
+                .tick_budget()
+                .iter()
+                .map(|quantity| quantity.units())
+                .collect(),
+            tick_allocation_curve_hash: state.tick_allocation_curve_hash().to_owned(),
+            effective_player_participation_ppm: state.effective_player_participation_ppm().ppm(),
+            daily_player_budget_units: state.daily_player_budget().units(),
+            daily_player_consumed_units: state.daily_player_consumed().units(),
+            tick_consumed_units: state
+                .tick_consumed()
+                .iter()
+                .map(|quantity| quantity.units())
+                .collect(),
+            tick_cursor: state.tick_cursor(),
+            last_committed_fill_seq: state.last_committed_fill_seq(),
+            state_version: state.state_version(),
+            liquidity_day_state_hash: state.liquidity_day_state_hash().to_owned(),
+        }
     }
 }
 
