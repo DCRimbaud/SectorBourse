@@ -4,7 +4,7 @@
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
- * 最近修改：2026-12-13。
+ * 最近修改：2026-12-19。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -350,6 +350,9 @@ public final class SectorBourseNativeBridge {
 
   /** 计算市场开日参考价的 bid 和 ask 操作号。 */
   public static final int LIVE_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE = 104;
+
+  /** 评估基本面股权估值并计算 bootstrap 证据哈希的操作号。 */
+  public static final int LIVE_OPERATION_EVALUATE_EQUITY_VALUATION = 105;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1323,6 +1326,16 @@ public final class SectorBourseNativeBridge {
   public static String calculateMarketDayOpenQuote(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, requestJson);
+  }
+
+  /**
+   * 以纯值方式执行基本面股权估值或计算 bootstrap 估值证据哈希。
+   *
+   * @param requestJson 严格 camelCase 的估值输入或证据哈希请求
+   * @return 闭合估值结果、证据哈希或稳定诊断
+   */
+  public static String evaluateEquityValuation(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_EVALUATE_EQUITY_VALUATION, requestJson);
   }
 
   /**

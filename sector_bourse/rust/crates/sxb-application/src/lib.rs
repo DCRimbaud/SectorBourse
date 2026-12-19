@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-10
+//! 最近修改：2026-12-19 21:48:53 +08:00
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -55,6 +55,7 @@ mod economy_company_projection;
 mod economy_metric_allocation;
 mod economy_sector_classifier;
 mod equity_market_liquidity_policy;
+mod equity_valuation;
 mod fill_closure;
 mod fill_ledger_economics;
 mod fill_record;
@@ -206,6 +207,17 @@ pub use equity_market_liquidity_policy::{
     project_equity_market_liquidity_policy, EquityMarketLiquidityPolicyErrorV1,
     EquityMarketLiquidityPolicyProjectionV1, EQUITY_DAILY_LIQUIDITY_MODEL_ID,
     MAXIMUM_DAILY_VOLUME_UNITS,
+};
+pub use equity_valuation::{
+    compute_bootstrap_disruption_evidence_hash_v1, compute_bootstrap_valuation_evidence_hash_v1,
+    EquityValuationBatchV1, EquityValuationBookValuePolicyV1, EquityValuationCandidateV1,
+    EquityValuationConfidencePolicyV1, EquityValuationEarningsPolicyV1, EquityValuationErrorV1,
+    EquityValuationInputV1, EquityValuationLifecycleGateV1, EquityValuationLifecycleV1,
+    EquityValuationMetricV1, EquityValuationPolicyV1, EquityValuationProjectionV1,
+    EquityValuationRelativePolicyV1, EquityValuationRevenuePolicyV1, EquityValuationServiceV1,
+    FairValueRangeV1, RelativeValuationInputV1, ValuationArithmeticV1, ValuationCandidateStatusV1,
+    ValuationComponentV1, ValuationMethodKindV1, ValuationQualityV1, ValuationReasonCodeV1,
+    EQUITY_VALUATION_CANONICAL_ENCODING_VERSION, EQUITY_VALUATION_SCHEMA_VERSION,
 };
 pub use fill_record::FillStagedCommitRecordV1;
 pub use fill_stage3::FillStagedCommitStage3EvidenceV1;

@@ -14,15 +14,8 @@ import java.util.OptionalLong;
 import java.util.TreeMap;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleHashV1;
 import org.sectorbourse.contracts.company.CompanyLifecyclePolicyV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
-import org.sectorbourse.contracts.company.HistoryMaturity;
-import org.sectorbourse.contracts.company.InstrumentLifecycle;
-import org.sectorbourse.contracts.company.MarketExistence;
-import org.sectorbourse.contracts.company.ObservationQuality;
-import org.sectorbourse.contracts.company.OwnershipReview;
 import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
@@ -31,12 +24,8 @@ import org.sectorbourse.contracts.market.MarketLiquidityPolicyPortV1;
 import org.sectorbourse.contracts.market.MarketLiquidityPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.valuation.EquityValuationCandidateV1;
-import org.sectorbourse.contracts.valuation.EquityValuationInputV1;
-import org.sectorbourse.contracts.valuation.RelativeValuationInputV1;
 import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1;
 import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.ProjectionPortV1;
-import org.sectorbourse.modules.valuation.EquityValuationService;
 
 /** 将真实经济公司确定性规划为可交易 NPC 股票的全新 bootstrap 规划器。 */
 public final class NpcEquityBootstrapPlanner {
@@ -67,7 +56,7 @@ public final class NpcEquityBootstrapPlanner {
           RatePpm.ofUnitInterval(200_000L),
           2);
 
-  private final EquityValuationService valuationService;
+  private final EquityValuationPortV1 equityValuationPort;
   private final ProjectionPortV1 projectionPort;
   private final long lotSizeUnits;
   private final NpcEquityBootstrapValuationPortV1 valuationPort;
@@ -75,10 +64,11 @@ public final class NpcEquityBootstrapPlanner {
   private final MarketLiquidityPolicyPortV1 liquidityPolicyPort;
   private final EconomyCompanyObservationFactoryPortV1 observationFactoryPort;
 
-  /** 使用显式 Rust 估值端口和默认其余依赖创建规划器。 */
-  public NpcEquityBootstrapPlanner(NpcEquityBootstrapValuationPortV1 valuationPort) {
+  /** 使用显式估值端口和 Rust bootstrap 估值端口创建规划器。 */
+  public NpcEquityBootstrapPlanner(
+      EquityValuationPortV1 equityValuationPort, NpcEquityBootstrapValuationPortV1 valuationPort) {
     this(
-        new EquityValuationService(),
+        equityValuationPort,
         ProjectionPortV1.unbound(),
         1L,
         valuationPort,
@@ -87,12 +77,13 @@ public final class NpcEquityBootstrapPlanner {
         EconomyCompanyObservationFactoryPortV1.unbound());
   }
 
-  /** 使用显式 Rust 估值端口和流动性端口创建规划器。 */
+  /** 使用显式估值端口、Rust bootstrap 估值端口和流动性端口创建规划器。 */
   public NpcEquityBootstrapPlanner(
+      EquityValuationPortV1 equityValuationPort,
       NpcEquityBootstrapValuationPortV1 valuationPort,
       MarketLiquidityPolicyPortV1 liquidityPolicyPort) {
     this(
-        new EquityValuationService(),
+        equityValuationPort,
         ProjectionPortV1.unbound(),
         1L,
         valuationPort,
@@ -101,13 +92,14 @@ public final class NpcEquityBootstrapPlanner {
         EconomyCompanyObservationFactoryPortV1.unbound());
   }
 
-  /** 使用显式 Rust 估值、流动性与生命周期观察端口创建规划器。 */
+  /** 使用显式估值、流动性、生命周期观察和 Rust bootstrap 估值端口创建规划器。 */
   public NpcEquityBootstrapPlanner(
+      EquityValuationPortV1 equityValuationPort,
       NpcEquityBootstrapValuationPortV1 valuationPort,
       MarketLiquidityPolicyPortV1 liquidityPolicyPort,
       EconomyCompanyObservationFactoryPortV1 observationFactoryPort) {
     this(
-        new EquityValuationService(),
+        equityValuationPort,
         ProjectionPortV1.unbound(),
         1L,
         valuationPort,
@@ -116,46 +108,14 @@ public final class NpcEquityBootstrapPlanner {
         observationFactoryPort);
   }
 
-  /**
-   * 使用显式估值服务和 Rust 估值端口创建规划器。
-   *
-   * @param valuationService 确定性基本面估值服务
-   * @param valuationPort Rust bootstrap 估值端口
-   */
+  /** 使用显式估值、投影、目录和 Rust bootstrap 估值端口创建规划器。 */
   public NpcEquityBootstrapPlanner(
-      EquityValuationService valuationService, NpcEquityBootstrapValuationPortV1 valuationPort) {
-    this(
-        valuationService,
-        ProjectionPortV1.unbound(),
-        1L,
-        valuationPort,
-        CompanyCatalogV1.empty(),
-        MarketLiquidityPolicyPortV1.unbound(),
-        EconomyCompanyObservationFactoryPortV1.unbound());
-  }
-
-  /** 使用显式估值服务、投影端口和 Rust 估值端口创建规划器。 */
-  public NpcEquityBootstrapPlanner(
-      EquityValuationService valuationService,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapValuationPortV1 valuationPort) {
-    this(
-        valuationService,
-        projectionPort,
-        1L,
-        valuationPort,
-        CompanyCatalogV1.empty(),
-        MarketLiquidityPolicyPortV1.unbound(),
-        EconomyCompanyObservationFactoryPortV1.unbound());
-  }
-
-  /** 使用投影端口、Rust 估值端口和目录去重策略创建规划器。 */
-  public NpcEquityBootstrapPlanner(
+      EquityValuationPortV1 equityValuationPort,
       ProjectionPortV1 projectionPort,
       NpcEquityBootstrapValuationPortV1 valuationPort,
       CompanyCatalogV1 companyCatalog) {
     this(
-        new EquityValuationService(),
+        equityValuationPort,
         projectionPort,
         1L,
         valuationPort,
@@ -164,14 +124,15 @@ public final class NpcEquityBootstrapPlanner {
         EconomyCompanyObservationFactoryPortV1.unbound());
   }
 
-  /** 使用投影端口、Rust 估值端口、目录去重策略和流动性端口创建规划器。 */
+  /** 使用显式估值、投影、目录、流动性和 Rust bootstrap 估值端口创建规划器。 */
   public NpcEquityBootstrapPlanner(
+      EquityValuationPortV1 equityValuationPort,
       ProjectionPortV1 projectionPort,
       NpcEquityBootstrapValuationPortV1 valuationPort,
       CompanyCatalogV1 companyCatalog,
       MarketLiquidityPolicyPortV1 liquidityPolicyPort) {
     this(
-        new EquityValuationService(),
+        equityValuationPort,
         projectionPort,
         1L,
         valuationPort,
@@ -180,48 +141,16 @@ public final class NpcEquityBootstrapPlanner {
         EconomyCompanyObservationFactoryPortV1.unbound());
   }
 
-  /** 使用显式估值、投影端口、Rust 估值端口和公司目录创建规划器。 */
+  /** 使用显式估值、投影、目录、流动性与生命周期观察端口创建规划器。 */
   public NpcEquityBootstrapPlanner(
-      EquityValuationService valuationService,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapValuationPortV1 valuationPort,
-      CompanyCatalogV1 companyCatalog) {
-    this(
-        valuationService,
-        projectionPort,
-        1L,
-        valuationPort,
-        companyCatalog,
-        MarketLiquidityPolicyPortV1.unbound(),
-        EconomyCompanyObservationFactoryPortV1.unbound());
-  }
-
-  /** 使用显式估值、投影端口、Rust 估值端口、公司目录和流动性端口创建规划器。 */
-  public NpcEquityBootstrapPlanner(
-      EquityValuationService valuationService,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapValuationPortV1 valuationPort,
-      CompanyCatalogV1 companyCatalog,
-      MarketLiquidityPolicyPortV1 liquidityPolicyPort) {
-    this(
-        valuationService,
-        projectionPort,
-        1L,
-        valuationPort,
-        companyCatalog,
-        liquidityPolicyPort,
-        EconomyCompanyObservationFactoryPortV1.unbound());
-  }
-
-  /** 使用显式投影端口、估值端口、目录、流动性与生命周期观察端口创建规划器。 */
-  public NpcEquityBootstrapPlanner(
+      EquityValuationPortV1 equityValuationPort,
       ProjectionPortV1 projectionPort,
       NpcEquityBootstrapValuationPortV1 valuationPort,
       CompanyCatalogV1 companyCatalog,
       MarketLiquidityPolicyPortV1 liquidityPolicyPort,
       EconomyCompanyObservationFactoryPortV1 observationFactoryPort) {
     this(
-        new EquityValuationService(),
+        equityValuationPort,
         projectionPort,
         1L,
         valuationPort,
@@ -232,14 +161,14 @@ public final class NpcEquityBootstrapPlanner {
 
   /** 使用全部显式依赖创建 NPC 股票 bootstrap 规划器。 */
   public NpcEquityBootstrapPlanner(
-      EquityValuationService valuationService,
+      EquityValuationPortV1 equityValuationPort,
       ProjectionPortV1 projectionPort,
       long lotSizeUnits,
       NpcEquityBootstrapValuationPortV1 valuationPort,
       CompanyCatalogV1 companyCatalog,
       MarketLiquidityPolicyPortV1 liquidityPolicyPort,
       EconomyCompanyObservationFactoryPortV1 observationFactoryPort) {
-    this.valuationService = Objects.requireNonNull(valuationService, "valuationService");
+    this.equityValuationPort = Objects.requireNonNull(equityValuationPort, "equityValuationPort");
     this.projectionPort = Objects.requireNonNull(projectionPort, "projectionPort");
     if (lotSizeUnits <= 0L) {
       throw new IllegalArgumentException("lotSizeUnits must be positive");
@@ -252,22 +181,323 @@ public final class NpcEquityBootstrapPlanner {
         Objects.requireNonNull(observationFactoryPort, "observationFactoryPort");
   }
 
-  /** 使用投影端口、board lot 和全部运行依赖创建规划器。 */
-  public NpcEquityBootstrapPlanner(
-      ProjectionPortV1 projectionPort,
-      long lotSizeUnits,
-      NpcEquityBootstrapValuationPortV1 valuationPort,
-      CompanyCatalogV1 companyCatalog,
-      MarketLiquidityPolicyPortV1 liquidityPolicyPort,
-      EconomyCompanyObservationFactoryPortV1 observationFactoryPort) {
-    this(
-        new EquityValuationService(),
-        projectionPort,
-        lotSizeUnits,
-        valuationPort,
-        companyCatalog,
-        liquidityPolicyPort,
-        observationFactoryPort);
+  /** 基本面股权估值与 bootstrap 证据摘要的窄 Rust 端口。 */
+  public interface EquityValuationPortV1 {
+    /**
+     * 评估单个公司的完整股权估值输入。
+     *
+     * @param request 原始估值输入
+     * @return 只读估值摘要与 Rust 产出的规范哈希
+     */
+    EquityValuationEvaluationV1 evaluate(EquityValuationRequestV1 request);
+
+    /**
+     * 计算 bootstrap 计划使用的 V1 估值证据哈希。
+     *
+     * @param request 候选、参考价、bootstrap 估值与停产证据
+     * @return 小写 SHA-256 估值证据哈希
+     */
+    String valuationEvidenceHash(EquityValuationEvidenceRequestV1 request);
+  }
+
+  /** 单家公司股权估值的不可变输入。 */
+  public static final class EquityValuationRequestV1 {
+    private final EconomyCompanyProjectionV1 projection;
+    private final List<CompanyMarketObservationV1> observations;
+    private final CompanyLifecyclePolicyV1 lifecyclePolicy;
+    private final long listingGameDay;
+    private final long sharesOutstandingUnits;
+    private final OptionalLong totalAssetsMinorUnits;
+    private final OptionalLong totalLiabilitiesMinorUnits;
+    private final Optional<RelativeEvidenceV1> relativeContext;
+
+    /** 创建经结构校验的估值请求。 */
+    public EquityValuationRequestV1(
+        EconomyCompanyProjectionV1 projection,
+        List<CompanyMarketObservationV1> observations,
+        CompanyLifecyclePolicyV1 lifecyclePolicy,
+        long listingGameDay,
+        long sharesOutstandingUnits,
+        OptionalLong totalAssetsMinorUnits,
+        OptionalLong totalLiabilitiesMinorUnits,
+        RelativeEvidenceV1 relativeContext) {
+      this.projection = Objects.requireNonNull(projection, "projection");
+      Objects.requireNonNull(observations, "observations");
+      List<CompanyMarketObservationV1> copied =
+          new ArrayList<CompanyMarketObservationV1>(observations.size());
+      for (CompanyMarketObservationV1 observation : observations) {
+        copied.add(Objects.requireNonNull(observation, "observation"));
+      }
+      this.observations = Collections.unmodifiableList(copied);
+      this.lifecyclePolicy = Objects.requireNonNull(lifecyclePolicy, "lifecyclePolicy");
+      if (listingGameDay < 0L) {
+        throw new IllegalArgumentException("listingGameDay must be non-negative");
+      }
+      if (sharesOutstandingUnits <= 0L) {
+        throw new IllegalArgumentException("sharesOutstandingUnits must be positive");
+      }
+      this.listingGameDay = listingGameDay;
+      this.sharesOutstandingUnits = sharesOutstandingUnits;
+      this.totalAssetsMinorUnits =
+          Objects.requireNonNull(totalAssetsMinorUnits, "totalAssetsMinorUnits");
+      this.totalLiabilitiesMinorUnits =
+          Objects.requireNonNull(totalLiabilitiesMinorUnits, "totalLiabilitiesMinorUnits");
+      this.relativeContext = Optional.ofNullable(relativeContext);
+    }
+
+    /** 返回公司投影。 */
+    public EconomyCompanyProjectionV1 projection() {
+      return projection;
+    }
+
+    /** 返回来自 Rust 观察工厂的不可变市场观察。 */
+    public List<CompanyMarketObservationV1> observations() {
+      return observations;
+    }
+
+    /** 返回 bootstrap 生命周期策略配置。 */
+    public CompanyLifecyclePolicyV1 lifecyclePolicy() {
+      return lifecyclePolicy;
+    }
+
+    /** 返回上市游戏日。 */
+    public long listingGameDay() {
+      return listingGameDay;
+    }
+
+    /** 返回流通股本。 */
+    public long sharesOutstandingUnits() {
+      return sharesOutstandingUnits;
+    }
+
+    /** 返回可选总资产。 */
+    public OptionalLong totalAssetsMinorUnits() {
+      return totalAssetsMinorUnits;
+    }
+
+    /** 返回可选总负债。 */
+    public OptionalLong totalLiabilitiesMinorUnits() {
+      return totalLiabilitiesMinorUnits;
+    }
+
+    /** 返回可选相对估值证据。 */
+    public Optional<RelativeEvidenceV1> relativeContext() {
+      return relativeContext;
+    }
+  }
+
+  /** 相对估值原始证据，不计算规范哈希。 */
+  public static final class RelativeEvidenceV1 {
+    private final OptionalLong sectorTrailingPePpm;
+    private final int sectorSampleCount;
+    private final OptionalLong indexTrailingPePpm;
+    private final int indexSampleCount;
+
+    /** 创建相对估值原始输入。 */
+    public RelativeEvidenceV1(
+        OptionalLong sectorTrailingPePpm,
+        int sectorSampleCount,
+        OptionalLong indexTrailingPePpm,
+        int indexSampleCount) {
+      this.sectorTrailingPePpm = Objects.requireNonNull(sectorTrailingPePpm, "sectorTrailingPePpm");
+      this.indexTrailingPePpm = Objects.requireNonNull(indexTrailingPePpm, "indexTrailingPePpm");
+      this.sectorSampleCount = sectorSampleCount;
+      this.indexSampleCount = indexSampleCount;
+    }
+
+    /** 返回可选行业滚动市盈率 ppm。 */
+    public OptionalLong sectorTrailingPePpm() {
+      return sectorTrailingPePpm;
+    }
+
+    /** 返回行业样本数。 */
+    public int sectorSampleCount() {
+      return sectorSampleCount;
+    }
+
+    /** 返回可选宽基指数滚动市盈率 ppm。 */
+    public OptionalLong indexTrailingPePpm() {
+      return indexTrailingPePpm;
+    }
+
+    /** 返回宽基指数样本数。 */
+    public int indexSampleCount() {
+      return indexSampleCount;
+    }
+  }
+
+  /** 单家公司股权估值结果的不可变摘要。 */
+  public static final class EquityValuationEvaluationV1 {
+    private static final java.util.Set<String> STATUSES =
+        Collections.unmodifiableSet(
+            new java.util.HashSet<String>(
+                java.util.Arrays.asList("QUOTE_CANDIDATE", "MARK_ONLY", "INSUFFICIENT_DATA")));
+    private static final java.util.Set<String> QUALITIES =
+        Collections.unmodifiableSet(
+            new java.util.HashSet<String>(
+                java.util.Arrays.asList("HIGH", "MEDIUM", "LOW", "INSUFFICIENT")));
+
+    private final String inputHash;
+    private final String projectionHash;
+    private final String lifecycleStateHash;
+    private final String policyHash;
+    private final String status;
+    private final String quality;
+    private final String candidateHash;
+    private final boolean markPriceAvailable;
+
+    /** 创建经协议字段校验的估值摘要。 */
+    public EquityValuationEvaluationV1(
+        String inputHash,
+        String projectionHash,
+        String lifecycleStateHash,
+        String policyHash,
+        String status,
+        String quality,
+        String candidateHash,
+        boolean markPriceAvailable) {
+      this.inputHash = requireSha256(inputHash, "inputHash");
+      this.projectionHash = requireSha256(projectionHash, "projectionHash");
+      this.lifecycleStateHash = requireSha256(lifecycleStateHash, "lifecycleStateHash");
+      this.policyHash = requireSha256(policyHash, "policyHash");
+      this.status = requireMember(status, STATUSES, "status");
+      this.quality = requireMember(quality, QUALITIES, "quality");
+      this.candidateHash = requireSha256(candidateHash, "candidateHash");
+      this.markPriceAvailable = markPriceAvailable;
+    }
+
+    /** 返回输入哈希。 */
+    public String inputHash() {
+      return inputHash;
+    }
+
+    /** 返回源投影哈希。 */
+    public String projectionHash() {
+      return projectionHash;
+    }
+
+    /** 返回派生生命周期状态哈希。 */
+    public String lifecycleStateHash() {
+      return lifecycleStateHash;
+    }
+
+    /** 返回估值策略哈希。 */
+    public String policyHash() {
+      return policyHash;
+    }
+
+    /** 返回候选状态名称。 */
+    public String status() {
+      return status;
+    }
+
+    /** 返回候选质量名称。 */
+    public String quality() {
+      return quality;
+    }
+
+    /** 返回候选规范哈希。 */
+    public String candidateHash() {
+      return candidateHash;
+    }
+
+    /** 返回候选是否包含可用标价。 */
+    public boolean markPriceAvailable() {
+      return markPriceAvailable;
+    }
+  }
+
+  /** bootstrap 估值证据哈希的不可变输入。 */
+  public static final class EquityValuationEvidenceRequestV1 {
+    private final EquityValuationEvaluationV1 candidate;
+    private final long referencePriceRaw;
+    private final OptionalLong marketCapCredits;
+    private final String bootstrapPolicyHash;
+    private final boolean fundamentalPriceAvailable;
+    private final boolean repricingApplied;
+    private final Optional<String> repricingPolicyVersion;
+    private final OptionalLong repricingDeductionCredits;
+    private final boolean repricingFlooredAtMinimum;
+    private final Optional<IndustryDisruptionProjectionV1> disruption;
+
+    /** 创建经结构校验的证据哈希请求。 */
+    public EquityValuationEvidenceRequestV1(
+        EquityValuationEvaluationV1 candidate,
+        long referencePriceRaw,
+        OptionalLong marketCapCredits,
+        String bootstrapPolicyHash,
+        boolean fundamentalPriceAvailable,
+        boolean repricingApplied,
+        Optional<String> repricingPolicyVersion,
+        OptionalLong repricingDeductionCredits,
+        boolean repricingFlooredAtMinimum,
+        IndustryDisruptionProjectionV1 disruption) {
+      this.candidate = Objects.requireNonNull(candidate, "candidate");
+      if (referencePriceRaw <= 0L) {
+        throw new IllegalArgumentException("referencePriceRaw must be positive");
+      }
+      this.referencePriceRaw = referencePriceRaw;
+      this.marketCapCredits = Objects.requireNonNull(marketCapCredits, "marketCapCredits");
+      this.bootstrapPolicyHash = requireSha256(bootstrapPolicyHash, "bootstrapPolicyHash");
+      this.fundamentalPriceAvailable = fundamentalPriceAvailable;
+      this.repricingApplied = repricingApplied;
+      this.repricingPolicyVersion =
+          Objects.requireNonNull(repricingPolicyVersion, "repricingPolicyVersion");
+      this.repricingDeductionCredits =
+          Objects.requireNonNull(repricingDeductionCredits, "repricingDeductionCredits");
+      this.repricingFlooredAtMinimum = repricingFlooredAtMinimum;
+      this.disruption = Optional.ofNullable(disruption);
+    }
+
+    /** 返回估值候选摘要。 */
+    public EquityValuationEvaluationV1 candidate() {
+      return candidate;
+    }
+
+    /** 返回最终参考价 raw。 */
+    public long referencePriceRaw() {
+      return referencePriceRaw;
+    }
+
+    /** 返回可选 bootstrap 模型市值。 */
+    public OptionalLong marketCapCredits() {
+      return marketCapCredits;
+    }
+
+    /** 返回 bootstrap 估值政策哈希。 */
+    public String bootstrapPolicyHash() {
+      return bootstrapPolicyHash;
+    }
+
+    /** 返回参考价是否来自基本面估值。 */
+    public boolean fundamentalPriceAvailable() {
+      return fundamentalPriceAvailable;
+    }
+
+    /** 返回是否应用停产重定价。 */
+    public boolean repricingApplied() {
+      return repricingApplied;
+    }
+
+    /** 返回可选停产重定价政策版本。 */
+    public Optional<String> repricingPolicyVersion() {
+      return repricingPolicyVersion;
+    }
+
+    /** 返回可选停产重定价扣减。 */
+    public OptionalLong repricingDeductionCredits() {
+      return repricingDeductionCredits;
+    }
+
+    /** 返回停产重定价是否触底。 */
+    public boolean repricingFlooredAtMinimum() {
+      return repricingFlooredAtMinimum;
+    }
+
+    /** 返回可选停产证据投影。 */
+    public Optional<IndustryDisruptionProjectionV1> disruption() {
+      return disruption;
+    }
   }
 
   /**
@@ -345,22 +575,24 @@ public final class NpcEquityBootstrapPlanner {
             ? projections.companies()
             : projectionPort.selectUniqueCatalogCompanies(projections.companies(), companyCatalog);
     for (EconomyCompanyProjectionV1 projection : uniqueProjections) {
-      CompanyLifecycleStateV1 lifecycle =
-          bootstrapLifecycle(projection, listingGameDay, BOOTSTRAP_LIFECYCLE_POLICY);
-      EquityValuationInputV1 valuationInput =
-          new EquityValuationInputV1(
+      List<CompanyMarketObservationV1> observations =
+          observationFactoryPort.observations(projection);
+      EquityValuationRequestV1 valuationRequest =
+          new EquityValuationRequestV1(
               projection,
-              lifecycle,
+              observations,
+              BOOTSTRAP_LIFECYCLE_POLICY,
+              listingGameDay,
               sharesOutstandingUnits,
               OptionalLong.empty(),
               OptionalLong.empty(),
-              Optional.<RelativeValuationInputV1>empty());
-      EquityValuationCandidateV1 candidate = valuationService.evaluate(valuationInput);
+              null);
+      EquityValuationEvaluationV1 candidate = equityValuationPort.evaluate(valuationRequest);
       IndustryDisruptionProjectionV1 disruption =
           disruptions.get(projection.instrument().instrumentSpec().instrumentId());
       NpcEquityBootstrapValuationPortV1.EvaluationV1 valuation =
           valuationPort.evaluate(
-              projection, disruption, sharesOutstandingUnits, candidate.markPrice().isPresent());
+              projection, disruption, sharesOutstandingUnits, candidate.markPriceAvailable());
       OptionalLong marketCapCredits = valuation.marketCapCredits();
       Optional<Price> fundamentalPrice = valuation.fundamentalReferencePrice();
       boolean fundamentalPriceAvailable = fundamentalPrice.isPresent();
@@ -369,27 +601,19 @@ public final class NpcEquityBootstrapPlanner {
           marketCapCredits.isPresent()
               ? liquidityPolicyPort.forCompany(projection, marketCapCredits.getAsLong())
               : MarketLiquidityPolicyV1.defaults();
-      List<String> valuationFields = new ArrayList<String>();
-      valuationFields.add(projection.projectionHash());
-      valuationFields.add(lifecycle.stateHash());
-      valuationFields.add(valuationInput.inputHash());
-      valuationFields.add(candidate.status().name());
-      valuationFields.add(candidate.quality().name());
-      valuationFields.add(Long.toString(referencePrice.raw()));
-      valuationFields.add(
-          Long.toString(marketCapCredits.isPresent() ? marketCapCredits.getAsLong() : 0L));
-      valuationFields.add(valuation.policyHash());
-      valuationFields.add(Boolean.toString(fundamentalPriceAvailable));
-      if (valuation.repricingApplied()) {
-        valuationFields.add(valuation.repricingPolicyVersion().orElseThrow(AssertionError::new));
-        valuationFields.add(Long.toString(valuation.repricingDeductionCredits().getAsLong()));
-        valuationFields.add(Boolean.toString(valuation.repricingFlooredAtMinimum()));
-        valuationFields.add(disruptionEvidenceHash(disruption));
-      }
       String valuationHash =
-          SessionRuntimeDigest.sha256(
-              "SECTOR_BOURSE_NPC_EQUITY_VALUATION_EVIDENCE_V1",
-              valuationFields.toArray(new String[valuationFields.size()]));
+          equityValuationPort.valuationEvidenceHash(
+              new EquityValuationEvidenceRequestV1(
+                  candidate,
+                  referencePrice.raw(),
+                  marketCapCredits,
+                  valuation.policyHash(),
+                  fundamentalPriceAvailable,
+                  valuation.repricingApplied(),
+                  valuation.repricingPolicyVersion(),
+                  valuation.repricingDeductionCredits(),
+                  valuation.repricingFlooredAtMinimum(),
+                  disruption));
       selections.add(
           new NpcEquityBootstrapPlanV1.SelectionV1(
               projection.instrument(),
@@ -397,33 +621,10 @@ public final class NpcEquityBootstrapPlanner {
               sharesOutstandingUnits,
               liquidityPolicy,
               fundamentalPriceAvailable,
-              lifecycle.stateHash(),
+              candidate.lifecycleStateHash(),
               valuationHash));
     }
     return new NpcEquityBootstrapPlanV1(selections);
-  }
-
-  private static String disruptionEvidenceHash(IndustryDisruptionProjectionV1 projection) {
-    List<String> fields = new ArrayList<String>();
-    fields.add(projection.policyVersion());
-    fields.add(Integer.toString(projection.facilityCount()));
-    for (IndustryDisruptionProjectionV1.FacilityValuationV1 facility : projection.facilities()) {
-      fields.add(facility.facilityId());
-      fields.add(optionalLongText(facility.monthlyIncomeMinorUnits()));
-      fields.add(optionalLongText(facility.effectiveRemainingDisruptedDaysMilli()));
-      fields.add(optionalLongText(facility.currentRemainingLostIncomeMinorUnits()));
-      fields.add(optionalLongText(facility.sixtyDayIncomeLossMinorUnits()));
-      fields.add(optionalLongText(facility.oneHundredTwentyDayIncomeLossMinorUnits()));
-      fields.add(optionalLongText(facility.permanentDamageMinorUnits()));
-      fields.add(optionalLongText(facility.restartCostMinorUnits()));
-      fields.add(Integer.toString(facility.reasons().size()));
-    }
-    return SessionRuntimeDigest.sha256(
-        "SECTOR_BOURSE_INDUSTRY_DISRUPTION_EVIDENCE_V1", fields.toArray(new String[fields.size()]));
-  }
-
-  private static String optionalLongText(OptionalLong value) {
-    return value.isPresent() ? Long.toString(value.getAsLong()) : "none";
   }
 
   /**
@@ -479,57 +680,6 @@ public final class NpcEquityBootstrapPlanner {
                 valuationEvidenceHash)));
   }
 
-  private CompanyLifecycleStateV1 bootstrapLifecycle(
-      EconomyCompanyProjectionV1 projection, long listingGameDay, CompanyLifecyclePolicyV1 policy) {
-    List<CompanyMarketObservationV1> observations = observationFactoryPort.observations(projection);
-    List<String> marketIds = new ArrayList<String>(observations.size());
-    for (CompanyMarketObservationV1 observation : observations) {
-      marketIds.add(observation.marketId());
-    }
-    long economicFlowProxy = nonNegative(projection.income().knownSumMinorUnits());
-    long assetProxy =
-        saturatingMultiply(nonNegative(projection.upkeep().knownSumMinorUnits()), 12L);
-    return new CompanyLifecycleStateV1(
-        projection.company(),
-        MarketExistence.PRESENT,
-        ObservationQuality.VALID,
-        HistoryMaturity.COLD_START,
-        OwnershipReview.NONE,
-        InstrumentLifecycle.ACTIVE,
-        true,
-        1L,
-        1,
-        1,
-        0,
-        0,
-        1,
-        0,
-        listingGameDay,
-        Optional.of(projection.projectionHash()),
-        CompanyLifecycleHashV1.fingerprintSetHash(observations),
-        CompanyLifecycleHashV1.ownershipEvidenceHash(observations),
-        RatePpm.ofUnitInterval(1_000_000L),
-        economicFlowProxy,
-        assetProxy,
-        marketIds,
-        observations,
-        Collections.<String>emptySet(),
-        Collections.<org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1>emptySet(),
-        policy.policyHash());
-  }
-
-  private static long nonNegative(long value) {
-    return Math.max(0L, value);
-  }
-
-  private static long saturatingMultiply(long value, long multiplier) {
-    try {
-      return Math.multiplyExact(value, multiplier);
-    } catch (ArithmeticException overflow) {
-      return Long.MAX_VALUE;
-    }
-  }
-
   private static String requireSha256(String value, String label) {
     Objects.requireNonNull(value, label);
     if (value.length() != 64) {
@@ -540,6 +690,14 @@ public final class NpcEquityBootstrapPlanner {
       if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
         throw new IllegalArgumentException(label + " must be a lower-case SHA-256 value");
       }
+    }
+    return value;
+  }
+
+  private static String requireMember(String value, java.util.Set<String> allowed, String label) {
+    Objects.requireNonNull(value, label);
+    if (!allowed.contains(value)) {
+      throw new IllegalArgumentException(label + " is not a supported value");
     }
     return value;
   }

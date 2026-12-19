@@ -156,6 +156,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         new StarsectorEconomyObserver(),
         StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
         new NpcEquityBootstrapPlanner(
+            StarsectorEquityValuationPortV1.INSTANCE,
             StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
             boardLotSize,
             bootstrapValuationPolicy,
@@ -189,6 +190,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         new StarsectorEconomyObserver(),
         StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
         new NpcEquityBootstrapPlanner(
+            StarsectorEquityValuationPortV1.INSTANCE,
             StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
             boardLotSize,
             bootstrapValuationPolicy,

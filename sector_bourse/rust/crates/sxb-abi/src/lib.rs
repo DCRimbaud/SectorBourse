@@ -13,7 +13,7 @@
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-12
+//! 最近修改：2026-12-19 22:55:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -31,6 +31,7 @@ use sxb_statestore::{
 };
 mod buffer_bridge;
 mod generation_assembly_shadow;
+mod live_runtime_equity_valuation;
 mod live_runtime_handle;
 mod stateful_shadow;
 
@@ -149,6 +150,7 @@ const LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT: jint = 101;
 const LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY: jint = 102;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE: jint = 103;
 const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE: jint = 104;
+const LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION: jint = 105;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -957,6 +959,12 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION if handle_id == 0 => {
+            Ok(live_runtime_equity_valuation::evaluate_json(request))
+        }
+        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
             Ok(live_runtime_handle::snapshot(handle_id))
         }
@@ -1132,6 +1140,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
         LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
+        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION,
         LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
         LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT,
         LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST,
@@ -1294,6 +1303,7 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY, 102);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE, 103);
         assert_eq!(LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, 104);
+        assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION, 105);
     }
 
     #[test]

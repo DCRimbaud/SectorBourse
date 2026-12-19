@@ -61,6 +61,7 @@ class NpcEquityBootstrapPlannerTest {
 
     NpcEquityBootstrapPlanV1 plan =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 new TestNpcEquityBootstrapValuationPortV1(),
                 TestMarketLiquidityPolicyPortV1.INSTANCE,
                 TestEconomyCompanyObservationFactoryPortV1.INSTANCE)
@@ -101,6 +102,7 @@ class NpcEquityBootstrapPlannerTest {
 
     NpcEquityBootstrapPlanV1.SelectionV1 selection =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 new TestNpcEquityBootstrapValuationPortV1(),
                 TestMarketLiquidityPolicyPortV1.INSTANCE,
                 TestEconomyCompanyObservationFactoryPortV1.INSTANCE)
@@ -144,6 +146,7 @@ class NpcEquityBootstrapPlannerTest {
 
     NpcEquityBootstrapPlanV1 plan =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 new TestNpcEquityBootstrapValuationPortV1(),
                 TestMarketLiquidityPolicyPortV1.INSTANCE,
                 TestEconomyCompanyObservationFactoryPortV1.INSTANCE)
@@ -208,6 +211,7 @@ class NpcEquityBootstrapPlannerTest {
             "PUBLIC");
     NpcEquityBootstrapPlanner catalogPlanner =
         new NpcEquityBootstrapPlanner(
+            TestEquityValuationPortV1.INSTANCE,
             TestEconomyCompanyProjectionPortV1.INSTANCE,
             new TestNpcEquityBootstrapValuationPortV1(),
             CompanyCatalogV1.of(Collections.singletonList(entry)),
@@ -217,6 +221,7 @@ class NpcEquityBootstrapPlannerTest {
     assertEquals(
         3,
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 new TestNpcEquityBootstrapValuationPortV1(),
                 TestMarketLiquidityPolicyPortV1.INSTANCE,
                 TestEconomyCompanyObservationFactoryPortV1.INSTANCE)
@@ -271,6 +276,7 @@ class NpcEquityBootstrapPlannerTest {
 
     NpcEquityBootstrapPlanV1 plan =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 TestEconomyCompanyProjectionPortV1.INSTANCE,
                 100L,
                 new TestNpcEquityBootstrapValuationPortV1(),
@@ -318,6 +324,7 @@ class NpcEquityBootstrapPlannerTest {
                 12L);
     NpcEquityBootstrapPlanV1 plan =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 new TestNpcEquityBootstrapValuationPortV1(),
                 TestMarketLiquidityPolicyPortV1.INSTANCE,
                 TestEconomyCompanyObservationFactoryPortV1.INSTANCE)
@@ -365,6 +372,7 @@ class NpcEquityBootstrapPlannerTest {
 
     NpcEquityBootstrapPlanV1 plan =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 new TestNpcEquityBootstrapValuationPortV1(),
                 TestMarketLiquidityPolicyPortV1.INSTANCE,
                 TestEconomyCompanyObservationFactoryPortV1.INSTANCE)
@@ -391,6 +399,7 @@ class NpcEquityBootstrapPlannerTest {
 
     NpcEquityBootstrapPlanV1.SelectionV1 selection =
         new NpcEquityBootstrapPlanner(
+                TestEquityValuationPortV1.INSTANCE,
                 TestEconomyCompanyProjectionPortV1.INSTANCE,
                 1L,
                 new TestNpcEquityBootstrapValuationPortV1(),
@@ -434,6 +443,7 @@ class NpcEquityBootstrapPlannerTest {
             .projectForCompanies(projections, classificationBatch);
     NpcEquityBootstrapPlanner planner =
         new NpcEquityBootstrapPlanner(
+            TestEquityValuationPortV1.INSTANCE,
             new TestNpcEquityBootstrapValuationPortV1(),
             TestMarketLiquidityPolicyPortV1.INSTANCE,
             TestEconomyCompanyObservationFactoryPortV1.INSTANCE);
@@ -463,6 +473,7 @@ class NpcEquityBootstrapPlannerTest {
 
   private static NpcEquityBootstrapPlanV1 planAgain(EconomyCompanyProjectionBatchV1 projections) {
     return new NpcEquityBootstrapPlanner(
+            TestEquityValuationPortV1.INSTANCE,
             new TestNpcEquityBootstrapValuationPortV1(),
             TestMarketLiquidityPolicyPortV1.INSTANCE,
             TestEconomyCompanyObservationFactoryPortV1.INSTANCE)

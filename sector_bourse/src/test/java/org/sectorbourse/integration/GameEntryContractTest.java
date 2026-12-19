@@ -4129,8 +4129,13 @@ class GameEntryContractTest {
     assertTrue(classifier.contains("industry.permanentDamageMinorUnits()"));
     assertTrue(classifier.contains("industry.restartCostMinorUnits()"));
     assertTrue(planner.contains("NpcEquityBootstrapValuationPortV1 valuationPort"));
+    assertTrue(planner.contains("EquityValuationPortV1 equityValuationPort"));
+    assertFalse(planner.contains("new EquityValuationService"));
+    assertFalse(planner.contains("ValuationCanonicalHash"));
     assertFalse(planner.contains("new IndustryDisruptionRepricingPolicyV1()"));
     assertTrue(planner.contains("disruptionsByInstrument"));
+    assertTrue(marketOpen.contains("StarsectorEquityValuationPortV1.INSTANCE"));
+    assertTrue(freshBootstrap.contains("StarsectorEquityValuationPortV1.INSTANCE"));
     assertTrue(marketOpen.contains("projectForCompanies(projections, economy.classification())"));
     assertTrue(
         freshBootstrap.contains(

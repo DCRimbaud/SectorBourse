@@ -4,7 +4,7 @@
  * 生命周期：只在游戏主线程读取平台对象；钱包、市场、NPC 股票和 opening journal 必须同代组装。
  * 失败语义：无有效市场/钱包或首代未确认时 fail closed，不发布半运行时。
  * 已知风险：真实游戏 map、平台 API 与物理存档行为需游戏副本集成验证。
- * 最近修改：2026-12-12。
+ * 最近修改：2026-12-19。
  */
 package org.sectorbourse.adapters.starsector.persistence;
 
@@ -29,6 +29,7 @@ import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.ProductionPublicSignalPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorEquityMarketLiquidityPolicyProjectionV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorEquityValuationPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketPriceTransitionPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
@@ -168,6 +169,7 @@ public final class StarsectorFreshSessionBootstrap {
     CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load();
     NpcEquityBootstrapPlanner equityPlanner =
         new NpcEquityBootstrapPlanner(
+            StarsectorEquityValuationPortV1.INSTANCE,
             StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
             boardLotSize,
             bootstrapValuationPolicy,

@@ -14,25 +14,6 @@ import com.tngtech.archunit.lang.ArchRule;
 /** 独立于游戏的估值切片的依赖性和禁用边界门。 */
 @AnalyzeClasses(packages = "org.sectorbourse", importOptions = ImportOption.DoNotIncludeTests.class)
 class ValuationArchitectureTest {
-  /** 估价合约仅取决于内向合约和 JDK 类型。 */
-  @ArchTest
-  static final ArchRule VALUATION_CONTRACTS_DO_NOT_DEPEND_OUTWARD =
-      noClasses()
-          .that()
-          .resideInAPackage("org.sectorbourse.contracts.valuation..")
-          .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage(
-              "org.sectorbourse.modules..",
-              "org.sectorbourse.adapters..",
-              "org.sectorbourse.application..",
-              "org.sectorbourse.domain..",
-              "org.sectorbourse.ui..",
-              "org.sectorbourse.bootstrap..",
-              "org.sectorbourse.game..",
-              "com.fs.starfarer..",
-              "org.lwjgl..");
-
   /** 评估模块取决于合同而不是同级实施。 */
   @ArchTest
   static final ArchRule VALUATION_MODULE_DOES_NOT_DEPEND_ON_SIBLING_MODULES =

@@ -317,6 +317,9 @@ function Get-MaxBoundaryRecords {
             } elseif ($symbol -eq 'POSITION_CLOSE_MAX_PERCENT') {
                 $classification = 'domain-policy'
                 $reason = 'This is the gameplay input percentage boundary for a position close, not a stored collection cap.'
+            } elseif ($symbol -in @('MAX_SECTOR_CODE_LENGTH', 'POLICY_VERSION_MAXIMUM_CODE_UNITS')) {
+                $classification = 'domain-policy'
+                $reason = 'This bounds a stable sector-code or policy-version input field rather than total business state.'
             } elseif ($symbol -match '^(MAX_VISIBLE_|MAX_INDUSTRY_NAMES_PER_MARKET_LIMIT$)' -or (
                     $isUiPath -and $symbol -match '(VISIBLE|ROWS|COLS|WIDTH|HEIGHT|SPACING|ZOOM|TOAST|GRID|COLUMN|FILTERS|TICKS|HISTORY_DAYS|EVENTS|SOURCES|CENTER_OFFSET|MAX_BODY|VOLUME_BAR|NAMES|TARGET_COMPANIES|CORNER_RADIUS|TOP_MAX|BOTTOM_MAX|GLASS_.*ALPHA|HISTORY_SIZE|INDEX_LEVELS|PRICE_HISTORY|VALUE_LENGTH|TOOLTIP_LENGTH|MAX_EVENTS)' -or
                     $symbol -match '^(MAX_TABS|MAX_CONTROLS|MAX_ROW_CELLS|MAX_RECENT_CLEAN_MARKS|MAX_RECENT_PRICE_SAMPLES|MAX_DISPLAY_HISTORY_SAMPLES|MAX_TARGET_COMPANIES|MAX_INDEX_LEVELS|MAX_PRICE_HISTORY|MAX_CORNER_RADIUS|TOP_MAX|BOTTOM_MAX)$')
