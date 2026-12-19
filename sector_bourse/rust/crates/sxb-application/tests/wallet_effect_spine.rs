@@ -397,6 +397,134 @@ fn wallet_effect_spine_capacity_commit_fault_enters_recovery_and_requires_explic
 }
 
 #[test]
+#[allow(clippy::panic)]
+fn wallet_effect_spine_capacity_commit_panic_enters_recovery_without_restoring_commit(
+) -> Result<(), Box<dyn Error>> {
+    let capacity = TestCapacityV1 {
+        amount_minor_units: 34_000,
+    };
+    let mut spine = WalletEffectSpineV1::prepare(request(1)?, capacity)?;
+    let _dispatch = spine.begin_host_effect_once()?;
+    let confirmed = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Confirmed);
+    assert_eq!(
+        spine.observe_callback(&confirmed)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+
+    let commit_invocations = Cell::new(0_u32);
+    let panicked: Result<i64, WalletEffectCommitErrorV1<&'static str>> = spine
+        .commit_confirmed_capacity(|_, frozen| {
+            commit_invocations.set(commit_invocations.get().saturating_add(1));
+            panic!(
+                "injected capacity commit panic: {}",
+                frozen.amount_minor_units
+            );
+        });
+    assert_eq!(
+        panicked,
+        Err(WalletEffectCommitErrorV1::CapacityCommitPanicked)
+    );
+    assert_eq!(commit_invocations.get(), 1);
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(spine.capacity_commit_attempted());
+    assert!(!spine.capacity_committed());
+    assert_eq!(spine.frozen_candidate(), None);
+
+    assert_eq!(
+        spine.observe_callback(&confirmed)?,
+        WalletEffectCallbackDispositionV1::DuplicateIgnored
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    let retry = spine.commit_confirmed_capacity(|_, frozen| {
+        commit_invocations.set(commit_invocations.get().saturating_add(1));
+        Ok::<_, &'static str>(frozen.amount_minor_units)
+    });
+    assert!(matches!(
+        retry,
+        Err(WalletEffectCommitErrorV1::CapacityCommitRejected(error))
+            if error.code() == WalletEffectErrorCodeV1::CapacityCommitNotConfirmed
+    ));
+    assert_eq!(commit_invocations.get(), 1);
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.capacity_committed());
+    Ok(())
+}
+
+#[test]
+fn wallet_effect_spine_compensated_terminal_state_rejects_contradictory_callbacks(
+) -> Result<(), Box<dyn Error>> {
+    let capacity = TestCapacityV1 {
+        amount_minor_units: 35_000,
+    };
+    let mut spine = WalletEffectSpineV1::prepare(request(1)?, capacity)?;
+    let _dispatch = spine.begin_host_effect_once()?;
+    let confirmed = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Confirmed);
+    assert_eq!(
+        spine.observe_callback(&confirmed)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    assert_eq!(
+        spine.commit_confirmed_capacity(|_, _| Err::<i64, _>("injected-commit-fault")),
+        Err(WalletEffectCommitErrorV1::CapacityCommitFailed(
+            "injected-commit-fault"
+        ))
+    );
+
+    let compensated = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Compensated);
+    assert_eq!(
+        spine.observe_callback(&compensated)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
+    assert!(spine.capacity_commit_attempted());
+    assert!(!spine.capacity_committed());
+    assert_eq!(spine.frozen_candidate(), None);
+
+    for outcome in [
+        WalletEffectCallbackOutcomeV1::Confirmed,
+        WalletEffectCallbackOutcomeV1::Failed,
+        WalletEffectCallbackOutcomeV1::Unknown,
+    ] {
+        let contradictory = spine.effect().callback(outcome);
+        assert_eq!(
+            spine
+                .observe_callback(&contradictory)
+                .map_err(|error| error.code()),
+            Err(WalletEffectErrorCodeV1::ContradictoryCallback)
+        );
+        assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
+        assert!(!spine.capacity_committed());
+        assert_eq!(spine.frozen_candidate(), None);
+    }
+
+    assert_eq!(
+        spine.observe_callback(&compensated)?,
+        WalletEffectCallbackDispositionV1::DuplicateIgnored
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
+    let commit_invocations = Cell::new(0_u32);
+    let retry = spine.commit_confirmed_capacity(|_, frozen| {
+        commit_invocations.set(commit_invocations.get().saturating_add(1));
+        Ok::<_, &'static str>(frozen.amount_minor_units)
+    });
+    assert!(matches!(
+        retry,
+        Err(WalletEffectCommitErrorV1::CapacityCommitRejected(error))
+            if error.code() == WalletEffectErrorCodeV1::CapacityCommitNotConfirmed
+    ));
+    assert_eq!(commit_invocations.get(), 0);
+    assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
+    assert!(!spine.capacity_committed());
+    Ok(())
+}
+
+#[test]
 fn wallet_effect_spine_callbacks_before_request_and_foreign_identities_are_non_mutating(
 ) -> Result<(), Box<dyn Error>> {
     let capacity = TestCapacityV1 {

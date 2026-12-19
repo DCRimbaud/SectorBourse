@@ -27,6 +27,7 @@
 
 use std::error::Error;
 use std::fmt::{Display, Formatter};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use sxb_canonical::CanonicalWriter;
 use sxb_types::Money;
 
@@ -159,6 +160,8 @@ pub enum WalletEffectErrorCodeV1 {
     CapacityAlreadyCommitted,
     /// 状态要求提交但冻结候选已经不可用。
     CandidateUnavailable,
+    /// 已补偿终态收到了相互矛盾或乱序的回调结果。
+    ContradictoryCallback,
 }
 
 /// 钱包副作用短事务的结构化错误。
@@ -537,6 +540,8 @@ pub enum WalletEffectCommitErrorV1<E> {
     CapacityCommitRejected(WalletEffectErrorV1),
     /// 宿主已确认，但候选提交回调失败；状态机已进入恢复锁。
     CapacityCommitFailed(E),
+    /// 宿主已确认，但候选提交回调发生 panic；候选提交失败且状态机已进入恢复锁。
+    CapacityCommitPanicked,
 }
 
 impl<E: Display> Display for WalletEffectCommitErrorV1<E> {
@@ -548,6 +553,9 @@ impl<E: Display> Display for WalletEffectCommitErrorV1<E> {
                     formatter,
                     "capacity commit failed after confirmation: {error}"
                 )
+            }
+            Self::CapacityCommitPanicked => {
+                formatter.write_str("capacity commit panicked after confirmation")
             }
         }
     }
@@ -699,15 +707,20 @@ impl<C> WalletEffectSpineV1<C> {
             ));
         };
         self.capacity_commit_attempted = true;
-        match commit(&self.effect, candidate) {
-            Ok(result) => {
+        match catch_unwind(AssertUnwindSafe(|| commit(&self.effect, candidate))) {
+            Ok(Ok(result)) => {
                 self.capacity_committed = true;
                 Ok(result)
             }
-            Err(error) => {
+            Ok(Err(error)) => {
                 self.state = WalletEffectStateV1::RecoveryRequired;
                 self.capacity_committed = false;
                 Err(WalletEffectCommitErrorV1::CapacityCommitFailed(error))
+            }
+            Err(_) => {
+                self.state = WalletEffectStateV1::RecoveryRequired;
+                self.capacity_committed = false;
+                Err(WalletEffectCommitErrorV1::CapacityCommitPanicked)
             }
         }
     }
@@ -721,13 +734,28 @@ impl<C> WalletEffectSpineV1<C> {
                 WalletEffectErrorCodeV1::InvalidTransition,
                 "callback cannot be applied before the host effect is requested",
             )),
-            WalletEffectStateV1::Compensated => {
-                Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored)
-            }
+            WalletEffectStateV1::Compensated => self.apply_compensated_outcome(outcome),
             WalletEffectStateV1::Requested => self.apply_requested_outcome(outcome),
             WalletEffectStateV1::Confirmed => self.apply_confirmed_outcome(outcome),
             WalletEffectStateV1::Failed => self.apply_failed_outcome(outcome),
             WalletEffectStateV1::RecoveryRequired => self.apply_recovery_outcome(outcome),
+        }
+    }
+
+    fn apply_compensated_outcome(
+        &mut self,
+        outcome: WalletEffectCallbackOutcomeV1,
+    ) -> Result<WalletEffectCallbackDispositionV1, WalletEffectErrorV1> {
+        match outcome {
+            WalletEffectCallbackOutcomeV1::Compensated => {
+                Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored)
+            }
+            WalletEffectCallbackOutcomeV1::Confirmed
+            | WalletEffectCallbackOutcomeV1::Failed
+            | WalletEffectCallbackOutcomeV1::Unknown => Err(WalletEffectErrorV1::new(
+                WalletEffectErrorCodeV1::ContradictoryCallback,
+                "callback outcome contradicts the compensated terminal state",
+            )),
         }
     }
 
