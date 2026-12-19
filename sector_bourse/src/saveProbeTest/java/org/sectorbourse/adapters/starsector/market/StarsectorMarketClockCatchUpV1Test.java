@@ -25,7 +25,6 @@ class StarsectorMarketClockCatchUpV1Test {
     assertEquals(0L, operations.tick);
     assertEquals(3, operations.closeCalls);
     assertEquals(3, operations.openCalls);
-    assertEquals(3, operations.expireCalls);
     assertEquals(java.util.Arrays.asList(10L, 11L, 12L), closedDays);
   }
 
@@ -101,13 +100,12 @@ class StarsectorMarketClockCatchUpV1Test {
     assertEquals(31L, operations.dayId);
     assertEquals(0L, operations.tick);
     assertEquals(0, operations.closeCalls);
-    assertEquals(1, operations.expireCalls);
     assertEquals(1, operations.openCalls);
     assertEquals(java.util.Arrays.asList(30L), closedDays);
   }
 
   @Test
-  void failedCloseDoesNotExpireOrdersOrAdvanceTheObserver() {
+  void failedCloseDoesNotAdvanceTheObserver() {
     FakeOperations operations = new FakeOperations(40L, 0L, 1L);
     operations.closeAllowed = false;
     List<Long> closedDays = new ArrayList<Long>();
@@ -119,7 +117,6 @@ class StarsectorMarketClockCatchUpV1Test {
     assertEquals(40L, operations.dayId);
     assertEquals(0L, operations.tick);
     assertEquals(0, operations.closeCalls);
-    assertEquals(0, operations.expireCalls);
     assertEquals(0, operations.openCalls);
     assertEquals(0, closedDays.size());
   }
@@ -159,7 +156,6 @@ class StarsectorMarketClockCatchUpV1Test {
     private boolean openAllowed = true;
     private int tickCalls;
     private int closeCalls;
-    private int expireCalls;
     private int openCalls;
 
     private FakeOperations(long dayId, long tick, long ticksPerDay) {
@@ -208,12 +204,6 @@ class StarsectorMarketClockCatchUpV1Test {
       tick = ticksPerDay;
       closed = true;
       return true;
-    }
-
-    @Override
-    public int expireDayOrdersAtDayEnd() {
-      expireCalls++;
-      return 0;
     }
 
     @Override

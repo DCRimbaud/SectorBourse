@@ -1,6 +1,6 @@
 /*
  * 职责：以有界循环推进 Java 市场运行时的日内 tick 与跨日切换，供战役脚本和终端 UI 共用。
- * 输入/输出：只通过显式运行时操作端口读取 cursor 并提交 tick、收盘、日终订单过期和次日开盘。
+ * 输入/输出：只通过显式运行时操作端口读取 cursor 并提交 tick、收盘和次日开盘。
  * 边界：不读取游戏时钟或经济 API；每次调用最多消耗 maximumSteps 个操作，不跳过中间交易日。
  * 失败语义：任一操作未提交即停止；调用方保留已经提交的进度，并在后续帧继续追赶或报告失败。
  */
@@ -36,9 +36,6 @@ public final class StarsectorMarketClockCatchUpV1 {
     /** 收盘当前市场日。 */
     boolean closeTradingDay();
 
-    /** 让旧市场日未终态的 DAY 订单过期。 */
-    int expireDayOrdersAtDayEnd();
-
     /** 提交下一市场日开盘。 */
     Optional<? extends CursorV1> openNextTradingDay();
   }
@@ -55,7 +52,7 @@ public final class StarsectorMarketClockCatchUpV1 {
   /**
    * 从当前游标开始，最多消耗 maximumSteps 个操作，把市场日推进到 targetDay。
    *
-   * <p>每日先补齐最后一个可执行 tick，再依次收盘、过期 DAY 订单、观察实际关闭日、开盘下一日。 因而单次调用可以处理月末日期跳变或游戏倍速造成的多日差距，同时保持每步都有界。
+   * <p>每日先补齐最后一个可执行 tick，再依次收盘、观察实际关闭日、开盘下一日。DAY 订单过期由 Rust 权威在 tick rollover 中独占执行。因而单次调用可以处理月末日期跳变或游戏倍速造成的多日差距，同时保持每步都有界。
    */
   public static int advanceToCampaignDay(
       OperationsV1 operations,
@@ -143,11 +140,6 @@ public final class StarsectorMarketClockCatchUpV1 {
       }
 
       @Override
-      public int expireDayOrdersAtDayEnd() {
-        return runtime.expireDayOrdersAtDayEnd();
-      }
-
-      @Override
       public Optional<? extends CursorV1> openNextTradingDay() {
         Optional<?> opened = runtime.openNextTradingDay();
         if (!opened.isPresent()) {
@@ -204,7 +196,6 @@ public final class StarsectorMarketClockCatchUpV1 {
           return steps;
         }
       }
-      operations.expireDayOrdersAtDayEnd();
       closedDayObserver.afterDayClosed(closedDay);
       optional = operations.openNextTradingDay();
       if (!optional.isPresent()) {

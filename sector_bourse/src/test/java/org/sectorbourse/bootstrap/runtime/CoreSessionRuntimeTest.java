@@ -391,27 +391,6 @@ class CoreSessionRuntimeTest {
   }
 
   @Test
-  void calendarDayTransitionExpiresUnfilledDayOrders() {
-    CoreSessionRuntime runtime = newRuntime("runtime-calendar-day-expiry", null);
-    try {
-      OrderV2 order =
-          submitMarketOrder(runtime, OrderSide.BUY, 1L, TimeInForce.DAY, "calendar-day-expiry");
-      for (int tick = 1; tick < TICKS_PER_DAY; tick++) {
-        assertTrue(runtime.advanceToNextExecutionTick());
-      }
-      assertEquals(TICKS_PER_DAY - 1L, runtime.currentMarketState().get().snapshot().tick());
-
-      assertEquals(1, runtime.expireDayOrdersAtDayEnd());
-      assertTrue(runtime.orderReads().activeOrders(ACCOUNT_ID).isEmpty());
-      assertEquals(
-          OrderStatus.EXPIRED,
-          runtime.orderReads().read(ACCOUNT_ID, order.orderId()).get().order().status());
-    } finally {
-      runtime.close();
-    }
-  }
-
-  @Test
   void closesTheLastCommittedTickAndRestoresTheDayEndSnapshot() {
     CoreSessionRuntime runtime = runtimeBuilderWithTicks("runtime-day-close", 8).build();
     CoreSessionRuntimeSnapshotV1 snapshot;

@@ -3264,7 +3264,7 @@ class GameEntryContractTest {
     assertTrue(script.contains("System.nanoTime()"));
     assertTrue(script.contains("StarsectorMarketClockCatchUpV1.advanceToCampaignDay("));
     assertTrue(script.contains("StarsectorMarketClockCatchUpV1.advanceWithinDay("));
-    assertTrue(catchUp.contains("runtime.expireDayOrdersAtDayEnd()"));
+    assertFalse(catchUp.contains("expireDayOrdersAtDayEnd"));
     assertTrue(catchUp.contains("runtime.closeTradingDay()"));
     assertTrue(catchUp.contains("runtime.openNextTradingDay()"));
     assertTrue(catchUp.contains("cursor.tick() < lastExecutableTick"));

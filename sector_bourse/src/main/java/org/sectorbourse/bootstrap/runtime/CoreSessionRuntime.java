@@ -1722,57 +1722,6 @@ public final class CoreSessionRuntime
   }
 
   /**
-   * 旧市场日已不再是当前日时，使全部非终态 DAY 订单过期。
-   *
-   * <p>该命令与开盘输入分离，防止运行时等待已验证次日市场快照期间，过期 DAY 订单跨入新游戏日。 它只修改订单状态和预占，不创建价格或成交。
-   *
-   * @return 转换为终态的 DAY 订单数量
-   * @throws IllegalStateException 运行时已关闭时抛出
-   */
-  public int expireDayOrdersAtDayEnd() {
-    MutationBarrierV1.Lease lease = mutationBarrier.acquire();
-    try {
-      requireOpenLocked();
-      if (restoreLockEvidence != null) {
-        return 0;
-      }
-      RuntimeCashOrderSnapshotV1 snapshot = orders.captureSnapshot();
-      int expired = 0;
-      for (OrderV2 order : snapshot.orders()) {
-        if (order.timeInForce() != TimeInForce.DAY || order.status().isTerminal()) {
-          continue;
-        }
-        Optional<FillStagedCommitMarketStateV1> market =
-            fillCommits.currentMarketState(order.instrumentId());
-        if (!market.isPresent()) {
-          continue;
-        }
-        long tick = Math.max(0L, market.get().dayState().ticksPerDay() - 1L);
-        String identitySuffix = SessionRuntimeDigest.sha256(order.orderId()).substring(0, 24);
-        OrderCancelCommandV1 command =
-            new OrderCancelCommandV1(
-                order.accountId(),
-                order.orderId(),
-                order.version(),
-                OrderStatus.EXPIRED,
-                OrderReasonCode.DAY_EXPIRED,
-                tick,
-                identity.generationId(),
-                "expire-day-" + identitySuffix);
-        OrderResultV1 result = trading.cancel(command);
-        recordMutationResult(
-            result, SessionRuntimeRestoreJournalEntryV1.cancellation(command), order.version());
-        if (isCommittedMutation(result.status())) {
-          expired++;
-        }
-      }
-      return expired;
-    } finally {
-      lease.close();
-    }
-  }
-
-  /**
    * 按稳定成交身份查找一个已提交成交记录。
    *
    * @param fillId 稳定成交身份
