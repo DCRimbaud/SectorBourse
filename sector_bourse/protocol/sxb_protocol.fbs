@@ -7,6 +7,7 @@ enum MessageKind : ushort {
   Handshake = 1,
   SmallFrame = 2,
   PayloadFragment = 3,
+  ReadOnlyMarketQuote = 4,
 }
 
 table HandshakeV1 {
@@ -37,10 +38,21 @@ table PayloadFragmentV1 {
   chunk: [ubyte];
 }
 
+table ReadOnlyMarketQuoteV1 {
+  instrument_id: string;
+  game_day: uint;
+  state_generation: ulong;
+  best_bid_minor_units: long;
+  best_ask_minor_units: long;
+  last_price_minor_units: long;
+  quote_hash: [ubyte];
+}
+
 union MessageBody {
   HandshakeV1,
   SmallFrameV1,
   PayloadFragmentV1,
+  ReadOnlyMarketQuoteV1,
 }
 
 table ProtocolEnvelope {

@@ -8,8 +8,9 @@ public final class MessageKind {
   public static final int Handshake = 1;
   public static final int SmallFrame = 2;
   public static final int PayloadFragment = 3;
+  public static final int ReadOnlyMarketQuote = 4;
 
-  public static final String[] names = { "Handshake", "SmallFrame", "PayloadFragment", };
+  public static final String[] names = { "Handshake", "SmallFrame", "PayloadFragment", "ReadOnlyMarketQuote", };
 
   public static String name(int e) { return names[e - Handshake]; }
 }

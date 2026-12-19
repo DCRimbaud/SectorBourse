@@ -8,7 +8,7 @@
 - 采用的生成器：官方 FlatBuffers `flatc 26.12.11`
 - Root：`sxb.protocol.ProtocolEnvelope`
 - File identifier：`SXPB`
-- 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`
+- 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
 
 外层帧头固定为 16 字节小端格式：
 
@@ -31,6 +31,11 @@ schema；任何额外 vtable 槽位、未知 union 标签或无法归属的非�
 
 大载荷分片显式携带 `total_bytes`、`payload_offset`、`chunk_index`、`chunk_count` 和整包
 SHA-256。重组器要求元数据一致、下标不重复、区间连续且无重叠，并在完整后校验整包摘要。
+
+`ReadOnlyMarketQuoteV1` 是具名只读模型，外层 `MessageKind.ReadOnlyMarketQuote = 4`，union
+标签为 4。模型携带 `instrument_id`、`game_day`、`state_generation`、最优买卖价、最近成交价和
+32 字节 `quote_hash`；Rust 编码与解码要求 instrument ID 为 1..=96 UTF-8 字节、
+`state_generation` 非零、三项价格均为正且 `best_ask_minor_units >= best_bid_minor_units`。
 
 分片偏移字段使用 `payload_offset` 而非 `chunk_offset`：`flatc 26.12.11` 的 Java 生成器会为
 `chunk: [ubyte]` 参数生成 `chunkOffset`，若 schema 字段也叫 `chunk_offset` 会产生重名并导致
@@ -62,20 +67,33 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 - Java：`sector_bourse/protocol/generated/java/sxb/protocol/*.java`
 
 生成物不得手改。修改协议时先改 `sxb_protocol.fbs`，重新运行脚本，再运行 crate 测试。
+脚本会把 `flatc` 在 Windows 生成的 CRLF 统一规范为 LF，避免仓库 `.gitattributes` 要求的 LF
+与生成检查哈希不一致。
 
-## Java 8/17 编译验证
+## Java 8/17 编译与运行验证
 
 Maven Central 的 `com.google.flatbuffers:flatbuffers-java` 当前最高发布为 `25.2.10`，没有
 `26.12.11` 制品。因此验证脚本下载官方 `v26.12.11` 源码包（SHA-256
 `7eefcb763e8bb200a92559334f6b508eb1635332a1caab9bc8f5aba94d438db7`），把其中 24 个
-Java runtime 源文件与 11 个生成类一起编译：
+Java runtime 源文件、13 个生成类和 1 个协议自检类一起编译：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java.ps1
 ```
 
-脚本分别运行 `javac --release 8` 和 `javac --release 17`；本机 JDK 17.0.2 实测两者均成功，
-各产出 61 个 class。它只证明生成 Java 源码可编译，不冒充 JNI 或运行期互操作验证。
+脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
+class major version 为 52 和 61，再用当前 JVM 运行两套 class。自检按同一域分隔规则从 `.fbs`
+计算协议指纹，验证固定握手字段、拒绝错误 ABI/schema/kind/build ID/指纹，并用生成 Java 类型
+编码和解码只读行情模型。当前本机只有 JDK 17.0.2，因此 `--release 8` 证明 Java 8 字节码兼容，
+不冒充真实 JRE 8 运行或 JNI 互操作验证。
+
+## 跨语言 golden vector
+
+- 握手：`golden/handshake_v1.hex`
+- 只读行情：`golden/read_only_market_quote_v1.hex`
+
+Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入严格解码；Java 自检同样对 golden
+执行编码比对和解码字段校验。两端任一编码布局或固定字段变化都会使定向测试失败。
 
 ## 本次环境证据
 
@@ -84,3 +102,6 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java
   选择 FlatBuffers。
 - 从官方 release 下载并运行 `flatc 26.12.11` 成功；生成命令和版本检查由 `generate.ps1`
   固化。
+- Rust `cargo test -p sxb-protocol` 覆盖 16 个单元测试、1 个分配采样测试和 2 个 golden 测试。
+- Java 自检在 `--release 8`（major 52）与 `--release 17`（major 61）两套字节码上均通过，
+  协议指纹为 `ec18c98ffea7a6de9028f1707e7cc68e35a224e68d79f6222718de8109acb8c0`。

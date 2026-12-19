@@ -70,6 +70,17 @@ function Invoke-Flatc {
   }
 }
 
+function Normalize-LineEndings {
+  param([string]$Path)
+  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+    throw "generated file is missing: $Path"
+  }
+  $text = [IO.File]::ReadAllText($Path)
+  $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+  $encoding = New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllText($Path, $normalized, $encoding)
+}
+
 $flatc = Resolve-Flatc
 $versionOutput = (& $flatc --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch [regex]::Escape($flatcVersion)) {
@@ -102,11 +113,13 @@ Invoke-Flatc -Executable $flatc -Arguments @(
   $schemaPath
 )
 
+$generatedRust = Join-Path $stagingRust 'sxb_protocol_generated.rs'
+Normalize-LineEndings -Path $generatedRust
+Get-ChildItem -LiteralPath $stagingJava -Filter '*.java' -File -Recurse | ForEach-Object {
+  Normalize-LineEndings -Path $_.FullName
+}
+
 if ($Check) {
-  $generatedRust = Join-Path $stagingRust 'sxb_protocol_generated.rs'
-  if (-not (Test-Path -LiteralPath $generatedRust -PathType Leaf)) {
-    throw "flatc did not generate the expected Rust file: $generatedRust"
-  }
   if (-not (Test-Path -LiteralPath $rustOutputPath -PathType Leaf)) {
     throw "checked-in Rust generated file is missing: $rustOutputPath"
   }
@@ -139,10 +152,6 @@ if ($Check) {
   }
   Write-Output "Generated files are current: flatc $flatcVersion"
 } else {
-  $generatedRust = Join-Path $stagingRust 'sxb_protocol_generated.rs'
-  if (-not (Test-Path -LiteralPath $generatedRust -PathType Leaf)) {
-    throw "flatc did not generate the expected Rust file: $generatedRust"
-  }
   Write-Output "Generated Rust: $rustOutputPath"
   Write-Output "Generated Java: $javaOutputDirectory"
 }

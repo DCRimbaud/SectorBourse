@@ -9,8 +9,9 @@ public final class MessageBody {
   public static final byte HandshakeV1 = 1;
   public static final byte SmallFrameV1 = 2;
   public static final byte PayloadFragmentV1 = 3;
+  public static final byte ReadOnlyMarketQuoteV1 = 4;
 
-  public static final String[] names = { "NONE", "HandshakeV1", "SmallFrameV1", "PayloadFragmentV1", };
+  public static final String[] names = { "NONE", "HandshakeV1", "SmallFrameV1", "PayloadFragmentV1", "ReadOnlyMarketQuoteV1", };
 
   public static String name(int e) { return names[e]; }
 }

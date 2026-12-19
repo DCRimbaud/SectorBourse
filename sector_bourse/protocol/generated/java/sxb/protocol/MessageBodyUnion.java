@@ -24,12 +24,14 @@ public class MessageBodyUnion {
   public sxb.protocol.HandshakeV1T asHandshakeV1() { return (sxb.protocol.HandshakeV1T) value; }
   public sxb.protocol.SmallFrameV1T asSmallFrameV1() { return (sxb.protocol.SmallFrameV1T) value; }
   public sxb.protocol.PayloadFragmentV1T asPayloadFragmentV1() { return (sxb.protocol.PayloadFragmentV1T) value; }
+  public sxb.protocol.ReadOnlyMarketQuoteV1T asReadOnlyMarketQuoteV1() { return (sxb.protocol.ReadOnlyMarketQuoteV1T) value; }
 
   public static int pack(FlatBufferBuilder builder, MessageBodyUnion _o) {
     switch (_o.type) {
       case MessageBody.HandshakeV1: return sxb.protocol.HandshakeV1.pack(builder, _o.asHandshakeV1());
       case MessageBody.SmallFrameV1: return sxb.protocol.SmallFrameV1.pack(builder, _o.asSmallFrameV1());
       case MessageBody.PayloadFragmentV1: return sxb.protocol.PayloadFragmentV1.pack(builder, _o.asPayloadFragmentV1());
+      case MessageBody.ReadOnlyMarketQuoteV1: return sxb.protocol.ReadOnlyMarketQuoteV1.pack(builder, _o.asReadOnlyMarketQuoteV1());
       default: return 0;
     }
   }

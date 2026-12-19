@@ -3,8 +3,8 @@
 //! Crate：sxb-protocol
 //!
 //! 职责：
-//!   使用 flatc 生成的 FlatBuffers 类型编码固定握手、小帧和分片消息，并以固定 wire 帧头、
-//!   schema 指纹、精确 vtable 槽位数及字节归属检查执行 fail-closed 解码。
+//!   使用 flatc 生成的 FlatBuffers 类型编码固定握手、小帧、只读行情模型和分片消息，并以固定
+//!   wire 帧头、schema 指纹、精确 vtable 槽位数及字节归属检查执行 fail-closed 解码。
 //!
 //! 边界与不变量：
 //!   FlatBuffers 本身会忽略额外 vtable 槽位，因此不能只依赖默认 verifier；每次解码必须同时通过
@@ -14,19 +14,20 @@
 //!   当前仅服务独立 spike；未知字段策略采用严格拒绝而非向前兼容，生产 schema 演进必须显式升级
 //!   schema 版本与协议指纹。
 //!
-//! 最近修改：2026-12-19 21:30:00 +08:00
+//! 最近修改：2026-12-20 02:55:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::generated::sxb::protocol::{
     finish_protocol_envelope_buffer, root_as_protocol_envelope_with_opts, HandshakeV1,
     HandshakeV1Args, MessageBody, PayloadFragmentV1, PayloadFragmentV1Args, ProtocolEnvelope,
-    ProtocolEnvelopeArgs, SmallFrameV1, SmallFrameV1Args,
+    ProtocolEnvelopeArgs, ReadOnlyMarketQuoteV1, ReadOnlyMarketQuoteV1Args, SmallFrameV1,
+    SmallFrameV1Args,
 };
 use crate::{
     protocol_fingerprint, MessageKind, ProtocolError, ABI_VERSION, BUILD_ID, CORE_VERSION,
-    FILE_IDENTIFIER, MAX_FRAGMENT_CHUNK_BYTES, MAX_SMALL_FRAME_PAYLOAD_BYTES,
-    MAX_SUPPORTED_SCHEMA_VERSION, MAX_TRANSFER_ID_BYTES, MIN_SUPPORTED_SCHEMA_VERSION,
-    SCHEMA_VERSION,
+    FILE_IDENTIFIER, MAX_FRAGMENT_CHUNK_BYTES, MAX_INSTRUMENT_ID_BYTES,
+    MAX_SMALL_FRAME_PAYLOAD_BYTES, MAX_SUPPORTED_SCHEMA_VERSION, MAX_TRANSFER_ID_BYTES,
+    MIN_SUPPORTED_SCHEMA_VERSION, SCHEMA_VERSION,
 };
 use flatbuffers::{FlatBufferBuilder, Table, VerifierOptions};
 use std::ops::Range;
@@ -36,6 +37,7 @@ const FRAME_MAGIC: &[u8; 4] = b"SXBP";
 const MAX_HANDSHAKE_ENCODED_BYTES: usize = 1024;
 const MAX_SMALL_FRAME_ENCODED_BYTES: usize = MAX_SMALL_FRAME_PAYLOAD_BYTES + 1024;
 const MAX_FRAGMENT_ENCODED_BYTES: usize = MAX_FRAGMENT_CHUNK_BYTES + MAX_TRANSFER_ID_BYTES + 1024;
+const MAX_READ_ONLY_MARKET_QUOTE_ENCODED_BYTES: usize = 1024;
 
 /// 固定握手消息。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -85,6 +87,25 @@ pub struct SmallFrame {
     pub flags: u16,
     /// 小帧载荷，不得超过 `MAX_SMALL_FRAME_PAYLOAD_BYTES`。
     pub payload: Vec<u8>,
+}
+
+/// 具名只读行情模型，供跨语言协议切片验证结构化模型编解码。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReadOnlyMarketQuote {
+    /// 金融工具稳定 ID。
+    pub instrument_id: String,
+    /// 行情所属游戏日。
+    pub game_day: u32,
+    /// 生成该行情时的权威状态代次。
+    pub state_generation: u64,
+    /// 最优买价，单位为 minor units。
+    pub best_bid_minor_units: i64,
+    /// 最优卖价，单位为 minor units。
+    pub best_ask_minor_units: i64,
+    /// 最近成交价，单位为 minor units。
+    pub last_price_minor_units: i64,
+    /// 模型规范内容的 32 字节摘要。
+    pub quote_hash: [u8; 32],
 }
 
 /// 显式大载荷分片。
@@ -156,6 +177,46 @@ pub fn validate_small_frame(frame: &SmallFrame) -> Result<(), ProtocolError> {
         return Err(ProtocolError::SmallFramePayloadTooLarge {
             actual: frame.payload.len(),
             maximum: MAX_SMALL_FRAME_PAYLOAD_BYTES,
+        });
+    }
+    Ok(())
+}
+
+/// 校验只读行情模型的字段边界与价差顺序。
+pub fn validate_read_only_market_quote(quote: &ReadOnlyMarketQuote) -> Result<(), ProtocolError> {
+    let instrument_id_bytes = quote.instrument_id.len();
+    if instrument_id_bytes == 0 || instrument_id_bytes > MAX_INSTRUMENT_ID_BYTES {
+        return Err(ProtocolError::InvalidInstrumentIdLength {
+            actual: instrument_id_bytes,
+            minimum: 1,
+            maximum: MAX_INSTRUMENT_ID_BYTES,
+        });
+    }
+    if quote.state_generation == 0 {
+        return Err(ProtocolError::InvalidQuoteStateGeneration);
+    }
+    if quote.best_bid_minor_units <= 0 {
+        return Err(ProtocolError::NonPositiveQuotePrice {
+            field: "best_bid_minor_units",
+            actual: quote.best_bid_minor_units,
+        });
+    }
+    if quote.best_ask_minor_units <= 0 {
+        return Err(ProtocolError::NonPositiveQuotePrice {
+            field: "best_ask_minor_units",
+            actual: quote.best_ask_minor_units,
+        });
+    }
+    if quote.last_price_minor_units <= 0 {
+        return Err(ProtocolError::NonPositiveQuotePrice {
+            field: "last_price_minor_units",
+            actual: quote.last_price_minor_units,
+        });
+    }
+    if quote.best_bid_minor_units > quote.best_ask_minor_units {
+        return Err(ProtocolError::CrossedMarketQuote {
+            best_bid: quote.best_bid_minor_units,
+            best_ask: quote.best_ask_minor_units,
         });
     }
     Ok(())
@@ -381,6 +442,105 @@ pub fn decode_small_frame(bytes: &[u8]) -> Result<SmallFrame, ProtocolError> {
     Ok(frame)
 }
 
+/// 编码只读行情模型并添加外层 wire 帧头。
+pub fn encode_read_only_market_quote(
+    quote: &ReadOnlyMarketQuote,
+) -> Result<Vec<u8>, ProtocolError> {
+    validate_read_only_market_quote(quote)?;
+
+    let capacity = quote
+        .instrument_id
+        .len()
+        .checked_add(256)
+        .ok_or(ProtocolError::LengthOverflow)?;
+    let mut builder = FlatBufferBuilder::with_capacity(capacity);
+    let instrument_id = builder.create_string(&quote.instrument_id);
+    let quote_hash = builder.create_vector(&quote.quote_hash);
+    let body = ReadOnlyMarketQuoteV1::create(
+        &mut builder,
+        &ReadOnlyMarketQuoteV1Args {
+            instrument_id: Some(instrument_id),
+            game_day: quote.game_day,
+            state_generation: quote.state_generation,
+            best_bid_minor_units: quote.best_bid_minor_units,
+            best_ask_minor_units: quote.best_ask_minor_units,
+            last_price_minor_units: quote.last_price_minor_units,
+            quote_hash: Some(quote_hash),
+        },
+    );
+    let envelope = ProtocolEnvelope::create(
+        &mut builder,
+        &ProtocolEnvelopeArgs {
+            body_type: MessageBody::ReadOnlyMarketQuoteV1,
+            body: Some(body.as_union_value()),
+        },
+    );
+    finish_protocol_envelope_buffer(&mut builder, envelope);
+    wrap_payload(MessageKind::ReadOnlyMarketQuote, builder.finished_data())
+}
+
+/// 解码只读行情模型并拒绝未知字段、错误 union、越界字符串或错误摘要长度。
+pub fn decode_read_only_market_quote(bytes: &[u8]) -> Result<ReadOnlyMarketQuote, ProtocolError> {
+    let payload = parse_wire_frame(
+        bytes,
+        MessageKind::ReadOnlyMarketQuote,
+        MAX_READ_ONLY_MARKET_QUOTE_ENCODED_BYTES,
+    )?;
+    let envelope = verified_envelope(payload)?;
+    let mut ranges = Vec::with_capacity(8);
+    ranges.push(0..8);
+    strict_table(&envelope._tab, "ProtocolEnvelope", 2, payload, &mut ranges)?;
+    expect_body(
+        &envelope,
+        MessageBody::ReadOnlyMarketQuoteV1,
+        "ReadOnlyMarketQuoteV1",
+    )?;
+    let body = envelope.body_as_read_only_market_quote_v1().ok_or(
+        ProtocolError::MissingRequiredField {
+            table: "ProtocolEnvelope",
+            field: "body",
+        },
+    )?;
+    strict_table(&body._tab, "ReadOnlyMarketQuoteV1", 7, payload, &mut ranges)?;
+
+    let instrument_id_text = body
+        .instrument_id()
+        .ok_or(ProtocolError::MissingRequiredField {
+            table: "ReadOnlyMarketQuoteV1",
+            field: "instrument_id",
+        })?;
+    record_string_range(payload, instrument_id_text, &mut ranges)?;
+    let quote_hash_vector = body
+        .quote_hash()
+        .ok_or(ProtocolError::MissingRequiredField {
+            table: "ReadOnlyMarketQuoteV1",
+            field: "quote_hash",
+        })?;
+    let quote_hash_bytes = quote_hash_vector.bytes();
+    if quote_hash_bytes.len() != 32 {
+        return Err(ProtocolError::InvalidDigestLength {
+            expected: 32,
+            actual: quote_hash_bytes.len(),
+        });
+    }
+    record_vector_range(payload, quote_hash_bytes, &mut ranges)?;
+    let mut quote_hash = [0u8; 32];
+    quote_hash.copy_from_slice(quote_hash_bytes);
+
+    let quote = ReadOnlyMarketQuote {
+        instrument_id: instrument_id_text.to_owned(),
+        game_day: body.game_day(),
+        state_generation: body.state_generation(),
+        best_bid_minor_units: body.best_bid_minor_units(),
+        best_ask_minor_units: body.best_ask_minor_units(),
+        last_price_minor_units: body.last_price_minor_units(),
+        quote_hash,
+    };
+    ensure_only_known_nonzero_bytes(payload, &mut ranges)?;
+    validate_read_only_market_quote(&quote)?;
+    Ok(quote)
+}
+
 /// 编码大载荷分片并添加外层 wire 帧头。
 pub fn encode_payload_fragment(fragment: &PayloadFragment) -> Result<Vec<u8>, ProtocolError> {
     validate_payload_fragment(fragment)?;
@@ -587,6 +747,7 @@ fn parse_message_kind(value: u16) -> Result<MessageKind, ProtocolError> {
         _ if value == MessageKind::Handshake.0 => Ok(MessageKind::Handshake),
         _ if value == MessageKind::SmallFrame.0 => Ok(MessageKind::SmallFrame),
         _ if value == MessageKind::PayloadFragment.0 => Ok(MessageKind::PayloadFragment),
+        _ if value == MessageKind::ReadOnlyMarketQuote.0 => Ok(MessageKind::ReadOnlyMarketQuote),
         _ => Err(ProtocolError::UnknownFrameKind(value)),
     }
 }
@@ -773,8 +934,9 @@ fn read_u32_le(bytes: &[u8], offset: usize) -> u32 {
 mod tests {
     use super::*;
     use crate::{
-        decode_handshake, decode_small_frame, encode_handshake, encode_small_frame,
-        protocol_fingerprint_hex, Handshake, ProtocolError, SmallFrame,
+        decode_handshake, decode_read_only_market_quote, decode_small_frame, encode_handshake,
+        encode_read_only_market_quote, encode_small_frame, protocol_fingerprint_hex, Handshake,
+        ProtocolError, ReadOnlyMarketQuote, SmallFrame, MAX_INSTRUMENT_ID_BYTES,
         MAX_SMALL_FRAME_PAYLOAD_BYTES,
     };
 
@@ -917,12 +1079,28 @@ mod tests {
         }
     }
 
+    fn sample_read_only_market_quote() -> ReadOnlyMarketQuote {
+        let mut quote_hash = [0u8; 32];
+        for (index, byte) in quote_hash.iter_mut().enumerate() {
+            *byte = u8::try_from(index.saturating_add(0x10)).unwrap_or(0);
+        }
+        ReadOnlyMarketQuote {
+            instrument_id: "equity:alpha".to_owned(),
+            game_day: 12,
+            state_generation: 42,
+            best_bid_minor_units: 1_250,
+            best_ask_minor_units: 1_260,
+            last_price_minor_units: 1_255,
+            quote_hash,
+        }
+    }
+
     #[test]
     fn protocol_fingerprint_is_stable() {
         assert_eq!(protocol_fingerprint().len(), 32);
         assert_eq!(
             protocol_fingerprint_hex(),
-            "ce9d07be4456b4860d3ad6bb006178918f7344b7337ce2d69418d5a3687119b2"
+            "ec18c98ffea7a6de9028f1707e7cc68e35a224e68d79f6222718de8109acb8c0"
         );
     }
 
@@ -1008,6 +1186,73 @@ mod tests {
         assert!(matches!(
             encode_small_frame(&frame),
             Err(ProtocolError::SmallFramePayloadTooLarge { .. })
+        ));
+    }
+
+    #[test]
+    fn read_only_market_quote_roundtrips_with_exact_frame_kind() {
+        let expected = sample_read_only_market_quote();
+        let encoded = encode_read_only_market_quote(&expected);
+        assert!(encoded.is_ok());
+        let Ok(wire) = encoded else {
+            return;
+        };
+        assert_eq!(&wire[0..4], FRAME_MAGIC);
+        assert_eq!(read_u16_le(&wire, 8), MessageKind::ReadOnlyMarketQuote.0);
+        assert_eq!(decode_read_only_market_quote(&wire), Ok(expected));
+        assert!(matches!(
+            decode_small_frame(&wire),
+            Err(ProtocolError::FrameKindMismatch {
+                expected: 2,
+                actual: 4
+            })
+        ));
+    }
+
+    #[test]
+    fn read_only_market_quote_rejects_invalid_domain_fields() {
+        let mut quote = sample_read_only_market_quote();
+        quote.instrument_id.clear();
+        assert!(matches!(
+            encode_read_only_market_quote(&quote),
+            Err(ProtocolError::InvalidInstrumentIdLength {
+                actual: 0,
+                minimum: 1,
+                ..
+            })
+        ));
+
+        quote.instrument_id = "x".repeat(MAX_INSTRUMENT_ID_BYTES.saturating_add(1));
+        assert!(matches!(
+            encode_read_only_market_quote(&quote),
+            Err(ProtocolError::InvalidInstrumentIdLength { .. })
+        ));
+
+        quote = sample_read_only_market_quote();
+        quote.state_generation = 0;
+        assert_eq!(
+            encode_read_only_market_quote(&quote),
+            Err(ProtocolError::InvalidQuoteStateGeneration)
+        );
+
+        quote = sample_read_only_market_quote();
+        quote.best_bid_minor_units = 0;
+        assert!(matches!(
+            encode_read_only_market_quote(&quote),
+            Err(ProtocolError::NonPositiveQuotePrice {
+                field: "best_bid_minor_units",
+                actual: 0
+            })
+        ));
+
+        quote = sample_read_only_market_quote();
+        quote.best_bid_minor_units = 1_300;
+        assert!(matches!(
+            encode_read_only_market_quote(&quote),
+            Err(ProtocolError::CrossedMarketQuote {
+                best_bid: 1_300,
+                best_ask: 1_260
+            })
         ));
     }
 

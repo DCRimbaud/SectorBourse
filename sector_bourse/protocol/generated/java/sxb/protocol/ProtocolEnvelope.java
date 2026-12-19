@@ -78,6 +78,10 @@ public final class ProtocolEnvelope extends com.google.flatbuffers.Table {
         _oBodyValue = body(new sxb.protocol.PayloadFragmentV1());
         _oBody.setValue(_oBodyValue != null ? ((sxb.protocol.PayloadFragmentV1) _oBodyValue).unpack() : null);
         break;
+      case sxb.protocol.MessageBody.ReadOnlyMarketQuoteV1:
+        _oBodyValue = body(new sxb.protocol.ReadOnlyMarketQuoteV1());
+        _oBody.setValue(_oBodyValue != null ? ((sxb.protocol.ReadOnlyMarketQuoteV1) _oBodyValue).unpack() : null);
+        break;
       default: break;
     }
     _o.setBody(_oBody);

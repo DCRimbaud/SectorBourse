@@ -14,14 +14,15 @@ pub mod sxb {
         pub const ENUM_MIN_MESSAGE_KIND: u16 = 1;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_MESSAGE_KIND: u16 = 3;
+        pub const ENUM_MAX_MESSAGE_KIND: u16 = 4;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_MESSAGE_KIND: [MessageKind; 3] = [
+        pub const ENUM_VALUES_MESSAGE_KIND: [MessageKind; 4] = [
             MessageKind::Handshake,
             MessageKind::SmallFrame,
             MessageKind::PayloadFragment,
+            MessageKind::ReadOnlyMarketQuote,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -33,13 +34,15 @@ pub mod sxb {
             pub const Handshake: Self = Self(1);
             pub const SmallFrame: Self = Self(2);
             pub const PayloadFragment: Self = Self(3);
+            pub const ReadOnlyMarketQuote: Self = Self(4);
 
             pub const ENUM_MIN: u16 = 1;
-            pub const ENUM_MAX: u16 = 3;
+            pub const ENUM_MAX: u16 = 4;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::Handshake,
                 Self::SmallFrame,
                 Self::PayloadFragment,
+                Self::ReadOnlyMarketQuote,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -48,6 +51,7 @@ pub mod sxb {
                     Self::Handshake => Some("Handshake"),
                     Self::SmallFrame => Some("SmallFrame"),
                     Self::PayloadFragment => Some("PayloadFragment"),
+                    Self::ReadOnlyMarketQuote => Some("ReadOnlyMarketQuote"),
                     _ => None,
                 }
             }
@@ -113,15 +117,16 @@ pub mod sxb {
         pub const ENUM_MIN_MESSAGE_BODY: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_MESSAGE_BODY: u8 = 3;
+        pub const ENUM_MAX_MESSAGE_BODY: u8 = 4;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_MESSAGE_BODY: [MessageBody; 4] = [
+        pub const ENUM_VALUES_MESSAGE_BODY: [MessageBody; 5] = [
             MessageBody::NONE,
             MessageBody::HandshakeV1,
             MessageBody::SmallFrameV1,
             MessageBody::PayloadFragmentV1,
+            MessageBody::ReadOnlyMarketQuoteV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -134,14 +139,16 @@ pub mod sxb {
             pub const HandshakeV1: Self = Self(1);
             pub const SmallFrameV1: Self = Self(2);
             pub const PayloadFragmentV1: Self = Self(3);
+            pub const ReadOnlyMarketQuoteV1: Self = Self(4);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 3;
+            pub const ENUM_MAX: u8 = 4;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::HandshakeV1,
                 Self::SmallFrameV1,
                 Self::PayloadFragmentV1,
+                Self::ReadOnlyMarketQuoteV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -151,6 +158,7 @@ pub mod sxb {
                     Self::HandshakeV1 => Some("HandshakeV1"),
                     Self::SmallFrameV1 => Some("SmallFrameV1"),
                     Self::PayloadFragmentV1 => Some("PayloadFragmentV1"),
+                    Self::ReadOnlyMarketQuoteV1 => Some("ReadOnlyMarketQuoteV1"),
                     _ => None,
                 }
             }
@@ -222,6 +230,7 @@ pub mod sxb {
             HandshakeV1(alloc::boxed::Box<HandshakeV1T>),
             SmallFrameV1(alloc::boxed::Box<SmallFrameV1T>),
             PayloadFragmentV1(alloc::boxed::Box<PayloadFragmentV1T>),
+            ReadOnlyMarketQuoteV1(alloc::boxed::Box<ReadOnlyMarketQuoteV1T>),
         }
 
         impl Default for MessageBodyT {
@@ -237,6 +246,7 @@ pub mod sxb {
                     Self::HandshakeV1(_) => MessageBody::HandshakeV1,
                     Self::SmallFrameV1(_) => MessageBody::SmallFrameV1,
                     Self::PayloadFragmentV1(_) => MessageBody::PayloadFragmentV1,
+                    Self::ReadOnlyMarketQuoteV1(_) => MessageBody::ReadOnlyMarketQuoteV1,
                 }
             }
 
@@ -246,6 +256,7 @@ pub mod sxb {
                     Self::HandshakeV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SmallFrameV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::PayloadFragmentV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::ReadOnlyMarketQuoteV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -319,6 +330,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the PayloadFragmentV1T.
             pub fn as_payload_fragment_v1_mut(&mut self) -> Option<&mut PayloadFragmentV1T> {
                 if let Self::PayloadFragmentV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned ReadOnlyMarketQuoteV1T, setting the union to NONE.
+            pub fn take_read_only_market_quote_v1(&mut self) -> Option<alloc::boxed::Box<ReadOnlyMarketQuoteV1T>> {
+                if let Self::ReadOnlyMarketQuoteV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::ReadOnlyMarketQuoteV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the ReadOnlyMarketQuoteV1T.
+            pub fn as_read_only_market_quote_v1(&self) -> Option<&ReadOnlyMarketQuoteV1T> {
+                if let Self::ReadOnlyMarketQuoteV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the ReadOnlyMarketQuoteV1T.
+            pub fn as_read_only_market_quote_v1_mut(&mut self) -> Option<&mut ReadOnlyMarketQuoteV1T> {
+                if let Self::ReadOnlyMarketQuoteV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -1155,6 +1190,300 @@ pub mod sxb {
             }
         }
 
+        pub enum ReadOnlyMarketQuoteV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct ReadOnlyMarketQuoteV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for ReadOnlyMarketQuoteV1<'a> {
+            type Inner = ReadOnlyMarketQuoteV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> ReadOnlyMarketQuoteV1<'a> {
+            pub const VT_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_GAME_DAY: ::flatbuffers::VOffsetT = 6;
+            pub const VT_STATE_GENERATION: ::flatbuffers::VOffsetT = 8;
+            pub const VT_BEST_BID_MINOR_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_BEST_ASK_MINOR_UNITS: ::flatbuffers::VOffsetT = 12;
+            pub const VT_LAST_PRICE_MINOR_UNITS: ::flatbuffers::VOffsetT = 14;
+            pub const VT_QUOTE_HASH: ::flatbuffers::VOffsetT = 16;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                ReadOnlyMarketQuoteV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args ReadOnlyMarketQuoteV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<ReadOnlyMarketQuoteV1<'bldr>> {
+                let mut builder = ReadOnlyMarketQuoteV1Builder::new(_fbb);
+                builder.add_last_price_minor_units(args.last_price_minor_units);
+                builder.add_best_ask_minor_units(args.best_ask_minor_units);
+                builder.add_best_bid_minor_units(args.best_bid_minor_units);
+                builder.add_state_generation(args.state_generation);
+                if let Some(x) = args.quote_hash { builder.add_quote_hash(x); }
+                builder.add_game_day(args.game_day);
+                if let Some(x) = args.instrument_id { builder.add_instrument_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> ReadOnlyMarketQuoteV1T {
+                let instrument_id = self.instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let game_day = self.game_day();
+                let state_generation = self.state_generation();
+                let best_bid_minor_units = self.best_bid_minor_units();
+                let best_ask_minor_units = self.best_ask_minor_units();
+                let last_price_minor_units = self.last_price_minor_units();
+                let quote_hash = self.quote_hash().map(|x| {
+                    x.into_iter().collect()
+                });
+                ReadOnlyMarketQuoteV1T {
+                    instrument_id,
+                    game_day,
+                    state_generation,
+                    best_bid_minor_units,
+                    best_ask_minor_units,
+                    last_price_minor_units,
+                    quote_hash,
+                }
+            }
+
+            #[inline]
+            pub fn instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(ReadOnlyMarketQuoteV1::VT_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn game_day(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(ReadOnlyMarketQuoteV1::VT_GAME_DAY, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn state_generation(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(ReadOnlyMarketQuoteV1::VT_STATE_GENERATION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn best_bid_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(ReadOnlyMarketQuoteV1::VT_BEST_BID_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn best_ask_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(ReadOnlyMarketQuoteV1::VT_BEST_ASK_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn last_price_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(ReadOnlyMarketQuoteV1::VT_LAST_PRICE_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn quote_hash(&self) -> Option<::flatbuffers::Vector<'a, u8>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, u8>>>(ReadOnlyMarketQuoteV1::VT_QUOTE_HASH, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for ReadOnlyMarketQuoteV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("instrument_id", Self::VT_INSTRUMENT_ID, false)?
+                    .visit_field::<u32>("game_day", Self::VT_GAME_DAY, false)?
+                    .visit_field::<u64>("state_generation", Self::VT_STATE_GENERATION, false)?
+                    .visit_field::<i64>("best_bid_minor_units", Self::VT_BEST_BID_MINOR_UNITS, false)?
+                    .visit_field::<i64>("best_ask_minor_units", Self::VT_BEST_ASK_MINOR_UNITS, false)?
+                    .visit_field::<i64>("last_price_minor_units", Self::VT_LAST_PRICE_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, u8>>>("quote_hash", Self::VT_QUOTE_HASH, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct ReadOnlyMarketQuoteV1Args<'a> {
+            pub instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub game_day: u32,
+            pub state_generation: u64,
+            pub best_bid_minor_units: i64,
+            pub best_ask_minor_units: i64,
+            pub last_price_minor_units: i64,
+            pub quote_hash: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, u8>>>,
+        }
+
+        impl<'a> Default for ReadOnlyMarketQuoteV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                ReadOnlyMarketQuoteV1Args {
+                    instrument_id: None,
+                    game_day: 0,
+                    state_generation: 0,
+                    best_bid_minor_units: 0,
+                    best_ask_minor_units: 0,
+                    last_price_minor_units: 0,
+                    quote_hash: None,
+                }
+            }
+        }
+
+        pub struct ReadOnlyMarketQuoteV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> ReadOnlyMarketQuoteV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_instrument_id(&mut self, instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(ReadOnlyMarketQuoteV1::VT_INSTRUMENT_ID, instrument_id);
+            }
+
+            #[inline]
+            pub fn add_game_day(&mut self, game_day: u32) {
+                self.fbb_.push_slot::<u32>(ReadOnlyMarketQuoteV1::VT_GAME_DAY, game_day, 0);
+            }
+
+            #[inline]
+            pub fn add_state_generation(&mut self, state_generation: u64) {
+                self.fbb_.push_slot::<u64>(ReadOnlyMarketQuoteV1::VT_STATE_GENERATION, state_generation, 0);
+            }
+
+            #[inline]
+            pub fn add_best_bid_minor_units(&mut self, best_bid_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(ReadOnlyMarketQuoteV1::VT_BEST_BID_MINOR_UNITS, best_bid_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_best_ask_minor_units(&mut self, best_ask_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(ReadOnlyMarketQuoteV1::VT_BEST_ASK_MINOR_UNITS, best_ask_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_last_price_minor_units(&mut self, last_price_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(ReadOnlyMarketQuoteV1::VT_LAST_PRICE_MINOR_UNITS, last_price_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_quote_hash(&mut self, quote_hash: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , u8>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(ReadOnlyMarketQuoteV1::VT_QUOTE_HASH, quote_hash);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> ReadOnlyMarketQuoteV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                ReadOnlyMarketQuoteV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<ReadOnlyMarketQuoteV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for ReadOnlyMarketQuoteV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("ReadOnlyMarketQuoteV1");
+                ds.field("instrument_id", &self.instrument_id());
+                ds.field("game_day", &self.game_day());
+                ds.field("state_generation", &self.state_generation());
+                ds.field("best_bid_minor_units", &self.best_bid_minor_units());
+                ds.field("best_ask_minor_units", &self.best_ask_minor_units());
+                ds.field("last_price_minor_units", &self.last_price_minor_units());
+                ds.field("quote_hash", &self.quote_hash());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct ReadOnlyMarketQuoteV1T {
+            pub instrument_id: Option<alloc::string::String>,
+            pub game_day: u32,
+            pub state_generation: u64,
+            pub best_bid_minor_units: i64,
+            pub best_ask_minor_units: i64,
+            pub last_price_minor_units: i64,
+            pub quote_hash: Option<alloc::vec::Vec<u8>>,
+        }
+
+        impl Default for ReadOnlyMarketQuoteV1T {
+            fn default() -> Self {
+                Self {
+                    instrument_id: None,
+                    game_day: 0,
+                    state_generation: 0,
+                    best_bid_minor_units: 0,
+                    best_ask_minor_units: 0,
+                    last_price_minor_units: 0,
+                    quote_hash: None,
+                }
+            }
+        }
+
+        impl ReadOnlyMarketQuoteV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<ReadOnlyMarketQuoteV1<'b>> {
+                let instrument_id = self.instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let game_day = self.game_day;
+                let state_generation = self.state_generation;
+                let best_bid_minor_units = self.best_bid_minor_units;
+                let best_ask_minor_units = self.best_ask_minor_units;
+                let last_price_minor_units = self.last_price_minor_units;
+                let quote_hash = self.quote_hash.as_ref().map(|x|{
+                    _fbb.create_vector(x)
+                });
+                ReadOnlyMarketQuoteV1::create(_fbb, &ReadOnlyMarketQuoteV1Args{
+                    instrument_id,
+                    game_day,
+                    state_generation,
+                    best_bid_minor_units,
+                    best_ask_minor_units,
+                    last_price_minor_units,
+                    quote_hash,
+                })
+            }
+        }
+
         pub enum ProtocolEnvelopeOffset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -1207,6 +1536,11 @@ pub mod sxb {
                     MessageBody::PayloadFragmentV1 => MessageBodyT::PayloadFragmentV1(alloc::boxed::Box::new(
                         self.body_as_payload_fragment_v1()
                             .expect("Invalid union table, expected `MessageBody::PayloadFragmentV1`.")
+                            .unpack()
+                    )),
+                    MessageBody::ReadOnlyMarketQuoteV1 => MessageBodyT::ReadOnlyMarketQuoteV1(alloc::boxed::Box::new(
+                        self.body_as_read_only_market_quote_v1()
+                            .expect("Invalid union table, expected `MessageBody::ReadOnlyMarketQuoteV1`.")
                             .unpack()
                     )),
                     _ => MessageBodyT::NONE,
@@ -1276,6 +1610,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn body_as_read_only_market_quote_v1(&self) -> Option<ReadOnlyMarketQuoteV1<'a>> {
+                if self.body_type() == MessageBody::ReadOnlyMarketQuoteV1 {
+                    self.body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { ReadOnlyMarketQuoteV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ProtocolEnvelope<'_> {
@@ -1289,6 +1638,7 @@ pub mod sxb {
                             MessageBody::HandshakeV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<HandshakeV1>>("MessageBody::HandshakeV1", pos),
                             MessageBody::SmallFrameV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SmallFrameV1>>("MessageBody::SmallFrameV1", pos),
                             MessageBody::PayloadFragmentV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<PayloadFragmentV1>>("MessageBody::PayloadFragmentV1", pos),
+                            MessageBody::ReadOnlyMarketQuoteV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<ReadOnlyMarketQuoteV1>>("MessageBody::ReadOnlyMarketQuoteV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -1365,6 +1715,13 @@ pub mod sxb {
                     },
                     MessageBody::PayloadFragmentV1 => {
                         if let Some(x) = self.body_as_payload_fragment_v1() {
+                            ds.field("body", &x)
+                        } else {
+                            ds.field("body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    MessageBody::ReadOnlyMarketQuoteV1 => {
+                        if let Some(x) = self.body_as_read_only_market_quote_v1() {
                             ds.field("body", &x)
                         } else {
                             ds.field("body", &"InvalidFlatbuffer: Union discriminant does not match value.")

@@ -3,17 +3,18 @@
 //! Crate：sxb-protocol
 //!
 //! 职责：
-//!   以单一 FlatBuffers schema 为源，提供 WP3 独立协议 spike 的握手、小帧、显式大载荷分片、
-//!   严格解码与分配/耗时采样接口。
+//!   以单一 FlatBuffers schema 为源，提供 WP3 独立协议切片的握手、小帧、只读行情模型、显式
+//!   大载荷分片、严格解码与分配/耗时采样接口。
 //!
 //! 边界与不变量：
 //!   不接入生产 ABI、JNI、存档或游戏生命周期；所有 wire 输入必须通过版本、长度、结构和指纹
 //!   校验，未知字段、未知枚举值和不完整分片均 fail-closed。
 //!
 //! 已知风险：
-//!   当前仅验证 Rust 往返与生成物一致性，真实 Java 8/17 运行时互操作和 JNI 分配/GC 指标尚未接入。
+//!   当前只验证生成物与 golden vector 的跨语言运行期互操作；未在真实 JRE 8 进程运行，且 JNI
+//!   分配/GC 指标与生产接线尚未验证。
 //!
-//! 最近修改：2026-12-19 21:24:00 +08:00
+//! 最近修改：2026-12-20 02:55:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -40,9 +41,10 @@ mod generated;
 use sha2::{Digest, Sha256};
 
 pub use codec::{
-    decode_handshake, decode_payload_fragment, decode_small_frame, encode_handshake,
-    encode_payload_fragment, encode_small_frame, validate_handshake, validate_payload_fragment,
-    validate_small_frame, Handshake, PayloadFragment, SmallFrame,
+    decode_handshake, decode_payload_fragment, decode_read_only_market_quote, decode_small_frame,
+    encode_handshake, encode_payload_fragment, encode_read_only_market_quote, encode_small_frame,
+    validate_handshake, validate_payload_fragment, validate_read_only_market_quote,
+    validate_small_frame, Handshake, PayloadFragment, ReadOnlyMarketQuote, SmallFrame,
 };
 pub use error::ProtocolError;
 pub use fragment::{fragment_payload, reassemble_payload, FragmentAssembler, ReassemblyLimits};
@@ -79,6 +81,9 @@ pub const MAX_FRAGMENT_CHUNK_BYTES: usize = 64 * 1024;
 
 /// 分片 transfer ID 的最大 UTF-8 字节数。
 pub const MAX_TRANSFER_ID_BYTES: usize = 128;
+
+/// 只读行情模型 instrument ID 的最大 UTF-8 字节数。
+pub const MAX_INSTRUMENT_ID_BYTES: usize = 96;
 
 /// FlatBuffers 根标识。
 pub const FILE_IDENTIFIER: &[u8; 4] = b"SXPB";

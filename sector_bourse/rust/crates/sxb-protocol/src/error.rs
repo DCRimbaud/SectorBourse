@@ -3,7 +3,8 @@
 //! Crate：sxb-protocol
 //!
 //! 职责：
-//!   为握手、wire 帧、FlatBuffers 严格结构检查、分片与重组提供无歧义的 fail-closed 错误。
+//!   为握手、wire 帧、只读行情模型、FlatBuffers 严格结构检查、分片与重组提供无歧义的
+//!   fail-closed 错误。
 //!
 //! 边界与不变量：
 //!   错误类型只承载静态上下文和已校验的数值，不吞掉协议不匹配；调用方不得在捕获错误后继续按
@@ -12,7 +13,7 @@
 //! 已知风险：
 //!   FlatBuffers 运行时校验错误直接保留其结构化原因；生产接入时需决定是否映射为稳定诊断码。
 //!
-//! 最近修改：2026-12-19 21:22:00 +08:00
+//! 最近修改：2026-12-20 02:55:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use flatbuffers::InvalidFlatbuffer;
@@ -97,6 +98,18 @@ pub enum ProtocolError {
     SmallFrameFlagsNotZero { actual: u16 },
     /// 小帧 payload 超过单帧边界。
     SmallFramePayloadTooLarge { actual: usize, maximum: usize },
+    /// 只读行情模型的 instrument ID 为空或超过边界。
+    InvalidInstrumentIdLength {
+        actual: usize,
+        minimum: usize,
+        maximum: usize,
+    },
+    /// 只读行情模型的 state generation 为 0。
+    InvalidQuoteStateGeneration,
+    /// 只读行情模型的价格字段不为正数。
+    NonPositiveQuotePrice { field: &'static str, actual: i64 },
+    /// 只读行情模型的最优买价高于最优卖价。
+    CrossedMarketQuote { best_bid: i64, best_ask: i64 },
     /// 分片 transfer ID 为空或超过边界。
     InvalidTransferIdLength {
         actual: usize,
@@ -242,6 +255,24 @@ impl Display for ProtocolError {
             Self::SmallFramePayloadTooLarge { actual, maximum } => write!(
                 formatter,
                 "small-frame payload exceeds {maximum} bytes: {actual}"
+            ),
+            Self::InvalidInstrumentIdLength {
+                actual,
+                minimum,
+                maximum,
+            } => write!(
+                formatter,
+                "instrument ID length {actual} outside {minimum}..={maximum}"
+            ),
+            Self::InvalidQuoteStateGeneration => {
+                formatter.write_str("read-only market quote state generation must be non-zero")
+            }
+            Self::NonPositiveQuotePrice { field, actual } => {
+                write!(formatter, "quote price field {field} must be positive, got {actual}")
+            }
+            Self::CrossedMarketQuote { best_bid, best_ask } => write!(
+                formatter,
+                "crossed market quote: best bid {best_bid} exceeds best ask {best_ask}"
             ),
             Self::InvalidTransferIdLength {
                 actual,
