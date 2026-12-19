@@ -1,0 +1,130 @@
+//! SXB-RUST-FILE-HEADER:BEGIN
+//! 文件：rust/crates/sxb-protocol/src/lib.rs
+//! Crate：sxb-protocol
+//!
+//! 职责：
+//!   以单一 FlatBuffers schema 为源，提供 WP3 独立协议 spike 的握手、小帧、显式大载荷分片、
+//!   严格解码与分配/耗时采样接口。
+//!
+//! 边界与不变量：
+//!   不接入生产 ABI、JNI、存档或游戏生命周期；所有 wire 输入必须通过版本、长度、结构和指纹
+//!   校验，未知字段、未知枚举值和不完整分片均 fail-closed。
+//!
+//! 已知风险：
+//!   当前仅验证 Rust 往返与生成物一致性，真实 Java 8/17 运行时互操作和 JNI 分配/GC 指标尚未接入。
+//!
+//! 最近修改：2026-12-19 21:24:00 +08:00
+//! SXB-RUST-FILE-HEADER:END
+#![deny(missing_docs)]
+
+mod codec;
+mod error;
+mod fragment;
+mod sampling;
+
+#[allow(
+    dead_code,
+    deprecated,
+    missing_docs,
+    unsafe_code,
+    unused_imports,
+    clippy::all,
+    clippy::arithmetic_side_effects,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unwrap_used
+)]
+#[path = "generated/sxb_protocol_generated.rs"]
+mod generated;
+
+use sha2::{Digest, Sha256};
+
+pub use codec::{
+    decode_handshake, decode_payload_fragment, decode_small_frame, encode_handshake,
+    encode_payload_fragment, encode_small_frame, validate_handshake, validate_payload_fragment,
+    validate_small_frame, Handshake, PayloadFragment, SmallFrame,
+};
+pub use error::ProtocolError;
+pub use fragment::{fragment_payload, reassemble_payload, FragmentAssembler, ReassemblyLimits};
+pub use sampling::{
+    AllocationMeter, LatencySummary, ProtocolOperation, ProtocolSample, ProtocolSampler,
+};
+
+/// FlatBuffers schema 生成的 `MessageKind`。
+pub use generated::sxb::protocol::MessageKind;
+
+/// 当前固定握手的 ABI 版本。
+pub const ABI_VERSION: u32 = 1;
+
+/// 当前固定握手的 core version。
+pub const CORE_VERSION: u32 = 1;
+
+/// 当前最小 spike 的固定 build ID。
+pub const BUILD_ID: &str = "wp3-protocol-spike-v1";
+
+/// 当前 schema 版本。
+pub const SCHEMA_VERSION: u16 = 1;
+
+/// 当前构建支持的最小 schema 版本。
+pub const MIN_SUPPORTED_SCHEMA_VERSION: u16 = 1;
+
+/// 当前构建支持的最大 schema 版本。
+pub const MAX_SUPPORTED_SCHEMA_VERSION: u16 = 1;
+
+/// 小帧 payload 的单帧字节边界，更大的载荷必须显式分片。
+pub const MAX_SMALL_FRAME_PAYLOAD_BYTES: usize = 64 * 1024;
+
+/// 单个大载荷分片允许携带的最大 chunk 字节数。
+pub const MAX_FRAGMENT_CHUNK_BYTES: usize = 64 * 1024;
+
+/// 分片 transfer ID 的最大 UTF-8 字节数。
+pub const MAX_TRANSFER_ID_BYTES: usize = 128;
+
+/// FlatBuffers 根标识。
+pub const FILE_IDENTIFIER: &[u8; 4] = b"SXPB";
+
+const PROTOCOL_FINGERPRINT_DOMAIN: &[u8] = b"SXB-PROTOCOL-FINGERPRINT-V1\0";
+const SCHEMA_SOURCE: &[u8] = include_bytes!("../../../../protocol/sxb_protocol.fbs");
+const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+
+/// 计算当前 schema 的 32 字节协议指纹。
+///
+/// 指纹输入是域分隔标签和按 LF 归一化后的同一份 `.fbs` 源字节，因此检出换行差异不会改变结果，
+/// 任何 schema 字段、类型或顺序变化都会改变指纹。
+#[must_use]
+pub fn protocol_fingerprint() -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(PROTOCOL_FINGERPRINT_DOMAIN);
+
+    let mut index = 0usize;
+    while index < SCHEMA_SOURCE.len() {
+        let byte = SCHEMA_SOURCE[index];
+        if byte == b'\r' {
+            hasher.update(b"\n");
+            let next_is_lf = SCHEMA_SOURCE
+                .get(index.saturating_add(1))
+                .is_some_and(|next| *next == b'\n');
+            index = index.saturating_add(if next_is_lf { 2 } else { 1 });
+        } else {
+            hasher.update([byte]);
+            index = index.saturating_add(1);
+        }
+    }
+
+    let digest = hasher.finalize();
+    let mut output = [0u8; 32];
+    output.copy_from_slice(digest.as_slice());
+    output
+}
+
+/// 返回当前 schema 协议指纹的小写十六进制文本。
+#[must_use]
+pub fn protocol_fingerprint_hex() -> String {
+    let fingerprint = protocol_fingerprint();
+    let mut output = String::with_capacity(64);
+    for byte in fingerprint {
+        output.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+        output.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
+    }
+    output
+}

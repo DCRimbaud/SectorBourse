@@ -1,0 +1,50 @@
+namespace sxb.protocol;
+
+file_identifier "SXPB";
+file_extension "sxpb";
+
+enum MessageKind : ushort {
+  Handshake = 1,
+  SmallFrame = 2,
+  PayloadFragment = 3,
+}
+
+table HandshakeV1 {
+  abi_version: uint;
+  core_version: uint;
+  build_id: string;
+  schema_version: ushort;
+  min_supported_schema_version: ushort;
+  max_supported_schema_version: ushort;
+  protocol_fingerprint: [ubyte];
+}
+
+table SmallFrameV1 {
+  message_id: ulong;
+  correlation_id: ulong;
+  kind: ushort;
+  flags: ushort;
+  payload: [ubyte];
+}
+
+table PayloadFragmentV1 {
+  transfer_id: string;
+  total_bytes: ulong;
+  payload_offset: ulong;
+  chunk_index: uint;
+  chunk_count: uint;
+  payload_sha256: [ubyte];
+  chunk: [ubyte];
+}
+
+union MessageBody {
+  HandshakeV1,
+  SmallFrameV1,
+  PayloadFragmentV1,
+}
+
+table ProtocolEnvelope {
+  body: MessageBody;
+}
+
+root_type ProtocolEnvelope;

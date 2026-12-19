@@ -22,6 +22,7 @@ members = [
   "crates/sxb-statestore",
   "crates/sxb-legacy-import",
   "crates/sxb-application",
+  "crates/sxb-protocol",
 ]
 resolver = "2"
 
@@ -32,6 +33,7 @@ rust-version = "1.85"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
+flatbuffers = "26.12.11"
 sha2 = "0.10.9"
 jni = "0.22.4"
 serde = { version = "1.0.228", features = ["derive"] }
