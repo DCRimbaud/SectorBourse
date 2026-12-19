@@ -106,6 +106,7 @@ mod sector_bourse_journal;
 mod source_pressure;
 mod terminal_acceptance_report_projection;
 mod terminal_display_settings_policy;
+mod wallet_effect_spine;
 mod wallet_journal;
 
 pub use account_valuation::{
@@ -398,6 +399,12 @@ pub use terminal_display_settings_policy::{
     resolve_terminal_display_settings, TerminalDisplaySettingsInputV1,
     TerminalDisplaySettingsResolutionV1, TerminalDisplaySettingsV1,
     TerminalDisplaySettingsWarningV1, TerminalWorkspaceV1,
+};
+pub use wallet_effect_spine::{
+    WalletEffectCallbackDispositionV1, WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1,
+    WalletEffectCandidateV1, WalletEffectCommitErrorV1, WalletEffectDirectionV1,
+    WalletEffectDispatchV1, WalletEffectErrorCodeV1, WalletEffectErrorV1, WalletEffectKindV1,
+    WalletEffectRequestV1, WalletEffectSpineV1, WalletEffectStateV1,
 };
 pub use wallet_journal::{
     decode_wallet_journal, encode_wallet_journal, SagaState, WalletIntent,
