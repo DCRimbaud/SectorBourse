@@ -322,39 +322,25 @@ final class InMemoryFillStagedMarketState implements FillStagedMarketStatePort {
   }
 
   /**
-   * 将一份已验证次日开盘状态追加到已提交父链。
+   * 发布一个已由 Rust 集合状态机完整校验的下一市场状态。
+   *
+   * <p>本方法只维护精确父链与单引用提交，不重复执行价格、时钟或开盘资格公式。
    *
    * @param expectedCurrent 当前精确已提交状态
-   * @param nextDay 已验证次日开盘状态
-   * @throws IllegalArgumentException 当前 lane 不在预期日边界时抛出
+   * @param next 已校验下一状态
    */
-  void appendNextDayState(
-      FillStagedCommitMarketStateV1 expectedCurrent, FillStagedCommitMarketStateV1 nextDay) {
+  void publishTransition(
+      FillStagedCommitMarketStateV1 expectedCurrent, FillStagedCommitMarketStateV1 next) {
     MutationBarrierV1.Lease lease = mutationBarrier.acquire();
     try {
       FillStagedCommitMarketStateV1 expected =
           Objects.requireNonNull(expectedCurrent, "expectedCurrent");
-      FillStagedCommitMarketStateV1 next = Objects.requireNonNull(nextDay, "nextDay");
-      if (current != expected
-          || !expected.snapshot().instrumentId().equals(next.snapshot().instrumentId())
-          || !expected.snapshot().generationId().equals(next.snapshot().generationId())
-          || expected.dayState().tickCursor() != expected.dayState().ticksPerDay()
-          || expected.snapshot().tick() != expected.dayState().ticksPerDay() - 1L
-          || next.snapshot().dayId() != Math.addExact(expected.snapshot().dayId(), 1L)
-          || next.snapshot().tick() != 0L
-          || next.dayState().tickCursor() != 0L
-          || next.dayState().dailyPlayerConsumed().units() != 0L
-          || next.snapshot().dailyPlayerConsumed().units() != 0L) {
-        throw new IllegalArgumentException(
-            "next-day opening state does not follow the current lane");
+      FillStagedCommitMarketStateV1 checkedNext = Objects.requireNonNull(next, "next");
+      if (current != expected || expected.equals(checkedNext)) {
+        throw new IllegalStateException("market lane transition target is stale or unchanged");
       }
-      for (org.sectorbourse.contracts.market.Quantity consumed : next.dayState().tickConsumed()) {
-        if (consumed.units() != 0L) {
-          throw new IllegalArgumentException("next-day opening consumption must be empty");
-        }
-      }
-      parents.put(next, expected);
-      current = next;
+      parents.put(checkedNext, expected);
+      current = checkedNext;
     } finally {
       lease.close();
     }

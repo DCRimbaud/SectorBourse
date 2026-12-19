@@ -366,6 +366,9 @@ public final class SectorBourseNativeBridge {
   /** 无状态成交后市场 lane 状态转移 ABI109。 */
   public static final int LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE = 109;
 
+  /** 无状态多 lane 市场集合推进、闭市与次日开盘 ABI111。 */
+  public static final int LIVE_OPERATION_TRANSITION_MARKET_LANE_SET = 111;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -1390,6 +1393,16 @@ public final class SectorBourseNativeBridge {
   public static String transitionFillMarketState(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE, requestJson);
+  }
+
+  /**
+   * 以纯值方式推进、闭市或应用一组同步市场 lane。
+   *
+   * @param requestJson 严格 camelCase 的全部市场状态与集合操作请求
+   * @return 全部闭合派生状态、空转换标记或稳定诊断
+   */
+  public static String transitionMarketLaneSet(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_TRANSITION_MARKET_LANE_SET, requestJson);
   }
 
   /**

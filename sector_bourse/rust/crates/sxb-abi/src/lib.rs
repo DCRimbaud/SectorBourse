@@ -36,6 +36,7 @@ mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
 mod live_runtime_handle;
 mod live_runtime_industry_disruption_valuation;
+mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod stateful_shadow;
 
@@ -159,6 +160,7 @@ const LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION: jint = 106;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE: jint = 107;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE: jint = 109;
+const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET: jint = 111;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -993,6 +995,12 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET if handle_id == 0 => Ok(
+            live_runtime_market_lane_set_transition::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
             Ok(live_runtime_handle::snapshot(handle_id))
         }
@@ -1228,6 +1236,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT, LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT,
         LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE,
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE,
+        LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET,
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE,
     };
 
@@ -1343,6 +1352,7 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE, 107);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT, 108);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE, 109);
+        assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET, 111);
     }
 
     #[test]

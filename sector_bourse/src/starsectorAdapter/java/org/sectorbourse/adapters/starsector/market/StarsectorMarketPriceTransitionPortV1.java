@@ -1,7 +1,8 @@
 /*
- * 职责：把市场价格转移、lane 推进/闭市、成交冲击与成交后市场状态输入转发给 Rust ABI103/107/108/109，并严格解析闭合结果。
+ * 职责：把市场价格转移、单 lane/多 lane 推进与闭市、成交冲击与成交后市场状态输入转发给 Rust ABI103/107/108/109/111，并严格解析闭合结果。
  * 边界：只序列化不可变市场值、校验协议字段并复制 Rust 返回的派生标量，不计算公式、版本或日游标。
  * 失败语义：畸形协议、非法价格、状态不一致或 Rust 拒绝全部 fail closed，禁止回退到 Java 算法。
+ * 最近修改：2026-12-19。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
@@ -29,6 +31,7 @@ import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
+import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
 
 /** 市场 tick 价格转移与 lane 状态推进的 Starsector Rust 端口。 */
 public final class StarsectorMarketPriceTransitionPortV1
@@ -80,6 +83,23 @@ public final class StarsectorMarketPriceTransitionPortV1
           "liquidityDayStateHash",
           "tickConsumedUnits",
           "diagnosticCode");
+  private static final Set<String> LANE_SET_RESULT_FIELDS =
+      fields("schemaVersion", "status", "states", "bundleHash", "diagnosticCode");
+  private static final Set<String> LANE_SET_STATE_FIELDS =
+      fields(
+          "instrumentId",
+          "snapshotTick",
+          "dayTickCursor",
+          "snapshotStateVersion",
+          "dayStateVersion",
+          "tickBudgetUnits",
+          "cleanMarkRaw",
+          "bidRaw",
+          "askRaw",
+          "executablePriceRaw",
+          "snapshotHash",
+          "liquidityDayStateHash",
+          "impactStateHash");
 
   /** 生产原生化实例。 */
   public static final StarsectorMarketPriceTransitionPortV1 INSTANCE =
@@ -87,12 +107,14 @@ public final class StarsectorMarketPriceTransitionPortV1
           SectorBourseNativeBridge::transitionMarketPrice,
           SectorBourseNativeBridge::transitionMarketLane,
           SectorBourseNativeBridge::transitionFillImpact,
-          SectorBourseNativeBridge::transitionFillMarketState);
+          SectorBourseNativeBridge::transitionFillMarketState,
+          SectorBourseNativeBridge::transitionMarketLaneSet);
 
   private final UnaryOperator<String> nativeCall;
   private final UnaryOperator<String> laneTransitionCall;
   private final UnaryOperator<String> impactTransitionCall;
   private final UnaryOperator<String> fillStateTransitionCall;
+  private final UnaryOperator<String> laneSetTransitionCall;
 
   /**
    * 使用单个调用函数创建端口，供不加载 DLL 的 ABI103/107 协议测试使用。
@@ -100,7 +122,7 @@ public final class StarsectorMarketPriceTransitionPortV1
    * @param nativeCall 只接收严格请求 JSON 的无状态原生调用
    */
   StarsectorMarketPriceTransitionPortV1(UnaryOperator<String> nativeCall) {
-    this(nativeCall, nativeCall, nativeCall, nativeCall);
+    this(nativeCall, nativeCall, nativeCall, nativeCall, unboundLaneSetTransitionCall());
   }
 
   /**
@@ -111,7 +133,7 @@ public final class StarsectorMarketPriceTransitionPortV1
    */
   StarsectorMarketPriceTransitionPortV1(
       UnaryOperator<String> nativeCall, UnaryOperator<String> laneTransitionCall) {
-    this(nativeCall, laneTransitionCall, nativeCall, nativeCall);
+    this(nativeCall, laneTransitionCall, nativeCall, nativeCall, unboundLaneSetTransitionCall());
   }
 
   /**
@@ -125,7 +147,12 @@ public final class StarsectorMarketPriceTransitionPortV1
       UnaryOperator<String> nativeCall,
       UnaryOperator<String> laneTransitionCall,
       UnaryOperator<String> impactTransitionCall) {
-    this(nativeCall, laneTransitionCall, impactTransitionCall, impactTransitionCall);
+    this(
+        nativeCall,
+        laneTransitionCall,
+        impactTransitionCall,
+        impactTransitionCall,
+        unboundLaneSetTransitionCall());
   }
 
   /**
@@ -141,12 +168,43 @@ public final class StarsectorMarketPriceTransitionPortV1
       UnaryOperator<String> laneTransitionCall,
       UnaryOperator<String> impactTransitionCall,
       UnaryOperator<String> fillStateTransitionCall) {
+    this(
+        nativeCall,
+        laneTransitionCall,
+        impactTransitionCall,
+        fillStateTransitionCall,
+        unboundLaneSetTransitionCall());
+  }
+
+  /**
+   * 使用五个显式原生调用函数创建端口。
+   *
+   * @param nativeCall ABI103 价格转移调用
+   * @param laneTransitionCall ABI107 单 lane 推进/闭市调用
+   * @param impactTransitionCall ABI108 成交冲击状态转移调用
+   * @param fillStateTransitionCall ABI109 成交后市场状态转移调用
+   * @param laneSetTransitionCall ABI111 多 lane 集合推进、闭市与次日开盘调用
+   */
+  StarsectorMarketPriceTransitionPortV1(
+      UnaryOperator<String> nativeCall,
+      UnaryOperator<String> laneTransitionCall,
+      UnaryOperator<String> impactTransitionCall,
+      UnaryOperator<String> fillStateTransitionCall,
+      UnaryOperator<String> laneSetTransitionCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
     this.laneTransitionCall = Objects.requireNonNull(laneTransitionCall, "laneTransitionCall");
     this.impactTransitionCall =
         Objects.requireNonNull(impactTransitionCall, "impactTransitionCall");
     this.fillStateTransitionCall =
         Objects.requireNonNull(fillStateTransitionCall, "fillStateTransitionCall");
+    this.laneSetTransitionCall =
+        Objects.requireNonNull(laneSetTransitionCall, "laneSetTransitionCall");
+  }
+
+  private static UnaryOperator<String> unboundLaneSetTransitionCall() {
+    return request -> {
+      throw new IllegalStateException("market lane-set transition call is unbound");
+    };
   }
 
   @Override
@@ -258,6 +316,34 @@ public final class StarsectorMarketPriceTransitionPortV1
         afterImpactState);
   }
 
+  @Override
+  public Optional<Map<String, FillStagedCommitMarketStateV1>> advanceAllSnapshotsToNextTick(
+      Map<String, FillStagedCommitMarketStateV1> current) {
+    Map<String, FillStagedCommitMarketStateV1> before = immutableSortedMarkets(current);
+    String response =
+        invoke(laneSetTransitionCall, laneSetRequest(before, "ADVANCE_ALL_TICK", null));
+    return parseLaneSetTransitionResponse(response, before);
+  }
+
+  @Override
+  public Optional<Map<String, FillStagedCommitMarketStateV1>> closeAllSnapshotsToDayEnd(
+      Map<String, FillStagedCommitMarketStateV1> current) {
+    Map<String, FillStagedCommitMarketStateV1> before = immutableSortedMarkets(current);
+    String response = invoke(laneSetTransitionCall, laneSetRequest(before, "CLOSE_ALL_DAY", null));
+    return parseLaneSetTransitionResponse(response, before);
+  }
+
+  @Override
+  public Map<String, FillStagedCommitMarketStateV1> applyNextDayOpen(
+      Map<String, FillStagedCommitMarketStateV1> current, MarketDayOpenBundleV1 bundle) {
+    Map<String, FillStagedCommitMarketStateV1> before = immutableSortedMarkets(current);
+    Objects.requireNonNull(bundle, "bundle");
+    String response =
+        invoke(laneSetTransitionCall, laneSetRequest(before, "APPLY_NEXT_DAY_OPEN", bundle));
+    Map<String, FillStagedCommitMarketStateV1> opened = parseNextDayOpenResponse(response, bundle);
+    return opened;
+  }
+
   private Optional<FillStagedCommitMarketStateV1> transitionLane(
       FillStagedCommitMarketStateV1 before, String operation) {
     Objects.requireNonNull(before, "before");
@@ -266,6 +352,50 @@ public final class StarsectorMarketPriceTransitionPortV1
             laneTransitionCall,
             laneRequest(before, Objects.requireNonNull(operation, "operation")));
     return parseLaneResponse(response, before);
+  }
+
+  static String laneSetRequest(
+      Map<String, FillStagedCommitMarketStateV1> current,
+      String operation,
+      MarketDayOpenBundleV1 bundle) {
+    Objects.requireNonNull(current, "current");
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("operation", Objects.requireNonNull(operation, "operation"));
+    root.put("markets", marketStatesMap(current));
+    if (bundle != null) {
+      root.put("dayId", Long.valueOf(bundle.dayId()));
+      root.put("bundleMarkets", marketStatesMap(bundle.markets()));
+    }
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  private static Map<String, Object> marketStatesMap(
+      Map<String, FillStagedCommitMarketStateV1> markets) {
+    Map<String, Object> out = new LinkedHashMap<String, Object>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry :
+        immutableSortedMarkets(markets).entrySet()) {
+      out.put(entry.getKey(), marketStateMap(entry.getValue()));
+    }
+    return out;
+  }
+
+  private static Map<String, FillStagedCommitMarketStateV1> immutableSortedMarkets(
+      Map<String, FillStagedCommitMarketStateV1> markets) {
+    Objects.requireNonNull(markets, "markets");
+    if (markets.isEmpty()) {
+      throw new IllegalArgumentException("market lane set must not be empty");
+    }
+    TreeMap<String, FillStagedCommitMarketStateV1> sorted =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : markets.entrySet()) {
+      String instrumentId = Objects.requireNonNull(entry.getKey(), "instrumentId");
+      FillStagedCommitMarketStateV1 state = Objects.requireNonNull(entry.getValue(), "marketState");
+      if (!instrumentId.equals(state.snapshot().instrumentId())) {
+        throw new IllegalArgumentException("market lane key differs from state instrument");
+      }
+      sorted.put(instrumentId, state);
+    }
+    return Collections.unmodifiableMap(sorted);
   }
 
   static String laneRequest(FillStagedCommitMarketStateV1 before, String operation) {
@@ -648,6 +778,231 @@ public final class StarsectorMarketPriceTransitionPortV1
       throw failure;
     } catch (RuntimeException failure) {
       throw new IllegalStateException("fill state transition returned invalid state", failure);
+    }
+  }
+
+  static Optional<Map<String, FillStagedCommitMarketStateV1>> parseLaneSetTransitionResponse(
+      String response, Map<String, FillStagedCommitMarketStateV1> before) {
+    Objects.requireNonNull(before, "before");
+    Map<String, Object> root = parseLaneSetEnvelope(response, "market lane-set transition");
+    String status = laneSetStatus(root, "market lane-set transition");
+    Object diagnostic = root.get("diagnosticCode");
+    if ("INVALID_INPUT".equals(status)) {
+      throw laneSetRejection(root, diagnostic, "market lane-set transition");
+    }
+    if ("NO_TRANSITION".equals(status)) {
+      if (diagnostic != null || root.get("states") != null || root.get("bundleHash") != null) {
+        throw new IllegalStateException("market lane-set no-transition payload is inconsistent");
+      }
+      return Optional.empty();
+    }
+    if (!"TRANSITIONED".equals(status) || diagnostic != null || root.get("bundleHash") != null) {
+      throw new IllegalStateException("market lane-set transition payload is inconsistent");
+    }
+    List<Map<String, Object>> stateMaps = requiredStateList(root, "market lane-set transition");
+    if (stateMaps.size() != before.size()) {
+      throw new IllegalStateException("market lane-set transition returned a different lane count");
+    }
+    Map<String, FillStagedCommitMarketStateV1> parsed =
+        parseReturnedLaneStates(stateMaps, before, "market lane-set transition", true);
+    return Optional.of(Collections.unmodifiableMap(parsed));
+  }
+
+  static Map<String, FillStagedCommitMarketStateV1> parseNextDayOpenResponse(
+      String response, MarketDayOpenBundleV1 bundle) {
+    Objects.requireNonNull(bundle, "bundle");
+    Map<String, Object> root = parseLaneSetEnvelope(response, "market day-open transition");
+    String status = laneSetStatus(root, "market day-open transition");
+    Object diagnostic = root.get("diagnosticCode");
+    if ("INVALID_INPUT".equals(status)) {
+      throw laneSetRejection(root, diagnostic, "market day-open transition");
+    }
+    if (!"TRANSITIONED".equals(status) || diagnostic != null) {
+      throw new IllegalStateException("market day-open transition payload is inconsistent");
+    }
+    String bundleHash = requiredString(root, "bundleHash");
+    if (!bundle.bundleHash().equals(bundleHash)) {
+      throw new IllegalStateException(
+          "market day-open transition returned an inconsistent bundle hash");
+    }
+    List<Map<String, Object>> stateMaps = requiredStateList(root, "market day-open transition");
+    if (stateMaps.size() != bundle.markets().size()) {
+      throw new IllegalStateException("market day-open transition returned a different lane count");
+    }
+    Map<String, FillStagedCommitMarketStateV1> parsed =
+        parseReturnedLaneStates(stateMaps, bundle.markets(), "market day-open transition", false);
+    if (!parsed.equals(bundle.markets())) {
+      throw new IllegalStateException("market day-open transition returned inconsistent states");
+    }
+    return Collections.unmodifiableMap(parsed);
+  }
+
+  private static Map<String, Object> parseLaneSetEnvelope(String response, String label) {
+    if (response == null) {
+      throw new IllegalStateException(label + " response is null");
+    }
+    Map<String, Object> root = parseObject(response, label);
+    if (!root.keySet().equals(LANE_SET_RESULT_FIELDS)) {
+      throw new IllegalStateException(label + " response fields are not canonical");
+    }
+    requireSchema(root, label);
+    return root;
+  }
+
+  private static String laneSetStatus(Map<String, Object> root, String label) {
+    Object status = root.get("status");
+    if (!(status instanceof String) || ((String) status).isEmpty()) {
+      throw new IllegalStateException(label + " response status is invalid");
+    }
+    return (String) status;
+  }
+
+  private static IllegalArgumentException laneSetRejection(
+      Map<String, Object> root, Object diagnostic, String label) {
+    if (!(diagnostic instanceof String)
+        || ((String) diagnostic).isEmpty()
+        || root.get("states") != null
+        || root.get("bundleHash") != null) {
+      throw new IllegalStateException(label + " failure payload is inconsistent");
+    }
+    return new IllegalArgumentException((String) diagnostic);
+  }
+
+  private static List<Map<String, Object>> requiredStateList(
+      Map<String, Object> root, String label) {
+    Object value = root.get("states");
+    if (!(value instanceof List<?>)) {
+      throw new IllegalStateException(label + " states are not an array");
+    }
+    List<?> source = (List<?>) value;
+    List<Map<String, Object>> result = new ArrayList<Map<String, Object>>(source.size());
+    for (Object item : source) {
+      result.add(requiredStateObject(item, label));
+    }
+    return result;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> requiredStateObject(Object value, String label) {
+    if (!(value instanceof Map<?, ?>)) {
+      throw new IllegalStateException(label + " state is not an object");
+    }
+    return (Map<String, Object>) value;
+  }
+
+  private static Map<String, FillStagedCommitMarketStateV1> parseReturnedLaneStates(
+      List<Map<String, Object>> stateMaps,
+      Map<String, FillStagedCommitMarketStateV1> before,
+      String label,
+      boolean requireChanged) {
+    Map<String, FillStagedCommitMarketStateV1> parsed =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map<String, Object> stateMap : stateMaps) {
+      if (!stateMap.keySet().equals(LANE_SET_STATE_FIELDS)) {
+        throw new IllegalStateException(label + " state fields are not canonical");
+      }
+      String instrumentId = requiredString(stateMap, "instrumentId");
+      FillStagedCommitMarketStateV1 prior = before.get(instrumentId);
+      if (prior == null || parsed.containsKey(instrumentId)) {
+        throw new IllegalStateException(label + " returned an unexpected or duplicate lane");
+      }
+      parsed.put(instrumentId, parseLaneSetState(stateMap, prior, requireChanged));
+    }
+    if (!parsed.keySet().equals(before.keySet())) {
+      throw new IllegalStateException(label + " returned an incomplete lane set");
+    }
+    return parsed;
+  }
+
+  private static FillStagedCommitMarketStateV1 parseLaneSetState(
+      Map<String, Object> stateMap, FillStagedCommitMarketStateV1 before, boolean requireChanged) {
+    String instrumentId = requiredString(stateMap, "instrumentId");
+    if (!before.snapshot().instrumentId().equals(instrumentId)) {
+      throw new IllegalStateException("market lane-set transition changed the lane identity");
+    }
+    long snapshotTick = requiredLong(stateMap, "snapshotTick");
+    long dayTickCursor = requiredLong(stateMap, "dayTickCursor");
+    long snapshotStateVersion = requiredLong(stateMap, "snapshotStateVersion");
+    long dayStateVersion = requiredLong(stateMap, "dayStateVersion");
+    long tickBudgetUnits = requiredLong(stateMap, "tickBudgetUnits");
+    long cleanMarkRaw = requiredLong(stateMap, "cleanMarkRaw");
+    long bidRaw = requiredLong(stateMap, "bidRaw");
+    long askRaw = requiredLong(stateMap, "askRaw");
+    long executablePriceRaw = requiredLong(stateMap, "executablePriceRaw");
+    String snapshotHash = requiredString(stateMap, "snapshotHash");
+    String dayStateHash = requiredString(stateMap, "liquidityDayStateHash");
+    String impactStateHash = requiredString(stateMap, "impactStateHash");
+    try {
+      LiquiditySnapshot oldSnapshot = before.snapshot();
+      LiquiditySnapshot nextSnapshot =
+          LiquiditySnapshot.create(
+              oldSnapshot.schemaVersion(),
+              oldSnapshot.canonicalEncodingVersion(),
+              oldSnapshot.instrumentId(),
+              snapshotTick,
+              oldSnapshot.dayId(),
+              oldSnapshot.generationId(),
+              Price.ofRaw(cleanMarkRaw),
+              Price.ofRaw(bidRaw),
+              Price.ofRaw(askRaw),
+              oldSnapshot.spreadBps(),
+              oldSnapshot.effectiveSpreadBps(),
+              oldSnapshot.lotSizeUnits(),
+              oldSnapshot.baseVolumeAtOpen(),
+              Quantity.ofUnits(tickBudgetUnits),
+              oldSnapshot.dailyPlayerBudget(),
+              oldSnapshot.dailyPlayerConsumed(),
+              oldSnapshot.permanentImpact(),
+              oldSnapshot.temporaryImpactCapBps(),
+              oldSnapshot.permanentImpactCapBps(),
+              oldSnapshot.inventoryPressureBps(),
+              oldSnapshot.inventoryPressureCapBps(),
+              oldSnapshot.impactStateVersion(),
+              oldSnapshot.impactStateHash(),
+              oldSnapshot.liquidityPolicyVersion(),
+              oldSnapshot.liquidityPolicyHash(),
+              oldSnapshot.marketBaseSnapshotHash(),
+              oldSnapshot.participantOpenInputId(),
+              oldSnapshot.participantOpenInputHash(),
+              oldSnapshot.participantLiquidityInputId(),
+              oldSnapshot.participantLiquidityInputHash(),
+              snapshotStateVersion);
+      if (!nextSnapshot.snapshotHash().equals(snapshotHash)) {
+        throw new IllegalStateException(
+            "market lane-set transition returned an inconsistent snapshot hash");
+      }
+      LiquidityDayState oldDay = before.dayState();
+      LiquidityDayState nextDay =
+          oldDay.withProgress(
+              oldDay.dailyPlayerConsumed(),
+              dayTickCursor,
+              oldDay.lastCommittedFillSeq(),
+              dayStateVersion);
+      if (!nextDay.liquidityDayStateHash().equals(dayStateHash)) {
+        throw new IllegalStateException(
+            "market lane-set transition returned an inconsistent day-state hash");
+      }
+      if (!before.impactState().impactStateHash().equals(impactStateHash)) {
+        throw new IllegalStateException(
+            "market lane-set transition changed the committed impact state");
+      }
+      FillStagedCommitMarketStateV1 next =
+          new FillStagedCommitMarketStateV1(
+              nextSnapshot,
+              nextDay,
+              before.impactState(),
+              before.instrumentStatus(),
+              before.availability(),
+              Price.ofRaw(executablePriceRaw),
+              before.participantContext());
+      if (requireChanged && next.equals(before)) {
+        throw new IllegalStateException("market lane-set transition did not change the lane state");
+      }
+      return next;
+    } catch (IllegalStateException failure) {
+      throw failure;
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException("market lane-set transition returned invalid state", failure);
     }
   }
 

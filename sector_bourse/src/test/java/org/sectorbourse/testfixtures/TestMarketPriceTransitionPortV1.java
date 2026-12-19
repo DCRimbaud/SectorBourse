@@ -7,8 +7,11 @@ package org.sectorbourse.testfixtures;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -21,6 +24,7 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
+import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
 
 /** 测试专用的确定性价格与双边报价独立实现。 */
 public final class TestMarketPriceTransitionPortV1
@@ -211,6 +215,106 @@ public final class TestMarketPriceTransitionPortV1
             before.availability(),
             before.executablePrice(),
             before.participantContext()));
+  }
+
+  @Override
+  public Optional<Map<String, FillStagedCommitMarketStateV1>> advanceAllSnapshotsToNextTick(
+      Map<String, FillStagedCommitMarketStateV1> current) {
+    validateSynchronizedLanes(current, false);
+    TreeMap<String, FillStagedCommitMarketStateV1> advanced =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : current.entrySet()) {
+      Optional<FillStagedCommitMarketStateV1> next = advanceSnapshotToNextTick(entry.getValue());
+      if (!next.isPresent()) {
+        return Optional.empty();
+      }
+      advanced.put(entry.getKey(), next.get());
+    }
+    validateSynchronizedLanes(advanced, false);
+    return Optional.of(Collections.unmodifiableMap(advanced));
+  }
+
+  @Override
+  public Optional<Map<String, FillStagedCommitMarketStateV1>> closeAllSnapshotsToDayEnd(
+      Map<String, FillStagedCommitMarketStateV1> current) {
+    validateSynchronizedLanes(current, true);
+    FillStagedCommitMarketStateV1 baseline = current.values().iterator().next();
+    if (baseline.dayState().tickCursor() == baseline.dayState().ticksPerDay()) {
+      return Optional.empty();
+    }
+    TreeMap<String, FillStagedCommitMarketStateV1> closed =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : current.entrySet()) {
+      Optional<FillStagedCommitMarketStateV1> next = closeDay(entry.getValue());
+      if (!next.isPresent()) {
+        throw new IllegalStateException("market lane did not publish a day close");
+      }
+      closed.put(entry.getKey(), next.get());
+    }
+    validateSynchronizedLanes(closed, true);
+    return Optional.of(Collections.unmodifiableMap(closed));
+  }
+
+  @Override
+  public Map<String, FillStagedCommitMarketStateV1> applyNextDayOpen(
+      Map<String, FillStagedCommitMarketStateV1> current, MarketDayOpenBundleV1 bundle) {
+    validateSynchronizedLanes(current, false);
+    if (!new ArrayList<String>(current.keySet()).equals(bundle.instrumentIds())) {
+      throw new IllegalArgumentException("day-open bundle lane set differs from portfolio");
+    }
+    FillStagedCommitMarketStateV1 baseline = current.values().iterator().next();
+    for (FillStagedCommitMarketStateV1 state : current.values()) {
+      if (state.dayState().tickCursor() != state.dayState().ticksPerDay()
+          || state.snapshot().tick() != state.dayState().ticksPerDay() - 1L) {
+        throw new IllegalStateException("portfolio lanes are not at a complete day end");
+      }
+    }
+    long expectedDay = Math.addExact(baseline.snapshot().dayId(), 1L);
+    if (bundle.dayId() != expectedDay) {
+      throw new IllegalArgumentException("day-open bundle is not the next market day");
+    }
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : bundle.markets().entrySet()) {
+      FillStagedCommitMarketStateV1 before = current.get(entry.getKey());
+      FillStagedCommitMarketStateV1 next = entry.getValue();
+      if (before == null
+          || !before.snapshot().generationId().equals(next.snapshot().generationId())
+          || !before.snapshot().instrumentId().equals(next.snapshot().instrumentId())
+          || before.dayState().ticksPerDay() != next.dayState().ticksPerDay()) {
+        throw new IllegalArgumentException("day-open bundle lane identity differs from runtime");
+      }
+    }
+    TreeMap<String, FillStagedCommitMarketStateV1> opened =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (String instrumentId : current.keySet()) {
+      opened.put(instrumentId, bundle.markets().get(instrumentId));
+    }
+    return Collections.unmodifiableMap(opened);
+  }
+
+  private static void validateSynchronizedLanes(
+      Map<String, FillStagedCommitMarketStateV1> lanes, boolean requireSharedCursor) {
+    if (lanes == null || lanes.isEmpty()) {
+      throw new IllegalStateException("market lane set must not be empty");
+    }
+    FillStagedCommitMarketStateV1 baseline = null;
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : lanes.entrySet()) {
+      FillStagedCommitMarketStateV1 current = entry.getValue();
+      if (!entry.getKey().equals(current.snapshot().instrumentId())) {
+        throw new IllegalStateException("market lane key differs from state instrument");
+      }
+      if (baseline == null) {
+        baseline = current;
+        continue;
+      }
+      if (!baseline.snapshot().generationId().equals(current.snapshot().generationId())
+          || baseline.snapshot().dayId() != current.snapshot().dayId()
+          || baseline.snapshot().tick() != current.snapshot().tick()
+          || baseline.dayState().ticksPerDay() != current.dayState().ticksPerDay()
+          || (requireSharedCursor
+              && baseline.dayState().tickCursor() != current.dayState().tickCursor())) {
+        throw new IllegalStateException("multi-lane market clocks diverged");
+      }
+    }
   }
 
   @Override

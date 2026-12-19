@@ -3,7 +3,7 @@
  * 关键契约：多 lane tick 推进、闭市和次日开盘必须 all-or-none，失败按逆字典序补偿。
  * 输入输出：确定性市场配置与已提交 lane 状态输入；有序、不可变 portfolio 读快照输出。
  * 失败边界：lane 时钟分歧、身份冲突或补偿失败时 fail closed，不暴露部分 lane 集合。
- * 最近修改：2026-12-13。
+ * 最近修改：2026-12-19。
  */
 package org.sectorbourse.adapters.persistence.memory.execution;
 
@@ -506,58 +506,37 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
   /**
    * 将全部同步 lane 作为一个 all-or-none 转移推进到下一可执行 tick。
    *
-   * <p>整个操作在 portfolio 共享变更屏障内运行。先校验每条 lane 位于同一当前 tick，再发布 全部下一状态；任一 lane 无法推进或发布失败时，在返回或抛出前回滚已发布
-   * lane。该方法不写入 语义 restore journal，该 schema 扩展仍属于独立持久化问题。
+   * <p>整个操作在 portfolio 共享变更屏障内运行。时钟一致性、日界和下一状态由注入的 Rust 集合状态机校验并计算； 本方法只发布结果，任一 lane
+   * 发布失败时按逆字典序回滚已发布状态。该方法不写入语义 restore journal。
    *
    * @return 按工具索引的不可变推进状态；全部 lane 日终时为空
    * @throws IllegalStateException lane 时钟分歧或回滚无法完成时抛出
    */
   public Optional<Map<String, FillStagedCommitMarketStateV1>> advanceAllSnapshotsToNextTick() {
     MutationBarrierV1.Lease lease = router.mutationBarrier().acquire();
-    TreeMap<String, FillStagedCommitMarketStateV1> beforeStates =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
-    TreeMap<String, FillStagedCommitMarketStateV1> nextStates =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
-    TreeMap<String, FillStagedCommitMarketStateV1> published =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
     try {
-      FillStagedCommitMarketStateV1 baseline = null;
-      for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
-        FillStagedCommitMarketStateV1 current =
-            entry
-                .getValue()
-                .currentMarketState()
-                .orElseThrow(
-                    () -> new IllegalStateException("committed market state is unavailable"));
-        if (baseline == null) {
-          baseline = current;
-        } else {
-          if (!baseline.snapshot().generationId().equals(current.snapshot().generationId())
-              || baseline.snapshot().dayId() != current.snapshot().dayId()
-              || baseline.snapshot().tick() != current.snapshot().tick()
-              || baseline.dayState().ticksPerDay() != current.dayState().ticksPerDay()) {
-            throw new IllegalStateException("multi-lane market clocks diverged");
-          }
-        }
-        beforeStates.put(entry.getKey(), current);
+      TreeMap<String, FillStagedCommitMarketStateV1> beforeStates = captureCurrentMarketsLocked();
+      Optional<Map<String, FillStagedCommitMarketStateV1>> transitioned =
+          priceTransition.advanceAllSnapshotsToNextTick(Collections.unmodifiableMap(beforeStates));
+      if (!transitioned.isPresent()) {
+        return Optional.empty();
       }
-
-      for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
-        FillStagedCommitMarketStateV1 before = beforeStates.get(entry.getKey());
-        Optional<FillStagedCommitMarketStateV1> next = entry.getValue().advanceSnapshotToNextTick();
-        if (!next.isPresent()) {
-          rollbackPublished(published, lanes);
-          return Optional.empty();
+      TreeMap<String, FillStagedCommitMarketStateV1> nextStates =
+          copyReturnedLaneStates(transitioned.get(), "advance");
+      TreeMap<String, FillStagedCommitMarketStateV1> published =
+          new TreeMap<String, FillStagedCommitMarketStateV1>();
+      try {
+        for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
+          String instrumentId = entry.getKey();
+          FillStagedCommitMarketStateV1 next = nextStates.get(instrumentId);
+          entry.getValue().publishTransition(beforeStates.get(instrumentId), next);
+          published.put(instrumentId, next);
         }
-        nextStates.put(entry.getKey(), next.get());
-        if (!next.get().equals(before)) {
-          published.put(entry.getKey(), next.get());
-        }
+        return Optional.of(Collections.unmodifiableMap(nextStates));
+      } catch (RuntimeException | Error failure) {
+        rollbackPublished(published, lanes);
+        throw failure;
       }
-      return Optional.of(Collections.unmodifiableMap(nextStates));
-    } catch (RuntimeException | Error failure) {
-      rollbackPublished(published, lanes);
-      throw failure;
     } finally {
       lease.close();
     }
@@ -566,65 +545,45 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
   /**
    * 将全部同步 lane 在当前最后可执行 tick 上作为一个原子转移闭市。
    *
-   * <p>价格、消耗、impact 和工具状态保持不变，仅推进日游标和状态版本。因此 campaign day 在没有最终成交时结束，也可安全使用该方法。
+   * <p>时钟、日界与闭市结果由 Rust 集合状态机校验并计算；本方法只发布结果并在失败时回滚。
    *
    * @return 按工具索引的不可变闭市状态；全部 lane 已闭市时为空
    * @throws IllegalStateException lane 分歧或未位于最后可执行 tick 时抛出
    */
   public Optional<Map<String, FillStagedCommitMarketStateV1>> closeAllSnapshotsToDayEnd() {
     MutationBarrierV1.Lease lease = router.mutationBarrier().acquire();
-    TreeMap<String, FillStagedCommitMarketStateV1> closed =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
     try {
-      FillStagedCommitMarketStateV1 baseline = null;
-      boolean alreadyClosed = false;
-      for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
-        FillStagedCommitMarketStateV1 current =
-            entry
-                .getValue()
-                .currentMarketState()
-                .orElseThrow(
-                    () -> new IllegalStateException("committed market state is unavailable"));
-        if (baseline == null) {
-          baseline = current;
-        } else if (!baseline.snapshot().generationId().equals(current.snapshot().generationId())
-            || baseline.snapshot().dayId() != current.snapshot().dayId()
-            || baseline.snapshot().tick() != current.snapshot().tick()
-            || baseline.dayState().ticksPerDay() != current.dayState().ticksPerDay()
-            || baseline.dayState().tickCursor() != current.dayState().tickCursor()) {
-          throw new IllegalStateException("portfolio lanes are not synchronized for day close");
-        }
-        if (current.dayState().tickCursor() == current.dayState().ticksPerDay()) {
-          alreadyClosed = true;
-        }
-      }
-      if (alreadyClosed) {
+      TreeMap<String, FillStagedCommitMarketStateV1> beforeStates = captureCurrentMarketsLocked();
+      Optional<Map<String, FillStagedCommitMarketStateV1>> transitioned =
+          priceTransition.closeAllSnapshotsToDayEnd(Collections.unmodifiableMap(beforeStates));
+      if (!transitioned.isPresent()) {
         return Optional.empty();
       }
-
-      for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
-        FillStagedCommitMarketStateV1 next =
-            entry
-                .getValue()
-                .closeDay()
-                .orElseThrow(
-                    () -> new IllegalStateException("market lane did not publish a day close"));
-        closed.put(entry.getKey(), next);
+      TreeMap<String, FillStagedCommitMarketStateV1> closed =
+          copyReturnedLaneStates(transitioned.get(), "day close");
+      TreeMap<String, FillStagedCommitMarketStateV1> published =
+          new TreeMap<String, FillStagedCommitMarketStateV1>();
+      try {
+        for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
+          String instrumentId = entry.getKey();
+          FillStagedCommitMarketStateV1 next = closed.get(instrumentId);
+          entry.getValue().publishTransition(beforeStates.get(instrumentId), next);
+          published.put(instrumentId, next);
+        }
+        return Optional.of(Collections.unmodifiableMap(closed));
+      } catch (RuntimeException | Error failure) {
+        rollbackDayClose(published, lanes, failure);
+        throw failure;
       }
-      return Optional.of(Collections.unmodifiableMap(closed));
-    } catch (RuntimeException | Error failure) {
-      rollbackDayClose(closed, lanes, failure);
-      throw failure;
     } finally {
       lease.close();
     }
   }
 
   /**
-   * 追加一份由外部完整校验的次日开盘 bundle。
+   * 应用一份由 Rust 集合状态机校验的次日开盘 bundle。
    *
-   * <p>bundle 必须精确包含当前 lane 集合、相同 generation 和 {@code currentDay + 1}；每条 lane 必须位于 tick 0
-   * 且游标为空。本方法不创建价格或流动性值，发布在共享屏障内保持 all-or-none。
+   * <p>日期、代次、lane 集合和开盘不变量由注入端口校验；本方法在共享屏障内保持 all-or-none 发布， 不创建价格或流动性值。
    *
    * @param bundle 已完成校验的次日开盘 bundle
    * @return 按工具索引的不可变已发布开盘状态
@@ -634,67 +593,67 @@ public final class InMemoryFillStagedCommitRuntimePortfolio
   public Map<String, FillStagedCommitMarketStateV1> applyNextDayOpen(MarketDayOpenBundleV1 bundle) {
     Objects.requireNonNull(bundle, "bundle");
     MutationBarrierV1.Lease lease = router.mutationBarrier().acquire();
-    TreeMap<String, FillStagedCommitMarketStateV1> beforeStates =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
-    TreeMap<String, FillStagedCommitMarketStateV1> published =
-        new TreeMap<String, FillStagedCommitMarketStateV1>();
     try {
-      if (!instrumentIds.equals(bundle.instrumentIds())) {
-        throw new IllegalArgumentException("day-open bundle lane set differs from portfolio");
-      }
-      FillStagedCommitMarketStateV1 baseline = null;
-      for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
-        FillStagedCommitMarketStateV1 current =
-            entry
-                .getValue()
-                .currentMarketState()
-                .orElseThrow(
-                    () -> new IllegalStateException("committed market state is unavailable"));
-        if (baseline == null) {
-          baseline = current;
-        } else if (!baseline.snapshot().generationId().equals(current.snapshot().generationId())
-            || baseline.snapshot().dayId() != current.snapshot().dayId()
-            || baseline.dayState().ticksPerDay() != current.dayState().ticksPerDay()) {
-          throw new IllegalStateException("portfolio lanes are not on one market day");
-        }
-        if (current.dayState().tickCursor() != current.dayState().ticksPerDay()
-            || current.snapshot().tick() != current.dayState().ticksPerDay() - 1L) {
-          throw new IllegalStateException("portfolio lanes are not at a complete day end");
-        }
-        beforeStates.put(entry.getKey(), current);
-      }
-      long expectedDay = Math.addExact(baseline.snapshot().dayId(), 1L);
-      if (bundle.dayId() != expectedDay) {
-        throw new IllegalArgumentException("day-open bundle is not the next market day");
-      }
-      for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : bundle.markets().entrySet()) {
-        FillStagedCommitMarketStateV1 before = beforeStates.get(entry.getKey());
-        FillStagedCommitMarketStateV1 next = entry.getValue();
-        if (before == null
-            || !before.snapshot().generationId().equals(next.snapshot().generationId())
-            || !before.snapshot().instrumentId().equals(next.snapshot().instrumentId())
-            || before.dayState().ticksPerDay() != next.dayState().ticksPerDay()) {
-          throw new IllegalArgumentException("day-open bundle lane identity differs from runtime");
-        }
-      }
-      for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
-        FillStagedCommitMarketStateV1 before = beforeStates.get(entry.getKey());
-        FillStagedCommitMarketStateV1 next = bundle.markets().get(entry.getKey());
-        entry.getValue().appendNextDayState(before, next);
-        published.put(entry.getKey(), next);
-      }
-      return Collections.unmodifiableMap(published);
-    } catch (RuntimeException | Error failure) {
+      TreeMap<String, FillStagedCommitMarketStateV1> beforeStates = captureCurrentMarketsLocked();
+      Map<String, FillStagedCommitMarketStateV1> opened =
+          priceTransition.applyNextDayOpen(Collections.unmodifiableMap(beforeStates), bundle);
+      TreeMap<String, FillStagedCommitMarketStateV1> openedStates =
+          copyReturnedLaneStates(opened, "day open");
+      TreeMap<String, FillStagedCommitMarketStateV1> published =
+          new TreeMap<String, FillStagedCommitMarketStateV1>();
       try {
-        rollbackAppendedNextDay(published, lanes);
-      } catch (RuntimeException rollbackFailure) {
-        rollbackFailure.addSuppressed(failure);
-        throw rollbackFailure;
+        for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
+          String instrumentId = entry.getKey();
+          FillStagedCommitMarketStateV1 next = openedStates.get(instrumentId);
+          entry.getValue().publishTransition(beforeStates.get(instrumentId), next);
+          published.put(instrumentId, next);
+        }
+        return Collections.unmodifiableMap(openedStates);
+      } catch (RuntimeException | Error failure) {
+        try {
+          rollbackAppendedNextDay(published, lanes);
+        } catch (RuntimeException rollbackFailure) {
+          rollbackFailure.addSuppressed(failure);
+          throw rollbackFailure;
+        }
+        throw failure;
       }
-      throw failure;
     } finally {
       lease.close();
     }
+  }
+
+  /** 在已持有共享屏障时按字典序捕获全部 lane 当前状态。 */
+  private TreeMap<String, FillStagedCommitMarketStateV1> captureCurrentMarketsLocked() {
+    TreeMap<String, FillStagedCommitMarketStateV1> current =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map.Entry<String, InMemoryFillStagedCommitRuntime> entry : lanes.entrySet()) {
+      FillStagedCommitMarketStateV1 state =
+          entry
+              .getValue()
+              .currentMarketState()
+              .orElseThrow(
+                  () -> new IllegalStateException("committed market state is unavailable"));
+      current.put(entry.getKey(), state);
+    }
+    return current;
+  }
+
+  /** 校验端口返回的 lane 集合结构完整，并复制为按工具标识排序的不可变候选。 */
+  private TreeMap<String, FillStagedCommitMarketStateV1> copyReturnedLaneStates(
+      Map<String, FillStagedCommitMarketStateV1> returned, String operation) {
+    Objects.requireNonNull(returned, operation + " returned no lane map");
+    if (!returned.keySet().equals(lanes.keySet())) {
+      throw new IllegalStateException(operation + " returned a different lane set");
+    }
+    TreeMap<String, FillStagedCommitMarketStateV1> copied =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : returned.entrySet()) {
+      copied.put(
+          Objects.requireNonNull(entry.getKey(), "instrumentId"),
+          Objects.requireNonNull(entry.getValue(), "nextMarketState"));
+    }
+    return copied;
   }
 
   /** 按逆字典序回滚已发布 lane；补偿失败时 fail closed。 */

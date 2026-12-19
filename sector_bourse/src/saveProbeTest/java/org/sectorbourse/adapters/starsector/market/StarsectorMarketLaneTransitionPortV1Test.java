@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +30,8 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
+import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
+import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 
 class StarsectorMarketLaneTransitionPortV1Test {
   private static final String HASH_A = repeat('a');
@@ -106,6 +109,163 @@ class StarsectorMarketLaneTransitionPortV1Test {
                 before));
   }
 
+  @Test
+  void forwardsAbi111LaneSetTransitionsAndPreservesClosedHashes() {
+    assertEquals(111, SectorBourseNativeBridge.LIVE_OPERATION_TRANSITION_MARKET_LANE_SET);
+    FillStagedCommitMarketStateV1 before = marketState(0L, 0L);
+    Map<String, FillStagedCommitMarketStateV1> expectedMap =
+        TestMarketPriceTransitionPortV1.INSTANCE
+            .advanceAllSnapshotsToNextTick(Collections.singletonMap("equity:a", before))
+            .orElseThrow();
+    FillStagedCommitMarketStateV1 expected = expectedMap.get("equity:a");
+    AtomicReference<String> captured = new AtomicReference<String>();
+    StarsectorMarketPriceTransitionPortV1 port =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> {
+              throw new AssertionError("ABI103 must not be used for lane-set transition");
+            },
+            request -> {
+              throw new AssertionError("ABI107 must not be used for lane-set transition");
+            },
+            request -> {
+              throw new AssertionError("ABI108 must not be used for lane-set transition");
+            },
+            request -> {
+              throw new AssertionError("ABI109 must not be used for lane-set transition");
+            },
+            request -> {
+              captured.set(request);
+              return laneSetTransitioned(expected, null);
+            });
+
+    Optional<Map<String, FillStagedCommitMarketStateV1>> advanced =
+        port.advanceAllSnapshotsToNextTick(Collections.singletonMap("equity:a", before));
+
+    assertTrue(advanced.isPresent());
+    assertEquals(expectedMap, advanced.get());
+    Map<String, Object> requestJson = StrictJson.parseObject(captured.get());
+    assertEquals("ADVANCE_ALL_TICK", requestJson.get("operation"));
+    @SuppressWarnings("unchecked")
+    Map<String, Object> markets = (Map<String, Object>) requestJson.get("markets");
+    assertEquals(Collections.singleton("equity:a"), markets.keySet());
+
+    FillStagedCommitMarketStateV1 dayEnd = marketState(3L, 3L);
+    Map<String, FillStagedCommitMarketStateV1> closed =
+        Collections.singletonMap("equity:a", dayEnd);
+    Optional<Map<String, FillStagedCommitMarketStateV1>> closedExpected =
+        TestMarketPriceTransitionPortV1.INSTANCE.closeAllSnapshotsToDayEnd(closed);
+    StarsectorMarketPriceTransitionPortV1 closePort =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> laneSetTransitioned(closedExpected.orElseThrow().get("equity:a"), null));
+    assertEquals(closedExpected, closePort.closeAllSnapshotsToDayEnd(closed));
+  }
+
+  @Test
+  void appliesAbi111NextDayOpenAndRejectsInconsistentBundleHash() {
+    Map<String, FillStagedCommitMarketStateV1> closed =
+        new LinkedHashMap<String, FillStagedCommitMarketStateV1>();
+    closed.put("equity:a", marketState(3L, 4L));
+    FillStagedCommitMarketStateV1 nextDay = marketState(8L, 0L, 0L);
+    MarketDayOpenBundleV1 bundle =
+        new MarketDayOpenBundleV1(8L, Collections.singletonMap("equity:a", nextDay));
+    AtomicReference<String> captured = new AtomicReference<String>();
+    StarsectorMarketPriceTransitionPortV1 port =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              captured.set(request);
+              return laneSetTransitioned(nextDay, bundle.bundleHash());
+            });
+
+    Map<String, FillStagedCommitMarketStateV1> opened = port.applyNextDayOpen(closed, bundle);
+
+    assertEquals(bundle.markets(), opened);
+    Map<String, Object> requestJson = StrictJson.parseObject(captured.get());
+    assertEquals("APPLY_NEXT_DAY_OPEN", requestJson.get("operation"));
+    assertEquals(Long.valueOf(8L), requestJson.get("dayId"));
+    assertTrue(requestJson.containsKey("bundleMarkets"));
+
+    StarsectorMarketPriceTransitionPortV1 wrongHash =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> laneSetTransitioned(nextDay, repeat('0')));
+    assertThrows(IllegalStateException.class, () -> wrongHash.applyNextDayOpen(closed, bundle));
+  }
+
+  @Test
+  void unboundLaneSetPortAndMalformedAbi111PayloadsFailClosed() {
+    FillStagedCommitMarketStateV1 before = marketState(0L, 0L);
+    StarsectorMarketPriceTransitionPortV1 unbound =
+        new StarsectorMarketPriceTransitionPortV1(request -> emptyResponse("NO_TRANSITION", null));
+    assertThrows(
+        IllegalStateException.class,
+        () -> unbound.advanceAllSnapshotsToNextTick(Collections.singletonMap("equity:a", before)));
+
+    StarsectorMarketPriceTransitionPortV1 rejected =
+        new StarsectorMarketPriceTransitionPortV1(
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> {
+              throw new AssertionError();
+            },
+            request -> laneSetEmpty("INVALID_INPUT", "SXB-MARKET-LANE-CLOCK"));
+    IllegalArgumentException failure =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                rejected.advanceAllSnapshotsToNextTick(
+                    Collections.singletonMap("equity:a", before)));
+    assertEquals("SXB-MARKET-LANE-CLOCK", failure.getMessage());
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorMarketPriceTransitionPortV1.parseLaneSetTransitionResponse(
+                "{\"schemaVersion\":1,\"status\":\"NO_TRANSITION\",\"states\":null,"
+                    + "\"bundleHash\":null,\"diagnosticCode\":null,\"extra\":1}",
+                Collections.singletonMap("equity:a", before)));
+  }
+
   private static String transitioned(
       long tick,
       long cursor,
@@ -147,7 +307,58 @@ class StarsectorMarketLaneTransitionPortV1Test {
         + "}";
   }
 
+  private static String laneSetTransitioned(
+      FillStagedCommitMarketStateV1 state, String bundleHash) {
+    return "{\"schemaVersion\":1,\"status\":\"TRANSITIONED\",\"states\":["
+        + laneSetState(state)
+        + "],\"bundleHash\":"
+        + (bundleHash == null ? "null" : "\"" + bundleHash + "\"")
+        + ",\"diagnosticCode\":null}";
+  }
+
+  private static String laneSetState(FillStagedCommitMarketStateV1 state) {
+    return "{\"instrumentId\":\""
+        + state.snapshot().instrumentId()
+        + "\",\"snapshotTick\":"
+        + state.snapshot().tick()
+        + ",\"dayTickCursor\":"
+        + state.dayState().tickCursor()
+        + ",\"snapshotStateVersion\":"
+        + state.snapshot().stateVersion()
+        + ",\"dayStateVersion\":"
+        + state.dayState().stateVersion()
+        + ",\"tickBudgetUnits\":"
+        + state.snapshot().tickBudget().units()
+        + ",\"cleanMarkRaw\":"
+        + state.snapshot().cleanMark().raw()
+        + ",\"bidRaw\":"
+        + state.snapshot().bid().raw()
+        + ",\"askRaw\":"
+        + state.snapshot().ask().raw()
+        + ",\"executablePriceRaw\":"
+        + state.executablePrice().raw()
+        + ",\"snapshotHash\":\""
+        + state.snapshot().snapshotHash()
+        + "\",\"liquidityDayStateHash\":\""
+        + state.dayState().liquidityDayStateHash()
+        + "\",\"impactStateHash\":\""
+        + state.impactState().impactStateHash()
+        + "\"}";
+  }
+
+  private static String laneSetEmpty(String status, String diagnostic) {
+    return "{\"schemaVersion\":1,\"status\":\""
+        + status
+        + "\",\"states\":null,\"bundleHash\":null,\"diagnosticCode\":"
+        + (diagnostic == null ? "null" : "\"" + diagnostic + "\"")
+        + "}";
+  }
+
   private static FillStagedCommitMarketStateV1 marketState(long tick, long cursor) {
+    return marketState(7L, tick, cursor);
+  }
+
+  private static FillStagedCommitMarketStateV1 marketState(long dayId, long tick, long cursor) {
     ImpactState impact =
         ImpactState.create(
             1,
@@ -189,7 +400,7 @@ class StarsectorMarketLaneTransitionPortV1Test {
             1,
             1,
             "equity:a",
-            7L,
+            dayId,
             "0000000001",
             1L,
             HASH_A,
@@ -215,7 +426,7 @@ class StarsectorMarketLaneTransitionPortV1Test {
             1,
             "equity:a",
             tick,
-            7L,
+            dayId,
             "0000000001",
             Price.ofRaw(100_000L),
             Price.ofRaw(99_500L),

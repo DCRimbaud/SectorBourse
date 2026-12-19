@@ -5,6 +5,7 @@
 
 package org.sectorbourse.contracts.execution.fill;
 
+import java.util.Map;
 import java.util.Optional;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.market.ImpactState;
@@ -144,6 +145,43 @@ public interface FillStagedMarketStatePort extends MutationBarrierAwareV1 {
         long fillSequence,
         ImpactState afterImpactState) {
       throw new IllegalStateException("fill market state transition port is unbound");
+    }
+
+    /**
+     * 将一组同步 lane 作为一个原子结果推进到下一可执行 tick。
+     *
+     * <p>实现必须由 Rust 单源集合状态机校验时钟并生成全部下一状态；Java 只发布返回结果。
+     *
+     * @param current 按工具标识索引的当前不可变市场状态
+     * @return 全部下一状态；全部 lane 日终时为空
+     */
+    default Optional<Map<String, FillStagedCommitMarketStateV1>> advanceAllSnapshotsToNextTick(
+        Map<String, FillStagedCommitMarketStateV1> current) {
+      throw new IllegalStateException("market lane-set transition port is unbound");
+    }
+
+    /**
+     * 将一组同步 lane 原子切换到完整日终闭市状态。
+     *
+     * @param current 按工具标识索引的当前不可变市场状态
+     * @return 全部闭市状态；全部 lane 已闭市时为空
+     */
+    default Optional<Map<String, FillStagedCommitMarketStateV1>> closeAllSnapshotsToDayEnd(
+        Map<String, FillStagedCommitMarketStateV1> current) {
+      throw new IllegalStateException("market lane-set transition port is unbound");
+    }
+
+    /**
+     * 校验并应用完整次日开盘 bundle。
+     *
+     * @param current 当前处于完整日终的 lane 集合
+     * @param bundle 待应用的下一交易日完整开盘状态
+     * @return Rust 校验后的全部开盘状态
+     */
+    default Map<String, FillStagedCommitMarketStateV1> applyNextDayOpen(
+        Map<String, FillStagedCommitMarketStateV1> current,
+        org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1 bundle) {
+      throw new IllegalStateException("market lane-set transition port is unbound");
     }
   }
 

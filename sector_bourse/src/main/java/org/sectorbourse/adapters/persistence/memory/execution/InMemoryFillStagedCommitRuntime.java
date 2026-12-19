@@ -313,10 +313,10 @@ public final class InMemoryFillStagedCommitRuntime implements FillStagedCommitEx
     market.rollbackNextDay(opened);
   }
 
-  /** 为 portfolio 协调器追加一个已验证次日开盘状态。 */
-  void appendNextDayState(
-      FillStagedCommitMarketStateV1 expectedCurrent, FillStagedCommitMarketStateV1 nextDay) {
-    market.appendNextDayState(expectedCurrent, nextDay);
+  /** 发布一个已由 Rust 集合状态机校验的下一市场状态。 */
+  void publishTransition(
+      FillStagedCommitMarketStateV1 expectedCurrent, FillStagedCommitMarketStateV1 next) {
+    market.publishTransition(expectedCurrent, next);
   }
 
   /**
