@@ -52,7 +52,8 @@ public final class StarsectorMarketClockCatchUpV1 {
   /**
    * 从当前游标开始，最多消耗 maximumSteps 个操作，把市场日推进到 targetDay。
    *
-   * <p>每日先补齐最后一个可执行 tick，再依次收盘、观察实际关闭日、开盘下一日。DAY 订单过期由 Rust 权威在 tick rollover 中独占执行。因而单次调用可以处理月末日期跳变或游戏倍速造成的多日差距，同时保持每步都有界。
+   * <p>每日先补齐最后一个可执行 tick，再依次收盘、观察实际关闭日、开盘下一日。DAY 订单过期由 Rust 权威在 tick rollover
+   * 中独占执行。因而单次调用可以处理月末日期跳变或游戏倍速造成的多日差距，同时保持每步都有界。
    */
   public static int advanceToCampaignDay(
       OperationsV1 operations,
