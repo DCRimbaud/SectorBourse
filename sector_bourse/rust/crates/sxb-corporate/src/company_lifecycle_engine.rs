@@ -1,0 +1,3270 @@
+//! 公司生命周期策略、目录别名与确定性状态机。
+//!
+//! 本模块负责目录身份解析、观察批次幂等处理、环境重置、市场缺失/墓碑/重生/替换、所有权
+//! 复核、停牌/退市/结算与暂存发布。所有状态均先用候选副本计算，再整体替换当前 owner；
+//! 失败不留下半状态。
+
+use super::{
+    category_for_sector, hash_text, require_identifier, require_java_int, require_java_long,
+    writer, CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyError, CompanyIdentityV1,
+    CompanyLifecycleBatchRecordV1, CompanyLifecycleBlockerV1, CompanyLifecycleEventV1,
+    CompanyLifecycleReasonCodeV1, CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1,
+    CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility,
+    CompanyObservationBatchV1, CompanyScanStatus, HistoryMaturity, InstrumentLifecycle,
+    MarketExistence, ObservationQuality, OwnershipReview,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+use sxb_types::RatePpm;
+
+static NEXT_ENGINE_ID: AtomicU64 = AtomicU64::new(1);
+
+fn required_text(value: String, field: &str, maximum: usize) -> Result<String, CompanyError> {
+    let checked = value.trim().to_owned();
+    if checked.is_empty()
+        || checked.encode_utf16().count() > maximum
+        || checked.chars().any(char::is_control)
+    {
+        return Err(CompanyError::new(format!(
+            "{field} must contain 1 to {maximum} non-control characters"
+        )));
+    }
+    Ok(checked)
+}
+
+fn required_name(value: String, field: &str, maximum: usize) -> Result<String, CompanyError> {
+    let checked = value.trim().to_owned();
+    let count = checked.chars().count();
+    if count == 0 || count > maximum || checked.chars().any(char::is_control) {
+        return Err(CompanyError::new(format!(
+            "{field} must contain 1 to {maximum} non-control code points"
+        )));
+    }
+    Ok(checked)
+}
+
+/// 不可变运行时公司目录条目。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyCatalogEntryV1 {
+    company_id: String,
+    profile_id: String,
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    chinese_name: String,
+    english_name: String,
+    ticker: String,
+    catalog_source: String,
+    runtime_state: String,
+    display_name_override: Option<String>,
+}
+
+impl CompanyCatalogEntryV1 {
+    /// 创建并校验一条目录记录。
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        company_id: String,
+        profile_id: String,
+        source_mod_id: String,
+        faction_id: String,
+        category_id: String,
+        chinese_name: String,
+        english_name: String,
+        ticker: String,
+        catalog_source: String,
+        runtime_state: String,
+    ) -> Result<Self, CompanyError> {
+        let company_id = required_text(company_id, "companyId", 192)?;
+        let profile_id = required_text(profile_id, "profileId", 192)?;
+        let source_mod_id = required_text(source_mod_id, "sourceModId", 128)?;
+        let faction_id = required_text(faction_id, "factionId", 128)?;
+        let category_id = required_text(category_id, "categoryId", 64)?;
+        let chinese_name = required_name(chinese_name, "chineseName", 10)?;
+        let english_name = required_name(english_name, "englishName", 64)?;
+        let ticker = required_text(ticker, "ticker", 5)?;
+        if !(2..=5).contains(&ticker.len())
+            || !ticker
+                .bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+        {
+            return Err(CompanyError::new(
+                "ticker must contain 2 to 5 uppercase ASCII letters or digits",
+            ));
+        }
+        let catalog_source = required_text(catalog_source, "catalogSource", 64)?;
+        let runtime_state = required_text(runtime_state, "runtimeState", 64)?;
+        Ok(Self {
+            company_id,
+            profile_id,
+            source_mod_id,
+            faction_id,
+            category_id,
+            chinese_name,
+            english_name,
+            ticker,
+            catalog_source,
+            runtime_state,
+            display_name_override: None,
+        })
+    }
+
+    /// 返回稳定公司编号。
+    #[must_use]
+    pub fn company_id(&self) -> &str {
+        &self.company_id
+    }
+
+    /// 返回画像身份。
+    #[must_use]
+    pub fn profile_id(&self) -> &str {
+        &self.profile_id
+    }
+
+    /// 返回来源 Mod。
+    #[must_use]
+    pub fn source_mod_id(&self) -> &str {
+        &self.source_mod_id
+    }
+
+    /// 返回势力身份。
+    #[must_use]
+    pub fn faction_id(&self) -> &str {
+        &self.faction_id
+    }
+
+    /// 返回宽口径商品类别。
+    #[must_use]
+    pub fn category_id(&self) -> &str {
+        &self.category_id
+    }
+
+    /// 返回中文名称。
+    #[must_use]
+    pub fn chinese_name(&self) -> &str {
+        &self.chinese_name
+    }
+
+    /// 返回英文名称。
+    #[must_use]
+    pub fn english_name(&self) -> &str {
+        &self.english_name
+    }
+
+    /// 返回预留 Ticker。
+    #[must_use]
+    pub fn ticker(&self) -> &str {
+        &self.ticker
+    }
+
+    /// 返回目录来源类别。
+    #[must_use]
+    pub fn catalog_source(&self) -> &str {
+        &self.catalog_source
+    }
+
+    /// 返回运行时状态。
+    #[must_use]
+    pub fn runtime_state(&self) -> &str {
+        &self.runtime_state
+    }
+
+    /// 返回玩家覆盖显示名。
+    #[must_use]
+    pub fn display_name_override(&self) -> Option<&str> {
+        self.display_name_override.as_deref()
+    }
+
+    /// 返回仅替换可见显示名、不改写稳定身份的副本。
+    pub fn with_display_name_override(&self, value: Option<String>) -> Result<Self, CompanyError> {
+        let normalized = match value {
+            Some(value) if !value.trim().is_empty() => {
+                Some(required_name(value, "displayNameOverride", 64)?)
+            }
+            _ => None,
+        };
+        let mut copied = self.clone();
+        copied.display_name_override = normalized;
+        Ok(copied)
+    }
+}
+
+/// 不可变运行时公司目录索引。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyCatalogV1 {
+    entries: Vec<CompanyCatalogEntryV1>,
+    by_company_id: BTreeMap<String, usize>,
+    by_faction_category: BTreeMap<String, usize>,
+}
+
+impl CompanyCatalogV1 {
+    /// 从完整条目集合创建唯一索引。
+    pub fn of(entries: Vec<CompanyCatalogEntryV1>) -> Result<Self, CompanyError> {
+        let mut by_company_id = BTreeMap::new();
+        let mut by_faction_category = BTreeMap::new();
+        for (index, entry) in entries.iter().enumerate() {
+            if by_company_id
+                .insert(entry.company_id.clone(), index)
+                .is_some()
+            {
+                return Err(CompanyError::new(format!(
+                    "duplicate company catalog companyId: {}",
+                    entry.company_id
+                )));
+            }
+            let key = format!(
+                "{}|{}",
+                entry.faction_id.trim().to_lowercase(),
+                entry.category_id.trim().to_lowercase()
+            );
+            if by_faction_category.insert(key.clone(), index).is_some() {
+                return Err(CompanyError::new(format!(
+                    "duplicate company catalog faction/category: {key}"
+                )));
+            }
+        }
+        Ok(Self {
+            entries,
+            by_company_id,
+            by_faction_category,
+        })
+    }
+
+    /// 创建空目录。
+    #[must_use]
+    pub fn empty() -> Self {
+        Self {
+            entries: Vec::new(),
+            by_company_id: BTreeMap::new(),
+            by_faction_category: BTreeMap::new(),
+        }
+    }
+
+    /// 返回按输入顺序保存的条目。
+    #[must_use]
+    pub fn entries(&self) -> &[CompanyCatalogEntryV1] {
+        &self.entries
+    }
+
+    /// 按公司编号查询。
+    #[must_use]
+    pub fn find_by_company_id(&self, company_id: &str) -> Option<&CompanyCatalogEntryV1> {
+        self.by_company_id
+            .get(company_id)
+            .and_then(|index| self.entries.get(*index))
+    }
+
+    /// 按势力和宽口径类别查询。
+    #[must_use]
+    pub fn find_by_faction_category(
+        &self,
+        faction_id: &str,
+        category_id: &str,
+    ) -> Option<&CompanyCatalogEntryV1> {
+        let key = format!(
+            "{}|{}",
+            faction_id.trim().to_lowercase(),
+            category_id.trim().to_lowercase()
+        );
+        self.by_faction_category
+            .get(&key)
+            .and_then(|index| self.entries.get(*index))
+    }
+
+    /// 返回目录中玩家可见的默认名称；未覆盖时按语言选择中英文名称。
+    #[must_use]
+    pub fn display_name(
+        &self,
+        faction_id: &str,
+        category_id: &str,
+        locale: Option<&str>,
+        fallback: &str,
+    ) -> String {
+        self.find_by_faction_category(faction_id, category_id)
+            .map_or_else(|| fallback.to_owned(), |entry| entry.display_name(locale))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompanyCatalogEntryJsonV1 {
+    company_id: String,
+    profile_id: String,
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    chinese_name: String,
+    english_name: String,
+    ticker: String,
+    catalog_source: String,
+    runtime_state: String,
+    #[serde(default)]
+    display_name_override: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompanyCatalogJsonV1 {
+    entries: Vec<CompanyCatalogEntryJsonV1>,
+}
+
+impl CompanyCatalogEntryV1 {
+    /// 返回当前语言的目录显示名。
+    #[must_use]
+    pub fn display_name(&self, locale: Option<&str>) -> String {
+        if let Some(value) = self.display_name_override() {
+            return value.to_owned();
+        }
+        if locale.is_some_and(|value| value.to_ascii_lowercase().starts_with("zh")) {
+            self.chinese_name().to_owned()
+        } else {
+            self.english_name().to_owned()
+        }
+    }
+}
+
+/// 编码运行时公司目录，供跨进程事务恢复身份解析配置。
+pub fn encode_company_catalog(catalog: &CompanyCatalogV1) -> Result<String, CompanyError> {
+    let document = CompanyCatalogJsonV1 {
+        entries: catalog
+            .entries()
+            .iter()
+            .map(|entry| CompanyCatalogEntryJsonV1 {
+                company_id: entry.company_id().to_owned(),
+                profile_id: entry.profile_id().to_owned(),
+                source_mod_id: entry.source_mod_id().to_owned(),
+                faction_id: entry.faction_id().to_owned(),
+                category_id: entry.category_id().to_owned(),
+                chinese_name: entry.chinese_name().to_owned(),
+                english_name: entry.english_name().to_owned(),
+                ticker: entry.ticker().to_owned(),
+                catalog_source: entry.catalog_source().to_owned(),
+                runtime_state: entry.runtime_state().to_owned(),
+                display_name_override: entry.display_name_override().map(str::to_owned),
+            })
+            .collect(),
+    };
+    serde_json::to_string(&document)
+        .map_err(|failure| CompanyError::new(format!("company catalog encoding failed: {failure}")))
+}
+
+/// 解码并逐项重建运行时公司目录索引。
+pub fn decode_company_catalog(source: &str) -> Result<CompanyCatalogV1, CompanyError> {
+    let raw: CompanyCatalogJsonV1 = serde_json::from_str(source).map_err(|failure| {
+        CompanyError::new(format!("company catalog decoding failed: {failure}"))
+    })?;
+    let mut entries = Vec::with_capacity(raw.entries.len());
+    for item in raw.entries {
+        let entry = CompanyCatalogEntryV1::new(
+            item.company_id,
+            item.profile_id,
+            item.source_mod_id,
+            item.faction_id,
+            item.category_id,
+            item.chinese_name,
+            item.english_name,
+            item.ticker,
+            item.catalog_source,
+            item.runtime_state,
+        )?;
+        entries.push(entry.with_display_name_override(item.display_name_override)?);
+    }
+    CompanyCatalogV1::of(entries)
+}
+
+/// 公司生命周期策略。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyLifecyclePolicyV1 {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    policy_version: String,
+    company_listing_min_complete_scans: u32,
+    company_listing_min_economic_flow_proxy: u64,
+    company_listing_min_asset_proxy: u64,
+    company_listing_min_sector_coverage: RatePpm,
+    independent_market_split_enabled: bool,
+    independent_market_split_min_market_count: u32,
+    independent_market_split_min_coverage: RatePpm,
+    independent_market_split_min_economic_flow_proxy: u64,
+    independent_market_split_min_asset_proxy: u64,
+    tombstone_consecutive_complete_missing_scans: u32,
+    ownership_resolution_stable_scans: u32,
+    rebirth_consecutive_complete_scans: u32,
+    partial_history_min_valid_scans: u32,
+    mature_history_min_valid_scans: u32,
+    stale_after_game_days: u32,
+    suspension_coverage_threshold: RatePpm,
+    delist_review_coverage_threshold: RatePpm,
+    delist_review_consecutive_complete_scans: u32,
+    policy_hash: String,
+}
+
+impl CompanyLifecyclePolicyV1 {
+    /// 创建并校验完整策略，同时派生规范策略哈希。
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        schema_version: u32,
+        canonical_encoding_version: u32,
+        policy_version: String,
+        company_listing_min_complete_scans: u32,
+        company_listing_min_economic_flow_proxy: u64,
+        company_listing_min_asset_proxy: u64,
+        company_listing_min_sector_coverage: RatePpm,
+        independent_market_split_enabled: bool,
+        independent_market_split_min_market_count: u32,
+        independent_market_split_min_coverage: RatePpm,
+        independent_market_split_min_economic_flow_proxy: u64,
+        independent_market_split_min_asset_proxy: u64,
+        tombstone_consecutive_complete_missing_scans: u32,
+        ownership_resolution_stable_scans: u32,
+        rebirth_consecutive_complete_scans: u32,
+        partial_history_min_valid_scans: u32,
+        mature_history_min_valid_scans: u32,
+        stale_after_game_days: u32,
+        suspension_coverage_threshold: RatePpm,
+        delist_review_coverage_threshold: RatePpm,
+        delist_review_consecutive_complete_scans: u32,
+    ) -> Result<Self, CompanyError> {
+        if schema_version == 0 || canonical_encoding_version == 0 {
+            return Err(CompanyError::new(
+                "policy schema and canonical versions must be positive",
+            ));
+        }
+        require_java_int(schema_version, "schemaVersion")?;
+        require_java_int(canonical_encoding_version, "canonicalEncodingVersion")?;
+        let policy_version = require_identifier(policy_version, "policyVersion", 64)?;
+        for value in [
+            company_listing_min_complete_scans,
+            independent_market_split_min_market_count,
+            tombstone_consecutive_complete_missing_scans,
+            ownership_resolution_stable_scans,
+            rebirth_consecutive_complete_scans,
+            partial_history_min_valid_scans,
+            mature_history_min_valid_scans,
+            stale_after_game_days,
+            delist_review_consecutive_complete_scans,
+        ] {
+            if value == 0 {
+                return Err(CompanyError::new(
+                    "lifecycle policy windows must be positive",
+                ));
+            }
+        }
+        for value in [
+            company_listing_min_complete_scans,
+            independent_market_split_min_market_count,
+            tombstone_consecutive_complete_missing_scans,
+            ownership_resolution_stable_scans,
+            rebirth_consecutive_complete_scans,
+            partial_history_min_valid_scans,
+            mature_history_min_valid_scans,
+            stale_after_game_days,
+            delist_review_consecutive_complete_scans,
+        ] {
+            require_java_int(value, "policyWindow")?;
+        }
+        for value in [
+            company_listing_min_economic_flow_proxy,
+            company_listing_min_asset_proxy,
+            independent_market_split_min_economic_flow_proxy,
+            independent_market_split_min_asset_proxy,
+        ] {
+            require_java_long(value, "policyProxy")?;
+        }
+        for (label, value) in [
+            (
+                "companyListingMinSectorCoverage",
+                company_listing_min_sector_coverage,
+            ),
+            (
+                "independentMarketSplitMinCoverage",
+                independent_market_split_min_coverage,
+            ),
+            ("suspensionCoverageThreshold", suspension_coverage_threshold),
+            (
+                "delistReviewCoverageThreshold",
+                delist_review_coverage_threshold,
+            ),
+        ] {
+            if !(0..=1_000_000).contains(&value.ppm()) {
+                return Err(CompanyError::new(format!(
+                    "{label} must be in [0, 1000000]"
+                )));
+            }
+        }
+        if partial_history_min_valid_scans >= mature_history_min_valid_scans {
+            return Err(CompanyError::new(
+                "partial history threshold must be below mature threshold",
+            ));
+        }
+        if delist_review_coverage_threshold.ppm() > suspension_coverage_threshold.ppm()
+            || suspension_coverage_threshold.ppm() > company_listing_min_sector_coverage.ppm()
+        {
+            return Err(CompanyError::new(
+                "coverage thresholds must satisfy delist <= suspension <= listing",
+            ));
+        }
+        let mut policy = Self {
+            schema_version,
+            canonical_encoding_version,
+            policy_version,
+            company_listing_min_complete_scans,
+            company_listing_min_economic_flow_proxy,
+            company_listing_min_asset_proxy,
+            company_listing_min_sector_coverage,
+            independent_market_split_enabled,
+            independent_market_split_min_market_count,
+            independent_market_split_min_coverage,
+            independent_market_split_min_economic_flow_proxy,
+            independent_market_split_min_asset_proxy,
+            tombstone_consecutive_complete_missing_scans,
+            ownership_resolution_stable_scans,
+            rebirth_consecutive_complete_scans,
+            partial_history_min_valid_scans,
+            mature_history_min_valid_scans,
+            stale_after_game_days,
+            suspension_coverage_threshold,
+            delist_review_coverage_threshold,
+            delist_review_consecutive_complete_scans,
+            policy_hash: String::new(),
+        };
+        policy.policy_hash = policy.compute_policy_hash()?;
+        Ok(policy)
+    }
+
+    /// 返回策略哈希。
+    #[must_use]
+    pub fn policy_hash(&self) -> &str {
+        &self.policy_hash
+    }
+
+    /// 返回 schema 版本。
+    #[must_use]
+    pub const fn schema_version(&self) -> u32 {
+        self.schema_version
+    }
+
+    /// 返回规范编码版本。
+    #[must_use]
+    pub const fn canonical_encoding_version(&self) -> u32 {
+        self.canonical_encoding_version
+    }
+
+    /// 返回策略版本。
+    #[must_use]
+    pub fn policy_version(&self) -> &str {
+        &self.policy_version
+    }
+
+    fn compute_policy_hash(&self) -> Result<String, CompanyError> {
+        let mut writer = writer("COMPANY_LIFECYCLE_POLICY_V1")?;
+        for value in [
+            self.schema_version.to_string(),
+            self.canonical_encoding_version.to_string(),
+            self.policy_version.clone(),
+            self.company_listing_min_complete_scans.to_string(),
+            self.company_listing_min_economic_flow_proxy.to_string(),
+            self.company_listing_min_asset_proxy.to_string(),
+            self.company_listing_min_sector_coverage.ppm().to_string(),
+            self.independent_market_split_enabled.to_string(),
+            self.independent_market_split_min_market_count.to_string(),
+            self.independent_market_split_min_coverage.ppm().to_string(),
+            self.independent_market_split_min_economic_flow_proxy
+                .to_string(),
+            self.independent_market_split_min_asset_proxy.to_string(),
+            self.tombstone_consecutive_complete_missing_scans
+                .to_string(),
+            self.ownership_resolution_stable_scans.to_string(),
+            self.rebirth_consecutive_complete_scans.to_string(),
+            self.partial_history_min_valid_scans.to_string(),
+            self.mature_history_min_valid_scans.to_string(),
+            self.stale_after_game_days.to_string(),
+            self.suspension_coverage_threshold.ppm().to_string(),
+            self.delist_review_coverage_threshold.ppm().to_string(),
+            self.delist_review_consecutive_complete_scans.to_string(),
+        ] {
+            hash_text(&mut writer, &value)?;
+        }
+        Ok(writer.finish_hex())
+    }
+}
+
+/// 生命周期变更结果状态。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompanyLifecycleMutationStatusV1 {
+    /// 新状态已经应用。
+    Applied,
+    /// 相同幂等请求已经提交。
+    Replayed,
+    /// 幂等键被不同载荷复用。
+    Conflict,
+    /// 请求未通过领域校验。
+    Rejected,
+}
+
+impl CompanyLifecycleMutationStatusV1 {
+    /// 返回稳定持久化名称。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::Applied => "APPLIED",
+            Self::Replayed => "REPLAYED",
+            Self::Conflict => "CONFLICT",
+            Self::Rejected => "REJECTED",
+        }
+    }
+}
+
+/// 生命周期观察或直接命令结果。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyLifecycleMutationResultV1 {
+    status: CompanyLifecycleMutationStatusV1,
+    reason_code: Option<CompanyLifecycleReasonCodeV1>,
+    events: Vec<CompanyLifecycleEventV1>,
+}
+
+impl CompanyLifecycleMutationResultV1 {
+    fn applied(events: Vec<CompanyLifecycleEventV1>) -> Self {
+        Self {
+            status: CompanyLifecycleMutationStatusV1::Applied,
+            reason_code: None,
+            events,
+        }
+    }
+
+    fn replayed(events: Vec<CompanyLifecycleEventV1>) -> Self {
+        Self {
+            status: CompanyLifecycleMutationStatusV1::Replayed,
+            reason_code: None,
+            events,
+        }
+    }
+
+    fn conflict() -> Self {
+        Self {
+            status: CompanyLifecycleMutationStatusV1::Conflict,
+            reason_code: Some(CompanyLifecycleReasonCodeV1::IdempotencyConflict),
+            events: Vec::new(),
+        }
+    }
+
+    fn rejected(reason_code: CompanyLifecycleReasonCodeV1) -> Self {
+        Self {
+            status: CompanyLifecycleMutationStatusV1::Rejected,
+            reason_code: Some(reason_code),
+            events: Vec::new(),
+        }
+    }
+
+    /// 返回变更状态。
+    #[must_use]
+    pub const fn status(&self) -> CompanyLifecycleMutationStatusV1 {
+        self.status
+    }
+
+    /// 返回拒绝/冲突原因。
+    #[must_use]
+    pub const fn reason_code(&self) -> Option<CompanyLifecycleReasonCodeV1> {
+        self.reason_code
+    }
+
+    /// 返回本次产生或重放的事件。
+    #[must_use]
+    pub fn events(&self) -> &[CompanyLifecycleEventV1] {
+        &self.events
+    }
+}
+
+/// 结算候选值，只能在原 owner 上发布或回滚。
+#[derive(Clone, Debug)]
+pub struct CompanySettlementCandidateV1 {
+    owner_id: u64,
+    company_id: String,
+    after: CompanyLifecycleStateV1,
+    event: CompanyLifecycleEventV1,
+    idempotent: bool,
+    published: bool,
+    base_snapshot: Option<CompanyLifecycleSnapshotV1>,
+}
+
+impl CompanySettlementCandidateV1 {
+    /// 判断候选当前是否处于已发布状态。
+    #[must_use]
+    pub const fn is_published(&self) -> bool {
+        self.published
+    }
+}
+
+/// 从批次键与公司身份派生事件标识。
+pub fn company_lifecycle_event_id(
+    batch_idempotency_key: String,
+    company_id: String,
+) -> Result<String, CompanyError> {
+    derived_key(
+        "COMPANY_EVENT_ID_V1",
+        &require_identifier(batch_idempotency_key, "batchIdempotencyKey", 128)?,
+        &require_identifier(company_id, "companyId", 128)?,
+    )
+}
+
+/// 从批次键与公司身份派生事件幂等键。
+pub fn company_lifecycle_event_key(
+    batch_idempotency_key: String,
+    company_id: String,
+) -> Result<String, CompanyError> {
+    derived_key(
+        "COMPANY_EVENT_KEY_V1",
+        &require_identifier(batch_idempotency_key, "batchIdempotencyKey", 128)?,
+        &require_identifier(company_id, "companyId", 128)?,
+    )
+}
+
+/// 派生覆盖市场指纹集哈希。
+pub fn company_market_fingerprint_set_hash(
+    observations: &[CompanyMarketObservationV1],
+) -> Result<String, CompanyError> {
+    let mut values = Vec::with_capacity(observations.len());
+    for observation in observations {
+        values.push(format!(
+            "{}:{}:{}:{}",
+            observation.market_id(),
+            observation.market_instance_id(),
+            observation.market_fingerprint_hash(),
+            observation.market_generation()
+        ));
+    }
+    values.sort();
+    let mut payload = String::new();
+    for value in values {
+        payload.push_str(&value);
+        payload.push('|');
+    }
+    derived_key("COMPANY_MARKET_FINGERPRINT_SET_V1", "", &payload)
+}
+
+/// 派生所有权证据哈希。
+pub fn company_ownership_evidence_hash(
+    observations: &[CompanyMarketObservationV1],
+) -> Result<String, CompanyError> {
+    let mut values = Vec::with_capacity(observations.len());
+    for observation in observations {
+        values.push(format!(
+            "{}:{}:{}",
+            observation.market_id(),
+            ownership_name(observation.ownership()),
+            observation.owner_faction_id().unwrap_or("")
+        ));
+    }
+    values.sort();
+    let mut payload = String::new();
+    for value in values {
+        payload.push_str(&value);
+        payload.push('|');
+    }
+    derived_key("COMPANY_OWNERSHIP_EVIDENCE_V1", "", &payload)
+}
+
+fn derived_key(domain: &str, first: &str, second: &str) -> Result<String, CompanyError> {
+    let mut writer = writer(domain)?;
+    hash_text(&mut writer, first)?;
+    hash_text(&mut writer, second)?;
+    Ok(writer.finish_hex())
+}
+
+fn ownership_name(value: CompanyMarketOwnership) -> &'static str {
+    match value {
+        CompanyMarketOwnership::Npc => "NPC",
+        CompanyMarketOwnership::Player => "PLAYER",
+        CompanyMarketOwnership::Unknown => "UNKNOWN",
+    }
+}
+
+fn display_token(value: &str) -> String {
+    value
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '_' | '.' | '-') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+fn display_key(
+    kind: CompanyAggregationKindV1,
+    faction_id: &str,
+    sector: &str,
+    market_id: &str,
+) -> String {
+    if kind == CompanyAggregationKindV1::IndependentMarketCompany {
+        format!(
+            "company.independent.{}.{}",
+            display_token(market_id),
+            display_token(sector)
+        )
+    } else {
+        format!(
+            "company.consortium.{}.{}",
+            display_token(faction_id),
+            display_token(sector)
+        )
+    }
+}
+
+fn catalog_continuation_enabled(snapshot: &CompanyLifecycleSnapshotV1) -> bool {
+    !snapshot.states().iter().any(|state| {
+        state.identity().aggregation_kind() == CompanyAggregationKindV1::FactionSectorConsortium
+            && state.identity().independent_market_id().is_none()
+    })
+}
+
+fn portable_identity(
+    identity: &CompanyIdentityV1,
+    catalog: &CompanyCatalogV1,
+) -> Result<Option<CompanyIdentityV1>, CompanyError> {
+    if identity.aggregation_kind() == CompanyAggregationKindV1::CatalogPortableCompany {
+        let entry = match catalog.find_by_company_id(identity.company_id()) {
+            Some(entry) => entry,
+            None => return Ok(None),
+        };
+        let origin = identity.catalog_origin().ok_or_else(|| {
+            CompanyError::new("catalog-backed company identity requires catalog origin")
+        })?;
+        let rebuilt = CompanyIdentityV1::from_catalog(
+            origin.clone(),
+            identity.normalized_sector().to_owned(),
+            identity.generation(),
+            identity.display_name_key().to_owned(),
+        )?;
+        if entry.source_mod_id() != origin.source_mod_id()
+            || entry.faction_id() != origin.faction_id()
+            || entry.category_id() != origin.category_id()
+            || entry.profile_id() != origin.profile_id()
+            || entry.company_id() != rebuilt.company_id()
+            || !category_for_sector(identity.normalized_sector())
+                .eq_ignore_ascii_case(entry.category_id())
+        {
+            return Err(CompanyError::new(
+                "catalog-backed company identity disagrees with loaded catalog entry",
+            ));
+        }
+        return Ok(Some(identity.clone()));
+    }
+    if identity.aggregation_kind() != CompanyAggregationKindV1::FactionSectorConsortium
+        || identity.independent_market_id().is_some()
+    {
+        return Ok(None);
+    }
+    let category = category_for_sector(identity.normalized_sector());
+    let entry = match catalog.find_by_faction_category(identity.faction_id(), category) {
+        Some(entry) => entry,
+        None => return Ok(None),
+    };
+    if !identity
+        .faction_id()
+        .eq_ignore_ascii_case(entry.faction_id())
+        || !category.eq_ignore_ascii_case(entry.category_id())
+    {
+        return Err(CompanyError::new(
+            "legacy company and catalog entry disagree",
+        ));
+    }
+    let origin = CompanyCatalogOriginV1::new(
+        entry.source_mod_id().to_owned(),
+        entry.faction_id().to_owned(),
+        entry.category_id().to_owned(),
+        entry.profile_id().to_owned(),
+    )?;
+    let rebuilt = CompanyIdentityV1::from_catalog(
+        origin,
+        identity.normalized_sector().to_owned(),
+        identity.generation(),
+        identity.display_name_key().to_owned(),
+    )?;
+    if rebuilt.company_id() != entry.company_id() {
+        return Err(CompanyError::new(
+            "catalog portable company id does not recompute",
+        ));
+    }
+    Ok(Some(rebuilt))
+}
+
+fn portable_company_id(
+    identity: &CompanyIdentityV1,
+    catalog: &CompanyCatalogV1,
+) -> Result<Option<String>, CompanyError> {
+    Ok(portable_identity(identity, catalog)?.map(|value| value.company_id().to_owned()))
+}
+
+#[derive(Clone)]
+struct BatchRecord {
+    batch: CompanyObservationBatchV1,
+    policy_hash: String,
+    events: Vec<CompanyLifecycleEventV1>,
+}
+
+impl BatchRecord {
+    fn as_contract(&self) -> Result<CompanyLifecycleBatchRecordV1, CompanyError> {
+        CompanyLifecycleBatchRecordV1::new(
+            self.batch.clone(),
+            self.policy_hash.clone(),
+            self.events.clone(),
+        )
+    }
+}
+
+struct Aggregate {
+    coverage: RatePpm,
+    economic_flow_proxy: u64,
+    asset_proxy: u64,
+}
+
+struct Transition {
+    after: CompanyLifecycleStateV1,
+    reason_code: CompanyLifecycleReasonCodeV1,
+}
+
+/// 公司生命周期唯一内存状态机。
+#[derive(Clone)]
+pub struct CompanyLifecycleEngineV1 {
+    owner_id: u64,
+    catalog: CompanyCatalogV1,
+    states: BTreeMap<String, CompanyLifecycleStateV1>,
+    batches: BTreeMap<String, BatchRecord>,
+    events: Vec<CompanyLifecycleEventV1>,
+    events_by_key: BTreeMap<String, CompanyLifecycleEventV1>,
+    environment_generation: i64,
+}
+
+impl CompanyLifecycleEngineV1 {
+    /// 创建空状态机。
+    #[must_use]
+    pub fn new(catalog: CompanyCatalogV1) -> Self {
+        Self {
+            owner_id: NEXT_ENGINE_ID.fetch_add(1, Ordering::Relaxed),
+            catalog,
+            states: BTreeMap::new(),
+            batches: BTreeMap::new(),
+            events: Vec::new(),
+            events_by_key: BTreeMap::new(),
+            environment_generation: -1,
+        }
+    }
+
+    /// 返回当前身份解析使用的公司目录。
+    #[must_use]
+    pub const fn catalog(&self) -> &CompanyCatalogV1 {
+        &self.catalog
+    }
+
+    /// 从完整规范快照恢复状态机。
+    pub fn restore(
+        snapshot: CompanyLifecycleSnapshotV1,
+        catalog: CompanyCatalogV1,
+    ) -> Result<Self, CompanyError> {
+        Self::restore_with_owner(
+            snapshot,
+            catalog,
+            NEXT_ENGINE_ID.fetch_add(1, Ordering::Relaxed),
+        )
+    }
+
+    fn restore_with_owner(
+        snapshot: CompanyLifecycleSnapshotV1,
+        catalog: CompanyCatalogV1,
+        owner_id: u64,
+    ) -> Result<Self, CompanyError> {
+        let effective_catalog = if catalog_continuation_enabled(&snapshot) {
+            catalog
+        } else {
+            CompanyCatalogV1::empty()
+        };
+        let mut engine = Self {
+            owner_id,
+            catalog: effective_catalog,
+            states: BTreeMap::new(),
+            batches: BTreeMap::new(),
+            events: snapshot.events().to_vec(),
+            events_by_key: BTreeMap::new(),
+            environment_generation: snapshot.environment_generation(),
+        };
+        for state in snapshot.states() {
+            engine
+                .states
+                .insert(state.identity().company_id().to_owned(), state.clone());
+        }
+        for event in &engine.events {
+            engine
+                .events_by_key
+                .insert(event.idempotency_key().to_owned(), event.clone());
+        }
+        for record in snapshot.batches() {
+            engine.batches.insert(
+                record.batch().idempotency_key().to_owned(),
+                BatchRecord {
+                    batch: record.batch().clone(),
+                    policy_hash: record.policy_hash().to_owned(),
+                    events: record.events().to_vec(),
+                },
+            );
+        }
+        if engine.capture_snapshot()? != snapshot {
+            return Err(CompanyError::new(
+                "restored company lifecycle snapshot does not match",
+            ));
+        }
+        Ok(engine)
+    }
+
+    /// 捕获当前不可变快照。
+    pub fn capture_snapshot(&self) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
+        let batches = self
+            .batches
+            .values()
+            .map(BatchRecord::as_contract)
+            .collect::<Result<Vec<_>, _>>()?;
+        CompanyLifecycleSnapshotV1::new(
+            self.states.values().cloned().collect(),
+            self.events.clone(),
+            batches,
+            self.environment_generation,
+        )
+    }
+
+    /// 按公司编号查询。
+    #[must_use]
+    pub fn find(&self, company_id: &str) -> Option<&CompanyLifecycleStateV1> {
+        self.states.get(company_id)
+    }
+
+    /// 返回全部状态。
+    #[must_use]
+    pub fn all(&self) -> Vec<CompanyLifecycleStateV1> {
+        self.states.values().cloned().collect()
+    }
+
+    /// 返回某势力状态。
+    #[must_use]
+    pub fn by_faction(&self, faction_id: &str) -> Vec<CompanyLifecycleStateV1> {
+        self.states
+            .values()
+            .filter(|state| state.identity().faction_id() == faction_id)
+            .cloned()
+            .collect()
+    }
+
+    /// 返回某星区状态。
+    #[must_use]
+    pub fn by_sector(&self, normalized_sector: &str) -> Vec<CompanyLifecycleStateV1> {
+        self.states
+            .values()
+            .filter(|state| state.identity().normalized_sector() == normalized_sector)
+            .cloned()
+            .collect()
+    }
+
+    /// 返回覆盖某市场的状态。
+    #[must_use]
+    pub fn by_market(&self, market_id: &str) -> Vec<CompanyLifecycleStateV1> {
+        self.states
+            .values()
+            .filter(|state| {
+                state
+                    .covered_market_ids()
+                    .iter()
+                    .any(|value| value == market_id)
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// 返回某公司有序事件。
+    #[must_use]
+    pub fn events(&self, company_id: &str) -> Vec<CompanyLifecycleEventV1> {
+        self.events
+            .iter()
+            .filter(|event| event.company_id() == company_id)
+            .cloned()
+            .collect()
+    }
+
+    /// 应用一个观察批次。
+    pub fn observe(
+        &mut self,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> CompanyLifecycleMutationResultV1 {
+        match self.observe_inner(batch, policy) {
+            Ok(result) => result,
+            Err(_) => CompanyLifecycleMutationResultV1::rejected(
+                CompanyLifecycleReasonCodeV1::InvalidObservation,
+            ),
+        }
+    }
+
+    fn observe_inner(
+        &mut self,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> Result<CompanyLifecycleMutationResultV1, CompanyError> {
+        if let Some(previous) = self.batches.get(batch.idempotency_key()) {
+            if previous.batch == *batch && previous.policy_hash == policy.policy_hash() {
+                return Ok(CompanyLifecycleMutationResultV1::replayed(
+                    previous.events.clone(),
+                ));
+            }
+            return Ok(CompanyLifecycleMutationResultV1::conflict());
+        }
+        if batch.scan_status() != CompanyScanStatus::Complete || !batch.adapter_enabled() {
+            self.batches.insert(
+                batch.idempotency_key().to_owned(),
+                BatchRecord {
+                    batch: batch.clone(),
+                    policy_hash: policy.policy_hash().to_owned(),
+                    events: Vec::new(),
+                },
+            );
+            return Ok(CompanyLifecycleMutationResultV1::applied(Vec::new()));
+        }
+
+        let mut candidate_states = self.states.clone();
+        let company_by_market = index_company_by_market(&candidate_states);
+        let mut observations_by_company: BTreeMap<String, Vec<CompanyMarketObservationV1>> =
+            BTreeMap::new();
+        let mut new_observations = Vec::new();
+        for observation in batch.observations() {
+            if let Some(company_id) = company_by_market.get(&market_instance_key(observation)) {
+                observations_by_company
+                    .entry(company_id.clone())
+                    .or_default()
+                    .push(observation.clone());
+            } else if observation.ownership() == CompanyMarketOwnership::Npc
+                && observation.visibility() == CompanyMarketVisibility::Visible
+            {
+                new_observations.push(observation.clone());
+            }
+        }
+
+        let mut new_groups = Vec::new();
+        for group in self
+            .group_new_observations(&new_observations)?
+            .into_values()
+        {
+            let first = &group[0];
+            let aggregate = aggregate(&group)?;
+            let independent = should_split_independent(&group, &aggregate, policy);
+            let kind = if independent {
+                CompanyAggregationKindV1::IndependentMarketCompany
+            } else {
+                CompanyAggregationKindV1::FactionSectorConsortium
+            };
+            let independent_market_id = if independent {
+                Some(first.market_id().to_owned())
+            } else {
+                None
+            };
+            if let Some(existing) = self.find_identity_match(
+                &candidate_states,
+                kind,
+                first,
+                independent_market_id.as_deref(),
+            )? {
+                let existing_id = existing.identity().company_id().to_owned();
+                for observation in &group {
+                    observations_by_company
+                        .entry(existing_id.clone())
+                        .or_default()
+                        .push(observation.clone());
+                }
+            } else {
+                new_groups.push(group);
+            }
+        }
+
+        let environment_changed = self.environment_generation >= 0
+            && self.environment_generation
+                != i64::try_from(batch.environment_generation())
+                    .map_err(|_| CompanyError::new("environment generation exceeds i64"))?;
+        let mut pending = Vec::new();
+        for before in self.states.values() {
+            let company_id = before.identity().company_id();
+            let observed = observations_by_company.get(company_id);
+            let transition = if observed.is_some_and(|values| !values.is_empty()) {
+                self.update_present(
+                    before,
+                    observed.map_or(&[][..], Vec::as_slice),
+                    batch,
+                    policy,
+                    environment_changed,
+                )?
+            } else if environment_changed {
+                Some(self.reset_environment(before, policy)?)
+            } else if batch.baseline_ready() {
+                self.update_missing(before, batch, policy)?
+            } else {
+                None
+            };
+            if let Some(transition) = transition {
+                if transition.after != *before {
+                    let event = lifecycle_event(
+                        batch,
+                        policy,
+                        Some(before.clone()),
+                        transition.after.clone(),
+                        transition.reason_code,
+                    )?;
+                    candidate_states.insert(company_id.to_owned(), transition.after);
+                    pending.push(event);
+                }
+            }
+        }
+
+        for group in new_groups {
+            let first = &group[0];
+            let aggregate = aggregate(&group)?;
+            let independent = should_split_independent(&group, &aggregate, policy);
+            let kind = if independent {
+                CompanyAggregationKindV1::IndependentMarketCompany
+            } else {
+                CompanyAggregationKindV1::FactionSectorConsortium
+            };
+            let independent_market_id = if independent {
+                Some(first.market_id().to_owned())
+            } else {
+                None
+            };
+            let identity = self.create_identity(kind, first, independent_market_id.as_deref())?;
+            let created = self.new_state(
+                identity,
+                &group,
+                batch,
+                policy,
+                &aggregate,
+                environment_changed,
+            )?;
+            let reason_code = if created.listed() {
+                CompanyLifecycleReasonCodeV1::CompanyListed
+            } else {
+                CompanyLifecycleReasonCodeV1::CompanyRegistered
+            };
+            let event = lifecycle_event(batch, policy, None, created.clone(), reason_code)?;
+            candidate_states.insert(created.identity().company_id().to_owned(), created);
+            pending.push(event);
+        }
+
+        let mut candidate_events = self.events.clone();
+        let mut candidate_events_by_key = self.events_by_key.clone();
+        for event in &pending {
+            if let Some(existing) = candidate_events_by_key.get(event.idempotency_key()) {
+                if existing != event {
+                    return Ok(CompanyLifecycleMutationResultV1::conflict());
+                }
+            } else {
+                candidate_events.push(event.clone());
+                candidate_events_by_key.insert(event.idempotency_key().to_owned(), event.clone());
+            }
+        }
+        let mut candidate_batches = self.batches.clone();
+        candidate_batches.insert(
+            batch.idempotency_key().to_owned(),
+            BatchRecord {
+                batch: batch.clone(),
+                policy_hash: policy.policy_hash().to_owned(),
+                events: pending.clone(),
+            },
+        );
+        self.states = candidate_states;
+        self.events = candidate_events;
+        self.events_by_key = candidate_events_by_key;
+        self.batches = candidate_batches;
+        self.environment_generation = i64::try_from(batch.environment_generation())
+            .map_err(|_| CompanyError::new("environment generation exceeds i64"))?;
+        Ok(CompanyLifecycleMutationResultV1::applied(pending))
+    }
+
+    /// 标记工具已结算；不产生现金或债务副作用。
+    pub fn mark_settled(
+        &mut self,
+        company_id: &str,
+        game_day: u64,
+        source_observation_hash: &str,
+        idempotency_key: &str,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> CompanyLifecycleMutationResultV1 {
+        match self.mark_settled_inner(
+            company_id,
+            game_day,
+            source_observation_hash,
+            idempotency_key,
+            policy,
+        ) {
+            Ok(result) => result,
+            Err(_) => CompanyLifecycleMutationResultV1::rejected(
+                CompanyLifecycleReasonCodeV1::InvalidObservation,
+            ),
+        }
+    }
+
+    fn mark_settled_inner(
+        &mut self,
+        company_id: &str,
+        game_day: u64,
+        source_observation_hash: &str,
+        idempotency_key: &str,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> Result<CompanyLifecycleMutationResultV1, CompanyError> {
+        let before = self.require_state(company_id)?.clone();
+        if let Some(existing) = self.events_by_key.get(idempotency_key) {
+            return Ok(
+                if direct_request_matches(
+                    existing,
+                    company_id,
+                    game_day,
+                    source_observation_hash,
+                    policy,
+                    CompanyLifecycleReasonCodeV1::InstrumentSettled,
+                ) {
+                    CompanyLifecycleMutationResultV1::replayed(vec![existing.clone()])
+                } else {
+                    CompanyLifecycleMutationResultV1::conflict()
+                },
+            );
+        }
+        if before.instrument_lifecycle() == InstrumentLifecycle::Settled {
+            return Ok(CompanyLifecycleMutationResultV1::rejected(
+                CompanyLifecycleReasonCodeV1::InvalidObservation,
+            ));
+        }
+        let after = settled_state(&before, policy.policy_hash())?;
+        let event = direct_lifecycle_event(
+            &before,
+            after.clone(),
+            game_day,
+            source_observation_hash.to_owned(),
+            idempotency_key.to_owned(),
+            policy.policy_hash().to_owned(),
+            CompanyLifecycleReasonCodeV1::InstrumentSettled,
+        )?;
+        self.commit_direct(after, event.clone())?;
+        Ok(CompanyLifecycleMutationResultV1::applied(vec![event]))
+    }
+
+    /// 为终止结算准备不可变候选；尚不发布状态。
+    pub fn prepare_settled(
+        &self,
+        company_id: &str,
+        expected_state_hash: &str,
+        settlement_id: &str,
+        settlement_evidence_hash: &str,
+        game_day: u64,
+    ) -> Result<CompanySettlementCandidateV1, CompanyError> {
+        let before = self.require_state(company_id)?.clone();
+        if let Some(existing) = self.events_by_key.get(settlement_id) {
+            if existing.company_id() != company_id
+                || existing.game_day() != game_day
+                || existing.source_observation_hash() != settlement_evidence_hash
+                || existing.policy_hash() != before.policy_hash()
+                || existing.reason_code() != CompanyLifecycleReasonCodeV1::InstrumentSettled
+            {
+                return Err(CompanyError::new("company settlement idempotency conflict"));
+            }
+            return Ok(CompanySettlementCandidateV1 {
+                owner_id: self.owner_id,
+                company_id: company_id.to_owned(),
+                after: before.clone(),
+                event: existing.clone(),
+                idempotent: true,
+                published: false,
+                base_snapshot: None,
+            });
+        }
+        if before.state_hash() != expected_state_hash {
+            return Err(CompanyError::new("company settlement state hash mismatch"));
+        }
+        if before.instrument_lifecycle() != InstrumentLifecycle::DelistPending || before.listed() {
+            return Err(CompanyError::new(
+                "company is not pending final delisting settlement",
+            ));
+        }
+        let after = settled_state(&before, before.policy_hash())?;
+        let event = direct_lifecycle_event(
+            &before,
+            after.clone(),
+            game_day,
+            settlement_evidence_hash.to_owned(),
+            settlement_id.to_owned(),
+            before.policy_hash().to_owned(),
+            CompanyLifecycleReasonCodeV1::InstrumentSettled,
+        )?;
+        Ok(CompanySettlementCandidateV1 {
+            owner_id: self.owner_id,
+            company_id: company_id.to_owned(),
+            after,
+            event,
+            idempotent: false,
+            published: false,
+            base_snapshot: Some(self.capture_snapshot()?),
+        })
+    }
+
+    /// 发布此前准备的结算候选；候选过期时拒绝。
+    pub fn publish_prepared(
+        &mut self,
+        candidate: &mut CompanySettlementCandidateV1,
+    ) -> Result<(), CompanyError> {
+        if candidate.owner_id != self.owner_id {
+            return Err(CompanyError::new(
+                "company settlement candidate belongs to another owner",
+            ));
+        }
+        if candidate.idempotent {
+            return Ok(());
+        }
+        if candidate.published {
+            return Err(CompanyError::new(
+                "company settlement candidate was already published",
+            ));
+        }
+        let base = candidate.base_snapshot.as_ref().ok_or_else(|| {
+            CompanyError::new("company settlement candidate has no base snapshot")
+        })?;
+        if self.capture_snapshot()? != *base {
+            return Err(CompanyError::new(
+                "company settlement candidate became stale",
+            ));
+        }
+        let mut states = self.states.clone();
+        states.insert(candidate.company_id.clone(), candidate.after.clone());
+        let mut events = self.events.clone();
+        events.push(candidate.event.clone());
+        let mut events_by_key = self.events_by_key.clone();
+        events_by_key.insert(
+            candidate.event.idempotency_key().to_owned(),
+            candidate.event.clone(),
+        );
+        self.states = states;
+        self.events = events;
+        self.events_by_key = events_by_key;
+        candidate.published = true;
+        Ok(())
+    }
+
+    /// 回滚已经发布的结算候选；观察到后续状态时拒绝。
+    pub fn rollback_prepared(
+        &mut self,
+        candidate: &mut CompanySettlementCandidateV1,
+    ) -> Result<(), CompanyError> {
+        if candidate.owner_id != self.owner_id {
+            return Err(CompanyError::new(
+                "company settlement candidate belongs to another owner",
+            ));
+        }
+        if !candidate.published {
+            return Ok(());
+        }
+        if self.states.get(&candidate.company_id) != Some(&candidate.after)
+            || !self.events.contains(&candidate.event)
+        {
+            return Err(CompanyError::new(
+                "company settlement rollback observed later state",
+            ));
+        }
+        let base = candidate.base_snapshot.clone().ok_or_else(|| {
+            CompanyError::new("company settlement candidate has no base snapshot")
+        })?;
+        let restored = Self::restore_with_owner(base, self.catalog.clone(), self.owner_id)?;
+        *self = restored;
+        candidate.published = false;
+        Ok(())
+    }
+
+    /// 在稳定窗口后显式解决所有权审查。
+    pub fn resolve_ownership(
+        &mut self,
+        company_id: &str,
+        game_day: u64,
+        source_observation_hash: &str,
+        idempotency_key: &str,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> CompanyLifecycleMutationResultV1 {
+        match self.resolve_ownership_inner(
+            company_id,
+            game_day,
+            source_observation_hash,
+            idempotency_key,
+            policy,
+        ) {
+            Ok(result) => result,
+            Err(_) => CompanyLifecycleMutationResultV1::rejected(
+                CompanyLifecycleReasonCodeV1::InvalidObservation,
+            ),
+        }
+    }
+
+    fn resolve_ownership_inner(
+        &mut self,
+        company_id: &str,
+        game_day: u64,
+        source_observation_hash: &str,
+        idempotency_key: &str,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> Result<CompanyLifecycleMutationResultV1, CompanyError> {
+        let before = self.require_state(company_id)?.clone();
+        let candidate = ownership_resolved_state(&before, policy)?;
+        if let Some(existing) = self.events_by_key.get(idempotency_key) {
+            return Ok(
+                if direct_request_matches(
+                    existing,
+                    company_id,
+                    game_day,
+                    source_observation_hash,
+                    policy,
+                    CompanyLifecycleReasonCodeV1::OwnershipReviewResolved,
+                ) {
+                    CompanyLifecycleMutationResultV1::replayed(vec![existing.clone()])
+                } else {
+                    CompanyLifecycleMutationResultV1::conflict()
+                },
+            );
+        }
+        if before.ownership_review() != OwnershipReview::Review
+            || before.consecutive_ownership_stable_scans()
+                < policy.ownership_resolution_stable_scans
+        {
+            return Ok(CompanyLifecycleMutationResultV1::rejected(
+                CompanyLifecycleReasonCodeV1::InvalidObservation,
+            ));
+        }
+        let event = direct_lifecycle_event(
+            &before,
+            candidate.clone(),
+            game_day,
+            source_observation_hash.to_owned(),
+            idempotency_key.to_owned(),
+            policy.policy_hash().to_owned(),
+            CompanyLifecycleReasonCodeV1::OwnershipReviewResolved,
+        )?;
+        self.commit_direct(candidate, event.clone())?;
+        Ok(CompanyLifecycleMutationResultV1::applied(vec![event]))
+    }
+
+    fn require_state(&self, company_id: &str) -> Result<&CompanyLifecycleStateV1, CompanyError> {
+        self.states
+            .get(company_id)
+            .ok_or_else(|| CompanyError::new("unknown company identity"))
+    }
+
+    fn commit_direct(
+        &mut self,
+        after: CompanyLifecycleStateV1,
+        event: CompanyLifecycleEventV1,
+    ) -> Result<(), CompanyError> {
+        let mut states = self.states.clone();
+        states.insert(after.identity().company_id().to_owned(), after);
+        let mut events = self.events.clone();
+        events.push(event.clone());
+        let mut events_by_key = self.events_by_key.clone();
+        events_by_key.insert(event.idempotency_key().to_owned(), event);
+        self.states = states;
+        self.events = events;
+        self.events_by_key = events_by_key;
+        Ok(())
+    }
+
+    fn group_new_observations(
+        &self,
+        observations: &[CompanyMarketObservationV1],
+    ) -> Result<BTreeMap<String, Vec<CompanyMarketObservationV1>>, CompanyError> {
+        let mut grouped: BTreeMap<String, Vec<CompanyMarketObservationV1>> = BTreeMap::new();
+        for observation in observations {
+            let faction = observation.owner_faction_id().unwrap_or("unknown");
+            let mut key = format!("{faction}|{}", observation.normalized_sector());
+            if let Some(portable_id) = self.portable_id(faction, observation.normalized_sector())? {
+                key = format!("catalog|{portable_id}");
+            }
+            grouped.entry(key).or_default().push(observation.clone());
+        }
+        Ok(grouped)
+    }
+
+    fn portable_id(
+        &self,
+        faction_id: &str,
+        normalized_sector: &str,
+    ) -> Result<Option<String>, CompanyError> {
+        if self.catalog.entries().is_empty() {
+            return Ok(None);
+        }
+        let legacy = CompanyIdentityV1::new(
+            CompanyAggregationKindV1::FactionSectorConsortium,
+            faction_id.to_owned(),
+            normalized_sector.to_owned(),
+            None,
+            0,
+            display_key(
+                CompanyAggregationKindV1::FactionSectorConsortium,
+                faction_id,
+                normalized_sector,
+                "catalog",
+            ),
+        )?;
+        portable_company_id(&legacy, &self.catalog)
+    }
+
+    fn find_identity_match<'a>(
+        &self,
+        states: &'a BTreeMap<String, CompanyLifecycleStateV1>,
+        kind: CompanyAggregationKindV1,
+        observation: &CompanyMarketObservationV1,
+        independent_market_id: Option<&str>,
+    ) -> Result<Option<&'a CompanyLifecycleStateV1>, CompanyError> {
+        let observed_portable_id = if kind == CompanyAggregationKindV1::FactionSectorConsortium {
+            self.portable_id(
+                observation.owner_faction_id().unwrap_or("unknown"),
+                observation.normalized_sector(),
+            )?
+        } else {
+            None
+        };
+        for state in states.values() {
+            let identity = state.identity();
+            if let Some(observed_portable_id) = observed_portable_id.as_deref() {
+                if identity.independent_market_id().is_none()
+                    && portable_company_id(identity, &self.catalog)?.as_deref()
+                        == Some(observed_portable_id)
+                {
+                    return Ok(Some(state));
+                }
+            }
+            let compatible_kind = if kind == CompanyAggregationKindV1::IndependentMarketCompany {
+                identity.aggregation_kind() == CompanyAggregationKindV1::IndependentMarketCompany
+            } else {
+                is_consortium(identity)
+            };
+            if compatible_kind
+                && identity
+                    .faction_id()
+                    .eq_ignore_ascii_case(observation.owner_faction_id().unwrap_or(""))
+                && identity
+                    .normalized_sector()
+                    .eq_ignore_ascii_case(observation.normalized_sector())
+                && identity.independent_market_id() == independent_market_id
+            {
+                return Ok(Some(state));
+            }
+        }
+        Ok(None)
+    }
+
+    fn create_identity(
+        &self,
+        kind: CompanyAggregationKindV1,
+        observation: &CompanyMarketObservationV1,
+        independent_market_id: Option<&str>,
+    ) -> Result<CompanyIdentityV1, CompanyError> {
+        let faction_id = observation
+            .owner_faction_id()
+            .ok_or_else(|| CompanyError::new("NPC observation requires owner faction"))?;
+        let legacy = CompanyIdentityV1::new(
+            kind,
+            faction_id.to_owned(),
+            observation.normalized_sector().to_owned(),
+            independent_market_id.map(str::to_owned),
+            0,
+            display_key(
+                kind,
+                faction_id,
+                observation.normalized_sector(),
+                observation.market_id(),
+            ),
+        )?;
+        if kind == CompanyAggregationKindV1::IndependentMarketCompany {
+            return Ok(legacy);
+        }
+        Ok(portable_identity(&legacy, &self.catalog)?.unwrap_or(legacy))
+    }
+
+    fn reset_environment(
+        &self,
+        before: &CompanyLifecycleStateV1,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> Result<Transition, CompanyError> {
+        let after = CompanyLifecycleStateV1::new(
+            before.identity().clone(),
+            before.market_existence(),
+            before.observation_quality(),
+            HistoryMaturity::ColdStart,
+            before.ownership_review(),
+            before.instrument_lifecycle(),
+            false,
+            before
+                .lifecycle_version()
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            before.last_valid_observation_game_day(),
+            before.last_source_observation_hash().map(str::to_owned),
+            before.market_fingerprint_set_hash().to_owned(),
+            before.ownership_evidence_hash().to_owned(),
+            before.coverage(),
+            before.economic_flow_proxy(),
+            before.asset_proxy(),
+            before.covered_market_ids().to_vec(),
+            before.market_observations().to_vec(),
+            before.missing_market_ids().to_vec(),
+            before.blockers().to_vec(),
+            policy.policy_hash().to_owned(),
+        )?;
+        Ok(Transition {
+            after,
+            reason_code: CompanyLifecycleReasonCodeV1::EnvironmentReset,
+        })
+    }
+
+    fn update_present(
+        &self,
+        before: &CompanyLifecycleStateV1,
+        observed: &[CompanyMarketObservationV1],
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+        environment_reset: bool,
+    ) -> Result<Option<Transition>, CompanyError> {
+        if before.instrument_lifecycle() == InstrumentLifecycle::Settled {
+            return Ok(None);
+        }
+        let present = ordered_observations(observed);
+        let mut merged_by_id = observations_by_id(before.market_observations());
+        for observation in &present {
+            merged_by_id.insert(observation.market_id().to_owned(), observation.clone());
+        }
+        let merged = ordered_observations(
+            merged_by_id
+                .values()
+                .cloned()
+                .collect::<Vec<_>>()
+                .as_slice(),
+        );
+        let covered: BTreeSet<String> = merged_by_id.keys().cloned().collect();
+        let present_ids: BTreeSet<String> = present
+            .iter()
+            .map(|value| value.market_id().to_owned())
+            .collect();
+        let missing: BTreeSet<String> = covered.difference(&present_ids).cloned().collect();
+
+        let replacement_evidence = present
+            .iter()
+            .any(CompanyMarketObservationV1::replacement_evidence);
+        let identity_mismatch =
+            is_rebirth_like(before.market_existence()) && has_identity_mismatch(before, &present);
+        let replaced = !environment_reset
+            && (replacement_evidence
+                || identity_mismatch
+                || before.market_existence() == MarketExistence::Replaced);
+        let exact_rebirth = !environment_reset
+            && is_rebirth_like(before.market_existence())
+            && missing.is_empty()
+            && !identity_mismatch
+            && company_market_fingerprint_set_hash(&present)?
+                == before.market_fingerprint_set_hash();
+
+        let retained = if replaced {
+            before.market_observations().to_vec()
+        } else {
+            merged.clone()
+        };
+        let retained_covered: Vec<String> = if replaced {
+            before.covered_market_ids().to_vec()
+        } else {
+            covered.into_iter().collect()
+        };
+        let retained_missing: Vec<String> = if replaced {
+            before.missing_market_ids().to_vec()
+        } else {
+            missing.iter().cloned().collect()
+        };
+        let fingerprint = if replaced {
+            before.market_fingerprint_set_hash().to_owned()
+        } else {
+            company_market_fingerprint_set_hash(&merged)?
+        };
+        let aggregate = if replaced {
+            Aggregate {
+                coverage: before.coverage(),
+                economic_flow_proxy: before.economic_flow_proxy(),
+                asset_proxy: before.asset_proxy(),
+            }
+        } else {
+            aggregate(&merged)?
+        };
+        let has_eligible_public = merged
+            .iter()
+            .any(CompanyMarketObservationV1::eligible_for_default_npc_aggregation);
+        let has_player_owned = present
+            .iter()
+            .any(|value| value.ownership() == CompanyMarketOwnership::Player);
+        let has_non_public = present
+            .iter()
+            .any(|value| value.visibility() != CompanyMarketVisibility::Visible);
+        let has_unclassified = present.iter().any(|value| !value.sector_classified());
+
+        let ownership_evidence_hash = company_ownership_evidence_hash(&retained)?;
+        let ownership_evidence_changed =
+            ownership_evidence_hash != before.ownership_evidence_hash();
+        let ownership_review_started =
+            before.ownership_review() != OwnershipReview::Review && ownership_evidence_changed;
+        let quality = observation_quality(
+            &present,
+            batch.game_day(),
+            before.last_valid_observation_game_day(),
+            true,
+            policy,
+        )?;
+        let ownership = if ownership_review_started {
+            OwnershipReview::Review
+        } else {
+            before.ownership_review()
+        };
+        let ownership_evidence_complete = missing.is_empty()
+            && quality != ObservationQuality::Invalid
+            && quality != ObservationQuality::Stale;
+        let ownership_stable_scans = if environment_reset {
+            u32::from(ownership == OwnershipReview::Review && ownership_evidence_changed)
+        } else {
+            ownership_stable_scans(
+                before,
+                ownership,
+                ownership_review_started,
+                &ownership_evidence_hash,
+                ownership_evidence_complete,
+            )?
+        };
+        let valid_windows = if environment_reset {
+            0
+        } else {
+            checked_add_window(
+                before.valid_observation_windows(),
+                u32::from(
+                    batch.scan_status() == CompanyScanStatus::Complete
+                        && missing.is_empty()
+                        && quality != ObservationQuality::Invalid
+                        && quality != ObservationQuality::Stale,
+                ),
+                "validObservationWindows",
+            )?
+        };
+        let complete_present_scans = if environment_reset {
+            0
+        } else if missing.is_empty() {
+            checked_add_window(
+                before.consecutive_complete_present_scans(),
+                1,
+                "consecutiveCompletePresentScans",
+            )?
+        } else {
+            0
+        };
+        let maturity = history_maturity(valid_windows, policy);
+        let existence = if environment_reset {
+            before.market_existence()
+        } else if replaced {
+            MarketExistence::Replaced
+        } else if exact_rebirth {
+            if checked_add_window(
+                before.consecutive_rebirth_scans(),
+                1,
+                "consecutiveRebirthScans",
+            )? >= policy.rebirth_consecutive_complete_scans
+            {
+                MarketExistence::Present
+            } else {
+                MarketExistence::RebirthCandidate
+            }
+        } else if !missing.is_empty() {
+            MarketExistence::MissingCandidate
+        } else {
+            MarketExistence::Present
+        };
+        let mut generation = before.identity().generation();
+        if !environment_reset
+            && exact_rebirth
+            && existence == MarketExistence::Present
+            && matches!(
+                before.market_existence(),
+                MarketExistence::TombstoneConfirmed | MarketExistence::RebirthCandidate
+            )
+            && checked_add_window(
+                before.consecutive_rebirth_scans(),
+                1,
+                "consecutiveRebirthScans",
+            )? >= policy.rebirth_consecutive_complete_scans
+        {
+            generation = generation
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("company generation overflow"))?;
+        }
+        let lifecycle = if replaced {
+            InstrumentLifecycle::DelistPending
+        } else if environment_reset || !has_eligible_public {
+            before.instrument_lifecycle()
+        } else {
+            lifecycle_after(before, existence, aggregate.coverage, policy)?
+        };
+        let mut blockers = lifecycle_blockers(
+            existence,
+            quality,
+            maturity,
+            ownership,
+            lifecycle,
+            &aggregate,
+            complete_present_scans,
+            has_unclassified,
+            has_non_public,
+            has_player_owned,
+            !missing.is_empty(),
+            policy,
+        );
+        if !missing.is_empty() {
+            blockers.extend(before.blockers().iter().copied());
+        }
+        let blockers: Vec<_> = blockers.into_iter().collect();
+        let listed = listed_after(&blockers, complete_present_scans, &aggregate, policy);
+        let last_valid = if matches!(
+            quality,
+            ObservationQuality::Invalid | ObservationQuality::Stale
+        ) {
+            before.last_valid_observation_game_day()
+        } else {
+            i64::try_from(batch.game_day()).map_err(|_| CompanyError::new("gameDay exceeds i64"))?
+        };
+        let last_source = if matches!(
+            quality,
+            ObservationQuality::Invalid | ObservationQuality::Stale
+        ) {
+            before.last_source_observation_hash().map(str::to_owned)
+        } else {
+            Some(batch.source_observation_hash().to_owned())
+        };
+        let after = CompanyLifecycleStateV1::new(
+            before.identity().with_generation(generation)?,
+            existence,
+            quality,
+            maturity,
+            ownership,
+            lifecycle,
+            listed,
+            before
+                .lifecycle_version()
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+            valid_windows,
+            complete_present_scans,
+            0,
+            if environment_reset {
+                0
+            } else if existence == MarketExistence::RebirthCandidate {
+                checked_add_window(
+                    before.consecutive_rebirth_scans(),
+                    1,
+                    "consecutiveRebirthScans",
+                )?
+            } else {
+                0
+            },
+            ownership_stable_scans,
+            if environment_reset {
+                0
+            } else if has_eligible_public
+                && aggregate.coverage.ppm() < policy.delist_review_coverage_threshold.ppm()
+            {
+                checked_add_window(
+                    before.consecutive_below_delist_scans(),
+                    1,
+                    "consecutiveBelowDelistScans",
+                )?
+            } else {
+                0
+            },
+            last_valid,
+            last_source,
+            fingerprint,
+            ownership_evidence_hash,
+            aggregate.coverage,
+            aggregate.economic_flow_proxy,
+            aggregate.asset_proxy,
+            retained_covered,
+            retained,
+            retained_missing,
+            blockers,
+            policy.policy_hash().to_owned(),
+        )?;
+        let reason_code = transition_reason(
+            before,
+            &after,
+            ownership_review_started,
+            has_unclassified,
+            environment_reset,
+        );
+        Ok(Some(Transition { after, reason_code }))
+    }
+
+    fn update_missing(
+        &self,
+        before: &CompanyLifecycleStateV1,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+    ) -> Result<Option<Transition>, CompanyError> {
+        if before.instrument_lifecycle() == InstrumentLifecycle::Settled
+            || before.market_existence() == MarketExistence::TombstoneConfirmed
+        {
+            return Ok(None);
+        }
+        let missing = checked_add_window(
+            before.consecutive_complete_missing_scans(),
+            1,
+            "consecutiveCompleteMissingScans",
+        )?;
+        let deletion_evidence = before
+            .covered_market_ids()
+            .iter()
+            .any(|market_id| batch.deletion_evidence_market_ids().contains(market_id));
+        let tombstone =
+            deletion_evidence && missing >= policy.tombstone_consecutive_complete_missing_scans;
+        let existence = if tombstone {
+            MarketExistence::TombstoneConfirmed
+        } else {
+            MarketExistence::MissingCandidate
+        };
+        let lifecycle = if tombstone {
+            InstrumentLifecycle::DelistPending
+        } else {
+            before.instrument_lifecycle()
+        };
+        let aggregate = Aggregate {
+            coverage: before.coverage(),
+            economic_flow_proxy: before.economic_flow_proxy(),
+            asset_proxy: before.asset_proxy(),
+        };
+        let mut blockers = lifecycle_blockers(
+            existence,
+            ObservationQuality::Stale,
+            before.history_maturity(),
+            before.ownership_review(),
+            lifecycle,
+            &aggregate,
+            0,
+            false,
+            false,
+            false,
+            true,
+            policy,
+        );
+        blockers.extend(before.blockers().iter().copied());
+        let after = CompanyLifecycleStateV1::new(
+            before.identity().clone(),
+            existence,
+            ObservationQuality::Stale,
+            before.history_maturity(),
+            before.ownership_review(),
+            lifecycle,
+            false,
+            before
+                .lifecycle_version()
+                .checked_add(1)
+                .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+            before.valid_observation_windows(),
+            0,
+            missing,
+            0,
+            0,
+            before.consecutive_below_delist_scans(),
+            before.last_valid_observation_game_day(),
+            before.last_source_observation_hash().map(str::to_owned),
+            before.market_fingerprint_set_hash().to_owned(),
+            before.ownership_evidence_hash().to_owned(),
+            before.coverage(),
+            before.economic_flow_proxy(),
+            before.asset_proxy(),
+            before.covered_market_ids().to_vec(),
+            before.market_observations().to_vec(),
+            before.covered_market_ids().to_vec(),
+            blockers.into_iter().collect(),
+            policy.policy_hash().to_owned(),
+        )?;
+        Ok(Some(Transition {
+            after,
+            reason_code: if tombstone {
+                CompanyLifecycleReasonCodeV1::MarketTombstoneConfirmed
+            } else {
+                CompanyLifecycleReasonCodeV1::MarketMissingCandidate
+            },
+        }))
+    }
+
+    fn new_state(
+        &self,
+        identity: CompanyIdentityV1,
+        observations: &[CompanyMarketObservationV1],
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+        aggregate: &Aggregate,
+        environment_reset: bool,
+    ) -> Result<CompanyLifecycleStateV1, CompanyError> {
+        let quality = observation_quality(observations, batch.game_day(), -1, false, policy)?;
+        let valid_windows = u32::from(
+            !environment_reset
+                && batch.scan_status() == CompanyScanStatus::Complete
+                && quality != ObservationQuality::Invalid
+                && quality != ObservationQuality::Stale,
+        );
+        let complete_present_scans = u32::from(valid_windows > 0);
+        let maturity = history_maturity(valid_windows, policy);
+        let blockers = lifecycle_blockers(
+            MarketExistence::Present,
+            quality,
+            maturity,
+            OwnershipReview::None,
+            InstrumentLifecycle::Active,
+            aggregate,
+            complete_present_scans,
+            observations.iter().any(|value| !value.sector_classified()),
+            observations
+                .iter()
+                .any(|value| value.visibility() != CompanyMarketVisibility::Visible),
+            observations
+                .iter()
+                .any(|value| value.ownership() == CompanyMarketOwnership::Player),
+            false,
+            policy,
+        );
+        let blockers: Vec<_> = blockers.into_iter().collect();
+        let listed = listed_after(&blockers, complete_present_scans, aggregate, policy);
+        CompanyLifecycleStateV1::new(
+            identity,
+            MarketExistence::Present,
+            quality,
+            maturity,
+            OwnershipReview::None,
+            InstrumentLifecycle::Active,
+            listed,
+            1,
+            valid_windows,
+            1,
+            0,
+            0,
+            0,
+            0,
+            if matches!(
+                quality,
+                ObservationQuality::Invalid | ObservationQuality::Stale
+            ) {
+                -1
+            } else {
+                i64::try_from(batch.game_day())
+                    .map_err(|_| CompanyError::new("gameDay exceeds i64"))?
+            },
+            if matches!(
+                quality,
+                ObservationQuality::Invalid | ObservationQuality::Stale
+            ) {
+                None
+            } else {
+                Some(batch.source_observation_hash().to_owned())
+            },
+            company_market_fingerprint_set_hash(observations)?,
+            company_ownership_evidence_hash(observations)?,
+            aggregate.coverage,
+            aggregate.economic_flow_proxy,
+            aggregate.asset_proxy,
+            observations
+                .iter()
+                .map(|value| value.market_id().to_owned())
+                .collect(),
+            ordered_observations(observations),
+            Vec::new(),
+            blockers,
+            policy.policy_hash().to_owned(),
+        )
+    }
+}
+
+fn index_company_by_market(
+    states: &BTreeMap<String, CompanyLifecycleStateV1>,
+) -> BTreeMap<String, String> {
+    let mut result = BTreeMap::new();
+    for state in states.values() {
+        for observation in state.market_observations() {
+            result.insert(
+                market_instance_key(observation),
+                state.identity().company_id().to_owned(),
+            );
+        }
+    }
+    result
+}
+
+fn market_instance_key(observation: &CompanyMarketObservationV1) -> String {
+    format!(
+        "{}\0{}",
+        observation.market_id(),
+        observation.market_instance_id()
+    )
+}
+
+fn ordered_observations(
+    observations: &[CompanyMarketObservationV1],
+) -> Vec<CompanyMarketObservationV1> {
+    let mut by_market = BTreeMap::new();
+    for observation in observations {
+        by_market.insert(observation.market_id().to_owned(), observation.clone());
+    }
+    by_market.into_values().collect()
+}
+
+fn observations_by_id(
+    observations: &[CompanyMarketObservationV1],
+) -> BTreeMap<String, CompanyMarketObservationV1> {
+    let mut result = BTreeMap::new();
+    for observation in observations {
+        result.insert(observation.market_id().to_owned(), observation.clone());
+    }
+    result
+}
+
+fn is_rebirth_like(existence: MarketExistence) -> bool {
+    matches!(
+        existence,
+        MarketExistence::TombstoneConfirmed | MarketExistence::RebirthCandidate
+    )
+}
+
+fn has_identity_mismatch(
+    before: &CompanyLifecycleStateV1,
+    present: &[CompanyMarketObservationV1],
+) -> bool {
+    let previous = observations_by_id(before.market_observations());
+    present.iter().any(|observation| {
+        previous.get(observation.market_id()).is_none_or(|prior| {
+            prior.market_instance_id() != observation.market_instance_id()
+                || prior.market_fingerprint_hash() != observation.market_fingerprint_hash()
+                || prior.market_generation() != observation.market_generation()
+        })
+    })
+}
+
+fn should_split_independent(
+    group: &[CompanyMarketObservationV1],
+    aggregate: &Aggregate,
+    policy: &CompanyLifecyclePolicyV1,
+) -> bool {
+    policy.independent_market_split_enabled
+        && group.len() == 1
+        && group.len() as u32 >= policy.independent_market_split_min_market_count
+        && aggregate.coverage.ppm() >= policy.independent_market_split_min_coverage.ppm()
+        && aggregate.economic_flow_proxy >= policy.independent_market_split_min_economic_flow_proxy
+        && aggregate.asset_proxy >= policy.independent_market_split_min_asset_proxy
+}
+
+fn is_consortium(identity: &CompanyIdentityV1) -> bool {
+    identity.independent_market_id().is_none()
+        && matches!(
+            identity.aggregation_kind(),
+            CompanyAggregationKindV1::FactionSectorConsortium
+                | CompanyAggregationKindV1::CatalogPortableCompany
+        )
+}
+
+fn aggregate(observations: &[CompanyMarketObservationV1]) -> Result<Aggregate, CompanyError> {
+    let mut flow = 0u64;
+    let mut assets = 0u64;
+    let mut coverage: Option<RatePpm> = None;
+    for observation in observations {
+        if !observation.eligible_for_default_npc_aggregation() {
+            continue;
+        }
+        flow = flow
+            .checked_add(observation.economic_flow_proxy())
+            .ok_or_else(|| CompanyError::new("economic flow proxy overflow"))?;
+        assets = assets
+            .checked_add(observation.asset_proxy())
+            .ok_or_else(|| CompanyError::new("asset proxy overflow"))?;
+        coverage = match coverage {
+            Some(current) if current.ppm() <= observation.coverage().ppm() => Some(current),
+            _ => Some(observation.coverage()),
+        };
+    }
+    let coverage = coverage.unwrap_or_default();
+    Ok(Aggregate {
+        coverage,
+        economic_flow_proxy: flow,
+        asset_proxy: assets,
+    })
+}
+
+fn observation_quality(
+    observations: &[CompanyMarketObservationV1],
+    game_day: u64,
+    last_valid_day: i64,
+    has_prior: bool,
+    policy: &CompanyLifecyclePolicyV1,
+) -> Result<ObservationQuality, CompanyError> {
+    let game_day = i64::try_from(game_day).map_err(|_| CompanyError::new("gameDay exceeds i64"))?;
+    let stale = last_valid_day < 0
+        || game_day
+            .checked_sub(last_valid_day)
+            .is_none_or(|elapsed| elapsed > i64::from(policy.stale_after_game_days));
+    if has_prior && stale {
+        return Ok(ObservationQuality::Stale);
+    }
+    let mut degraded = false;
+    let mut minimum: Option<RatePpm> = None;
+    for observation in observations {
+        if !observation.readable() || !observation.active_economy() {
+            return Ok(ObservationQuality::Invalid);
+        }
+        if !observation.sector_classified() {
+            degraded = true;
+        }
+        minimum = match minimum {
+            Some(current) if current.ppm() <= observation.coverage().ppm() => Some(current),
+            _ => Some(observation.coverage()),
+        };
+    }
+    if minimum.is_none_or(|value| value.ppm() < policy.company_listing_min_sector_coverage.ppm()) {
+        return Ok(ObservationQuality::Degraded);
+    }
+    Ok(if degraded {
+        ObservationQuality::Degraded
+    } else {
+        ObservationQuality::Valid
+    })
+}
+
+fn history_maturity(valid_windows: u32, policy: &CompanyLifecyclePolicyV1) -> HistoryMaturity {
+    if valid_windows >= policy.mature_history_min_valid_scans {
+        HistoryMaturity::Mature
+    } else if valid_windows >= policy.partial_history_min_valid_scans {
+        HistoryMaturity::PartialHistory
+    } else {
+        HistoryMaturity::ColdStart
+    }
+}
+
+fn ownership_stable_scans(
+    before: &CompanyLifecycleStateV1,
+    ownership: OwnershipReview,
+    ownership_review_started: bool,
+    ownership_evidence_hash: &str,
+    complete: bool,
+) -> Result<u32, CompanyError> {
+    if ownership != OwnershipReview::Review {
+        return Ok(before.consecutive_ownership_stable_scans());
+    }
+    if !complete {
+        return Ok(0);
+    }
+    if ownership_review_started {
+        return Ok(1);
+    }
+    if ownership_evidence_hash != before.ownership_evidence_hash() {
+        return Ok(0);
+    }
+    checked_add_window(
+        before.consecutive_ownership_stable_scans(),
+        1,
+        "consecutiveOwnershipStableScans",
+    )
+}
+
+fn lifecycle_after(
+    before: &CompanyLifecycleStateV1,
+    existence: MarketExistence,
+    coverage: RatePpm,
+    policy: &CompanyLifecyclePolicyV1,
+) -> Result<InstrumentLifecycle, CompanyError> {
+    if existence == MarketExistence::Replaced {
+        return Ok(InstrumentLifecycle::DelistPending);
+    }
+    if coverage.ppm() < policy.delist_review_coverage_threshold.ppm() {
+        return if checked_add_window(
+            before.consecutive_below_delist_scans(),
+            1,
+            "consecutiveBelowDelistScans",
+        )? >= policy.delist_review_consecutive_complete_scans
+        {
+            Ok(InstrumentLifecycle::DelistPending)
+        } else {
+            Ok(InstrumentLifecycle::Suspended)
+        };
+    }
+    if coverage.ppm() < policy.suspension_coverage_threshold.ppm() {
+        return Ok(InstrumentLifecycle::Suspended);
+    }
+    Ok(InstrumentLifecycle::Active)
+}
+
+fn listed_after(
+    blockers: &[CompanyLifecycleBlockerV1],
+    consecutive_complete_present_scans: u32,
+    aggregate: &Aggregate,
+    policy: &CompanyLifecyclePolicyV1,
+) -> bool {
+    blockers.is_empty()
+        && consecutive_complete_present_scans >= policy.company_listing_min_complete_scans
+        && aggregate.coverage.ppm() >= policy.company_listing_min_sector_coverage.ppm()
+        && aggregate.economic_flow_proxy >= policy.company_listing_min_economic_flow_proxy
+        && aggregate.asset_proxy >= policy.company_listing_min_asset_proxy
+}
+
+#[allow(clippy::too_many_arguments)]
+fn lifecycle_blockers(
+    existence: MarketExistence,
+    quality: ObservationQuality,
+    maturity: HistoryMaturity,
+    ownership: OwnershipReview,
+    lifecycle: InstrumentLifecycle,
+    aggregate: &Aggregate,
+    consecutive_complete_present_scans: u32,
+    has_unclassified: bool,
+    has_non_public: bool,
+    has_player_owned: bool,
+    has_missing_markets: bool,
+    policy: &CompanyLifecyclePolicyV1,
+) -> BTreeSet<CompanyLifecycleBlockerV1> {
+    let mut blockers = BTreeSet::new();
+    if has_player_owned {
+        blockers.insert(CompanyLifecycleBlockerV1::PlayerOwnedMarket);
+    }
+    if has_non_public {
+        blockers.insert(CompanyLifecycleBlockerV1::NonPublicMarket);
+    }
+    if has_unclassified {
+        blockers.insert(CompanyLifecycleBlockerV1::UnclassifiedIndustry);
+    }
+    if consecutive_complete_present_scans < policy.company_listing_min_complete_scans {
+        blockers.insert(CompanyLifecycleBlockerV1::InsufficientCompleteWindow);
+    }
+    if aggregate.economic_flow_proxy < policy.company_listing_min_economic_flow_proxy {
+        blockers.insert(CompanyLifecycleBlockerV1::InsufficientEconomicFlow);
+    }
+    if aggregate.asset_proxy < policy.company_listing_min_asset_proxy {
+        blockers.insert(CompanyLifecycleBlockerV1::InsufficientAssetProxy);
+    }
+    if aggregate.coverage.ppm() < policy.company_listing_min_sector_coverage.ppm() {
+        blockers.insert(CompanyLifecycleBlockerV1::InsufficientSectorCoverage);
+    }
+    if quality != ObservationQuality::Valid {
+        blockers.insert(CompanyLifecycleBlockerV1::QualityNotValid);
+    }
+    if maturity != HistoryMaturity::Mature {
+        blockers.insert(CompanyLifecycleBlockerV1::HistoryNotMature);
+    }
+    if ownership == OwnershipReview::Review {
+        blockers.insert(CompanyLifecycleBlockerV1::OwnershipReview);
+    }
+    if existence != MarketExistence::Present || has_missing_markets {
+        blockers.insert(CompanyLifecycleBlockerV1::MarketMissing);
+    }
+    if lifecycle == InstrumentLifecycle::Suspended {
+        blockers.insert(CompanyLifecycleBlockerV1::InstrumentSuspended);
+    }
+    if lifecycle == InstrumentLifecycle::DelistPending {
+        blockers.insert(CompanyLifecycleBlockerV1::DelistPending);
+    }
+    if lifecycle == InstrumentLifecycle::Settled {
+        blockers.insert(CompanyLifecycleBlockerV1::Settled);
+    }
+    blockers
+}
+
+fn transition_reason(
+    before: &CompanyLifecycleStateV1,
+    after: &CompanyLifecycleStateV1,
+    ownership_review_started: bool,
+    has_unclassified: bool,
+    environment_reset: bool,
+) -> CompanyLifecycleReasonCodeV1 {
+    if environment_reset {
+        return CompanyLifecycleReasonCodeV1::EnvironmentReset;
+    }
+    if after.market_existence() == MarketExistence::TombstoneConfirmed {
+        return CompanyLifecycleReasonCodeV1::MarketTombstoneConfirmed;
+    }
+    if after.market_existence() == MarketExistence::Replaced
+        && before.market_existence() != MarketExistence::Replaced
+    {
+        return CompanyLifecycleReasonCodeV1::MarketReplaced;
+    }
+    if after.market_existence() == MarketExistence::RebirthCandidate {
+        return CompanyLifecycleReasonCodeV1::MarketRebirthCandidate;
+    }
+    if after.identity().generation() > before.identity().generation() {
+        return CompanyLifecycleReasonCodeV1::MarketRebirthConfirmed;
+    }
+    if after.ownership_review() == OwnershipReview::Review && ownership_review_started {
+        return CompanyLifecycleReasonCodeV1::OwnershipReviewStarted;
+    }
+    if after.ownership_review() == OwnershipReview::Resolved
+        && before.ownership_review() == OwnershipReview::Review
+    {
+        return CompanyLifecycleReasonCodeV1::OwnershipReviewResolved;
+    }
+    if after.instrument_lifecycle() == InstrumentLifecycle::Suspended
+        && before.instrument_lifecycle() != InstrumentLifecycle::Suspended
+    {
+        return CompanyLifecycleReasonCodeV1::InstrumentSuspended;
+    }
+    if after.instrument_lifecycle() == InstrumentLifecycle::DelistPending
+        && before.instrument_lifecycle() != InstrumentLifecycle::DelistPending
+    {
+        return CompanyLifecycleReasonCodeV1::DelistReviewStarted;
+    }
+    if after.listed() && !before.listed() {
+        return CompanyLifecycleReasonCodeV1::CompanyListed;
+    }
+    if after.observation_quality() != before.observation_quality() && has_unclassified {
+        return CompanyLifecycleReasonCodeV1::QualityDegraded;
+    }
+    if after.history_maturity() != before.history_maturity() {
+        return CompanyLifecycleReasonCodeV1::HistoryAdvanced;
+    }
+    if after.policy_hash() != before.policy_hash() {
+        return CompanyLifecycleReasonCodeV1::PolicyChanged;
+    }
+    CompanyLifecycleReasonCodeV1::ObservationUpdated
+}
+
+fn lifecycle_event(
+    batch: &CompanyObservationBatchV1,
+    policy: &CompanyLifecyclePolicyV1,
+    before: Option<CompanyLifecycleStateV1>,
+    after: CompanyLifecycleStateV1,
+    reason_code: CompanyLifecycleReasonCodeV1,
+) -> Result<CompanyLifecycleEventV1, CompanyError> {
+    let company_id = after.identity().company_id().to_owned();
+    let event_id =
+        company_lifecycle_event_id(batch.idempotency_key().to_owned(), company_id.clone())?;
+    let event_key =
+        company_lifecycle_event_key(batch.idempotency_key().to_owned(), company_id.clone())?;
+    CompanyLifecycleEventV1::new(
+        event_id,
+        event_key,
+        company_id,
+        before,
+        after,
+        batch.game_day(),
+        batch.source_observation_hash().to_owned(),
+        reason_code,
+        policy.policy_hash().to_owned(),
+    )
+}
+
+fn direct_lifecycle_event(
+    before: &CompanyLifecycleStateV1,
+    after: CompanyLifecycleStateV1,
+    game_day: u64,
+    source_observation_hash: String,
+    idempotency_key: String,
+    policy_hash: String,
+    reason_code: CompanyLifecycleReasonCodeV1,
+) -> Result<CompanyLifecycleEventV1, CompanyError> {
+    let company_id = after.identity().company_id().to_owned();
+    let event_id = company_lifecycle_event_id(idempotency_key.clone(), company_id.clone())?;
+    CompanyLifecycleEventV1::new(
+        event_id,
+        idempotency_key,
+        company_id,
+        Some(before.clone()),
+        after,
+        game_day,
+        source_observation_hash,
+        reason_code,
+        policy_hash,
+    )
+}
+
+fn direct_request_matches(
+    event: &CompanyLifecycleEventV1,
+    company_id: &str,
+    game_day: u64,
+    source_observation_hash: &str,
+    policy: &CompanyLifecyclePolicyV1,
+    reason_code: CompanyLifecycleReasonCodeV1,
+) -> bool {
+    event.company_id() == company_id
+        && event.game_day() == game_day
+        && event.source_observation_hash() == source_observation_hash
+        && event.policy_hash() == policy.policy_hash()
+        && event.reason_code() == reason_code
+}
+
+fn settled_state(
+    before: &CompanyLifecycleStateV1,
+    policy_hash: &str,
+) -> Result<CompanyLifecycleStateV1, CompanyError> {
+    let mut blockers: BTreeSet<_> = before.blockers().iter().copied().collect();
+    blockers.insert(CompanyLifecycleBlockerV1::Settled);
+    CompanyLifecycleStateV1::new(
+        before.identity().clone(),
+        before.market_existence(),
+        before.observation_quality(),
+        before.history_maturity(),
+        before.ownership_review(),
+        InstrumentLifecycle::Settled,
+        false,
+        before
+            .lifecycle_version()
+            .checked_add(1)
+            .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+        before.valid_observation_windows(),
+        before.consecutive_complete_present_scans(),
+        before.consecutive_complete_missing_scans(),
+        before.consecutive_rebirth_scans(),
+        before.consecutive_ownership_stable_scans(),
+        before.consecutive_below_delist_scans(),
+        before.last_valid_observation_game_day(),
+        before.last_source_observation_hash().map(str::to_owned),
+        before.market_fingerprint_set_hash().to_owned(),
+        before.ownership_evidence_hash().to_owned(),
+        before.coverage(),
+        before.economic_flow_proxy(),
+        before.asset_proxy(),
+        before.covered_market_ids().to_vec(),
+        before.market_observations().to_vec(),
+        before.missing_market_ids().to_vec(),
+        blockers.into_iter().collect(),
+        policy_hash.to_owned(),
+    )
+}
+
+fn ownership_resolved_state(
+    before: &CompanyLifecycleStateV1,
+    policy: &CompanyLifecyclePolicyV1,
+) -> Result<CompanyLifecycleStateV1, CompanyError> {
+    let blockers = before
+        .blockers()
+        .iter()
+        .copied()
+        .filter(|value| *value != CompanyLifecycleBlockerV1::OwnershipReview)
+        .collect();
+    CompanyLifecycleStateV1::new(
+        before.identity().clone(),
+        before.market_existence(),
+        before.observation_quality(),
+        before.history_maturity(),
+        OwnershipReview::Resolved,
+        before.instrument_lifecycle(),
+        before.listed(),
+        before
+            .lifecycle_version()
+            .checked_add(1)
+            .ok_or_else(|| CompanyError::new("lifecycleVersion overflow"))?,
+        before.valid_observation_windows(),
+        before.consecutive_complete_present_scans(),
+        before.consecutive_complete_missing_scans(),
+        before.consecutive_rebirth_scans(),
+        policy.ownership_resolution_stable_scans,
+        before.consecutive_below_delist_scans(),
+        before.last_valid_observation_game_day(),
+        before.last_source_observation_hash().map(str::to_owned),
+        before.market_fingerprint_set_hash().to_owned(),
+        before.ownership_evidence_hash().to_owned(),
+        before.coverage(),
+        before.economic_flow_proxy(),
+        before.asset_proxy(),
+        before.covered_market_ids().to_vec(),
+        before.market_observations().to_vec(),
+        before.missing_market_ids().to_vec(),
+        blockers,
+        policy.policy_hash().to_owned(),
+    )
+}
+
+fn checked_add_window(value: u32, amount: u32, label: &str) -> Result<u32, CompanyError> {
+    let result = value
+        .checked_add(amount)
+        .ok_or_else(|| CompanyError::new(format!("{label} overflow")))?;
+    require_java_int(result, label)?;
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn policy() -> Result<CompanyLifecyclePolicyV1, Box<dyn std::error::Error>> {
+        policy_with_split(true)
+    }
+
+    fn policy_with_split(
+        independent_market_split_enabled: bool,
+    ) -> Result<CompanyLifecyclePolicyV1, Box<dyn std::error::Error>> {
+        Ok(CompanyLifecyclePolicyV1::new(
+            1,
+            1,
+            "company-lifecycle-test-v1".to_owned(),
+            2,
+            100,
+            200,
+            RatePpm::from_unit_interval(500_000)?,
+            independent_market_split_enabled,
+            1,
+            RatePpm::from_unit_interval(600_000)?,
+            200,
+            300,
+            2,
+            2,
+            2,
+            1,
+            2,
+            3,
+            RatePpm::from_unit_interval(400_000)?,
+            RatePpm::from_unit_interval(250_000)?,
+            2,
+        )?)
+    }
+
+    fn observation(
+        market_id: &str,
+    ) -> Result<CompanyMarketObservationV1, Box<dyn std::error::Error>> {
+        observation_with_replacement(market_id, false)
+    }
+
+    fn observation_with_replacement(
+        market_id: &str,
+        replacement_evidence: bool,
+    ) -> Result<CompanyMarketObservationV1, Box<dyn std::error::Error>> {
+        market_observation(
+            market_id,
+            "hegemony",
+            CompanyMarketOwnership::Npc,
+            CompanyMarketVisibility::Visible,
+            "heavy_industry",
+            800_000,
+            1_000,
+            2_000,
+            "a".repeat(64),
+            replacement_evidence,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn market_observation(
+        market_id: &str,
+        faction_id: &str,
+        ownership: CompanyMarketOwnership,
+        visibility: CompanyMarketVisibility,
+        sector: &str,
+        coverage_ppm: i64,
+        economic_flow_proxy: u64,
+        asset_proxy: u64,
+        fingerprint: String,
+        replacement_evidence: bool,
+    ) -> Result<CompanyMarketObservationV1, Box<dyn std::error::Error>> {
+        Ok(CompanyMarketObservationV1::new(
+            market_id.to_owned(),
+            format!("instance-{market_id}"),
+            fingerprint,
+            Some(faction_id.to_owned()),
+            ownership,
+            visibility,
+            sector.to_owned(),
+            true,
+            RatePpm::from_unit_interval(coverage_ppm)?,
+            economic_flow_proxy,
+            asset_proxy,
+            true,
+            true,
+            1,
+            replacement_evidence,
+        )?)
+    }
+
+    fn batch(
+        id: &str,
+        day: u64,
+        observations: Vec<CompanyMarketObservationV1>,
+    ) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
+        Ok(CompanyObservationBatchV1::new(
+            format!("scan-{id}"),
+            id.to_owned(),
+            1,
+            day,
+            CompanyScanStatus::Complete,
+            true,
+            true,
+            1,
+            "b".repeat(64),
+            observations,
+            Vec::new(),
+        )?)
+    }
+
+    #[test]
+    fn policy_and_event_hashes_are_deterministic() -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        assert_eq!(policy.policy_hash().len(), 64);
+        assert_eq!(
+            company_lifecycle_event_id("batch-a".to_owned(), "company-a".to_owned())?,
+            company_lifecycle_event_id("batch-a".to_owned(), "company-a".to_owned())?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn observation_lifecycle_lists_after_two_complete_scans_and_round_trips(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let catalog = CompanyCatalogV1::empty();
+        let mut engine = CompanyLifecycleEngineV1::new(catalog.clone());
+        let first = engine.observe(&batch("day-1", 1, vec![observation("market-a")?])?, &policy);
+        assert_eq!(first.status(), CompanyLifecycleMutationStatusV1::Applied);
+        assert_eq!(first.events().len(), 1);
+        assert!(!first.events()[0].after_state().listed());
+        let replay = engine.observe(&batch("day-1", 1, vec![observation("market-a")?])?, &policy);
+        assert_eq!(replay.status(), CompanyLifecycleMutationStatusV1::Replayed);
+        let second = engine.observe(&batch("day-2", 2, vec![observation("market-a")?])?, &policy);
+        assert_eq!(second.status(), CompanyLifecycleMutationStatusV1::Applied);
+        assert!(second.events()[0].after_state().listed());
+        let snapshot = engine.capture_snapshot()?;
+        let restored = CompanyLifecycleEngineV1::restore(snapshot.clone(), catalog)?;
+        assert_eq!(restored.capture_snapshot()?, snapshot);
+        Ok(())
+    }
+
+    #[test]
+    fn prepared_settlement_publishes_and_rolls_back_atomically(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let catalog = CompanyCatalogV1::empty();
+        let mut engine = CompanyLifecycleEngineV1::new(catalog);
+        engine.observe(&batch("day-1", 1, vec![observation("market-a")?])?, &policy);
+        engine.observe(&batch("day-2", 2, vec![observation("market-a")?])?, &policy);
+        let replacement = engine.observe(
+            &batch(
+                "day-3",
+                3,
+                vec![observation_with_replacement("market-a", true)?],
+            )?,
+            &policy,
+        );
+        assert_eq!(
+            replacement.status(),
+            CompanyLifecycleMutationStatusV1::Applied
+        );
+        assert_eq!(
+            replacement.events()[0].after_state().instrument_lifecycle(),
+            InstrumentLifecycle::DelistPending
+        );
+        let state = engine.all().into_iter().next().ok_or("company missing")?;
+        let mut candidate = engine.prepare_settled(
+            state.identity().company_id(),
+            state.state_hash(),
+            "settlement-a",
+            &"c".repeat(64),
+            3,
+        )?;
+        let before = engine.capture_snapshot()?;
+        engine.publish_prepared(&mut candidate)?;
+        assert_ne!(engine.capture_snapshot()?, before);
+        engine.rollback_prepared(&mut candidate)?;
+        assert_eq!(engine.capture_snapshot()?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn direct_mark_settled_is_idempotent_and_conflict_checked(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(&batch("day-1", 1, vec![observation("market-a")?])?, &policy);
+        let state = engine.all().into_iter().next().ok_or("company missing")?;
+        let applied = engine.mark_settled(
+            state.identity().company_id(),
+            2,
+            &"d".repeat(64),
+            "settle-direct",
+            &policy,
+        );
+        assert_eq!(applied.status(), CompanyLifecycleMutationStatusV1::Applied);
+        let replayed = engine.mark_settled(
+            state.identity().company_id(),
+            2,
+            &"d".repeat(64),
+            "settle-direct",
+            &policy,
+        );
+        assert_eq!(
+            replayed.status(),
+            CompanyLifecycleMutationStatusV1::Replayed
+        );
+        let conflict = engine.mark_settled(
+            state.identity().company_id(),
+            3,
+            &"e".repeat(64),
+            "settle-direct",
+            &policy,
+        );
+        assert_eq!(
+            conflict.status(),
+            CompanyLifecycleMutationStatusV1::Conflict
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn excludes_non_public_markets_and_keeps_ownership_review_explicit(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        let excluded = batch(
+            "excluded",
+            1,
+            vec![
+                market_observation(
+                    "player-market",
+                    "hegemony",
+                    CompanyMarketOwnership::Player,
+                    CompanyMarketVisibility::Visible,
+                    "heavy_industry",
+                    800_000,
+                    1_000,
+                    2_000,
+                    "a".repeat(64),
+                    false,
+                )?,
+                market_observation(
+                    "hidden-market",
+                    "hegemony",
+                    CompanyMarketOwnership::Npc,
+                    CompanyMarketVisibility::Hidden,
+                    "heavy_industry",
+                    800_000,
+                    1_000,
+                    2_000,
+                    "b".repeat(64),
+                    false,
+                )?,
+                market_observation(
+                    "story-market",
+                    "hegemony",
+                    CompanyMarketOwnership::Npc,
+                    CompanyMarketVisibility::Story,
+                    "heavy_industry",
+                    800_000,
+                    1_000,
+                    2_000,
+                    "c".repeat(64),
+                    false,
+                )?,
+            ],
+        )?;
+        let excluded_result = engine.observe(&excluded, &policy);
+        assert_eq!(
+            excluded_result.status(),
+            CompanyLifecycleMutationStatusV1::Applied
+        );
+        assert!(engine.all().is_empty());
+
+        engine.observe(&batch("day-1", 2, vec![observation("market-a")?])?, &policy);
+        engine.observe(&batch("day-2", 3, vec![observation("market-a")?])?, &policy);
+        let listed = engine.all().into_iter().next().ok_or("company missing")?;
+        assert!(listed.listed());
+        let review = engine.observe(
+            &batch(
+                "day-3",
+                4,
+                vec![market_observation(
+                    "market-a",
+                    "pirates",
+                    CompanyMarketOwnership::Npc,
+                    CompanyMarketVisibility::Visible,
+                    "heavy_industry",
+                    800_000,
+                    1_000,
+                    2_000,
+                    "a".repeat(64),
+                    false,
+                )?],
+            )?,
+            &policy,
+        );
+        assert_eq!(review.events().len(), 1);
+        assert_eq!(
+            review.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::OwnershipReviewStarted
+        );
+        let review_state = review.events()[0].after_state().clone();
+        assert_eq!(review_state.ownership_review(), OwnershipReview::Review);
+        assert!(!review_state.listed());
+        assert_eq!(review_state.consecutive_ownership_stable_scans(), 1);
+        let company_id = review_state.identity().company_id().to_owned();
+        let pending = engine.resolve_ownership(
+            &company_id,
+            4,
+            &"d".repeat(64),
+            "resolve-too-early",
+            &policy,
+        );
+        assert_eq!(pending.status(), CompanyLifecycleMutationStatusV1::Rejected);
+        let stable = engine.observe(
+            &batch(
+                "day-4",
+                5,
+                vec![market_observation(
+                    "market-a",
+                    "pirates",
+                    CompanyMarketOwnership::Npc,
+                    CompanyMarketVisibility::Visible,
+                    "heavy_industry",
+                    800_000,
+                    1_000,
+                    2_000,
+                    "a".repeat(64),
+                    false,
+                )?],
+            )?,
+            &policy,
+        );
+        assert_eq!(
+            stable.events()[0]
+                .after_state()
+                .consecutive_ownership_stable_scans(),
+            2
+        );
+        let resolved = engine.resolve_ownership(
+            &company_id,
+            5,
+            &"e".repeat(64),
+            "resolve-ownership",
+            &policy,
+        );
+        assert_eq!(resolved.status(), CompanyLifecycleMutationStatusV1::Applied);
+        assert_eq!(
+            resolved.events()[0].after_state().ownership_review(),
+            OwnershipReview::Resolved
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn environment_switch_resets_windows_and_batch_idempotency_is_exact(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        let first_batch = batch("day-1", 1, vec![observation("market-a")?])?;
+        let first = engine.observe(&first_batch, &policy);
+        let after_first = engine.all().into_iter().next().ok_or("company missing")?;
+        assert_eq!(after_first.valid_observation_windows(), 1);
+        let replay = engine.observe(&first_batch, &policy);
+        assert_eq!(replay.status(), CompanyLifecycleMutationStatusV1::Replayed);
+        assert_eq!(first.events(), replay.events());
+        let mut conflicting = first_batch.clone();
+        conflicting = CompanyObservationBatchV1::new(
+            conflicting.scan_id().to_owned(),
+            conflicting.idempotency_key().to_owned(),
+            conflicting.capture_sequence(),
+            conflicting.game_day(),
+            conflicting.scan_status(),
+            conflicting.adapter_enabled(),
+            conflicting.baseline_ready(),
+            conflicting.environment_generation() + 1,
+            conflicting.source_observation_hash().to_owned(),
+            conflicting.observations().to_vec(),
+            conflicting.deletion_evidence_market_ids().to_vec(),
+        )?;
+        let conflict = engine.observe(&conflicting, &policy);
+        assert_eq!(
+            conflict.status(),
+            CompanyLifecycleMutationStatusV1::Conflict
+        );
+        assert_eq!(engine.all(), vec![after_first.clone()]);
+        let reset = engine.observe(
+            &batch_with_environment("day-2", 2, 2, vec![observation("market-a")?])?,
+            &policy,
+        );
+        assert_eq!(reset.status(), CompanyLifecycleMutationStatusV1::Applied);
+        assert_eq!(
+            reset.events()[0].reason_code(),
+            CompanyLifecycleReasonCodeV1::EnvironmentReset
+        );
+        assert_eq!(
+            reset.events()[0].after_state().valid_observation_windows(),
+            0
+        );
+        assert!(!reset.events()[0].after_state().listed());
+        Ok(())
+    }
+
+    fn batch_with_environment(
+        id: &str,
+        day: u64,
+        environment_generation: u64,
+        observations: Vec<CompanyMarketObservationV1>,
+    ) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
+        Ok(CompanyObservationBatchV1::new(
+            format!("scan-{id}"),
+            id.to_owned(),
+            1,
+            day,
+            CompanyScanStatus::Complete,
+            true,
+            true,
+            environment_generation,
+            "b".repeat(64),
+            observations,
+            Vec::new(),
+        )?)
+    }
+
+    #[test]
+    fn missing_tombstone_and_rebirth_advance_generation_once(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        engine.observe(&batch("day-1", 1, vec![observation("market-a")?])?, &policy);
+        engine.observe(&batch("day-2", 2, vec![observation("market-a")?])?, &policy);
+        let missing = batch("missing-1", 3, Vec::new())?;
+        let deletion_batch = CompanyObservationBatchV1::new(
+            "scan-delete-1".to_owned(),
+            "delete-1".to_owned(),
+            1,
+            4,
+            CompanyScanStatus::Complete,
+            true,
+            true,
+            1,
+            "b".repeat(64),
+            Vec::new(),
+            vec!["market-a".to_owned()],
+        )?;
+        let first_missing = engine.observe(&missing, &policy);
+        assert_eq!(
+            first_missing.events()[0].after_state().market_existence(),
+            MarketExistence::MissingCandidate
+        );
+        let tombstone = engine.observe(&deletion_batch, &policy);
+        assert_eq!(
+            tombstone.events()[0].after_state().market_existence(),
+            MarketExistence::TombstoneConfirmed
+        );
+        assert_eq!(
+            tombstone.events()[0].after_state().instrument_lifecycle(),
+            InstrumentLifecycle::DelistPending
+        );
+        let rebirth_candidate = engine.observe(
+            &batch("rebirth-1", 5, vec![observation("market-a")?])?,
+            &policy,
+        );
+        assert_eq!(
+            rebirth_candidate.events()[0]
+                .after_state()
+                .market_existence(),
+            MarketExistence::RebirthCandidate
+        );
+        assert_eq!(
+            rebirth_candidate.events()[0]
+                .after_state()
+                .identity()
+                .generation(),
+            0
+        );
+        let reborn = engine.observe(
+            &batch("rebirth-2", 6, vec![observation("market-a")?])?,
+            &policy,
+        );
+        assert_eq!(
+            reborn.events()[0].after_state().market_existence(),
+            MarketExistence::Present
+        );
+        assert_eq!(reborn.events()[0].after_state().identity().generation(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn replacement_and_independent_split_policy_are_enforced(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let policy = policy()?;
+        let mut split_engine = CompanyLifecycleEngineV1::new(CompanyCatalogV1::empty());
+        split_engine.observe(
+            &batch("split-1", 1, vec![observation("market-a")?])?,
+            &policy,
+        );
+        let split_state = split_engine
+            .all()
+            .into_iter()
+            .next()
+            .ok_or("company missing")?;
+        assert_eq!(
+            split_state.identity().aggregation_kind(),
+            CompanyAggregationKindV1::IndependentMarketCompany
+        );
+        let replaced = split_engine.observe(
+            &batch(
+                "split-replaced",
+                2,
+                vec![observation_with_replacement("market-a", true)?],
+            )?,
+            &policy,
+        );
+        assert_eq!(
+            replaced.events()[0].after_state().market_existence(),
+            MarketExistence::Replaced
+        );
+        assert_eq!(
+            replaced.events()[0].after_state().instrument_lifecycle(),
+            InstrumentLifecycle::DelistPending
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn catalog_identity_requires_exact_portable_derivation(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let origin = CompanyCatalogOriginV1::new(
+            "source".to_owned(),
+            "hegemony".to_owned(),
+            "industry".to_owned(),
+            "profile-a".to_owned(),
+        )?;
+        let identity = CompanyIdentityV1::from_catalog(
+            origin,
+            "heavy_industry".to_owned(),
+            0,
+            "company.catalog".to_owned(),
+        )?;
+        let catalog = CompanyCatalogV1::of(vec![CompanyCatalogEntryV1::new(
+            identity.company_id().to_owned(),
+            "profile-a".to_owned(),
+            "source".to_owned(),
+            "hegemony".to_owned(),
+            "industry".to_owned(),
+            "天工集团".to_owned(),
+            "Tiangong".to_owned(),
+            "TG01".to_owned(),
+            "builtin".to_owned(),
+            "active".to_owned(),
+        )?])?;
+        let encoded = encode_company_catalog(&catalog)?;
+        assert_eq!(decode_company_catalog(&encoded)?, catalog);
+        let non_split_policy = policy_with_split(false)?;
+        let mut engine = CompanyLifecycleEngineV1::new(catalog);
+        engine.observe(
+            &batch("catalog-day-1", 1, vec![observation("market-a")?])?,
+            &non_split_policy,
+        );
+        let state = engine.all().into_iter().next().ok_or("company missing")?;
+        assert_eq!(
+            state.identity().aggregation_kind(),
+            CompanyAggregationKindV1::CatalogPortableCompany
+        );
+        assert_eq!(state.identity().company_id(), identity.company_id());
+        Ok(())
+    }
+}

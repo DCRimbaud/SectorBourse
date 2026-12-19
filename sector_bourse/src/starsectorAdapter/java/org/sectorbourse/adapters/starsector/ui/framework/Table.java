@@ -1,0 +1,459 @@
+/*
+ * 职责：用真实列宽、逐格文本测量、行高、整行 hover/选中底色和语义列绘制 retained 数据表。
+ * 输入/输出：列规格与行内容输出自然表格高度、单元格行和可选选中行回调。
+ * 不变量：每行列数一致；列宽由共享权重布局计算；单元格不得越过自己的列矩形。
+ * 边界：不排序、不格式化业务值、不补造数据、不拥有 ScrollView 或页面状态。
+ * 失败语义：空列、列数不一致、非法权重和负索引在构造或更新时拒绝。
+ * 最近修改：2026-12-17。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import org.sectorbourse.ui.WeightedTableLayoutV1;
+
+/** 可被 ScrollView 包裹的共享文本表格。 */
+public final class Table extends UiNode {
+  /** 单个表格列的最小宽度、权重、标题和对齐。 */
+  public static final class Column {
+    private final String header;
+    private final float weight;
+    private final int minimumWidth;
+    private final UiTextAlignment alignment;
+
+    public Column(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this.header = Objects.requireNonNull(header, "header");
+      if (!Float.isFinite(weight) || weight < 0f || minimumWidth <= 0) {
+        throw new IllegalArgumentException("column weight/width is invalid");
+      }
+      this.weight = weight;
+      this.minimumWidth = minimumWidth;
+      this.alignment = Objects.requireNonNull(alignment, "alignment");
+    }
+  }
+
+  /** 不可变表格行；rowId 只用于 UI 选择，不进入业务命令。 */
+  public static final class Row {
+    private final String rowId;
+    private final List<String> cells;
+    private final int colorArgb;
+
+    public Row(String rowId, List<String> cells) {
+      this(rowId, cells, Integer.MIN_VALUE);
+    }
+
+    /** 创建带主题语义颜色的行；使用默认行色时保留双参数构造器。 */
+    public Row(String rowId, List<String> cells, int colorArgb) {
+      if (rowId == null || rowId.trim().isEmpty()) {
+        throw new IllegalArgumentException("rowId must not be blank");
+      }
+      if (cells == null) {
+        throw new IllegalArgumentException("cells must not be null");
+      }
+      this.rowId = rowId;
+      this.cells = Collections.unmodifiableList(new ArrayList<String>(cells));
+      this.colorArgb = colorArgb;
+    }
+
+    public String rowId() {
+      return rowId;
+    }
+
+    /** 返回调用方指定的主题颜色哨兵；默认行使用 Integer.MIN_VALUE。 */
+    public int colorArgb() {
+      return colorArgb;
+    }
+  }
+
+  /** 行选择变化监听器。 */
+  @FunctionalInterface
+  public interface SelectionListener {
+    void selected(Row row, int index);
+  }
+
+  private final List<Column> columns;
+  private final UiTextStyle textStyle;
+  private final int headerTextArgb;
+  private final int rowTextArgb;
+  private final int minimumRowHeight;
+  private final int cellPadding;
+  private final int headerHeight;
+  private final SelectionListener selectionListener;
+  private List<Row> rows;
+  private int[] columnWidths = new int[0];
+  private List<UiTextLayoutV1> headerLayouts = Collections.emptyList();
+  private List<List<UiTextLayoutV1>> cellLayouts = Collections.emptyList();
+  private List<Integer> rowHeights = Collections.emptyList();
+  private int selectedIndex = -1;
+  private int hoveredIndex = -1;
+
+  /** 创建没有行的表格；仍会测量表头。 */
+  public Table(
+      UiStyle style,
+      List<Column> columns,
+      List<Row> rows,
+      UiTextStyle textStyle,
+      int headerTextArgb,
+      int rowTextArgb,
+      int minimumRowHeight,
+      int cellPadding,
+      int headerHeight,
+      SelectionListener selectionListener) {
+    super(style);
+    if (columns == null || columns.isEmpty()) {
+      throw new IllegalArgumentException("Table requires at least one column");
+    }
+    List<Column> copiedColumns = new ArrayList<Column>(columns.size());
+    for (Column column : columns) {
+      copiedColumns.add(Objects.requireNonNull(column, "column"));
+    }
+    if (textStyle == null || minimumRowHeight <= 0 || cellPadding < 0 || headerHeight <= 0) {
+      throw new IllegalArgumentException("table text and size tokens are invalid");
+    }
+    this.columns = Collections.unmodifiableList(copiedColumns);
+    this.textStyle = textStyle;
+    this.headerTextArgb = headerTextArgb;
+    this.rowTextArgb = rowTextArgb;
+    this.minimumRowHeight = minimumRowHeight;
+    this.cellPadding = cellPadding;
+    this.headerHeight = headerHeight;
+    this.selectionListener = selectionListener;
+    setRowsInternal(rows == null ? Collections.<Row>emptyList() : rows);
+  }
+
+  public List<Row> rows() {
+    return rows;
+  }
+
+  /** 替换行集合并清除已经失效的选择。 */
+  public void setRows(List<Row> value) {
+    setRowsInternal(value == null ? Collections.<Row>emptyList() : value);
+    invalidateLayout();
+  }
+
+  public int selectedIndex() {
+    return selectedIndex;
+  }
+
+  public List<Integer> rowHeights() {
+    return Collections.unmodifiableList(rowHeights);
+  }
+
+  /** 按稳定行 ID 恢复选择；不存在时返回 false 且保持当前选择。 */
+  public boolean selectRowId(String rowId) {
+    if (rowId == null || rowId.isEmpty()) {
+      return false;
+    }
+    for (int index = 0; index < rows.size(); index++) {
+      if (rows.get(index).rowId.equals(rowId)) {
+        if (selectedIndex != index) {
+          selectedIndex = index;
+          invalidate(bounds());
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 返回当前选择的行 ID；没有选择时返回空串。 */
+  public String selectedRowId() {
+    return selectedIndex < 0 || selectedIndex >= rows.size() ? "" : rows.get(selectedIndex).rowId;
+  }
+
+  @Override
+  public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+    return measure(widthSpec, heightSpec, UiTextMeasureContext.FALLBACK);
+  }
+
+  @Override
+  public MeasureResult measure(
+      MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
+    int padding = style().padding();
+    int widthLimit = UiBoxes.contentLimit(widthSpec, padding);
+    int minimumTotal = 0;
+    for (Column column : columns) {
+      minimumTotal = UiBoxes.safeAdd(minimumTotal, column.minimumWidth);
+    }
+    int measureWidth = widthLimit == Integer.MAX_VALUE ? minimumTotal : Math.max(1, widthLimit);
+    layout(widthSpec, measureWidth, context);
+    int desiredHeight =
+        UiBoxes.safeAdd(
+            headerHeight, UiBoxes.safeAdd(sum(rowHeights), UiBoxes.safeAdd(padding, padding)));
+    return UiSizing.resolve(
+        style(),
+        widthSpec,
+        heightSpec,
+        UiBoxes.safeAdd(measureWidth, UiBoxes.safeAdd(padding, padding)),
+        desiredHeight);
+  }
+
+  @Override
+  protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+    UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
+    layout(
+        MeasureSpec.exactly(Math.max(1, content.width())), Math.max(1, content.width()), context);
+  }
+
+  @Override
+  public void paint(UiRenderContext context) {
+    UiTheme theme = context.theme();
+    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    if (!content.isPositive() || columnWidths.length != columns.size()) {
+      return;
+    }
+    context.pushClip(content.toRect());
+    try {
+      UiRect header = UiRect.of(content.x(), content.y(), content.width(), headerHeight);
+      UiRoundedGlassPaintV1.fill(context, header, theme.colors().rail(), 0.40f, 6f);
+      int y = content.y() + headerHeight;
+      for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+        int height = rowHeights.get(rowIndex).intValue();
+        UiRect rowBounds = UiRect.of(content.x(), y, content.width(), height);
+        if (rowIndex == selectedIndex) {
+          UiRoundedGlassPaintV1.fill(
+              context, rowBounds, theme.colors().surfaceAlternate(), 0.54f, 4f);
+          UiRoundedGlassPaintV1.fill(context, rowBounds, theme.colors().focus(), 0.11f, 4f);
+          UiRoundedGlassPaintV1.fill(
+              context,
+              UiRect.of(
+                  rowBounds.x() + 1f,
+                  rowBounds.y() + 1f,
+                  3f,
+                  Math.max(1f, rowBounds.height() - 2f)),
+              theme.colors().focus(),
+              0.92f,
+              1.5f);
+        } else if (rowIndex == hoveredIndex) {
+          UiRoundedGlassPaintV1.fill(
+              context, rowBounds, theme.colors().surfaceAlternate(), 0.42f, 4f);
+          UiRoundedGlassPaintV1.fill(context, rowBounds, theme.colors().focus(), 0.055f, 4f);
+        } else if ((rowIndex & 1) != 0) {
+          context.fill(rowBounds, theme.colors().surfaceAlternate(), 0.16f);
+        }
+        y += height;
+      }
+      paintColumnDividers(context, content, theme);
+      y = content.y() + headerHeight;
+      int x = content.x();
+      int rowY = y;
+      for (int columnIndex = 0; columnIndex < columns.size(); columnIndex++) {
+        int width = columnWidths[columnIndex];
+        paintCell(
+            context,
+            headerLayouts.get(columnIndex),
+            UiRect.of(
+                x + cellPadding, content.y(), Math.max(1, width - cellPadding * 2), headerHeight),
+            columns.get(columnIndex).alignment,
+            headerTextArgb);
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+          int color =
+              rows.get(rowIndex).colorArgb == Integer.MIN_VALUE
+                  ? rowTextArgb
+                  : semanticColumn(columnIndex) ? rows.get(rowIndex).colorArgb : rowTextArgb;
+          paintCell(
+              context,
+              cellLayouts.get(rowIndex).get(columnIndex),
+              UiRect.of(
+                  x + cellPadding,
+                  rowY + cellPadding,
+                  Math.max(1, width - cellPadding * 2),
+                  Math.max(1, rowHeights.get(rowIndex).intValue() - cellPadding * 2)),
+              columns.get(columnIndex).alignment,
+              color);
+          rowY += rowHeights.get(rowIndex).intValue();
+        }
+        rowY = y;
+        x += width;
+      }
+      int lineY = content.y() + headerHeight - 1;
+      context.fill(
+          UiRect.of(content.x(), lineY, content.width(), 1f), theme.colors().border(), 0.42f);
+      for (int rowIndex = 0; rowIndex < rowHeights.size(); rowIndex++) {
+        lineY += rowHeights.get(rowIndex).intValue();
+        if (rowIndex + 1 == rowHeights.size()) {
+          break;
+        }
+        context.fill(
+            UiRect.of(content.x() + 2f, lineY, Math.max(1f, content.width() - 4f), 1f),
+            theme.colors().border(),
+            0.18f);
+      }
+    } finally {
+      context.popClip();
+    }
+  }
+
+  private void paintColumnDividers(UiRenderContext context, UiBoxes.Box content, UiTheme theme) {
+    if (columnWidths.length <= 1 || content.height() <= 0f) {
+      return;
+    }
+    float boundaryX = content.x();
+    float headerEnd = content.y() + headerHeight;
+    float bodyTop = Math.min(content.bottom(), headerEnd);
+    float bodyHeight = Math.max(0f, content.bottom() - bodyTop);
+    for (int columnIndex = 0; columnIndex + 1 < columnWidths.length; columnIndex++) {
+      boundaryX += columnWidths[columnIndex];
+      if (boundaryX <= content.x() || boundaryX >= content.right()) {
+        continue;
+      }
+      context.fill(
+          UiRect.of(boundaryX, content.y(), 1f, headerHeight), theme.colors().border(), 0.30f);
+      if (bodyHeight > 0f) {
+        context.fill(UiRect.of(boundaryX, bodyTop, 1f, bodyHeight), theme.colors().border(), 0.16f);
+      }
+    }
+  }
+
+  @Override
+  public boolean handleInput(UiInputEventV1 event) {
+    if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+      int nextHover = rowIndexAt(event.x(), event.y());
+      if (hoveredIndex != nextHover) {
+        hoveredIndex = nextHover;
+        invalidate(bounds());
+      }
+      return false;
+    }
+    if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN || rows.isEmpty()) {
+      return false;
+    }
+    int index = rowIndexAt(event.x(), event.y());
+    if (index < 0) {
+      return false;
+    }
+    selectedIndex = index;
+    invalidate(UiBoxes.contentBox(bounds(), style().padding()).toRect());
+    if (selectionListener != null) {
+      selectionListener.selected(rows.get(index), index);
+    }
+    return true;
+  }
+
+  @Override
+  protected void onPointerExit() {
+    if (hoveredIndex == -1) {
+      return;
+    }
+    hoveredIndex = -1;
+    invalidate(bounds());
+  }
+
+  private int rowIndexAt(float x, float y) {
+    if (bounds() == null || !bounds().contains(x, y)) {
+      return -1;
+    }
+    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    if (!content.contains(x, y) || y < content.y() + headerHeight) {
+      return -1;
+    }
+    int cursor = content.y() + headerHeight;
+    for (int index = 0; index < rowHeights.size(); index++) {
+      cursor += rowHeights.get(index).intValue();
+      if (y < cursor) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  private boolean semanticColumn(int columnIndex) {
+    return columnIndex == 0
+        || columnIndex + 1 == columns.size()
+        || columns.get(columnIndex).alignment == UiTextAlignment.RIGHT;
+  }
+
+  private void setRowsInternal(List<Row> value) {
+    List<Row> copied = new ArrayList<Row>(value.size());
+    for (Row row : value) {
+      Row checked = Objects.requireNonNull(row, "row");
+      if (checked.cells.size() != columns.size()) {
+        throw new IllegalArgumentException("table row cell count must equal column count");
+      }
+      copied.add(checked);
+    }
+    rows = Collections.unmodifiableList(copied);
+    selectedIndex = -1;
+    hoveredIndex = -1;
+  }
+
+  private void layout(MeasureSpec widthSpec, int measuredWidth, UiTextMeasureContext context) {
+    float[] weights = new float[columns.size()];
+    float[] minimums = new float[columns.size()];
+    for (int index = 0; index < columns.size(); index++) {
+      weights[index] = columns.get(index).weight;
+      minimums[index] = columns.get(index).minimumWidth;
+    }
+    WeightedTableLayoutV1.LayoutV1 allocation =
+        WeightedTableLayoutV1.compute(Math.max(columns.size(), measuredWidth), weights, minimums);
+    columnWidths = new int[columns.size()];
+    List<UiTextLayoutV1> header = new ArrayList<UiTextLayoutV1>(columns.size());
+    for (int index = 0; index < columns.size(); index++) {
+      columnWidths[index] = Math.max(1, Math.round(allocation.width(index)));
+      header.add(
+          UiTextLayoutEngineV1.layout(
+              columns.get(index).header,
+              textStyle,
+              Math.max(1, columnWidths[index] - cellPadding * 2),
+              context));
+    }
+    headerLayouts = Collections.unmodifiableList(header);
+    List<List<UiTextLayoutV1>> measuredRows = new ArrayList<List<UiTextLayoutV1>>(rows.size());
+    List<Integer> heights = new ArrayList<Integer>(rows.size());
+    for (Row row : rows) {
+      List<UiTextLayoutV1> cells = new ArrayList<UiTextLayoutV1>(columns.size());
+      int height = minimumRowHeight;
+      for (int index = 0; index < columns.size(); index++) {
+        UiTextLayoutV1 cell =
+            UiTextLayoutEngineV1.layout(
+                row.cells.get(index),
+                textStyle,
+                Math.max(1, columnWidths[index] - cellPadding * 2),
+                context);
+        cells.add(cell);
+        height = Math.max(height, cell.height() + cellPadding * 2);
+      }
+      measuredRows.add(Collections.unmodifiableList(cells));
+      heights.add(Integer.valueOf(height));
+    }
+    cellLayouts = Collections.unmodifiableList(measuredRows);
+    rowHeights = Collections.unmodifiableList(heights);
+  }
+
+  private void paintCell(
+      UiRenderContext context,
+      UiTextLayoutV1 layout,
+      UiRect bounds,
+      UiTextAlignment alignment,
+      int color) {
+    if (!bounds.isPositive()) {
+      return;
+    }
+    context.pushClip(bounds);
+    try {
+      float y = bounds.y() + Math.max(0f, (bounds.height() - layout.height()) * 0.5f);
+      for (String line : layout.lines()) {
+        context.drawText(
+            line,
+            UiRect.of(bounds.x(), y, bounds.width(), textStyle.lineHeight()),
+            textStyle.fontKey(),
+            color,
+            1f,
+            alignment);
+        y += textStyle.lineHeight() + textStyle.lineGapValue();
+      }
+    } finally {
+      context.popClip();
+    }
+  }
+
+  private static int sum(List<Integer> values) {
+    long total = 0L;
+    for (Integer value : values) {
+      total += Math.max(0, value.intValue());
+    }
+    return total >= Integer.MAX_VALUE ? Integer.MAX_VALUE : (int) total;
+  }
+}

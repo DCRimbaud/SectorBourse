@@ -1,0 +1,897 @@
+/*
+ * 文件 / File: localization-validation.gradle
+ * 模块 / Module: Localization validation
+ *
+ * 用途 / Purpose:
+ *   校验英文 canonical 资源、简体中文覆盖、键集合、格式和构建期回退规则。
+ *   Validates English canonical resources, Simplified Chinese coverage, key sets, formatting, and
+ *   build-time fallback rules.
+ *
+ * 设计意图 / Design Intent:
+ *   让语言资源错误在构建阶段失败，避免生产界面出现空白、key 或静默缺失翻译。
+ *   Fail localization errors during the build so production UI cannot show blanks, keys, or
+ *   silently missing translations.
+ *
+ * 边界 / Boundaries:
+ *   只验证资源契约，不把 locale 写入业务状态、账本、哈希或存档键。
+ *   Validate resource contracts only; never place locale into business state, ledgers, hashes, or
+ *   save keys.
+ *
+ * 基本信息 / Basic Information:
+ *   层次 / Layer: 构建与本地化验证
+ *   最近修改 / Last Modified: 2026-12-04 20:52:15 +08:00
+ */
+
+import groovy.json.JsonSlurper
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+// The validator is intentionally build-time only. Groovy's standard JSON parser avoids adding a
+// runtime dependency to the Java 8 product while the strict parser below rejects duplicate keys.
+class JsonDuplicateKeyScanner {
+  private static final String HEX = '0123456789abcdefABCDEF'
+
+  private final String text
+  private final List<String> duplicates = []
+  private int position
+
+  JsonDuplicateKeyScanner(String text) {
+    this.text = text
+  }
+
+  List<String> scan() {
+    skipWhitespace()
+    parseValue('$')
+    skipWhitespace()
+    if (position != text.length()) {
+      throw new IllegalArgumentException("Unexpected JSON content at offset ${position}")
+    }
+    return duplicates
+  }
+
+  private void parseValue(String path) {
+    skipWhitespace()
+    if (position >= text.length()) {
+      throw new IllegalArgumentException('Unexpected end of JSON')
+    }
+    String current = text.substring(position, position + 1)
+    if (current == '{') {
+      parseObject(path)
+    } else if (current == '[') {
+      parseArray(path)
+    } else if (current == '"') {
+      readString()
+    } else {
+      readPrimitive()
+    }
+  }
+
+  private void parseObject(String path) {
+    expect('{')
+    Set<String> keys = new LinkedHashSet<>()
+    skipWhitespace()
+    if (consume('}')) {
+      return
+    }
+    while (true) {
+      skipWhitespace()
+      String key = readString()
+      if (!keys.add(key)) {
+        duplicates.add(path + '.' + key)
+      }
+      skipWhitespace()
+      expect(':')
+      parseValue(path + '.' + key)
+      skipWhitespace()
+      if (consume('}')) {
+        return
+      }
+      expect(',')
+    }
+  }
+
+  private void parseArray(String path) {
+    expect('[')
+    skipWhitespace()
+    if (consume(']')) {
+      return
+    }
+    int index = 0
+    while (true) {
+      parseValue(path + '[' + index + ']')
+      index++
+      skipWhitespace()
+      if (consume(']')) {
+        return
+      }
+      expect(',')
+    }
+  }
+
+  private String readString() {
+    expect('"')
+    StringBuilder result = new StringBuilder()
+    while (position < text.length()) {
+      String current = text.substring(position, position + 1)
+      position++
+      if (current == '"') {
+        return result.toString()
+      }
+      if (current == '\\') {
+        if (position >= text.length()) {
+          throw new IllegalArgumentException('Unterminated JSON escape')
+        }
+        String escaped = text.substring(position, position + 1)
+        position++
+        switch (escaped) {
+          case '"':
+          case '\\':
+          case '/':
+            result.append(escaped)
+            break
+          case 'b':
+            result.append('\b')
+            break
+          case 'f':
+            result.append('\f')
+            break
+          case 'n':
+            result.append('\n')
+            break
+          case 'r':
+            result.append('\r')
+            break
+          case 't':
+            result.append('\t')
+            break
+          case 'u':
+            if (position + 4 > text.length()) {
+              throw new IllegalArgumentException('Incomplete JSON unicode escape')
+            }
+            String digits = text.substring(position, position + 4)
+            for (int index = 0; index < digits.length(); index++) {
+              if (!HEX.contains(String.valueOf(digits.charAt(index)))) {
+                throw new IllegalArgumentException('Invalid JSON unicode escape')
+              }
+            }
+            result.append((char) Integer.parseInt(digits, 16))
+            position += 4
+            break
+          default:
+            throw new IllegalArgumentException("Invalid JSON escape at offset ${position}")
+        }
+      } else {
+        if (current.charAt(0) < (char) 0x20) {
+          throw new IllegalArgumentException("Control character at offset ${position - 1}")
+        }
+        result.append(current)
+      }
+    }
+    throw new IllegalArgumentException('Unterminated JSON string')
+  }
+
+  private void readPrimitive() {
+    int start = position
+    while (position < text.length()) {
+      String current = text.substring(position, position + 1)
+      if (Character.isWhitespace(current.charAt(0)) || current == ',' || current == ']' ||
+        current == '}') {
+        break
+      }
+      position++
+    }
+    if (position == start) {
+      throw new IllegalArgumentException("Invalid JSON value at offset ${position}")
+    }
+  }
+
+  private void expect(String expected) {
+    if (position >= text.length() ||
+      text.substring(position, position + 1) != expected) {
+      throw new IllegalArgumentException("Expected '${expected}' at offset ${position}")
+    }
+    position++
+  }
+
+  private boolean consume(String expected) {
+    if (position < text.length() &&
+      text.substring(position, position + 1) == expected) {
+      position++
+      return true
+    }
+    return false
+  }
+
+  private void skipWhitespace() {
+    while (position < text.length() && Character.isWhitespace(text.charAt(position))) {
+      position++
+    }
+  }
+}
+
+class LocalizationValidator {
+  private static final String FRAGMENT_SCHEMA = 'sector_bourse.i18n.v1'
+  private static final String MANIFEST_SCHEMA = 'sector_bourse.i18n.manifest.v1'
+  private static final String CANONICAL_LOCALE = 'en-US'
+  private static final int EXPECTED_REQUIRED_KEY_COUNT = 12
+  private static final String EXPECTED_REQUIRED_KEY_SHA256 =
+    '707aab4678020f269b40c722c0f41f7b51a6549945796524d2f3be2d8e9f6301'
+  private static final List<String> REQUIRED_LOCALES = ['en-US', 'zh-Hans']
+  private static final List<String> REQUIRED_FRAGMENTS = ['common.json', 'ui.json', 'errors.json']
+  private static final Set<String> SUPPORTED_PARAM_TYPES = [
+    'string',
+    'integer',
+    'decimal',
+    'money',
+    'price',
+    'quantity',
+    'percent',
+    'date',
+    'game_day'
+  ] as Set<String>
+  private static final Set<String> SUPPORTED_PLURAL_CATEGORIES = [
+    'zero',
+    'one',
+    'two',
+    'few',
+    'many',
+    'other'
+  ] as Set<String>
+  private static final Pattern KEY_PATTERN =
+    Pattern.compile('^sxb\\.[a-z0-9_]+(\\.[a-z0-9_]+){2,}$')
+  private static final Pattern REVISION_PATTERN = Pattern.compile('^content:[A-Za-z0-9._-]+$')
+  private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile('\\{([a-z][a-zA-Z0-9]*)\\}')
+  private static final Pattern HTML_PATTERN = Pattern.compile('<\\s*/?\\s*[A-Za-z][^>]*>')
+
+  private final File root
+  private final File requiredKeysFile
+  private final File reportFile
+  private final List<String> errors = []
+  private final Map<String, Map<String, Map<String, Object>>> localeMessages = [:]
+  private final Map<String, Map<String, Object>> localeManifests = [:]
+  private final List<String> requiredKeys = []
+  private Set<String> requiredKeySet = []
+  private int requiredKeyCount
+  private String requiredKeySha256 = 'NOT_MEASURED'
+  private int canonicalKeyCount
+  private int translatedRequiredCoreCount
+
+  LocalizationValidator(File root, File requiredKeysFile, File reportFile) {
+    this.root = root
+    this.requiredKeysFile = requiredKeysFile
+    this.reportFile = reportFile
+  }
+
+  Map<String, Object> validate() {
+    validateRequiredKeys()
+    validateRoot()
+    if (new File(root, CANONICAL_LOCALE).isDirectory()) {
+      REQUIRED_LOCALES.each { String locale ->
+        validateLocale(locale)
+      }
+      validateCanonicalAndCoverage()
+    }
+
+    List<String> summary = buildSummary()
+    writeReport(summary)
+    if (!errors.isEmpty()) {
+      String details = errors.take(20).join(System.lineSeparator())
+      throw new GradleException(
+        "Localization validation failed with ${errors.size()} error(s):" +
+          System.lineSeparator() + details
+      )
+    }
+    return [
+      localeCount: REQUIRED_LOCALES.size(),
+      fragmentCount: REQUIRED_FRAGMENTS.size(),
+      requiredKeyCount: requiredKeyCount,
+      translatedRequiredCoreCount: translatedRequiredCoreCount,
+      canonicalKeyCount: canonicalKeyCount,
+      requiredKeySha256: requiredKeySha256
+    ]
+  }
+
+  private void validateRequiredKeys() {
+    if (!requiredKeysFile.isFile()) {
+      errors.add("Missing required-core-keys file: ${requiredKeysFile}")
+      return
+    }
+    byte[] bytes = requiredKeysFile.bytes
+    requiredKeySha256 = sha256Hex(bytes)
+    if (bytes.length >= 3 && (bytes[0] & 0xff) == 0xef && (bytes[1] & 0xff) == 0xbb &&
+      (bytes[2] & 0xff) == 0xbf) {
+      errors.add('required-core-keys must be UTF-8 without BOM')
+    }
+
+    String text
+    try {
+      text = StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
+    } catch (Exception exception) {
+      errors.add(
+        "required-core-keys is not valid UTF-8: ${exception.class.simpleName}"
+      )
+      return
+    }
+
+    List<String> lines = text.split('\\r?\\n', -1) as List<String>
+    if (!lines.isEmpty() && text.endsWith('\n') && lines.last().isEmpty()) {
+      lines.remove(lines.size() - 1)
+    }
+    lines.eachWithIndex { String line, int index ->
+      String key = line.trim()
+      if (key.isEmpty()) {
+        errors.add("required-core-keys contains a blank line at ${index + 1}")
+      } else if (!KEY_PATTERN.matcher(key).matches()) {
+        errors.add("required-core-keys contains an invalid key at ${index + 1}: ${key}")
+      } else {
+        requiredKeys.add(key)
+      }
+    }
+
+    if (requiredKeys.isEmpty()) {
+      errors.add('required-core-keys must not be empty')
+    }
+    requiredKeySet = new LinkedHashSet<>(requiredKeys)
+    if (requiredKeySet.size() != requiredKeys.size()) {
+      errors.add('required-core-keys contains duplicate keys')
+    }
+    requiredKeyCount = requiredKeys.size()
+    if (requiredKeyCount != EXPECTED_REQUIRED_KEY_COUNT) {
+      errors.add(
+        "required-core-keys count must be ${EXPECTED_REQUIRED_KEY_COUNT}, " +
+          "found ${requiredKeyCount}"
+      )
+    }
+    if (requiredKeySha256 != EXPECTED_REQUIRED_KEY_SHA256) {
+      errors.add(
+        "required-core-keys SHA-256 must be ${EXPECTED_REQUIRED_KEY_SHA256}, " +
+          "found ${requiredKeySha256}"
+      )
+    }
+  }
+
+  private static String sha256Hex(byte[] bytes) {
+    byte[] digest = MessageDigest.getInstance('SHA-256').digest(bytes)
+    StringBuilder result = new StringBuilder(digest.length * 2)
+    for (byte value : digest) {
+      result.append(String.format('%02x', value & 0xff))
+    }
+    return result.toString()
+  }
+
+  private void validateRoot() {
+    if (!root.isDirectory()) {
+      errors.add("Missing localization root: ${root}")
+      return
+    }
+    Set<String> actualLocales = []
+    root.listFiles()?.each { File entry ->
+      if (entry.isDirectory()) {
+        actualLocales.add(entry.name)
+      } else {
+        errors.add("Illegal file at localization root: ${entry.name}")
+      }
+    }
+    if (actualLocales != REQUIRED_LOCALES.toSet()) {
+      errors.add(
+        "Locale directories must be exactly ${REQUIRED_LOCALES}, found ${actualLocales.sort()}"
+      )
+    }
+  }
+
+  private void validateLocale(String locale) {
+    File localeDir = new File(root, locale)
+    if (!localeDir.isDirectory()) {
+      errors.add("Missing locale directory: ${locale}")
+      return
+    }
+
+    Set<String> expectedFiles = (REQUIRED_FRAGMENTS + ['manifest.json']).toSet()
+    Set<String> actualFiles = []
+    localeDir.listFiles()?.each { File entry ->
+      if (entry.isFile()) {
+        actualFiles.add(entry.name)
+      } else {
+        errors.add("Illegal directory in locale ${locale}: ${entry.name}")
+      }
+    }
+    if (actualFiles != expectedFiles) {
+      errors.add(
+        "Locale ${locale} files must be exactly ${expectedFiles.sort()}, " +
+          "found ${actualFiles.sort()}"
+      )
+    }
+
+    Map<String, Object> manifest =
+      parseJson(new File(localeDir, 'manifest.json'), "manifest for ${locale}")
+    if (manifest != null) {
+      validateManifest(locale, manifest)
+      localeManifests.put(locale, manifest)
+    }
+
+    Map<String, Map<String, Object>> messages = [:]
+    Set<String> revisions = []
+    if (manifest != null && manifest.get('sourceRevision') instanceof String) {
+      revisions.add((String) manifest.get('sourceRevision'))
+    }
+    REQUIRED_FRAGMENTS.each { String fragmentName ->
+      File fragmentFile = new File(localeDir, fragmentName)
+      if (!fragmentFile.isFile()) {
+        return
+      }
+      Map<String, Object> fragment =
+        parseJson(fragmentFile, "${locale}/${fragmentName}")
+      if (fragment == null) {
+        return
+      }
+      validateFragment(locale, fragmentName, fragment, messages)
+      Object revision = fragment.get('sourceRevision')
+      if (revision instanceof String) {
+        revisions.add((String) revision)
+      }
+    }
+    if (revisions.size() > 1) {
+      errors.add("Locale ${locale} has inconsistent sourceRevision values: ${revisions}")
+    }
+    localeMessages.put(locale, messages)
+  }
+
+  private void validateManifest(String locale, Map<String, Object> manifest) {
+    Set<String> expectedFields =
+      ['schema', 'locale', 'sourceRevision', 'fallbackLocale', 'fragments'] as Set<String>
+    if (manifest.keySet() != expectedFields) {
+      errors.add("Manifest ${locale} fields must be exactly ${expectedFields.sort()}")
+    }
+    if (manifest.get('schema') != MANIFEST_SCHEMA) {
+      errors.add("Manifest ${locale} has unsupported schema ${manifest.get('schema')}")
+    }
+    if (manifest.get('locale') != locale) {
+      errors.add("Manifest locale mismatch for ${locale}: ${manifest.get('locale')}")
+    }
+    if (manifest.get('fallbackLocale') != CANONICAL_LOCALE) {
+      errors.add("Manifest ${locale} fallbackLocale must be ${CANONICAL_LOCALE}")
+    }
+    assertRevision("manifest ${locale}", manifest.get('sourceRevision'))
+    if (manifest.get('fragments') != REQUIRED_FRAGMENTS) {
+      errors.add("Manifest ${locale} fragments must be exactly ${REQUIRED_FRAGMENTS}")
+    }
+  }
+
+  private void validateFragment(
+    String locale,
+    String fragmentName,
+    Map<String, Object> fragment,
+    Map<String, Map<String, Object>> aggregate
+  ) {
+    Set<String> expectedFields =
+      ['schema', 'locale', 'sourceRevision', 'fallbackLocale', 'messages'] as Set<String>
+    if (fragment.keySet() != expectedFields) {
+      errors.add(
+        "Fragment ${locale}/${fragmentName} fields must be exactly ${expectedFields.sort()}"
+      )
+    }
+    if (fragment.get('schema') != FRAGMENT_SCHEMA) {
+      errors.add(
+        "Fragment ${locale}/${fragmentName} has unsupported schema ${fragment.get('schema')}"
+      )
+    }
+    if (fragment.get('locale') != locale) {
+      errors.add(
+        "Fragment ${locale}/${fragmentName} locale mismatch: ${fragment.get('locale')}"
+      )
+    }
+    if (fragment.get('fallbackLocale') != CANONICAL_LOCALE) {
+      errors.add(
+        "Fragment ${locale}/${fragmentName} fallbackLocale must be ${CANONICAL_LOCALE}"
+      )
+    }
+    assertRevision("fragment ${locale}/${fragmentName}", fragment.get('sourceRevision'))
+
+    Object messagesObject = fragment.get('messages')
+    if (!(messagesObject instanceof Map)) {
+      errors.add("Fragment ${locale}/${fragmentName} messages must be an object")
+      return
+    }
+    Map<String, Object> messages = (Map<String, Object>) messagesObject
+    if (messages.isEmpty()) {
+      errors.add("Fragment ${locale}/${fragmentName} must not be empty")
+    }
+    messages.each { Object rawKey, Object rawMessage ->
+      if (!(rawKey instanceof String) || !KEY_PATTERN.matcher((String) rawKey).matches()) {
+        errors.add("Fragment ${locale}/${fragmentName} has invalid key ${rawKey}")
+        return
+      }
+      String key = (String) rawKey
+      Map<String, Object> message = validateMessage(locale, fragmentName, key, rawMessage)
+      if (aggregate.containsKey(key)) {
+        errors.add("Duplicate message key across fragments for ${locale}: ${key}")
+      } else if (message != null) {
+        aggregate.put(key, message)
+      }
+    }
+  }
+
+  private Map<String, Object> validateMessage(
+    String locale,
+    String fragmentName,
+    String key,
+    Object rawMessage
+  ) {
+    if (!(rawMessage instanceof Map)) {
+      errors.add("Message ${locale}/${fragmentName}:${key} must be an object")
+      return null
+    }
+    Map<String, Object> message = (Map<String, Object>) rawMessage
+    Set<String> allowedFields = ['text', 'params', 'maxLength'] as Set<String>
+    if (!allowedFields.containsAll(message.keySet())) {
+      errors.add(
+        "Message ${locale}/${fragmentName}:${key} has unsupported fields " +
+          "${message.keySet() - allowedFields}"
+      )
+    }
+    if (!message.containsKey('text')) {
+      errors.add("Message ${locale}/${fragmentName}:${key} is missing text")
+      return null
+    }
+    if (message.containsKey('maxLength')) {
+      Object maxLength = message.get('maxLength')
+      if (!(maxLength instanceof Number) || ((Number) maxLength).intValue() <= 0 ||
+        maxLength.toString().contains('.')) {
+        errors.add("Message ${locale}/${fragmentName}:${key} maxLength must be a positive integer")
+      }
+    }
+
+    List<String> textVariants = extractTextVariants(
+      locale,
+      fragmentName,
+      key,
+      message.get('text')
+    )
+    Set<String> placeholders = new LinkedHashSet<>()
+    List<String> orderedFormatTypes = []
+    textVariants.each { String text ->
+      placeholders.addAll(
+        validatePlaceholders(locale, fragmentName, key, text)
+      )
+      orderedFormatTypes.add(formatTypes(text).join(','))
+    }
+
+    Object rawParams = message.get('params')
+    Map<String, Object> params = [:]
+    if (rawParams != null) {
+      if (!(rawParams instanceof Map)) {
+        errors.add("Message ${locale}/${fragmentName}:${key} params must be an object")
+      } else {
+        params = (Map<String, Object>) rawParams
+        params.each { Object paramName, Object paramType ->
+          if (!(paramName instanceof String) || !SUPPORTED_PARAM_TYPES.contains(paramType)) {
+            errors.add(
+              "Message ${locale}/${fragmentName}:${key} has invalid param " +
+                "${paramName}:${paramType}"
+            )
+          }
+        }
+      }
+    }
+    if (params.keySet() != placeholders) {
+      errors.add(
+        "Message ${locale}/${fragmentName}:${key} placeholders ${placeholders.sort()} " +
+          "do not match params ${params.keySet().sort()}"
+      )
+    }
+    return [placeholders: placeholders, params: params, formatTypes: orderedFormatTypes]
+  }
+
+  private List<String> extractTextVariants(
+    String locale,
+    String fragmentName,
+    String key,
+    Object rawText
+  ) {
+    List<String> variants = []
+    if (rawText instanceof String) {
+      if (((String) rawText).trim().isEmpty()) {
+        errors.add("Message ${locale}/${fragmentName}:${key} text must not be blank")
+      } else {
+        variants.add((String) rawText)
+      }
+      return variants
+    }
+    if (rawText instanceof Map) {
+      Map<String, Object> pluralText = (Map<String, Object>) rawText
+      if (pluralText.isEmpty() || !SUPPORTED_PLURAL_CATEGORIES.containsAll(pluralText.keySet())) {
+        errors.add("Message ${locale}/${fragmentName}:${key} has invalid plural categories")
+      }
+      pluralText.each { Object category, Object value ->
+        if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+          errors.add(
+            "Message ${locale}/${fragmentName}:${key} plural ${category} must be nonblank text"
+          )
+        } else {
+          variants.add((String) value)
+        }
+      }
+      return variants
+    }
+    errors.add("Message ${locale}/${fragmentName}:${key} text must be a string or plural object")
+    return variants
+  }
+
+  private Set<String> validatePlaceholders(
+    String locale,
+    String fragmentName,
+    String key,
+    String text
+  ) {
+    if (HTML_PATTERN.matcher(text).find() || text.toLowerCase().contains('<script')) {
+      errors.add("Message ${locale}/${fragmentName}:${key} contains forbidden markup")
+    }
+    Set<String> names = new LinkedHashSet<>()
+    List<String> duplicates = []
+    Matcher matcher = PLACEHOLDER_PATTERN.matcher(text)
+    while (matcher.find()) {
+      String name = matcher.group(1)
+      if (!names.add(name)) {
+        duplicates.add(name)
+      }
+    }
+    if (!duplicates.isEmpty()) {
+      errors.add(
+        "Message ${locale}/${fragmentName}:${key} repeats placeholders ${duplicates.sort()}"
+      )
+    }
+    String remainder = PLACEHOLDER_PATTERN.matcher(text).replaceAll('')
+    if (remainder.contains('{') || remainder.contains('}')) {
+      errors.add(
+        "Message ${locale}/${fragmentName}:${key} has a malformed or unsupported placeholder"
+      )
+    }
+    return names
+  }
+
+  private List<String> formatTypes(String text) {
+    List<String> result = []
+    for (int index = 0; index < text.length(); index++) {
+      if (text.charAt(index) != '%') {
+        continue
+      }
+      if (index + 1 < text.length() && text.charAt(index + 1) == '%') {
+        index++
+        continue
+      }
+      int cursor = index + 1
+      while (cursor < text.length()) {
+        char current = text.charAt(cursor)
+        if (Character.isLetter(current) || current == 'b' || current == 'h') {
+          result.add(String.valueOf(current))
+          index = cursor
+          break
+        }
+        if (!(Character.isDigit(current) || current == '.' || current == '-' ||
+          current == '+' || current == ' ' || current == '#' ||
+          current == ',' || current == '(' || current == '<')) {
+          break
+        }
+        cursor++
+      }
+    }
+    return result
+  }
+
+  private void validateCanonicalAndCoverage() {
+    Map<String, Map<String, Object>> canonical =
+      localeMessages.getOrDefault(CANONICAL_LOCALE, [:])
+    canonicalKeyCount = canonical.size()
+
+    // English is the only complete canonical base. A translated key without an English source is
+    // a build error because fallback would otherwise be undefined.
+    requiredKeys.each { String key ->
+      if (!canonical.containsKey(key)) {
+        errors.add("Canonical locale is missing required core key: ${key}")
+      }
+    }
+
+    REQUIRED_LOCALES.findAll { String locale -> locale != CANONICAL_LOCALE }.each { String locale ->
+      Map<String, Map<String, Object>> translated = localeMessages.getOrDefault(locale, [:])
+      // Runtime fallback is key-by-key to en-US. A translation cannot introduce a key that has no
+      // canonical English definition, and every current core key must be translated.
+      Set<String> unknownKeys = translated.keySet() - canonical.keySet()
+      if (!unknownKeys.isEmpty()) {
+        errors.add("Locale ${locale} contains keys missing from canonical: ${unknownKeys.sort()}")
+      }
+      Set<String> missingRequiredKeys = requiredKeySet - translated.keySet()
+      if (!missingRequiredKeys.isEmpty()) {
+        errors.add("Locale ${locale} is missing required core keys: ${missingRequiredKeys.sort()}")
+      }
+      translatedRequiredCoreCount = translated.keySet().intersect(requiredKeySet).size()
+      canonical.each { String key, Map<String, Object> canonicalMessage ->
+        Map<String, Object> translatedMessage = translated.get(key)
+        if (translatedMessage != null) {
+          Set<String> canonicalPlaceholders =
+            (Set<String>) canonicalMessage.get('placeholders')
+          Set<String> translatedPlaceholders =
+            (Set<String>) translatedMessage.get('placeholders')
+          if (canonicalPlaceholders != translatedPlaceholders) {
+            errors.add(
+              "Placeholder mismatch for ${locale}:${key}; canonical " +
+                "${canonicalPlaceholders.sort()} translated ${translatedPlaceholders.sort()}"
+            )
+          }
+          List<String> canonicalFormatTypes = (List<String>) canonicalMessage.get('formatTypes')
+          List<String> translatedFormatTypes = (List<String>) translatedMessage.get('formatTypes')
+          if (canonicalFormatTypes != translatedFormatTypes) {
+            errors.add(
+              "Format-specifier mismatch for ${locale}:${key}; canonical " +
+                "${canonicalFormatTypes} translated ${translatedFormatTypes}"
+            )
+          }
+        }
+      }
+    }
+
+    Map<String, Object> canonicalManifest = localeManifests.get(CANONICAL_LOCALE)
+    REQUIRED_LOCALES.findAll { String locale -> locale != CANONICAL_LOCALE }.each { String locale ->
+      Map<String, Object> translatedManifest = localeManifests.get(locale)
+      if (canonicalManifest != null && translatedManifest != null) {
+        // Revision equality prevents stale translations from passing through a newer fallback table.
+        if (canonicalManifest.get('sourceRevision') != translatedManifest.get('sourceRevision')) {
+          errors.add("Locale ${locale} sourceRevision is stale relative to canonical")
+        }
+      }
+    }
+  }
+
+  private Map<String, Object> parseJson(File file, String label) {
+    if (!file.isFile()) {
+      return null
+    }
+    byte[] bytes = file.bytes
+    if (bytes.length >= 3 && (bytes[0] & 0xff) == 0xef && (bytes[1] & 0xff) == 0xbb &&
+      (bytes[2] & 0xff) == 0xbf) {
+      errors.add("${label} contains a UTF-8 BOM")
+      return null
+    }
+    String text
+    try {
+      text = StandardCharsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
+    } catch (Exception exception) {
+      errors.add("${label} is not valid UTF-8: ${exception.class.simpleName}")
+      return null
+    }
+    try {
+      List<String> duplicates = new JsonDuplicateKeyScanner(text).scan()
+      duplicates.each { String path ->
+        errors.add("${label} contains duplicate JSON key at ${path}")
+      }
+      Object parsed = new JsonSlurper().parseText(text)
+      if (!(parsed instanceof Map)) {
+        errors.add("${label} root must be a JSON object")
+        return null
+      }
+      return (Map<String, Object>) parsed
+    } catch (Exception exception) {
+      errors.add(
+        "${label} has invalid JSON: ${exception.class.simpleName}: ${exception.message}"
+      )
+      return null
+    }
+  }
+
+  private void assertRevision(String label, Object revision) {
+    if (!(revision instanceof String) || !REVISION_PATTERN.matcher((String) revision).matches()) {
+      errors.add("${label} has invalid sourceRevision ${revision}")
+    }
+  }
+
+  private List<String> buildSummary() {
+    return [
+      'Sector Bourse localization validation',
+      "result=${errors.isEmpty() ? 'PASS' : 'FAIL'}",
+      "locales=${REQUIRED_LOCALES.join(',')}",
+      "fragments=${REQUIRED_FRAGMENTS.join(',')}",
+      "requiredCoreKeys=${requiredKeyCount}",
+      "requiredCoreKeySetSha256=${requiredKeySha256}",
+      "zhHansRequiredCoreCoverage=${translatedRequiredCoreCount}/${requiredKeyCount}",
+      "canonicalKeys=${canonicalKeyCount}",
+      "errors=${errors.size()}"
+    ]
+  }
+
+  private void writeReport(List<String> summary) {
+    reportFile.parentFile.mkdirs()
+    reportFile.setText(
+      (summary + (errors.isEmpty() ? [] : ['', 'Failures:'] + errors)).join(System.lineSeparator()) +
+        System.lineSeparator(),
+      'UTF-8'
+    )
+  }
+}
+
+def defaultI18nRoot = layout.projectDirectory.dir('src/main/resources/data/config/sector_bourse/i18n')
+def configuredI18nRoot = providers.gradleProperty('sxbI18nRoot')
+def i18nRoot = configuredI18nRoot.isPresent() ?
+  layout.projectDirectory.dir(configuredI18nRoot.get()) : defaultI18nRoot
+def defaultRequiredCoreKeys =
+  layout.projectDirectory.file('config/i18n/required-core-keys.txt')
+def configuredRequiredCoreKeys = providers.gradleProperty('sxbRequiredCoreKeys')
+def requiredCoreKeys = configuredRequiredCoreKeys.isPresent() ?
+  layout.projectDirectory.file(configuredRequiredCoreKeys.get()) : defaultRequiredCoreKeys
+def localizationReport = layout.buildDirectory.file('reports/localization/validation.txt')
+
+tasks.register('validateLocalization') {
+  group = 'verification'
+  description = 'Validates UTF-8, schema, duplicate keys, placeholders, and locale coverage.'
+  inputs.dir(i18nRoot)
+  inputs.file(requiredCoreKeys)
+  outputs.file(localizationReport)
+
+  doLast {
+    def validator = new LocalizationValidator(
+      i18nRoot.asFile,
+      requiredCoreKeys.asFile,
+      localizationReport.get().asFile
+    )
+    def summary = validator.validate()
+    logger.lifecycle(
+      "Localization validation PASS: locales=${summary.localeCount}, " +
+        "fragments=${summary.fragmentCount}, requiredCoreKeys=${summary.requiredKeyCount}, " +
+        "zhHansRequiredCoverage=${summary.translatedRequiredCoreCount}/" +
+        "${summary.requiredKeyCount}"
+    )
+  }
+}
+
+tasks.register('verifyRequiredCoreKeyNegatives') {
+  group = 'verification'
+  description = 'Proves required-core-keys rejects empty, duplicate, invalid, and shortened lists.'
+  inputs.dir(i18nRoot)
+  inputs.file(requiredCoreKeys)
+
+  doLast {
+    File fixtureDir = layout.buildDirectory.dir('tmp/required-core-key-negatives').get().asFile
+    fixtureDir.mkdirs()
+    List<String> officialLines = requiredCoreKeys.asFile.readLines('UTF-8')
+    Map<String, String> cases = [
+      empty: '',
+      duplicate: (officialLines + [officialLines.first()]).join('\n') + '\n',
+      invalid: 'SXB.Invalid.Key\n',
+      shrink: officialLines.take(officialLines.size() - 1).join('\n') + '\n'
+    ]
+    Map<String, String> expectedMessages = [
+      empty: 'must not be empty',
+      duplicate: 'contains duplicate keys',
+      invalid: 'contains an invalid key',
+      shrink: 'count must be 12'
+    ]
+
+    cases.each { String name, String content ->
+      File fixture = new File(fixtureDir, name + '.txt')
+      fixture.setText(content, 'UTF-8')
+      File report = new File(fixtureDir, name + '-report.txt')
+      boolean rejected = false
+      try {
+        new LocalizationValidator(i18nRoot.asFile, fixture, report).validate()
+      } catch (GradleException exception) {
+        rejected = exception.message.contains(expectedMessages.get(name))
+      }
+      if (!rejected) {
+        throw new GradleException(
+          "Required-core-key negative case was not rejected as expected: ${name}"
+        )
+      }
+    }
+    logger.lifecycle('Required-core-key negative fixtures PASS: empty, duplicate, invalid, shrink')
+  }
+}

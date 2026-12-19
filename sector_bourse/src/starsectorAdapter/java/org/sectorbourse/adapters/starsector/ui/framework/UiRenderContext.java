@@ -1,0 +1,194 @@
+/*
+ * 职责：向框架绘制阶段暴露已解析主题和成对 clip push/pop。
+ * 边界：绘制上下文不读取外部配置、业务状态或游戏可变对象；动画时间由宿主按帧提供。
+ * 最近修改：2026-12-14。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.List;
+
+/** 由 Starsector 渲染后端实现的最小绘制与文本度量上下文。 */
+public interface UiRenderContext extends UiTextMeasureContext {
+  /** 一条逻辑坐标线段；所有坐标都位于当前裁剪和调用节点局部空间。 */
+  final class LineSegment {
+    private final float x1;
+    private final float y1;
+    private final float x2;
+    private final float y2;
+
+    public LineSegment(float x1, float y1, float x2, float y2) {
+      if (!Float.isFinite(x1)
+          || !Float.isFinite(y1)
+          || !Float.isFinite(x2)
+          || !Float.isFinite(y2)) {
+        throw new IllegalArgumentException("line segment coordinates must be finite");
+      }
+      this.x1 = x1;
+      this.y1 = y1;
+      this.x2 = x2;
+      this.y2 = y2;
+    }
+
+    public float x1() {
+      return x1;
+    }
+
+    public float y1() {
+      return y1;
+    }
+
+    public float x2() {
+      return x2;
+    }
+
+    public float y2() {
+      return y2;
+    }
+  }
+
+  /** 返回当前已解析主题；绘制阶段不得读取外部配置。 */
+  UiTheme theme();
+
+  /** 返回当前帧统一的动画时间；测试与离屏对照必须固定该值以保证可重复。 */
+  default long animationTimeNanos() {
+    return System.nanoTime();
+  }
+
+  /** 旧绘制后端在接通宿主字体前使用保守回退宽度。 */
+  @Override
+  default float textWidth(String text, String fontKey) {
+    return UiTextMeasureContext.FALLBACK.textWidth(text, fontKey);
+  }
+
+  /** 绘制一个纯色矩形；实现负责把逻辑坐标转换为宿主坐标。 */
+  default void fill(UiRect bounds, int argb, float opacity) {}
+
+  /** 绘制一批同色矩形；默认退化为逐矩形调用，支持批处理的宿主应只切换一次 GL/Graphics 状态。 */
+  default void fillBatch(List<UiRect> bounds, int argb, float opacity) {
+    if (bounds == null) {
+      return;
+    }
+    for (UiRect rect : bounds) {
+      fill(rect, argb, opacity);
+    }
+  }
+
+  /** 绘制一个圆角填充；默认退化到矩形以兼容只实现基础原语的后端。 */
+  default void fillRounded(UiRect bounds, float radius, int argb, float opacity) {
+    fill(bounds, argb, opacity);
+  }
+
+  /** 在当前裁剪内绘制一条线段；坐标原点为节点左上方。 */
+  default void drawLine(
+      float x1, float y1, float x2, float y2, int argb, float width, float opacity) {}
+
+  /** 绘制一批同色线段；默认退化为逐线段调用，支持批处理的宿主应共享一次状态切换。 */
+  default void drawLines(List<LineSegment> lines, int argb, float width, float opacity) {
+    if (lines == null) {
+      return;
+    }
+    for (LineSegment line : lines) {
+      drawLine(line.x1(), line.y1(), line.x2(), line.y2(), argb, width, opacity);
+    }
+  }
+
+  /** 绘制一个矩形边框；实现负责边框宽度和逻辑坐标转换。 */
+  default void stroke(UiRect bounds, int argb, float borderWidth, float opacity) {}
+
+  /** 绘制一个圆角边框；默认退化到矩形边框以兼容旧后端。 */
+  default void strokeRounded(
+      UiRect bounds, float radius, int argb, float borderWidth, float opacity) {
+    stroke(bounds, argb, borderWidth, opacity);
+  }
+
+  /**
+   * 在逻辑矩形内绘制单行文本。
+   *
+   * <p>水平对齐由后端按字体真实宽度解析；调用方不得再用空格或固定字符数模拟列。
+   *
+   * @param text 已由共享排版器确定的行
+   * @param bounds 单行逻辑边界
+   * @param fontKey 后端字体键
+   * @param argb 文本 ARGB
+   * @param opacity 额外透明度
+   * @param alignment 水平对齐
+   */
+  default void drawText(
+      String text,
+      UiRect bounds,
+      String fontKey,
+      int argb,
+      float opacity,
+      UiTextAlignment alignment) {}
+
+  /**
+   * 尝试绘制纹理并返回宿主是否真正接受该资源。
+   *
+   * <p>品牌、图标和可选装饰可据此使用纯文本回退，而不是在空纹理上继续绘制或崩溃。
+   */
+  default boolean drawSpriteIfAvailable(
+      String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {
+    drawSprite(resourceKey, bounds, tintArgb, opacity, fitMode);
+    return true;
+  }
+
+  /**
+   * 绘制纹理。
+   *
+   * @param resourceKey 宿主资源键
+   * @param bounds 逻辑目标矩形
+   * @param tintArgb 染色 ARGB；白色表示保持原色
+   * @param opacity 额外透明度
+   * @param fitMode 拉伸或保持宽高比
+   */
+  default void drawSprite(
+      String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {}
+
+  /** 带混合模式的纹理绘制；默认实现忽略混合模式以保持后端兼容。 */
+  default void drawSprite(
+      String resourceKey,
+      UiRect bounds,
+      int tintArgb,
+      float opacity,
+      UiTexture.FitMode fitMode,
+      UiBlendMode blendMode) {
+    drawSprite(resourceKey, bounds, tintArgb, opacity, fitMode);
+  }
+
+  /**
+   * 绘制九宫格纹理。
+   *
+   * @param resourceKey 宿主资源键
+   * @param bounds 逻辑目标矩形
+   * @param slices 四边切片
+   * @param tintArgb 染色 ARGB
+   * @param opacity 额外透明度
+   */
+  default void drawNinePatch(
+      String resourceKey, UiRect bounds, UiInsets slices, int tintArgb, float opacity) {
+    drawNinePatch(resourceKey, bounds, slices, tintArgb, opacity, UiBlendMode.NORMAL);
+  }
+
+  /** 带混合模式的九宫格绘制；默认实现退化为拉伸纹理。 */
+  default void drawNinePatch(
+      String resourceKey,
+      UiRect bounds,
+      UiInsets slices,
+      int tintArgb,
+      float opacity,
+      UiBlendMode blendMode) {
+    drawSprite(resourceKey, bounds, tintArgb, opacity, UiTexture.FitMode.STRETCH, blendMode);
+  }
+
+  /** 压入乘法透明度，供淡入淡出和模态遮罩使用；默认实现保持兼容。 */
+  default void pushOpacity(float opacity) {}
+
+  /** 弹出最近压入的乘法透明度。 */
+  default void popOpacity() {}
+
+  /** 压入逻辑裁剪矩形；实现必须保存并恢复之前的裁剪状态。 */
+  void pushClip(UiRect clip);
+
+  /** 弹出最近压入的逻辑裁剪矩形。 */
+  void popClip();
+}

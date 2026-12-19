@@ -1,0 +1,24 @@
+{
+  "schema": "sector_bourse.i18n.v1",
+  "locale": "zh-Hans",
+  "sourceRevision": "content:stage3-save-acceptance-2",
+  "fallbackLocale": "en-US",
+  "messages": {
+    "sxb.common.mod.name": {
+      "text": "星区交易所",
+      "maxLength": 40
+    },
+    "sxb.common.action.confirm": {
+      "text": "确认",
+      "maxLength": 20
+    },
+    "sxb.common.action.cancel": {
+      "text": "取消",
+      "maxLength": 20
+    },
+    "sxb.common.status.ready": {
+      "text": "就绪",
+      "maxLength": 20
+    }
+  }
+}

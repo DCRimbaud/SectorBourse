@@ -1,0 +1,5304 @@
+{
+  "schema": "sector_bourse.i18n.v1",
+  "locale": "en-US",
+  "sourceRevision": "content:stage3-save-acceptance-2",
+  "fallbackLocale": "en-US",
+  "messages": {
+    "sxb.ui.readonly.banner": {
+      "text": "Live campaign terminal. Orders are validated and reserved, then submitted after the trading service confirms them.",
+      "maxLength": 140
+    },
+    "sxb.ui.readonly.open": {
+      "text": "Open the Sector Bourse trading terminal.",
+      "maxLength": 80
+    },
+    "sxb.ui.runtime.unavailable": {
+      "text": "The trading service is temporarily unavailable in this campaign.",
+      "maxLength": 80
+    },
+    "sxb.ui.runtime.stale": {
+      "text": "Live data is temporarily unreadable. Trading is disabled; showing the last committed view.",
+      "maxLength": 160
+    },
+    "sxb.ui.runtime.stale_short": {
+      "text": "LIVE DATA STALE / TRADING DISABLED",
+      "maxLength": 48
+    },
+    "sxb.ui.runtime.section": {
+      "text": "Trading session",
+      "maxLength": 32
+    },
+    "sxb.ui.runtime.generation": {
+      "text": "Session ID",
+      "maxLength": 32
+    },
+    "sxb.ui.runtime.account": {
+      "text": "Account",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.cash_free": {
+      "text": "Free cash",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.cash_balance": {
+      "text": "Cash balance",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.frozen": {
+      "text": "Frozen",
+      "maxLength": 16
+    },
+    "sxb.ui.runtime.reserved": {
+      "text": "Reserved cash",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.position_value": {
+      "text": "Position value",
+      "maxLength": 28
+    },
+    "sxb.ui.runtime.total_cash": {
+      "text": "Total cash",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.available_to_withdraw": {
+      "text": "Available to withdraw",
+      "maxLength": 32
+    },
+    "sxb.ui.runtime.risk": {
+      "text": "Risk",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.title": {
+      "text": "Dividends",
+      "maxLength": 24
+    },
+    "sxb.ui.dividend.auto.group": {
+      "text": "Sector Bourse dividends",
+      "maxLength": 32
+    },
+    "sxb.ui.dividend.auto.tooltip": {
+      "text": "Each month, 0.10 percent of committed closing position value is paid automatically in the game's monthly report.",
+      "maxLength": 128
+    },
+    "sxb.ui.dividend.auto.security": {
+      "text": "Holding",
+      "maxLength": 32
+    },
+    "sxb.ui.dividend.auto.note": {
+      "text": "Each month, 0.10 percent of committed closing position value is paid automatically in the game's monthly report.",
+      "maxLength": 128
+    },
+    "sxb.ui.dividend.empty.no_runtime": {
+      "text": "No dividend runtime is active.",
+      "maxLength": 64
+    },
+    "sxb.ui.dividend.empty.no_announcements": {
+      "text": "No dividend announcements.",
+      "maxLength": 48
+    },
+    "sxb.ui.dividend.empty.no_quotes": {
+      "text": "No current quotes are available for dividend instruments.",
+      "maxLength": 80
+    },
+    "sxb.ui.dividend.empty.no_claims": {
+      "text": "No record-day claims for this account.",
+      "maxLength": 64
+    },
+    "sxb.ui.dividend.empty.not_pay_day": {
+      "text": "The dividend payment day has not arrived.",
+      "maxLength": 64
+    },
+    "sxb.ui.dividend.empty.no_payable_items": {
+      "text": "No receivable or payable payment item is ready.",
+      "maxLength": 72
+    },
+    "sxb.ui.dividend.announcements": {
+      "text": "Announcements",
+      "maxLength": 24
+    },
+    "sxb.ui.dividend.claims": {
+      "text": "Claims",
+      "maxLength": 24
+    },
+    "sxb.ui.dividend.receipts": {
+      "text": "Payment receipts",
+      "maxLength": 24
+    },
+    "sxb.ui.dividend.payments": {
+      "text": "Current payments",
+      "maxLength": 24
+    },
+    "sxb.ui.dividend.company": {
+      "text": "Company",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.instrument": {
+      "text": "Instrument",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.announce_day": {
+      "text": "Announce",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.record_day": {
+      "text": "Record",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.pay_day": {
+      "text": "Pay",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.per_share": {
+      "text": "Per share",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.direction.receivable": {
+      "text": "Receivable",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.direction.payable": {
+      "text": "Payable",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.payment.failed": {
+      "text": "Failed",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.payment.partial": {
+      "text": "Partially paid",
+      "maxLength": 24
+    },
+    "sxb.ui.dividend.payment.paid": {
+      "text": "Paid",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.action.pay": {
+      "text": "Pay",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.review.payment": {
+      "text": "Confirm this dividend payment? The ledger is authoritative.",
+      "maxLength": 96
+    },
+    "sxb.ui.dividend.status.announced": {
+      "text": "Announced",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.status.recorded": {
+      "text": "Recorded",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.status.payable": {
+      "text": "Payable",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.status.paid": {
+      "text": "Paid",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.status.cancelled": {
+      "text": "Cancelled",
+      "maxLength": 16
+    },
+    "sxb.ui.dividend.reason.payment_failed": {
+      "text": "The ledger reported a failed payment.",
+      "maxLength": 64
+    },
+    "sxb.ui.dividend.reason.partial_remaining": {
+      "text": "Only part of the claim was paid; the remainder can be retried.",
+      "maxLength": 80
+    },
+    "sxb.ui.dividend.reason.not_pay_day": {
+      "text": "Waiting for the payment day.",
+      "maxLength": 48
+    },
+    "sxb.ui.dividend.reason.no_quote": {
+      "text": "The dividend instrument has no current quote.",
+      "maxLength": 64
+    },
+    "sxb.ui.dividend.payment_committed": {
+      "text": "Dividend payment committed.",
+      "maxLength": 48
+    },
+    "sxb.ui.dividend.payment_replayed": {
+      "text": "Dividend already recorded; no duplicate.",
+      "maxLength": 48
+    },
+    "sxb.ui.dividend.read_only": {
+      "text": "Announcements and claims are read-only until the payment day.",
+      "maxLength": 80
+    },
+    "sxb.ui.runtime.margin_ratio": {
+      "text": "Margin ratio",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.available_margin": {
+      "text": "Available margin",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.dashboard": {
+      "text": "Risk & margin",
+      "maxLength": 32
+    },
+    "sxb.ui.risk.margin_equity": {
+      "text": "Margin equity",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.gross_exposure": {
+      "text": "Gross exposure",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.net_exposure": {
+      "text": "Net exposure",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.initial_margin": {
+      "text": "Initial margin",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.maintenance_margin": {
+      "text": "Maintenance margin",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.loan": {
+      "text": "Margin loan",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.debt": {
+      "text": "Debt",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.payable": {
+      "text": "Payable",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.risk_buffer": {
+      "text": "Risk buffer",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.reserved_margin": {
+      "text": "Order margin reserve",
+      "maxLength": 32
+    },
+    "sxb.ui.risk.positions": {
+      "text": "Risk exposure",
+      "maxLength": 28
+    },
+    "sxb.ui.risk.mark": {
+      "text": "Mark",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.notional": {
+      "text": "Notional",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.no_positions": {
+      "text": "No signed risk exposure.",
+      "maxLength": 48
+    },
+    "sxb.ui.risk.unavailable": {
+      "text": "Risk status unavailable",
+      "maxLength": 48
+    },
+    "sxb.ui.risk.unavailable_reason.missing_mark": {
+      "text": "A valuation price is missing",
+      "maxLength": 64
+    },
+    "sxb.ui.risk.unavailable_reason.stale_mark": {
+      "text": "A valuation price is out of date",
+      "maxLength": 64
+    },
+    "sxb.ui.risk.unavailable_reason.inconsistent_mark": {
+      "text": "Valuation prices do not match",
+      "maxLength": 64
+    },
+    "sxb.ui.risk.unavailable_reason.overflow": {
+      "text": "The risk amount is outside the supported range",
+      "maxLength": 64
+    },
+    "sxb.ui.risk.breaker.title": {
+      "text": "Circuit breakers",
+      "maxLength": 32
+    },
+    "sxb.ui.risk.breaker.empty": {
+      "text": "There are no circuit-breaker records.",
+      "maxLength": 80
+    },
+    "sxb.ui.risk.breaker.reference": {
+      "text": "Ref",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.accepted": {
+      "text": "Accepted",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.breaker.observed": {
+      "text": "Observed",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.breaker.trigger": {
+      "text": "Trigger",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.breaker.recovery": {
+      "text": "Recovery",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.breaker.volatility": {
+      "text": "Volatility",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.breaker.samples": {
+      "text": "Samples",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.latest_move": {
+      "text": "Latest",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.limits": {
+      "text": "Limits",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.tick_limit": {
+      "text": "Market point",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.day_limit": {
+      "text": "Day",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.three_day_limit": {
+      "text": "3D",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.more": {
+      "text": "More instruments",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.breaker.normal": {
+      "text": "Normal",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.paused": {
+      "text": "Paused",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.daily_limit": {
+      "text": "Daily limit",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.breaker.cooldown": {
+      "text": "3-day cooldown",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.breaker.trigger.abnormal_tick": {
+      "text": "Abnormal move / multiple",
+      "maxLength": 48
+    },
+    "sxb.ui.risk.breaker.trigger.daily": {
+      "text": "Single-day cumulative move",
+      "maxLength": 40
+    },
+    "sxb.ui.risk.breaker.trigger.three_day": {
+      "text": "Three-day cumulative move",
+      "maxLength": 40
+    },
+    "sxb.ui.risk.breaker.trigger.none": {
+      "text": "No active trigger",
+      "maxLength": 32
+    },
+    "sxb.ui.risk.breaker.recover_tick": {
+      "text": "Market point",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.recover_day": {
+      "text": "Day",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.breaker.no_restriction": {
+      "text": "None",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow": {
+      "text": "Borrow & recall",
+      "maxLength": 32
+    },
+    "sxb.ui.risk.borrow_unavailable": {
+      "text": "Borrow data could not be read.",
+      "maxLength": 64
+    },
+    "sxb.ui.risk.select_instrument": {
+      "text": "Select an instrument to inspect its borrow market.",
+      "maxLength": 80
+    },
+    "sxb.ui.risk.borrow_empty": {
+      "text": "No borrow pool for the selected instrument.",
+      "maxLength": 72
+    },
+    "sxb.ui.risk.recalled": {
+      "text": "Recalled",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.buy_in": {
+      "text": "Buy-in",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_supply": {
+      "text": "Supply",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_available": {
+      "text": "Available",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_borrowed": {
+      "text": "Borrowed",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_fee": {
+      "text": "Daily fee",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.contract_remaining": {
+      "text": "Remaining",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.contract_fee": {
+      "text": "Accrued",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.contract_deadline": {
+      "text": "Deadline",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.no_orders": {
+      "text": "No active margin, short, or risk-reduction orders.",
+      "maxLength": 80
+    },
+    "sxb.ui.risk.active_orders": {
+      "text": "Active risk orders",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.more": {
+      "text": "More",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.contracts": {
+      "text": "Visible contracts",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.borrow_status.active": {
+      "text": "ACTIVE",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_status.recalled": {
+      "text": "RECALLED",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_status.buy_in": {
+      "text": "BUY-IN",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.borrow_status.closed": {
+      "text": "CLOSED",
+      "maxLength": 16
+    },
+    "sxb.ui.runtime.positions": {
+      "text": "Position lots",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.short_positions": {
+      "text": "Short position",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.active_orders": {
+      "text": "Active orders",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.instrument": {
+      "text": "Instrument",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.markets": {
+      "text": "Available markets",
+      "maxLength": 24
+    },
+    "sxb.ui.runtime.change": {
+      "text": "Change",
+      "maxLength": 16
+    },
+    "sxb.ui.runtime.reference_price": {
+      "text": "Reference price",
+      "maxLength": 28
+    },
+    "sxb.ui.runtime.bid": {
+      "text": "Bid",
+      "maxLength": 16
+    },
+    "sxb.ui.runtime.ask": {
+      "text": "Ask",
+      "maxLength": 16
+    },
+    "sxb.ui.runtime.error": {
+      "text": "The trading service status is temporarily unreadable.",
+      "maxLength": 64
+    },
+    "sxb.ui.orders.section": {
+      "text": "Working orders",
+      "maxLength": 32
+    },
+    "sxb.ui.orders.market": {
+      "text": "Market",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.limit": {
+      "text": "Limit",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.trigger": {
+      "text": "Trigger",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.filled": {
+      "text": "Filled",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.quantity": {
+      "text": "Quantity",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.batch_short": {
+      "text": "AUTO",
+      "maxLength": 8
+    },
+    "sxb.ui.order.filled_quantity": {
+      "text": "Filled",
+      "maxLength": 12
+    },
+    "sxb.ui.order.batch_remaining": {
+      "text": "Auto left",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.fills": {
+      "text": "Recent fills",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.fee": {
+      "text": "Fee",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.realized_pnl": {
+      "text": "Realized P&L",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.fill_tick": {
+      "text": "Tick",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.time_in_force": {
+      "text": "Time in force",
+      "maxLength": 24
+    },
+    "sxb.ui.order.review_required": {
+      "text": "Review order before confirmation.",
+      "maxLength": 64
+    },
+    "sxb.ui.order.confirm_pending": {
+      "text": "Confirm order",
+      "maxLength": 32
+    },
+    "sxb.ui.order.cancel_pending": {
+      "text": "Cancel preview",
+      "maxLength": 32
+    },
+    "sxb.ui.order.reservation": {
+      "text": "Estimated reservation",
+      "maxLength": 32
+    },
+    "sxb.ui.order.account_after": {
+      "text": "Committed free cash",
+      "maxLength": 32
+    },
+    "sxb.ui.order.preview_active": {
+      "text": "Confirm or cancel the current order preview first.",
+      "maxLength": 72
+    },
+    "sxb.ui.order.preview_stale": {
+      "text": "Order preview expired because the committed market state changed.",
+      "maxLength": 88
+    },
+    "sxb.ui.order.preview_cancelled": {
+      "text": "Order preview cancelled.",
+      "maxLength": 48
+    },
+    "sxb.ui.ticket.cash_transfer": {
+      "text": "Cash transfer",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.order_ticket": {
+      "text": "Order ticket",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.side": {
+      "text": "Side",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.buy": {
+      "text": "Buy",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.sell": {
+      "text": "Sell",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.long": {
+      "text": "Long",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.short": {
+      "text": "Short",
+      "maxLength": 16
+    },
+    "sxb.ui.position.card": {
+      "text": "Position",
+      "maxLength": 16
+    },
+    "sxb.ui.position.auto_batch_progress": {
+      "text": "Smart execution",
+      "maxLength": 16
+    },
+    "sxb.ui.position.auto_batch_remaining": {
+      "text": "left",
+      "maxLength": 8
+    },
+    "sxb.ui.position.none": {
+      "text": "No open position for this company.",
+      "maxLength": 64
+    },
+    "sxb.ui.position.long": {
+      "text": "Long",
+      "maxLength": 12
+    },
+    "sxb.ui.position.short": {
+      "text": "Short",
+      "maxLength": 12
+    },
+    "sxb.ui.position.units": {
+      "text": "Qty",
+      "maxLength": 12
+    },
+    "sxb.ui.position.pnl": {
+      "text": "PnL",
+      "maxLength": 12
+    },
+    "sxb.ui.position.return": {
+      "text": "ROE",
+      "maxLength": 12
+    },
+    "sxb.ui.position.margin": {
+      "text": "Margin",
+      "maxLength": 12
+    },
+    "sxb.ui.position.margin_ratio": {
+      "text": "Ratio",
+      "maxLength": 12
+    },
+    "sxb.ui.position.entry": {
+      "text": "Entry",
+      "maxLength": 12
+    },
+    "sxb.ui.position.mark": {
+      "text": "Mark",
+      "maxLength": 12
+    },
+    "sxb.ui.position.liquidation": {
+      "text": "Liq",
+      "maxLength": 12
+    },
+    "sxb.ui.position.liquidation_none": {
+      "text": "None",
+      "maxLength": 12
+    },
+    "sxb.ui.position.liquidation_triggered": {
+      "text": "Triggered",
+      "maxLength": 12
+    },
+    "sxb.ui.position.leverage": {
+      "text": "Leverage",
+      "maxLength": 16
+    },
+    "sxb.ui.position.stop": {
+      "text": "Stop",
+      "maxLength": 16
+    },
+    "sxb.ui.position.exit_plan": {
+      "text": "TP / SL",
+      "maxLength": 16
+    },
+    "sxb.ui.position.cancel_auto_batch": {
+      "text": "CANCEL AUTO",
+      "maxLength": 20
+    },
+    "sxb.ui.position.exit_prices_empty": {
+      "text": "TP -- / SL --",
+      "maxLength": 32
+    },
+    "sxb.ui.exit_plan.title": {
+      "text": "Position TP / SL plan",
+      "maxLength": 40
+    },
+    "sxb.ui.exit_plan.subtitle": {
+      "text": "The exit order is submitted only after the trigger condition is reached.",
+      "maxLength": 96
+    },
+    "sxb.ui.exit_plan.trigger": {
+      "text": "Trigger",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.trigger_basis": {
+      "text": "Trigger basis",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.basis.percent": {
+      "text": "Margin return",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.basis.price": {
+      "text": "Absolute price",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.return_percent": {
+      "text": "Margin P/L",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.presets": {
+      "text": "Presets",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.percent_prompt": {
+      "text": "Enter a positive margin return percentage; effective leverage is applied to the price trigger.",
+      "maxLength": 96
+    },
+    "sxb.ui.exit_plan.percent_help": {
+      "text": "Trigger at %s margin return with effective leverage %sx; estimated price trigger is %s.",
+      "maxLength": 144
+    },
+    "sxb.ui.exit_plan.sl_below_liquidation": {
+      "text": "The stop trigger must remain above the estimated liquidation price; leverage would otherwise cross liquidation first.",
+      "maxLength": 144
+    },
+    "sxb.ui.exit_plan.distance": {
+      "text": "Distance",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.quantity": {
+      "text": "Exit ratio",
+      "maxLength": 16
+    },
+    "sxb.ui.exit_plan.mode.take_profit": {
+      "text": "Fixed TP",
+      "maxLength": 20
+    },
+    "sxb.ui.exit_plan.mode.stop_loss": {
+      "text": "Fixed SL",
+      "maxLength": 20
+    },
+    "sxb.ui.exit_plan.mode.trailing": {
+      "text": "Trailing",
+      "maxLength": 20
+    },
+    "sxb.ui.exit_plan.take_profit_help": {
+      "text": "When the mark reaches the trigger, submit a protected sell for the selected ratio.",
+      "maxLength": 112
+    },
+    "sxb.ui.exit_plan.stop_loss_help": {
+      "text": "When the mark falls to the trigger, submit a protected sell for the selected ratio.",
+      "maxLength": 112
+    },
+    "sxb.ui.exit_plan.trailing_help": {
+      "text": "After activation, follow favorable prices and exit after a %s%% pullback.",
+      "maxLength": 112
+    },
+    "sxb.ui.exit_plan.oco_unavailable": {
+      "text": "Take-profit + stop-loss together (unavailable)",
+      "maxLength": 72
+    },
+    "sxb.ui.exit_plan.oco_reason": {
+      "text": "Setting take-profit and stop-loss together requires one shared reservation for the same position. This version does not support that yet; set the two protections separately.",
+      "maxLength": 220
+    },
+    "sxb.ui.exit_plan.apply": {
+      "text": "Create automatic exit plan",
+      "maxLength": 40
+    },
+    "sxb.ui.exit_plan.price_prompt": {
+      "text": "Type a positive trigger price, then press Enter.",
+      "maxLength": 72
+    },
+    "sxb.ui.exit_plan.unavailable": {
+      "text": "No verified position or committed market is available.",
+      "maxLength": 96
+    },
+    "sxb.ui.exit_plan.invalid_price": {
+      "text": "Enter a valid trigger price.",
+      "maxLength": 64
+    },
+    "sxb.ui.exit_plan.tp_order": {
+      "text": "Take-profit trigger must be above the current mark.",
+      "maxLength": 96
+    },
+    "sxb.ui.exit_plan.sl_order": {
+      "text": "Stop-loss trigger must be below the current mark.",
+      "maxLength": 96
+    },
+    "sxb.ui.exit_plan.no_quantity": {
+      "text": "Exit quantity must be positive.",
+      "maxLength": 64
+    },
+    "sxb.ui.position.exit_plan_requires_long": {
+      "text": "This exit-plan entry currently requires an existing sellable long position.",
+      "maxLength": 112
+    },
+    "sxb.ui.position.close": {
+      "text": "Close",
+      "maxLength": 16
+    },
+    "sxb.ui.position.close_submit": {
+      "text": "Close position",
+      "maxLength": 24
+    },
+    "sxb.ui.position.close_percentage": {
+      "text": "Close ratio",
+      "maxLength": 24
+    },
+    "sxb.ui.position.close_quantity": {
+      "text": "Closable",
+      "maxLength": 16
+    },
+    "sxb.ui.position.shares": {
+      "text": "shares",
+      "maxLength": 12
+    },
+    "sxb.ui.position.no_close_quantity": {
+      "text": "No position is available to close.",
+      "maxLength": 64
+    },
+    "sxb.ui.position.stop_requires_long": {
+      "text": "A basic stop order is currently available only for a long position.",
+      "maxLength": 96
+    },
+    "sxb.ui.ticket.financing": {
+      "text": "Finance",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.financing.cash": {
+      "text": "CASH",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.financing.margin": {
+      "text": "MARGIN",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.leverage": {
+      "text": "LEVERAGE",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.initial_margin": {
+      "text": "Initial margin",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.max_buy": {
+      "text": "MAX",
+      "maxLength": 8
+    },
+    "sxb.ui.ticket.insufficient_margin": {
+      "text": "Available margin cannot support a new long position.",
+      "maxLength": 120
+    },
+    "sxb.ui.ticket.liquidation": {
+      "text": "LIQ",
+      "maxLength": 8
+    },
+    "sxb.ui.ticket.financing.short": {
+      "text": "SHORT",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.financing.cover": {
+      "text": "COVER",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.open_short": {
+      "text": "OPEN SHORT",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.short_active": {
+      "text": "SHORT ACTIVE",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.short_disabled": {
+      "text": "Short selling is disabled in the mod settings.",
+      "maxLength": 72
+    },
+    "sxb.ui.ticket.cover_short": {
+      "text": "COVER SHORT",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.cover_active": {
+      "text": "COVER ACTIVE",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.order_type": {
+      "text": "Type",
+      "maxLength": 20
+    },
+    "sxb.ui.ticket.execution": {
+      "text": "Exec",
+      "maxLength": 12
+    },
+    "sxb.ui.ticket.auto_batch_short": {
+      "text": "Auto",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.auto_batch_summary": {
+      "text": "The full target is executed day by day using at most 10 percent of real liquidity; the remainder carries across days",
+      "maxLength": 160
+    },
+    "sxb.ui.ticket.cash_before_submit": {
+      "text": "Reservation %s · available %s · short %s",
+      "maxLength": 96
+    },
+    "sxb.ui.ticket.quantity_adjusted_to_max": {
+      "text": "Quantity was capped to the maximum affordable %d shares.",
+      "maxLength": 112
+    },
+    "sxb.ui.ticket.insufficient_cash_short": {
+      "text": "INSUFFICIENT CASH",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.batch_prefix": {
+      "text": "AUTO",
+      "maxLength": 8
+    },
+    "sxb.ui.ticket.auto_batch_exists": {
+      "text": "AUTO ORDER EXISTS",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.auto_batch_active": {
+      "text": "%d auto orders · %s shares remaining · %s reserved; cancel before adding another",
+      "maxLength": 160
+    },
+    "sxb.ui.ticket.auto_batch_duplicate": {
+      "text": "This stock already has %d auto orders. Cancel them first; repeated clicks must not reserve cash again.",
+      "maxLength": 192
+    },
+    "sxb.ui.ticket.auto_batch_none": {
+      "text": "No auto order exists for this stock.",
+      "maxLength": 64
+    },
+    "sxb.ui.ticket.auto_batch_cancelled": {
+      "text": "Cancelled %d/%d auto orders.",
+      "maxLength": 64
+    },
+    "sxb.ui.ticket.cycle_mode": {
+      "text": "Switch order type",
+      "maxLength": 32
+    },
+    "sxb.ui.ticket.custom_quantity": {
+      "text": "Custom quantity",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.custom_limit": {
+      "text": "Custom limit ticket",
+      "maxLength": 32
+    },
+    "sxb.ui.ticket.custom_stop": {
+      "text": "Custom stop ticket",
+      "maxLength": 32
+    },
+    "sxb.ui.ticket.preview": {
+      "text": "Preview order",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.sell_all": {
+      "text": "Close entire position",
+      "maxLength": 32
+    },
+    "sxb.ui.order.no_market": {
+      "text": "No committed market is available.",
+      "maxLength": 64
+    },
+    "sxb.ui.order.initial_margin": {
+      "text": "Initial margin",
+      "maxLength": 24
+    },
+    "sxb.ui.order.cash_buffer": {
+      "text": "Cash reserve",
+      "maxLength": 24
+    },
+    "sxb.ui.order.borrow_pool": {
+      "text": "Borrow available",
+      "maxLength": 32
+    },
+    "sxb.ui.order.daily_fee": {
+      "text": "Daily fee",
+      "maxLength": 24
+    },
+    "sxb.ui.market.select": {
+      "text": "Market: %s",
+      "maxLength": 80
+    },
+    "sxb.ui.market.inspector.title": {
+      "text": "Market details",
+      "maxLength": 24
+    },
+    "sxb.ui.market.today_change": {
+      "text": "Today",
+      "maxLength": 16
+    },
+    "sxb.ui.market.bid": {
+      "text": "Bid",
+      "maxLength": 12
+    },
+    "sxb.ui.market.ask": {
+      "text": "Ask",
+      "maxLength": 12
+    },
+    "sxb.ui.market.spread": {
+      "text": "Spread",
+      "maxLength": 12
+    },
+    "sxb.ui.market.enter_trade": {
+      "text": "Trade",
+      "maxLength": 24
+    },
+    "sxb.ui.market.sector_filter": {
+      "text": "Sector filter",
+      "maxLength": 24
+    },
+    "sxb.ui.market.period_summary": {
+      "text": "Period",
+      "maxLength": 24
+    },
+    "sxb.ui.market.listed_companies": {
+      "text": "listed companies",
+      "maxLength": 24
+    },
+    "sxb.ui.market.sector_breadth": {
+      "text": "Sector performance",
+      "maxLength": 24
+    },
+    "sxb.ui.market.sector_history_pending": {
+      "text": "Sector history is still building",
+      "maxLength": 64
+    },
+    "sxb.ui.market.clear_sector": {
+      "text": "Clear sector",
+      "maxLength": 32
+    },
+    "sxb.ui.market.list_title": {
+      "text": "Market list",
+      "maxLength": 32
+    },
+    "sxb.ui.market.heatmap_title": {
+      "text": "Sector heatmap",
+      "maxLength": 32
+    },
+    "sxb.ui.market.page": {
+      "text": "Page",
+      "maxLength": 16
+    },
+    "sxb.ui.market.sector_page": {
+      "text": "Sector page",
+      "maxLength": 24
+    },
+    "sxb.ui.market.sector_empty": {
+      "text": "No companies match the current sector filter.",
+      "maxLength": 96
+    },
+    "sxb.ui.market.view.list": {
+      "text": "List",
+      "maxLength": 16
+    },
+    "sxb.ui.market.view.heatmap": {
+      "text": "Sector heatmap",
+      "maxLength": 24
+    },
+    "sxb.ui.market.sector_ranking": {
+      "text": "Sector ranking",
+      "maxLength": 24
+    },
+    "sxb.ui.market.selection_hint": {
+      "text": "Selecting a company only updates the inspector. Enter Trade to open the order ticket.",
+      "maxLength": 160
+    },
+    "sxb.ui.market.column.company": {
+      "text": "Company",
+      "maxLength": 16
+    },
+    "sxb.ui.market.column.sector": {
+      "text": "Sector",
+      "maxLength": 16
+    },
+    "sxb.ui.market.column.last": {
+      "text": "Last",
+      "maxLength": 16
+    },
+    "sxb.ui.market.column.period": {
+      "text": "Period change",
+      "maxLength": 24
+    },
+    "sxb.ui.market.column.size": {
+      "text": "Asset size",
+      "maxLength": 24
+    },
+    "sxb.ui.market.column.status": {
+      "text": "Status",
+      "maxLength": 16
+    },
+    "sxb.ui.market.column.breadth": {
+      "text": "Up / Down / Flat",
+      "maxLength": 24
+    },
+    "sxb.ui.market.column.leader": {
+      "text": "Leader",
+      "maxLength": 24
+    },
+    "sxb.ui.market.no_leader": {
+      "text": "No representative company available",
+      "maxLength": 48
+    },
+    "sxb.ui.market.leader_gain": {
+      "text": "Leader",
+      "maxLength": 16
+    },
+    "sxb.ui.market.leader_loss": {
+      "text": "Laggard",
+      "maxLength": 16
+    },
+    "sxb.ui.company.asset_size_estimate": {
+      "text": "Company assets (est.)",
+      "maxLength": 32
+    },
+    "sxb.ui.company.observation_day": {
+      "text": "Observed day",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.unclassified": {
+      "text": "Unclassified",
+      "maxLength": 24
+    },
+    "sxb.ui.market.advancing": {
+      "text": "Advancing",
+      "maxLength": 16
+    },
+    "sxb.ui.market.declining": {
+      "text": "Declining",
+      "maxLength": 16
+    },
+    "sxb.ui.market.unchanged": {
+      "text": "Unchanged",
+      "maxLength": 16
+    },
+    "sxb.ui.market.pending_history": {
+      "text": "Pending history",
+      "maxLength": 24
+    },
+    "sxb.ui.market.history_failed": {
+      "text": "History failed",
+      "maxLength": 24
+    },
+    "sxb.ui.market.return.pending": {
+      "text": "Pending",
+      "maxLength": 16
+    },
+    "sxb.ui.market.return.failed": {
+      "text": "Unavailable",
+      "maxLength": 16
+    },
+    "sxb.ui.market.movers": {
+      "text": "Market movers",
+      "maxLength": 24
+    },
+    "sxb.ui.market.movers.unavailable": {
+      "text": "No committed history is available for the selected period.",
+      "maxLength": 96
+    },
+    "sxb.ui.market.period.week": {
+      "text": "Week",
+      "maxLength": 16
+    },
+    "sxb.ui.market.period.month": {
+      "text": "Month",
+      "maxLength": 16
+    },
+    "sxb.ui.market.period.quarter": {
+      "text": "3M",
+      "maxLength": 16
+    },
+    "sxb.ui.market.period.half_year": {
+      "text": "6M",
+      "maxLength": 16
+    },
+    "sxb.ui.market.period.year": {
+      "text": "1Y",
+      "maxLength": 16
+    },
+    "sxb.ui.market.filter.all": {
+      "text": "All",
+      "maxLength": 16
+    },
+    "sxb.ui.market.filter.faction": {
+      "text": "FAC",
+      "maxLength": 8
+    },
+    "sxb.ui.sort.label": {
+      "text": "Sort",
+      "maxLength": 8
+    },
+    "sxb.ui.market.filter.grouped": {
+      "text": "Grouped",
+      "maxLength": 16
+    },
+    "sxb.ui.market.filter.industry": {
+      "text": "IND",
+      "maxLength": 8
+    },
+    "sxb.ui.market.filter.empty": {
+      "text": "No companies match the selected faction and industry filters.",
+      "maxLength": 96
+    },
+    "sxb.ui.market.filter.clear": {
+      "text": "Clear",
+      "maxLength": 16
+    },
+    "sxb.ui.company.search.placeholder": {
+      "text": "Search company, industry, or faction",
+      "maxLength": 48
+    },
+    "sxb.ui.company.search.apply": {
+      "text": "Find",
+      "maxLength": 16
+    },
+    "sxb.ui.company.filter.empty": {
+      "text": "No companies match the current search and filters.",
+      "maxLength": 96
+    },
+    "sxb.ui.order.runtime_unavailable": {
+      "text": "The trading service is temporarily unavailable.",
+      "maxLength": 64
+    },
+    "sxb.ui.order.clock_not_aligned": {
+      "text": "The market time is still catching up. Please try again in a moment.",
+      "maxLength": 96
+    },
+    "sxb.ui.order.short_preview_rejected": {
+      "text": "Short selling is unavailable now. Check borrow availability, margin, and price limits.",
+      "maxLength": 120
+    },
+    "sxb.ui.order.preview_rejected": {
+      "text": "Order rejected",
+      "maxLength": 32
+    },
+    "sxb.ui.order.not_found": {
+      "text": "Order was not found.",
+      "maxLength": 48
+    },
+    "sxb.ui.order.result": {
+      "text": "Order result",
+      "maxLength": 32
+    },
+    "sxb.ui.order.buy_one": {
+      "text": "Buy %d at market",
+      "maxLength": 32
+    },
+    "sxb.ui.order.buy_ten": {
+      "text": "Buy %d at market",
+      "maxLength": 32
+    },
+    "sxb.ui.order.sell_one": {
+      "text": "Sell %d at market",
+      "maxLength": 32
+    },
+    "sxb.ui.order.sell_ten": {
+      "text": "Sell %d at market",
+      "maxLength": 32
+    },
+    "sxb.ui.order.limit_buy_one": {
+      "text": "Buy %d at bid (limit)",
+      "maxLength": 40
+    },
+    "sxb.ui.order.limit_sell_one": {
+      "text": "Sell %d at ask (limit)",
+      "maxLength": 40
+    },
+    "sxb.ui.order.stop_sell_one": {
+      "text": "Protect %d units with %s%% stop",
+      "maxLength": 44
+    },
+    "sxb.ui.order.toggle_time_in_force": {
+      "text": "Order duration",
+      "maxLength": 48
+    },
+    "sxb.ui.order.duration_selected": {
+      "text": "New orders use",
+      "maxLength": 32
+    },
+    "sxb.ui.order.no_sellable_position": {
+      "text": "No sellable position is available.",
+      "maxLength": 48
+    },
+    "sxb.ui.order.sell_all_market": {
+      "text": "Sell all at market",
+      "maxLength": 40
+    },
+    "sxb.ui.order.sell_all_limit": {
+      "text": "Sell all at ask (limit)",
+      "maxLength": 40
+    },
+    "sxb.ui.order.stop_all": {
+      "text": "Protect all with %s%% stop",
+      "maxLength": 44
+    },
+    "sxb.ui.order.custom_market_buy": {
+      "text": "Custom market buy",
+      "maxLength": 32
+    },
+    "sxb.ui.order.custom_market_sell": {
+      "text": "Custom market sell",
+      "maxLength": 32
+    },
+    "sxb.ui.order.custom_limit_buy": {
+      "text": "Custom limit buy",
+      "maxLength": 32
+    },
+    "sxb.ui.order.custom_limit_sell": {
+      "text": "Custom limit sell",
+      "maxLength": 32
+    },
+    "sxb.ui.order.custom_stop_sell": {
+      "text": "Custom stop price",
+      "maxLength": 32
+    },
+    "sxb.ui.test.full_acceptance": {
+      "text": "TEST: run full acceptance",
+      "maxLength": 64
+    },
+    "sxb.ui.test.action_failed": {
+      "text": "Test action could not be executed.",
+      "maxLength": 64
+    },
+    "sxb.ui.test.full_acceptance_failed": {
+      "text": "FULL ACCEPTANCE FAIL | internal runner failure",
+      "maxLength": 160
+    },
+    "sxb.ui.test.full_acceptance_result": {
+      "text": "FULL ACCEPTANCE %s",
+      "maxLength": 640
+    },
+    "sxb.ui.wallet.deposit_1000": {
+      "text": "Deposit %s",
+      "maxLength": 32
+    },
+    "sxb.ui.wallet.withdraw_1000": {
+      "text": "Withdraw %s",
+      "maxLength": 32
+    },
+    "sxb.ui.wallet.custom_deposit": {
+      "text": "Custom deposit",
+      "maxLength": 32
+    },
+    "sxb.ui.wallet.custom_withdraw": {
+      "text": "Custom withdrawal",
+      "maxLength": 32
+    },
+    "sxb.ui.wallet.recovery_section": {
+      "text": "Wallet recovery",
+      "maxLength": 32
+    },
+    "sxb.ui.wallet.recovery_retry": {
+      "text": "Retry wallet %s %s",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.recovery_unavailable": {
+      "text": "Recovery details unavailable",
+      "maxLength": 32
+    },
+    "sxb.ui.input.quantity_title": {
+      "text": "Order quantity",
+      "maxLength": 32
+    },
+    "sxb.ui.input.order_ticket_title": {
+      "text": "Custom order ticket",
+      "maxLength": 32
+    },
+    "sxb.ui.input.quantity_prompt": {
+      "text": "Enter a whole number of units.",
+      "maxLength": 72
+    },
+    "sxb.ui.input.price_prompt": {
+      "text": "Enter a price with up to four decimal places.",
+      "maxLength": 88
+    },
+    "sxb.ui.input.credits_title": {
+      "text": "Credit amount",
+      "maxLength": 32
+    },
+    "sxb.ui.input.credits_prompt": {
+      "text": "Enter a whole number of credits.",
+      "maxLength": 72
+    },
+    "sxb.ui.input.invalid": {
+      "text": "The value is invalid. Check the amount, quantity, and decimal places.",
+      "maxLength": 120
+    },
+    "sxb.ui.input.keyboard_hint": {
+      "text": "Type to replace · Enter confirm · Esc cancel",
+      "maxLength": 72
+    },
+    "sxb.ui.wallet.runtime_unavailable": {
+      "text": "Wallet recovery session is unavailable.",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.clock_unavailable": {
+      "text": "The current market point is not ready; no wallet command was submitted.",
+      "maxLength": 140
+    },
+    "sxb.ui.wallet.result": {
+      "text": "Wallet result",
+      "maxLength": 32
+    },
+    "sxb.ui.wallet.amount": {
+      "text": "Applied",
+      "maxLength": 20
+    },
+    "sxb.ui.order.cancel": {
+      "text": "Cancel",
+      "maxLength": 20
+    },
+    "sxb.ui.readonly.refresh": {
+      "text": "Refresh",
+      "maxLength": 20
+    },
+    "sxb.ui.readonly.close": {
+      "text": "Close",
+      "maxLength": 20
+    },
+    "sxb.ui.readonly.unavailable": {
+      "text": "The game economy could not be read. No data was changed.",
+      "maxLength": 100
+    },
+    "sxb.ui.readonly.label.game": {
+      "text": "Game",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.date": {
+      "text": "Date",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.player": {
+      "text": "Player",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.faction": {
+      "text": "Faction",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.iron_mode": {
+      "text": "Iron mode",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.seed": {
+      "text": "Seed",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.difficulty": {
+      "text": "Difficulty",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.factions": {
+      "text": "Factions",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.label.visible_markets": {
+      "text": "Visible markets",
+      "maxLength": 32
+    },
+    "sxb.ui.readonly.label.hidden_markets": {
+      "text": "Hidden markets",
+      "maxLength": 32
+    },
+    "sxb.ui.readonly.label.condition_markets": {
+      "text": "Condition-only markets",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.failed_reads": {
+      "text": "Failed reads",
+      "maxLength": 32
+    },
+    "sxb.ui.readonly.label.industry_instances": {
+      "text": "Industry instances",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.industry_types": {
+      "text": "Industry types",
+      "maxLength": 32
+    },
+    "sxb.ui.readonly.label.economic_commodities": {
+      "text": "Economic commodities",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.semantic_classified": {
+      "text": "Classified industries",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.semantic_unclassified": {
+      "text": "Unclassified industries",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.semantic_conflicts": {
+      "text": "Classification conflicts",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.classification_hash": {
+      "text": "Classification hash",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.market_preview": {
+      "text": "Market preview",
+      "maxLength": 32
+    },
+    "sxb.ui.readonly.label.detected_industries": {
+      "text": "Detected industry types",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.detected_mods": {
+      "text": "Detected source mods",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.no_visible_industries": {
+      "text": "No visible industries",
+      "maxLength": 40
+    },
+    "sxb.ui.readonly.label.size": {
+      "text": "Size",
+      "maxLength": 20
+    },
+    "sxb.ui.readonly.label.commodities": {
+      "text": "Commodities",
+      "maxLength": 24
+    },
+    "sxb.ui.readonly.note.modded_retained": {
+      "text": "Modded and unknown identifiers are retained for compatibility.",
+      "maxLength": 100
+    },
+    "sxb.ui.readonly.note.no_markets": {
+      "text": "No visible economic markets are available.",
+      "maxLength": 80
+    },
+    "sxb.ui.readonly.value.yes": {
+      "text": "Yes",
+      "maxLength": 16
+    },
+    "sxb.ui.readonly.value.no": {
+      "text": "No",
+      "maxLength": 16
+    },
+    "sxb.ui.terminal.title": {
+      "text": "Sector Bourse Trading Workstation",
+      "maxLength": 60
+    },
+    "sxb.ui.terminal.search_placeholder": {
+      "text": "Search code, company, or event",
+      "maxLength": 48
+    },
+    "sxb.ui.workspace.current": {
+      "text": "Workspace",
+      "maxLength": 20
+    },
+    "sxb.ui.inspector.toggle": {
+      "text": "DETAILS",
+      "maxLength": 16
+    },
+    "sxb.ui.workspace.back": {
+      "text": "Back",
+      "maxLength": 16
+    },
+    "sxb.ui.company.subject": {
+      "text": "Research subject",
+      "maxLength": 24
+    },
+    "sxb.ui.company.economy_unavailable": {
+      "text": "Campaign company evidence is unavailable.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.classified_industries": {
+      "text": "Classified industries",
+      "maxLength": 32
+    },
+    "sxb.ui.company.unclassified_industries": {
+      "text": "Unclassified",
+      "maxLength": 24
+    },
+    "sxb.ui.company.classification_conflicts": {
+      "text": "Conflicts",
+      "maxLength": 20
+    },
+    "sxb.ui.company.detected_industries": {
+      "text": "Detected industries",
+      "maxLength": 32
+    },
+    "sxb.ui.company.lifecycle_status": {
+      "text": "Lifecycle",
+      "maxLength": 24
+    },
+    "sxb.ui.company.listed": {
+      "text": "Listing",
+      "maxLength": 20
+    },
+    "sxb.ui.company.game_day": {
+      "text": "Game date",
+      "maxLength": 20
+    },
+    "sxb.ui.company.observation_windows": {
+      "text": "Observation periods",
+      "maxLength": 32
+    },
+    "sxb.ui.company.coverage": {
+      "text": "Data coverage",
+      "maxLength": 20
+    },
+    "sxb.ui.company.not_available": {
+      "text": "Not available",
+      "maxLength": 24
+    },
+    "sxb.ui.company.execution_status": {
+      "text": "Execution",
+      "maxLength": 24
+    },
+    "sxb.ui.company.position_units": {
+      "text": "Position",
+      "maxLength": 24
+    },
+    "sxb.ui.company.active_orders": {
+      "text": "Active orders",
+      "maxLength": 24
+    },
+    "sxb.ui.company.position_unavailable": {
+      "text": "Committed position quantity is unavailable.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.settlement_blocked_orders": {
+      "text": "Cash settlement is blocked by active orders.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.settlement_ready": {
+      "text": "Position is ready for the cash-termination workflow.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.settlement_no_position": {
+      "text": "No player position remains for termination settlement.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.settlement_settled": {
+      "text": "Instrument settlement is complete.",
+      "maxLength": 48
+    },
+    "sxb.ui.company.settle_termination": {
+      "text": "Settle delisted position at certified price",
+      "maxLength": 64
+    },
+    "sxb.ui.company.settlement_not_ready": {
+      "text": "Termination settlement prerequisites are no longer satisfied.",
+      "maxLength": 80
+    },
+    "sxb.ui.company.settlement_result": {
+      "text": "Termination settlement",
+      "maxLength": 32
+    },
+    "sxb.ui.company.net_cashflow": {
+      "text": "Net cashflow",
+      "maxLength": 24
+    },
+    "sxb.ui.company.debt_increase": {
+      "text": "Debt",
+      "maxLength": 16
+    },
+    "sxb.ui.nav.overview": {
+      "text": "Overview",
+      "maxLength": 20
+    },
+    "sxb.ui.nav.markets": {
+      "text": "Markets",
+      "maxLength": 20
+    },
+    "sxb.ui.nav.instrument": {
+      "text": "Instrument",
+      "maxLength": 20
+    },
+    "sxb.ui.nav.instrument_short": {
+      "text": "Trade",
+      "maxLength": 16
+    },
+    "sxb.ui.nav.orders": {
+      "text": "Orders",
+      "maxLength": 20
+    },
+    "sxb.ui.nav.account": {
+      "text": "Account",
+      "maxLength": 20
+    },
+    "sxb.ui.nav.company_research": {
+      "text": "Company and Research",
+      "maxLength": 32
+    },
+    "sxb.ui.nav.company_short": {
+      "text": "Company",
+      "maxLength": 16
+    },
+    "sxb.ui.sector.agriculture": {
+      "text": "Agriculture",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.aquaculture": {
+      "text": "Aquaculture",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.mining": {
+      "text": "Mining",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.refining": {
+      "text": "Refining",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.energy_processing": {
+      "text": "Energy Processing",
+      "maxLength": 28
+    },
+    "sxb.ui.sector.heavy_industry": {
+      "text": "Heavy Industry",
+      "maxLength": 28
+    },
+    "sxb.ui.sector.consumer_goods": {
+      "text": "Consumer Goods",
+      "maxLength": 28
+    },
+    "sxb.ui.sector.commercial_services": {
+      "text": "Commercial Services",
+      "maxLength": 32
+    },
+    "sxb.ui.sector.logistics": {
+      "text": "Logistics",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.defense": {
+      "text": "Defense",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.population": {
+      "text": "Population",
+      "maxLength": 24
+    },
+    "sxb.ui.sector.planetary_infrastructure": {
+      "text": "Planetary Infrastructure",
+      "maxLength": 36
+    },
+    "sxb.ui.sector.life_sciences": {
+      "text": "Life Sciences",
+      "maxLength": 28
+    },
+    "sxb.ui.sector.research_services": {
+      "text": "Research Services",
+      "maxLength": 32
+    },
+    "sxb.ui.chart.price_history": {
+      "text": "Committed price history",
+      "maxLength": 32
+    },
+    "sxb.ui.clock.unavailable": {
+      "text": "DATE --  --:--",
+      "maxLength": 32
+    },
+    "sxb.ui.clock.date_unavailable": {
+      "text": "DATE --",
+      "maxLength": 16
+    },
+    "sxb.ui.clock.time_unavailable": {
+      "text": "--:--",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.collecting": {
+      "text": "Collecting committed price points.",
+      "maxLength": 48
+    },
+    "sxb.ui.chart.flat_history": {
+      "text": "Only a single or flat committed sample is available; the candle remains neutral.",
+      "maxLength": 96
+    },
+    "sxb.ui.chart.unavailable": {
+      "text": "Chart data is unavailable.",
+      "maxLength": 48
+    },
+    "sxb.ui.chart.first_mark": {
+      "text": "The first committed price is available; candles expand from the next market point.",
+      "maxLength": 88
+    },
+    "sxb.ui.chart.range": {
+      "text": "Range",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.points": {
+      "text": "Points",
+      "maxLength": 16
+    },
+    "sxb.ui.nav.diagnostics": {
+      "text": "Diagnostics",
+      "maxLength": 20
+    },
+    "sxb.ui.nav.accounts_risk": {
+      "text": "Accounts and Risk",
+      "maxLength": 30
+    },
+    "sxb.ui.context.markets": {
+      "text": "Market overview",
+      "maxLength": 24
+    },
+    "sxb.ui.context.orders": {
+      "text": "Order management",
+      "maxLength": 24
+    },
+    "sxb.ui.context.company_research": {
+      "text": "Company research",
+      "maxLength": 24
+    },
+    "sxb.ui.context.diagnostics": {
+      "text": "System diagnostics",
+      "maxLength": 24
+    },
+    "sxb.ui.state.loading": {
+      "text": "Reading committed snapshot",
+      "maxLength": 48
+    },
+    "sxb.ui.state.read_only": {
+      "text": "Read-only mode",
+      "maxLength": 40
+    },
+    "sxb.ui.state.recovery": {
+      "text": "Recovery mode. Last committed values remain visible.",
+      "maxLength": 120
+    },
+    "sxb.ui.state.error": {
+      "text": "The committed view is unavailable",
+      "maxLength": 64
+    },
+    "sxb.ui.state.inconsistent_snapshot": {
+      "text": "Snapshot components do not share one committed identity",
+      "maxLength": 80
+    },
+    "sxb.ui.state.empty.overview": {
+      "text": "No watched instruments are available",
+      "maxLength": 64
+    },
+    "sxb.ui.state.empty.markets": {
+      "text": "No instruments match the current market view",
+      "maxLength": 72
+    },
+    "sxb.ui.state.empty.instrument": {
+      "text": "Select an instrument to inspect its committed quote",
+      "maxLength": 80
+    },
+    "sxb.ui.state.empty.orders": {
+      "text": "No orders or fills are available",
+      "maxLength": 64
+    },
+    "sxb.ui.state.empty.account": {
+      "text": "No positions are available for this account",
+      "maxLength": 72
+    },
+    "sxb.ui.state.empty.company_research": {
+      "text": "No company or research events are available",
+      "maxLength": 72
+    },
+    "sxb.ui.state.empty.diagnostics": {
+      "text": "No diagnostic events are available",
+      "maxLength": 64
+    },
+    "sxb.ui.command.preview": {
+      "text": "Preview",
+      "maxLength": 20
+    },
+    "sxb.ui.command.preview.accessibility": {
+      "text": "Preview the current order ticket",
+      "maxLength": 48
+    },
+    "sxb.ui.command.submit": {
+      "text": "Submit",
+      "maxLength": 20
+    },
+    "sxb.ui.command.submit.accessibility": {
+      "text": "Submit the reviewed order",
+      "maxLength": 48
+    },
+    "sxb.ui.command.cancel": {
+      "text": "Cancel",
+      "maxLength": 20
+    },
+    "sxb.ui.command.cancel.accessibility": {
+      "text": "Cancel the selected order or dialog",
+      "maxLength": 56
+    },
+    "sxb.ui.command.edit": {
+      "text": "Edit",
+      "maxLength": 16
+    },
+    "sxb.ui.command.navigate": {
+      "text": "Navigate",
+      "maxLength": 20
+    },
+    "sxb.ui.command.navigate.accessibility": {
+      "text": "Open the selected workspace",
+      "maxLength": 48
+    },
+    "sxb.ui.command.refresh": {
+      "text": "Refresh",
+      "maxLength": 20
+    },
+    "sxb.ui.command.refresh.accessibility": {
+      "text": "Reload the committed snapshot",
+      "maxLength": 48
+    },
+    "sxb.ui.command.export_diagnostics": {
+      "text": "Export Diagnostics",
+      "maxLength": 32
+    },
+    "sxb.ui.command.export_diagnostics.accessibility": {
+      "text": "Export the local diagnostics summary",
+      "maxLength": 56
+    },
+    "sxb.ui.command.disabled.no_selection": {
+      "text": "Select an instrument or order first",
+      "maxLength": 56
+    },
+    "sxb.ui.command.disabled.preview_required": {
+      "text": "Preview the current ticket before submitting",
+      "maxLength": 72
+    },
+    "sxb.ui.command.disabled.stale_snapshot": {
+      "text": "The committed snapshot is stale",
+      "maxLength": 56
+    },
+    "sxb.ui.command.disabled.save_unknown": {
+      "text": "Save state is unknown; writes are locked",
+      "maxLength": 64
+    },
+    "sxb.ui.command.disabled.read_only": {
+      "text": "The terminal is read-only",
+      "maxLength": 48
+    },
+    "sxb.ui.command.disabled.loading": {
+      "text": "Wait for the committed snapshot to load",
+      "maxLength": 64
+    },
+    "sxb.ui.command.disabled.audit": {
+      "text": "Trading is suspended for audit",
+      "maxLength": 56
+    },
+    "sxb.ui.status.product_stage": {
+      "text": "Stage",
+      "maxLength": 16
+    },
+    "sxb.ui.status.generation": {
+      "text": "Generation",
+      "maxLength": 20
+    },
+    "sxb.ui.status.committed_tick": {
+      "text": "Committed tick",
+      "maxLength": 24
+    },
+    "sxb.ui.status.data": {
+      "text": "Data",
+      "maxLength": 16
+    },
+    "sxb.ui.status.data_committed": {
+      "text": "COMMITTED",
+      "maxLength": 20
+    },
+    "sxb.ui.status.data_stale": {
+      "text": "STALE",
+      "maxLength": 20
+    },
+    "sxb.ui.status.data_unavailable": {
+      "text": "UNAVAILABLE",
+      "maxLength": 20
+    },
+    "sxb.ui.status.save_state": {
+      "text": "Save state",
+      "maxLength": 20
+    },
+    "sxb.ui.status.save_event": {
+      "text": "Save event",
+      "maxLength": 20
+    },
+    "sxb.ui.status.data_age": {
+      "text": "Data age",
+      "maxLength": 20
+    },
+    "sxb.ui.status.read_only": {
+      "text": "Read-only",
+      "maxLength": 20
+    },
+    "sxb.ui.status.writable": {
+      "text": "Writable",
+      "maxLength": 20
+    },
+    "sxb.ui.status.write_pipeline_disabled": {
+      "text": "Save writer not connected",
+      "maxLength": 40
+    },
+    "sxb.ui.status.save_ready": {
+      "text": "Save ready · writer enabled",
+      "maxLength": 40
+    },
+    "sxb.ui.status.save_blocked": {
+      "text": "Save read-only · writer disabled",
+      "maxLength": 40
+    },
+    "sxb.ui.status.recovery": {
+      "text": "Recovery",
+      "maxLength": 20
+    },
+    "sxb.ui.status.physical_atomicity_unproven": {
+      "text": "Physical multi-key atomicity unproven",
+      "maxLength": 56
+    },
+    "sxb.ui.diagnostic.field.map_identity": {
+      "text": "Map identity",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.state": {
+      "text": "Status",
+      "maxLength": 16
+    },
+    "sxb.ui.diagnostic.map_stable": {
+      "text": "Map stable",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.map_changed": {
+      "text": "Map changed",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.field.write_allowed": {
+      "text": "Write allowed",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.field.last_runtime_error": {
+      "text": "Last read error",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.overall.ok": {
+      "text": "System healthy",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.overall.blocked": {
+      "text": "System blocked",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.runtime": {
+      "text": "Runtime",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.persistence": {
+      "text": "Persistence",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.market_health": {
+      "text": "Market health",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.recent_events": {
+      "text": "Risk and order events",
+      "maxLength": 32
+    },
+    "sxb.ui.diagnostic.actions": {
+      "text": "Diagnostic actions",
+      "maxLength": 24
+    },
+    "sxb.ui.diagnostic.actions_help": {
+      "text": "State details stay in the main pane; this rail provides migration review, export, and acceptance actions.",
+      "maxLength": 160
+    },
+    "sxb.ui.company_migration.title": {
+      "text": "Company identity migration",
+      "maxLength": 64
+    },
+    "sxb.ui.company_migration.subtitle": {
+      "text": "Review this panel before confirming. Confirmation writes one new save generation; cash, positions, orders, and history keep the same mapping.",
+      "maxLength": 256
+    },
+    "sxb.ui.company_migration.count_to_migrate": {
+      "text": "Companies to migrate",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.count_already": {
+      "text": "Already portable",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.count_independent": {
+      "text": "Independent markets unchanged",
+      "maxLength": 64
+    },
+    "sxb.ui.company_migration.count_missing": {
+      "text": "Missing catalog entries",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.targets": {
+      "text": "Target companies",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.more": {
+      "text": "More",
+      "maxLength": 24
+    },
+    "sxb.ui.company_migration.confirm": {
+      "text": "Confirm migration",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.refresh": {
+      "text": "Check again",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.close": {
+      "text": "Close",
+      "maxLength": 24
+    },
+    "sxb.ui.company_migration.cancel": {
+      "text": "Not now",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.continue": {
+      "text": "Continue",
+      "maxLength": 24
+    },
+    "sxb.ui.company_migration.ready_heading": {
+      "text": "Ready to confirm",
+      "maxLength": 64
+    },
+    "sxb.ui.company_migration.ready_detail": {
+      "text": "Legacy company identities can map to portable catalog identities. Trading and saving stay unavailable until confirmation.",
+      "maxLength": 220
+    },
+    "sxb.ui.company_migration.missing_heading": {
+      "text": "Catalog entries are missing",
+      "maxLength": 80
+    },
+    "sxb.ui.company_migration.missing_detail": {
+      "text": "No migration was performed. Enable the required Mods or restore the catalog, then check again.",
+      "maxLength": 220
+    },
+    "sxb.ui.company_migration.sealed_heading": {
+      "text": "Sealed history blocks migration",
+      "maxLength": 80
+    },
+    "sxb.ui.company_migration.sealed_detail": {
+      "text": "This save already contains legacy identities inside sealed MARKET v5; rewriting without reconstructible archive evidence is not allowed.",
+      "maxLength": 260
+    },
+    "sxb.ui.company_migration.unsupported_heading": {
+      "text": "Unsupported source version",
+      "maxLength": 80
+    },
+    "sxb.ui.company_migration.unsupported_detail": {
+      "text": "The source version is outside the migration range. Nothing was written.",
+      "maxLength": 160
+    },
+    "sxb.ui.company_migration.unavailable_heading": {
+      "text": "Migration preview unavailable",
+      "maxLength": 80
+    },
+    "sxb.ui.company_migration.unavailable_detail": {
+      "text": "The migration preview could not be read; the save was not changed. Check diagnostics and try again.",
+      "maxLength": 220
+    },
+    "sxb.ui.company_migration.none_heading": {
+      "text": "No manual migration needed",
+      "maxLength": 80
+    },
+    "sxb.ui.company_migration.none_detail": {
+      "text": "This save has no legacy company identities waiting for confirmation.",
+      "maxLength": 160
+    },
+    "sxb.ui.company_migration.success_heading": {
+      "text": "Migration saved",
+      "maxLength": 64
+    },
+    "sxb.ui.company_migration.success_detail": {
+      "text": "The new save generation is confirmed; cash, positions, orders, and history were preserved by the same mapping.",
+      "maxLength": 220
+    },
+    "sxb.ui.company_migration.runtime_pending_heading": {
+      "text": "Migration saved; trading service not restored",
+      "maxLength": 96
+    },
+    "sxb.ui.company_migration.runtime_pending_detail": {
+      "text": "The new save generation is confirmed. Reopen the terminal or reload the save before trading.",
+      "maxLength": 220
+    },
+    "sxb.ui.company_migration.migrated_companies": {
+      "text": "Companies migrated",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.migrated_instruments": {
+      "text": "Instruments re-keyed",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.failure_heading": {
+      "text": "Migration not confirmed",
+      "maxLength": 64
+    },
+    "sxb.ui.company_migration.failure_not_pending": {
+      "text": "No migration is pending; no new save generation was written.",
+      "maxLength": 180
+    },
+    "sxb.ui.company_migration.failure_plan_changed": {
+      "text": "The save or catalog changed after preview. Nothing was written; check again before confirming.",
+      "maxLength": 220
+    },
+    "sxb.ui.company_migration.failure_runtime_active": {
+      "text": "A trading session is still active, so confirmation cannot overwrite it. Save and reload before checking again.",
+      "maxLength": 240
+    },
+    "sxb.ui.company_migration.failure_save_not_confirmed": {
+      "text": "The save contract was not confirmed; migration was not published and the previous generation remains unchanged. Check again or reload.",
+      "maxLength": 260
+    },
+    "sxb.ui.company_migration.failure_apply": {
+      "text": "Migration write failed without publishing a partial generation; the previous generation remains unchanged. Check diagnostics and retry.",
+      "maxLength": 260
+    },
+    "sxb.ui.company_migration.failure_unavailable": {
+      "text": "Migration cannot be read or confirmed right now; the save was not changed. Reopen the terminal and try again.",
+      "maxLength": 240
+    },
+    "sxb.ui.company_migration.action_confirm": {
+      "text": "Review & confirm",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.action_blocked": {
+      "text": "Review block",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.action_retry": {
+      "text": "Retry review",
+      "maxLength": 48
+    },
+    "sxb.ui.company_migration.action_review": {
+      "text": "Identity migration",
+      "maxLength": 64
+    },
+    "sxb.ui.diagnostic.not_available": {
+      "text": "N/A",
+      "maxLength": 16
+    },
+    "sxb.ui.diagnostic.other": {
+      "text": "Other",
+      "maxLength": 16
+    },
+    "sxb.ui.diagnostic.export_ready": {
+      "text": "Logs and export ready",
+      "maxLength": 32
+    },
+    "sxb.ui.test.actions": {
+      "text": "Acceptance actions",
+      "maxLength": 24
+    },
+    "sxb.ui.column.code": {
+      "text": "Code",
+      "maxLength": 16
+    },
+    "sxb.ui.column.name": {
+      "text": "Name",
+      "maxLength": 16
+    },
+    "sxb.ui.column.last_price": {
+      "text": "Last Price",
+      "maxLength": 24
+    },
+    "sxb.ui.column.change": {
+      "text": "Change",
+      "maxLength": 20
+    },
+    "sxb.ui.column.spread": {
+      "text": "Spread",
+      "maxLength": 20
+    },
+    "sxb.ui.column.executable_budget": {
+      "text": "Executable Budget",
+      "maxLength": 32
+    },
+    "sxb.ui.column.status": {
+      "text": "Status",
+      "maxLength": 20
+    },
+    "sxb.ui.column.field": {
+      "text": "Field",
+      "maxLength": 20
+    },
+    "sxb.ui.column.value": {
+      "text": "Value",
+      "maxLength": 20
+    },
+    "sxb.ui.column.source": {
+      "text": "Source",
+      "maxLength": 20
+    },
+    "sxb.ui.column.game_day": {
+      "text": "Game Date",
+      "maxLength": 20
+    },
+    "sxb.ui.column.order_id": {
+      "text": "Order ID",
+      "maxLength": 20
+    },
+    "sxb.ui.column.instrument": {
+      "text": "Instrument",
+      "maxLength": 24
+    },
+    "sxb.ui.column.side": {
+      "text": "Side",
+      "maxLength": 16
+    },
+    "sxb.ui.column.order_type": {
+      "text": "Type",
+      "maxLength": 16
+    },
+    "sxb.ui.column.quantity": {
+      "text": "Quantity",
+      "maxLength": 20
+    },
+    "sxb.ui.column.filled": {
+      "text": "Filled",
+      "maxLength": 20
+    },
+    "sxb.ui.column.remaining": {
+      "text": "Remaining",
+      "maxLength": 20
+    },
+    "sxb.ui.column.price": {
+      "text": "Price",
+      "maxLength": 20
+    },
+    "sxb.ui.column.time_in_force": {
+      "text": "Time in Force",
+      "maxLength": 24
+    },
+    "sxb.ui.column.last_reason": {
+      "text": "Last Reason",
+      "maxLength": 24
+    },
+    "sxb.ui.column.cost": {
+      "text": "Cost",
+      "maxLength": 20
+    },
+    "sxb.ui.column.mark_price": {
+      "text": "Mark Price",
+      "maxLength": 24
+    },
+    "sxb.ui.column.unrealized_pnl": {
+      "text": "Unrealized PnL",
+      "maxLength": 28
+    },
+    "sxb.ui.column.exposure": {
+      "text": "Exposure",
+      "maxLength": 20
+    },
+    "sxb.ui.column.position_ratio": {
+      "text": "Position Ratio",
+      "maxLength": 28
+    },
+    "sxb.ui.column.closable": {
+      "text": "Closable",
+      "maxLength": 20
+    },
+    "sxb.ui.column.event_type": {
+      "text": "Event Type",
+      "maxLength": 24
+    },
+    "sxb.ui.column.severity": {
+      "text": "Severity",
+      "maxLength": 20
+    },
+    "sxb.ui.column.source_owner": {
+      "text": "Source Owner",
+      "maxLength": 24
+    },
+    "sxb.ui.column.source_version": {
+      "text": "Source Version",
+      "maxLength": 24
+    },
+    "sxb.ui.column.record_hash": {
+      "text": "Record Hash",
+      "maxLength": 24
+    },
+    "sxb.ui.column.cash": {
+      "text": "Cash",
+      "maxLength": 16
+    },
+    "sxb.ui.asset.stock": {
+      "text": "Stock",
+      "maxLength": 12
+    },
+    "sxb.ui.workstation.market_watch": {
+      "text": "Market Watch",
+      "maxLength": 24
+    },
+    "sxb.ui.workstation.week_change": {
+      "text": "Week %",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.ticker": {
+      "text": "Ticker",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.name": {
+      "text": "Name",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.trend": {
+      "text": "Trend",
+      "maxLength": 12
+    },
+    "sxb.ui.workstation.sector": {
+      "text": "Sector",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.last": {
+      "text": "Last",
+      "maxLength": 12
+    },
+    "sxb.ui.workstation.limit_price": {
+      "text": "Limit",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.trigger_price": {
+      "text": "Trigger",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.estimated_value": {
+      "text": "Est. notional",
+      "maxLength": 20
+    },
+    "sxb.ui.workstation.next_tick": {
+      "text": "Next point",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.day_close": {
+      "text": "close",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.unlisted_company": {
+      "text": "Unclassified listed company",
+      "maxLength": 40
+    },
+    "sxb.ui.runtime.spread": {
+      "text": "Spread",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.market": {
+      "text": "Market",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.limit": {
+      "text": "Limit",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.stop": {
+      "text": "Stop",
+      "maxLength": 16
+    },
+    "sxb.ui.ticket.max": {
+      "text": "Max",
+      "maxLength": 12
+    },
+    "sxb.ui.ticket.edit": {
+      "text": "Edit",
+      "maxLength": 12
+    },
+    "sxb.ui.ticket.last": {
+      "text": "Last",
+      "maxLength": 12
+    },
+    "sxb.ui.ticket.tif.day": {
+      "text": "Day",
+      "maxLength": 20
+    },
+    "sxb.ui.ticket.tif.gtc": {
+      "text": "Until cancelled",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.tif.day_help": {
+      "text": "Expires at the end of the current market day.",
+      "maxLength": 72
+    },
+    "sxb.ui.ticket.tif.gtc_help": {
+      "text": "Remains working until filled or cancelled.",
+      "maxLength": 72
+    },
+    "sxb.ui.ticket.no_position": {
+      "text": "There is no sellable position for this instrument.",
+      "maxLength": 72
+    },
+    "sxb.ui.ticket.no_short_position": {
+      "text": "There is no short position available to cover.",
+      "maxLength": 72
+    },
+    "sxb.ui.action.failed": {
+      "text": "The interface action failed; no order was submitted.",
+      "maxLength": 80
+    },
+    "sxb.ui.action.unhandled": {
+      "text": "This control is not connected in the current build.",
+      "maxLength": 80
+    },
+    "sxb.ui.chart.line": {
+      "text": "Line",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.candle": {
+      "text": "Candle",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.sampled_ohlc": {
+      "text": "Sampled OHLC from committed clean marks.",
+      "maxLength": 72
+    },
+    "sxb.ui.input.invalid_quantity": {
+      "text": "Enter a positive whole-number quantity within the supported range.",
+      "maxLength": 96
+    },
+    "sxb.ui.input.invalid_price": {
+      "text": "Enter a positive price with at most four decimal places.",
+      "maxLength": 80
+    },
+    "sxb.diagnostic.title.main": {
+      "text": "Sector Bourse Diagnostics",
+      "maxLength": 48
+    },
+    "sxb.diagnostic.locale.requested": {
+      "text": "Requested language",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.locale.resolved": {
+      "text": "Resolved language",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.locale.fallback_depth": {
+      "text": "Fallback depth",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.locale.missing_count": {
+      "text": "Missing keys",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.export.ready": {
+      "text": "Diagnostics summary is ready to export",
+      "maxLength": 64
+    },
+    "sxb.diagnostic.export.success": {
+      "text": "Diagnostics were written to the common diagnostics folder",
+      "maxLength": 96
+    },
+    "sxb.diagnostic.export.failed": {
+      "text": "Diagnostics export failed; see the game log",
+      "maxLength": 64
+    },
+    "sxb.diagnostic.field.snapshot_hash": {
+      "text": "Snapshot hash",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.field.source_owner": {
+      "text": "Source owner",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.field.source_version": {
+      "text": "Source version",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.field.game_day": {
+      "text": "Game day",
+      "maxLength": 40
+    },
+    "sxb.diagnostic.field.record_hash": {
+      "text": "Record hash",
+      "maxLength": 40
+    },
+    "sxb.ui.account.net_assets": {
+      "text": "Net assets",
+      "maxLength": 24
+    },
+    "sxb.ui.account.positions": {
+      "text": "Positions",
+      "maxLength": 24
+    },
+    "sxb.ui.account.company": {
+      "text": "Company",
+      "maxLength": 24
+    },
+    "sxb.ui.account.no_positions": {
+      "text": "No open positions.",
+      "maxLength": 48
+    },
+    "sxb.ui.account.market_value": {
+      "text": "Market value",
+      "maxLength": 24
+    },
+    "sxb.ui.account.unrealized_pl": {
+      "text": "Unrealized P&L",
+      "maxLength": 28
+    },
+    "sxb.ui.account.activity": {
+      "text": "Account activity",
+      "maxLength": 32
+    },
+    "sxb.ui.account.activity.mode": {
+      "text": "View",
+      "maxLength": 16
+    },
+    "sxb.ui.account.activity.ledger": {
+      "text": "Ledger",
+      "maxLength": 32
+    },
+    "sxb.ui.account.activity.fills": {
+      "text": "Fills",
+      "maxLength": 32
+    },
+    "sxb.ui.account.activity.risk": {
+      "text": "Risk events",
+      "maxLength": 32
+    },
+    "sxb.ui.account.activity.page": {
+      "text": "PAGE",
+      "maxLength": 16
+    },
+    "sxb.ui.account.activity.no_risk": {
+      "text": "No committed risk events.",
+      "maxLength": 48
+    },
+    "sxb.ui.account.activity.no_ledger": {
+      "text": "No committed account movements.",
+      "maxLength": 48
+    },
+    "sxb.ui.account.ledger.cash": {
+      "text": "Cash",
+      "maxLength": 16
+    },
+    "sxb.ui.account.ledger.cash_total": {
+      "text": "Cash total",
+      "maxLength": 20
+    },
+    "sxb.ui.account.ledger.margin": {
+      "text": "Margin",
+      "maxLength": 16
+    },
+    "sxb.ui.account.ledger.debt": {
+      "text": "Debt",
+      "maxLength": 16
+    },
+    "sxb.ui.account.ledger.pnl": {
+      "text": "P&L",
+      "maxLength": 16
+    },
+    "sxb.ui.account.ledger.dividend": {
+      "text": "Dividend",
+      "maxLength": 16
+    },
+    "sxb.ui.account.ledger.expense": {
+      "text": "Expense",
+      "maxLength": 16
+    },
+    "sxb.ui.account.ledger.no_cash_effect": {
+      "text": "No aggregate cash effect",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.opening_balance": {
+      "text": "Opening balance",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.deposit": {
+      "text": "Deposit",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.withdrawal": {
+      "text": "Withdrawal",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.cash_reclassification": {
+      "text": "Cash transfer",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.order_reservation": {
+      "text": "Order reserve",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.trade_settlement": {
+      "text": "Trade settlement",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.fee": {
+      "text": "Fee",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.interest_accrual": {
+      "text": "Interest",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.borrow_fee_accrual": {
+      "text": "Borrow fee",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.financing_fee_accrual": {
+      "text": "Financing fee",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.dividend_accrual": {
+      "text": "Dividend accrual",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.dividend_payment": {
+      "text": "Dividend payment",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.debt_repayment": {
+      "text": "Debt repayment",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.loan_repayment": {
+      "text": "Loan repayment",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.obligation_payment": {
+      "text": "Obligation payment",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.liquidation": {
+      "text": "Liquidation",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.termination_settlement": {
+      "text": "Termination",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.rounding_adjustment": {
+      "text": "Rounding",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.reversal": {
+      "text": "Reversal",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.legacy_migration": {
+      "text": "Legacy migration",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.gap_settlement": {
+      "text": "Across market points",
+      "maxLength": 32
+    },
+    "sxb.ui.ledger.kind.other": {
+      "text": "Account movement",
+      "maxLength": 32
+    },
+    "sxb.ui.chart.open": {
+      "text": "Open",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.open_short": {
+      "text": "O",
+      "maxLength": 4
+    },
+    "sxb.ui.chart.high": {
+      "text": "High",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.high_short": {
+      "text": "H",
+      "maxLength": 4
+    },
+    "sxb.ui.chart.low": {
+      "text": "Low",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.low_short": {
+      "text": "L",
+      "maxLength": 4
+    },
+    "sxb.ui.chart.reset": {
+      "text": "RESET",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.activity": {
+      "text": "ACTIVITY",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.activity_short": {
+      "text": "VOL",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.volume_short": {
+      "text": "VOL",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.activity.model": {
+      "text": "MODEL ACTIVITY",
+      "maxLength": 24
+    },
+    "sxb.ui.chart.activity.unavailable": {
+      "text": "ACTIVITY UNAVAILABLE",
+      "maxLength": 32
+    },
+    "sxb.ui.chart.follow": {
+      "text": "LATEST",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.latest": {
+      "text": "Latest",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.overlay.latest": {
+      "text": "Latest",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.overlay.cost": {
+      "text": "Avg cost",
+      "maxLength": 24
+    },
+    "sxb.ui.chart.overlay.liquidation": {
+      "text": "Liquidation",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.overlay.stop": {
+      "text": "Stop",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.overlay.take_profit": {
+      "text": "Take-profit",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.overlay.limit_buy": {
+      "text": "Buy limit",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.overlay.limit_sell": {
+      "text": "Sell limit",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.following": {
+      "text": "ON",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.reviewing": {
+      "text": "OFF",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.group.period": {
+      "text": "Candle period",
+      "maxLength": 24
+    },
+    "sxb.ui.chart.group.controls": {
+      "text": "Indicators / visible range",
+      "maxLength": 32
+    },
+    "sxb.ui.chart.viewport": {
+      "text": "View",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.cursor": {
+      "text": "Cursor",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.axis": {
+      "text": "Market point",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.day": {
+      "text": "Day",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.period.tick": {
+      "text": "TICK K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.five_day": {
+      "text": "5D K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.day": {
+      "text": "DAY K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.week": {
+      "text": "WEEK K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.month": {
+      "text": "MONTH K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.quarter": {
+      "text": "3M K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.half_year": {
+      "text": "6M K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.period.year": {
+      "text": "YEAR K",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.indicator.none": {
+      "text": "IND OFF",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.close": {
+      "text": "Last",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.close_short": {
+      "text": "C",
+      "maxLength": 4
+    },
+    "sxb.ui.chart.previous_close": {
+      "text": "PREV",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.trade_profit": {
+      "text": "PnL",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.trade_holding": {
+      "text": "QTY",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.more_trades": {
+      "text": "+%d trades",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.trade_lane": {
+      "text": "ROUND TRIPS",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.trade_lane_count": {
+      "text": "%d trades",
+      "maxLength": 12
+    },
+    "sxb.ui.chart.1m": {
+      "text": "1M",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.3m": {
+      "text": "3M",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.1y": {
+      "text": "1Y",
+      "maxLength": 8
+    },
+    "sxb.ui.chart.all": {
+      "text": "ALL",
+      "maxLength": 8
+    },
+    "sxb.ui.company.profile": {
+      "text": "Company details",
+      "maxLength": 24
+    },
+    "sxb.ui.company.entity_suffix": {
+      "text": "Industrial Group",
+      "maxLength": 16
+    },
+    "sxb.ui.company.faction": {
+      "text": "Faction",
+      "maxLength": 24
+    },
+    "sxb.ui.company.industry": {
+      "text": "Industry",
+      "maxLength": 20
+    },
+    "sxb.ui.company.industry_supply": {
+      "text": "Industry & primary supply",
+      "maxLength": 40
+    },
+    "sxb.ui.company.supply_commodities": {
+      "text": "Primary supplied goods",
+      "maxLength": 32
+    },
+    "sxb.ui.company.supply_more": {
+      "text": "%s more",
+      "maxLength": 32
+    },
+    "sxb.ui.company.supply_unavailable": {
+      "text": "Current market observations are unavailable.",
+      "maxLength": 96
+    },
+    "sxb.ui.company.supply_none": {
+      "text": "No legal supplied goods were identified.",
+      "maxLength": 96
+    },
+    "sxb.ui.company.supply_catalog_unavailable": {
+      "text": "No live operating market exists in this save, so supplied goods cannot be resolved.",
+      "maxLength": 160
+    },
+    "sxb.ui.company.structure": {
+      "text": "Structure",
+      "maxLength": 24
+    },
+    "sxb.ui.company.structure.consortium": {
+      "text": "Sector consortium",
+      "maxLength": 24
+    },
+    "sxb.ui.company.structure.independent": {
+      "text": "Independent company",
+      "maxLength": 24
+    },
+    "sxb.ui.company.listed_active": {
+      "text": "Listed",
+      "maxLength": 20
+    },
+    "sxb.ui.company.listed_inactive": {
+      "text": "Not listed",
+      "maxLength": 20
+    },
+    "sxb.ui.company.catalog_candidate": {
+      "text": "Catalog candidate",
+      "maxLength": 24
+    },
+    "sxb.ui.company.actions": {
+      "text": "Corporate actions",
+      "maxLength": 24
+    },
+    "sxb.ui.company.not_listed_short": {
+      "text": "No listed instrument in this save",
+      "maxLength": 40
+    },
+    "sxb.ui.company.catalog_not_listed": {
+      "text": "Not listed",
+      "maxLength": 20
+    },
+    "sxb.ui.company.catalog_profile": {
+      "text": "Catalog company profile",
+      "maxLength": 32
+    },
+    "sxb.ui.company.catalog_state": {
+      "text": "Catalog state",
+      "maxLength": 20
+    },
+    "sxb.ui.company.catalog_source": {
+      "text": "Source",
+      "maxLength": 16
+    },
+    "sxb.ui.company.catalog_record_type": {
+      "text": "Record type",
+      "maxLength": 20
+    },
+    "sxb.ui.company.catalog_unavailable": {
+      "text": "This company is present in the catalog but has not become a listed instrument in the current save. Financial, equity, market and news data remain unavailable until the real lifecycle exists.",
+      "maxLength": 220
+    },
+    "sxb.ui.company.catalog_trade_unavailable": {
+      "text": "Trading is unavailable because this catalog candidate has no listed instrument in the current save.",
+      "maxLength": 140
+    },
+    "sxb.ui.company.catalog_news_empty": {
+      "text": "No verifiable public event exists for this unlisted catalog candidate.",
+      "maxLength": 120
+    },
+    "sxb.ui.company.catalog_status.public": {
+      "text": "Catalog public",
+      "maxLength": 24
+    },
+    "sxb.ui.company.catalog_status.eligible": {
+      "text": "Eligible / not listed",
+      "maxLength": 32
+    },
+    "sxb.ui.company.catalog_status.dormant": {
+      "text": "Candidate / no economic coverage",
+      "maxLength": 40
+    },
+    "sxb.ui.company.catalog_status.candidate": {
+      "text": "Candidate / not listed",
+      "maxLength": 32
+    },
+    "sxb.ui.company.catalog_status.listing_review": {
+      "text": "Listing review",
+      "maxLength": 24
+    },
+    "sxb.ui.company.catalog_status.listing_approved": {
+      "text": "Approved / pending listing",
+      "maxLength": 32
+    },
+    "sxb.ui.company.catalog_status.pending_listing": {
+      "text": "Pending listing",
+      "maxLength": 24
+    },
+    "sxb.ui.company.catalog_status.unknown": {
+      "text": "Not listed",
+      "maxLength": 16
+    },
+    "sxb.ui.company.catalog_status.eligible_short": {
+      "text": "Eligible",
+      "maxLength": 12
+    },
+    "sxb.ui.company.catalog_status.candidate_short": {
+      "text": "Candidate",
+      "maxLength": 12
+    },
+    "sxb.ui.company.catalog_status.review_short": {
+      "text": "Review",
+      "maxLength": 12
+    },
+    "sxb.ui.company.catalog_status.approved_short": {
+      "text": "Approved",
+      "maxLength": 12
+    },
+    "sxb.ui.company.catalog_status.pending_short": {
+      "text": "Pending",
+      "maxLength": 12
+    },
+    "sxb.ui.company.category.civil": {
+      "text": "Civil",
+      "maxLength": 16
+    },
+    "sxb.ui.company.category.resources": {
+      "text": "Resources",
+      "maxLength": 16
+    },
+    "sxb.ui.company.category.industry": {
+      "text": "Industry",
+      "maxLength": 16
+    },
+    "sxb.ui.company.category.medical_research": {
+      "text": "Medical & Research",
+      "maxLength": 24
+    },
+    "sxb.ui.company.category.frontier": {
+      "text": "Frontier",
+      "maxLength": 16
+    },
+    "sxb.ui.company.lifecycle.active": {
+      "text": "Active",
+      "maxLength": 20
+    },
+    "sxb.ui.company.lifecycle.active_short": {
+      "text": "LISTED",
+      "maxLength": 8
+    },
+    "sxb.ui.company.lifecycle.suspended": {
+      "text": "Suspended",
+      "maxLength": 20
+    },
+    "sxb.ui.company.lifecycle.suspended_short": {
+      "text": "HALT",
+      "maxLength": 8
+    },
+    "sxb.ui.company.lifecycle.delisting": {
+      "text": "Delist pending",
+      "maxLength": 24
+    },
+    "sxb.ui.company.lifecycle.delisting_short": {
+      "text": "DELIST",
+      "maxLength": 8
+    },
+    "sxb.ui.company.lifecycle.settled": {
+      "text": "Settled",
+      "maxLength": 20
+    },
+    "sxb.ui.company.lifecycle.settled_short": {
+      "text": "DONE",
+      "maxLength": 8
+    },
+    "sxb.ui.company.economic_flow": {
+      "text": "Monthly income (est.)",
+      "maxLength": 40
+    },
+    "sxb.ui.company.economic_flow_per_market": {
+      "text": "Monthly income / market",
+      "maxLength": 32
+    },
+    "sxb.ui.company.operating_metrics": {
+      "text": "Operating metrics (estimated)",
+      "maxLength": 40
+    },
+    "sxb.ui.company.tab.overview": {
+      "text": "Overview",
+      "maxLength": 24
+    },
+    "sxb.ui.company.tab.operations_assets": {
+      "text": "Operations & assets",
+      "maxLength": 32
+    },
+    "sxb.ui.company.tab.financials": {
+      "text": "Financials",
+      "maxLength": 24
+    },
+    "sxb.ui.company.tab.ownership": {
+      "text": "Ownership",
+      "maxLength": 32
+    },
+    "sxb.ui.company.tab.news": {
+      "text": "News",
+      "maxLength": 16
+    },
+    "sxb.ui.company.section_unavailable": {
+      "text": "No verifiable data is available for this section yet.",
+      "maxLength": 80
+    },
+    "sxb.ui.company.ownership_unavailable": {
+      "text": "Total shares use the save-frozen issuance settings; free float and holder registry are not modeled.",
+      "maxLength": 160
+    },
+    "sxb.ui.company.asset_proxy": {
+      "text": "Company assets (est.)",
+      "maxLength": 24
+    },
+    "sxb.ui.company.market_cap": {
+      "text": "Current market cap",
+      "maxLength": 24
+    },
+    "sxb.ui.company.frozen_at_start": {
+      "text": "Frozen at start",
+      "maxLength": 24
+    },
+    "sxb.ui.company.market_cap_coverage": {
+      "text": "Current price x frozen shares",
+      "maxLength": 48
+    },
+    "sxb.ui.company.asset_model_coverage": {
+      "text": "60%% of current market cap",
+      "maxLength": 48
+    },
+    "sxb.ui.company.market_cap_scale_short": {
+      "text": "Market-cap model",
+      "maxLength": 24
+    },
+    "sxb.ui.company.scaled_with_income": {
+      "text": "Scaled with income",
+      "maxLength": 32
+    },
+    "sxb.ui.company.free_float_not_modeled": {
+      "text": "Not modeled",
+      "maxLength": 24
+    },
+    "sxb.ui.company.holder_registry_unavailable": {
+      "text": "No holder registry",
+      "maxLength": 32
+    },
+    "sxb.ui.company.ownership_model_note": {
+      "text": "Total shares use the save-frozen issuance settings; free float and holder registry are not modeled.",
+      "maxLength": 160
+    },
+    "sxb.ui.company.financials_title": {
+      "text": "Financials / market-cap model estimate",
+      "maxLength": 64
+    },
+    "sxb.ui.company.financial_metric": {
+      "text": "Metric",
+      "maxLength": 16
+    },
+    "sxb.ui.company.financial_value": {
+      "text": "Value",
+      "maxLength": 16
+    },
+    "sxb.ui.company.financial_coverage": {
+      "text": "Coverage",
+      "maxLength": 16
+    },
+    "sxb.ui.company.income": {
+      "text": "Monthly income (est.)",
+      "maxLength": 48
+    },
+    "sxb.ui.company.upkeep": {
+      "text": "Monthly upkeep (est.)",
+      "maxLength": 48
+    },
+    "sxb.ui.company.operating_result": {
+      "text": "Monthly result (est.)",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_remaining": {
+      "text": "Remaining disruption loss",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_one_day": {
+      "text": "1-day disruption exposure",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_sixty_day": {
+      "text": "60-day disruption exposure",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_one_twenty_day": {
+      "text": "120-day disruption exposure",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_permanent_damage": {
+      "text": "Permanent damage",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_restart_cost": {
+      "text": "Restart cost",
+      "maxLength": 48
+    },
+    "sxb.ui.company.disruption_facilities": {
+      "text": "facilities",
+      "maxLength": 16
+    },
+    "sxb.ui.company.financial_result_coverage": {
+      "text": "Both metrics",
+      "maxLength": 24
+    },
+    "sxb.ui.company.total_shares": {
+      "text": "Total shares",
+      "maxLength": 24
+    },
+    "sxb.ui.company.free_float_shares": {
+      "text": "Free-float shares",
+      "maxLength": 32
+    },
+    "sxb.ui.company.not_persisted": {
+      "text": "Not in save schema",
+      "maxLength": 32
+    },
+    "sxb.ui.company.partial": {
+      "text": "Partial",
+      "maxLength": 16
+    },
+    "sxb.ui.company.sources": {
+      "text": "sources",
+      "maxLength": 16
+    },
+    "sxb.ui.company.financials_note": {
+      "text": "Model estimates linked to current market cap: assets 60%%, monthly income 3.75%%, preserving raw income/upkeep ratios; not audited statements.",
+      "maxLength": 180
+    },
+    "sxb.ui.company.operations_note": {
+      "text": "Company-scale model estimates linked to current market cap; not audited company accounts.",
+      "maxLength": 160
+    },
+    "sxb.ui.company.equity_evidence": {
+      "text": "Share data",
+      "maxLength": 24
+    },
+    "sxb.ui.company.covered_markets": {
+      "text": "Covered markets",
+      "maxLength": 24
+    },
+    "sxb.ui.company.market_status": {
+      "text": "Market status",
+      "maxLength": 24
+    },
+    "sxb.ui.company.list_title": {
+      "text": "Companies",
+      "maxLength": 24
+    },
+    "sxb.ui.company.list_header": {
+      "text": "Company / status",
+      "maxLength": 32
+    },
+    "sxb.ui.company.list_empty": {
+      "text": "No listed companies are available.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.last_observation": {
+      "text": "Last observation",
+      "maxLength": 24
+    },
+    "sxb.ui.company.blockers": {
+      "text": "Data blockers",
+      "maxLength": 24
+    },
+    "sxb.ui.company.blockers_none": {
+      "text": "None",
+      "maxLength": 16
+    },
+    "sxb.ui.company.market_footprint_empty": {
+      "text": "No public market footprint is available.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.market_name_unavailable": {
+      "text": "Market details unavailable",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_title": {
+      "text": "Public news",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_empty": {
+      "text": "No recent public company news.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.news_unavailable": {
+      "text": "No displayable public news is available.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.news_active": {
+      "text": "Active",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_day": {
+      "text": "Date",
+      "maxLength": 8
+    },
+    "sxb.ui.company.news_type": {
+      "text": "Event",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_pressure": {
+      "text": "Effective pressure",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_pressure_note": {
+      "text": "Public-event pressure is weighted across sources and excludes valuation pull.",
+      "maxLength": 160
+    },
+    "sxb.ui.company.news_direction": {
+      "text": "Bias",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_bullish": {
+      "text": "Bullish",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_bearish": {
+      "text": "Bearish",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_neutral": {
+      "text": "Neutral",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_unavailable_direction": {
+      "text": "Unavailable",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_events_title": {
+      "text": "Public events",
+      "maxLength": 24
+    },
+    "sxb.ui.company.signal_balance_valuation_unavailable": {
+      "text": "Valuation unavailable",
+      "maxLength": 24
+    },
+    "sxb.ui.company.signal_balance_note": {
+      "text": "Events use weighted pressure and valuation uses a 5 percent daily fundamental pull; operating result is already in the reference price.",
+      "maxLength": 180
+    },
+    "sxb.ui.company.current_drivers_title": {
+      "text": "CURRENT OPERATING & VALUATION SIGNALS",
+      "maxLength": 48
+    },
+    "sxb.ui.company.operating_flash": {
+      "text": "Operating flash",
+      "maxLength": 24
+    },
+    "sxb.ui.company.valuation_signal": {
+      "text": "Valuation gap",
+      "maxLength": 24
+    },
+    "sxb.ui.company.fundamental_reference": {
+      "text": "Fundamental reference",
+      "maxLength": 32
+    },
+    "sxb.ui.company.day_convergence": {
+      "text": "1-day pull",
+      "maxLength": 16
+    },
+    "sxb.ui.company.operating_incomplete": {
+      "text": "Income or upkeep coverage is incomplete; operating direction is unavailable.",
+      "maxLength": 96
+    },
+    "sxb.ui.company.signal_summary_empty": {
+      "text": "No operating or valuation signal is available.",
+      "maxLength": 64
+    },
+    "sxb.ui.company.news_market": {
+      "text": "Market",
+      "maxLength": 24
+    },
+    "sxb.ui.company.news_page": {
+      "text": "Page",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_total": {
+      "text": "events",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_more": {
+      "text": "more",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_previous": {
+      "text": "Previous",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_next": {
+      "text": "Next",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_corporate": {
+      "text": "Corporate",
+      "maxLength": 16
+    },
+    "sxb.ui.company.news_lifecycle_registered": {
+      "text": "Company registered",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_lifecycle_market_removed": {
+      "text": "Market removed",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_lifecycle_market_replaced": {
+      "text": "Market replaced",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_lifecycle_economy_reset": {
+      "text": "Economy reset",
+      "maxLength": 32
+    },
+    "sxb.ui.company.news_lifecycle_update": {
+      "text": "Corporate update",
+      "maxLength": 32
+    },
+    "sxb.ui.company.session_change": {
+      "text": "Session",
+      "maxLength": 12
+    },
+    "sxb.ui.company.blocker.player_owned": {
+      "text": "Player-controlled market",
+      "maxLength": 36
+    },
+    "sxb.ui.company.blocker.non_public": {
+      "text": "Non-public market",
+      "maxLength": 28
+    },
+    "sxb.ui.company.blocker.unclassified": {
+      "text": "Industry not classified",
+      "maxLength": 32
+    },
+    "sxb.ui.company.blocker.window": {
+      "text": "Observation period incomplete",
+      "maxLength": 40
+    },
+    "sxb.ui.company.blocker.flow": {
+      "text": "Operating value too low",
+      "maxLength": 32
+    },
+    "sxb.ui.company.blocker.assets": {
+      "text": "Asset value too low",
+      "maxLength": 28
+    },
+    "sxb.ui.company.blocker.coverage": {
+      "text": "Industry coverage incomplete",
+      "maxLength": 36
+    },
+    "sxb.ui.company.blocker.quality": {
+      "text": "Market data quality insufficient",
+      "maxLength": 40
+    },
+    "sxb.ui.company.blocker.history": {
+      "text": "Company history incomplete",
+      "maxLength": 36
+    },
+    "sxb.ui.company.blocker.ownership": {
+      "text": "Ownership review pending",
+      "maxLength": 32
+    },
+    "sxb.ui.company.blocker.market_missing": {
+      "text": "Market data missing",
+      "maxLength": 28
+    },
+    "sxb.ui.company.blocker.suspended": {
+      "text": "Trading suspended",
+      "maxLength": 24
+    },
+    "sxb.ui.company.blocker.delisting": {
+      "text": "Delisting pending",
+      "maxLength": 24
+    },
+    "sxb.ui.company.blocker.settled": {
+      "text": "Settled",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.active_count": {
+      "text": "active",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.active_orders": {
+      "text": "working orders",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.history_orders": {
+      "text": "historical orders",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.fill_count": {
+      "text": "fills",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.history_summary": {
+      "text": "Order history is read-only and sorted stably.",
+      "maxLength": 64
+    },
+    "sxb.ui.orders.control": {
+      "text": "Order control",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.history_read_only": {
+      "text": "Terminal orders cannot be cancelled and reserve no cash",
+      "maxLength": 80
+    },
+    "sxb.ui.orders.active": {
+      "text": "ACTIVE",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.history": {
+      "text": "HISTORY",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.history_title": {
+      "text": "ORDER HISTORY",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.view": {
+      "text": "VIEW",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.show_history": {
+      "text": "Show order history",
+      "maxLength": 32
+    },
+    "sxb.ui.orders.show_active": {
+      "text": "Show working orders",
+      "maxLength": 32
+    },
+    "sxb.ui.orders.filter": {
+      "text": "Status",
+      "maxLength": 24
+    },
+    "sxb.ui.orders.filter_empty": {
+      "text": "No working orders match this status filter.",
+      "maxLength": 64
+    },
+    "sxb.ui.orders.history_empty": {
+      "text": "No terminal orders are available.",
+      "maxLength": 64
+    },
+    "sxb.ui.orders.select_action": {
+      "text": "SELECT",
+      "maxLength": 16
+    },
+    "sxb.ui.orders.select_prompt": {
+      "text": "Select a working order to inspect its details.",
+      "maxLength": 72
+    },
+    "sxb.ui.orders.select_history_prompt": {
+      "text": "Select a historical order to inspect its details.",
+      "maxLength": 72
+    },
+    "sxb.ui.orders.reason": {
+      "text": "REASON",
+      "maxLength": 16
+    },
+    "sxb.ui.order.reason.accepted": {
+      "text": "Accepted",
+      "maxLength": 32
+    },
+    "sxb.ui.order.reason.invalid": {
+      "text": "Order details are invalid; enter them again",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.conflict": {
+      "text": "Order state changed or is no longer available",
+      "maxLength": 64
+    },
+    "sxb.ui.order.reason.active_limit": {
+      "text": "Active order limit reached",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.not_tradable": {
+      "text": "Instrument is not tradable",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.insufficient_cash": {
+      "text": "Insufficient available cash",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.insufficient_margin": {
+      "text": "Insufficient available margin",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.insufficient_position": {
+      "text": "Insufficient sellable position",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.rejected": {
+      "text": "Order was rejected before submission; nothing filled",
+      "maxLength": 64
+    },
+    "sxb.ui.order.reason.liquidity_stall": {
+      "text": "Insufficient executable liquidity",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.cancelled": {
+      "text": "Cancelled by the player",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.expired": {
+      "text": "Expired at the end of the trading day",
+      "maxLength": 64
+    },
+    "sxb.ui.order.reason.suspended": {
+      "text": "Instrument was suspended",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.delisted": {
+      "text": "Instrument was delisted",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.completed": {
+      "text": "Completed",
+      "maxLength": 32
+    },
+    "sxb.ui.order.reason.replayed": {
+      "text": "Fill already recorded; nothing ran twice",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.recovery": {
+      "text": "Confirm the state; save and reload",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.take_profit_triggered": {
+      "text": "Take-profit triggered",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.stop_triggered": {
+      "text": "Stop-loss triggered",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.trailing_stop_triggered": {
+      "text": "Trailing stop triggered",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.trailing_reference_updated": {
+      "text": "Trailing stop reference updated",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.oco_triggered": {
+      "text": "OCO sibling order triggered",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.oco_cancelled": {
+      "text": "OCO sibling order cancelled",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.oco_expired": {
+      "text": "OCO sibling order expired",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.oco_filled": {
+      "text": "OCO sibling order filled",
+      "maxLength": 48
+    },
+    "sxb.ui.order.reason.sequence_conflict": {
+      "text": "Order timing changed; refresh before retrying",
+      "maxLength": 64
+    },
+    "sxb.ui.orders.selected": {
+      "text": "Selected order",
+      "maxLength": 32
+    },
+    "sxb.ui.orders.no_selected_fills": {
+      "text": "No fills for the selected order.",
+      "maxLength": 48
+    },
+    "sxb.ui.orders.cancel_action": {
+      "text": "Cancel",
+      "maxLength": 20
+    },
+    "sxb.ui.orders.none": {
+      "text": "No working orders.",
+      "maxLength": 48
+    },
+    "sxb.ui.orders.no_fills": {
+      "text": "No fills in this session.",
+      "maxLength": 48
+    },
+    "sxb.ui.order.status.pending_trigger": {
+      "text": "Pending trigger",
+      "maxLength": 24
+    },
+    "sxb.ui.order.status.active": {
+      "text": "Active",
+      "maxLength": 20
+    },
+    "sxb.ui.order.status.partial": {
+      "text": "Partial",
+      "maxLength": 24
+    },
+    "sxb.ui.order.status.protection": {
+      "text": "Protection",
+      "maxLength": 24
+    },
+    "sxb.ui.order.status.suspended": {
+      "text": "Suspended",
+      "maxLength": 20
+    },
+    "sxb.ui.order.status.completed": {
+      "text": "Completed",
+      "maxLength": 20
+    },
+    "sxb.ui.order.status.cancelled": {
+      "text": "Cancelled",
+      "maxLength": 20
+    },
+    "sxb.ui.order.status.partial_cancelled": {
+      "text": "Partial / cancelled",
+      "maxLength": 32
+    },
+    "sxb.ui.order.status.expired": {
+      "text": "Expired",
+      "maxLength": 20
+    },
+    "sxb.ui.order.status.rejected": {
+      "text": "Rejected",
+      "maxLength": 20
+    },
+    "sxb.ui.order.command.accepted": {
+      "text": "Submitted",
+      "maxLength": 32
+    },
+    "sxb.ui.order.command.replayed": {
+      "text": "Already confirmed; not executed again",
+      "maxLength": 48
+    },
+    "sxb.ui.order.command.updated": {
+      "text": "Updated",
+      "maxLength": 32
+    },
+    "sxb.ui.order.command.cancelled": {
+      "text": "Cancelled",
+      "maxLength": 32
+    },
+    "sxb.ui.order.command.expired": {
+      "text": "Expired",
+      "maxLength": 32
+    },
+    "sxb.ui.order.command.recovery": {
+      "text": "Confirmation required; save and reload",
+      "maxLength": 96
+    },
+    "sxb.ui.order.command.rejected": {
+      "text": "Not submitted",
+      "maxLength": 32
+    },
+    "sxb.ui.runtime.status": {
+      "text": "Status",
+      "maxLength": 16
+    },
+    "sxb.ui.settlement.status.applied": {
+      "text": "Settlement submitted",
+      "maxLength": 48
+    },
+    "sxb.ui.settlement.status.replayed": {
+      "text": "Settlement already confirmed",
+      "maxLength": 48
+    },
+    "sxb.ui.settlement.status.deferred": {
+      "text": "Settlement deferred",
+      "maxLength": 48
+    },
+    "sxb.ui.settlement.status.rejected": {
+      "text": "Settlement not submitted",
+      "maxLength": 48
+    },
+    "sxb.ui.settlement.status.conflict": {
+      "text": "Repeated request conflicted; nothing ran",
+      "maxLength": 64
+    },
+    "sxb.ui.settlement.status.recovery": {
+      "text": "Confirmation required; save and reload",
+      "maxLength": 96
+    },
+    "sxb.ui.settlement.reason.data_changed": {
+      "text": "Market or account data changed; reopen the company page and try again",
+      "maxLength": 120
+    },
+    "sxb.ui.settlement.reason.company_unavailable": {
+      "text": "Company termination is unavailable right now",
+      "maxLength": 80
+    },
+    "sxb.ui.settlement.reason.quote_changed": {
+      "text": "The market quote changed; prepare settlement again",
+      "maxLength": 96
+    },
+    "sxb.ui.settlement.reason.active_orders": {
+      "text": "Cancel every working order for this company first",
+      "maxLength": 96
+    },
+    "sxb.ui.settlement.reason.no_position": {
+      "text": "There is no position to settle",
+      "maxLength": 80
+    },
+    "sxb.ui.settlement.reason.no_cash": {
+      "text": "Available cash is not enough to settle this position",
+      "maxLength": 96
+    },
+    "sxb.ui.settlement.reason.amount_out_of_range": {
+      "text": "The amount is outside the supported range; nothing ran",
+      "maxLength": 96
+    },
+    "sxb.ui.settlement.reason.request_conflict": {
+      "text": "Repeated request conflicted; nothing ran",
+      "maxLength": 80
+    },
+    "sxb.ui.settlement.reason.ledger_rejected": {
+      "text": "The account entry rejected this settlement",
+      "maxLength": 80
+    },
+    "sxb.ui.settlement.reason.recovery": {
+      "text": "Confirmation required; save and reload",
+      "maxLength": 96
+    },
+    "sxb.ui.persistence.save_event.not_observed": {
+      "text": "Save not used yet",
+      "maxLength": 32
+    },
+    "sxb.ui.persistence.save_event.before_save": {
+      "text": "Saving",
+      "maxLength": 32
+    },
+    "sxb.ui.persistence.save_event.after_save": {
+      "text": "Save requested",
+      "maxLength": 40
+    },
+    "sxb.ui.persistence.save_event.failed": {
+      "text": "Save failed",
+      "maxLength": 32
+    },
+    "sxb.ui.status.tradable": {
+      "text": "Tradable",
+      "maxLength": 20
+    },
+    "sxb.ui.status.suspended": {
+      "text": "Suspended",
+      "maxLength": 20
+    },
+    "sxb.ui.status.suspended_no_economy": {
+      "text": "SUSPENDED / NO ECONOMY",
+      "maxLength": 40
+    },
+    "sxb.ui.status.delisting": {
+      "text": "Delisting",
+      "maxLength": 20
+    },
+    "sxb.ui.status.settled": {
+      "text": "Settled",
+      "maxLength": 20
+    },
+    "sxb.ui.status.termination_pending": {
+      "text": "Termination pending",
+      "maxLength": 20
+    },
+    "sxb.ui.status.legacy_contract": {
+      "text": "Legacy read-only",
+      "maxLength": 24
+    },
+    "sxb.ui.ticket.insufficient_cash": {
+      "text": "Insufficient free cash at the current price.",
+      "maxLength": 64
+    },
+    "sxb.ui.workspace.label": {
+      "text": "Workspace",
+      "maxLength": 16
+    },
+    "sxb.ui.header.director": {
+      "text": "TRADING DIRECTOR",
+      "maxLength": 20
+    },
+    "sxb.ui.header.director_vacant": {
+      "text": "Seat reserved / unassigned",
+      "maxLength": 32
+    },
+    "sxb.ui.header.total_pnl": {
+      "text": "TOTAL P&L",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.average_cost": {
+      "text": "Average cost",
+      "maxLength": 24
+    },
+    "sxb.ui.workstation.bid_ask": {
+      "text": "Bid / ask",
+      "maxLength": 24
+    },
+    "sxb.ui.workstation.session": {
+      "text": "Session",
+      "maxLength": 20
+    },
+    "sxb.ui.workstation.cycle_day": {
+      "text": "Cycle day",
+      "maxLength": 12
+    },
+    "sxb.ui.workstation.session_range": {
+      "text": "Session range",
+      "maxLength": 20
+    },
+    "sxb.ui.workstation.live_data": {
+      "text": "Live committed market data",
+      "maxLength": 28
+    },
+    "sxb.ui.attribution.title": {
+      "text": "NPC open flow",
+      "maxLength": 32
+    },
+    "sxb.ui.attribution.model_tick": {
+      "text": "MODEL TICK",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.model_tick_unavailable": {
+      "text": "MODEL TICK unavailable for the current committed context",
+      "maxLength": 72
+    },
+    "sxb.ui.attribution.empty": {
+      "text": "No committed participant attribution is available for this instrument.",
+      "maxLength": 96
+    },
+    "sxb.ui.attribution.diagnostics.title": {
+      "text": "NPC attribution diagnostics",
+      "maxLength": 40
+    },
+    "sxb.ui.attribution.diagnostics.legacy": {
+      "text": "No participant context is stored for this market; legacy fallback is active.",
+      "maxLength": 128
+    },
+    "sxb.ui.attribution.diagnostics.context": {
+      "text": "Context",
+      "maxLength": 16
+    },
+    "sxb.ui.attribution.diagnostics.day": {
+      "text": "Date",
+      "maxLength": 8
+    },
+    "sxb.ui.attribution.diagnostics.active": {
+      "text": "Active",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.diagnostics.shown": {
+      "text": "Shown",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.diagnostics.no_sources": {
+      "text": "No active public source is present in the committed context.",
+      "maxLength": 96
+    },
+    "sxb.ui.attribution.diagnostics.truncated": {
+      "text": "Additional active sources are omitted from this bounded diagnostic view.",
+      "maxLength": 112
+    },
+    "sxb.ui.attribution.retail": {
+      "text": "Retail",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.institution": {
+      "text": "Institution",
+      "maxLength": 16
+    },
+    "sxb.ui.attribution.faction": {
+      "text": "Faction",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.model": {
+      "text": "Model",
+      "maxLength": 8
+    },
+    "sxb.ui.attribution.attention": {
+      "text": "Attention",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.liquidity_stress": {
+      "text": "Liquidity stress",
+      "maxLength": 20
+    },
+    "sxb.ui.attribution.external_pressure": {
+      "text": "External",
+      "maxLength": 16
+    },
+    "sxb.ui.attribution.borrow_depth": {
+      "text": "Lendable",
+      "maxLength": 16
+    },
+    "sxb.ui.attribution.war": {
+      "text": "War",
+      "maxLength": 8
+    },
+    "sxb.ui.attribution.war_intensity": {
+      "text": "Intensity",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.war_risk": {
+      "text": "Risk",
+      "maxLength": 8
+    },
+    "sxb.ui.attribution.war_adaptation": {
+      "text": "Adapt",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.damage_surprise": {
+      "text": "Damage",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.no_driver": {
+      "text": "No active public economic or event driver.",
+      "maxLength": 96
+    },
+    "sxb.ui.attribution.driver": {
+      "text": "Driver",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.day": {
+      "text": "Day",
+      "maxLength": 8
+    },
+    "sxb.ui.attribution.source_pressure": {
+      "text": "Pressure",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.raw_pressure": {
+      "text": "Raw",
+      "maxLength": 8
+    },
+    "sxb.ui.attribution.source_weight": {
+      "text": "W",
+      "maxLength": 12
+    },
+    "sxb.ui.attribution.more": {
+      "text": "More",
+      "maxLength": 16
+    },
+    "sxb.ui.attribution.kind.market_stress": {
+      "text": "Market stress",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.market_recovery": {
+      "text": "Market recovery",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.industry_disruption": {
+      "text": "Industry disruption",
+      "maxLength": 28
+    },
+    "sxb.ui.attribution.kind.industry_online": {
+      "text": "Industry online",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.industry_upgraded": {
+      "text": "Industry upgraded",
+      "maxLength": 28
+    },
+    "sxb.ui.attribution.kind.industry_offline": {
+      "text": "Industry offline",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.commodity_deficit": {
+      "text": "Commodity deficit",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.commodity_excess": {
+      "text": "Commodity excess",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.campaign_event": {
+      "text": "Campaign event",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.faction_hostility": {
+      "text": "Faction hostility",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.colony_established": {
+      "text": "Colony established",
+      "maxLength": 28
+    },
+    "sxb.ui.attribution.kind.colony_lost": {
+      "text": "Colony lost",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.market_upgraded": {
+      "text": "Market upgraded",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.market_downgraded": {
+      "text": "Market downgraded",
+      "maxLength": 28
+    },
+    "sxb.ui.attribution.kind.station_added": {
+      "text": "Station added",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.station_removed": {
+      "text": "Station removed",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.gateway_opened": {
+      "text": "Gateway opened",
+      "maxLength": 24
+    },
+    "sxb.ui.attribution.kind.terraforming_completed": {
+      "text": "Terraforming completed",
+      "maxLength": 32
+    },
+    "sxb.ui.attribution.kind.other": {
+      "text": "Public event",
+      "maxLength": 24
+    },
+    "sxb.ui.input.lot_quantity": {
+      "text": "Quantity must be a positive multiple of %d shares.",
+      "maxLength": 72
+    },
+    "sxb.ui.input.whole_quantity": {
+      "text": "Quantity must be a positive whole number of shares.",
+      "maxLength": 64
+    },
+    "sxb.ui.ticket.no_lot_position": {
+      "text": "The position is smaller than one board lot.",
+      "maxLength": 56
+    },
+    "sxb.ui.command.clear": {
+      "text": "Clear",
+      "maxLength": 16
+    },
+    "sxb.ui.chart.help": {
+      "text": "Ctrl+wheel XY · Shift+wheel X · wheel Y · drag",
+      "maxLength": 192
+    },
+    "sxb.ui.chart.title.short": {
+      "text": "Chart",
+      "maxLength": 12
+    },
+    "sxb.ui.company.snapshot": {
+      "text": "Company snapshot",
+      "maxLength": 20
+    },
+    "sxb.ui.workstation.paused": {
+      "text": "Paused",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.pause": {
+      "text": "Pause",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.resume": {
+      "text": "Resume",
+      "maxLength": 16
+    },
+    "sxb.ui.workstation.running": {
+      "text": "Running",
+      "maxLength": 16
+    },
+    "sxb.ui.activity.summary": {
+      "text": "ACTIVITY",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.no_exposure": {
+      "text": "No exposure",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.healthy": {
+      "text": "Healthy",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.warning": {
+      "text": "Warning",
+      "maxLength": 20
+    },
+    "sxb.ui.risk.margin_call": {
+      "text": "Margin call",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.liquidation": {
+      "text": "Liquidation required",
+      "maxLength": 28
+    },
+    "sxb.ui.availability.tradable": {
+      "text": "Tradable",
+      "maxLength": 20
+    },
+    "sxb.ui.availability.reduce_only": {
+      "text": "Reduce risk only",
+      "maxLength": 24
+    },
+    "sxb.ui.availability.halted": {
+      "text": "Halted",
+      "maxLength": 20
+    },
+    "sxb.ui.availability.closed": {
+      "text": "Closed",
+      "maxLength": 16
+    },
+    "sxb.ui.wallet.mode.deposit": {
+      "text": "Deposit",
+      "maxLength": 16
+    },
+    "sxb.ui.wallet.mode.withdraw": {
+      "text": "Withdraw",
+      "maxLength": 16
+    },
+    "sxb.ui.wallet.mode.repay": {
+      "text": "Repay liabilities",
+      "maxLength": 20
+    },
+    "sxb.ui.wallet.state.prepared": {
+      "text": "Prepared",
+      "maxLength": 20
+    },
+    "sxb.ui.wallet.state.withdrawal_debited": {
+      "text": "Exchange debit committed",
+      "maxLength": 28
+    },
+    "sxb.ui.wallet.state.wallet_applied": {
+      "text": "Wallet movement applied",
+      "maxLength": 28
+    },
+    "sxb.ui.wallet.state.deposit_committed": {
+      "text": "Deposit committed",
+      "maxLength": 24
+    },
+    "sxb.ui.wallet.state.withdrawal_committed": {
+      "text": "Withdrawal committed",
+      "maxLength": 24
+    },
+    "sxb.ui.wallet.state.repayment_committed": {
+      "text": "Repayment committed",
+      "maxLength": 24
+    },
+    "sxb.ui.wallet.state.completed": {
+      "text": "Completed",
+      "maxLength": 20
+    },
+    "sxb.ui.wallet.state.partial": {
+      "text": "Partially applied",
+      "maxLength": 20
+    },
+    "sxb.ui.wallet.state.failed_safe": {
+      "text": "Failed without movement",
+      "maxLength": 28
+    },
+    "sxb.ui.wallet.state.recovery_required": {
+      "text": "Recovery required",
+      "maxLength": 20
+    },
+    "sxb.ui.wallet.outcome.completed": {
+      "text": "Completed",
+      "maxLength": 40
+    },
+    "sxb.ui.wallet.outcome.partially_applied": {
+      "text": "Applied for the available amount",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.nothing_to_repay": {
+      "text": "Nothing needs repayment",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.priority_deferred": {
+      "text": "Deferred while required payments are handled",
+      "maxLength": 80
+    },
+    "sxb.ui.wallet.outcome.insufficient_withdrawable_cash": {
+      "text": "Insufficient withdrawable cash",
+      "maxLength": 56
+    },
+    "sxb.ui.wallet.outcome.failed_no_side_effect": {
+      "text": "Operation failed; no funds moved",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.not_started": {
+      "text": "Operation did not start; no funds moved",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.pending_confirmation": {
+      "text": "Wallet result needs confirmation; save and reload",
+      "maxLength": 120
+    },
+    "sxb.ui.wallet.outcome.observation_failed": {
+      "text": "Wallet state could not be confirmed; no funds moved",
+      "maxLength": 80
+    },
+    "sxb.ui.wallet.outcome.record_incomplete": {
+      "text": "Wallet record is incomplete; save and reload",
+      "maxLength": 120
+    },
+    "sxb.ui.wallet.outcome.ledger_retry": {
+      "text": "Account entry is pending and can be retried safely",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.recovery_required": {
+      "text": "Confirmation is required; save and reload",
+      "maxLength": 120
+    },
+    "sxb.ui.wallet.outcome.ledger_rejected": {
+      "text": "The account entry was rejected",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.operation_pending": {
+      "text": "Another wallet operation is still pending",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.account_mismatch": {
+      "text": "Account information did not match; nothing ran",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.outcome.request_conflict": {
+      "text": "Repeated request contents conflicted; nothing ran",
+      "maxLength": 80
+    },
+    "sxb.ui.wallet.feedback_hint": {
+      "text": "If the status does not update, save and fully reload the campaign.",
+      "maxLength": 96
+    },
+    "sxb.ui.wallet.recovery_reload_hint": {
+      "text": "Save and fully reload the campaign before trying again.",
+      "maxLength": 64
+    },
+    "sxb.ui.wallet.recovery.not_applied": {
+      "text": "Wallet not applied",
+      "maxLength": 24
+    },
+    "sxb.ui.wallet.recovery.finalize_without_wallet": {
+      "text": "Wallet records match; safe to finish",
+      "maxLength": 36
+    },
+    "sxb.ui.wallet.recovery.blocked": {
+      "text": "Wallet records differ; actions locked",
+      "maxLength": 44
+    },
+    "sxb.ui.wallet.recovery.ledger_continuation": {
+      "text": "Ledger continuation pending",
+      "maxLength": 28
+    },
+    "sxb.ui.wallet.recovery.wallet_continuation": {
+      "text": "Wallet continuation pending",
+      "maxLength": 28
+    },
+    "sxb.ui.wallet.recovery.finalized": {
+      "text": "Already finalized",
+      "maxLength": 20
+    },
+    "sxb.ui.wallet.operations_blocked": {
+      "text": "Wallet operations are safety-locked. Save and fully reload the campaign before retrying.",
+      "maxLength": 120
+    },
+    "sxb.ui.wallet.diagnostic": {
+      "text": "Diagnostic",
+      "maxLength": 16
+    },
+    "sxb.ui.asset.watchlist": {
+      "text": "Watchlist",
+      "maxLength": 12
+    },
+    "sxb.ui.asset.stocks": {
+      "text": "Stocks",
+      "maxLength": 12
+    },
+    "sxb.ui.asset.index": {
+      "text": "Index",
+      "maxLength": 12
+    },
+    "sxb.ui.asset.commodities": {
+      "text": "Commodities",
+      "maxLength": 16
+    },
+    "sxb.ui.asset.futures": {
+      "text": "Futures",
+      "maxLength": 12
+    },
+    "sxb.ui.asset.funds": {
+      "text": "Funds",
+      "maxLength": 12
+    },
+    "sxb.ui.asset.positions": {
+      "text": "Positions",
+      "maxLength": 12
+    },
+    "sxb.ui.sort.change": {
+      "text": "Change",
+      "maxLength": 16
+    },
+    "sxb.ui.sort.market_cap": {
+      "text": "Mkt cap",
+      "maxLength": 16
+    },
+    "sxb.ui.asset.empty.watchlist": {
+      "text": "The watchlist is empty.",
+      "maxLength": 32
+    },
+    "sxb.ui.asset.empty.index": {
+      "text": "No committed index levels are available.",
+      "maxLength": 56
+    },
+    "sxb.ui.index.title": {
+      "text": "INDICES",
+      "maxLength": 24
+    },
+    "sxb.ui.index.provider_unavailable": {
+      "text": "Index level provider is unavailable.",
+      "maxLength": 56
+    },
+    "sxb.ui.index.collecting": {
+      "text": "Collecting authoritative index levels.",
+      "maxLength": 56
+    },
+    "sxb.ui.index.read_unavailable": {
+      "text": "No committed index level view is available.",
+      "maxLength": 64
+    },
+    "sxb.ui.index.available": {
+      "text": "AVAILABLE",
+      "maxLength": 16
+    },
+    "sxb.ui.index.unavailable": {
+      "text": "UNAVAILABLE",
+      "maxLength": 16
+    },
+    "sxb.ui.index.read_only": {
+      "text": "Read-only levels; the index trading lane is not connected yet.",
+      "maxLength": 96
+    },
+    "sxb.ui.index.composite": {
+      "text": "Sector Composite",
+      "maxLength": 32
+    },
+    "sxb.ui.index.industry": {
+      "text": "Industry Index",
+      "maxLength": 32
+    },
+    "sxb.ui.index.faction": {
+      "text": "Faction Index",
+      "maxLength": 32
+    },
+    "sxb.ui.index.chart_pending": {
+      "text": "INDEX DATA",
+      "maxLength": 24
+    },
+    "sxb.ui.index.chart_pending_detail": {
+      "text": "The index chart will use the same committed constituent marks as the index level.",
+      "maxLength": 112
+    },
+    "sxb.ui.index.ticket_pending": {
+      "text": "INDEX TRADING",
+      "maxLength": 24
+    },
+    "sxb.ui.index.ticket_pending_detail": {
+      "text": "Index levels are read-only in this build. No order is created until the dedicated index market lane is connected.",
+      "maxLength": 160
+    },
+    "sxb.ui.index.order_blocked": {
+      "text": "Equity orders cannot be submitted while the index view is active.",
+      "maxLength": 96
+    },
+    "sxb.ui.asset.empty.futures": {
+      "text": "Futures markets will be enabled in a later stage.",
+      "maxLength": 56
+    },
+    "sxb.ui.asset.empty.funds": {
+      "text": "No fund products are available in this committed view.",
+      "maxLength": 56
+    },
+    "sxb.ui.asset.empty.positions": {
+      "text": "No open positions.",
+      "maxLength": 32
+    },
+    "sxb.ui.watchlist.add": {
+      "text": "Add watch",
+      "maxLength": 20
+    },
+    "sxb.ui.watchlist.remove": {
+      "text": "Remove watch",
+      "maxLength": 20
+    },
+    "sxb.ui.fund.action.subscribe": {
+      "text": "SUBSCRIBE",
+      "maxLength": 20
+    },
+    "sxb.ui.fund.action.redeem": {
+      "text": "REDEEM",
+      "maxLength": 20
+    },
+    "sxb.ui.fund.action.cancel_order": {
+      "text": "CANCEL ORDER",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.action.prepare_settlement": {
+      "text": "PREPARE SETTLEMENT",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.action.confirm": {
+      "text": "CONFIRM",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.action.cancel_draft": {
+      "text": "CANCEL REVIEW",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.action.review": {
+      "text": "Review",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.action.no_selection": {
+      "text": "Select a fund first.",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.action.not_cancellable": {
+      "text": "This fund order can no longer be cancelled.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.action.not_settlement_pending": {
+      "text": "This fund order is not waiting for settlement.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.action.processing": {
+      "text": "Processing the fund action...",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.action.failed": {
+      "text": "The fund action failed; no balance was changed.",
+      "maxLength": 72
+    },
+    "sxb.ui.fund.action.unavailable": {
+      "text": "Fund service is temporarily unavailable.",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.action.no_draft": {
+      "text": "There is no fund action to confirm.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.action.order_committed": {
+      "text": "The fund order was accepted and will appear in the committed view.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.action.cancel_committed": {
+      "text": "Cancellation was committed.",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.action.intent_prepared": {
+      "text": "Settlement intent prepared. Automatic ledger settlement is not connected; the order was not marked settled.",
+      "maxLength": 144
+    },
+    "sxb.ui.fund.input.subscribe_title": {
+      "text": "Subscribe to fund",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.input.subscribe_prompt": {
+      "text": "Enter a whole-credit amount.",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.input.invalid_amount": {
+      "text": "Enter a valid whole-credit amount.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.input.redeem_title": {
+      "text": "Redeem fund units",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.input.redeem_prompt": {
+      "text": "Enter a whole number of fund units.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.input.invalid_units": {
+      "text": "Enter a valid whole number of units.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.review.subscribe": {
+      "text": "Review the subscription amount before submitting.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.review.redeem": {
+      "text": "Review the redemption units before submitting.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.review.cancel": {
+      "text": "Review the cancellation before submitting.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.review.settle": {
+      "text": "Review the settlement preflight. This does not mark the order settled.",
+      "maxLength": 88
+    },
+    "sxb.ui.fund.review.stale": {
+      "text": "The committed fund state changed. Review the action again.",
+      "maxLength": 72
+    },
+    "sxb.ui.fund.balance_unavailable": {
+      "text": "All-redemption is hidden until the committed view includes a share balance.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.read_unavailable": {
+      "text": "Fund data is temporarily unavailable. No balance was changed.",
+      "maxLength": 72
+    },
+    "sxb.ui.fund.redeem_all_unavailable": {
+      "text": "All-redemption requires a committed share balance and is unavailable in this view.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.error.quota": {
+      "text": "The fund daily quota is full; the order is queued.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.error.nav": {
+      "text": "The official NAV is not available yet.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.error.window": {
+      "text": "The current fund window is closed.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.error.order_missing": {
+      "text": "The fund order is no longer available.",
+      "maxLength": 48
+    },
+    "sxb.ui.fund.watchlist_unavailable": {
+      "text": "Funds are not part of the equity watchlist.",
+      "maxLength": 56
+    },
+    "sxb.ui.commodity.book_unavailable": {
+      "text": "No committed commodity book is available.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.preview_stale": {
+      "text": "The committed commodity state changed. Review the action again.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.watchlist_unavailable": {
+      "text": "Commodity contracts are not part of the equity watchlist.",
+      "maxLength": 80
+    },
+    "sxb.ui.commodity.chart_real_quote": {
+      "text": "REAL QUOTE",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.quantity": {
+      "text": "QUANTITY",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.mode": {
+      "text": "MODE",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.cash_settled": {
+      "text": "CASH-SETTLED",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.position": {
+      "text": "LONG POSITION",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.entry": {
+      "text": "ENTRY",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.expiry": {
+      "text": "EXPIRY",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.multiplier": {
+      "text": "MULT",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.open_preview": {
+      "text": "LONG OPEN PREVIEW",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.close_preview": {
+      "text": "First-in, first-out close preview",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.notional": {
+      "text": "NOTIONAL",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.fee": {
+      "text": "FEE",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.margin_delta": {
+      "text": "MARGIN",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.cash_delta": {
+      "text": "CASH",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.realized_pnl": {
+      "text": "P&L",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.required_cash": {
+      "text": "REQUIRED CASH",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.sufficient": {
+      "text": "AVAILABLE",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.insufficient": {
+      "text": "INSUFFICIENT",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.confirm_action": {
+      "text": "CONFIRM COMMODITY ACTION",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.cancel_action": {
+      "text": "CANCEL COMMODITY REVIEW",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.edit_quantity": {
+      "text": "EDIT COMMODITY QUANTITY",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.preview_open": {
+      "text": "PREVIEW LONG OPEN",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.preview_close": {
+      "text": "Preview close (FIFO order)",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.cash_settlement_note": {
+      "text": "This is a cash-settled contract. No physical commodity is delivered.",
+      "maxLength": 112
+    },
+    "sxb.ui.commodity.select_required": {
+      "text": "Select a commodity before opening a position.",
+      "maxLength": 80
+    },
+    "sxb.ui.commodity.invalid_quantity": {
+      "text": "Enter a positive whole-number commodity quantity.",
+      "maxLength": 80
+    },
+    "sxb.ui.commodity.preview_open_ready": {
+      "text": "Review the LONG open preview, then confirm.",
+      "maxLength": 80
+    },
+    "sxb.ui.commodity.preview_close_ready": {
+      "text": "Review the commodity long close preview, then confirm.",
+      "maxLength": 88
+    },
+    "sxb.ui.commodity.preview_unavailable": {
+      "text": "The commodity preview is unavailable. No order was submitted.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.preview_failed": {
+      "text": "The commodity preview failed closed.",
+      "maxLength": 72
+    },
+    "sxb.ui.commodity.no_position": {
+      "text": "No committed LONG commodity position is available to close.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.invalid_close_quantity": {
+      "text": "The close quantity must be positive and no larger than the position.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.confirm_without_preview": {
+      "text": "Review a commodity action before confirming.",
+      "maxLength": 72
+    },
+    "sxb.ui.commodity.confirmed": {
+      "text": "The commodity action was submitted.",
+      "maxLength": 72
+    },
+    "sxb.ui.commodity.confirm_failed": {
+      "text": "The commodity action was rejected or the authority failed closed.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.chart_collecting": {
+      "text": "Waiting for real daily bars. No interpolation or random curve is used.",
+      "maxLength": 160
+    },
+    "sxb.ui.commodity.chart_zero_bars": {
+      "text": "DAILY BARS 0",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.chart.real_daily": {
+      "text": "REAL DAILY CANDLES",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.chart.title": {
+      "text": "REAL DAILY CANDLES",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.collecting": {
+      "text": "Collecting real commodity quotes. No synthetic rows are shown.",
+      "maxLength": 128
+    },
+    "sxb.ui.commodity.column.ask": {
+      "text": "ASK",
+      "maxLength": 16
+    },
+    "sxb.ui.commodity.column.bid": {
+      "text": "BID",
+      "maxLength": 16
+    },
+    "sxb.ui.commodity.column.day_tick": {
+      "text": "DAY / POINT",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.column.markets": {
+      "text": "MKTS",
+      "maxLength": 16
+    },
+    "sxb.ui.commodity.column.name": {
+      "text": "NAME",
+      "maxLength": 16
+    },
+    "sxb.ui.commodity.compact_hint": {
+      "text": "Use the market list to switch commodities.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.daily_bars": {
+      "text": "DAILY BARS",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.empty": {
+      "text": "No committed commodity quotes are available.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.list.title": {
+      "text": "COMMODITIES",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.listed": {
+      "text": "commodity quotes",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.markets": {
+      "text": "MARKETS",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.mid": {
+      "text": "MID",
+      "maxLength": 16
+    },
+    "sxb.ui.commodity.no_volume": {
+      "text": "No volume is shown because commodity volume is not available from this quote stream.",
+      "maxLength": 160
+    },
+    "sxb.ui.commodity.no_volume_short": {
+      "text": "NO VOLUME",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.provider_unavailable": {
+      "text": "Commodity quote provider is unavailable.",
+      "maxLength": 96
+    },
+    "sxb.ui.commodity.read_unavailable": {
+      "text": "The selected commodity quote is not available in the latest refresh.",
+      "maxLength": 128
+    },
+    "sxb.ui.commodity.real_daily_bars": {
+      "text": "REAL DAILY BARS",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.screener": {
+      "text": "COMMODITY SCREENER",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.select": {
+      "text": "Commodity: %s",
+      "maxLength": 64
+    },
+    "sxb.ui.commodity.selection_missing": {
+      "text": "The selected commodity is no longer present in the committed quote view.",
+      "maxLength": 128
+    },
+    "sxb.ui.commodity.snapshot_title": {
+      "text": "COMMODITY CONTRACT STATUS",
+      "maxLength": 48
+    },
+    "sxb.ui.commodity.source_mod": {
+      "text": "SOURCE MOD",
+      "maxLength": 24
+    },
+    "sxb.ui.commodity.ticket.title": {
+      "text": "COMMODITY DETAIL",
+      "maxLength": 32
+    },
+    "sxb.ui.commodity.unavailable": {
+      "text": "Commodity quotes are unavailable. Use Refresh to retry.",
+      "maxLength": 128
+    },
+    "sxb.ui.company.id": {
+      "text": "COMPANY ID",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.collecting": {
+      "text": "Waiting for the committed fund view.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.column.name": {
+      "text": "NAME",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.column.nav": {
+      "text": "NAV",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.column.orders": {
+      "text": "ORDERS",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.column.status": {
+      "text": "STATUS",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.column.terminated": {
+      "text": "CLOSED",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.compact_hint": {
+      "text": "Select another fund from the fund list.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.currency": {
+      "text": "CURRENCY",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.current_nav": {
+      "text": "LATEST NAV",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.empty": {
+      "text": "No fund is registered.",
+      "maxLength": 64
+    },
+    "sxb.ui.fund.final_nav": {
+      "text": "FINAL NAV",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.kind": {
+      "text": "DEFINITION",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.kind.composite_index": {
+      "text": "Composite Index Fund",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.kind.money_market": {
+      "text": "Money Market Fund",
+      "maxLength": 40
+    },
+    "sxb.ui.fund.kind.unknown": {
+      "text": "Unknown Fund",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.list.title": {
+      "text": "FUNDS",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.nav_no_history": {
+      "text": "No synthetic NAV curve is drawn; the fund view exposes no certified NAV history series.",
+      "maxLength": 160
+    },
+    "sxb.ui.fund.nav_source": {
+      "text": "NAV is shown only from confirmed fund orders or a certified terminal NAV.",
+      "maxLength": 160
+    },
+    "sxb.ui.fund.nav_view": {
+      "text": "OFFICIAL NAV VIEW",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.nav_waiting": {
+      "text": "WAITING",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.nav_waiting_short": {
+      "text": "WAITING",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.cancelled": {
+      "text": "CANCELLED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.confirmed": {
+      "text": "CONFIRMED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.nav_pending": {
+      "text": "NAV PENDING",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.queued": {
+      "text": "QUEUED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.rejected": {
+      "text": "REJECTED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.settled": {
+      "text": "SETTLED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.settlement_pending": {
+      "text": "SETTLEMENT PENDING",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.order.submitted": {
+      "text": "SUBMITTED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.unknown": {
+      "text": "UNKNOWN",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.order.window_accepted": {
+      "text": "WINDOW ACCEPTED",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.orders": {
+      "text": "ORDERS",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.orders_empty": {
+      "text": "No fund orders in this fund book.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.provider_unavailable": {
+      "text": "Fund view provider is unavailable.",
+      "maxLength": 96
+    },
+    "sxb.ui.fund.requested": {
+      "text": "REQUEST",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.screener": {
+      "text": "FUND OVERVIEW",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.select": {
+      "text": "Fund: %s | NAV %s",
+      "maxLength": 80
+    },
+    "sxb.ui.fund.select_for_nav": {
+      "text": "Select a fund to inspect its official NAV and lifecycle.",
+      "maxLength": 128
+    },
+    "sxb.ui.fund.side.redeem": {
+      "text": "REDEEM",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.side.subscribe": {
+      "text": "SUBSCRIBE",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.side.unknown": {
+      "text": "UNKNOWN",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.snapshot_title": {
+      "text": "FUND STATUS",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.status.active": {
+      "text": "ACTIVE",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.status.terminated": {
+      "text": "TERMINATED",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.status.termination_pending": {
+      "text": "TERMINATING",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.status.unknown": {
+      "text": "UNKNOWN",
+      "maxLength": 24
+    },
+    "sxb.ui.fund.submitted_tick": {
+      "text": "Market point",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.terminated.no": {
+      "text": "NO",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.terminated.yes": {
+      "text": "YES",
+      "maxLength": 16
+    },
+    "sxb.ui.fund.ticket.title": {
+      "text": "FUND DETAIL",
+      "maxLength": 32
+    },
+    "sxb.ui.fund.units": {
+      "text": "UNITS",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.current": {
+      "text": "CURRENT RISK",
+      "maxLength": 24
+    },
+    "sxb.ui.risk.timeline.empty": {
+      "text": "No risk, market availability, or order events in this committed snapshot.",
+      "maxLength": 160
+    },
+    "sxb.ui.risk.timeline.risk_updated": {
+      "text": "Risk status updated",
+      "maxLength": 48
+    },
+    "sxb.ui.risk.timeline.market_updated": {
+      "text": "Trading status updated",
+      "maxLength": 48
+    },
+    "sxb.ui.risk.timeline.order_updated": {
+      "text": "Order status updated",
+      "maxLength": 48
+    },
+    "sxb.ui.risk.timeline.kind.market": {
+      "text": "MARKET",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.kind.order": {
+      "text": "ORDER",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.kind.risk": {
+      "text": "RISK",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.kind.unknown": {
+      "text": "UNKNOWN",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.severity.critical": {
+      "text": "CRITICAL",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.severity.info": {
+      "text": "INFO",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.severity.unknown": {
+      "text": "UNKNOWN",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.severity.warning": {
+      "text": "WARNING",
+      "maxLength": 16
+    },
+    "sxb.ui.risk.timeline.title": {
+      "text": "RISK & ORDER EVENTS",
+      "maxLength": 40
+    }
+  }
+}

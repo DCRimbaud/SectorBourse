@@ -1,0 +1,24 @@
+{
+  "schema": "sector_bourse.i18n.v1",
+  "locale": "en-US",
+  "sourceRevision": "content:stage3-save-acceptance-2",
+  "fallbackLocale": "en-US",
+  "messages": {
+    "sxb.common.mod.name": {
+      "text": "Sector Bourse",
+      "maxLength": 40
+    },
+    "sxb.common.action.confirm": {
+      "text": "Confirm",
+      "maxLength": 20
+    },
+    "sxb.common.action.cancel": {
+      "text": "Cancel",
+      "maxLength": 20
+    },
+    "sxb.common.status.ready": {
+      "text": "Ready",
+      "maxLength": 20
+    }
+  }
+}

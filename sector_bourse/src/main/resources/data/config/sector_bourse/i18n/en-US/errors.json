@@ -1,0 +1,60 @@
+{
+  "schema": "sector_bourse.i18n.v1",
+  "locale": "en-US",
+  "sourceRevision": "content:stage3-save-acceptance-2",
+  "fallbackLocale": "en-US",
+  "messages": {
+    "sxb.error.module.missing_dependency": {
+      "text": "Required module {moduleId} is unavailable.",
+      "params": {
+        "moduleId": "string"
+      },
+      "maxLength": 80
+    },
+    "sxb.error.module.cycle": {
+      "text": "Module dependency cycle: {moduleIds}.",
+      "params": {
+        "moduleIds": "string"
+      },
+      "maxLength": 120
+    },
+    "sxb.error.module.disabled": {
+      "text": "Module {moduleId} is disabled.",
+      "params": {
+        "moduleId": "string"
+      },
+      "maxLength": 80
+    },
+    "sxb.error.locale.missing_key": {
+      "text": "Translation key {messageKey} is unavailable.",
+      "params": {
+        "messageKey": "string"
+      },
+      "maxLength": 120
+    },
+    "sxb.error.ui.read_failed": {
+      "text": "The committed view could not be read. No assets were changed. Refresh or export diagnostics.",
+      "maxLength": 160
+    },
+    "sxb.error.ui.stale_snapshot": {
+      "text": "The displayed snapshot is stale. Risk-increasing orders are disabled; cancel and diagnostics remain available.",
+      "maxLength": 180
+    },
+    "sxb.error.ui.locale_fallback": {
+      "text": "The requested language is unavailable. English is shown for text without a translation.",
+      "maxLength": 140
+    },
+    "sxb.error.ui.recovery_required": {
+      "text": "The terminal is in recovery mode. Existing committed values remain visible and writes are locked.",
+      "maxLength": 160
+    },
+    "sxb.error.ui.inconsistent_snapshot": {
+      "text": "The committed snapshot is inconsistent. No assets were changed. Refresh or export diagnostics.",
+      "maxLength": 160
+    },
+    "sxb.error.ui.inconsistent_snapshot_detail": {
+      "text": "One or more display components use a different snapshot hash or game day.",
+      "maxLength": 140
+    }
+  }
+}

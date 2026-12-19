@@ -1,0 +1,104 @@
+{
+  "version": 3,
+  "seed": 424242,
+  "day": 17,
+  "moment": 123456789,
+  "started": true,
+  "startTs": 1000000,
+  "startFrac": 0.25,
+  "startCycle": 2,
+  "startMonth": 6,
+  "startDay": 12,
+  "revenueMode": "market",
+  "listed": [
+    {
+      "key": "company:aurora",
+      "sector": "energy",
+      "faction": "hegemony",
+      "code": "AUR",
+      "zh": "极光能源",
+      "en": "Aurora Energy\nLaunch 🚀",
+      "listed": 3,
+      "shares": 1000000,
+      "price": 25.75,
+      "fair": 24.5,
+      "prev": 24,
+      "ipo": 20,
+      "float": 0.4,
+      "offerDay": 10,
+      "paid": 500,
+      "raised": 8000000,
+      "base": 120000,
+      "report": 0.8,
+      "shell": 2,
+      "period": 4,
+      "offerBan": 9,
+      "withheld": [[1, 100], [2, 25.5]]
+    }
+  ],
+  "delisted": [],
+  "revEma": {"AUR": 12.5},
+  "profitEma": {"AUR": 1.25},
+  "totalEma": {"index:total": 100.5},
+  "playerEma": {"AUR": 2.5},
+  "revLong": {"AUR": 11.5},
+  "profitLong": {"AUR": 1.1},
+  "sectorRevLong": {"energy": 22.5},
+  "sectorProfitLong": {"energy": 2.25},
+  "streaks": {"AUR": [2, -1]},
+  "owners": {"colony:aurora": "hegemony"},
+  "codes": ["AUR", "指数"],
+  "news": [],
+  "account": {
+    "cash": 1234.50,
+    "loan": 200,
+    "debt": 10,
+    "realized": -12.25,
+    "dividends": 30,
+    "interest": 2,
+    "fees": 3.5,
+    "deposited": 4000,
+    "withdrawn": 250,
+    "liquidations": 1,
+    "dayStart": 1999.75,
+    "flowToday": -14.5,
+    "watch": ["company:aurora", "指数"],
+    "positions": [
+      {
+        "key": "company:aurora",
+        "code": "AUR",
+        "shares": -4,
+        "cost": 12.2500
+      }
+    ],
+    "trades": [
+      {
+        "day": 16,
+        "code": "AUR",
+        "side": "short",
+        "shares": 4,
+        "price": 12.25,
+        "fee": 0.1,
+        "cash": 48.9,
+        "note": "历史成交",
+        "pnl": null
+      }
+    ],
+    "history": [[16, 1980.25], [17, 1999.75]],
+    "orders": [
+      {
+        "id": 7,
+        "day": 15,
+        "key": "company:aurora",
+        "code": "AUR",
+        "type": "limit",
+        "side": "buy",
+        "trigger": 10.5,
+        "shares": 2
+      }
+    ],
+    "nextOrder": 8
+  },
+  "markets": {},
+  "founder": {"pending": [], "since": {"company:aurora": 3}, "ban": {"energy": 9}}
+}

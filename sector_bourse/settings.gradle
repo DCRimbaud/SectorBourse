@@ -1,0 +1,37 @@
+/*
+ * 文件 / File: settings.gradle
+ * 模块 / Module: Sector Bourse Gradle settings
+ *
+ * 用途 / Purpose:
+ *   定义单工程构建身份和仓库级 Gradle 配置入口。
+ *   Defines the single-project build identity and repository-level Gradle settings entry point.
+ *
+ * 设计意图 / Design Intent:
+ *   保持一个产品工程、一套依赖锁和一套质量门禁，不拆分出隐藏的独立业务构建。
+ *   Keep one product project, one dependency lock set, and one quality gate instead of hidden
+ *   independent business builds.
+ *
+ * 边界 / Boundaries:
+ *   不在这里声明业务模块、游戏依赖或运行时代码。
+ *   Do not declare business modules, game dependencies, or runtime code here.
+ *
+ * 基本信息 / Basic Information:
+ *   层次 / Layer: 构建配置
+ *   最近修改 / Last Modified: 2026-12-03 18:22:00 +08:00
+ */
+
+pluginManagement {
+  repositories {
+    gradlePluginPortal()
+    mavenCentral()
+  }
+}
+
+dependencyResolutionManagement {
+  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+  repositories {
+    mavenCentral()
+  }
+}
+
+rootProject.name = 'sector-bourse'

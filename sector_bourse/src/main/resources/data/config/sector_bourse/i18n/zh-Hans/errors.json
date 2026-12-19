@@ -1,0 +1,60 @@
+{
+  "schema": "sector_bourse.i18n.v1",
+  "locale": "zh-Hans",
+  "sourceRevision": "content:stage3-save-acceptance-2",
+  "fallbackLocale": "en-US",
+  "messages": {
+    "sxb.error.module.missing_dependency": {
+      "text": "所需模块 {moduleId} 不可用。",
+      "params": {
+        "moduleId": "string"
+      },
+      "maxLength": 80
+    },
+    "sxb.error.module.cycle": {
+      "text": "模块依赖循环：{moduleIds}。",
+      "params": {
+        "moduleIds": "string"
+      },
+      "maxLength": 120
+    },
+    "sxb.error.module.disabled": {
+      "text": "模块 {moduleId} 已禁用。",
+      "params": {
+        "moduleId": "string"
+      },
+      "maxLength": 80
+    },
+    "sxb.error.locale.missing_key": {
+      "text": "翻译键 {messageKey} 不可用。",
+      "params": {
+        "messageKey": "string"
+      },
+      "maxLength": 120
+    },
+    "sxb.error.ui.read_failed": {
+      "text": "无法读取已提交视图，资产未发生变化。请刷新或导出诊断。",
+      "maxLength": 160
+    },
+    "sxb.error.ui.stale_snapshot": {
+      "text": "当前快照已陈旧，增加风险的订单已禁用；仍可撤单并查看诊断。",
+      "maxLength": 180
+    },
+    "sxb.error.ui.locale_fallback": {
+      "text": "请求的语言不可用，缺少翻译的文本将显示英文。",
+      "maxLength": 140
+    },
+    "sxb.error.ui.recovery_required": {
+      "text": "终端处于恢复模式，继续显示已提交值，写入操作已锁定。",
+      "maxLength": 160
+    },
+    "sxb.error.ui.inconsistent_snapshot": {
+      "text": "已提交快照不一致，资产未发生变化。请刷新或导出诊断。",
+      "maxLength": 160
+    },
+    "sxb.error.ui.inconsistent_snapshot_detail": {
+      "text": "一个或多个显示组件使用了不同的快照哈希或游戏日。",
+      "maxLength": 140
+    }
+  }
+}

@@ -1,0 +1,447 @@
+/*
+ * 职责：声明只读交易页面的页签、工具动作、文字、表格、动作列表和分页内容。
+ * 输入/输出：业务读模型输出已格式化文字、列规格、稳定行 ID 与回调，供共享视图构造 retained 树。
+ * 不变量：列数与行单元格一致；工具/列表动作 ID 唯一；行 ID 非空；分页动作非空。
+ * 边界：不读取运行时、不格式化业务数值、不执行交易，也不拥有滚动或焦点状态。
+ * 失败语义：非法行列、重复动作 ID 或空回调在构造期拒绝。
+ * 最近修改：2026-12-15。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** 运行时和 Java2D 示意共同消费的只读数据页面规格。 */
+public final class ReadOnlyDataContentV1 {
+  /** 冻结主题中的语义色。 */
+  public enum ToneV1 {
+    TEXT,
+    MUTED,
+    INFO,
+    POSITIVE,
+    NEGATIVE,
+    WARNING,
+    FOCUS,
+    SUCCESS,
+    CRITICAL;
+
+    public int argb() {
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      switch (this) {
+        case MUTED:
+          return colors.mutedText();
+        case INFO:
+          return colors.info();
+        case POSITIVE:
+          return colors.positive();
+        case NEGATIVE:
+          return colors.negative();
+        case WARNING:
+          return colors.warning();
+        case FOCUS:
+          return colors.focus();
+        case SUCCESS:
+          return colors.success();
+        case CRITICAL:
+          return colors.critical();
+        case TEXT:
+        default:
+          return colors.text();
+      }
+    }
+  }
+
+  /** 正文文字层级。 */
+  public enum TextRoleV1 {
+    SECTION,
+    BODY,
+    CAPTION
+  }
+
+  /** 一个可聚焦且可禁用的共享动作。 */
+  public static final class ActionV1 {
+    private final String id;
+    private final String label;
+    private final boolean enabled;
+    private final boolean selected;
+    private final Runnable activation;
+
+    public ActionV1(
+        String id, String label, boolean enabled, boolean selected, Runnable activation) {
+      this.id = requireText(id, "action id");
+      this.label = requireText(label, "action label");
+      this.enabled = enabled;
+      this.selected = selected;
+      this.activation = Objects.requireNonNull(activation, "activation");
+    }
+
+    public String id() {
+      return id;
+    }
+
+    public String label() {
+      return label;
+    }
+
+    public boolean enabled() {
+      return enabled;
+    }
+
+    public boolean selected() {
+      return selected;
+    }
+
+    public Runnable activation() {
+      return activation;
+    }
+  }
+
+  /** 块基类；当前只允许文字、表格和纵向动作列表。 */
+  public abstract static class BlockV1 {
+    private BlockV1() {}
+  }
+
+  /** 一段按真实字体测量换行的文字。 */
+  public static final class TextV1 extends BlockV1 {
+    private final TextRoleV1 role;
+    private final ToneV1 tone;
+    private final String text;
+
+    private TextV1(TextRoleV1 role, ToneV1 tone, String text) {
+      this.role = Objects.requireNonNull(role, "role");
+      this.tone = Objects.requireNonNull(tone, "tone");
+      this.text = Objects.requireNonNull(text, "text");
+    }
+
+    public TextRoleV1 role() {
+      return role;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+
+    public String text() {
+      return text;
+    }
+  }
+
+  /** 单个表格列规格。 */
+  public static final class ColumnV1 {
+    private final String header;
+    private final float weight;
+    private final int minimumWidth;
+    private final UiTextAlignment alignment;
+
+    public ColumnV1(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this.header = Objects.requireNonNull(header, "header");
+      if (!Float.isFinite(weight) || weight < 0f || minimumWidth <= 0) {
+        throw new IllegalArgumentException("table column weight/width is invalid");
+      }
+      this.weight = weight;
+      this.minimumWidth = minimumWidth;
+      this.alignment = Objects.requireNonNull(alignment, "alignment");
+    }
+
+    public String header() {
+      return header;
+    }
+
+    public float weight() {
+      return weight;
+    }
+
+    public int minimumWidth() {
+      return minimumWidth;
+    }
+
+    public UiTextAlignment alignment() {
+      return alignment;
+    }
+  }
+
+  /** 一行只读数据及其稳定身份和主题颜色。 */
+  public static final class RowV1 {
+    private final String rowId;
+    private final List<String> cells;
+    private final ToneV1 tone;
+
+    public RowV1(String rowId, List<String> cells, ToneV1 tone) {
+      this.rowId = requireText(rowId, "row id");
+      if (cells == null) {
+        throw new IllegalArgumentException("cells must not be null");
+      }
+      this.cells = Collections.unmodifiableList(new ArrayList<String>(cells));
+      this.tone = Objects.requireNonNull(tone, "tone");
+    }
+
+    public String rowId() {
+      return rowId;
+    }
+
+    public List<String> cells() {
+      return cells;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
+  /** 带可选标题、初始选中行和行选择回调的表格块。 */
+  public static final class TableV1 extends BlockV1 {
+    private final String title;
+    private final List<ColumnV1> columns;
+    private final List<RowV1> rows;
+    private final String selectedRowId;
+    private final Table.SelectionListener selectionListener;
+
+    private TableV1(
+        String title,
+        List<ColumnV1> columns,
+        List<RowV1> rows,
+        String selectedRowId,
+        Table.SelectionListener selectionListener) {
+      this.title = title == null ? "" : title;
+      if (columns == null || columns.isEmpty()) {
+        throw new IllegalArgumentException("table block requires at least one column");
+      }
+      List<ColumnV1> copiedColumns = new ArrayList<ColumnV1>(columns.size());
+      for (ColumnV1 column : columns) {
+        copiedColumns.add(Objects.requireNonNull(column, "column"));
+      }
+      List<RowV1> copiedRows = new ArrayList<RowV1>();
+      Set<String> rowIds = new HashSet<String>();
+      if (rows != null) {
+        for (RowV1 row : rows) {
+          RowV1 checked = Objects.requireNonNull(row, "row");
+          if (checked.cells.size() != copiedColumns.size()) {
+            throw new IllegalArgumentException("table row cell count must equal column count");
+          }
+          if (!rowIds.add(checked.rowId)) {
+            throw new IllegalArgumentException("duplicate table row id: " + checked.rowId);
+          }
+          copiedRows.add(checked);
+        }
+      }
+      this.columns = Collections.unmodifiableList(copiedColumns);
+      this.rows = Collections.unmodifiableList(copiedRows);
+      this.selectedRowId = selectedRowId == null ? "" : selectedRowId;
+      this.selectionListener = selectionListener;
+    }
+
+    public String title() {
+      return title;
+    }
+
+    public List<ColumnV1> columns() {
+      return columns;
+    }
+
+    public List<RowV1> rows() {
+      return rows;
+    }
+
+    public String selectedRowId() {
+      return selectedRowId;
+    }
+
+    public Table.SelectionListener selectionListener() {
+      return selectionListener;
+    }
+  }
+
+  /** 纵向动作按钮块，例如活动托盘中逐单撤销。 */
+  public static final class ActionListV1 extends BlockV1 {
+    private final String title;
+    private final List<ActionV1> actions;
+
+    private ActionListV1(String title, List<ActionV1> actions) {
+      this.title = title == null ? "" : title;
+      if (actions == null || actions.isEmpty()) {
+        throw new IllegalArgumentException("action list requires at least one action");
+      }
+      this.actions = Collections.unmodifiableList(new ArrayList<ActionV1>(actions));
+    }
+
+    public String title() {
+      return title;
+    }
+
+    public List<ActionV1> actions() {
+      return actions;
+    }
+  }
+
+  /** 固定在内容底部的分页状态。 */
+  public static final class PagerV1 {
+    private final String status;
+    private final String previousLabel;
+    private final String nextLabel;
+    private final boolean previousEnabled;
+    private final boolean nextEnabled;
+    private final Runnable previousAction;
+    private final Runnable nextAction;
+
+    public PagerV1(
+        String status,
+        String previousLabel,
+        String nextLabel,
+        boolean previousEnabled,
+        boolean nextEnabled,
+        Runnable previousAction,
+        Runnable nextAction) {
+      this.status = Objects.requireNonNull(status, "status");
+      this.previousLabel = Objects.requireNonNull(previousLabel, "previousLabel");
+      this.nextLabel = Objects.requireNonNull(nextLabel, "nextLabel");
+      this.previousEnabled = previousEnabled;
+      this.nextEnabled = nextEnabled;
+      this.previousAction = Objects.requireNonNull(previousAction, "previousAction");
+      this.nextAction = Objects.requireNonNull(nextAction, "nextAction");
+    }
+
+    public String status() {
+      return status;
+    }
+
+    public String previousLabel() {
+      return previousLabel;
+    }
+
+    public String nextLabel() {
+      return nextLabel;
+    }
+
+    public boolean previousEnabled() {
+      return previousEnabled;
+    }
+
+    public boolean nextEnabled() {
+      return nextEnabled;
+    }
+
+    public Runnable previousAction() {
+      return previousAction;
+    }
+
+    public Runnable nextAction() {
+      return nextAction;
+    }
+  }
+
+  private final List<String> tabLabels;
+  private final int selectedTabIndex;
+  private final Tabs.SelectionListener tabListener;
+  private final List<ActionV1> toolbarActions;
+  private final List<BlockV1> blocks;
+  private final PagerV1 pager;
+
+  public ReadOnlyDataContentV1(
+      List<String> tabLabels,
+      int selectedTabIndex,
+      Tabs.SelectionListener tabListener,
+      List<ActionV1> toolbarActions,
+      List<BlockV1> blocks,
+      PagerV1 pager) {
+    List<String> copiedTabs = new ArrayList<String>();
+    if (tabLabels != null) {
+      for (String label : tabLabels) {
+        copiedTabs.add(Objects.requireNonNull(label, "tab label"));
+      }
+    }
+    if (copiedTabs.isEmpty()) {
+      if (selectedTabIndex != 0) {
+        throw new IllegalArgumentException("empty tabs require selected index zero");
+      }
+    } else if (selectedTabIndex < 0 || selectedTabIndex >= copiedTabs.size()) {
+      throw new IllegalArgumentException("selected tab index is outside tab range");
+    }
+    if (copiedTabs.size() > 1 && tabListener == null) {
+      throw new IllegalArgumentException("multiple tabs require a selection listener");
+    }
+    List<ActionV1> copiedActions = new ArrayList<ActionV1>();
+    Set<String> actionIds = new HashSet<String>();
+    if (toolbarActions != null) {
+      for (ActionV1 action : toolbarActions) {
+        ActionV1 checked = Objects.requireNonNull(action, "toolbar action");
+        if (!actionIds.add(checked.id)) {
+          throw new IllegalArgumentException("duplicate action id: " + checked.id);
+        }
+        copiedActions.add(checked);
+      }
+    }
+    List<BlockV1> copiedBlocks = new ArrayList<BlockV1>();
+    if (blocks != null) {
+      for (BlockV1 block : blocks) {
+        BlockV1 checked = Objects.requireNonNull(block, "block");
+        if (checked instanceof ActionListV1) {
+          for (ActionV1 action : ((ActionListV1) checked).actions) {
+            if (!actionIds.add(action.id)) {
+              throw new IllegalArgumentException("duplicate action id: " + action.id);
+            }
+          }
+        }
+        copiedBlocks.add(checked);
+      }
+    }
+    this.tabLabels = Collections.unmodifiableList(copiedTabs);
+    this.selectedTabIndex = selectedTabIndex;
+    this.tabListener = tabListener;
+    this.toolbarActions = Collections.unmodifiableList(copiedActions);
+    this.blocks = Collections.unmodifiableList(copiedBlocks);
+    this.pager = pager;
+  }
+
+  public static TextV1 text(TextRoleV1 role, ToneV1 tone, String text) {
+    return new TextV1(role, tone, text);
+  }
+
+  public static TableV1 table(
+      String title,
+      List<ColumnV1> columns,
+      List<RowV1> rows,
+      String selectedRowId,
+      Table.SelectionListener selectionListener) {
+    return new TableV1(title, columns, rows, selectedRowId, selectionListener);
+  }
+
+  public static ActionListV1 actionList(String title, List<ActionV1> actions) {
+    return new ActionListV1(title, actions);
+  }
+
+  public List<String> tabLabels() {
+    return tabLabels;
+  }
+
+  public int selectedTabIndex() {
+    return selectedTabIndex;
+  }
+
+  public Tabs.SelectionListener tabListener() {
+    return tabListener;
+  }
+
+  public List<ActionV1> toolbarActions() {
+    return toolbarActions;
+  }
+
+  public List<BlockV1> blocks() {
+    return blocks;
+  }
+
+  public PagerV1 pager() {
+    return pager;
+  }
+
+  private static String requireText(String value, String label) {
+    String checked = Objects.requireNonNull(value, label).trim();
+    if (checked.isEmpty() || checked.length() > 160) {
+      throw new IllegalArgumentException(label + " must contain 1 to 160 characters");
+    }
+    return checked;
+  }
+}

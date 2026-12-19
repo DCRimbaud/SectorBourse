@@ -1,0 +1,547 @@
+/*
+ * 职责：声明行情筛选页的页签、工具动作、摘要文字、真实表格、板块热度 tile 与分页规格。
+ * 输入/输出：业务读模型输出已格式化文字、稳定行/tile 身份和回调，供共享 retained 视图构造节点。
+ * 不变量：动作和行/tile 身份唯一；列数与行单元格一致；未知/空状态由显式文字表达。
+ * 边界：不读取运行时、不格式化业务数值、不执行交易，也不拥有滚动或焦点状态。
+ * 失败语义：非法页签、重复身份、列数不一致或越界强度在构造期拒绝。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/** 行情列表与板块热度共享的不可变内容规格。 */
+public final class MarketScreenerContentV1 {
+  /** 页内两个稳定视图。 */
+  public enum ViewV1 {
+    LIST,
+    HEATMAP
+  }
+
+  /** 语义色 token。 */
+  public enum ToneV1 {
+    TEXT,
+    MUTED,
+    INFO,
+    POSITIVE,
+    NEGATIVE,
+    WARNING,
+    FOCUS;
+
+    public int argb() {
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      switch (this) {
+        case MUTED:
+          return colors.mutedText();
+        case INFO:
+          return colors.info();
+        case POSITIVE:
+          return colors.positive();
+        case NEGATIVE:
+          return colors.negative();
+        case WARNING:
+          return colors.warning();
+        case FOCUS:
+          return colors.focus();
+        case TEXT:
+        default:
+          return colors.text();
+      }
+    }
+  }
+
+  /** 一个稳定、可禁用的工具动作。 */
+  public static final class ActionV1 {
+    private final String id;
+    private final String label;
+    private final boolean enabled;
+    private final boolean selected;
+    private final Runnable activation;
+
+    public ActionV1(
+        String id, String label, boolean enabled, boolean selected, Runnable activation) {
+      this.id = requireText(id, "action id");
+      this.label = requireText(label, "action label");
+      this.enabled = enabled;
+      this.selected = selected;
+      this.activation = Objects.requireNonNull(activation, "activation");
+    }
+
+    public String id() {
+      return id;
+    }
+
+    public String label() {
+      return label;
+    }
+
+    public boolean enabled() {
+      return enabled;
+    }
+
+    public boolean selected() {
+      return selected;
+    }
+
+    public Runnable activation() {
+      return activation;
+    }
+  }
+
+  /** 表格列规格。 */
+  public static final class ColumnV1 {
+    private final String header;
+    private final float weight;
+    private final int minimumWidth;
+    private final UiTextAlignment alignment;
+
+    public ColumnV1(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this.header = Objects.requireNonNull(header, "header");
+      if (!Float.isFinite(weight) || weight <= 0f || minimumWidth <= 0) {
+        throw new IllegalArgumentException("market column weight/width is invalid");
+      }
+      this.weight = weight;
+      this.minimumWidth = minimumWidth;
+      this.alignment = Objects.requireNonNull(alignment, "alignment");
+    }
+
+    public String header() {
+      return header;
+    }
+
+    public float weight() {
+      return weight;
+    }
+
+    public int minimumWidth() {
+      return minimumWidth;
+    }
+
+    public UiTextAlignment alignment() {
+      return alignment;
+    }
+  }
+
+  /** 一行稳定身份的行情数据。 */
+  public static final class RowV1 {
+    private final String rowId;
+    private final List<String> cells;
+    private final ToneV1 tone;
+
+    public RowV1(String rowId, List<String> cells, ToneV1 tone) {
+      this.rowId = requireText(rowId, "row id");
+      if (cells == null) {
+        throw new IllegalArgumentException("row cells must not be null");
+      }
+      List<String> copied = new ArrayList<String>(cells.size());
+      for (String cell : cells) {
+        copied.add(Objects.requireNonNull(cell, "row cell"));
+      }
+      this.cells = Collections.unmodifiableList(copied);
+      this.tone = Objects.requireNonNull(tone, "tone");
+    }
+
+    public String rowId() {
+      return rowId;
+    }
+
+    public List<String> cells() {
+      return cells;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
+  /** 一个按行业聚合的真实板块热度 tile 规格。 */
+  public static final class HeatmapTileV1 {
+    private final String sectorId;
+    private final String name;
+    private final String returnText;
+    private final String breadthText;
+    private final String leaderText;
+    private final ToneV1 tone;
+    private final float intensity;
+    private final boolean selected;
+
+    public HeatmapTileV1(
+        String sectorId,
+        String name,
+        String returnText,
+        String breadthText,
+        String leaderText,
+        ToneV1 tone,
+        float intensity,
+        boolean selected) {
+      this.sectorId = requireText(sectorId, "sector id");
+      this.name = requireText(name, "sector name");
+      this.returnText = Objects.requireNonNull(returnText, "returnText");
+      this.breadthText = Objects.requireNonNull(breadthText, "breadthText");
+      this.leaderText = Objects.requireNonNull(leaderText, "leaderText");
+      this.tone = Objects.requireNonNull(tone, "tone");
+      if (!Float.isFinite(intensity) || intensity < 0f || intensity > 1f) {
+        throw new IllegalArgumentException("heatmap intensity must be in [0, 1]");
+      }
+      this.intensity = intensity;
+      this.selected = selected;
+    }
+
+    public String sectorId() {
+      return sectorId;
+    }
+
+    public String name() {
+      return name;
+    }
+
+    public String returnText() {
+      return returnText;
+    }
+
+    public String breadthText() {
+      return breadthText;
+    }
+
+    public String leaderText() {
+      return leaderText;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+
+    public float intensity() {
+      return intensity;
+    }
+
+    public boolean selected() {
+      return selected;
+    }
+  }
+
+  /** 板块热度 tile 激活回调。 */
+  @FunctionalInterface
+  public interface HeatmapListener {
+    void selected(String sectorId);
+  }
+
+  /** 固定在内容底部的分页规格。 */
+  public static final class PagerV1 {
+    private final String status;
+    private final String previousLabel;
+    private final String nextLabel;
+    private final boolean previousEnabled;
+    private final boolean nextEnabled;
+    private final Runnable previousAction;
+    private final Runnable nextAction;
+
+    public PagerV1(
+        String status,
+        String previousLabel,
+        String nextLabel,
+        boolean previousEnabled,
+        boolean nextEnabled,
+        Runnable previousAction,
+        Runnable nextAction) {
+      this.status = Objects.requireNonNull(status, "status");
+      this.previousLabel = Objects.requireNonNull(previousLabel, "previousLabel");
+      this.nextLabel = Objects.requireNonNull(nextLabel, "nextLabel");
+      this.previousEnabled = previousEnabled;
+      this.nextEnabled = nextEnabled;
+      this.previousAction = Objects.requireNonNull(previousAction, "previousAction");
+      this.nextAction = Objects.requireNonNull(nextAction, "nextAction");
+    }
+
+    public String status() {
+      return status;
+    }
+
+    public String previousLabel() {
+      return previousLabel;
+    }
+
+    public String nextLabel() {
+      return nextLabel;
+    }
+
+    public boolean previousEnabled() {
+      return previousEnabled;
+    }
+
+    public boolean nextEnabled() {
+      return nextEnabled;
+    }
+
+    public Runnable previousAction() {
+      return previousAction;
+    }
+
+    public Runnable nextAction() {
+      return nextAction;
+    }
+  }
+
+  /** 构造不可变行情规格的受控 builder。 */
+  public static final class BuilderV1 {
+    private final String listLabel;
+    private final String heatmapLabel;
+    private ViewV1 selectedView = ViewV1.LIST;
+    private Tabs.SelectionListener viewListener;
+    private List<ActionV1> toolbarActions = Collections.emptyList();
+    private String summaryLead = "";
+    private String summaryDetail = "";
+    private String listTitle = "";
+    private List<ColumnV1> columns = Collections.emptyList();
+    private List<RowV1> rows = Collections.emptyList();
+    private String selectedRowId = "";
+    private Table.SelectionListener rowListener;
+    private String heatmapTitle = "";
+    private List<HeatmapTileV1> heatTiles = Collections.emptyList();
+    private HeatmapListener heatmapListener;
+    private PagerV1 pager;
+    private String emptyMessage = "";
+    private String footnote = "";
+
+    public BuilderV1(String listLabel, String heatmapLabel) {
+      this.listLabel = requireText(listLabel, "list tab label");
+      this.heatmapLabel = requireText(heatmapLabel, "heatmap tab label");
+    }
+
+    public BuilderV1 selectedView(ViewV1 value, Tabs.SelectionListener listener) {
+      selectedView = Objects.requireNonNull(value, "selectedView");
+      viewListener = listener;
+      return this;
+    }
+
+    public BuilderV1 toolbar(List<ActionV1> value) {
+      toolbarActions =
+          value == null
+              ? Collections.<ActionV1>emptyList()
+              : Collections.unmodifiableList(new ArrayList<ActionV1>(value));
+      return this;
+    }
+
+    public BuilderV1 summary(String lead, String detail) {
+      summaryLead = lead == null ? "" : lead;
+      summaryDetail = detail == null ? "" : detail;
+      return this;
+    }
+
+    public BuilderV1 list(
+        String title,
+        List<ColumnV1> valueColumns,
+        List<RowV1> valueRows,
+        String valueSelectedRowId,
+        Table.SelectionListener listener) {
+      listTitle = title == null ? "" : title;
+      columns =
+          valueColumns == null
+              ? Collections.<ColumnV1>emptyList()
+              : Collections.unmodifiableList(new ArrayList<ColumnV1>(valueColumns));
+      rows =
+          valueRows == null
+              ? Collections.<RowV1>emptyList()
+              : Collections.unmodifiableList(new ArrayList<RowV1>(valueRows));
+      selectedRowId = valueSelectedRowId == null ? "" : valueSelectedRowId;
+      rowListener = listener;
+      return this;
+    }
+
+    public BuilderV1 heatmap(String title, List<HeatmapTileV1> tiles, HeatmapListener listener) {
+      heatmapTitle = title == null ? "" : title;
+      heatTiles =
+          tiles == null
+              ? Collections.<HeatmapTileV1>emptyList()
+              : Collections.unmodifiableList(new ArrayList<HeatmapTileV1>(tiles));
+      heatmapListener = listener;
+      return this;
+    }
+
+    public BuilderV1 pager(PagerV1 value) {
+      pager = value;
+      return this;
+    }
+
+    public BuilderV1 emptyMessage(String value) {
+      emptyMessage = value == null ? "" : value;
+      return this;
+    }
+
+    public BuilderV1 footnote(String value) {
+      footnote = value == null ? "" : value;
+      return this;
+    }
+
+    public MarketScreenerContentV1 build() {
+      return new MarketScreenerContentV1(this);
+    }
+  }
+
+  private final List<String> viewLabels;
+  private final ViewV1 selectedView;
+  private final Tabs.SelectionListener viewListener;
+  private final List<ActionV1> toolbarActions;
+  private final String summaryLead;
+  private final String summaryDetail;
+  private final String listTitle;
+  private final List<ColumnV1> columns;
+  private final List<RowV1> rows;
+  private final String selectedRowId;
+  private final Table.SelectionListener rowListener;
+  private final String heatmapTitle;
+  private final List<HeatmapTileV1> heatTiles;
+  private final HeatmapListener heatmapListener;
+  private final PagerV1 pager;
+  private final String emptyMessage;
+  private final String footnote;
+
+  private MarketScreenerContentV1(BuilderV1 builder) {
+    viewLabels =
+        Collections.unmodifiableList(
+            java.util.Arrays.asList(builder.listLabel, builder.heatmapLabel));
+    selectedView = Objects.requireNonNull(builder.selectedView, "selectedView");
+    viewListener = builder.viewListener;
+    if (viewListener == null) {
+      throw new IllegalArgumentException("market view tabs require a selection listener");
+    }
+    List<ActionV1> copiedActions = new ArrayList<ActionV1>(builder.toolbarActions.size());
+    Set<String> actionIds = new HashSet<String>();
+    for (ActionV1 action : builder.toolbarActions) {
+      ActionV1 checked = Objects.requireNonNull(action, "action");
+      if (!actionIds.add(checked.id)) {
+        throw new IllegalArgumentException("duplicate market action id: " + checked.id);
+      }
+      copiedActions.add(checked);
+    }
+    toolbarActions = Collections.unmodifiableList(copiedActions);
+    summaryLead = builder.summaryLead;
+    summaryDetail = builder.summaryDetail;
+    listTitle = builder.listTitle;
+    List<ColumnV1> copiedColumns = new ArrayList<ColumnV1>(builder.columns.size());
+    for (ColumnV1 column : builder.columns) {
+      copiedColumns.add(Objects.requireNonNull(column, "column"));
+    }
+    if (selectedView == ViewV1.LIST && copiedColumns.isEmpty()) {
+      throw new IllegalArgumentException("market list view requires at least one column");
+    }
+    columns = Collections.unmodifiableList(copiedColumns);
+    List<RowV1> copiedRows = new ArrayList<RowV1>(builder.rows.size());
+    Set<String> rowIds = new HashSet<String>();
+    for (RowV1 row : builder.rows) {
+      RowV1 checked = Objects.requireNonNull(row, "row");
+      if (checked.cells.size() != columns.size()) {
+        throw new IllegalArgumentException("market row cell count must equal column count");
+      }
+      if (!rowIds.add(checked.rowId)) {
+        throw new IllegalArgumentException("duplicate market row id: " + checked.rowId);
+      }
+      copiedRows.add(checked);
+    }
+    rows = Collections.unmodifiableList(copiedRows);
+    selectedRowId = builder.selectedRowId;
+    rowListener = builder.rowListener;
+    heatmapTitle = builder.heatmapTitle;
+    List<HeatmapTileV1> copiedTiles = new ArrayList<HeatmapTileV1>(builder.heatTiles.size());
+    Set<String> sectorIds = new HashSet<String>();
+    for (HeatmapTileV1 tile : builder.heatTiles) {
+      HeatmapTileV1 checked = Objects.requireNonNull(tile, "heat tile");
+      if (!sectorIds.add(checked.sectorId)) {
+        throw new IllegalArgumentException("duplicate sector heat tile id: " + checked.sectorId);
+      }
+      copiedTiles.add(checked);
+    }
+    heatTiles = Collections.unmodifiableList(copiedTiles);
+    heatmapListener = builder.heatmapListener;
+    if (selectedView == ViewV1.HEATMAP && !heatTiles.isEmpty() && heatmapListener == null) {
+      throw new IllegalArgumentException("non-empty heatmap requires a selection listener");
+    }
+    pager = builder.pager;
+    emptyMessage = builder.emptyMessage;
+    footnote = builder.footnote;
+  }
+
+  public static BuilderV1 builder(String listLabel, String heatmapLabel) {
+    return new BuilderV1(listLabel, heatmapLabel);
+  }
+
+  public List<String> viewLabels() {
+    return Collections.unmodifiableList(new ArrayList<String>(viewLabels));
+  }
+
+  public ViewV1 selectedView() {
+    return selectedView;
+  }
+
+  public Tabs.SelectionListener viewListener() {
+    return viewListener;
+  }
+
+  public List<ActionV1> toolbarActions() {
+    return toolbarActions;
+  }
+
+  public String summaryLead() {
+    return summaryLead;
+  }
+
+  public String summaryDetail() {
+    return summaryDetail;
+  }
+
+  public String listTitle() {
+    return listTitle;
+  }
+
+  public List<ColumnV1> columns() {
+    return columns;
+  }
+
+  public List<RowV1> rows() {
+    return rows;
+  }
+
+  public String selectedRowId() {
+    return selectedRowId;
+  }
+
+  public Table.SelectionListener rowListener() {
+    return rowListener;
+  }
+
+  public String heatmapTitle() {
+    return heatmapTitle;
+  }
+
+  public List<HeatmapTileV1> heatTiles() {
+    return heatTiles;
+  }
+
+  public HeatmapListener heatmapListener() {
+    return heatmapListener;
+  }
+
+  public PagerV1 pager() {
+    return pager;
+  }
+
+  public String emptyMessage() {
+    return emptyMessage;
+  }
+
+  public String footnote() {
+    return footnote;
+  }
+
+  private static String requireText(String value, String field) {
+    String checked = Objects.requireNonNull(value, field).trim();
+    if (checked.isEmpty() || checked.length() > 160) {
+      throw new IllegalArgumentException(field + " must contain 1 to 160 characters");
+    }
+    return checked;
+  }
+}

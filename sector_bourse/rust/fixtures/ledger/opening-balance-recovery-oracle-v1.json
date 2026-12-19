@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "sourceBaseline": "299ef55cabe4892ca1dc86db849111f45e98315a",
+  "defaults": {
+    "lineageId": "lineage-a",
+    "accountId": "account-opening",
+    "sourceKind": "legacy-proof",
+    "sourceVersion": "v1",
+    "policyVersion": "opening-policy-v1",
+    "gameDay": 10,
+    "evidenceHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "otherEvidenceHash": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+  },
+  "scenarios": [
+    {
+      "id": "reobservation-conflict-preserves-frozen-evidence",
+      "firstRequest": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 100,
+        "evidenceHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "gameDay": 10
+      },
+      "reobservedRequest": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 250,
+        "evidenceHash": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+        "gameDay": 99
+      },
+      "expected": {
+        "preparationStatus": "FROZEN",
+        "conflictStatus": "CONFLICT",
+        "failureCode": "INTENT_PAYLOAD_CONFLICT",
+        "ledgerTransactionsAfterPrepare": 0,
+        "applyStatus": "POSTED",
+        "ledgerTransactionsAfterApply": 1,
+        "cashFreeCredits": 100,
+        "transactionTick": 0
+      }
+    },
+    {
+      "id": "positive-opening-posts-once-and-replays",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 100
+      },
+      "expected": {
+        "firstStatus": "POSTED",
+        "firstClaimStatus": "POSTED",
+        "replayStatus": "REPLAYED",
+        "ledgerTransactions": 1,
+        "cashFreeCredits": 100,
+        "storedIntentStatus": "APPLIED"
+      }
+    },
+    {
+      "id": "changed-payload-for-same-claim-key-conflicts-before-ledger",
+      "originalAmountCredits": 100,
+      "changedAmountCredits": 200,
+      "expected": {
+        "conflictStatus": "CONFLICT",
+        "failureCode": "INTENT_PAYLOAD_CONFLICT",
+        "ledgerTransactions": 1,
+        "cashFreeCredits": 100,
+        "storedAmountCredits": 100
+      }
+    },
+    {
+      "id": "zero-opening-freezes-applied-intent-without-ledger-cash",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 0
+      },
+      "expected": {
+        "firstStatus": "POSTED_ZERO",
+        "firstClaimStatus": "POSTED_ZERO",
+        "replayStatus": "REPLAYED",
+        "ledgerTransactions": 0,
+        "storedIntentStatus": "APPLIED"
+      }
+    },
+    {
+      "id": "unexpected-deterministic-ledger-payload-conflicts",
+      "amountsCredits": [0, 100],
+      "foreignLedgerCredits": 1,
+      "expected": {
+        "applyStatus": "CONFLICT",
+        "failureCode": "LEDGER_PAYLOAD_CONFLICT",
+        "claimPresent": false,
+        "ledgerTransactions": 1
+      }
+    },
+    {
+      "id": "abandoned-intent-cannot-authorize-ledger-work",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 50
+      },
+      "expected": {
+        "abandonStatus": "ABANDONED",
+        "storedIntentStatus": "ABANDONED",
+        "applyStatus": "ABANDONED",
+        "failureCode": "INTENT_ABANDONED",
+        "ledgerTransactions": 0
+      }
+    },
+    {
+      "id": "initial-intent-save-failure-leaves-ledger-untouched",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 75
+      },
+      "expected": {
+        "applyStatus": "RECOVERY_REQUIRED",
+        "failureCode": "INTENT_JOURNAL_SAVE_FAILED",
+        "ledgerTransactions": 0,
+        "claimPresent": false
+      }
+    },
+    {
+      "id": "applied-intent-save-failure-recovers-same-frozen-request",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 80
+      },
+      "failedSaveNumber": 2,
+      "expected": {
+        "crashStatus": "RECOVERY_REQUIRED",
+        "crashFailureCode": "INTENT_APPLIED_SAVE_FAILED",
+        "crashIntentStatus": "PREPARED",
+        "crashLedgerTransactions": 1,
+        "recoveryStatus": "REPLAYED",
+        "recoveredIntentStatus": "APPLIED",
+        "recoveredLedgerTransactions": 1,
+        "requestPreserved": true
+      }
+    },
+    {
+      "id": "claim-store-save-failure-recovers-from-durable-intent",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 75
+      },
+      "expected": {
+        "crashStatus": "RECOVERY_REQUIRED",
+        "crashFailureCode": "CLAIM_STORE_SAVE_FAILED",
+        "crashIntentStatus": "PREPARED",
+        "crashLedgerTransactions": 1,
+        "recoveryStatus": "RECOVERED",
+        "recoveredIntentStatus": "APPLIED",
+        "recoveredClaimPresent": true,
+        "recoveredLedgerTransactions": 1,
+        "cashFreeCredits": 75
+      }
+    },
+    {
+      "id": "applied-claim-projection-loss-repairs-from-applied-intent",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 125
+      },
+      "expected": {
+        "firstStatus": "POSTED",
+        "recoveryStatus": "RECOVERED",
+        "recoveredClaimPresent": true,
+        "ledgerTransactions": 1
+      }
+    },
+    {
+      "id": "concurrent-duplicate-claims-commit-once",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 120
+      },
+      "workers": 8,
+      "expected": {
+        "postedCount": 1,
+        "replayedCount": 7,
+        "ledgerTransactions": 1,
+        "cashFreeCredits": 120,
+        "storedIntentStatus": "APPLIED",
+        "gameDay": 10,
+        "requestPreserved": true
+      }
+    },
+    {
+      "id": "fresh-service-restart-replays-same-durable-intent",
+      "request": {
+        "openingBasisId": "basis-a",
+        "amountCredits": 60
+      },
+      "expected": {
+        "firstAfterRestartStatus": "POSTED",
+        "secondAfterRestartStatus": "REPLAYED",
+        "ledgerTransactions": 1,
+        "requestPreserved": true
+      }
+    }
+  ]
+}

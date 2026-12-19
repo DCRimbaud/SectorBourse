@@ -1,0 +1,18 @@
+[package]
+name = "sxb-orders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sxb-canonical.workspace = true
+sxb-ledger.workspace = true
+sxb-math.workspace = true
+sxb-types.workspace = true
+
+[lints]
+workspace = true

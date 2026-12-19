@@ -1,0 +1,436 @@
+[CmdletBinding()]
+param(
+    [string]$OutputPath = '',
+    [switch]$VerifyOnly,
+    [switch]$AllowUnclassified
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$legacyDebtCategories = @('migrate-rust', 'delete-legacy', 'generated-dto-required')
+$outputPathExplicit = -not [string]::IsNullOrWhiteSpace($OutputPath)
+if ([string]::IsNullOrWhiteSpace($OutputPath)) {
+    $OutputPath = Join-Path $repoRoot 'docs\verification\java-boundary-inventory.json'
+}
+
+function Get-NormalizedRelativePath {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    return ([System.IO.Path]::GetRelativePath($Root, $Path) -replace '\\', '/')
+}
+
+function Get-PackageDeclaration {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    foreach ($line in [System.IO.File]::ReadLines($Path)) {
+        if ($line -match '^\s*package\s+([A-Za-z0-9_.]+)\s*;') {
+            return $Matches[1]
+        }
+    }
+    return '<default>'
+}
+
+function New-Decision {
+    param(
+        [Parameter(Mandatory = $true)][string]$Category,
+        [Parameter(Mandatory = $true)][string]$Owner,
+        [Parameter(Mandatory = $true)][string]$Reason
+    )
+    return [ordered]@{
+        category = $Category
+        owner = $Owner
+        reason = $Reason
+    }
+}
+
+function Get-LegacyDebtPaths {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Records
+    )
+
+    return @(
+        $Records |
+            Where-Object { $_.category -in $legacyDebtCategories } |
+            ForEach-Object { [string]$_.path } |
+            Sort-Object -Unique
+    )
+}
+
+function Get-JavaBoundaryDecision {
+    param(
+        [Parameter(Mandatory = $true)][string]$RelativePath,
+        [Parameter(Mandatory = $true)][string]$Package,
+        [Parameter(Mandatory = $true)][string]$ClassName
+    )
+
+    $isMain = $RelativePath.StartsWith('src/main/java/')
+    $isAdapter = $RelativePath.StartsWith('src/starsectorAdapter/java/')
+
+    if ($isMain) {
+        if ($Package -match '^org\.sectorbourse\.adapters\.persistence(\.|$)') {
+            return New-Decision 'delete-legacy' 'WP2' 'Six-domain StateStore, projection, codec, or save-attempt path scheduled for deletion under transparent persistence.'
+        }
+        if ($Package -match '^org\.sectorbourse\.(compat\.legacy|compat)(\.|$)') {
+            return New-Decision 'delete-legacy' 'WP1/WP2' 'Legacy Java parser or compatibility import path; any old save import moves to the Rust isolated importer.'
+        }
+        if ($Package -match '^org\.sectorbourse\.bootstrap(\.|$)') {
+            return New-Decision 'delete-legacy' 'WP1/WP2' 'Java runtime bootstrap and state construction must be replaced by Rust authority initialization.'
+        }
+        if ($Package -match '^org\.sectorbourse\.(application|domain|modules|diagnostics)(\.|$)') {
+            return New-Decision 'migrate-rust' 'WP1' 'Domain, application, module, accounting, risk, market, or diagnostic business logic belongs in the Rust single authority.'
+        }
+        if ($Package -match '^org\.sectorbourse\.contracts(\.|$)') {
+            return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten contract contains validation, canonical hashing, state semantics, or protocol fields that move to Rust and generated IDL types.'
+        }
+        if ($Package -match '^org\.sectorbourse\.uireadmodel(\.|$)') {
+            return New-Decision 'migrate-rust' 'WP1/WP6' 'Read-model projection, chart indicator, formatting, ranking, risk, return, or company calculation must be produced by Rust committed view models.'
+        }
+        if ($Package -match '^org\.sectorbourse\.ui\.port(\.|$)') {
+            return New-Decision 'delete-legacy' 'WP6' 'Java read-port contract is replaced when UI consumes generated committed view models directly.'
+        }
+        if ($Package -match '^org\.sectorbourse\.ui\.model(\.|$)') {
+            return New-Decision 'generated-dto-required' 'WP3/WP6' 'Handwritten Java display DTO must become generated immutable view-model data or disappear when the Rust projection is consumed directly.'
+        }
+        if ($Package -match '^org\.sectorbourse\.ui\.localization(\.|$)') {
+            return New-Decision 'ui-host-required' 'WP6' 'Localization resource loading and resolved display text may remain Java because they bind language resources to rendering without computing business results.'
+        }
+        if ($Package -match '^org\.sectorbourse\.ui\.nativeui(\.|$)') {
+            return New-Decision 'ui-host-required' 'WP6' 'Starsector native UI presentation boundary may remain Java only when it reads no domain state, persistence internals, or legacy dialog state.'
+        }
+        if ($Package -eq 'org.sectorbourse.ui') {
+            $businessUi = @(
+                'MarketPerformancePeriodV1',
+                'PriceChartAxisModelV1',
+                'PriceChartAxisScaleV1',
+                'PriceChartEventMarkerProjectionV1',
+                'PriceChartIndicatorV1',
+                'PriceChartMovingAverageV1',
+                'PriceChartOverlayProjectionV1',
+                'PriceChartPeriodV1',
+                'PriceChartPriceViewportV1',
+                'PriceChartProjectedSeriesV1',
+                'PriceChartRenderSeriesV1',
+                'PriceChartTechnicalIndicatorsV1',
+                'PriceChartViewportPresetV1',
+                'PriceChartViewportV1',
+                'RuntimeSnapshotDisplayPolicyV1'
+            )
+            if ($businessUi -contains $ClassName) {
+                return New-Decision 'migrate-rust' 'WP1/WP6' 'Market, account, chart, indicator, formatting, or view-model computation must move to Rust committed view models.'
+            }
+            return New-Decision 'ui-host-required' 'WP6' 'Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results.'
+        }
+        if ($Package -eq 'org.sectorbourse.config' -or $Package -eq 'org.sectorbourse.adapters' -or $Package -eq 'org.sectorbourse.adapters.starsector.save') {
+            return New-Decision 'delete-legacy' 'WP1/WP2' 'Legacy package marker or save adapter placeholder is removed when the owning package migrates.'
+        }
+        if ($Package -eq 'org.sectorbourse') {
+            return New-Decision 'delete-legacy' 'WP1' 'Root package marker is not runtime business code and is removed with its migrated package layout.'
+        }
+    }
+
+    if ($isAdapter) {
+        if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.ui\.framework(\.|$)') {
+            return New-Decision 'ui-host-required' 'WP6' 'Retained UI widget, layout, paint, clipping, focus, or hit-dispatch framework may remain Java only as pure host UI infrastructure.'
+        }
+        if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.ui\.render(\.|$)') {
+            return New-Decision 'ui-host-required' 'WP6' 'OpenGL and bitmap-font rendering adapter is host-forced Java and must remain a thin renderer.'
+        }
+        if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.persistence(\.|$)') {
+            return New-Decision 'delete-legacy' 'WP2' 'Starsector PersistentData StateStore, bootstrap, or diagnostics path is replaced by one opaque Rust snapshot key.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.settings') {
+            $hostSettings = @('LunaSettingsBridge', 'LunaSettingsForeignEntryGuardV1', 'LunaSettingsRegistrar', 'package-info')
+            if ($hostSettings -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'LunaLib settings bridge, foreign-entry guard, and registrar are host API adaptation and must remain free of policy validation.'
+            }
+            return New-Decision 'migrate-rust' 'WP1' 'Configuration parsing, display-name policy, company policy, or stock-only scope decision moves to Rust runtime-policy/campaign-start validation.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector') {
+            if ($ClassName -eq 'SectorBourseModPlugin' -or $ClassName -eq 'StarsectorBootstrapRetryScript' -or $ClassName -eq 'StarsectorCampaignTime' -or $ClassName -eq 'package-info') {
+                return New-Decision 'host-required' 'WP1/WP5' 'Campaign lifecycle, bootstrap scheduling, or host clock access is a thin Starsector boundary object.'
+            }
+            return New-Decision 'migrate-rust' 'WP1' 'Campaign-start, market, company, order, product-index, or terminal settings parse and validate domain policy and must move to Rust.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.ability') {
+            return New-Decision 'host-required' 'WP1/WP6' 'Starsector ability registration and dialog launch are host-forced lifecycle/UI entry points.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.market') {
+            if ($ClassName -eq 'StarsectorMonthlyDividendIncomeListenerV1') {
+                return New-Decision 'migrate-rust' 'WP4' 'Dividend holdings and entitlement calculation must move to Rust; the surviving listener may only perform one host MonthlyReport action.'
+            }
+            if ($ClassName -eq 'ProductionPublicSignalPortV1') {
+                return New-Decision 'delete-legacy' 'WP6' 'Handwritten UI-to-runtime port is replaced by generated committed protocol/view-model access.'
+            }
+            if ($ClassName -eq 'StarsectorProductionPublicSignalPortV1') {
+                return New-Decision 'migrate-rust' 'WP1/WP6' 'Signal aggregation and port mapping logic moves to Rust committed view models.'
+            }
+            return New-Decision 'host-required' 'WP1/CLK-01' 'Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
+            $hostBridge = @(
+                'SectorBourseNativeBridge',
+                'SectorBourseNativeRuntimeLoaderV1',
+                'StarsectorCommodityQuoteObservationAdapterV1',
+                'StarsectorCompanyCatalogRustRekeyPortV1',
+                'StarsectorCompanyProductIndexAdapterV1',
+                'StarsectorProductCatalogObservationAdapterV1',
+                'package-info'
+            )
+            if ($hostBridge -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP3' 'JNI declaration, native-library loading, or direct Starsector API observation is host-forced and must remain a thin adapter.'
+            }
+            if ($ClassName -eq 'StarsectorCommodityContractSettings') {
+                return New-Decision 'migrate-rust' 'WP1' 'Commodity contract settings parse policy bounds and validation must move to Rust.'
+            }
+            return New-Decision 'delete-legacy' 'WP1/WP3' 'Handwritten JSON protocol, read schema, transport client, Java authority wrapper, or projected bridge is deleted when generated binary protocol and Rust authority take over.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.observation') {
+            $businessObservation = @(
+                'StarsectorCompanyLifecycleObserver',
+                'StarsectorEconomyClassifierAdapter',
+                'StarsectorMarketConditionObserver',
+                'StarsectorPublicMarketSignalAdapter',
+                'StarsectorPublicMarketSignalObserver'
+            )
+            if ($businessObservation -contains $ClassName) {
+                return New-Decision 'migrate-rust' 'WP1' 'Company lifecycle, economic classification, public condition signal, or observer rule computation belongs in Rust even when the raw input originates from a Starsector callback.'
+            }
+            $generatedDto = @(
+                'GameCommodityObservation',
+                'GameEconomySnapshot',
+                'GameIndustryObservation',
+                'GameMarketConditionObservation',
+                'GameMarketObservation',
+                'GamePriceUpdateObservation',
+                'GamePublicEventObservation',
+                'GameRuntimeIdentity',
+                'ObservationFixedPointV1'
+            )
+            if ($generatedDto -contains $ClassName) {
+                return New-Decision 'generated-dto-required' 'WP3' 'Immutable host observation data must become generated IDL/binary boundary data or be constructed directly for Rust.'
+            }
+            if ($ClassName -in @('GameObservationHash', 'StarsectorCampaignEventJournalV1', 'StarsectorIndustryDisruptionEvidenceV1', 'StarsectorIndustryDisruptionEvidenceRegistryV1')) {
+                return New-Decision 'migrate-rust' 'WP1/WP5' 'Observation hashing, durable event journal, or industry-disruption evidence computation belongs in Rust.'
+            }
+            return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.wallet') {
+            if ($ClassName -eq 'StarsectorWalletCreditLimitSettings') {
+                return New-Decision 'migrate-rust' 'WP1/WP4' 'Wallet policy parsing and limits move to Rust runtime policy validation.'
+            }
+            return New-Decision 'host-required' 'WP4' 'Starsector wallet API call is a host-only side-effect wrapper and must carry no second ledger or saga state.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.telemetry') {
+            return New-Decision 'migrate-rust' 'WP1/DATA-01' 'Dataset recording, labeling, hashing, and export preparation are computation and data transformation that belong in Rust or an offline Rust tool.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector.diagnostics') {
+            return New-Decision 'host-required' 'WP1/WP6' 'Host performance sampling and bounded diagnostic logging may remain Java only as observation/output plumbing.'
+        }
+        if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.ui(\.|$)') {
+            $outOfScope = @(
+                'FundCommandResultUiV1', 'FundUiProvider', 'IndexLevelUiProvider',
+                'StarsectorFundCommandAdapter', 'StarsectorFundUiProvider', 'StarsectorIndexLevelUiProvider'
+            )
+            if ($outOfScope -contains $ClassName) {
+                return New-Decision 'delete-legacy' 'WP1' 'Fund and index UI/command paths are outside stock-only 1.0 and are removed rather than carried into the Rust UI contract.'
+            }
+            $hostUi = @(
+                'ModalInputCaptureV1',
+                'PlayerNumericInputDialog',
+                'RetainedOverlayHostPlugin',
+                'StarsectorTerminalTestTools',
+                'StarsectorUiClipboardV1',
+                'StarsectorUiInputDispatchV1',
+                'StarsectorUiInputMapperV1',
+                'StarsectorVisualDialogTransparencyV1',
+                'TerminalLocalization',
+                'TerminalTestToolHost',
+                'TerminalUiRuntimeLog',
+                'TextInputFieldPluginV1',
+                'TradingCommandProvider',
+                'TradingSessionProvider',
+                'TradingTerminalLauncher',
+                'UiPositionHitRouterV1',
+                'package-info'
+            )
+            if ($hostUi -contains $ClassName) {
+                return New-Decision 'ui-host-required' 'WP6' 'Starsector UI launch, input, clipboard, focus, hit dispatch, localization lookup, or host runtime logging is UI-host infrastructure.'
+            }
+            if ($ClassName -in @('PersistenceStatusProvider', 'RustClosingPriceHistoryPort', 'TerminalSnapshotProvider')) {
+                return New-Decision 'delete-legacy' 'WP6' 'Java provider/port interface is replaced by generated committed view-model transport.'
+            }
+            return New-Decision 'migrate-rust' 'WP1/WP6' 'UI provider, presenter, projection, formatting copy, diagnostic bundle, or giant terminal controller contains business/view computation that moves to Rust modules or generated view models.'
+        }
+        if ($Package -eq 'org.sectorbourse.adapters.starsector') {
+            return New-Decision 'host-required' 'WP1' 'Adapter package marker or root host entry is retained only while it contains no business state.'
+        }
+    }
+
+    return New-Decision 'UNCLASSIFIED' 'UNASSIGNED' 'requires explicit Java boundary review'
+}
+
+$productionRoots = @(
+    (Join-Path $repoRoot 'src\main\java'),
+    (Join-Path $repoRoot 'src\starsectorAdapter\java')
+)
+
+$files = New-Object System.Collections.Generic.List[object]
+foreach ($root in $productionRoots) {
+    if (-not (Test-Path -LiteralPath $root)) {
+        continue
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.java') {
+        $relative = Get-NormalizedRelativePath -Root $repoRoot -Path $file.FullName
+        $package = Get-PackageDeclaration -Path $file.FullName
+        $className = $file.BaseName
+        $decision = Get-JavaBoundaryDecision -RelativePath $relative -Package $package -ClassName $className
+        $lineCount = [System.IO.File]::ReadAllLines($file.FullName).Length
+        $files.Add([ordered]@{
+            path = $relative
+            package = $package
+            className = $className
+            lineCount = $lineCount
+            category = $decision.category
+            owner = $decision.owner
+            reason = $decision.reason
+        })
+    }
+}
+
+$orderedFiles = @($files | Sort-Object { $_.path })
+$unclassified = @($orderedFiles | Where-Object { $_.category -eq 'UNCLASSIFIED' })
+
+$categoryCounts = [ordered]@{}
+foreach ($group in ($orderedFiles | Group-Object { $_.category } | Sort-Object Name)) {
+    $categoryCounts[$group.Name] = $group.Count
+}
+$ownerCounts = [ordered]@{}
+foreach ($group in ($orderedFiles | Group-Object { $_.owner } | Sort-Object Name)) {
+    $ownerCounts[$group.Name] = $group.Count
+}
+
+$packages = New-Object System.Collections.Generic.List[object]
+foreach ($group in ($orderedFiles | Group-Object { $_.package } | Sort-Object Name)) {
+    $packageCategoryCounts = [ordered]@{}
+    foreach ($categoryGroup in ($group.Group | Group-Object { $_.category } | Sort-Object Name)) {
+        $packageCategoryCounts[$categoryGroup.Name] = $categoryGroup.Count
+    }
+    $owners = @($group.Group | ForEach-Object { $_.owner } | Sort-Object -Unique)
+    $packages.Add([ordered]@{
+        package = $group.Name
+        files = $group.Count
+        categories = $packageCategoryCounts
+        owners = $owners
+    })
+}
+
+$inventory = [ordered]@{}
+$inventory['schemaVersion'] = 1
+$inventory['scope'] = 'WP1-production-java-host-rust-boundary-inventory'
+$inventory['generatedBy'] = 'tools/audit-java-boundary-inventory.ps1'
+$inventory['roots'] = @(
+    'src/main/java',
+    'src/starsectorAdapter/java'
+)
+$inventory['categoryLegend'] = [ordered]@{
+    'host-required' = 'Starsector/JVM/JNI/LunaLib host boundary; thin and business-free only.'
+    'ui-host-required' = 'Java UI layout, painting, clipping, focus, hit dispatch, transient UI state, or resource lookup; no business computation.'
+    'generated-dto-required' = 'Handwritten boundary/display DTO that must be generated from IDL or eliminated.'
+    'migrate-rust' = 'Business, domain, projection, formatting, protocol, configuration, or data-transformation logic that must move to Rust.'
+    'delete-legacy' = 'Obsolete authority, compatibility, persistence, protocol, port, or out-of-scope path to delete in the listed WP.'
+}
+$totalLines = 0
+foreach ($record in $orderedFiles) {
+    $totalLines += [int]$record.lineCount
+}
+$inventory['summary'] = [ordered]@{
+    productionFiles = $orderedFiles.Count
+    packageCount = $packages.Count
+    unclassifiedFiles = $unclassified.Count
+    totalLines = $totalLines
+    categories = $categoryCounts
+    owners = $ownerCounts
+}
+$inventory['packages'] = $packages.ToArray()
+$inventory['files'] = $orderedFiles
+
+$json = (($inventory | ConvertTo-Json -Depth 10) -replace "`r`n", "`n") + "`n"
+if ($unclassified.Count -gt 0 -and -not $AllowUnclassified) {
+    $details = ($unclassified | ForEach-Object { "$($_.path) [$($_.package)::$($_.className)]" }) -join "`n"
+    throw "Java boundary inventory has $($unclassified.Count) unclassified production files.`n$details"
+}
+
+$currentLegacyDebt = @(Get-LegacyDebtPaths -Records @($orderedFiles))
+if (Test-Path -LiteralPath $OutputPath -PathType Leaf) {
+    $existingInventory = [System.IO.File]::ReadAllText(
+        $OutputPath,
+        [System.Text.Encoding]::UTF8
+    ) | ConvertFrom-Json
+    $existingLegacyDebt = @(Get-LegacyDebtPaths -Records @($existingInventory.files))
+    $addedLegacyDebt = @(
+        $currentLegacyDebt | Where-Object { $_ -notin $existingLegacyDebt }
+    )
+    if ($addedLegacyDebt.Count -gt 0) {
+        $preview = ($addedLegacyDebt | Select-Object -First 20) -join "`n"
+        $suffix = if ($addedLegacyDebt.Count -gt 20) {
+            "`n... and $($addedLegacyDebt.Count - 20) more"
+        } else {
+            ''
+        }
+        throw (
+            "Java legacy debt cannot increase: $($addedLegacyDebt.Count) new production file(s).`n" +
+            "$preview$suffix`n" +
+            'Put new behavior in Rust, or remove the Java path before updating the inventory.'
+        )
+    }
+}
+
+if ($VerifyOnly) {
+    if (-not (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
+        $privateDocsMarkers = @(
+            'design\README.md',
+            'verification\current-handoff.md',
+            'reference\github-reference-matrix.md'
+        )
+        $presentPrivateDocs = @(
+            $privateDocsMarkers |
+                Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot "docs\$($_)") -PathType Leaf }
+        )
+        $isPublicDocsSnapshot =
+            $presentPrivateDocs.Count -eq 0 -and
+            (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\README.md') -PathType Leaf) -and
+            (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\modding\README.md') -PathType Leaf)
+        if (-not $outputPathExplicit -and $isPublicDocsSnapshot) {
+            Write-Output (
+                "JAVA_BOUNDARY_VERIFY=PASS mode=public files={0} packages={1} unclassified={2} legacyDebt={3} inventory=external" -f
+                $orderedFiles.Count, $packages.Count, $unclassified.Count, $currentLegacyDebt.Count
+            )
+            exit 0
+        }
+        throw "Committed Java boundary inventory is missing: $OutputPath"
+    }
+    $existing = ([System.IO.File]::ReadAllText($OutputPath, [System.Text.Encoding]::UTF8) -replace "`r`n", "`n")
+    if ($existing -ne $json) {
+        throw 'Committed Java boundary inventory is stale. Re-run tools/audit-java-boundary-inventory.ps1.'
+    }
+    Write-Output (
+        "JAVA_BOUNDARY_VERIFY=PASS files={0} packages={1} unclassified={2} legacyDebt={3}" -f
+        $orderedFiles.Count, $packages.Count, $unclassified.Count, $currentLegacyDebt.Count
+    )
+    exit 0
+}
+
+$parent = Split-Path -Parent $OutputPath
+if (-not (Test-Path -LiteralPath $parent)) {
+    New-Item -ItemType Directory -Path $parent -Force | Out-Null
+}
+[System.IO.File]::WriteAllText($OutputPath, $json, [System.Text.UTF8Encoding]::new($false))
+Write-Output (
+    "JAVA_BOUNDARY_WRITE=PASS files={0} packages={1} unclassified={2} legacyDebt={3} output={4}" -f
+    $orderedFiles.Count, $packages.Count, $unclassified.Count, $currentLegacyDebt.Count, $OutputPath
+)

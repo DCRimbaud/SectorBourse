@@ -1,0 +1,37 @@
+# 这些文件承担跨模块契约、事务、恢复、ABI、平台生命周期或高风险执行，
+# 必须保留简洁中文文件头。简单 DTO、枚举和短包装不得为了数量加入此清单。
+src/main/java/org/sectorbourse/adapters/persistence/PersistentDataStateStore.java
+src/main/java/org/sectorbourse/adapters/persistence/memory/CoreSessionRuntimeSnapshotCodec.java
+src/main/java/org/sectorbourse/adapters/persistence/memory/CoreSessionRuntimeStateStoreMapper.java
+src/main/java/org/sectorbourse/adapters/persistence/memory/InMemoryStateStore.java
+src/main/java/org/sectorbourse/application/execution/fill/FillStagedCommitCoordinator.java
+src/main/java/org/sectorbourse/bootstrap/runtime/CoreSessionRuntime.java
+src/main/java/org/sectorbourse/bootstrap/runtime/CoreSessionRuntimePersistenceCoordinator.java
+src/main/java/org/sectorbourse/bootstrap/runtime/CoreSessionRuntimeSaveBridge.java
+src/main/java/org/sectorbourse/modules/accounting/InMemoryLedgerService.java
+src/main/java/org/sectorbourse/modules/market/offlinecycle/OfflineMarketTickCoordinator.java
+src/main/java/org/sectorbourse/modules/order/CashOrderLifecycleService.java
+src/main/java/org/sectorbourse/modules/company/RustBackedCompanyLifecycleServiceV1.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/SectorBourseModPlugin.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeClientV1.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/SectorBourseNativeBridge.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/StarsectorCompanyLifecycleAuthorityV1.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiContainer.java
+src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/UiTheme.java
+rust/crates/sxb-abi/src/lib.rs
+rust/crates/sxb-abi/src/live_runtime_company_lifecycle.rs
+rust/crates/sxb-abi/src/live_runtime_handle.rs
+rust/crates/sxb-application/src/generation_assembly.rs
+rust/crates/sxb-application/src/live_runtime.rs
+rust/crates/sxb-application/src/rust_authority_save_snapshot.rs
+rust/crates/sxb-application/src/save_reload.rs
+rust/crates/sxb-corporate/src/lib.rs
+rust/crates/sxb-corporate/src/company_lifecycle_engine.rs
+rust/crates/sxb-ledger/src/staging.rs
+rust/crates/sxb-orders/src/execution.rs
+rust/crates/sxb-orders/src/store.rs
+rust/crates/sxb-risk/src/lib.rs
+rust/crates/sxb-statestore/src/root_last_loader.rs
+rust/crates/sxb-statestore/src/root_last_publisher.rs
+rust/crates/sxb-statestore/src/save_attempt_settlement.rs

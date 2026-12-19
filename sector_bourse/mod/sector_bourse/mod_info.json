@@ -1,0 +1,19 @@
+{
+  "id": "sector_bourse",
+  "name": "星区交易所 / Sector Bourse",
+  "author": "Rimbaud",
+  "version": "0.9.12-preview",
+  "gameVersion": "0.98a-RC8",
+  "description": "星区交易所：由原版经济数据驱动的股票、公司、交易与风险系统。\n\nSector Bourse: an economy-driven stock, company, trading and risk system for Starsector.",
+  "dependencies": [
+    {
+      "id": "lunalib",
+      "name": "LunaLib"
+    }
+  ],
+  "modPlugin": "org.sectorbourse.adapters.starsector.SectorBourseModPlugin",
+  "jars": [
+    "jars/SectorBourse.jar",
+    "jars/SectorBourse-starsector.jar"
+  ]
+}

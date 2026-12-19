@@ -1,0 +1,404 @@
+/*
+ * 文件 / File: bytecode-validation.gradle
+ * 模块 / Module: Bytecode and boundary verification
+ *
+ * 用途 / Purpose:
+ *   校验 Java 8 核心、Java 17 adapter、Save probe、JAR 隔离和可选游戏 API 输入。
+ *   Verifies the Java 8 core, Java 17 adapter, Save probe, JAR isolation, and optional game API
+ *   input.
+ *
+ * 设计意图 / Design Intent:
+ *   用可执行门禁防止 Java 9+ API、错误 class major 或 adapter 泄漏进入错误产物。
+ *   Use executable gates to prevent Java 9+ APIs, wrong class majors, or adapter leakage from
+ *   entering the wrong artifact.
+ *
+ * 边界 / Boundaries:
+ *   只验证构建产物和字节码，不修改业务源码或替代运行时实机测试。
+ *   Verify build artifacts and bytecode only; do not modify business sources or replace runtime
+ *   game testing.
+ *
+ * 基本信息 / Basic Information:
+ *   层次 / Layer: 构建验证
+ *   最近修改 / Last Modified: 2026-12-03 18:22:00 +08:00
+ */
+
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import groovy.json.JsonSlurper
+
+def classMajorReport = layout.buildDirectory.file('reports/bytecode/class-major.txt')
+def releaseJarReport = layout.buildDirectory.file('reports/bytecode/release-jar.txt')
+def javaBoundaryInventoryFile =
+  layout.projectDirectory.file('docs/verification/java-boundary-inventory.json')
+def saveProbeMajorReport =
+  layout.buildDirectory.file('reports/bytecode/save-probe-major.txt')
+def starsectorAdapterMajorReport =
+  layout.buildDirectory.file('reports/bytecode/starsector-adapter-major.txt')
+def legacyBoundaryCategories =
+  ['migrate-rust', 'delete-legacy', 'generated-dto-required'] as Set
+def forbiddenLegacyClassPrefixes = [
+  'org/sectorbourse/modules/',
+  'org/sectorbourse/application/',
+  'org/sectorbourse/bootstrap/runtime/',
+  'org/sectorbourse/adapters/persistence/memory/',
+  'org/sectorbourse/compat/legacy/',
+  'org/sectorbourse/uireadmodel/'
+]
+
+// Parse the class-file header directly. This checks the emitted artifact instead of trusting compiler
+// source/target settings, and the same check runs against both class directories and the final JAR.
+def readJavaClassHeader = { InputStream input ->
+  DataInputStream data = new DataInputStream(new BufferedInputStream(input))
+  int magic = data.readInt()
+  if (magic != (int) 0xCAFEBABE) {
+    return [validMagic: false, major: -1]
+  }
+  data.readUnsignedShort()
+  return [validMagic: true, major: data.readUnsignedShort()]
+}
+
+tasks.register('verifyClassMajor') {
+  group = 'verification'
+  description = 'Verifies all production classes are Java 8 class-file major 52.'
+  dependsOn tasks.named('classes')
+  dependsOn tasks.named('jar')
+  inputs.files(sourceSets.main.output.classesDirs)
+  inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+  outputs.file(classMajorReport)
+
+  doLast {
+    List<String> failures = []
+    int checkedClassFiles = 0
+    sourceSets.main.output.classesDirs.each { File classesDir ->
+      if (classesDir.isDirectory()) {
+        fileTree(classesDir).matching { include '**/*.class' }.each { File classFile ->
+          checkedClassFiles++
+          classFile.withInputStream { InputStream input ->
+            def header = readJavaClassHeader(input)
+            if (!header.validMagic || header.major != 52) {
+              failures.add("${classFile}: magic=${header.validMagic}, major=${header.major}")
+            }
+          }
+        }
+      }
+    }
+    if (checkedClassFiles == 0) {
+      failures.add('No production class files were found for bytecode verification')
+    }
+
+    File jarFile = tasks.named('jar').get().archiveFile.get().asFile
+    int checkedJarClasses = 0
+    ZipFile zipFile = new ZipFile(jarFile)
+    try {
+      zipFile.entries().each { ZipEntry entry ->
+        if (!entry.directory && entry.name.endsWith('.class')) {
+          checkedJarClasses++
+          zipFile.getInputStream(entry).withStream { InputStream input ->
+            def header = readJavaClassHeader(input)
+            if (!header.validMagic || header.major != 52) {
+              failures.add("${jarFile.name}:${entry.name}: magic=${header.validMagic}, " +
+                "major=${header.major}")
+            }
+          }
+        }
+      }
+    } finally {
+      zipFile.close()
+    }
+    if (checkedJarClasses != checkedClassFiles) {
+      failures.add(
+        "Release JAR class count ${checkedJarClasses} does not match class output " +
+          "${checkedClassFiles}"
+      )
+    }
+
+    classMajorReport.get().asFile.parentFile.mkdirs()
+    def lines = [
+      "result=${failures.isEmpty() ? 'PASS' : 'FAIL'}",
+      'expectedMajor=52',
+      "checkedClassFiles=${checkedClassFiles}",
+      "checkedJarClasses=${checkedJarClasses}"
+    ] + (failures.isEmpty() ? [] : ['', 'Failures:'] + failures)
+    classMajorReport.get().asFile.setText(
+      lines.join(System.lineSeparator()) + System.lineSeparator(),
+      'UTF-8'
+    )
+    if (!failures.isEmpty()) {
+      throw new GradleException(
+        'Class major verification failed: ' + failures.take(10).join('; ')
+      )
+    }
+    logger.lifecycle("Class major verification PASS: ${checkedClassFiles} classes, major=52")
+  }
+}
+
+tasks.register('verifyReleaseJar') {
+  group = 'verification'
+  description = 'Verifies the release JAR contains only production classes and resources.'
+  dependsOn tasks.named('jar')
+  inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+  inputs.file(javaBoundaryInventoryFile)
+  outputs.file(releaseJarReport)
+
+  doLast {
+    File jarFile = tasks.named('jar').get().archiveFile.get().asFile
+    File inventoryFile = javaBoundaryInventoryFile.asFile
+    List<String> failures = []
+    List<String> entries = []
+    int productionClassCount = 0
+    int legacyBusinessClassCount = 0
+    Set<String> localeManifests = []
+    Set<String> allowedLegacyClasses = new HashSet<String>()
+
+    if (!inventoryFile.isFile()) {
+      failures.add("Java boundary inventory is missing: ${inventoryFile}")
+    } else {
+      try {
+        def inventory = new JsonSlurper().parse(inventoryFile, 'UTF-8')
+        inventory.files.each { record ->
+          String path = record.path
+          if (path.startsWith('src/main/java/') && record.category in legacyBoundaryCategories) {
+            String relative = path.substring('src/main/java/'.length())
+            allowedLegacyClasses.add(relative.substring(0, relative.length() - 5) + '.class')
+          }
+        }
+      } catch (Exception failure) {
+        failures.add("Java boundary inventory could not be read: ${failure.message}")
+      }
+    }
+
+    ZipFile zipFile = new ZipFile(jarFile)
+    try {
+      zipFile.entries().each { ZipEntry entry ->
+        if (entry.directory) {
+          return
+        }
+        String name = entry.name
+        entries.add(name)
+        // The release allowlist contains only the manifest, project bytecode, and locale resources.
+        boolean allowed =
+          name == 'META-INF/MANIFEST.MF' ||
+          name.startsWith('org/sectorbourse/') ||
+          name.startsWith('data/config/sector_bourse/i18n/')
+        if (!allowed) {
+          failures.add("Unexpected release JAR entry: ${name}")
+        }
+        if (name.startsWith('org/sectorbourse/') && name.endsWith('.class')) {
+          productionClassCount++
+          if (name.matches('.*(Test|Tests)\\.class$')) {
+            failures.add("Test class leaked into release JAR: ${name}")
+          }
+          if (name.startsWith('org/sectorbourse/archfixtures/')) {
+            failures.add("Architecture fixture leaked into release JAR: ${name}")
+          }
+          if (name.startsWith('org/sectorbourse/modules/archfixtures/')) {
+            failures.add("Module fixture leaked into release JAR: ${name}")
+          }
+          if (forbiddenLegacyClassPrefixes.any { prefix -> name.startsWith(prefix) }) {
+            legacyBusinessClassCount++
+            String classBase = name
+            int slash = classBase.lastIndexOf('/')
+            int nested = classBase.indexOf('$', slash + 1)
+            if (nested >= 0) {
+              classBase = classBase.substring(0, nested) + '.class'
+            }
+            if (!allowedLegacyClasses.contains(classBase)) {
+              failures.add("Unregistered legacy business class leaked into release JAR: ${name}")
+            }
+          }
+        }
+        if (name.matches('data/config/sector_bourse/i18n/[^/]+/manifest\\.json')) {
+          localeManifests.add(name.split('/')[4])
+        }
+      }
+    } finally {
+      zipFile.close()
+    }
+
+    if (productionClassCount == 0) {
+      failures.add('Release JAR contains no production classes')
+    }
+    if (localeManifests != (['en-US', 'zh-Hans'] as Set<String>)) {
+      failures.add("Release JAR locale manifests are incomplete: ${localeManifests.sort()}")
+    }
+
+    releaseJarReport.get().asFile.parentFile.mkdirs()
+    def lines = [
+      "result=${failures.isEmpty() ? 'PASS' : 'FAIL'}",
+      "jar=${jarFile.name}",
+      "entries=${entries.size()}",
+      "productionClasses=${productionClassCount}",
+      "legacyBusinessClasses=${legacyBusinessClassCount}",
+      "legacyDebtAllowlist=${allowedLegacyClasses.size()}",
+      "locales=${localeManifests.sort().join(',')}"
+    ] + (failures.isEmpty() ? [] : ['', 'Failures:'] + failures)
+    releaseJarReport.get().asFile.setText(
+      lines.join(System.lineSeparator()) + System.lineSeparator(),
+      'UTF-8'
+    )
+    if (!failures.isEmpty()) {
+      throw new GradleException('Release JAR verification failed: ' + failures.join('; '))
+    }
+    logger.lifecycle(
+      "Release JAR verification PASS: ${entries.size()} entries, " +
+        "${productionClassCount} production classes"
+    )
+  }
+}
+
+tasks.register('verifySaveProbeBytecode') {
+  group = 'verification'
+  description = 'Verifies the optional Java 17 Starsector save probe class major.'
+  if (providers.gradleProperty('starsectorApiJar')
+    .orElse(providers.environmentVariable('STARSECTOR_API_JAR')).isPresent()) {
+    dependsOn tasks.named('compileSaveProbeJava')
+  }
+
+  doLast {
+    boolean apiProvided = providers.gradleProperty('starsectorApiJar')
+      .orElse(providers.environmentVariable('STARSECTOR_API_JAR')).isPresent()
+    File reportFile = saveProbeMajorReport.get().asFile
+    reportFile.parentFile.mkdirs()
+    if (!apiProvided) {
+      reportFile.setText(
+        [
+          'result=NOT_MEASURED',
+          'expectedMajor=61',
+          'reason=starsectorApiJarNotProvided',
+          'probeCompiled=false'
+        ].join(System.lineSeparator()) + System.lineSeparator(),
+        'UTF-8'
+      )
+      logger.lifecycle(
+        'Save probe bytecode NOT_MEASURED: provide -PstarsectorApiJar or STARSECTOR_API_JAR'
+      )
+      return
+    }
+
+    List<File> classFiles = []
+    sourceSets.saveProbe.output.classesDirs.each { File classesDir ->
+      if (classesDir.isDirectory()) {
+        fileTree(classesDir).matching { include '**/*.class' }.each { File classFile ->
+          classFiles.add(classFile)
+        }
+      }
+    }
+    List<String> failures = []
+    if (classFiles.isEmpty()) {
+      failures.add('No saveProbe class files were produced')
+    }
+    boolean foundReadOnlyProbe =
+      classFiles.any { File classFile -> classFile.name == 'SaveApiReadOnlyProbe.class' }
+    if (!foundReadOnlyProbe) {
+      failures.add('SaveApiReadOnlyProbe.class was not produced')
+    }
+    classFiles.each { File classFile ->
+      classFile.withInputStream { InputStream input ->
+        def header = readJavaClassHeader(input)
+        if (!header.validMagic || header.major != 61) {
+          failures.add("${classFile}: magic=${header.validMagic}, major=${header.major}")
+        }
+      }
+    }
+
+    reportFile.setText(
+      [
+        "result=${failures.isEmpty() ? 'PASS' : 'FAIL'}",
+        'expectedMajor=61',
+        "checkedClassFiles=${classFiles.size()}",
+        "foundReadOnlyProbe=${foundReadOnlyProbe}"
+      ].plus(failures.isEmpty() ? [] : ['', 'Failures:'] + failures)
+        .join(System.lineSeparator()) + System.lineSeparator(),
+      'UTF-8'
+    )
+    if (!failures.isEmpty()) {
+      throw new GradleException('Save probe bytecode verification failed: ' + failures.join('; '))
+    }
+    logger.lifecycle(
+      "Save probe bytecode PASS: ${classFiles.size()} classes, major=61"
+    )
+  }
+}
+
+tasks.register('verifyStarsectorAdapterBytecode') {
+  group = 'verification'
+  description = 'Verifies the optional Java 17 Starsector adapter class major.'
+  if (providers.gradleProperty('starsectorApiJar')
+    .orElse(providers.environmentVariable('STARSECTOR_API_JAR')).isPresent()) {
+    dependsOn tasks.named('compileStarsectorAdapterJava')
+  }
+
+  doLast {
+    boolean apiProvided = providers.gradleProperty('starsectorApiJar')
+      .orElse(providers.environmentVariable('STARSECTOR_API_JAR')).isPresent()
+    File reportFile = starsectorAdapterMajorReport.get().asFile
+    reportFile.parentFile.mkdirs()
+    if (!apiProvided) {
+      reportFile.setText(
+        [
+          'result=NOT_MEASURED',
+          'expectedMajor=61',
+          'reason=starsectorApiJarNotProvided',
+          'adapterCompiled=false'
+        ].join(System.lineSeparator()) + System.lineSeparator(),
+        'UTF-8'
+      )
+      logger.lifecycle(
+        'Starsector adapter bytecode NOT_MEASURED: provide ' +
+          '-PstarsectorApiJar or STARSECTOR_API_JAR'
+      )
+      return
+    }
+
+    List<File> classFiles = []
+    sourceSets.starsectorAdapter.output.classesDirs.each { File classesDir ->
+      if (classesDir.isDirectory()) {
+        fileTree(classesDir).matching { include '**/*.class' }.each { File classFile ->
+          classFiles.add(classFile)
+        }
+      }
+    }
+    List<String> failures = []
+    if (classFiles.isEmpty()) {
+      failures.add('No Starsector adapter class files were produced')
+    }
+    boolean foundPlugin =
+      classFiles.any { File classFile -> classFile.name == 'SectorBourseModPlugin.class' }
+    boolean foundAbility =
+      classFiles.any { File classFile -> classFile.name == 'TradingTerminalAbility.class' }
+    if (!foundPlugin) {
+      failures.add('SectorBourseModPlugin.class was not produced')
+    }
+    if (!foundAbility) {
+      failures.add('TradingTerminalAbility.class was not produced')
+    }
+    classFiles.each { File classFile ->
+      classFile.withInputStream { InputStream input ->
+        def header = readJavaClassHeader(input)
+        if (!header.validMagic || header.major != 61) {
+          failures.add("${classFile}: magic=${header.validMagic}, major=${header.major}")
+        }
+      }
+    }
+
+    reportFile.setText(
+      [
+        "result=${failures.isEmpty() ? 'PASS' : 'FAIL'}",
+        'expectedMajor=61',
+        "checkedClassFiles=${classFiles.size()}",
+        "foundPlugin=${foundPlugin}",
+        "foundAbility=${foundAbility}"
+      ].plus(failures.isEmpty() ? [] : ['', 'Failures:'] + failures)
+        .join(System.lineSeparator()) + System.lineSeparator(),
+      'UTF-8'
+    )
+    if (!failures.isEmpty()) {
+      throw new GradleException(
+        'Starsector adapter bytecode verification failed: ' + failures.join('; ')
+      )
+    }
+    logger.lifecycle(
+      "Starsector adapter bytecode PASS: ${classFiles.size()} classes, major=61"
+    )
+  }
+}

@@ -1,0 +1,2398 @@
+/*
+ * 文件职责：加载唯一 Rust DLL，在业务调用前完成 ABI 40 握手，并提供有界值型 live/shadow 入口。
+ * 关键输入输出：DLL 绝对路径与 UTF-8 JSON/direct-buffer 输入；稳定 ProbeResult、响应长度和错误码。
+ * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
+ * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
+ * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
+ * 最近修改：2026-12-13。
+ */
+package org.sectorbourse.adapters.starsector.nativebridge;
+
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+import java.util.Optional;
+import org.apache.log4j.Logger;
+
+/** 单 Sector Bourse Rust DLL 的进程内加载器与 ABI 握手入口。 */
+public final class SectorBourseNativeBridge {
+  /** Java 适配器期望的原生 ABI 版本。 */
+  public static final int EXPECTED_ABI_VERSION = 40;
+
+  /** 两个 value-only shadow 入口接受的最大 UTF-8 字节数。 */
+  public static final int MAX_SHADOW_JSON_UTF8_BYTES = 8 * 1024 * 1024;
+
+  /** 单个 stateful shadow 请求接受的最大 UTF-8 字节数。 */
+  public static final int MAX_STATEFUL_JSON_UTF8_BYTES = 1024 * 1024;
+
+  /** 单个 direct-buffer stateful 响应接受的最大 UTF-8 字节数。 */
+  public static final int MAX_STATEFUL_RESPONSE_UTF8_BYTES = 16 * 1024 * 1024;
+
+  /** 单个 live-runtime initialize/restore/command 请求接受的最大 UTF-8 字节数。 */
+  public static final int MAX_LIVE_RUNTIME_JSON_UTF8_BYTES = 96 * 1024 * 1024;
+
+  /** 单个 live-runtime 响应包接受的最大 UTF-8 字节数。 */
+  public static final int MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES = 192 * 1024 * 1024;
+
+  /** canonical 产品目录允许的最大 UTF-8 字节数。 */
+  public static final int MAX_PRODUCT_CATALOG_JSON_UTF8_BYTES = 16 * 1024 * 1024;
+
+  /** canonical 商品报价快照允许的最大 UTF-8 字节数。 */
+  public static final int MAX_PRODUCT_QUOTE_JSON_UTF8_BYTES = 64 * 1024 * 1024;
+
+  /** DirectByteBuffer 只保留小请求/响应；超大快照不长期占用线程本地内存。 */
+  private static final int MAX_REUSABLE_DIRECT_BUFFER_BYTES = 1024 * 1024;
+
+  /** canonical 基金 runtime 快照允许的最大 UTF-8 字节数。 */
+  public static final int MAX_FUND_RUNTIME_JSON_UTF8_BYTES = 64 * 1024 * 1024;
+
+  /** canonical 分红 runtime 快照允许的最大 UTF-8 字节数。 */
+  public static final int MAX_DIVIDEND_RUNTIME_JSON_UTF8_BYTES = 64 * 1024 * 1024;
+
+  private static final int BUFFER_STATUS_INVALID_BUFFER = -1;
+  private static final int BUFFER_STATUS_INVALID_REQUEST = -2;
+  private static final int BUFFER_STATUS_RESPONSE_TOO_SMALL = -3;
+  private static final int BUFFER_STATUS_INVALID_OPERATION = -4;
+  private static final int BUFFER_STATUS_RESPONSE_TOO_LARGE = -5;
+  private static final int BUFFER_OPERATION_CREATE = 0;
+  private static final int BUFFER_OPERATION_OPEN = 1;
+  private static final int BUFFER_OPERATION_COMMAND = 2;
+  private static final int BUFFER_OPERATION_SAVE = 3;
+  private static final int BUFFER_OPERATION_SNAPSHOT = 4;
+  private static final int BUFFER_OPERATION_CLOSE = 5;
+  private static final int LIVE_OPERATION_INITIALIZE = 0;
+  private static final int LIVE_OPERATION_RESTORE = 1;
+  private static final int LIVE_OPERATION_PREVIEW = 2;
+  private static final int LIVE_OPERATION_SUBMIT = 3;
+  private static final int LIVE_OPERATION_CANCEL = 4;
+  private static final int LIVE_OPERATION_SET_QUOTES = 5;
+  private static final int LIVE_OPERATION_ADVANCE_TICK = 6;
+  private static final int LIVE_OPERATION_SNAPSHOT = 7;
+  private static final int LIVE_OPERATION_CLOSE = 8;
+  private static final int LIVE_OPERATION_READ_VIEW = 9;
+  private static final int LIVE_OPERATION_READ_RISK = 10;
+
+  /** 完整账户快照操作号。 */
+  public static final int LIVE_OPERATION_ACCOUNT_SNAPSHOT = 11;
+
+  /** 完整订单快照操作号。 */
+  public static final int LIVE_OPERATION_ORDER_SNAPSHOT = 12;
+
+  /** 外部钱包账本交易提交操作号。 */
+  public static final int LIVE_OPERATION_COMMIT_LEDGER = 13;
+
+  /** 全量 NPC 现金股票终止结算操作号。 */
+  public static final int LIVE_OPERATION_SETTLE_TERMINATION = 14;
+
+  /** 按幂等键或交易身份读取持久化终止回执。 */
+  public static final int LIVE_OPERATION_READ_TERMINATION_RECEIPT = 15;
+
+  /** 为账户预留影子保证金容量。 */
+  public static final int LIVE_OPERATION_RESERVE_MARGIN_CAPACITY = 16;
+
+  /** 结算影子保证金容量预占。 */
+  public static final int LIVE_OPERATION_SETTLE_MARGIN_CAPACITY = 17;
+
+  /** 预览一笔保证金多头订单。 */
+  public static final int LIVE_OPERATION_PREVIEW_MARGIN_LONG = 18;
+
+  /** 提交一笔保证金多头订单。 */
+  public static final int LIVE_OPERATION_SUBMIT_MARGIN_LONG = 19;
+
+  /** 读取股票借券池和合同视图。 */
+  public static final int LIVE_OPERATION_READ_BORROW_POOLS = 20;
+
+  /** 预览股票空头开仓经济条件。 */
+  public static final int LIVE_OPERATION_PREVIEW_OPEN_SHORT = 21;
+
+  /** 提交股票空头开仓委托。 */
+  public static final int LIVE_OPERATION_SUBMIT_OPEN_SHORT = 22;
+
+  /** 预览股票空头买入回补。 */
+  public static final int LIVE_OPERATION_PREVIEW_CLOSE_SHORT = 23;
+
+  /** 提交股票空头买入回补委托。 */
+  public static final int LIVE_OPERATION_SUBMIT_CLOSE_SHORT = 24;
+
+  /** 召回一个账户的借券合同。 */
+  public static final int LIVE_OPERATION_RECALL_BORROW = 25;
+
+  /** 执行一个已到期召回合同的强制买券。 */
+  public static final int LIVE_OPERATION_EXECUTE_BUY_IN = 26;
+
+  /** 为一个活动借券合同计提当前游戏日费用。 */
+  public static final int LIVE_OPERATION_ACCRUE_BORROW_FEE = 27;
+
+  /** 使用自由现金偿还无担保债务。 */
+  public static final int LIVE_OPERATION_REPAY_DEBT = 28;
+
+  /** 安装或替换 canonical 产品目录。 */
+  public static final int LIVE_OPERATION_INSTALL_PRODUCT_CATALOG = 29;
+
+  /** 读取当前 canonical 产品目录。 */
+  public static final int LIVE_OPERATION_READ_PRODUCT_CATALOG = 30;
+
+  /** 应用一组 EconomyAPI 商品观测并增量更新产品目录。 */
+  public static final int LIVE_OPERATION_OBSERVE_PRODUCT_CATALOG = 31;
+
+  /** 替换产品目录中的综合、行业和势力只读指数定义。 */
+  public static final int LIVE_OPERATION_REPLACE_PRODUCT_INDICES = 32;
+
+  /** 读取当前商品主力合约的只读派生视图。 */
+  public static final int LIVE_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS = 33;
+
+  /** 应用一批公共 EconomyAPI 商品公开报价观测。 */
+  public static final int LIVE_OPERATION_OBSERVE_PRODUCT_QUOTES = 34;
+
+  /** 读取商品最新报价和有界日线视图。 */
+  public static final int LIVE_OPERATION_READ_PRODUCT_QUOTES = 35;
+
+  /** 从 HISTORY 安装 canonical 商品报价快照。 */
+  public static final int LIVE_OPERATION_INSTALL_PRODUCT_QUOTES = 36;
+
+  /** 读取 canonical 商品报价快照供保存使用。 */
+  public static final int LIVE_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT = 37;
+
+  /** 使用当前已提交股票报价计算产品目录指数水平。 */
+  public static final int LIVE_OPERATION_READ_PRODUCT_INDEX_LEVELS = 38;
+
+  /** 执行基金领域命令。 */
+  public static final int LIVE_OPERATION_FUND_COMMAND = 39;
+
+  /** 读取 canonical 基金 runtime 快照供保存。 */
+  public static final int LIVE_OPERATION_READ_FUND_SNAPSHOT = 40;
+
+  /** 读取基金定义、订单和生命周期视图。 */
+  public static final int LIVE_OPERATION_READ_FUND_VIEW = 41;
+
+  /** 执行 NPC 分红 runtime 命令。 */
+  public static final int LIVE_OPERATION_DIVIDEND_COMMAND = 42;
+
+  /** 读取 canonical NPC 分红 runtime 快照供保存。 */
+  public static final int LIVE_OPERATION_READ_DIVIDEND_SNAPSHOT = 43;
+
+  /** 读取 NPC 分红公告、claim、支付回执和支付批次。 */
+  public static final int LIVE_OPERATION_READ_DIVIDEND_VIEW = 44;
+
+  /** 预览一笔商品现金 LONG 开仓或平仓。 */
+  public static final int LIVE_OPERATION_PREVIEW_COMMODITY_ORDER = 45;
+
+  /** 开立一笔商品现金 LONG 仓位。 */
+  public static final int LIVE_OPERATION_OPEN_COMMODITY_POSITION = 46;
+
+  /** 按 FIFO 平掉一笔商品现金 LONG 仓位。 */
+  public static final int LIVE_OPERATION_CLOSE_COMMODITY_POSITION = 47;
+
+  /** 使用 handle 当前已提交报价标记一组商品合约。 */
+  public static final int LIVE_OPERATION_MARK_COMMODITY_CONTRACTS = 48;
+
+  /** 使用认证最终报价结算一个到期商品合约的全部账户。 */
+  public static final int LIVE_OPERATION_SETTLE_COMMODITY_EXPIRY = 49;
+
+  /** 读取商品持仓、到期记录和公开 mark 视图。 */
+  public static final int LIVE_OPERATION_READ_COMMODITY_BOOK = 50;
+
+  public static final int LIVE_OPERATION_READ_OFFICIAL_CLOSE_HISTORY = 51;
+
+  /** 读取各工具当前日消耗的轻量只读投影。 */
+  public static final int LIVE_OPERATION_READ_DAY_CONSUMED = 52;
+
+  /** 安装由 Rust 绑定日消耗的外部市场报价。 */
+  public static final int LIVE_OPERATION_SET_EXTERNAL_QUOTES = 53;
+
+  /** 查询指定账户是否已提交某笔账本交易。 */
+  public static final int LIVE_OPERATION_HAS_COMMITTED_TRANSACTION = 54;
+
+  /** 原子推进 Rust tick 并安装外部市场报价。 */
+  public static final int LIVE_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES = 55;
+
+  /** 无状态重键公司目录 HISTORY 全量子载荷。 */
+  public static final int LIVE_OPERATION_REKEY_COMPANY_CATALOG_HISTORY = 56;
+
+  /** 在 live handle 栅栏内计算公司财务投影与估值缺口。 */
+  public static final int LIVE_OPERATION_READ_COMPANY_VALUATION = 57;
+
+  /** 无状态计算一个正价格向基本面锚的一步收敛。 */
+  public static final int LIVE_OPERATION_CONVERGE_FUNDAMENTAL_PRICE = 58;
+
+  /** 读取 NPC bootstrap 市值政策的版本、范围和哈希。 */
+  public static final int LIVE_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY = 59;
+
+  /** 无状态评估单个 NPC 公司的市值、停产重定价和参考价。 */
+  public static final int LIVE_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION = 60;
+
+  /** 从 committed 价格样本选择市场周期参考价。 */
+  public static final int LIVE_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE = 61;
+
+  /** 规范化解析涨跌配色配置。 */
+  public static final int LIVE_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION = 62;
+
+  /** 格式化显示用信用点金额。 */
+  public static final int LIVE_OPERATION_FORMAT_CREDIT_AMOUNT = 63;
+
+  /** 投影尚未被生命周期身份代表的公开公司目录候选。 */
+  public static final int LIVE_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES = 64;
+
+  /** 投影已提交参与者上下文的归因只读视图。 */
+  public static final int LIVE_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION = 65;
+
+  /** 从封闭风险快照估算单标的硬性强平价格。 */
+  public static final int LIVE_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE = 66;
+
+  /** 从已提交持仓批次汇总指定标的的整仓可卖多头数量。 */
+  public static final int LIVE_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY = 67;
+
+  /** 把按股汇总成本换算为玩家可读的平均价格文本。 */
+  public static final int LIVE_OPERATION_FORMAT_HOLDING_AVERAGE_COST = 68;
+
+  /** 把已提交库存压力投影为下一开日原始/整基点变化。 */
+  public static final int LIVE_OPERATION_PROJECT_PLAYER_MARKET_IMPACT = 69;
+
+  /** 计算开盘日流动性预算和初始双边报价。 */
+  public static final int LIVE_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP = 70;
+
+  /** 精确解析玩家输入的信用点、数量、价格和百分比。 */
+  public static final int LIVE_OPERATION_PARSE_PLAYER_NUMERIC_INPUT = 71;
+
+  /** 把市场级财务总量按稳定余数分摊到行业值列表。 */
+  public static final int LIVE_OPERATION_ALLOCATE_ECONOMY_METRIC = 72;
+
+  /** 把行情观察周期映射为读取 committed 历史所需的样本预算。 */
+  public static final int LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD = 73;
+
+  /** 把周期收益状态和参考价投影为稳定 changePpm。 */
+  public static final int LIVE_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION = 74;
+
+  /** 计算公司目录公开主体资格与稳定分组键。 */
+  public static final int LIVE_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY = 75;
+
+  /** 计算月度模拟股息收入、空头应付和逐标的行。 */
+  public static final int LIVE_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME = 76;
+
+  /** 投影风险、市场和订单生命周期事件时间线。 */
+  public static final int LIVE_OPERATION_PROJECT_RISK_EVENT_TIMELINE = 77;
+
+  /** 投影公司当前市场条件资讯行。 */
+  public static final int LIVE_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS = 78;
+
+  /** 投影公司公开资讯流并合并历史档案。 */
+  public static final int LIVE_OPERATION_PROJECT_COMPANY_NEWS_FEED = 79;
+
+  /** 投影玩家分红页状态、公告排序和支付项。 */
+  public static final int LIVE_OPERATION_PROJECT_DIVIDEND_UI = 80;
+
+  /** 过滤原始分红 runtime 视图为玩家 UI 视图。 */
+  public static final int LIVE_OPERATION_PROJECT_DIVIDEND_UI_VIEW = 81;
+
+  /** 投影 K 线交易悬浮卡的 FIFO 往返摘要。 */
+  public static final int LIVE_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY = 82;
+
+  /** 把公开市场信号批次解释为参与者事件。 */
+  public static final int LIVE_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL = 83;
+
+  /** 归一终端显示配置的默认值、范围和回退策略。 */
+  public static final int LIVE_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS = 84;
+
+  /** 归一单条终端验收检查项。 */
+  public static final int LIVE_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK = 85;
+
+  /** 投影完整终端验收摘要、计数和报告 JSON。 */
+  public static final int LIVE_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT = 86;
+
+  /** 从已提交账户、持仓和市场事实投影闭合股票风险结果。 */
+  public static final int LIVE_OPERATION_EVALUATE_COMMITTED_STOCK_RISK = 87;
+
+  /** 以无状态规则快照分类经济行业观察。 */
+  public static final int LIVE_OPERATION_CLASSIFY_ECONOMY_SECTORS = 88;
+
+  /** 从公司市值与经济证据投影每日流动性策略。 */
+  public static final int LIVE_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY = 89;
+
+  /** 从公司生命周期与策略规划产品指数定义替换体。 */
+  public static final int LIVE_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS = 90;
+
+  /** 从经济公司投影构建确定性生命周期观察或 fallback 批次。 */
+  public static final int LIVE_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY = 91;
+
+  /** 将完整参与者交易日的有序条目聚合为下一日策略状态。 */
+  public static final int LIVE_OPERATION_ACCUMULATE_PARTICIPANT_DAY = 93;
+
+  /** 从已观测游戏钱包生成新战役期初交易与组合 journal。 */
+  public static final int LIVE_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP = 94;
+
+  /** 从开盘参与度、状态、策略和可选事件投影单个参与者 tick。 */
+  public static final int LIVE_OPERATION_PROJECT_PARTICIPANT_FLOW = 95;
+
+  /** 初始化或推进确定性的冲突适应状态机。 */
+  public static final int LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION = 96;
+
+  /** 规划参与者市场日初状态、开盘输入与稳定 tick 身份。 */
+  public static final int LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN = 97;
+
+  /** 从前后公开信号批次筛选当日首次出现或载荷变化的源索引。 */
+  public static final int LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS = 98;
+
+  /** 返回当前版本化默认参与者资金流策略。 */
+  public static final int LIVE_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY = 99;
+
+  /** 公司生命周期命令操作号。 */
+  public static final int LIVE_OPERATION_COMPANY_LIFECYCLE_COMMAND = 100;
+
+  /** 公司生命周期快照读取操作号。 */
+  public static final int LIVE_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT = 101;
+
+  /** 经济公司投影、政策哈希、目录优选与公司工具链接操作号。 */
+  public static final int LIVE_OPERATION_PROJECT_ECONOMY_COMPANY = 102;
+
+  /** 计算下一市场 tick 的 clean mark、bid 和 ask 操作号。 */
+  public static final int LIVE_OPERATION_TRANSITION_MARKET_PRICE = 103;
+
+  /** 计算市场开日参考价的 bid 和 ask 操作号。 */
+  public static final int LIVE_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE = 104;
+
+  private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
+  private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
+      ThreadLocal.withInitial(DirectBufferScratch::new);
+
+  private static String loadedLibrary;
+
+  private SectorBourseNativeBridge() {}
+
+  /**
+   * 加载并探测原生 DLL。
+   *
+   * @param library sector_bourse_core.dll 绝对路径
+   * @return 成功的 ABI 握手，或稳定不可用结果
+   * @throws NullPointerException library 为 {@code null} 时抛出
+   */
+  public static synchronized ProbeResult probe(String library) {
+    String requested = Objects.requireNonNull(library, "library").trim();
+    if (!isAbsoluteWindowsPath(requested)) {
+      return ProbeResult.unavailable("SXB-NATIVE-PATH-NOT-ABSOLUTE");
+    }
+    try {
+      if (loadedLibrary == null) {
+        System.load(requested);
+        loadedLibrary = requested;
+      } else if (!loadedLibrary.equals(requested)) {
+        return ProbeResult.unavailable("SXB-NATIVE-DLL-ALREADY-LOADED");
+      }
+      int actual = abiVersion();
+      if (actual != EXPECTED_ABI_VERSION) {
+        return ProbeResult.unavailable("SXB-NATIVE-ABI-MISMATCH");
+      }
+      LOG.info("[SXB][NATIVE] ABI handshake passed: version=" + actual);
+      return ProbeResult.available(actual, loadedLibrary);
+    } catch (RuntimeException | LinkageError failure) {
+      loadedLibrary = null;
+      LOG.warn("[SXB][NATIVE] DLL load or ABI handshake failed.", failure);
+      return ProbeResult.unavailable("SXB-NATIVE-LOAD-FAILED");
+    }
+  }
+
+  private static boolean isAbsoluteWindowsPath(String value) {
+    return value.length() >= 3
+        && Character.isLetter(value.charAt(0))
+        && value.charAt(1) == ':'
+        && (value.charAt(2) == '/' || value.charAt(2) == '\\');
+  }
+
+  private static native int abiVersion();
+
+  /**
+   * 执行一次仅测试使用的 Rust CAS shadow 操作。
+   *
+   * <p>请求和响应都是有界 JSON。该方法不得用于真实 Save 路径，不得释放生产写屏障，也不得在 Java 仍持有 StateStore 时充当第二权威。
+   *
+   * @param requestJson value-only shadow 请求
+   * @return value-only shadow 结果 JSON
+   */
+  static native String settleSaveAttemptShadow(String requestJson);
+
+  /**
+   * 执行一次仅测试使用的 Rust generation assembly 与 root-last 计划 shadow。
+   *
+   * @param requestJson 有界 value-only generation 请求
+   * @return 有界 value-only 结果 JSON
+   */
+  static native String assembleGenerationShadow(String requestJson);
+
+  /** 通过旧 String 边界创建一个 stateful shadow handle。 */
+  private static native String createStatefulShadowNative(String requestJson);
+
+  /** 通过旧 String 边界打开一个 stateful shadow handle。 */
+  private static native String openStatefulShadowNative(long handleId);
+
+  /** 通过旧 String 边界应用一个命令。 */
+  private static native String commandStatefulShadowNative(long handleId, String requestJson);
+
+  /** 通过旧 String 边界保存一个 stateful shadow handle。 */
+  private static native String saveStatefulShadowNative(long handleId, String requestJson);
+
+  /** 通过旧 String 边界快照一个 stateful shadow handle。 */
+  private static native String snapshotStatefulShadowNative(long handleId);
+
+  /** 通过旧 String 边界关闭一个 stateful shadow handle。 */
+  private static native String closeStatefulShadowNative(long handleId);
+
+  /**
+   * 通过有界 direct buffer 执行一个 stateful 操作。
+   *
+   * @return UTF-8 响应长度，或稳定负 buffer 状态
+   */
+  private static native int invokeStatefulShadowBufferNative(
+      long handleId,
+      int operation,
+      int requestLength,
+      ByteBuffer requestBuffer,
+      ByteBuffer responseBuffer);
+
+  /**
+   * 通过有界 direct buffer 执行一个真实 live-runtime 操作。
+   *
+   * @return UTF-8 响应长度，或稳定负 buffer 状态
+   */
+  private static native int invokeLiveCashStockBufferNative(
+      long handleId,
+      int operation,
+      int requestLength,
+      ByteBuffer requestBuffer,
+      ByteBuffer responseBuffer);
+
+  /**
+   * 为迁移 probe 运行 value-only Rust CAS shadow。
+   *
+   * @param requestJson 有界 JSON 请求
+   * @return 有界 JSON 结果
+   */
+  public static String shadowSettlement(String requestJson) {
+    return settleSaveAttemptShadow(requireBoundedJson(requestJson));
+  }
+
+  /**
+   * 运行 value-only Rust generation assembly 与 root-last 计划 shadow。
+   *
+   * @param requestJson 有界 JSON 请求
+   * @return 有界 JSON 结果
+   */
+  public static String shadowGenerationAssembly(String requestJson) {
+    return assembleGenerationShadow(requireBoundedJson(requestJson));
+  }
+
+  /**
+   * 通过 String 创建一个进程内 stateful shadow handle。
+   *
+   * @param requestJson 有界 create 请求
+   * @return 包含 {@code handle_id} 的稳定 JSON 结果
+   */
+  public static String createStatefulShadow(String requestJson) {
+    return createStatefulShadowNative(requireBoundedStatefulJson(requestJson));
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议创建一个 stateful shadow。
+   *
+   * @param requestJson 有界 create 请求
+   * @return 包含 {@code handle_id} 的稳定 JSON 结果
+   */
+  public static String createStatefulShadowBuffered(String requestJson) {
+    return invokeStatefulShadowBuffered(0L, BUFFER_OPERATION_CREATE, requestJson);
+  }
+
+  /**
+   * 原生创建成功后返回 Java handle 包装器。
+   *
+   * @param requestJson 有界 create 请求
+   * @return owner 线程 handle 包装器
+   */
+  public static StatefulShadowHandle createStatefulShadowHandle(String requestJson) {
+    String result = createStatefulShadow(requestJson);
+    requireStatus(result, "OPENED");
+    return new StatefulShadowHandle(parseHandleId(result), Thread.currentThread());
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议返回 Java handle 包装器。
+   *
+   * @param requestJson 有界 create 请求
+   * @return owner 线程 handle 包装器
+   */
+  public static StatefulShadowHandle createStatefulShadowHandleBuffered(String requestJson) {
+    String result = createStatefulShadowBuffered(requestJson);
+    requireStatus(result, "OPENED");
+    return new StatefulShadowHandle(parseHandleId(result), Thread.currentThread());
+  }
+
+  /**
+   * 在当前线程打开一个既有原生 handle。
+   *
+   * @param handleId 原生 handle 身份
+   * @return 稳定 JSON 结果
+   */
+  public static String openStatefulShadow(long handleId) {
+    return openStatefulShadowNative(handleId);
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议打开 stateful shadow。
+   *
+   * @param handleId 原生 handle 身份
+   * @return 稳定 JSON 结果
+   */
+  public static String openStatefulShadowBuffered(long handleId) {
+    return invokeStatefulShadowBuffered(handleId, BUFFER_OPERATION_OPEN, "");
+  }
+
+  /**
+   * 打开并包装一个既有原生 handle。
+   *
+   * @param handleId 原生 handle 身份
+   * @return owner 线程 handle 包装器
+   */
+  public static StatefulShadowHandle openStatefulShadowHandle(long handleId) {
+    String result = openStatefulShadow(handleId);
+    requireStatus(result, "OPENED");
+    return new StatefulShadowHandle(handleId, Thread.currentThread());
+  }
+
+  /**
+   * 应用一个 generation/sequence fenced 命令。
+   *
+   * @param handleId 原生 handle 身份
+   * @param requestJson 有界命令请求
+   * @return 稳定 JSON 结果
+   */
+  public static String commandStatefulShadow(long handleId, String requestJson) {
+    return commandStatefulShadowNative(handleId, requireBoundedStatefulJson(requestJson));
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议应用命令。
+   *
+   * @param handleId 原生 handle 身份
+   * @param requestJson 有界命令请求
+   * @return 稳定 JSON 结果
+   */
+  public static String commandStatefulShadowBuffered(long handleId, String requestJson) {
+    return invokeStatefulShadowBuffered(handleId, BUFFER_OPERATION_COMMAND, requestJson);
+  }
+
+  /**
+   * 保存 handle 的 value-only shadow 进度。
+   *
+   * @param handleId 原生 handle 身份
+   * @param requestJson 有界保存请求
+   * @return 稳定 JSON 结果
+   */
+  public static String saveStatefulShadow(long handleId, String requestJson) {
+    return saveStatefulShadowNative(handleId, requireBoundedStatefulJson(requestJson));
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议保存 handle。
+   *
+   * @param handleId 原生 handle 身份
+   * @param requestJson 有界保存请求
+   * @return 稳定 JSON 结果
+   */
+  public static String saveStatefulShadowBuffered(long handleId, String requestJson) {
+    return invokeStatefulShadowBuffered(handleId, BUFFER_OPERATION_SAVE, requestJson);
+  }
+
+  /**
+   * 返回 handle 快照。
+   *
+   * @param handleId 原生 handle 身份
+   * @return 稳定 JSON 结果
+   */
+  public static String snapshotStatefulShadow(long handleId) {
+    return snapshotStatefulShadowNative(handleId);
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议返回快照。
+   *
+   * @param handleId 原生 handle 身份
+   * @return 稳定 JSON 结果
+   */
+  public static String snapshotStatefulShadowBuffered(long handleId) {
+    return invokeStatefulShadowBuffered(handleId, BUFFER_OPERATION_SNAPSHOT, "");
+  }
+
+  /**
+   * 关闭 handle；重复关闭返回稳定 closed-handle 错误。
+   *
+   * @param handleId 原生 handle 身份
+   * @return 稳定 JSON 结果
+   */
+  public static String closeStatefulShadow(long handleId) {
+    return closeStatefulShadowNative(handleId);
+  }
+
+  /**
+   * 通过 DirectByteBuffer 协议关闭 handle。
+   *
+   * @param handleId 原生 handle 身份
+   * @return 稳定 JSON 结果
+   */
+  public static String closeStatefulShadowBuffered(long handleId) {
+    return invokeStatefulShadowBuffered(handleId, BUFFER_OPERATION_CLOSE, "");
+  }
+
+  /**
+   * 通过严格 canonical 配置 JSON 初始化真实 live-runtime handle。
+   *
+   * @param configJson 严格 live 初始化配置
+   * @return 稳定 live handle 响应
+   */
+  public static String initializeLiveCashStockBuffered(String configJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_INITIALIZE, configJson);
+  }
+
+  /**
+   * 初始化并包装真实 live-runtime handle。
+   *
+   * @param configJson 严格 live 初始化配置
+   * @return owner 线程 live handle 包装器
+   */
+  public static LiveCashStockHandle initializeLiveCashStockHandle(String configJson) {
+    String result = initializeLiveCashStockBuffered(configJson);
+    requireStatus(result, "INITIALIZED");
+    return new LiveCashStockHandle(parseHandleId(result), Thread.currentThread());
+  }
+
+  /**
+   * 从精确 canonical 快照 JSON 恢复真实 live-runtime handle。
+   *
+   * @param snapshotJson canonical live 快照
+   * @return 稳定 live handle 响应
+   */
+  public static String restoreLiveCashStockBuffered(String snapshotJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_RESTORE, snapshotJson);
+  }
+
+  /**
+   * 恢复并包装真实 live-runtime handle。
+   *
+   * @param snapshotJson canonical live 快照
+   * @return owner 线程 live handle 包装器
+   */
+  public static LiveCashStockHandle restoreLiveCashStockHandle(String snapshotJson) {
+    String result = restoreLiveCashStockBuffered(snapshotJson);
+    requireStatus(result, "RESTORED");
+    return new LiveCashStockHandle(parseHandleId(result), Thread.currentThread());
+  }
+
+  /**
+   * 预检一个 generation/sequence fenced live 订单。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String previewLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_PREVIEW, requestJson);
+  }
+
+  /**
+   * 提交一个 generation/sequence fenced live 订单。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String submitLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SUBMIT, requestJson);
+  }
+
+  /**
+   * 撤销或过期一个 generation/sequence fenced live 订单。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced cancellation 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String cancelLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_CANCEL, requestJson);
+  }
+
+  /**
+   * 替换 live handle 当前 tick 的报价。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced quotes 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String setLiveCashStockQuotes(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SET_QUOTES, requestJson);
+  }
+
+  /**
+   * 推进一个 live tick。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced advance 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String advanceLiveCashStockTick(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_ADVANCE_TICK, requestJson);
+  }
+
+  /**
+   * 返回 live handle 的 canonical 快照。
+   *
+   * @param handleId live handle 标识
+   * @return 带 snapshotJson 的稳定 live handle 响应
+   */
+  public static String snapshotLiveCashStock(long handleId) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SNAPSHOT, "");
+  }
+
+  /**
+   * 关闭 live handle。
+   *
+   * @param handleId live handle 标识
+   * @return 稳定 live handle 响应
+   */
+  public static String closeLiveCashStock(long handleId) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_CLOSE, "");
+  }
+
+  /**
+   * 返回 live handle 的只读账户视图。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced view 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readViewLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_VIEW, requestJson);
+  }
+
+  /**
+   * 返回 live handle 的只读风险投影。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced risk 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readRiskLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_RISK, requestJson);
+  }
+
+  /**
+   * 在 live handle 栅栏内读取 Rust 计算的公司估值缺口。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 估值输入
+   * @return 稳定 live handle 响应
+   */
+  public static String readCompanyValuationLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_COMPANY_VALUATION, requestJson);
+  }
+
+  /**
+   * 返回 live handle 的股票借券池只读视图。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced borrow-pool 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readBorrowPoolsLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_BORROW_POOLS, requestJson);
+  }
+
+  /**
+   * 返回 live handle 的股票空头开仓只读预览。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String previewOpenShortLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_PREVIEW_OPEN_SHORT, requestJson);
+  }
+
+  /**
+   * 提交一笔股票空头开仓委托。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String submitOpenShortLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SUBMIT_OPEN_SHORT, requestJson);
+  }
+
+  /**
+   * 预览一笔股票空头买入回补。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String previewCloseShortLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_PREVIEW_CLOSE_SHORT, requestJson);
+  }
+
+  /**
+   * 提交一笔股票空头买入回补委托。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String submitCloseShortLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SUBMIT_CLOSE_SHORT, requestJson);
+  }
+
+  /**
+   * 召回一个账户的借券合同。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced recall 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String recallBorrowLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_RECALL_BORROW, requestJson);
+  }
+
+  /**
+   * 执行一个已到期召回合同的强制买券。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced buy-in 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String executeBuyInLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_EXECUTE_BUY_IN, requestJson);
+  }
+
+  /**
+   * 为一个活动借券合同计提当前游戏日费用。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced accrual 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String accrueBorrowFeeLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_ACCRUE_BORROW_FEE, requestJson);
+  }
+
+  /**
+   * 使用自由现金偿还无担保债务。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced debt-repayment 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String repayDebtLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_REPAY_DEBT, requestJson);
+  }
+
+  /**
+   * 安装或替换 live handle 的 canonical 产品目录。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 产品目录安装请求
+   * @return 稳定 live handle 响应
+   */
+  public static String installProductCatalogLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_INSTALL_PRODUCT_CATALOG, requestJson);
+  }
+
+  /**
+   * 读取 live handle 的 canonical 产品目录。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 产品目录读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readProductCatalogLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_PRODUCT_CATALOG, requestJson);
+  }
+
+  /**
+   * 应用一组 EconomyAPI 商品观测并增量更新产品目录。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 产品目录观测请求
+   * @return 稳定 live handle 响应
+   */
+  public static String observeProductCatalogLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_OBSERVE_PRODUCT_CATALOG, requestJson);
+  }
+
+  /**
+   * 替换 live handle 产品目录中的全部指数定义。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 指数定义替换请求
+   * @return 稳定 live handle 响应
+   */
+  public static String replaceProductIndicesLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_REPLACE_PRODUCT_INDICES, requestJson);
+  }
+
+  /**
+   * 读取当前商品主力合约派生视图。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 商品合约读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readCurrentCommodityContractsLiveCashStock(
+      long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS, requestJson);
+  }
+
+  /**
+   * 应用一批公共 EconomyAPI 商品公开报价观测。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 商品报价观测请求
+   * @return 稳定 live handle 响应
+   */
+  public static String observeProductQuotesLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_OBSERVE_PRODUCT_QUOTES, requestJson);
+  }
+
+  /**
+   * 读取商品最新报价和有界日线视图。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 商品报价读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readProductQuotesLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_PRODUCT_QUOTES, requestJson);
+  }
+
+  /**
+   * 从 HISTORY 安装 canonical 商品报价快照。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 商品报价安装请求
+   * @return 稳定 live handle 响应
+   */
+  public static String installProductQuotesLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_INSTALL_PRODUCT_QUOTES, requestJson);
+  }
+
+  /**
+   * 读取 canonical 商品报价快照供保存使用。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 商品报价快照读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readProductQuoteSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT, requestJson);
+  }
+
+  /**
+   * 使用当前已提交股票报价计算产品目录指数水平。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 指数水平读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readProductIndexLevelsLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_PRODUCT_INDEX_LEVELS, requestJson);
+  }
+
+  /**
+   * 执行基金领域命令。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 基金命令
+   * @return 稳定 live handle 响应
+   */
+  public static String fundCommandLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_FUND_COMMAND, requestJson);
+  }
+
+  /**
+   * 读取 canonical 基金状态书供保存。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 基金快照读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readFundSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_FUND_SNAPSHOT, requestJson);
+  }
+
+  /**
+   * 读取基金定义、订单和生命周期视图。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 基金视图读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readFundViewLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_FUND_VIEW, requestJson);
+  }
+
+  /**
+   * 执行 NPC 分红 runtime 命令。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 分红命令
+   * @return 稳定 live handle 响应
+   */
+  public static String dividendCommandLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_DIVIDEND_COMMAND, requestJson);
+  }
+
+  /**
+   * 读取 canonical 分红 runtime 快照。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 分红快照读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readDividendSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_DIVIDEND_SNAPSHOT, requestJson);
+  }
+
+  /**
+   * 读取分红公告、claim、支付回执和当前支付批次。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced 分红视图读取请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readDividendViewLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_DIVIDEND_VIEW, requestJson);
+  }
+
+  /** 执行公司生命周期命令。 */
+  public static String companyLifecycleCommandLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_COMPANY_LIFECYCLE_COMMAND, requestJson);
+  }
+
+  /** 读取公司生命周期规范快照。 */
+  public static String readCompanyLifecycleSnapshotLiveCashStock(
+      long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT, requestJson);
+  }
+
+  /** 预览商品现金 LONG 开仓或平仓。 */
+  public static String previewCommodityOrderLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_PREVIEW_COMMODITY_ORDER, requestJson);
+  }
+
+  /** 开立商品现金 LONG 仓位。 */
+  public static String openCommodityPositionLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_OPEN_COMMODITY_POSITION, requestJson);
+  }
+
+  /** 按 FIFO 平掉商品现金 LONG 仓位。 */
+  public static String closeCommodityPositionLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_CLOSE_COMMODITY_POSITION, requestJson);
+  }
+
+  /** 标记一组商品合约。 */
+  public static String markCommodityContractsLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_MARK_COMMODITY_CONTRACTS, requestJson);
+  }
+
+  /** 结算一个到期商品合约。 */
+  public static String settleCommodityExpiryLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_SETTLE_COMMODITY_EXPIRY, requestJson);
+  }
+
+  /** 读取商品 book 只读视图。 */
+  public static String readCommodityBookLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_COMMODITY_BOOK, requestJson);
+  }
+
+  public static String readOfficialCloseHistoryLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_OFFICIAL_CLOSE_HISTORY, requestJson);
+  }
+
+  /** 读取各工具当前日消耗，不构造或解析完整 canonical snapshot。 */
+  public static String readDayConsumedLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_DAY_CONSUMED, requestJson);
+  }
+
+  /** 安装外部市场报价，由 Rust 绑定权威日消耗并重建规范快照哈希。 */
+  public static String setExternalQuotesLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SET_EXTERNAL_QUOTES, requestJson);
+  }
+
+  /** 查询账户级已提交交易存在性，不解析完整 canonical snapshot。 */
+  public static String hasCommittedTransactionLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_HAS_COMMITTED_TRANSACTION, requestJson);
+  }
+
+  /** 在同一候选上推进 tick 并安装外部报价，失败不发布半状态。 */
+  public static String advanceAndSetExternalQuotesLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES, requestJson);
+  }
+
+  /**
+   * 以纯值方式重键同代公司目录 HISTORY 子载荷，不创建或修改 live handle。
+   *
+   * @param requestJson 严格 camelCase 的公司目录迁移请求
+   * @return 重键后的 canonical 子载荷与状态哈希，或稳定失败诊断
+   */
+  public static String rekeyCompanyCatalogHistory(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_REKEY_COMPANY_CATALOG_HISTORY, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算基本面价格锚收敛，不创建或修改 live handle。
+   *
+   * @param requestJson 严格 camelCase 的观察价、基本面价和可选收敛比例
+   * @return 收敛后的正价格或稳定失败诊断
+   */
+  public static String convergeFundamentalPrice(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_CONVERGE_FUNDAMENTAL_PRICE, requestJson);
+  }
+
+  /**
+   * 以纯值方式读取 NPC bootstrap 估值政策元数据。
+   *
+   * @param requestJson 严格 camelCase 的最小和最大模型市值范围
+   * @return 版本化政策元数据或稳定诊断
+   */
+  public static String readNpcEquityBootstrapValuationPolicy(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY, requestJson);
+  }
+
+  /**
+   * 以纯值方式评估单个 NPC 公司 bootstrap 估值。
+   *
+   * @param requestJson 严格 camelCase 的政策、经营、停产和股本输入
+   * @return 版本化评估结果或稳定诊断
+   */
+  public static String evaluateNpcEquityBootstrapValuation(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION, requestJson);
+  }
+
+  /**
+   * 从 committed 价格样本投影周期收益参考价。
+   *
+   * @param requestJson 严格 camelCase 的样本、当前日和回看天数
+   * @return 版本化参考价或稳定诊断
+   */
+  public static String projectMarketPeriodReturnReference(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE, requestJson);
+  }
+
+  /**
+   * 以纯值方式解析涨跌配色配置。
+   *
+   * @param requestJson 严格 camelCase 的字符串或 null 配置值
+   * @return 规范化配色约定或稳定诊断
+   */
+  public static String parsePriceDirectionColorConvention(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION, requestJson);
+  }
+
+  /**
+   * 以纯值方式格式化显示用信用点金额。
+   *
+   * @param requestJson 严格 camelCase 的定点金额、缩写开关和输出模式
+   * @return 稳定格式化文本或诊断
+   */
+  public static String formatCreditAmount(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_FORMAT_CREDIT_AMOUNT, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影公开公司目录候选。
+   *
+   * @param requestJson 严格 camelCase 的目录条目和生命周期身份
+   * @return 稳定公司编号列表或诊断
+   */
+  public static String projectCompanyCatalogCandidates(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影参与者市场归因视图。
+   *
+   * @param requestJson 严格 camelCase 的已提交参与者上下文原始字段
+   * @return 排序和可见窗口已由 Rust 计算的只读归因视图或诊断
+   */
+  public static String projectParticipantAttribution(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION, requestJson);
+  }
+
+  /**
+   * 以纯值方式估算给定持仓触及硬性强平阈值时的价格。
+   *
+   * @param requestJson 严格 camelCase 的封闭风险快照事实
+   * @return 估算价格或稳定的不可用/失败结果
+   */
+  public static String estimateStockLiquidationPrice(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE, requestJson);
+  }
+
+  /**
+   * 以纯值方式汇总现金多头可整仓卖出的数量。
+   *
+   * @param requestJson 严格 camelCase 的标的与已提交持仓批次字段
+   * @return 正多头数量、正常空结果或稳定诊断
+   */
+  public static String projectCashSellableQuantity(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY, requestJson);
+  }
+
+  /**
+   * 以纯值方式格式化持仓平均成本价格。
+   *
+   * @param requestJson 严格 camelCase 的带符号成本与股数
+   * @return 稳定十进制文本或诊断
+   */
+  public static String formatHoldingAverageCost(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_FORMAT_HOLDING_AVERAGE_COST, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影玩家库存压力到下一市场开日价格变化。
+   *
+   * @param requestJson 严格 camelCase 的库存压力原始单位
+   * @return 原始与整基点变化或稳定诊断
+   */
+  public static String projectPlayerMarketImpact(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_PLAYER_MARKET_IMPACT, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算开盘日流动性预算与双边报价。
+   *
+   * @param requestJson 严格 camelCase 的股本、tick、参考价和流动性策略
+   * @return 稳定预算/报价或诊断
+   */
+  public static String calculateMarketLiquidityBootstrap(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算下一市场 tick 的确定性价格与双边报价。
+   *
+   * @param requestJson 严格 camelCase 的市场身份、tick、当前价格、预算与价差
+   * @return 闭合价格转移结果或稳定诊断
+   */
+  public static String transitionMarketPrice(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_TRANSITION_MARKET_PRICE, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算市场开日参考价的双边报价。
+   *
+   * @param requestJson 严格 camelCase 的参考价与基点价差
+   * @return bid/ask 原始价格或稳定诊断
+   */
+  public static String calculateMarketDayOpenQuote(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, requestJson);
+  }
+
+  /**
+   * 以纯值方式解析玩家数值文本。
+   *
+   * @param requestJson 严格 camelCase 的输入类别和原始文本
+   * @return 规范整数结果或稳定诊断
+   */
+  public static String parsePlayerNumericInput(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PARSE_PLAYER_NUMERIC_INPUT, requestJson);
+  }
+
+  /**
+   * 以纯值方式分摊市场级财务总量到行业值。
+   *
+   * @param requestJson 严格 camelCase 的可选市场总量与行业值数组
+   * @return 同长度行业值数组或稳定诊断
+   */
+  public static String allocateEconomyMetric(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_ALLOCATE_ECONOMY_METRIC, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影行情周期历史样本预算。
+   *
+   * @param requestJson 严格 camelCase 的周期枚举名
+   * @return 正样本预算或稳定诊断
+   */
+  public static String projectMarketPerformancePeriod(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影行情周期收益展示状态。
+   *
+   * @param requestJson 严格 camelCase 的展示价、可选参考价和证据状态
+   * @return 已校验的收益摘要或稳定诊断
+   */
+  public static String projectMarketReturnPresentation(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算公司目录公开主体资格。
+   *
+   * @param requestJson 严格 camelCase 的目录条目和公司身份
+   * @return 公开主体键、缺席状态或稳定诊断
+   */
+  public static String projectCompanyCatalogEligibility(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算月度模拟股息投影。
+   *
+   * @param requestJson 严格 camelCase 的净持仓、收盘价和月度收益率
+   * @return 多空合计、净额、逐标的行或稳定诊断
+   */
+  public static String projectMonthlyDividendIncome(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影风险事件时间线。
+   *
+   * @param requestJson 严格 camelCase 的风险结果、市场状态、订单事件和窗口
+   * @return 按 tick/序列倒序的事件列表或稳定诊断
+   */
+  public static String projectRiskEventTimeline(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_RISK_EVENT_TIMELINE, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影公司当前市场条件资讯行。
+   *
+   * @param requestJson 严格 camelCase 的市场观察、信号和可见窗口
+   * @return 条件资讯行或稳定诊断
+   */
+  public static String projectCompanyConditionNewsRows(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影公司公开资讯流。
+   *
+   * @param requestJson 严格 camelCase 的市场观察、公开信号和历史档案
+   * @return 排序后的公开资讯行或稳定诊断
+   */
+  public static String projectCompanyNewsFeed(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_COMPANY_NEWS_FEED, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影玩家分红页状态。
+   *
+   * @param requestJson 严格 camelCase 的可选视图、公告、claim、回执和支付项
+   * @return 状态、公告排序和支付项投影或稳定诊断
+   */
+  public static String projectDividendUi(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_DIVIDEND_UI, requestJson);
+  }
+
+  /**
+   * 以纯值方式过滤和投影玩家分红 UI 视图。
+   *
+   * @param requestJson 严格 camelCase 的账户、报价标的和原始分红视图
+   * @return 玩家 UI 视图或稳定诊断
+   */
+  public static String projectDividendUiView(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_DIVIDEND_UI_VIEW, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影 K 线交易悬浮卡的 FIFO 往返摘要。
+   *
+   * @param requestJson 严格 camelCase 的标的与逐笔成交输入
+   * @return 完整配对摘要或稳定诊断
+   */
+  public static String projectPriceChartTradeSummary(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY, requestJson);
+  }
+
+  /**
+   * 以纯值方式解释公开市场信号批次。
+   *
+   * @param requestJson 严格 camelCase 的标的、日、tick 与来源批次
+   * @return 聚合参与者事件、显式空结果或稳定诊断
+   */
+  public static String interpretPublicMarketSignal(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL, requestJson);
+  }
+
+  /**
+   * 以纯值方式归一终端显示配置。
+   *
+   * @param requestJson 严格 camelCase 的合并设置 JSON 包装
+   * @return 已归一显示设置、warning 码或稳定诊断
+   */
+  public static String resolveTerminalDisplaySettings(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS, requestJson);
+  }
+
+  /**
+   * 以纯值方式归一终端验收检查项。
+   *
+   * @param requestJson 严格 camelCase 的类别、名称、状态和证据
+   * @return 规范检查项或稳定诊断
+   */
+  public static String normalizeTerminalAcceptanceCheck(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影终端验收报告。
+   *
+   * @param requestJson 严格 camelCase 的会话、时间和检查列表
+   * @return 摘要、计数、自动失败状态、报告 JSON 或稳定诊断
+   */
+  public static String projectTerminalAcceptanceReport(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT, requestJson);
+  }
+
+  /**
+   * 以纯值方式评估已提交股票风险。
+   *
+   * @param requestJson 严格 camelCase 的账户、持仓、市场与策略事实
+   * @return 闭合风险快照、显式不可用原因或稳定诊断
+   */
+  public static String evaluateCommittedStockRisk(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_EVALUATE_COMMITTED_STOCK_RISK, requestJson);
+  }
+
+  /**
+   * 以纯值方式分类经济行业观察。
+   *
+   * @param requestJson 严格 camelCase 的默认规则开关、自定义规则与行业观察
+   * @return 逐观察分类决策或稳定诊断
+   */
+  public static String classifyEconomySectors(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_CLASSIFY_ECONOMY_SECTORS, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影公司股票每日流动性策略。
+   *
+   * @param requestJson 严格 camelCase 的市值、经济指标汇总与市场数量
+   * @return 归一流动性参数或稳定诊断
+   */
+  public static String projectEquityMarketLiquidityPolicy(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY, requestJson);
+  }
+
+  /**
+   * 以纯值方式规划产品指数定义。
+   *
+   * @param requestJson 严格 camelCase 的指数策略与公司生命周期事实
+   * @return ABI24 指数替换体或稳定诊断
+   */
+  public static String planProductIndexDefinitions(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS, requestJson);
+  }
+
+  /**
+   * 以纯值方式构建经济公司生命周期观察或 fallback 批次。
+   *
+   * @param requestJson 严格 camelCase 的投影、完整批次或 fallback 请求
+   * @return 规范观察、批次或稳定诊断
+   */
+  public static String evaluateCompanyObservationFactory(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY, requestJson);
+  }
+
+  /**
+   * 以纯值方式执行经济公司投影、政策哈希、目录优选或公司工具链接。
+   *
+   * @param requestJson 严格 camelCase 的政策、分类、目录或公司身份请求
+   * @return 闭合政策、批次、工具链接、选中索引或稳定诊断
+   */
+  public static String projectEconomyCompany(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_ECONOMY_COMPANY, requestJson);
+  }
+
+  /**
+   * 以纯值方式累积一个完整参与者交易日。
+   *
+   * @param requestJson 严格 camelCase 的开盘状态、策略与有序 tick 条目
+   * @return 下一日策略状态或稳定诊断
+   */
+  public static String accumulateParticipantDay(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_ACCUMULATE_PARTICIPANT_DAY, requestJson);
+  }
+
+  /**
+   * 以纯值方式生成新战役期初余额 bootstrap 证据。
+   *
+   * @param requestJson 严格 camelCase 的 lineage、basis、账户、钱包金额、来源哈希与游戏日
+   * @return 期初 claim、可选交易摘要与组合 journal，或稳定诊断
+   */
+  public static String prepareOpeningBalanceBootstrap(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影单个参与者 tick。
+   *
+   * @param requestJson 严格 camelCase 的开盘参与度、状态、策略、事件与 tick
+   * @return 流量、参与度、压力、注意力、覆盖率或稳定诊断
+   */
+  public static String projectParticipantFlow(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_PARTICIPANT_FLOW, requestJson);
+  }
+
+  /**
+   * 以纯值方式初始化或推进冲突适应状态机。
+   *
+   * @param requestJson 严格 camelCase 的策略、状态、信号与目标日
+   * @return 下一日冲突状态或稳定诊断
+   */
+  public static String projectConflictAdaptation(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION, requestJson);
+  }
+
+  /**
+   * 以纯值方式规划参与者市场日初状态与开盘输入。
+   *
+   * @param requestJson 严格 camelCase 的生成号、工具、日期、股本、前日上下文与事件
+   * @return 日初状态、开盘原始值和稳定身份，或稳定诊断
+   */
+  public static String prepareParticipantMarketDayPlan(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN, requestJson);
+  }
+
+  /**
+   * 以纯值方式筛选参与者当日公开信号索引。
+   *
+   * @param requestJson 严格 camelCase 的目标日、前日信号与源信号批次
+   * @return 保持源顺序的选中索引，或稳定诊断
+   */
+  public static String selectParticipantMarketSignals(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS, requestJson);
+  }
+
+  /**
+   * 以纯值方式解析默认参与者资金流策略。
+   *
+   * @param requestJson 空 JSON 对象
+   * @return 完整策略字段与规范哈希，或稳定诊断
+   */
+  public static String resolveDefaultParticipantFlowPolicy(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY, requestJson);
+  }
+
+  /**
+   * 返回 live handle 的完整账户快照。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced account-snapshot 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String accountSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_ACCOUNT_SNAPSHOT, requestJson);
+  }
+
+  /**
+   * 返回 live handle 的完整订单视图。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced order-snapshot 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String orderSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_ORDER_SNAPSHOT, requestJson);
+  }
+
+  /**
+   * 向 live handle 提交一笔严格 canonical ledger transaction。
+   *
+   * @param handleId 活动 live handle
+   * @param requestJson 带 generation/sequence fence 的交易请求
+   * @return 原生提交响应
+   */
+  public static String commitLedgerLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_COMMIT_LEDGER, requestJson);
+  }
+
+  /**
+   * 在 live handle 上执行一次已冻结的 NPC 终止结算。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced termination-settlement 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String settleTerminationLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SETTLE_TERMINATION, requestJson);
+  }
+
+  /**
+   * 按幂等键或交易身份读取持久化终止回执。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced termination-receipt 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String readTerminationReceiptLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_TERMINATION_RECEIPT, requestJson);
+  }
+
+  /**
+   * 为 live 账户预留影子保证金容量。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced margin-reserve 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String reserveMarginCapacityLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_RESERVE_MARGIN_CAPACITY, requestJson);
+  }
+
+  /**
+   * 结算 live 账户的影子保证金容量预占。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 fenced margin-settle 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String settleMarginCapacityLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_SETTLE_MARGIN_CAPACITY, requestJson);
+  }
+
+  /**
+   * 在 owner 线程预览一笔 fenced 保证金多头订单。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String previewMarginLongLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_PREVIEW_MARGIN_LONG, requestJson);
+  }
+
+  /**
+   * 在 owner 线程提交一笔 fenced 保证金多头订单。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 fenced submission 请求
+   * @return 稳定 live handle 响应
+   */
+  public static String submitMarginLongLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SUBMIT_MARGIN_LONG, requestJson);
+  }
+
+  private static String requireBoundedJson(String requestJson) {
+    Objects.requireNonNull(requestJson, "requestJson");
+    if (exceedsUtf8ByteLimit(requestJson, MAX_SHADOW_JSON_UTF8_BYTES)) {
+      throw new IllegalArgumentException(
+          "shadow request exceeds " + MAX_SHADOW_JSON_UTF8_BYTES + " UTF-8 bytes");
+    }
+    return requestJson;
+  }
+
+  private static String requireBoundedStatefulJson(String requestJson) {
+    Objects.requireNonNull(requestJson, "requestJson");
+    if (exceedsUtf8ByteLimit(requestJson, MAX_STATEFUL_JSON_UTF8_BYTES)) {
+      throw new IllegalArgumentException(
+          "stateful shadow request exceeds " + MAX_STATEFUL_JSON_UTF8_BYTES + " UTF-8 bytes");
+    }
+    return requestJson;
+  }
+
+  private static String invokeStatefulShadowBuffered(
+      long handleId, int operation, String requestJson) {
+    Objects.requireNonNull(requestJson, "requestJson");
+    if (exceedsUtf8ByteLimit(requestJson, MAX_STATEFUL_JSON_UTF8_BYTES)) {
+      throw new IllegalArgumentException(
+          "stateful shadow request exceeds " + MAX_STATEFUL_JSON_UTF8_BYTES + " UTF-8 bytes");
+    }
+    byte[] requestBytes = requestJson.getBytes(StandardCharsets.UTF_8);
+    DirectBufferScratch scratch = DIRECT_BUFFER_SCRATCH.get();
+    ByteBuffer request = scratch.request(requestBytes.length);
+    request.put(requestBytes);
+    ((Buffer) request).flip();
+
+    int initialCapacity = Math.max(256, Math.min(MAX_STATEFUL_RESPONSE_UTF8_BYTES, 4096));
+    ByteBuffer response = scratch.response(initialCapacity);
+    int written =
+        invokeStatefulShadowBufferNative(
+            handleId, operation, requestBytes.length, request, response);
+    if (written == BUFFER_STATUS_RESPONSE_TOO_SMALL) {
+      int required = requiredResponseBytes(response);
+      if (required <= initialCapacity || required > MAX_STATEFUL_RESPONSE_UTF8_BYTES) {
+        throw new IllegalStateException("native response capacity is invalid: " + required);
+      }
+      response = scratch.response(required);
+      written =
+          invokeStatefulShadowBufferNative(
+              handleId, operation, requestBytes.length, request, response);
+    }
+    if (written < 0) {
+      throw new IllegalStateException(
+          "native direct-buffer operation failed: status="
+              + written
+              + " ("
+              + bufferStatusName(written)
+              + ") operation="
+              + operation);
+    }
+    if (written > MAX_STATEFUL_RESPONSE_UTF8_BYTES || written > response.capacity()) {
+      throw new IllegalStateException("native response length is out of range: " + written);
+    }
+    ByteBuffer responseView = response.duplicate();
+    ((Buffer) responseView).limit(written);
+    return StandardCharsets.UTF_8.decode(responseView).toString();
+  }
+
+  private static String invokeLiveCashStockBuffered(
+      long handleId, int operation, String requestJson) {
+    Objects.requireNonNull(requestJson, "requestJson");
+    if (exceedsUtf8ByteLimit(requestJson, MAX_LIVE_RUNTIME_JSON_UTF8_BYTES)) {
+      throw new IllegalArgumentException(
+          "live runtime request exceeds " + MAX_LIVE_RUNTIME_JSON_UTF8_BYTES + " UTF-8 bytes");
+    }
+    byte[] requestBytes = requestJson.getBytes(StandardCharsets.UTF_8);
+    DirectBufferScratch scratch = DIRECT_BUFFER_SCRATCH.get();
+    ByteBuffer request = scratch.request(requestBytes.length);
+    request.put(requestBytes);
+    ((Buffer) request).flip();
+
+    int initialCapacity = Math.max(256, Math.min(MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES, 4096));
+    ByteBuffer response = scratch.response(initialCapacity);
+    int written =
+        invokeLiveCashStockBufferNative(
+            handleId, operation, requestBytes.length, request, response);
+    if (written == BUFFER_STATUS_RESPONSE_TOO_SMALL) {
+      int required = requiredResponseBytes(response);
+      if (required <= initialCapacity || required > MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES) {
+        throw new IllegalStateException("live native response capacity is invalid: " + required);
+      }
+      response = scratch.response(required);
+      written =
+          invokeLiveCashStockBufferNative(
+              handleId, operation, requestBytes.length, request, response);
+    }
+    if (written < 0) {
+      throw new IllegalStateException(
+          "live native direct-buffer operation failed: status="
+              + written
+              + " operation="
+              + operation);
+    }
+    if (written > MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES || written > response.capacity()) {
+      throw new IllegalStateException("live native response length is out of range: " + written);
+    }
+    ByteBuffer responseView = response.duplicate();
+    ((Buffer) responseView).limit(written);
+    return StandardCharsets.UTF_8.decode(responseView).toString();
+  }
+
+  private static int requiredResponseBytes(ByteBuffer response) {
+    if (response.capacity() < Integer.BYTES) {
+      throw new IllegalStateException("native response did not expose a required length");
+    }
+    int required = response.getInt(0);
+    if (required < 0) {
+      throw new IllegalStateException("native response required length is negative: " + required);
+    }
+    return required;
+  }
+
+  /** 每个 owner 线程复用小容量 direct buffer；超出保留阈值时按调用临时分配。 */
+  private static final class DirectBufferScratch {
+    private ByteBuffer request;
+    private ByteBuffer response;
+
+    private ByteBuffer request(int capacity) {
+      if (capacity > MAX_REUSABLE_DIRECT_BUFFER_BYTES) {
+        return ByteBuffer.allocateDirect(capacity);
+      }
+      request = reusable(request, capacity);
+      ((Buffer) request).clear();
+      return request;
+    }
+
+    private ByteBuffer response(int capacity) {
+      if (capacity > MAX_REUSABLE_DIRECT_BUFFER_BYTES) {
+        return ByteBuffer.allocateDirect(capacity);
+      }
+      response = reusable(response, capacity);
+      ((Buffer) response).clear();
+      return response;
+    }
+
+    private static ByteBuffer reusable(ByteBuffer current, int capacity) {
+      if (current != null && current.capacity() >= capacity) {
+        return current;
+      }
+      return ByteBuffer.allocateDirect(Math.max(capacity, 256));
+    }
+  }
+
+  private static String bufferStatusName(int status) {
+    if (status == BUFFER_STATUS_INVALID_BUFFER) {
+      return "SXB-BUFFER-INVALID";
+    }
+    if (status == BUFFER_STATUS_INVALID_REQUEST) {
+      return "SXB-BUFFER-REQUEST";
+    }
+    if (status == BUFFER_STATUS_RESPONSE_TOO_SMALL) {
+      return "SXB-BUFFER-CAPACITY";
+    }
+    if (status == BUFFER_STATUS_INVALID_OPERATION) {
+      return "SXB-BUFFER-OPERATION";
+    }
+    if (status == BUFFER_STATUS_RESPONSE_TOO_LARGE) {
+      return "SXB-BUFFER-RANGE";
+    }
+    return "SXB-BUFFER-UNKNOWN";
+  }
+
+  private static void requireStatus(String result, String status) {
+    String token = "\"status\":\"" + status + "\"";
+    if (!result.contains(token)) {
+      throw new IllegalStateException("native handle result was not " + status + ": " + result);
+    }
+  }
+
+  private static long parseHandleId(String result) {
+    String token = "\"handle_id\":";
+    int offset = result.indexOf(token);
+    if (offset < 0) {
+      token = "\"handleId\":";
+      offset = result.indexOf(token);
+    }
+    if (offset < 0) {
+      throw new IllegalStateException("native handle result has no handle_id: " + result);
+    }
+    int start = offset + token.length();
+    int end = start;
+    while (end < result.length() && Character.isDigit(result.charAt(end))) {
+      end++;
+    }
+    if (end == start) {
+      throw new IllegalStateException("native handle result has an invalid handle_id: " + result);
+    }
+    try {
+      return Long.parseLong(result.substring(start, end));
+    } catch (NumberFormatException failure) {
+      throw new IllegalStateException("native handle id is out of range: " + result, failure);
+    }
+  }
+
+  private static boolean exceedsUtf8ByteLimit(String value, int maximumBytes) {
+    long bytes = 0L;
+    for (int index = 0; index < value.length(); ) {
+      int codePoint = value.codePointAt(index);
+      if (codePoint <= 0x7f) {
+        bytes += 1L;
+      } else if (codePoint <= 0x7ff) {
+        bytes += 2L;
+      } else if (codePoint <= 0xffff) {
+        bytes += 3L;
+      } else {
+        bytes += 4L;
+      }
+      if (bytes > maximumBytes) {
+        return true;
+      }
+      index += Character.charCount(codePoint);
+    }
+    return false;
+  }
+
+  /** 真实 live cash-stock 运行时 handle 的 owner 线程包装器。 */
+  public static final class LiveCashStockHandle implements AutoCloseable {
+    private final long handleId;
+    private final Thread ownerThread;
+    private volatile boolean closed;
+
+    private LiveCashStockHandle(long handleId, Thread ownerThread) {
+      if (handleId <= 0L) {
+        throw new IllegalArgumentException("handleId must be positive");
+      }
+      this.handleId = handleId;
+      this.ownerThread = Objects.requireNonNull(ownerThread, "ownerThread");
+    }
+
+    /**
+     * 返回原生 live handle 身份。
+     *
+     * @return 正 handle id
+     */
+    public long handleId() {
+      return handleId;
+    }
+
+    /**
+     * 在 owner 线程预检一个 fenced 订单。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String preview(String requestJson) {
+      requireOwnerThread();
+      return previewLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程提交一个 fenced 订单。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String submit(String requestJson) {
+      requireOwnerThread();
+      return submitLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程撤销一个 fenced 订单。
+     *
+     * @param requestJson 严格 fenced cancellation 请求
+     * @return 稳定 live handle 响应
+     */
+    public String cancel(String requestJson) {
+      requireOwnerThread();
+      return cancelLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程替换当前 tick 报价。
+     *
+     * @param requestJson 严格 fenced quotes 请求
+     * @return 稳定 live handle 响应
+     */
+    public String setQuotes(String requestJson) {
+      requireOwnerThread();
+      return setLiveCashStockQuotes(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程推进一个 tick。
+     *
+     * @param requestJson 严格 fenced advance 请求
+     * @return 稳定 live handle 响应
+     */
+    public String advanceTick(String requestJson) {
+      requireOwnerThread();
+      return advanceLiveCashStockTick(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程返回只读账户视图。
+     *
+     * @param requestJson 严格 fenced view 请求
+     * @return 稳定 live handle 响应
+     */
+    public String readView(String requestJson) {
+      requireOwnerThread();
+      return readViewLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程返回只读风险投影。
+     *
+     * @param requestJson 严格 fenced risk 请求
+     * @return 稳定 live handle 响应
+     */
+    public String readRisk(String requestJson) {
+      requireOwnerThread();
+      return readRiskLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程预留影子保证金容量。
+     *
+     * @param requestJson 严格 fenced margin-reserve 请求
+     * @return 稳定 live handle 响应
+     */
+    public String reserveMarginCapacity(String requestJson) {
+      requireOwnerThread();
+      return reserveMarginCapacityLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程结算影子保证金容量预占。
+     *
+     * @param requestJson 严格 fenced margin-settle 请求
+     * @return 稳定 live handle 响应
+     */
+    public String settleMarginCapacity(String requestJson) {
+      requireOwnerThread();
+      return settleMarginCapacityLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程预览一笔保证金多头订单。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String previewMarginLong(String requestJson) {
+      requireOwnerThread();
+      return previewMarginLongLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程提交一笔保证金多头订单。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String submitMarginLong(String requestJson) {
+      requireOwnerThread();
+      return submitMarginLongLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程提交一笔股票空头开仓委托。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String submitOpenShort(String requestJson) {
+      requireOwnerThread();
+      return submitOpenShortLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程预览一笔股票空头买入回补。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String previewCloseShort(String requestJson) {
+      requireOwnerThread();
+      return previewCloseShortLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程提交一笔股票空头买入回补。
+     *
+     * @param requestJson 严格 fenced submission 请求
+     * @return 稳定 live handle 响应
+     */
+    public String submitCloseShort(String requestJson) {
+      requireOwnerThread();
+      return submitCloseShortLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程召回借券合同。
+     *
+     * @param requestJson 严格 fenced recall 请求
+     * @return 稳定 live handle 响应
+     */
+    public String recallBorrow(String requestJson) {
+      requireOwnerThread();
+      return recallBorrowLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程执行强制买券。
+     *
+     * @param requestJson 严格 fenced buy-in 请求
+     * @return 稳定 live handle 响应
+     */
+    public String executeBuyIn(String requestJson) {
+      requireOwnerThread();
+      return executeBuyInLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程返回完整账户快照。
+     *
+     * @param requestJson 严格 fenced account-snapshot 请求
+     * @return 稳定 live handle 响应
+     */
+    public String accountSnapshot(String requestJson) {
+      requireOwnerThread();
+      return accountSnapshotLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程返回完整订单视图。
+     *
+     * @param requestJson 严格 fenced order-snapshot 请求
+     * @return 稳定 live handle 响应
+     */
+    public String orderSnapshot(String requestJson) {
+      requireOwnerThread();
+      return orderSnapshotLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程返回 canonical 快照。
+     *
+     * @return 带 snapshotJson 的稳定 live handle 响应
+     */
+    public String snapshot() {
+      requireOwnerThread();
+      return snapshotLiveCashStock(handleId);
+    }
+
+    /**
+     * 关闭原生 handle；再次调用会命中原生 tombstone。
+     *
+     * @return 稳定 live handle 响应
+     */
+    public String closeHandle() {
+      requireOwnerThread();
+      String result = closeLiveCashStock(handleId);
+      if (result.contains("\"status\":\"CLOSED\"")) {
+        closed = true;
+      }
+      return result;
+    }
+
+    /**
+     * 判断原生关闭是否成功完成。
+     *
+     * @return 成功 close 响应后为 {@code true}
+     */
+    public boolean isClosed() {
+      return closed;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void close() {
+      String result = closeHandle();
+      if (!result.contains("\"status\":\"CLOSED\"")
+          && !result.contains("\"diagnosticCode\":\"SXB-LIVE-HANDLE-CLOSED\"")) {
+        throw new IllegalStateException("live cash-stock close failed: " + result);
+      }
+    }
+
+    private void requireOwnerThread() {
+      if (Thread.currentThread() != ownerThread) {
+        throw new IllegalStateException("live cash-stock handle must be used by its owner thread");
+      }
+    }
+  }
+
+  /** 原生 stateful shadow handle 的 owner 线程包装器。 */
+  public static final class StatefulShadowHandle implements AutoCloseable {
+    private final long handleId;
+    private final Thread ownerThread;
+    private volatile boolean closed;
+
+    private StatefulShadowHandle(long handleId, Thread ownerThread) {
+      if (handleId <= 0L) {
+        throw new IllegalArgumentException("handleId must be positive");
+      }
+      this.handleId = handleId;
+      this.ownerThread = Objects.requireNonNull(ownerThread, "ownerThread");
+    }
+
+    /**
+     * 返回原生 handle 身份。
+     *
+     * @return 正 handle id
+     */
+    public long handleId() {
+      return handleId;
+    }
+
+    /**
+     * 在 owner 线程打开 handle。
+     *
+     * @return 稳定 JSON 结果
+     */
+    public String openShadow() {
+      requireOwnerThread();
+      return openStatefulShadowBuffered(handleId);
+    }
+
+    /**
+     * 在 owner 线程应用一个 bounded 命令。
+     *
+     * @param requestJson 命令请求
+     * @return 稳定 JSON 结果
+     */
+    public String commandShadow(String requestJson) {
+      requireOwnerThread();
+      return commandStatefulShadowBuffered(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程保存 value-only shadow 进度。
+     *
+     * @param requestJson 保存请求
+     * @return 稳定 JSON 结果
+     */
+    public String saveShadow(String requestJson) {
+      requireOwnerThread();
+      return saveStatefulShadowBuffered(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程返回快照。
+     *
+     * @return 稳定 JSON 结果
+     */
+    public String snapshotShadow() {
+      requireOwnerThread();
+      return snapshotStatefulShadowBuffered(handleId);
+    }
+
+    /**
+     * 关闭原生 handle；再次调用会命中原生 tombstone。
+     *
+     * @return 稳定 JSON 结果
+     */
+    public String closeShadow() {
+      requireOwnerThread();
+      String result = closeStatefulShadowBuffered(handleId);
+      if (result.contains("\"status\":\"CLOSED\"")) {
+        closed = true;
+      }
+      return result;
+    }
+
+    /**
+     * 判断最近一次 close 调用是否成功完成。
+     *
+     * @return 成功 close 响应后为 {@code true}
+     */
+    public boolean isClosed() {
+      return closed;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public void close() {
+      String result = closeShadow();
+      if (!result.contains("\"status\":\"CLOSED\"")
+          && !result.contains("\"diagnostic_code\":\"SXB-HANDLE-CLOSED\"")) {
+        throw new IllegalStateException("stateful shadow close failed: " + result);
+      }
+    }
+
+    private void requireOwnerThread() {
+      if (Thread.currentThread() != ownerThread) {
+        throw new IllegalStateException("stateful shadow handle must be used by its owner thread");
+      }
+    }
+  }
+
+  /** 不可变的进程内 native bridge probe 结果。 */
+  public static final class ProbeResult {
+    private final boolean available;
+    private final int abiVersion;
+    private final String library;
+    private final String diagnosticCode;
+
+    private ProbeResult(boolean available, int abiVersion, String library, String diagnosticCode) {
+      this.available = available;
+      this.abiVersion = abiVersion;
+      this.library = library;
+      this.diagnosticCode = diagnosticCode;
+    }
+
+    private static ProbeResult available(int abiVersion, String library) {
+      return new ProbeResult(true, abiVersion, library, "");
+    }
+
+    /**
+     * 创建一个明确的原生不可用结果。
+     *
+     * @param diagnosticCode 稳定诊断码
+     * @return 带诊断码的不可用结果
+     */
+    public static ProbeResult unavailable(String diagnosticCode) {
+      return new ProbeResult(false, -1, null, diagnosticCode);
+    }
+
+    /**
+     * 返回加载与 ABI 校验是否成功。
+     *
+     * @return 仅在原生 ABI 握手成功后为 {@code true}
+     */
+    public boolean available() {
+      return available;
+    }
+
+    /**
+     * 返回协商后的 ABI 版本。
+     *
+     * @return 协商 ABI 版本；不可用时为 {@code -1}
+     */
+    public int abiVersion() {
+      return abiVersion;
+    }
+
+    /**
+     * 返回已加载 DLL 路径。
+     *
+     * @return 已加载路径；不可用时为空
+     */
+    public Optional<String> library() {
+      return Optional.ofNullable(library);
+    }
+
+    /**
+     * 返回稳定诊断码。
+     *
+     * @return 诊断码；成功时为空字符串
+     */
+    public String diagnosticCode() {
+      return diagnosticCode;
+    }
+  }
+}

@@ -1,0 +1,364 @@
+/*
+ * 职责：把共享 retained 组件树的填充、边框、纹理、文本和裁剪命令绘制到 Java2D。
+ * 输入/输出：Graphics2D 与逻辑 UiRect 输出离屏像素；不创建第二套页面布局。
+ * 边界：仅供 LAYOUT SCHEMATIC 预览，不证明游戏 GL 字体、纹理绑定、DPI 或输入。
+ * 失败语义：纹理缺失返回 false；绘制异常由调用方保留，不用于伪造视觉通过。
+ * 最近修改：2026-12-14。
+ */
+package org.sectorbourse.preview;
+
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.awt.geom.Line2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import javax.imageio.ImageIO;
+import org.sectorbourse.adapters.starsector.ui.framework.UiLogicalFontV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
+import org.sectorbourse.adapters.starsector.ui.framework.UiRenderContext;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTexture;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
+
+/** 共享 retained tree 的 Java2D 示意后端。 */
+final class Java2DUiRenderContext implements UiRenderContext {
+  private static final Map<String, BufferedImage> IMAGES = new HashMap<String, BufferedImage>();
+
+  private final Graphics2D graphics;
+  private final UiTheme theme;
+  private final long animationTimeNanos;
+  private final ArrayList<Shape> clips = new ArrayList<Shape>();
+  private final Deque<Float> opacities = new ArrayDeque<Float>();
+  private final Map<String, Font> fonts = new HashMap<String, Font>();
+
+  Java2DUiRenderContext(Graphics2D graphics) {
+    this(graphics, System.nanoTime());
+  }
+
+  Java2DUiRenderContext(Graphics2D graphics, long animationTimeNanos) {
+    this.graphics = Objects.requireNonNull(graphics, "graphics");
+    theme = UiTheme.defaults();
+    this.animationTimeNanos = animationTimeNanos;
+  }
+
+  @Override
+  public UiTheme theme() {
+    return theme;
+  }
+
+  @Override
+  public long animationTimeNanos() {
+    return animationTimeNanos;
+  }
+
+  @Override
+  public float textWidth(String text, String fontKey) {
+    Font font = font(fontKey);
+    return graphics.getFontMetrics(font).stringWidth(text == null ? "" : text);
+  }
+
+  @Override
+  public int lineHeight(String fontKey) {
+    return graphics.getFontMetrics(font(fontKey)).getHeight();
+  }
+
+  @Override
+  public void fill(UiRect bounds, int argb, float opacity) {
+    if (!bounds.isPositive()) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.fillRect(
+        Math.round(bounds.x()),
+        Math.round(bounds.y()),
+        Math.max(1, Math.round(bounds.width())),
+        Math.max(1, Math.round(bounds.height())));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void fillBatch(List<UiRect> bounds, int argb, float opacity) {
+    if (bounds == null || bounds.isEmpty()) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    for (UiRect rect : bounds) {
+      if (rect == null || !rect.isPositive()) {
+        continue;
+      }
+      graphics.fillRect(
+          Math.round(rect.x()),
+          Math.round(rect.y()),
+          Math.max(1, Math.round(rect.width())),
+          Math.max(1, Math.round(rect.height())));
+    }
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void fillRounded(UiRect bounds, float radius, int argb, float opacity) {
+    if (bounds == null || !bounds.isPositive() || !(opacity > 0f)) {
+      return;
+    }
+    float clampedRadius =
+        Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.fill(
+        new RoundRectangle2D.Float(
+            bounds.x(),
+            bounds.y(),
+            bounds.width(),
+            bounds.height(),
+            clampedRadius * 2f,
+            clampedRadius * 2f));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void drawLine(
+      float x1, float y1, float x2, float y2, int argb, float width, float opacity) {
+    if (!Float.isFinite(x1)
+        || !Float.isFinite(y1)
+        || !Float.isFinite(x2)
+        || !Float.isFinite(y2)
+        || !Float.isFinite(width)
+        || width <= 0f) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.setStroke(new BasicStroke(Math.max(1f, width)));
+    graphics.draw(new Line2D.Float(x1, y1, x2, y2));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void drawLines(List<LineSegment> lines, int argb, float width, float opacity) {
+    if (lines == null || lines.isEmpty() || !Float.isFinite(width) || width <= 0f) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.setStroke(new BasicStroke(Math.max(1f, width)));
+    for (LineSegment line : lines) {
+      if (line != null) {
+        graphics.draw(new Line2D.Float(line.x1(), line.y1(), line.x2(), line.y2()));
+      }
+    }
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void stroke(UiRect bounds, int argb, float borderWidth, float opacity) {
+    if (!bounds.isPositive() || borderWidth <= 0f) {
+      return;
+    }
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.setStroke(new BasicStroke(Math.max(1f, borderWidth)));
+    graphics.drawRect(
+        Math.round(bounds.x()),
+        Math.round(bounds.y()),
+        Math.max(1, Math.round(bounds.width()) - 1),
+        Math.max(1, Math.round(bounds.height()) - 1));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void strokeRounded(
+      UiRect bounds, float radius, int argb, float borderWidth, float opacity) {
+    if (bounds == null || !bounds.isPositive() || !(borderWidth > 0f) || !(opacity > 0f)) {
+      return;
+    }
+    float clampedRadius =
+        Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) * 0.5f));
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setColor(color(argb));
+    graphics.setStroke(new BasicStroke(Math.max(1f, borderWidth)));
+    graphics.draw(
+        new RoundRectangle2D.Float(
+            bounds.x(),
+            bounds.y(),
+            Math.max(1f, bounds.width() - 1f),
+            Math.max(1f, bounds.height() - 1f),
+            clampedRadius * 2f,
+            clampedRadius * 2f));
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void drawText(
+      String text,
+      UiRect bounds,
+      String fontKey,
+      int argb,
+      float opacity,
+      UiTextAlignment alignment) {
+    if (!bounds.isPositive() || text == null || text.isEmpty()) {
+      return;
+    }
+    Font font = font(fontKey);
+    FontMetrics metrics = graphics.getFontMetrics(font);
+    int width = metrics.stringWidth(text);
+    int x = Math.round(bounds.x());
+    if (alignment == UiTextAlignment.CENTER) {
+      x += Math.max(0, Math.round((bounds.width() - width) * 0.5f));
+    } else if (alignment == UiTextAlignment.RIGHT) {
+      x += Math.max(0, Math.round(bounds.width() - width));
+    }
+    int baseline =
+        Math.round(bounds.y() + (bounds.height() - metrics.getHeight()) * 0.5f)
+            + metrics.getAscent();
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(AlphaComposite.SrcOver.derive(effectiveOpacity(argb >>> 24, opacity)));
+    graphics.setFont(font);
+    graphics.setColor(color(argb));
+    graphics.drawString(text, x, baseline);
+    graphics.setComposite(previous);
+  }
+
+  @Override
+  public void drawSprite(
+      String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {
+    drawSpriteIfAvailable(resourceKey, bounds, tintArgb, opacity, fitMode);
+  }
+
+  @Override
+  public boolean drawSpriteIfAvailable(
+      String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {
+    if (!bounds.isPositive()) {
+      return false;
+    }
+    BufferedImage image = image(resourceKey);
+    if (image == null) {
+      return false;
+    }
+    float targetWidth = bounds.width();
+    float targetHeight = bounds.height();
+    if (fitMode == UiTexture.FitMode.FIT) {
+      float scale = Math.min(targetWidth / image.getWidth(), targetHeight / image.getHeight());
+      targetWidth = image.getWidth() * scale;
+      targetHeight = image.getHeight() * scale;
+    }
+    float x = bounds.x() + (bounds.width() - targetWidth) * 0.5f;
+    float y = bounds.y() + (bounds.height() - targetHeight) * 0.5f;
+    Composite previous = graphics.getComposite();
+    graphics.setComposite(
+        AlphaComposite.SrcOver.derive(effectiveOpacity(tintArgb >>> 24, opacity)));
+    graphics.drawImage(
+        image,
+        Math.round(x),
+        Math.round(y),
+        Math.max(1, Math.round(targetWidth)),
+        Math.max(1, Math.round(targetHeight)),
+        null);
+    graphics.setComposite(previous);
+    return true;
+  }
+
+  @Override
+  public void pushOpacity(float opacity) {
+    if (!Float.isFinite(opacity) || opacity < 0f || opacity > 1f) {
+      throw new IllegalArgumentException("opacity must be in [0, 1]");
+    }
+    opacities.addLast(Float.valueOf(opacity));
+  }
+
+  @Override
+  public void popOpacity() {
+    if (!opacities.isEmpty()) {
+      opacities.removeLast();
+    }
+  }
+
+  @Override
+  public void pushClip(UiRect clip) {
+    clips.add(graphics.getClip());
+    if (clip == null || !clip.isPositive()) {
+      graphics.setClip(0, 0, 0, 0);
+      return;
+    }
+    graphics.clipRect(
+        Math.round(clip.x()),
+        Math.round(clip.y()),
+        Math.max(1, Math.round(clip.width())),
+        Math.max(1, Math.round(clip.height())));
+  }
+
+  @Override
+  public void popClip() {
+    if (!clips.isEmpty()) {
+      graphics.setClip(clips.remove(clips.size() - 1));
+    }
+  }
+
+  private Font font(String fontKey) {
+    Font cached = fonts.get(fontKey);
+    if (cached != null) {
+      return cached;
+    }
+    UiLogicalFontV1.SpecV1 spec = UiLogicalFontV1.resolve(fontKey);
+    Font created =
+        new Font(UiLogicalFontV1.FAMILY, spec.bold() ? Font.BOLD : Font.PLAIN, spec.pixelSize());
+    fonts.put(fontKey, created);
+    return created;
+  }
+
+  private float effectiveOpacity(int alphaByte, float opacity) {
+    float result = Math.max(0, Math.min(255, alphaByte)) / 255f;
+    result *= Math.max(0f, Math.min(1f, opacity));
+    for (Float parent : opacities) {
+      result *= parent.floatValue();
+    }
+    return Math.max(0f, Math.min(1f, result));
+  }
+
+  private static BufferedImage image(String resourceKey) {
+    if (resourceKey == null || resourceKey.trim().isEmpty()) {
+      return null;
+    }
+    if (IMAGES.containsKey(resourceKey)) {
+      return IMAGES.get(resourceKey);
+    }
+    BufferedImage loaded = null;
+    String normalized = resourceKey.startsWith("/") ? resourceKey : "/" + resourceKey;
+    try (InputStream input = Java2DUiRenderContext.class.getResourceAsStream(normalized)) {
+      if (input != null) {
+        loaded = ImageIO.read(input);
+      }
+    } catch (IOException ignored) {
+      loaded = null;
+    }
+    IMAGES.put(resourceKey, loaded);
+    return loaded;
+  }
+
+  private static Color color(int argb) {
+    return new Color(argb, true);
+  }
+}

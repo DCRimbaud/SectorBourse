@@ -1,0 +1,91 @@
+/*
+ * 职责：玩家钱包出现后，以有限次数重试新战役运行时 bootstrap。
+ * 边界：脚本只在战役主线程按帧推进，不进入存档、不创建后台线程，也不直接修改钱包、账本或订单。
+ */
+package org.sectorbourse.adapters.starsector;
+
+import com.fs.starfarer.api.EveryFrameScript;
+import com.fs.starfarer.api.Global;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
+import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+
+/**
+ * 玩家钱包出现后，对全新运行时引导执行的有界瞬时重试。
+ *
+ * <p>脚本由战役主线程每帧推进，按固定真实时间间隔调用幂等回调；成功、异常或达到 {@link #MAX_ATTEMPTS}
+ * 后立即结束。它不进入存档、不创建后台线程，也不直接修改钱包、账本、订单或运行时。
+ */
+public final class StarsectorBootstrapRetryScript implements EveryFrameScript {
+  /** 两次引导尝试之间的最小真实秒数。 */
+  public static final float POLL_INTERVAL_SECONDS = 0.25f;
+
+  /** 真实单调时钟重试间隔，避免时间倍速把一次延迟耗尽成多次重试。 */
+  private static final long POLL_INTERVAL_NANOS = (long) (POLL_INTERVAL_SECONDS * 1_000_000_000f);
+
+  /** 瞬时重试放弃前的最大尝试次数。 */
+  public static final int MAX_ATTEMPTS = 120;
+
+  private static final Logger LOG = Global.getLogger(StarsectorBootstrapRetryScript.class);
+
+  private final BooleanSupplier bootstrapAttempt;
+  private final LongSupplier nanoClock;
+  private long lastAttemptNanos;
+  private int attempts;
+  private boolean done;
+
+  /** 创建有界的新运行时引导重试；回调必须在游戏主线程返回运行时就绪状态。 */
+  public StarsectorBootstrapRetryScript(BooleanSupplier bootstrapAttempt) {
+    this(bootstrapAttempt, System::nanoTime);
+  }
+
+  StarsectorBootstrapRetryScript(BooleanSupplier bootstrapAttempt, LongSupplier nanoClock) {
+    this.bootstrapAttempt = Objects.requireNonNull(bootstrapAttempt, "bootstrapAttempt");
+    this.nanoClock = Objects.requireNonNull(nanoClock, "nanoClock");
+    this.lastAttemptNanos = nanoClock.getAsLong();
+  }
+
+  @Override
+  public boolean isDone() {
+    return done;
+  }
+
+  @Override
+  public boolean runWhilePaused() {
+    return false;
+  }
+
+  @Override
+  public void advance(float amount) {
+    if (done) {
+      return;
+    }
+    long now = nanoClock.getAsLong();
+    if (now - lastAttemptNanos < POLL_INTERVAL_NANOS) {
+      return;
+    }
+    lastAttemptNanos = now;
+    attempts++;
+    SectorBourseDiagnosticLog.developer(
+        LOG, "SXB-DEV-BOOTSTRAP", "attempt=" + attempts + "/" + MAX_ATTEMPTS);
+    try {
+      if (bootstrapAttempt.getAsBoolean()) {
+        done = true;
+        LOG.info("[SXB][SAVE] Deferred fresh runtime bootstrap completed.");
+        return;
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      done = true;
+      SectorBourseDiagnosticLog.warn(
+          LOG, "SXB-BOOTSTRAP-RETRY", "deferred fresh runtime bootstrap", failure);
+      return;
+    }
+    if (attempts >= MAX_ATTEMPTS) {
+      done = true;
+      LOG.warn(
+          "[SXB][SAVE] Deferred fresh runtime bootstrap exhausted " + MAX_ATTEMPTS + " attempts.");
+    }
+  }
+}

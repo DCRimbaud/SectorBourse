@@ -1,0 +1,280 @@
+/*
+ * 职责：在原版月度报告结算前，把玩家已提交净持仓的模拟股息写入当前月报收入和支出。
+ * 输入/输出：月末经济 tick 读取活动运行时同一提交快照，输出一个原版 MonthlyReport 分组及逐标的行。
+ * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；原版月报负责唯一一次入账。
+ * 失败语义：缺少运行时、持仓价格或规范输入时不写月报；重复触发覆盖同一节点，不累计重复发钱。
+ */
+package org.sectorbourse.adapters.starsector.market;
+
+import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.econ.MonthlyReport;
+import com.fs.starfarer.api.campaign.econ.MonthlyReport.FDNode;
+import com.fs.starfarer.api.campaign.listeners.EconomyTickListener;
+import com.fs.starfarer.api.impl.campaign.shared.SharedData;
+import com.fs.starfarer.api.ui.TooltipMakerAPI;
+import com.fs.starfarer.api.ui.TooltipMakerAPI.TooltipCreator;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
+import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
+import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
+import org.sectorbourse.adapters.starsector.settings.CompanyDisplayNameSettings;
+import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
+import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
+import org.sectorbourse.contracts.account.PositionLotV1;
+import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
+import org.sectorbourse.contracts.company.CompanyCatalogV1;
+import org.sectorbourse.contracts.company.CompanyDisplayNameOverridesV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
+import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.contracts.risk.StockRiskPositionValuationV1;
+import org.sectorbourse.contracts.risk.StockRiskResultV1;
+import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
+
+/** 把月度模拟股息写入原版月报的 EconomyTickListener。 */
+public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyTickListener {
+  private static final Logger LOG =
+      Global.getLogger(StarsectorMonthlyDividendIncomeListenerV1.class);
+  static final String GROUP_KEY = "sector_bourse_monthly_dividends";
+  private static final String GROUP_CUSTOM = "sector_bourse.monthly_dividends";
+  private static final long FAILURE_LOG_INTERVAL_NANOS = 30_000_000_000L;
+
+  private long lastFailureLogNanos = Long.MIN_VALUE;
+
+  @Override
+  public void reportEconomyTick(int iterIndex) {
+    if (!isLastEconomyIteration(iterIndex)) {
+      return;
+    }
+    try {
+      Optional<TradingRuntimeSessionV1> runtimeOptional =
+          SectorBourseModPlugin.tradingRuntimeSession();
+      if (!runtimeOptional.isPresent() || runtimeOptional.get().isClosed()) {
+        return;
+      }
+      TradingRuntimeSessionV1 runtime = runtimeOptional.get();
+      CoreSessionRuntimeReadSnapshotV1 snapshot =
+          runtime.readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
+      Map<String, Long> signedPositions = signedPositions(snapshot);
+      if (signedPositions.isEmpty()) {
+        clearCurrentReportDividend();
+        return;
+      }
+      StarsectorMonthlyDividendIncomeProjectionV1.ProjectionV1 projection =
+          StarsectorMonthlyDividendIncomeProjectionV1.INSTANCE.project(
+              signedPositions, cleanMarks(snapshot));
+      writeToCurrentReport(runtime, projection);
+      if (!projection.lines().isEmpty()) {
+        LOG.info(
+            "[SXB][DIVIDEND] Monthly report income prepared: incomeMinor="
+                + projection.totalIncome().minorUnits()
+                + " upkeepMinor="
+                + projection.totalUpkeep().minorUnits()
+                + " lines="
+                + projection.lines().size());
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      logFailureThrottled(failure);
+    }
+  }
+
+  @Override
+  public void reportEconomyMonthEnd() {
+    // 月报节点必须在 CoreScript.reportEconomyMonthEnd 读取并结算当前报告前写入。
+  }
+
+  private static boolean isLastEconomyIteration(int iterIndex) {
+    if (Global.getSettings() == null || iterIndex < 0) {
+      return false;
+    }
+    float configuredIterations = Global.getSettings().getFloat("economyIterPerMonth");
+    if (Float.isNaN(configuredIterations)
+        || Float.isInfinite(configuredIterations)
+        || configuredIterations < 1f) {
+      return false;
+    }
+    int iterationsPerMonth = (int) configuredIterations;
+    return iterationsPerMonth > 0 && iterIndex == iterationsPerMonth - 1;
+  }
+
+  private static Map<String, Long> signedPositions(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+    Map<String, Long> result = new TreeMap<String, Long>();
+    Optional<StockRiskResultV1> riskResult = snapshot.riskResult();
+    if (riskResult.isPresent() && riskResult.get().snapshot().isPresent()) {
+      StockRiskSnapshotV1 risk = riskResult.get().snapshot().get();
+      for (StockRiskPositionValuationV1 position : risk.positions()) {
+        addSignedUnits(result, position.instrumentId(), position.signedUnits());
+      }
+      return result;
+    }
+    for (PositionLotV1 lot : snapshot.positions()) {
+      addSignedUnits(result, lot.instrumentId(), lot.signedQuantity());
+    }
+    return result;
+  }
+
+  private static void addSignedUnits(
+      Map<String, Long> positions, String instrumentId, long signedUnits) {
+    Long existing = positions.get(instrumentId);
+    long total = existing == null ? signedUnits : Math.addExact(existing.longValue(), signedUnits);
+    if (total == 0L) {
+      positions.remove(instrumentId);
+    } else {
+      positions.put(instrumentId, Long.valueOf(total));
+    }
+  }
+
+  private static Map<String, Price> cleanMarks(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+    Map<String, Price> result = new TreeMap<String, Price>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry :
+        snapshot.marketStates().entrySet()) {
+      result.put(entry.getKey(), entry.getValue().snapshot().cleanMark());
+    }
+    return result;
+  }
+
+  private static void writeToCurrentReport(
+      TradingRuntimeSessionV1 runtime,
+      StarsectorMonthlyDividendIncomeProjectionV1.ProjectionV1 projection) {
+    MonthlyReport report = SharedData.getData().getCurrentReport();
+    TerminalLocalization localization = TerminalLocalization.load();
+    String locale = localization.requestedLocale();
+    CompanyCatalogV1 catalog = CompanyCatalogSettings.load();
+    CompanyDisplayNameOverridesV1 displayNameOverrides = CompanyDisplayNameSettings.load();
+    List<ChildPresentation> children = new ArrayList<ChildPresentation>();
+    for (StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line : projection.lines()) {
+      children.add(
+          new ChildPresentation(
+              line,
+              companyDisplayName(
+                  runtime, line.instrumentId(), locale, catalog, displayNameOverrides)));
+    }
+    FDNode group = replaceDividendAmounts(report, children);
+    if (group == null) {
+      return;
+    }
+    group.name = localization.text("sxb.ui.dividend.auto.group", "Sector Bourse dividends");
+    group.icon = Global.getSettings().getSpriteName("income_report", "generic_income");
+    group.custom = GROUP_CUSTOM;
+    group.tooltipCreator =
+        new TextTooltip(
+            localization.text(
+                "sxb.ui.dividend.auto.tooltip", "Auto-paid through the game's monthly report."));
+    for (ChildPresentation childPresentation : children) {
+      StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line = childPresentation.line;
+      FDNode child = report.getNode(group, line.instrumentId());
+      child.icon =
+          Global.getSettings()
+              .getSpriteName(
+                  "income_report", line.payable() ? "generic_expense" : "generic_income");
+    }
+  }
+
+  private static void clearCurrentReportDividend() {
+    MonthlyReport report = SharedData.getData().getCurrentReport();
+    replaceDividendAmounts(report, Collections.<ChildPresentation>emptyList());
+  }
+
+  /** 仅把实际金额写入叶子节点；分组自身金额保持 0，避免原版 computeTotals 递归求和时重复计入。 */
+  static FDNode replaceDividendAmounts(MonthlyReport report, List<ChildPresentation> children) {
+    Objects.requireNonNull(report, "report");
+    Objects.requireNonNull(children, "children");
+    FDNode root = report.getRoot();
+    if (children.isEmpty()) {
+      root.getChildren().remove(GROUP_KEY);
+      report.computeTotals();
+      return null;
+    }
+    FDNode group = report.getNode(root, GROUP_KEY);
+    group.getChildren().clear();
+    group.income = 0f;
+    group.upkeep = 0f;
+    for (ChildPresentation childPresentation : children) {
+      StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line = childPresentation.line;
+      FDNode child = report.getNode(group, line.instrumentId());
+      child.name = childPresentation.displayName;
+      child.custom = line.instrumentId();
+      child.income = line.payable() ? 0f : credits(line.amount().minorUnits());
+      child.upkeep = line.payable() ? credits(line.amount().minorUnits()) : 0f;
+    }
+    report.computeTotals();
+    return group;
+  }
+
+  private static String companyDisplayName(
+      TradingRuntimeSessionV1 runtime,
+      String instrumentId,
+      String locale,
+      CompanyCatalogV1 catalog,
+      CompanyDisplayNameOverridesV1 displayNameOverrides) {
+    Optional<CompanyLifecycleStateV1> company = runtime.companyForInstrument(instrumentId);
+    if (company.isPresent()) {
+      String companyId = company.get().identity().companyId();
+      Optional<CompanyCatalogEntryV1> entry = catalog.findByCompanyId(companyId);
+      if (entry.isPresent()) {
+        CompanyCatalogEntryV1 catalogEntry = entry.get();
+        String baseName = catalogEntry.displayName(locale);
+        String name = displayNameOverrides.resolve(companyId, locale, baseName);
+        return name + " (" + catalogEntry.ticker() + ")";
+      }
+    }
+    return TerminalLocalization.load().text("sxb.ui.dividend.auto.security", "Holding");
+  }
+
+  private static float credits(long minorUnits) {
+    return minorUnits / (float) Money.MONEY_SCALE;
+  }
+
+  private void logFailureThrottled(Throwable failure) {
+    long now = System.nanoTime();
+    if (lastFailureLogNanos != Long.MIN_VALUE
+        && now - lastFailureLogNanos < FAILURE_LOG_INTERVAL_NANOS) {
+      return;
+    }
+    lastFailureLogNanos = now;
+    LOG.warn("[SXB][DIVIDEND] Monthly report dividend projection failed closed.", failure);
+  }
+
+  static final class ChildPresentation {
+    private final StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line;
+    private final String displayName;
+
+    ChildPresentation(
+        StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line, String displayName) {
+      this.line = Objects.requireNonNull(line, "line");
+      this.displayName = Objects.requireNonNull(displayName, "displayName");
+    }
+  }
+
+  private static final class TextTooltip implements TooltipCreator {
+    private final String text;
+
+    private TextTooltip(String text) {
+      this.text = Objects.requireNonNull(text, "text");
+    }
+
+    @Override
+    public boolean isTooltipExpandable(Object tooltipParam) {
+      return false;
+    }
+
+    @Override
+    public float getTooltipWidth(Object tooltipParam) {
+      return 450f;
+    }
+
+    @Override
+    public void createTooltip(TooltipMakerAPI tooltip, boolean expanded, Object tooltipParam) {
+      tooltip.addPara(text, 0f);
+    }
+  }
+}

@@ -1,0 +1,4 @@
+# Machine-local Codex, editor, and Obsidian state.
+.codex/
+.vscode/
+**/.obsidian/

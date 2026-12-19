@@ -1,0 +1,19 @@
+[package]
+name = "sxb-statestore"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2.workspace = true
+sxb-canonical.workspace = true
+sxb-ledger.workspace = true
+sxb-orders.workspace = true
+sxb-positions.workspace = true
+sxb-types.workspace = true
+
+[lints]
+workspace = true

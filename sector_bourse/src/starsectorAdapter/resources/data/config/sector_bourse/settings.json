@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 16,
+  "wallet": {
+    "extendCreditLimitTo64Bit": true
+  },
+  "display": {
+    "abbreviateLargeCreditAmounts": true,
+    "directionColorConvention": "chinese",
+    "language": "auto",
+    "initialWorkspace": "instrument",
+    "showDiagnosticsWorkspace": true,
+    "visibleOrderLimit": 5,
+    "visibleFillLimit": 5,
+    "visibleMarketLimit": 8,
+    "visibleIndustryLimit": 16,
+    "industryNamesPerMarketLimit": 4,
+    "showEconomyPreview": true,
+    "showParticipantAttribution": true,
+    "reduceMotion": false,
+    "developerMode": false,
+    "uiLoggingEnabled": true,
+    "uiLoggingDetailed": false
+  },
+  "testing": {
+    "enabled": false
+  },
+  "market": {
+    "multiInstrumentEnabled": true,
+    "maximumInstrumentCount": 100,
+    "ticksPerDay": 1,
+    "maximumCatchUpTicksPerFrame": 4,
+    "boardLotSize": 100
+  },
+  "products": {
+    "stockOnlyMode": true
+  },
+  "index": {
+    "compositeEnabled": true,
+    "industryEnabled": true,
+    "factionReadOnlyEnabled": true,
+    "minimumGroupComponents": 2,
+    "maximumIndustryIndices": 12,
+    "maximumFactionIndices": 8
+  },
+  "contracts": {
+    "commodityContractsEnabled": true,
+    "commodityContractCycleGameDays": 30,
+    "commodityContractSettlementWindowGameDays": 2,
+    "commodityContractMultiplierUnits": 100
+  },
+  "company": {
+    "displayNameOverridesZh": "",
+    "displayNameOverridesEn": "",
+    "includePlayerOwned": true,
+    "includeNonFunctional": false,
+    "includeBuilding": false,
+    "includeUpgrading": false,
+    "bootstrapSharesOutstandingBillions": 0.01,
+    "bootstrapMinimumMarketCapBillions": 6.3,
+    "bootstrapMaximumMarketCapBillions": 20.0,
+    "bootstrapFallbackPriceCredits": 1000.0
+  },
+  "companyNames": {
+    "playerCivil": "",
+    "playerResources": "",
+    "playerIndustry": "",
+    "playerMedicalResearch": "",
+    "playerFrontier": ""
+  },
+  "trading": {
+    "walletDepositCredits": 1000,
+    "walletWithdrawalCredits": 1000,
+    "primaryOrderQuantity": 100,
+    "secondaryOrderQuantity": 1000,
+    "marginLongEnabled": true,
+    "maximumLeverage": 2.0,
+    "shortSellingEnabled": true,
+    "defaultTimeInForce": "GTC",
+    "stopLossPercent": 5.0,
+    "stopProtectionPercent": 5.0
+  },
+  "orders": {
+    "maximumActiveOrdersPerAccount": 20
+  }
+}

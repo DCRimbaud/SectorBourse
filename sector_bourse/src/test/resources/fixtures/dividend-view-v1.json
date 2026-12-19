@@ -1,0 +1,73 @@
+{
+  "status": "DIVIDEND_VIEW",
+  "diagnosticCode": null,
+  "diagnostic": null,
+  "handleId": 1,
+  "sequence": 0,
+  "generation": "0000000001",
+  "dayId": 1,
+  "tick": 5,
+  "ledgerTick": 5,
+  "stateHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "result": {
+    "runtimeStateHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "serviceDay": 2,
+    "actions": [
+      {
+        "actionId": "dividend-action-a",
+        "companyId": "company-a",
+        "instrumentId": "equity:aaa",
+        "announceDay": 0,
+        "recordDay": 0,
+        "exDay": 1,
+        "payDay": 1,
+        "amountPerShareMinorUnits": 50,
+        "status": "PAYABLE",
+        "actionHash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    ],
+    "claims": [
+      {
+        "claimId": "dividend-claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "actionId": "dividend-action-a",
+        "accountId": "acct-player",
+        "instrumentId": "equity:aaa",
+        "quantityUnits": 100,
+        "direction": "RECEIVABLE",
+        "amountMinorUnits": 5000,
+        "recordDay": 0,
+        "claimHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      }
+    ],
+    "paymentReceipts": [
+      {
+        "claimId": "dividend-claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "actionId": "dividend-action-a",
+        "ledgerTransactionId": "ledger-dividend-a",
+        "status": "PARTIALLY_PAID",
+        "previousCumulativePaidMinorUnits": 0,
+        "paymentAmountMinorUnits": 1000,
+        "cumulativePaidMinorUnits": 1000,
+        "remainingAmountMinorUnits": 4000,
+        "observedDay": 2,
+        "receiptHash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      }
+    ],
+    "paymentItems": [
+      {
+        "claimId": "dividend-claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "actionId": "dividend-action-a",
+        "accountId": "acct-player",
+        "instrumentId": "equity:aaa",
+        "direction": "RECEIVABLE",
+        "claimAmountMinorUnits": 5000,
+        "cumulativePaidMinorUnits": 1000,
+        "remainingAmountMinorUnits": 4000,
+        "ledgerSource": "sector_bourse.dividend-payment/dividend-claim-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "claimHash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      }
+    ],
+    "activeScenario": "player"
+  },
+  "snapshotJson": null
+}

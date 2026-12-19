@@ -1,0 +1,12 @@
+sxb.common.mod.name
+sxb.common.action.confirm
+sxb.common.action.cancel
+sxb.common.status.ready
+sxb.ui.terminal.title
+sxb.ui.nav.overview
+sxb.ui.nav.accounts_risk
+sxb.ui.column.cash
+sxb.error.module.missing_dependency
+sxb.error.module.cycle
+sxb.error.module.disabled
+sxb.error.locale.missing_key

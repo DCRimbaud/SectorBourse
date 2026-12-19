@@ -1,0 +1,827 @@
+/*
+ * 职责：把框架的逻辑绘制命令转换为 Starsector 的逻辑坐标、OpenGL 矩形和 SpriteAPI 调用。
+ * 边界：不解析业务状态、不持有订单或账本；所有资源由宿主路径或 Global 设置提供。
+ * 线程/生命周期：只在战役 UI 主线程的 render/renderBelow 调用，不能在后台线程持有上下文。
+ * 最近修改：2026-12-17。
+ */
+package org.sectorbourse.adapters.starsector.ui.render;
+
+import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.graphics.SpriteAPI;
+import com.fs.starfarer.api.ui.PositionAPI;
+import java.awt.Color;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.apache.log4j.Logger;
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.GL11;
+import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.ui.framework.UiBlendMode;
+import org.sectorbourse.adapters.starsector.ui.framework.UiInsets;
+import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
+import org.sectorbourse.adapters.starsector.ui.framework.UiRenderContext;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTexture;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
+
+/** Starsector 的框架绘制后端。 */
+public final class StarsectorUiRenderContext implements UiRenderContext {
+  private static final Logger LOG = Logger.getLogger(StarsectorUiRenderContext.class);
+  private final PositionAPI position;
+  private final float alphaMult;
+  private final UiTheme theme;
+  // 纹理句柄属于宿主进程缓存；上下文仍只承载单帧裁剪和透明度栈。
+  private static final Map<String, SpriteAPI> SPRITES = new HashMap<String, SpriteAPI>();
+  private static final Map<String, float[]> SPRITE_SIZES = new HashMap<String, float[]>();
+  private static final int SPRITE_STATE_MASK =
+      GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT;
+  private final Deque<UiRect> clips = new ArrayDeque<UiRect>();
+  private final Deque<Float> opacities = new ArrayDeque<Float>();
+  private static boolean fontDrawFailureLogged;
+
+  /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
+  public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
+    this.position = Objects.requireNonNull(position, "position");
+    this.alphaMult = Math.max(0f, Math.min(1f, alphaMult));
+    this.theme = Objects.requireNonNull(theme, "theme");
+  }
+
+  @Override
+  public UiTheme theme() {
+    return theme;
+  }
+
+  @Override
+  public float textWidth(String text, String fontKey) {
+    StarsectorBitmapFontV1 font = StarsectorBitmapFontV1.loadForText(fontKey, text);
+    return font == null ? UiRenderContext.super.textWidth(text, fontKey) : font.measureWidth(text);
+  }
+
+  @Override
+  public void drawText(
+      String text,
+      UiRect bounds,
+      String fontKey,
+      int argb,
+      float opacity,
+      UiTextAlignment alignment) {
+    StarsectorBitmapFontV1 font = StarsectorBitmapFontV1.loadForText(fontKey, text);
+    if (font == null) {
+      return;
+    }
+    try {
+      font.drawLine(this, text, bounds, color(argb), opacity, alignment);
+    } catch (RuntimeException | LinkageError failure) {
+      if (markFontDrawFailureLogged()) {
+        SectorBourseDiagnosticLog.warnWithReason(
+            LOG, "SXB-UI-FONT-DRAW", "retained bitmap font draw", failure);
+      }
+    }
+  }
+
+  private static boolean markFontDrawFailureLogged() {
+    if (fontDrawFailureLogged) {
+      return false;
+    }
+    fontDrawFailureLogged = true;
+    return true;
+  }
+
+  @Override
+  public void fill(UiRect bounds, int argb, float opacity) {
+    if (bounds == null || !bounds.isPositive()) {
+      return;
+    }
+    fillHostRect(bounds.x(), bounds.y(), bounds.width(), bounds.height(), argb, opacity);
+  }
+
+  @Override
+  public void fillBatch(List<UiRect> bounds, int argb, float opacity) {
+    if (bounds == null || bounds.isEmpty()) {
+      return;
+    }
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    setColor(argb, opacity);
+    GL11.glBegin(GL11.GL_QUADS);
+    for (UiRect rect : bounds) {
+      if (rect == null || !rect.isPositive()) {
+        continue;
+      }
+      ScreenRect screen = screenRect(rect);
+      GL11.glVertex2f(screen.x, screen.y);
+      GL11.glVertex2f(screen.x + screen.width, screen.y);
+      GL11.glVertex2f(screen.x + screen.width, screen.y + screen.height);
+      GL11.glVertex2f(screen.x, screen.y + screen.height);
+    }
+    GL11.glEnd();
+    GL11.glPopAttrib();
+  }
+
+  @Override
+  public void fillRounded(UiRect bounds, float radius, int argb, float opacity) {
+    drawRoundedGeometry(bounds, radius, argb, opacity, 1f, true);
+  }
+
+  @Override
+  public void drawLine(
+      float x1, float y1, float x2, float y2, int argb, float width, float opacity) {
+    if (!Float.isFinite(x1)
+        || !Float.isFinite(y1)
+        || !Float.isFinite(x2)
+        || !Float.isFinite(y2)
+        || !Float.isFinite(width)
+        || width <= 0f) {
+      return;
+    }
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    GL11.glEnable(GL11.GL_LINE_SMOOTH);
+    GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+    GL11.glLineWidth(scaledLineWidth(width));
+    setColor(argb, opacity);
+    GL11.glBegin(GL11.GL_LINES);
+    GL11.glVertex2f(position.getX() + x1, position.getY() + position.getHeight() - y1);
+    GL11.glVertex2f(position.getX() + x2, position.getY() + position.getHeight() - y2);
+    GL11.glEnd();
+    GL11.glPopAttrib();
+  }
+
+  @Override
+  public void drawLines(List<LineSegment> lines, int argb, float width, float opacity) {
+    if (lines == null || lines.isEmpty() || !Float.isFinite(width) || width <= 0f) {
+      return;
+    }
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    GL11.glEnable(GL11.GL_LINE_SMOOTH);
+    GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+    GL11.glLineWidth(scaledLineWidth(width));
+    setColor(argb, opacity);
+    GL11.glBegin(GL11.GL_LINES);
+    for (LineSegment line : lines) {
+      if (line == null) {
+        continue;
+      }
+      GL11.glVertex2f(
+          position.getX() + line.x1(), position.getY() + position.getHeight() - line.y1());
+      GL11.glVertex2f(
+          position.getX() + line.x2(), position.getY() + position.getHeight() - line.y2());
+    }
+    GL11.glEnd();
+    GL11.glPopAttrib();
+  }
+
+  /**
+   * 使用宿主局部坐标直接填充矩形。
+   *
+   * <p>低频装饰一次会提交多个 1px 断口；该入口避免为每个断口创建临时 {@link UiRect}。
+   */
+  public void fillHostRect(float x, float y, float width, float height, int argb, float opacity) {
+    if (!Float.isFinite(x)
+        || !Float.isFinite(y)
+        || !Float.isFinite(width)
+        || !Float.isFinite(height)
+        || width <= 0f
+        || height <= 0f) {
+      return;
+    }
+    fillScreenRect(
+        position.getX() + x,
+        position.getY() + position.getHeight() - y - height,
+        width,
+        height,
+        argb,
+        opacity);
+  }
+
+  private void fillScreenRect(
+      float x, float y, float width, float height, int argb, float opacity) {
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    setColor(argb, opacity);
+    GL11.glRectf(x, y, x + width, y + height);
+    GL11.glPopAttrib();
+  }
+
+  @Override
+  public void stroke(UiRect bounds, int argb, float borderWidth, float opacity) {
+    if (bounds == null || !bounds.isPositive() || borderWidth <= 0f) {
+      return;
+    }
+    ScreenRect screen = screenRect(bounds);
+    if (!screen.isPositive()) {
+      return;
+    }
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    GL11.glEnable(GL11.GL_LINE_SMOOTH);
+    GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+    GL11.glLineWidth(scaledLineWidth(borderWidth));
+    setColor(argb, opacity);
+    GL11.glBegin(GL11.GL_LINE_LOOP);
+    GL11.glVertex2f(screen.x, screen.y);
+    GL11.glVertex2f(screen.x, screen.y + screen.height);
+    GL11.glVertex2f(screen.x + screen.width, screen.y + screen.height);
+    GL11.glVertex2f(screen.x + screen.width, screen.y);
+    GL11.glEnd();
+    GL11.glPopAttrib();
+  }
+
+  @Override
+  public void strokeRounded(
+      UiRect bounds, float radius, int argb, float borderWidth, float opacity) {
+    drawRoundedGeometry(bounds, radius, argb, opacity, borderWidth, false);
+  }
+
+  private void drawRoundedGeometry(
+      UiRect bounds,
+      float requestedRadius,
+      int argb,
+      float opacity,
+      float borderWidth,
+      boolean fill) {
+    if (bounds == null
+        || !bounds.isPositive()
+        || !(opacity > 0f)
+        || (!fill && !(borderWidth > 0f))) {
+      return;
+    }
+    float width = bounds.width();
+    float height = bounds.height();
+    float radius = Math.max(0f, Math.min(requestedRadius, Math.min(width, height) * 0.5f));
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
+    float left = bounds.x();
+    float top = bounds.y();
+    float right = bounds.right();
+    float bottom = bounds.bottom();
+    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+    GL11.glDisable(GL11.GL_TEXTURE_2D);
+    GL11.glEnable(GL11.GL_BLEND);
+    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+    setColor(argb, opacity);
+    if (fill) {
+      GL11.glBegin(GL11.GL_TRIANGLE_FAN);
+      GL11.glVertex2f(originX + (left + right) * 0.5f, originTop - (top + bottom) * 0.5f);
+    } else {
+      GL11.glEnable(GL11.GL_LINE_SMOOTH);
+      GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
+      GL11.glLineWidth(scaledLineWidth(borderWidth));
+      GL11.glBegin(GL11.GL_LINE_LOOP);
+    }
+    if (radius <= 0.5f) {
+      GL11.glVertex2f(originX + left, originTop - top);
+      GL11.glVertex2f(originX + right, originTop - top);
+      GL11.glVertex2f(originX + right, originTop - bottom);
+      GL11.glVertex2f(originX + left, originTop - bottom);
+      if (fill) {
+        GL11.glVertex2f(originX + left, originTop - top);
+      }
+    } else {
+      int steps = roundedArcSteps(radius);
+      GL11.glVertex2f(originX + left + radius, originTop - top);
+      GL11.glVertex2f(originX + right - radius, originTop - top);
+      emitRoundedArc(
+          originX, originTop, right - radius, top + radius, radius, -Math.PI * 0.5, steps);
+      GL11.glVertex2f(originX + right, originTop - (bottom - radius));
+      emitRoundedArc(originX, originTop, right - radius, bottom - radius, radius, 0.0, steps);
+      GL11.glVertex2f(originX + left + radius, originTop - bottom);
+      emitRoundedArc(
+          originX, originTop, left + radius, bottom - radius, radius, Math.PI * 0.5, steps);
+      GL11.glVertex2f(originX + left, originTop - (top + radius));
+      emitRoundedArc(originX, originTop, left + radius, top + radius, radius, Math.PI, steps);
+    }
+    GL11.glEnd();
+    GL11.glPopAttrib();
+  }
+
+  private static int roundedArcSteps(float radius) {
+    return Math.max(16, Math.min(96, (int) Math.ceil(radius * 3f)));
+  }
+
+  private static void emitRoundedArc(
+      float originX,
+      float originTop,
+      float centerX,
+      float centerY,
+      float radius,
+      double startAngle,
+      int steps) {
+    for (int step = 1; step <= steps; step++) {
+      double angle = startAngle + (Math.PI * 0.5) * step / steps;
+      float x = centerX + (float) Math.cos(angle) * radius;
+      float y = centerY + (float) Math.sin(angle) * radius;
+      GL11.glVertex2f(originX + x, originTop - y);
+    }
+  }
+
+  @Override
+  public void drawSprite(
+      String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {
+    tryDrawSprite(resourceKey, bounds, tintArgb, opacity, fitMode, UiBlendMode.NORMAL);
+  }
+
+  @Override
+  public void drawSprite(
+      String resourceKey,
+      UiRect bounds,
+      int tintArgb,
+      float opacity,
+      UiTexture.FitMode fitMode,
+      UiBlendMode blendMode) {
+    tryDrawSprite(resourceKey, bounds, tintArgb, opacity, fitMode, blendMode);
+  }
+
+  /**
+   * 尝试绘制纹理，并把资源缺失或宿主加载失败返回给调用方。
+   *
+   * <p>背景壳层需要知道纹理是否真正可用；普通组件仍使用无返回值的 {@link #drawSprite}，避免把资源错误扩散到整页。
+   */
+  public boolean tryDrawSprite(
+      String resourceKey,
+      UiRect bounds,
+      int tintArgb,
+      float opacity,
+      UiTexture.FitMode fitMode,
+      UiBlendMode blendMode) {
+    if (bounds == null || !bounds.isPositive() || resourceKey == null) {
+      return false;
+    }
+    SpriteAPI sprite;
+    try {
+      sprite = sprite(resourceKey);
+    } catch (RuntimeException | LinkageError failure) {
+      return false;
+    }
+    if (sprite.getTextureId() <= 0) {
+      return false;
+    }
+    float[] sourceSize = sourceSize(resourceKey, sprite);
+    float sourceWidth = sourceSize[0];
+    float sourceHeight = sourceSize[1];
+    float targetWidth = bounds.width();
+    float targetHeight = bounds.height();
+    if (fitMode == UiTexture.FitMode.FIT) {
+      float scale = Math.min(targetWidth / sourceWidth, targetHeight / sourceHeight);
+      targetWidth = Math.max(1f, sourceWidth * scale);
+      targetHeight = Math.max(1f, sourceHeight * scale);
+    }
+    ScreenRect screen = screenRect(bounds);
+    float centerX = screen.x + screen.width * 0.5f;
+    float centerY = screen.y + screen.height * 0.5f;
+    float previousTexX = sprite.getTexX();
+    float previousTexY = sprite.getTexY();
+    float previousTexWidth = sprite.getTexWidth();
+    float previousTexHeight = sprite.getTexHeight();
+    GL11.glPushAttrib(SPRITE_STATE_MASK);
+    try {
+      sprite.setSize(targetWidth, targetHeight);
+      sprite.setCenter(-1f, -1f);
+      sprite.setAngle(0f);
+      sprite.setTexX(0f);
+      sprite.setTexY(0f);
+      sprite.setTexWidth(1f);
+      sprite.setTexHeight(1f);
+      sprite.setColor(color(tintArgb));
+      sprite.setAlphaMult(effectiveOpacity(opacity));
+      if (blendMode == UiBlendMode.ADDITIVE) {
+        sprite.setAdditiveBlend();
+      } else {
+        sprite.setNormalBlend();
+      }
+      sprite.renderAtCenter(centerX, centerY);
+    } finally {
+      restoreTextureWindow(sprite, previousTexX, previousTexY, previousTexWidth, previousTexHeight);
+      GL11.glPopAttrib();
+    }
+    return true;
+  }
+
+  @Override
+  public boolean drawSpriteIfAvailable(
+      String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {
+    return tryDrawSprite(resourceKey, bounds, tintArgb, opacity, fitMode, UiBlendMode.NORMAL);
+  }
+
+  /**
+   * 在宿主局部坐标绘制纹理区域。
+   *
+   * <p>图表代码标识会重复裁切同一字体纹理；该入口不创建 UI 组件，也不改变命中或布局。
+   */
+  public void drawSpriteRegionAtHost(
+      String resourceKey,
+      float x,
+      float y,
+      float width,
+      float height,
+      float textureX,
+      float textureY,
+      float textureWidth,
+      float textureHeight,
+      Color tint,
+      float opacity) {
+    if (!Float.isFinite(x)
+        || !Float.isFinite(y)
+        || !Float.isFinite(width)
+        || !Float.isFinite(height)
+        || width <= 0f
+        || height <= 0f) {
+      return;
+    }
+    SpriteAPI sprite;
+    try {
+      sprite = sprite(resourceKey);
+    } catch (RuntimeException | LinkageError failure) {
+      return;
+    }
+    ScreenRect screen = screenRect(x, y, width, height);
+    float previousTexX = sprite.getTexX();
+    float previousTexY = sprite.getTexY();
+    float previousTexWidth = sprite.getTexWidth();
+    float previousTexHeight = sprite.getTexHeight();
+    GL11.glPushAttrib(SPRITE_STATE_MASK);
+    try {
+      sprite.setSize(width, height);
+      sprite.setCenter(-1f, -1f);
+      sprite.setAngle(0f);
+      // renderRegion 的参数会与 Sprite 自身的 tex window 相乘；字体图集直接设置归一化窗口，
+      // 避免旧窗口或倍率把单个字形裁成零面积。
+      sprite.setTexX(clamp(textureX));
+      sprite.setTexY(clamp(textureY));
+      sprite.setTexWidth(clamp(textureWidth));
+      sprite.setTexHeight(clamp(textureHeight));
+      sprite.setColor(tint == null ? Color.WHITE : tint);
+      sprite.setAlphaMult(effectiveOpacity(opacity));
+      sprite.setNormalBlend();
+      sprite.renderAtCenter(screen.x + screen.width * 0.5f, screen.y + screen.height * 0.5f);
+    } finally {
+      restoreTextureWindow(sprite, previousTexX, previousTexY, previousTexWidth, previousTexHeight);
+      GL11.glPopAttrib();
+    }
+  }
+
+  /**
+   * 一次绑定纹理并批量提交同一图集内的多个局部矩形，避免每个字形都进入 Sprite 状态机。
+   *
+   * <p>每个区域占 8 个 float：局部 x/y/宽/高与归一化纹理 u/v/宽/高。调用方只传同一张图集 的区域；空白或非法区域会被跳过，不改变裁剪或透明度栈。
+   */
+  public void drawSpriteRegionsAtHost(
+      String resourceKey, float[] regions, int regionCount, Color tint, float opacity) {
+    if (resourceKey == null
+        || regions == null
+        || regionCount <= 0
+        || regions.length < regionCount * 8) {
+      return;
+    }
+    SpriteAPI sprite;
+    try {
+      sprite = sprite(resourceKey);
+    } catch (RuntimeException | LinkageError failure) {
+      return;
+    }
+    if (sprite.getTextureId() <= 0) {
+      return;
+    }
+    Color drawColor = tint == null ? Color.WHITE : tint;
+    float alpha = clamp(drawColor.getAlpha() / 255f * effectiveOpacity(opacity));
+    float red = drawColor.getRed() / 255f;
+    float green = drawColor.getGreen() / 255f;
+    float blue = drawColor.getBlue() / 255f;
+    GL11.glPushAttrib(SPRITE_STATE_MASK);
+    try {
+      sprite.bindTexture();
+      GL11.glEnable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glColor4f(red, green, blue, alpha);
+      GL11.glBegin(GL11.GL_QUADS);
+      for (int index = 0; index < regionCount; index++) {
+        int offset = index * 8;
+        float width = regions[offset + 2];
+        float height = regions[offset + 3];
+        float textureX = clamp(regions[offset + 4]);
+        float textureY = clamp(regions[offset + 5]);
+        float textureWidth = clamp(regions[offset + 6]);
+        float textureHeight = clamp(regions[offset + 7]);
+        if (!Float.isFinite(width)
+            || !Float.isFinite(height)
+            || width <= 0f
+            || height <= 0f
+            || textureWidth <= 0f
+            || textureHeight <= 0f) {
+          continue;
+        }
+        ScreenRect screen = screenRect(regions[offset], regions[offset + 1], width, height);
+        GL11.glTexCoord2f(textureX, textureY);
+        GL11.glVertex2f(screen.x, screen.y);
+        GL11.glTexCoord2f(textureX, textureY + textureHeight);
+        GL11.glVertex2f(screen.x, screen.y + screen.height);
+        GL11.glTexCoord2f(textureX + textureWidth, textureY + textureHeight);
+        GL11.glVertex2f(screen.x + screen.width, screen.y + screen.height);
+        GL11.glTexCoord2f(textureX + textureWidth, textureY);
+        GL11.glVertex2f(screen.x + screen.width, screen.y);
+      }
+      GL11.glEnd();
+    } finally {
+      GL11.glPopAttrib();
+    }
+  }
+
+  @Override
+  public void drawNinePatch(
+      String resourceKey, UiRect bounds, UiInsets slices, int tintArgb, float opacity) {
+    drawNinePatch(resourceKey, bounds, slices, tintArgb, opacity, UiBlendMode.NORMAL);
+  }
+
+  @Override
+  public void drawNinePatch(
+      String resourceKey,
+      UiRect bounds,
+      UiInsets slices,
+      int tintArgb,
+      float opacity,
+      UiBlendMode blendMode) {
+    if (slices == null || slices.isZero()) {
+      drawSprite(resourceKey, bounds, tintArgb, opacity, UiTexture.FitMode.STRETCH, blendMode);
+      return;
+    }
+    SpriteAPI sprite;
+    try {
+      sprite = sprite(resourceKey);
+    } catch (RuntimeException | LinkageError failure) {
+      return;
+    }
+    float[] sourceSize = sourceSize(resourceKey, sprite);
+    float sourceWidth = sourceSize[0];
+    float sourceHeight = sourceSize[1];
+    float[] columns = patchColumns(bounds, slices);
+    float[] rows = patchRows(bounds, slices);
+    for (int column = 0; column < 3; column++) {
+      for (int row = 0; row < 3; row++) {
+        drawPatch(
+            sprite,
+            bounds,
+            slices,
+            sourceWidth,
+            sourceHeight,
+            columns,
+            rows,
+            column,
+            row,
+            tintArgb,
+            opacity,
+            blendMode);
+      }
+    }
+  }
+
+  @Override
+  public void pushClip(UiRect clip) {
+    UiRect requested = clip == null ? UiRect.EMPTY : clip;
+    UiRect effective = clips.isEmpty() ? requested : clips.peekLast().intersection(requested);
+    GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+    clips.addLast(effective);
+    applyClip(effective);
+  }
+
+  @Override
+  public void popClip() {
+    if (clips.isEmpty()) {
+      return;
+    }
+    clips.removeLast();
+    GL11.glPopAttrib();
+  }
+
+  @Override
+  public void pushOpacity(float opacity) {
+    if (Float.isNaN(opacity) || Float.isInfinite(opacity) || opacity < 0f || opacity > 1f) {
+      throw new IllegalArgumentException("opacity must be in [0, 1]");
+    }
+    opacities.addLast(opacity);
+  }
+
+  @Override
+  public void popOpacity() {
+    if (!opacities.isEmpty()) {
+      opacities.removeLast();
+    }
+  }
+
+  private SpriteAPI sprite(String resourceKey) {
+    SpriteAPI cached = SPRITES.get(resourceKey);
+    if (cached != null) {
+      return cached;
+    }
+    SpriteAPI loaded = Global.getSettings().getSprite(resourceKey);
+    if (loaded == null) {
+      throw new IllegalArgumentException("sprite not found: " + resourceKey);
+    }
+    SPRITES.put(resourceKey, loaded);
+    SPRITE_SIZES.put(
+        resourceKey,
+        new float[] {Math.max(1f, loaded.getWidth()), Math.max(1f, loaded.getHeight())});
+    return loaded;
+  }
+
+  private float[] sourceSize(String resourceKey, SpriteAPI sprite) {
+    float[] cached = SPRITE_SIZES.get(resourceKey);
+    if (cached != null) {
+      return cached;
+    }
+    float[] size = new float[] {Math.max(1f, sprite.getWidth()), Math.max(1f, sprite.getHeight())};
+    SPRITE_SIZES.put(resourceKey, size);
+    return size;
+  }
+
+  private ScreenRect screenRect(UiRect local) {
+    return screenRect(local.x(), local.y(), local.width(), local.height());
+  }
+
+  private ScreenRect screenRect(float x, float y, float width, float height) {
+    return new ScreenRect(
+        position.getX() + x, position.getY() + position.getHeight() - y - height, width, height);
+  }
+
+  private void applyClip(UiRect clip) {
+    try {
+      if (clip == null || !clip.isPositive()) {
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(0, 0, 0, 0);
+        return;
+      }
+      ScreenRect screen = screenRect(clip);
+      float scale = Math.max(0.01f, Global.getSettings().getScreenScaleMult());
+      int screenHeight = Display.getHeight();
+      int x = Math.round(screen.x * scale);
+      int y = Math.round(screen.y * scale);
+      int width = Math.max(0, Math.round(screen.width * scale));
+      int height = Math.max(0, Math.round(screen.height * scale));
+      if (x < 0) {
+        width += x;
+        x = 0;
+      }
+      if (y < 0) {
+        height += y;
+        y = 0;
+      }
+      width = Math.min(width, Math.max(0, Display.getWidth() - x));
+      height = Math.min(height, Math.max(0, screenHeight - y));
+      GL11.glEnable(GL11.GL_SCISSOR_TEST);
+      GL11.glScissor(x, y, width, height);
+    } catch (RuntimeException | LinkageError failure) {
+      GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+  }
+
+  private void setColor(int argb, float opacity) {
+    Color value = color(argb);
+    GL11.glColor4f(
+        value.getRed() / 255f,
+        value.getGreen() / 255f,
+        value.getBlue() / 255f,
+        clamp(value.getAlpha() / 255f * effectiveOpacity(opacity)));
+  }
+
+  private void drawPatch(
+      SpriteAPI sprite,
+      UiRect bounds,
+      UiInsets slices,
+      float sourceWidth,
+      float sourceHeight,
+      float[] columns,
+      float[] rows,
+      int column,
+      int row,
+      int tintArgb,
+      float opacity,
+      UiBlendMode blendMode) {
+    float targetX = columns[column];
+    float targetY = rows[row];
+    float targetWidth = columns[column + 1] - targetX;
+    float targetHeight = rows[row + 1] - targetY;
+    if (targetWidth <= 0f || targetHeight <= 0f) {
+      return;
+    }
+    float texLeft = sourceSlice(slices.left(), sourceWidth, column == 0);
+    float texRight = 1f - sourceSlice(slices.right(), sourceWidth, column == 2);
+    float texBottom = sourceSlice(slices.bottom(), sourceHeight, row == 0);
+    float texTop = 1f - sourceSlice(slices.top(), sourceHeight, row == 2);
+    ScreenRect screen =
+        screenRect(bounds.x() + targetX, bounds.y() + targetY, targetWidth, targetHeight);
+    float previousTexX = sprite.getTexX();
+    float previousTexY = sprite.getTexY();
+    float previousTexWidth = sprite.getTexWidth();
+    float previousTexHeight = sprite.getTexHeight();
+    GL11.glPushAttrib(SPRITE_STATE_MASK);
+    try {
+      sprite.setSize(targetWidth, targetHeight);
+      sprite.setCenter(-1f, -1f);
+      sprite.setAngle(0f);
+      sprite.setTexX(0f);
+      sprite.setTexY(0f);
+      sprite.setTexWidth(1f);
+      sprite.setTexHeight(1f);
+      sprite.setColor(color(tintArgb));
+      sprite.setAlphaMult(effectiveOpacity(opacity));
+      if (blendMode == UiBlendMode.ADDITIVE) {
+        sprite.setAdditiveBlend();
+      } else {
+        sprite.setNormalBlend();
+      }
+      sprite.renderRegionAtCenter(
+          screen.x + screen.width * 0.5f,
+          screen.y + screen.height * 0.5f,
+          texLeft,
+          texBottom,
+          texRight - texLeft,
+          texTop - texBottom);
+    } finally {
+      restoreTextureWindow(sprite, previousTexX, previousTexY, previousTexWidth, previousTexHeight);
+      GL11.glPopAttrib();
+    }
+  }
+
+  private static void restoreTextureWindow(
+      SpriteAPI sprite, float texX, float texY, float texWidth, float texHeight) {
+    sprite.setTexX(texX);
+    sprite.setTexY(texY);
+    sprite.setTexWidth(texWidth);
+    sprite.setTexHeight(texHeight);
+  }
+
+  private static float sourceSlice(float value, float sourceSize, boolean edge) {
+    return edge ? Math.max(0f, Math.min(1f, value / Math.max(1f, sourceSize))) : 0f;
+  }
+
+  private static float[] patchColumns(UiRect bounds, UiInsets slices) {
+    float left = Math.min(slices.left(), bounds.width() * 0.5f);
+    float right = Math.min(slices.right(), bounds.width() * 0.5f);
+    return new float[] {0f, left, Math.max(left, bounds.width() - right), bounds.width()};
+  }
+
+  private static float[] patchRows(UiRect bounds, UiInsets slices) {
+    float top = Math.min(slices.top(), bounds.height() * 0.5f);
+    float bottom = Math.min(slices.bottom(), bounds.height() * 0.5f);
+    return new float[] {0f, bottom, Math.max(bottom, bounds.height() - top), bounds.height()};
+  }
+
+  private static Color color(int argb) {
+    return new Color(argb, true);
+  }
+
+  private static float clamp(float value) {
+    return Math.max(0f, Math.min(1f, value));
+  }
+
+  private static float scaledLineWidth(float logicalWidth) {
+    float scale = 1f;
+    try {
+      scale = Math.max(1f, Global.getSettings().getScreenScaleMult());
+    } catch (RuntimeException | LinkageError ignored) {
+      scale = 1f;
+    }
+    return Math.max(1f, logicalWidth * scale);
+  }
+
+  private float effectiveOpacity(float opacity) {
+    float result = alphaMult * clamp(opacity);
+    for (Float parent : opacities) {
+      result *= parent.floatValue();
+    }
+    return clamp(result);
+  }
+
+  private static final class ScreenRect {
+    private final float x;
+    private final float y;
+    private final float width;
+    private final float height;
+
+    private ScreenRect(float x, float y, float width, float height) {
+      this.x = x;
+      this.y = y;
+      this.width = width;
+      this.height = height;
+    }
+
+    private boolean isPositive() {
+      return width > 0f && height > 0f;
+    }
+  }
+}

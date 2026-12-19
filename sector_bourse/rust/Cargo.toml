@@ -1,0 +1,68 @@
+# Sector Bourse Rust workspace.
+#
+# This workspace contains the Stage 3 parity foundation and Stage 4 Rust risk/short components. It
+# does not own production state until the Java/Rust golden-vector and Save gates pass.
+
+[workspace]
+members = [
+  "crates/sxb-types",
+  "crates/sxb-math",
+  "crates/sxb-canonical",
+  "crates/sxb-corporate",
+  "crates/sxb-funds",
+  "crates/sxb-abi",
+  "crates/sxb-market",
+  "crates/sxb-ledger",
+  "crates/sxb-orders",
+  "crates/sxb-positions",
+  "crates/sxb-products",
+  "crates/sxb-risk",
+  "crates/sxb-short",
+  "crates/sxb-settlement",
+  "crates/sxb-statestore",
+  "crates/sxb-legacy-import",
+  "crates/sxb-application",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+sha2 = "0.10.9"
+jni = "0.22.4"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
+sxb-canonical = { path = "crates/sxb-canonical" }
+sxb-funds = { path = "crates/sxb-funds" }
+sxb-ledger = { path = "crates/sxb-ledger" }
+sxb-market = { path = "crates/sxb-market" }
+sxb-math = { path = "crates/sxb-math" }
+sxb-orders = { path = "crates/sxb-orders" }
+sxb-positions = { path = "crates/sxb-positions" }
+sxb-products = { path = "crates/sxb-products" }
+sxb-risk = { path = "crates/sxb-risk" }
+sxb-short = { path = "crates/sxb-short" }
+sxb-statestore = { path = "crates/sxb-statestore" }
+sxb-types = { path = "crates/sxb-types" }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+unsafe_code = "deny"
+unused_must_use = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+arithmetic_side_effects = "warn"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+strip = "symbols"

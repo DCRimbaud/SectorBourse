@@ -1,0 +1,1072 @@
+//! SXB-RUST-FILE-HEADER:BEGIN
+//! 文件：rust/crates/sxb-application/src/lib.rs
+//! Crate：sxb-application
+//!
+//! 职责：
+//!   在账本、现金订单 owner 和持仓批次 owner 之间协调一次 ACCOUNTS 写入，并承载成交记录、阶段 3 证据、账本和六域保存组合值。
+//!
+//! 边界与不变量：
+//!   只做进程内应用协调，不访问游戏、UI、文件、JNI 或存档回调；物理 StateStore 写入和多线程锁由外层负责。
+//!
+//! 已知风险：
+//!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
+//!
+//! 最近修改：2026-12-10
+//! SXB-RUST-FILE-HEADER:END
+#![deny(missing_docs)]
+
+use std::error::Error;
+use std::fmt::{Display, Formatter};
+use sxb_ledger::{
+    AtomicPublication, AtomicPublicationError, AtomicPublicationStatus, AtomicTransactionRequest,
+    CommitResult, InMemoryStagedLedger, LedgerError, LedgerPartitionVersion, LedgerSnapshot,
+    LedgerTransaction,
+};
+use sxb_orders::{
+    CashFillExecutionCommandV1, CashTradingTickCommandV1, InMemoryOrderOwner, OrderReasonCode,
+    OrderResultV1, PositionLotV1, RuntimeCashOrderSnapshotV1,
+};
+use sxb_positions::{InMemoryPositionLotStore, PositionLotCandidate, RuntimePositionSnapshotV1};
+use sxb_statestore::AccountsPartV1;
+use sxb_types::GenerationId;
+
+mod account_valuation;
+mod cash_sellable_quantity;
+mod committed_stock_risk_projection;
+mod commodity_cashflow_ledger;
+mod company_catalog_candidate_directory;
+mod company_catalog_instrument_eligibility;
+mod company_catalog_runtime_rekey;
+mod company_category;
+mod company_financial_projection;
+mod company_lifecycle_terminal_status;
+mod company_news_projection;
+mod company_signal_balance;
+mod company_valuation_gap;
+mod conflict_adaptation;
+mod contract_text;
+mod credit_amount_formatter;
+mod director_training_label_projector;
+mod dividend_ledger;
+mod dividend_ui_projection;
+mod dividend_ui_view_projection;
+mod economy_company_observation_factory;
+mod economy_company_projection;
+mod economy_metric_allocation;
+mod economy_sector_classifier;
+mod equity_market_liquidity_policy;
+mod fill_closure;
+mod fill_ledger_economics;
+mod fill_record;
+mod fill_stage3;
+mod fund_ledger;
+mod fundamental_price_anchor;
+mod generation_assembly;
+mod holding_price_display;
+mod ledger_tick;
+mod live_committed_transaction;
+mod live_runtime;
+mod live_runtime_codec;
+mod live_runtime_risk;
+mod live_termination;
+mod market_performance_period;
+mod market_period_return;
+mod market_return_presentation;
+mod monthly_dividend_income_projection;
+mod npc_equity_bootstrap_valuation;
+mod official_close;
+mod opening_balance_bootstrap;
+mod opening_balance_journal;
+mod participant_attribution_projection;
+mod participant_day_accumulator;
+mod participant_deterministic_signal;
+mod participant_flow_engine;
+mod participant_flow_policy;
+mod participant_market_day_plan;
+mod participant_signal_selection;
+mod player_numeric_input;
+mod price_chart_trade_summary_projection;
+mod price_direction_color_convention;
+mod product_index_definition_planner;
+mod public_market_signal_interpreter;
+mod risk_event_timeline_projection;
+mod runtime_fill_portfolio_snapshot;
+mod runtime_fill_portfolio_snapshot_codec;
+mod runtime_fill_snapshot;
+mod runtime_fill_snapshot_codec;
+mod runtime_market_part;
+mod rust_authority_history_owner;
+mod rust_authority_journal_owner;
+mod rust_authority_save_snapshot;
+mod rust_authority_save_snapshot_codec;
+mod save_reload;
+mod sector_bourse_journal;
+mod source_pressure;
+mod terminal_acceptance_report_projection;
+mod terminal_display_settings_policy;
+mod wallet_journal;
+
+pub use account_valuation::{
+    account_unrealized_pnl_summary, AccountPnlPositionV1, AccountPnlSummaryV1,
+    UnrealizedPnlDirectionV1,
+};
+pub use cash_sellable_quantity::{cash_sellable_long_units, CashSellableQuantityErrorV1};
+pub use committed_stock_risk_projection::{
+    evaluate_committed_stock_risk, CommittedStockRiskLotV1, CommittedStockRiskMarketV1,
+};
+pub use commodity_cashflow_ledger::{
+    commodity_cashflow_transaction, validate_commodity_cashflow_transaction,
+    CommodityCashflowLedgerErrorCodeV1, CommodityCashflowLedgerErrorV1,
+    CommodityCashflowLedgerPlanV1,
+};
+pub use company_catalog_candidate_directory::{
+    company_catalog_candidates, CompanyCandidateCatalogEntryV1, CompanyCandidateIdentityV1,
+    CompanyCatalogCandidateErrorV1, CompanyCatalogOriginV1, CompanyIdentityAggregationKindV1,
+};
+pub use company_catalog_instrument_eligibility::{
+    company_catalog_public_group_key, CompanyCatalogEligibilityEntryV1,
+    CompanyCatalogEligibilityIdentityV1, CompanyCatalogInstrumentEligibilityErrorV1,
+};
+pub use company_catalog_runtime_rekey::CompanyCatalogRustRekeyV1;
+pub use company_financial_projection::{
+    company_financial_projection, CompanyFinancialMetricV1, CompanyFinancialProjectionV1,
+};
+pub use company_lifecycle_terminal_status::{
+    company_lifecycle_terminal_status, CompanyLifecycleTerminalStatusErrorV1,
+    CompanyLifecycleTerminalStatusV1,
+};
+pub use company_news_projection::{
+    project_company_condition_news_rows, project_company_news_feed, CompanyConditionNewsRowV1,
+    CompanyNewsArchiveInputV1, CompanyNewsCommodityInputV1, CompanyNewsConditionInputV1,
+    CompanyNewsFeedRowV1, CompanyNewsMarketInputV1, CompanyNewsProjectionErrorV1,
+    CompanyNewsRowKindV1, CompanyNewsSignalInputV1,
+};
+pub use company_signal_balance::{
+    company_signal_balance, CompanySignalBalanceErrorV1, CompanySignalBalanceV1,
+    CompanySignalInputV1,
+};
+pub use company_valuation_gap::{
+    company_valuation_gap, CompanyValuationDisruptionV1, CompanyValuationGapErrorV1,
+    CompanyValuationGapInputV1, CompanyValuationGapOutcomeV1, CompanyValuationMetricV1,
+    CompanyValuationSectorRoleV1,
+};
+pub use conflict_adaptation::{
+    advance_conflict_adaptation, initialize_conflict_adaptation, ConflictAdaptationErrorV1,
+    ConflictAdaptationPolicyFactV1, ConflictAdaptationProjectionV1, ConflictAdaptationStateFactV1,
+    ConflictPublicSignalFactV1,
+};
+pub use credit_amount_formatter::{format_credit_amount, CreditAmountFormatModeV1};
+pub use director_training_label_projector::{
+    project_director_training_labels, project_standard_director_training_labels,
+    DirectorTrainingLabelErrorV1, DirectorTrainingLabelV1, DirectorTrainingPricePointV1,
+    MAX_HORIZON_DAYS, STANDARD_HORIZONS,
+};
+pub use dividend_ledger::{
+    dividend_accrual_transaction, dividend_payment_item_transaction, dividend_payment_transaction,
+    DividendLedgerErrorCodeV1, DividendLedgerErrorV1, DividendPaymentPlanV1,
+};
+pub use dividend_ui_projection::{
+    project_dividend_ui, DividendUiActionInputV1, DividendUiClaimInputV1,
+    DividendUiPaymentItemInputV1, DividendUiPaymentProjectionV1, DividendUiProjectionErrorV1,
+    DividendUiProjectionInputV1, DividendUiProjectionV1, DividendUiReceiptInputV1,
+    DividendUiStateV1,
+};
+pub use dividend_ui_view_projection::{
+    project_dividend_ui_view, DividendUiProjectedActionV1, DividendUiSourceActionV1,
+    DividendUiSourceClaimV1, DividendUiSourcePaymentItemV1, DividendUiSourceReceiptV1,
+    DividendUiSourceViewV1, DividendUiViewProjectionErrorV1, DividendUiViewProjectionV1,
+};
+pub use economy_company_observation_factory::{
+    create_economy_company_observation_batch, create_fallback_company_observation_batch,
+    project_economy_company_observations, EconomyCompanyObservationErrorV1,
+    EconomyCompanyObservationProjectionFactV1, EconomyCompanyObservationSourceFactV1,
+    EconomyCompanyObservationSourceKindV1, FallbackCompanyObservationIdentityFactV1,
+};
+pub use economy_company_projection::{
+    canonicalize_economy_company_projection_policy, create_catalog_equity_instrument_link,
+    create_equity_instrument_link, project_economy_company_batch,
+    select_unique_catalog_company_indices, EconomyCompanyCatalogSelectionFactV1,
+    EconomyCompanyExclusionReasonV1, EconomyCompanyExclusionV1,
+    EconomyCompanyProjectionAggregationKeyFactV1, EconomyCompanyProjectionBatchV1,
+    EconomyCompanyProjectionClassificationBatchFactV1,
+    EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1,
+    EconomyCompanyProjectionObservationFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
+    EconomyCompanyProjectionPolicyFactV1, EconomyCompanyProjectionPolicyV1,
+    EconomyCompanyProjectionSourceV1, EconomyCompanyProjectionV1, EconomyIndustryKindV1,
+    EconomyMetricAggregateV1, EquityInstrumentLinkV1,
+};
+pub use economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
+pub use economy_sector_classifier::{
+    classify_economy_sectors, EconomyAggregationKindV1, EconomyClassificationStatusV1,
+    EconomyClassifierErrorV1, EconomyCommodityObservationFactV1, EconomyIndustryObservationFactV1,
+    EconomyRuleCriteriaV1, EconomySectorClassificationDecisionV1, EconomySectorDefinitionV1,
+    EconomySectorRoleV1, EconomySectorRuleFactV1, EconomySectorRuleProviderFactV1,
+};
+pub use equity_market_liquidity_policy::{
+    project_equity_market_liquidity_policy, EquityMarketLiquidityPolicyErrorV1,
+    EquityMarketLiquidityPolicyProjectionV1, EQUITY_DAILY_LIQUIDITY_MODEL_ID,
+    MAXIMUM_DAILY_VOLUME_UNITS,
+};
+pub use fill_record::FillStagedCommitRecordV1;
+pub use fill_stage3::FillStagedCommitStage3EvidenceV1;
+pub use fund_ledger::{
+    fund_settlement_transaction, FundLedgerErrorCodeV1, FundLedgerErrorV1,
+    FundSettlementLedgerPlanV1,
+};
+pub use fundamental_price_anchor::{
+    converge_fundamental_price, FundamentalPriceAnchorErrorV1,
+    DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM,
+};
+pub use generation_assembly::{
+    decode_history_part, DecodedGenerationOwnersV1, GenerationAssemblyRequestV1,
+    GenerationAssemblyServiceV1, GenerationAssemblyV1, GenerationOwnerPayloadsV1,
+    GenerationPublicationAssemblyV1, HistoryPartV1, LegacyHistoryPartV1,
+};
+pub use holding_price_display::holding_average_cost_price_text;
+pub use ledger_tick::{market_ledger_tick, LedgerTickError};
+pub use live_committed_transaction::live_committed_state_hash;
+pub use live_runtime::{
+    CommodityMarketEvidenceV1, CommodityTradePreviewV1, DebtRepaymentResultV1,
+    DebtRepaymentStatusV1, LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1,
+    LiveCashStockSnapshotV1, LiveCommodityExpiryOutcomeV1, LiveOrderPreviewV1, LiveRuntimeError,
+    LiveRuntimeErrorCode, LiveTickAdvanceCommandV1, LiveTickAdvanceResultV1, LiveTickReceiptV1,
+};
+pub use live_runtime_codec::{
+    decode_live_cash_stock_initialize_json, decode_live_cash_stock_snapshot,
+    decode_live_external_quotes_array_json, decode_live_quotes_array_json,
+    encode_live_cash_stock_snapshot,
+};
+pub use live_termination::{
+    LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
+};
+pub use market_performance_period::{parse_market_performance_period, MarketPerformancePeriodV1};
+pub use market_period_return::{
+    market_period_reference_price_raw, MarketPeriodPriceSampleV1, MarketPeriodReturnErrorV1,
+    MARKET_PERIOD_MAX_REFERENCE_STALENESS_DAYS,
+};
+pub use market_return_presentation::{
+    project_market_return_presentation, MarketReturnPresentationV1, MarketReturnStatusV1,
+};
+pub use monthly_dividend_income_projection::{
+    default_monthly_dividend_income_projection, project_monthly_dividend_income,
+    MonthlyDividendIncomeLineV1, MonthlyDividendIncomeProjectionErrorV1,
+    MonthlyDividendIncomeProjectionV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
+    DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM, MONTHLY_DIVIDEND_INCOME_POLICY_VERSION,
+};
+pub use npc_equity_bootstrap_valuation::{
+    market_cap_credits, reference_price, reprice_disruption, NpcEquityBootstrapValuationErrorV1,
+    NpcEquityBootstrapValuationPolicyV1, NpcEquityDisruptionRepricingV1,
+    DEFAULT_NPC_BOOTSTRAP_MAXIMUM_MARKET_CAP_CREDITS,
+    DEFAULT_NPC_BOOTSTRAP_MINIMUM_MARKET_CAP_CREDITS, INDUSTRY_DISRUPTION_REPRICING_POLICY_VERSION,
+    NPC_EQUITY_BOOTSTRAP_POLICY_VERSION,
+};
+pub use official_close::{
+    OfficialCloseErrorV1, OfficialCloseHistoryV1, OfficialCloseSnapshotV1, OfficialCloseTickV1,
+    MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT, MAX_OFFICIAL_CLOSE_OBSERVATIONS,
+    MAX_OFFICIAL_CLOSE_SNAPSHOTS, MAX_OFFICIAL_CLOSE_TICKS_PER_DAY, OFFICIAL_CLOSE_POLICY_ID,
+    OFFICIAL_CLOSE_POLICY_VERSION,
+};
+pub use opening_balance_bootstrap::{
+    prepare_opening_balance_bootstrap, OpeningBalanceBootstrapErrorV1,
+    OpeningBalanceBootstrapFactV1, OpeningBalanceBootstrapProjectionV1,
+    OpeningBalanceBootstrapTransactionV1,
+};
+pub use opening_balance_journal::{
+    decode_opening_journal, encode_opening_journal, OpeningBalanceClaimRequestV1,
+    OpeningBalanceClaimStatusV1, OpeningBalanceClaimV1, OpeningBalanceIntentJournalSnapshotV1,
+    OpeningBalanceIntentStatusV1, OpeningBalanceIntentV1,
+};
+pub use participant_attribution_projection::{
+    participant_attribution_projection, ParticipantAttributionErrorV1,
+    ParticipantAttributionInputV1, ParticipantAttributionProjectionV1,
+    ParticipantAttributionSignalV1, ParticipantAttributionSourceV1, MAX_VISIBLE_SOURCES,
+};
+pub use participant_day_accumulator::{
+    accumulate_participant_day, ParticipantDayAccumulatedStateV1,
+    ParticipantDayAccumulationEntryFactV1, ParticipantDayAccumulationErrorV1,
+    ParticipantDayAccumulationOpeningStateFactV1, ParticipantDayAccumulationPolicyFactV1,
+};
+pub use participant_deterministic_signal::{
+    participant_channel_signals, ParticipantChannelSignalsV1,
+};
+pub use participant_flow_engine::{
+    project_participant_flow, ParticipantFlowEventFactV1, ParticipantFlowMetricsV1,
+    ParticipantFlowOpenFactV1, ParticipantFlowPolicyFactV1, ParticipantFlowProjectionErrorV1,
+    ParticipantFlowProjectionFactV1, ParticipantFlowStateFactV1,
+};
+pub use participant_flow_policy::{
+    default_participant_flow_policy, ParticipantFlowPolicyErrorV1,
+    ParticipantFlowPolicyProjectionV1,
+};
+pub use participant_market_day_plan::{
+    prepare_participant_market_day_plan, ParticipantMarketDayPlanErrorV1,
+    ParticipantMarketDayPlanFactV1, ParticipantMarketDayPlanProjectionV1,
+    ParticipantMarketEventFactV1, ParticipantPreviousFlowStateFactV1,
+    ParticipantPreviousMarketContextFactV1,
+};
+pub use participant_signal_selection::{
+    select_participant_market_signals, ParticipantSignalPayloadFactV1,
+    ParticipantSignalSelectionErrorV1, ParticipantSignalSelectionFactV1,
+};
+pub use player_numeric_input::{
+    parse_player_credits, parse_player_percent_bps, parse_player_price_raw, parse_player_quantity,
+    PlayerNumericInputErrorV1,
+};
+pub use price_chart_trade_summary_projection::{
+    price_chart_trade_summaries, PriceChartTradeEffectV1, PriceChartTradeInputV1,
+    PriceChartTradeSideV1, PriceChartTradeSummaryErrorV1, PriceChartTradeSummaryV1,
+};
+pub use price_direction_color_convention::PriceDirectionColorConventionV1;
+pub use product_index_definition_planner::{
+    plan_product_index_definitions, ProductIndexCompanyFactV1, ProductIndexComponentV1,
+    ProductIndexDefinitionV1, ProductIndexInstrumentLifecycleV1, ProductIndexKindV1,
+    ProductIndexMarketExistenceV1, ProductIndexObservationQualityV1, ProductIndexPlanErrorV1,
+    ProductIndexPolicyV1,
+};
+pub use public_market_signal_interpreter::{
+    interpret_public_market_signal, PublicMarketSignalBatchInputV1, PublicMarketSignalEventV1,
+    PublicMarketSignalInputV1, PublicMarketSignalInterpreterErrorV1,
+};
+pub use risk_event_timeline_projection::{
+    project_risk_event_timeline, RiskEventKindV1, RiskEventMarketInputV1,
+    RiskEventOrderEventInputV1, RiskEventRiskResultInputV1, RiskEventSeverityV1,
+    RiskEventTimelineErrorV1, RiskEventTimelineEventV1,
+};
+pub use runtime_fill_portfolio_snapshot::RuntimeFillPortfolioSnapshotV1;
+pub use runtime_fill_portfolio_snapshot_codec::{
+    decode as decode_runtime_fill_portfolio_snapshot,
+    decode_market_part as decode_runtime_fill_market_part,
+    encode as encode_runtime_fill_portfolio_snapshot,
+    encode_market_part as encode_runtime_fill_market_part,
+};
+pub use runtime_fill_snapshot::RuntimeFillSnapshotV1;
+pub use runtime_fill_snapshot_codec::{
+    decode as decode_runtime_fill_snapshot, encode as encode_runtime_fill_snapshot,
+};
+pub use runtime_market_part::RuntimeMarketPartV1;
+pub use rust_authority_history_owner::RustAuthorityHistoryOwnerV1;
+pub use rust_authority_journal_owner::RustAuthorityJournalOwnerV1;
+pub use rust_authority_save_snapshot::{
+    RustAuthorityDomainReadinessV1, RustAuthorityDomainRouteV1, RustAuthorityDomainStatusV1,
+    RustAuthorityGenerationAssemblyV1, RustAuthorityOwnerV1, RustAuthorityPublicationAssemblyV1,
+    RustAuthorityRootBindingV1, RustAuthoritySaveBlockerV1, RustAuthoritySaveErrorCodeV1,
+    RustAuthoritySaveErrorV1, RustAuthoritySaveSnapshotV1, RUST_AUTHORITY_DOMAIN_ROUTES_V1,
+};
+pub use rust_authority_save_snapshot_codec::{
+    decode_rust_authority_save_snapshot, encode_rust_authority_save_snapshot,
+    MAX_RUST_AUTHORITY_SAVE_SNAPSHOT_BYTES_V1,
+};
+pub use save_reload::{
+    SaveReloadErrorCodeV1, SaveReloadErrorV1, SaveReloadOutcomeV1, SaveReloadRequestV1,
+    SaveReloadServiceV1,
+};
+pub use sector_bourse_journal::{
+    decode_sector_bourse_journal, encode_sector_bourse_journal, CompanyCatalogBindingV1,
+    SectorBourseJournalSnapshotV1,
+};
+pub use terminal_acceptance_report_projection::{
+    normalize_acceptance_check, project_acceptance_report, AcceptanceCheckInputV1,
+    AcceptanceCheckStatusV1, AcceptanceCheckV1, AcceptanceReportErrorV1,
+    AcceptanceReportProjectionV1,
+};
+pub use terminal_display_settings_policy::{
+    resolve_terminal_display_settings, TerminalDisplaySettingsInputV1,
+    TerminalDisplaySettingsResolutionV1, TerminalDisplaySettingsV1,
+    TerminalDisplaySettingsWarningV1, TerminalWorkspaceV1,
+};
+pub use wallet_journal::{
+    decode_wallet_journal, encode_wallet_journal, SagaState, WalletIntent,
+    WalletSagaJournalSnapshotV1, WalletSagaMode, WalletSnapshot,
+};
+
+/// 应用协调层的稳定错误。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ApplicationError {
+    code: ApplicationErrorCode,
+    diagnostic: Option<String>,
+}
+
+impl ApplicationError {
+    pub(crate) fn new(code: ApplicationErrorCode, diagnostic: impl Into<String>) -> Self {
+        Self {
+            code,
+            diagnostic: Some(diagnostic.into()),
+        }
+    }
+
+    /// 返回稳定错误类别。
+    #[must_use]
+    pub const fn code(&self) -> ApplicationErrorCode {
+        self.code
+    }
+
+    /// 返回可选诊断文本。
+    #[must_use]
+    pub fn diagnostic(&self) -> Option<&str> {
+        self.diagnostic.as_deref()
+    }
+}
+
+impl Display for ApplicationError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self.code {
+            ApplicationErrorCode::Ledger => "ledger operation failed",
+            ApplicationErrorCode::Order => "order operation failed",
+            ApplicationErrorCode::Position => "position operation failed",
+            ApplicationErrorCode::Fill => "fill contract operation failed",
+            ApplicationErrorCode::StateStore => "StateStore operation failed",
+            ApplicationErrorCode::OrderRejected => "order command was rejected",
+            ApplicationErrorCode::AtomicPublication => "cross-owner publication failed",
+            ApplicationErrorCode::RecoveryRequired => "cross-owner recovery is required",
+        })?;
+        if let Some(diagnostic) = &self.diagnostic {
+            write!(formatter, ": {diagnostic}")?;
+        }
+        Ok(())
+    }
+}
+
+impl Error for ApplicationError {}
+
+/// 应用错误的稳定类别。
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum ApplicationErrorCode {
+    /// 账本校验或发布失败。
+    Ledger,
+    /// 订单 owner 校验或发布失败。
+    Order,
+    /// 持仓 owner 校验或发布失败。
+    Position,
+    /// 成交记录、证据或闭包校验失败。
+    Fill,
+    /// ACCOUNTS 载荷校验失败。
+    StateStore,
+    /// 语义订单结果携带拒绝。
+    OrderRejected,
+    /// 账本或回调发布失败，聚合状态已经恢复。
+    AtomicPublication,
+    /// 跨 owner 发布可能留下部分修改的 owner。
+    RecoveryRequired,
+}
+
+/// 由一个协调写者管理的内存 ACCOUNTS 运行时。
+#[derive(Clone, Debug)]
+pub struct AccountsRuntimeV1 {
+    ledger: InMemoryStagedLedger,
+    positions: InMemoryPositionLotStore,
+    orders: InMemoryOrderOwner,
+}
+
+impl AccountsRuntimeV1 {
+    /// 从三个不可变 owner 快照恢复完整 ACCOUNTS 运行时。
+    pub fn restore(
+        ledger: &LedgerSnapshot,
+        positions: &RuntimePositionSnapshotV1,
+        orders: &RuntimeCashOrderSnapshotV1,
+    ) -> Result<Self, ApplicationError> {
+        Ok(Self {
+            ledger: InMemoryStagedLedger::restore_snapshot(ledger)
+                .map_err(|failure| child_error(ApplicationErrorCode::Ledger, failure))?,
+            positions: InMemoryPositionLotStore::restore_snapshot(positions)
+                .map_err(|failure| child_error(ApplicationErrorCode::Position, failure))?,
+            orders: InMemoryOrderOwner::restore_snapshot(orders.clone())
+                .map_err(|failure| child_error(ApplicationErrorCode::Order, failure))?,
+        })
+    }
+
+    /// 返回已提交账本 owner。
+    #[must_use]
+    pub const fn ledger(&self) -> &InMemoryStagedLedger {
+        &self.ledger
+    }
+
+    /// 直接提交一笔经过完整校验的账本交易，不改变订单或持仓 owner。
+    pub(crate) fn commit_ledger_transaction(
+        &mut self,
+        transaction: LedgerTransaction,
+    ) -> Result<CommitResult, LedgerError> {
+        self.ledger.commit_direct(transaction)
+    }
+
+    /// 返回已提交持仓 owner。
+    #[must_use]
+    pub const fn positions(&self) -> &InMemoryPositionLotStore {
+        &self.positions
+    }
+
+    /// 返回已提交订单 owner。
+    #[must_use]
+    pub const fn orders(&self) -> &InMemoryOrderOwner {
+        &self.orders
+    }
+
+    pub(crate) fn orders_mut(&mut self) -> &mut InMemoryOrderOwner {
+        &mut self.orders
+    }
+
+    /// 用已验证的账本 owner 和持仓快照一次性替换 ACCOUNTS 内的两个持久化投影。
+    ///
+    /// 调用方必须先在同一私有候选上完成账本与持仓校验；本方法不执行额外业务判断，
+    /// 但会拒绝无法恢复的持仓快照，确保不会发布半恢复的 holder。
+    pub(crate) fn replace_ledger_and_positions(
+        &mut self,
+        ledger: InMemoryStagedLedger,
+        positions: &RuntimePositionSnapshotV1,
+    ) -> Result<(), ApplicationError> {
+        let restored = InMemoryPositionLotStore::restore_snapshot(positions)
+            .map_err(|failure| child_error(ApplicationErrorCode::Position, failure))?;
+        self.ledger = ledger;
+        self.positions = restored;
+        Ok(())
+    }
+
+    pub(crate) fn publish_order_owner_atomically(
+        &mut self,
+        request: AtomicTransactionRequest,
+        generation_id: GenerationId,
+        candidate: InMemoryOrderOwner,
+    ) -> sxb_ledger::AtomicPublicationResult {
+        let mut publication =
+            OrderOwnerPublication::new(self.orders.clone(), candidate, &mut self.orders);
+        self.ledger.execute_atomic_batch_with_publication(
+            &[request],
+            generation_id,
+            &mut publication,
+        )
+    }
+
+    /// 捕获完整 ACCOUNTS 域载荷。
+    pub fn capture_accounts_part(
+        &self,
+        runtime_id: String,
+        generation_id: GenerationId,
+        component_ids: Vec<String>,
+        composition_hash: String,
+        reservation_policy: sxb_orders::OrderReservationPolicyV1,
+    ) -> Result<AccountsPartV1, ApplicationError> {
+        let ledger = self
+            .ledger
+            .capture_snapshot()
+            .map_err(|failure| child_error(ApplicationErrorCode::Ledger, failure))?;
+        let positions = self
+            .positions
+            .capture_snapshot()
+            .map_err(|failure| child_error(ApplicationErrorCode::Position, failure))?;
+        let orders = self.orders.capture_snapshot();
+        AccountsPartV1::new(
+            runtime_id,
+            generation_id,
+            component_ids,
+            composition_hash,
+            reservation_policy,
+            positions,
+            orders,
+            ledger,
+        )
+        .map_err(|failure| child_error(ApplicationErrorCode::StateStore, failure))
+    }
+
+    /// 通过账本回调在所有三个 owner 上应用一笔成交。
+    #[allow(clippy::too_many_arguments)]
+    pub fn apply_fill(
+        &mut self,
+        command: &CashFillExecutionCommandV1,
+        tick_command: Option<CashTradingTickCommandV1>,
+        transaction: LedgerTransaction,
+        resulting_lot_version: u64,
+        resulting_lots: Vec<PositionLotV1>,
+    ) -> Result<OrderResultV1, ApplicationError> {
+        let current_ledger_version = self.current_ledger_version(command.account_id())?;
+        let existing_ledger = self
+            .ledger
+            .find_committed_transaction(command.account_id(), command.transaction_id());
+        if existing_ledger.is_some_and(|existing| existing != &transaction) {
+            return Err(error(
+                ApplicationErrorCode::RecoveryRequired,
+                "existing ledger fill payload differs from the requested fill",
+            ));
+        }
+        let existing_order_fill = self
+            .orders
+            .fill(command.account_id(), command.transaction_idempotency_key());
+        if existing_order_fill.is_some_and(|existing| {
+            existing.command() != command
+                || existing.tick_command() != tick_command.as_ref()
+                || existing.transaction() != &transaction
+                || existing.resulting_lot_version() != resulting_lot_version
+                || existing.resulting_lots() != resulting_lots.as_slice()
+        }) {
+            return Err(error(
+                ApplicationErrorCode::RecoveryRequired,
+                "existing order fill payload differs from the requested fill",
+            ));
+        }
+        let ledger_replayed = existing_ledger.is_some();
+        let order_replayed = existing_order_fill.is_some();
+        if ledger_replayed != order_replayed {
+            return Err(error(
+                ApplicationErrorCode::RecoveryRequired,
+                format!(
+                    "cross-owner replay mismatch: ledger={ledger_replayed},order={order_replayed}"
+                ),
+            ));
+        }
+        let mut candidate_orders = self.orders.clone();
+        let order_result = candidate_orders
+            .apply_fill(
+                command,
+                tick_command.clone(),
+                transaction.clone(),
+                current_ledger_version,
+                resulting_lot_version,
+                resulting_lots.clone(),
+            )
+            .map_err(|failure| child_error(ApplicationErrorCode::Order, failure))?;
+        if matches!(
+            order_result.status(),
+            sxb_orders::OrderCommandStatus::Rejected
+        ) {
+            return Err(error(
+                ApplicationErrorCode::OrderRejected,
+                order_result
+                    .reason_code()
+                    .map(OrderReasonCode::persisted_name)
+                    .unwrap_or("UNKNOWN"),
+            ));
+        }
+        let position_candidate = self
+            .positions
+            .prepare_lots(command.account_id(), resulting_lot_version, resulting_lots)
+            .map_err(|failure| {
+                if ledger_replayed {
+                    error(
+                        ApplicationErrorCode::RecoveryRequired,
+                        format!("position replay evidence mismatch: {failure}"),
+                    )
+                } else {
+                    child_error(ApplicationErrorCode::Position, failure)
+                }
+            })?;
+        let position_replayed = position_candidate.idempotent();
+        if ledger_replayed != position_replayed || order_replayed != position_replayed {
+            return Err(error(
+                ApplicationErrorCode::RecoveryRequired,
+                format!(
+                    "cross-owner replay mismatch: ledger={ledger_replayed},order={order_replayed},position={position_replayed}"
+                ),
+            ));
+        }
+        let request = AtomicTransactionRequest::new(
+            transaction,
+            command.generation_id(),
+            LedgerPartitionVersion::from_count(current_ledger_version),
+        );
+        let mut publication = AccountsPublication::new(
+            self.orders.clone(),
+            candidate_orders,
+            &mut self.orders,
+            &mut self.positions,
+            position_candidate,
+        );
+        let result = self.ledger.execute_atomic_batch_with_publication(
+            &[request],
+            command.generation_id(),
+            &mut publication,
+        );
+        match result.status() {
+            AtomicPublicationStatus::Committed if !ledger_replayed => Ok(order_result),
+            AtomicPublicationStatus::Replayed if ledger_replayed => Ok(order_result),
+            AtomicPublicationStatus::Committed | AtomicPublicationStatus::Replayed => Err(error(
+                ApplicationErrorCode::RecoveryRequired,
+                "atomic outcome disagrees with cross-owner replay preflight",
+            )),
+            AtomicPublicationStatus::Rejected => Err(error(
+                ApplicationErrorCode::AtomicPublication,
+                result
+                    .error()
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| "atomic publication rejected".to_owned()),
+            )),
+            AtomicPublicationStatus::RecoveryRequired => Err(error(
+                ApplicationErrorCode::RecoveryRequired,
+                result
+                    .recovery_evidence()
+                    .unwrap_or("cross-owner rollback evidence unavailable"),
+            )),
+        }
+    }
+
+    fn current_ledger_version(&self, account_id: &str) -> Result<u64, ApplicationError> {
+        Ok(self.ledger.current_version(account_id).value())
+    }
+}
+
+/// 在账本原子回调中执行的一次预构造订单、持仓发布。
+struct AccountsPublication<'a> {
+    previous_orders: Option<InMemoryOrderOwner>,
+    candidate_orders: Option<InMemoryOrderOwner>,
+    current_orders: &'a mut InMemoryOrderOwner,
+    current_positions: &'a mut InMemoryPositionLotStore,
+    position_candidate: PositionLotCandidate,
+}
+
+impl<'a> AccountsPublication<'a> {
+    fn new(
+        previous_orders: InMemoryOrderOwner,
+        candidate_orders: InMemoryOrderOwner,
+        current_orders: &'a mut InMemoryOrderOwner,
+        current_positions: &'a mut InMemoryPositionLotStore,
+        position_candidate: PositionLotCandidate,
+    ) -> Self {
+        Self {
+            previous_orders: Some(previous_orders),
+            candidate_orders: Some(candidate_orders),
+            current_orders,
+            current_positions,
+            position_candidate,
+        }
+    }
+}
+
+impl AtomicPublication for AccountsPublication<'_> {
+    fn publish(&mut self) -> Result<(), AtomicPublicationError> {
+        self.current_positions
+            .publish_prepared(&mut self.position_candidate)
+            .map_err(|failure| {
+                AtomicPublicationError::new(format!("position publication failed: {failure}"))
+            })?;
+        let candidate = self
+            .candidate_orders
+            .take()
+            .ok_or_else(|| AtomicPublicationError::new("order publication candidate is missing"))?;
+        *self.current_orders = candidate;
+        Ok(())
+    }
+
+    fn rollback(&mut self) -> Result<(), AtomicPublicationError> {
+        let previous = self.previous_orders.take().ok_or_else(|| {
+            AtomicPublicationError::new("previous order owner is missing during rollback")
+        })?;
+        *self.current_orders = previous;
+        self.current_positions
+            .rollback_prepared(&mut self.position_candidate);
+        Ok(())
+    }
+}
+
+struct OrderOwnerPublication<'a> {
+    previous: Option<InMemoryOrderOwner>,
+    candidate: Option<InMemoryOrderOwner>,
+    current: &'a mut InMemoryOrderOwner,
+}
+
+impl<'a> OrderOwnerPublication<'a> {
+    fn new(
+        previous: InMemoryOrderOwner,
+        candidate: InMemoryOrderOwner,
+        current: &'a mut InMemoryOrderOwner,
+    ) -> Self {
+        Self {
+            previous: Some(previous),
+            candidate: Some(candidate),
+            current,
+        }
+    }
+}
+
+impl AtomicPublication for OrderOwnerPublication<'_> {
+    fn publish(&mut self) -> Result<(), AtomicPublicationError> {
+        let candidate = self
+            .candidate
+            .take()
+            .ok_or_else(|| AtomicPublicationError::new("order owner candidate is missing"))?;
+        *self.current = candidate;
+        Ok(())
+    }
+
+    fn rollback(&mut self) -> Result<(), AtomicPublicationError> {
+        let previous = self.previous.take().ok_or_else(|| {
+            AtomicPublicationError::new("previous order owner is missing during rollback")
+        })?;
+        *self.current = previous;
+        Ok(())
+    }
+}
+
+fn child_error(code: ApplicationErrorCode, failure: impl Display) -> ApplicationError {
+    error(code, failure.to_string())
+}
+
+fn error(code: ApplicationErrorCode, diagnostic: impl Into<String>) -> ApplicationError {
+    ApplicationError::new(code, diagnostic)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sxb_ledger::decode_snapshot;
+    use sxb_ledger::encode_snapshot;
+    use sxb_ledger::InMemoryLedger;
+    use sxb_orders::{
+        decode_order_snapshot, encode_order_snapshot, InMemoryOrderOwner, OrderCommandStatus,
+        OrderReservationPolicyV1,
+    };
+    use sxb_positions::{decode_position_snapshot, encode_position_snapshot};
+    use sxb_types::{Money, RateBps};
+
+    const FILL: &str = include_str!("../../../fixtures/order/order-fill-restore-snapshot-v1.json");
+    const BASE_LEDGER: &str =
+        include_str!("../../../fixtures/ledger/ledger-fill-base-snapshot-v1.json");
+    const AFTER_LEDGER: &str =
+        include_str!("../../../fixtures/ledger/ledger-fill-after-snapshot-v1.json");
+    const BASE_POSITIONS: &str =
+        include_str!("../../../fixtures/position/position-fill-base-snapshot-v1.json");
+    const AFTER_POSITIONS: &str =
+        include_str!("../../../fixtures/position/position-fill-after-snapshot-v1.json");
+    const BASE_ORDERS: &str =
+        include_str!("../../../fixtures/order/order-fill-base-snapshot-v1.json");
+
+    fn canonical_json(source: &str) -> &str {
+        source.trim_end_matches(['\r', '\n'])
+    }
+
+    #[test]
+    fn successful_cross_owner_fill_matches_java_canonical_owners(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let before_ledger = decode_snapshot(canonical_json(BASE_LEDGER))?;
+        let before_positions = decode_position_snapshot(canonical_json(BASE_POSITIONS))?;
+        let before_orders = decode_order_snapshot(canonical_json(BASE_ORDERS))?;
+        let mut runtime =
+            AccountsRuntimeV1::restore(&before_ledger, &before_positions, &before_orders)?;
+
+        let fill = decode_order_snapshot(canonical_json(FILL))?;
+        let evidence = fill.fills().first().ok_or("missing fill evidence")?;
+        let first = runtime.apply_fill(
+            evidence.command(),
+            evidence.tick_command().cloned(),
+            evidence.transaction().clone(),
+            evidence.resulting_lot_version(),
+            evidence.resulting_lots().to_vec(),
+        )?;
+        assert_eq!(first.status(), OrderCommandStatus::Updated);
+
+        let after_orders = runtime.orders().capture_snapshot();
+        let after_positions = runtime.positions().capture_snapshot()?;
+        let after_ledger = runtime.ledger().capture_snapshot()?;
+
+        assert_eq!(encode_order_snapshot(&after_orders)?, canonical_json(FILL));
+        assert_eq!(
+            encode_position_snapshot(&after_positions)?,
+            canonical_json(AFTER_POSITIONS)
+        );
+        assert_eq!(
+            encode_snapshot(&after_ledger)?,
+            canonical_json(AFTER_LEDGER)
+        );
+
+        let replay = runtime.apply_fill(
+            evidence.command(),
+            evidence.tick_command().cloned(),
+            evidence.transaction().clone(),
+            evidence.resulting_lot_version(),
+            evidence.resulting_lots().to_vec(),
+        )?;
+        assert_eq!(replay.status(), OrderCommandStatus::Replayed);
+        assert_eq!(runtime.orders().capture_snapshot(), after_orders);
+        assert_eq!(runtime.positions().capture_snapshot()?, after_positions);
+        assert_eq!(runtime.ledger().capture_snapshot()?, after_ledger);
+        Ok(())
+    }
+
+    #[test]
+    fn stale_position_publication_restores_order_owner_without_undoing_intervening_state(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let base_orders = decode_order_snapshot(canonical_json(BASE_ORDERS))?;
+        let after_positions = decode_position_snapshot(canonical_json(AFTER_POSITIONS))?;
+        let lots = after_positions
+            .accounts()
+            .get("acct-cash-1")
+            .ok_or("missing position account")?
+            .lots()
+            .to_vec();
+        let mut current_positions = InMemoryPositionLotStore::empty();
+        let position_candidate = current_positions.prepare_lots("acct-cash-1", 1, lots.clone())?;
+        current_positions.commit("acct-cash-1", 1, lots)?;
+        let mut current_orders = InMemoryOrderOwner::restore_snapshot(base_orders)?;
+        let expected_orders = current_orders.capture_snapshot();
+        let mut publication = AccountsPublication::new(
+            current_orders.clone(),
+            current_orders.clone(),
+            &mut current_orders,
+            &mut current_positions,
+            position_candidate,
+        );
+
+        let failure = match publication.publish() {
+            Ok(()) => return Err("stale position candidate unexpectedly published".into()),
+            Err(failure) => failure,
+        };
+        assert!(failure.diagnostic().contains("position publication failed"));
+        publication.rollback()?;
+        assert_eq!(current_orders.capture_snapshot(), expected_orders);
+        assert_eq!(current_positions.committed_version("acct-cash-1"), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn ledger_only_fill_requires_recovery_without_publishing_owners(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let ledger = decode_snapshot(canonical_json(AFTER_LEDGER))?;
+        let positions = decode_position_snapshot(canonical_json(BASE_POSITIONS))?;
+        let orders = decode_order_snapshot(canonical_json(BASE_ORDERS))?;
+        let mut runtime = AccountsRuntimeV1::restore(&ledger, &positions, &orders)?;
+        let before_orders = runtime.orders().capture_snapshot();
+        let before_positions = runtime.positions().capture_snapshot()?;
+        let before_ledger = runtime.ledger().capture_snapshot()?;
+        let fill = decode_order_snapshot(canonical_json(FILL))?;
+        let evidence = fill.fills().first().ok_or("missing fill evidence")?;
+
+        let failure = match runtime.apply_fill(
+            evidence.command(),
+            evidence.tick_command().cloned(),
+            evidence.transaction().clone(),
+            evidence.resulting_lot_version(),
+            evidence.resulting_lots().to_vec(),
+        ) {
+            Ok(_) => return Err("partial ledger-only fill unexpectedly succeeded".into()),
+            Err(failure) => failure,
+        };
+
+        assert_eq!(failure.code(), ApplicationErrorCode::RecoveryRequired);
+        assert!(failure
+            .diagnostic()
+            .is_some_and(|value| value.contains("ledger=true,order=false")));
+        assert_eq!(runtime.orders().capture_snapshot(), before_orders);
+        assert_eq!(runtime.positions().capture_snapshot()?, before_positions);
+        assert_eq!(runtime.ledger().capture_snapshot()?, before_ledger);
+        Ok(())
+    }
+
+    #[test]
+    fn owner_only_fill_requires_recovery_without_publishing_ledger(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let ledger = decode_snapshot(canonical_json(BASE_LEDGER))?;
+        let positions = decode_position_snapshot(canonical_json(AFTER_POSITIONS))?;
+        let orders = decode_order_snapshot(canonical_json(FILL))?;
+        let mut runtime = AccountsRuntimeV1::restore(&ledger, &positions, &orders)?;
+        let before_orders = runtime.orders().capture_snapshot();
+        let before_positions = runtime.positions().capture_snapshot()?;
+        let before_ledger = runtime.ledger().capture_snapshot()?;
+        let fill = decode_order_snapshot(canonical_json(FILL))?;
+        let evidence = fill.fills().first().ok_or("missing fill evidence")?;
+
+        let failure = match runtime.apply_fill(
+            evidence.command(),
+            evidence.tick_command().cloned(),
+            evidence.transaction().clone(),
+            evidence.resulting_lot_version(),
+            evidence.resulting_lots().to_vec(),
+        ) {
+            Ok(_) => return Err("partial owner-only fill unexpectedly succeeded".into()),
+            Err(failure) => failure,
+        };
+
+        assert_eq!(failure.code(), ApplicationErrorCode::RecoveryRequired);
+        assert!(failure
+            .diagnostic()
+            .is_some_and(|value| value.contains("ledger=false,order=true")));
+        assert_eq!(runtime.orders().capture_snapshot(), before_orders);
+        assert_eq!(runtime.positions().capture_snapshot()?, before_positions);
+        assert_eq!(runtime.ledger().capture_snapshot()?, before_ledger);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_position_fill_requires_recovery_without_duplicate_owner_commit(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let ledger = decode_snapshot(canonical_json(AFTER_LEDGER))?;
+        let positions = decode_position_snapshot(canonical_json(BASE_POSITIONS))?;
+        let orders = decode_order_snapshot(canonical_json(FILL))?;
+        let mut runtime = AccountsRuntimeV1::restore(&ledger, &positions, &orders)?;
+        let before_orders = runtime.orders().capture_snapshot();
+        let before_positions = runtime.positions().capture_snapshot()?;
+        let before_ledger = runtime.ledger().capture_snapshot()?;
+        let fill = decode_order_snapshot(canonical_json(FILL))?;
+        let evidence = fill.fills().first().ok_or("missing fill evidence")?;
+
+        let failure = match runtime.apply_fill(
+            evidence.command(),
+            evidence.tick_command().cloned(),
+            evidence.transaction().clone(),
+            evidence.resulting_lot_version(),
+            evidence.resulting_lots().to_vec(),
+        ) {
+            Ok(_) => return Err("missing position fill unexpectedly succeeded".into()),
+            Err(failure) => failure,
+        };
+
+        assert_eq!(failure.code(), ApplicationErrorCode::RecoveryRequired);
+        assert!(failure
+            .diagnostic()
+            .is_some_and(|value| value.contains("ledger=true,order=true,position=false")));
+        assert_eq!(runtime.orders().capture_snapshot(), before_orders);
+        assert_eq!(runtime.positions().capture_snapshot()?, before_positions);
+        assert_eq!(runtime.ledger().capture_snapshot()?, before_ledger);
+        Ok(())
+    }
+
+    #[test]
+    fn failed_cross_owner_fill_does_not_publish_any_owner() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let ledger = InMemoryLedger::new().capture_snapshot()?;
+        let positions = InMemoryPositionLotStore::empty().capture_snapshot()?;
+        let orders = InMemoryOrderOwner::empty()?.capture_snapshot();
+        let mut runtime = AccountsRuntimeV1::restore(&ledger, &positions, &orders)?;
+        let fill = decode_order_snapshot(FILL.trim_end_matches(['\r', '\n']))?;
+        let evidence = fill.fills().first().ok_or("missing fill evidence")?;
+        let before = runtime.capture_accounts_part(
+            "runtime-test".to_owned(),
+            GenerationId::parse("0000000001")?,
+            vec![
+                "orders".to_owned(),
+                "positions".to_owned(),
+                "ledger".to_owned(),
+            ],
+            "a".repeat(64),
+            OrderReservationPolicyV1::new(
+                "cash-reservation-v1".to_owned(),
+                RateBps::from_minor_units(0)?,
+                RateBps::from_minor_units(0)?,
+                RateBps::from_minor_units(0)?,
+                Money::zero(),
+            )?,
+        )?;
+        let result = runtime.apply_fill(
+            evidence.command(),
+            evidence.tick_command().cloned(),
+            evidence.transaction().clone(),
+            evidence.resulting_lot_version(),
+            evidence.resulting_lots().to_vec(),
+        );
+        assert!(result.is_err());
+        let after = runtime.capture_accounts_part(
+            "runtime-test".to_owned(),
+            GenerationId::parse("0000000001")?,
+            vec![
+                "orders".to_owned(),
+                "positions".to_owned(),
+                "ledger".to_owned(),
+            ],
+            "a".repeat(64),
+            OrderReservationPolicyV1::new(
+                "cash-reservation-v1".to_owned(),
+                RateBps::from_minor_units(0)?,
+                RateBps::from_minor_units(0)?,
+                RateBps::from_minor_units(0)?,
+                Money::zero(),
+            )?,
+        )?;
+        assert_eq!(before, after);
+        Ok(())
+    }
+}

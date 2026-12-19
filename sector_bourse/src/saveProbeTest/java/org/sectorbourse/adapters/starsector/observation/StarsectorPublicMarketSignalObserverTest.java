@@ -1,0 +1,228 @@
+/*
+ * 测试职责：验证公开战役事件观察器把多市场价格更新拆成稳定的单市场观察。
+ * 边界：使用动态代理模拟公开游戏接口，不加载战役、不启动游戏、不访问正式存档。
+ */
+package org.sectorbourse.adapters.starsector.observation;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fs.starfarer.api.campaign.FactionAPI;
+import com.fs.starfarer.api.campaign.LocationAPI;
+import com.fs.starfarer.api.campaign.SectorAPI;
+import com.fs.starfarer.api.campaign.SectorEntityToken;
+import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
+import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.campaign.events.CampaignEventManagerAPI;
+import com.fs.starfarer.api.campaign.events.CampaignEventPlugin;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+/** 公开市场信号观察器测试。 */
+class StarsectorPublicMarketSignalObserverTest {
+  @Test
+  void expandsOneEventPriceUpdatesIntoStablePerMarketObservations() {
+    MarketAPI firstMarket = market("market-a", "hegemony");
+    MarketAPI secondMarket = market("market-b", "hegemony");
+    CampaignEventPlugin event =
+        event(
+            "industry_disruption",
+            "event-a",
+            null,
+            Collections.<String>emptyList(),
+            Arrays.asList(
+                priceUpdate(firstMarket, commodity("ore")),
+                priceUpdate(secondMarket, commodity("ore"))));
+
+    List<GamePublicEventObservation> observed =
+        new StarsectorPublicMarketSignalObserver().observe(sector(event));
+
+    assertEquals(2, observed.size());
+    assertEquals("market-a", observed.get(0).marketId());
+    assertEquals("market-b", observed.get(1).marketId());
+    assertEquals("event-a", observed.get(0).eventId());
+    assertEquals("event-a", observed.get(1).eventId());
+    assertEquals(Collections.singletonList("ore"), observed.get(0).relatedCommodityIds());
+    assertEquals(Collections.singletonList("ore"), observed.get(1).relatedCommodityIds());
+    assertEquals(1, observed.get(0).priceUpdates().size());
+    assertEquals(
+        GamePriceUpdateObservation.StateV1.EXPENSIVE,
+        observed.get(0).priceUpdates().get(0).state());
+    assertEquals(1_200_000L, observed.get(0).priceUpdates().get(0).supplyPriceRaw().getAsLong());
+    assertEquals(1_500_000L, observed.get(0).priceUpdates().get(0).demandPriceRaw().getAsLong());
+    assertTrue(observed.get(0).priceUpdates().get(0).timestamp() > 0L);
+    assertNotEquals(observed.get(0).sourceHash(), observed.get(1).sourceHash());
+  }
+
+  @Test
+  void targetMarketIgnoresPriceUpdatesForOtherMarkets() {
+    MarketAPI target = market("market-a", "hegemony");
+    MarketAPI unrelated = market("market-b", "hegemony");
+    CampaignEventPlugin event =
+        event(
+            "industry_disruption",
+            "event-targeted",
+            target,
+            Collections.<String>emptyList(),
+            Arrays.asList(
+                priceUpdate(target, commodity("ore")), priceUpdate(unrelated, commodity("fuel"))));
+
+    List<GamePublicEventObservation> observed =
+        new StarsectorPublicMarketSignalObserver().observe(sector(event));
+
+    assertEquals(1, observed.size());
+    assertEquals("market-a", observed.get(0).marketId());
+    assertEquals(Collections.singletonList("ore"), observed.get(0).relatedCommodityIds());
+  }
+
+  @Test
+  void priceUpdateFactionBackfillsAnEmptyTargetFaction() {
+    MarketAPI target = market("market-a", "");
+    MarketAPI updateMarket = market("market-a", "hegemony");
+    CampaignEventPlugin event =
+        event(
+            "industry_disruption",
+            "event-faction",
+            target,
+            Collections.<String>emptyList(),
+            Collections.singletonList(priceUpdate(updateMarket, commodity("ore"))));
+
+    List<GamePublicEventObservation> observed =
+        new StarsectorPublicMarketSignalObserver().observe(sector(event));
+
+    assertEquals(1, observed.size());
+    assertEquals("hegemony", observed.get(0).factionId());
+  }
+
+  private static SectorAPI sector(CampaignEventPlugin event) {
+    CampaignEventManagerAPI manager =
+        proxy(
+            CampaignEventManagerAPI.class,
+            values("getOngoingEvents", Collections.singletonList(event)));
+    return proxy(SectorAPI.class, values("getEventManager", manager));
+  }
+
+  private static CampaignEventPlugin event(
+      String eventType,
+      String eventId,
+      MarketAPI targetMarket,
+      List<String> relatedCommodities,
+      List<CampaignEventPlugin.PriceUpdatePlugin> updates) {
+    Map<String, Object> values = new HashMap<String, Object>();
+    values.put("getEventType", eventType);
+    values.put("getId", eventId);
+    values.put("getStageIdForLikely", "");
+    values.put("getStageIdForPossible", "");
+    values.put("getEventTarget", targetMarket == null ? null : target(targetMarket));
+    values.put("getRelatedCommodities", relatedCommodities);
+    values.put("getPriceUpdates", updates);
+    return proxy(CampaignEventPlugin.class, values);
+  }
+
+  private static com.fs.starfarer.api.campaign.events.CampaignEventTarget target(MarketAPI market) {
+    return new com.fs.starfarer.api.campaign.events.CampaignEventTarget(market);
+  }
+
+  private static CampaignEventPlugin.PriceUpdatePlugin priceUpdate(
+      MarketAPI market, CommodityOnMarketAPI commodity) {
+    Map<String, Object> values = new HashMap<String, Object>();
+    values.put("getMarket", market);
+    values.put("getCommodity", commodity);
+    values.put("getType", CampaignEventPlugin.PriceUpdatePlugin.PriceType.EXPENSIVE);
+    values.put("getSupplyPrice", 120f);
+    values.put("getDemandPrice", 150f);
+    values.put("getDemand", 500f);
+    values.put("getAvailable", 200f);
+    values.put("getTimestamp", 42L);
+    return proxy(CampaignEventPlugin.PriceUpdatePlugin.class, values);
+  }
+
+  private static MarketAPI market(String marketId, String factionId) {
+    Map<String, Object> values = new HashMap<String, Object>();
+    values.put("getId", marketId);
+    values.put("getFactionId", factionId);
+    values.put("getFaction", faction(factionId));
+    MarketAPI market = proxy(MarketAPI.class, values);
+    Map<String, Object> entityValues = values("getMarket", market);
+    entityValues.put(
+        "getContainingLocation", proxy(LocationAPI.class, new HashMap<String, Object>()));
+    values.put("getPrimaryEntity", proxy(SectorEntityToken.class, entityValues));
+    return market;
+  }
+
+  private static FactionAPI faction(String factionId) {
+    return proxy(FactionAPI.class, values("getId", factionId));
+  }
+
+  private static CommodityOnMarketAPI commodity(String commodityId) {
+    return proxy(CommodityOnMarketAPI.class, values("getId", commodityId));
+  }
+
+  private static Map<String, Object> values(String method, Object value) {
+    Map<String, Object> result = new HashMap<String, Object>();
+    result.put(method, value);
+    return result;
+  }
+
+  private static <T> T proxy(Class<T> type, Map<String, Object> values) {
+    InvocationHandler handler =
+        new InvocationHandler() {
+          @Override
+          public Object invoke(Object proxy, Method method, Object[] arguments) {
+            if ("equals".equals(method.getName()) && arguments != null && arguments.length == 1) {
+              return proxy == arguments[0];
+            }
+            if ("hashCode".equals(method.getName())) {
+              return System.identityHashCode(proxy);
+            }
+            if ("toString".equals(method.getName())) {
+              return "Proxy(" + type.getSimpleName() + ")";
+            }
+            if (values.containsKey(method.getName())) {
+              return values.get(method.getName());
+            }
+            return defaultValue(method.getReturnType());
+          }
+        };
+    return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
+  }
+
+  private static Object defaultValue(Class<?> type) {
+    if (!type.isPrimitive()) {
+      return null;
+    }
+    if (type == boolean.class) {
+      return false;
+    }
+    if (type == char.class) {
+      return '\0';
+    }
+    if (type == byte.class) {
+      return (byte) 0;
+    }
+    if (type == short.class) {
+      return (short) 0;
+    }
+    if (type == int.class) {
+      return 0;
+    }
+    if (type == long.class) {
+      return 0L;
+    }
+    if (type == float.class) {
+      return 0f;
+    }
+    if (type == double.class) {
+      return 0d;
+    }
+    return null;
+  }
+}

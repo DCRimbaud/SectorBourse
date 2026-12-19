@@ -1,0 +1,742 @@
+/*
+ * 文件 / File: build.gradle
+ * 模块 / Module: Sector Bourse Gradle build
+ *
+ * 用途 / Purpose:
+ *   定义 Java 8 内核、Java 17 adapter、可选 Save probe、质量门禁、发布 JAR 和 Mod 打包流程。
+ *   Defines the Java 8 core, Java 17 adapter, optional Save probe, quality gates, release JARs,
+ *   and mod packaging flow.
+ *
+ * 设计意图 / Design Intent:
+ *   在单一构建中保持核心与游戏 API 物理隔离，并让缺少游戏 API 的普通构建仍可完整验证内核。
+ *   Keep the core physically isolated from game APIs in one build while allowing full core
+ *   verification when game APIs are unavailable.
+ *
+ * 边界 / Boundaries:
+ *   不在这里实现业务规则，也不把 Save probe 或 Starsector adapter 打入核心发布 JAR。
+ *   Do not implement business rules here or package the Save probe or Starsector adapter into the
+ *   core release JAR.
+ *
+ * 基本信息 / Basic Information:
+ *   层次 / Layer: 构建与发布
+ *   最近修改 / Last Modified: 2026-12-08 00:02:00 +08:00
+ */
+
+plugins {
+  id 'java-library'
+  id 'checkstyle'
+  id 'pmd'
+  id 'com.diffplug.spotless' version '6.25.0'
+  id 'com.github.spotbugs' version '6.5.15'
+  id 'ru.vyarus.animalsniffer' version '2.0.1'
+}
+
+group = 'org.sectorbourse'
+version = '0.9.12-preview'
+description = 'Sector Bourse offline prototype build probe'
+
+def releaseJarName = 'SectorBourse'
+def starsectorApiJarProperty = providers.gradleProperty('starsectorApiJar')
+  .orElse(providers.environmentVariable('STARSECTOR_API_JAR'))
+def saveProbeApiFiles = files(
+  starsectorApiJarProperty.map { path -> file(path) }
+)
+def starsectorRuntimeApiFiles = starsectorApiJarProperty.map { path ->
+  fileTree(file(path).parentFile) {
+    include '*.jar'
+  }
+}
+
+java {
+  toolchain {
+    languageVersion = JavaLanguageVersion.of(17)
+  }
+  sourceCompatibility = JavaVersion.VERSION_1_8
+  targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+base {
+  archivesName = releaseJarName
+}
+
+// The main source set is Java 8. The optional saveProbe source set is a Java 17 sandbox whose
+// output is excluded from the release JAR.
+sourceSets {
+  lunaApiStub {
+    java.srcDir 'src/lunaApiStub/java'
+  }
+  uiFramework {
+    java.srcDir 'src/starsectorAdapter/java'
+    java.include 'org/sectorbourse/adapters/starsector/ui/framework/**'
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += output
+    runtimeClasspath += sourceSets.main.output
+  }
+  starsectorAdapter {
+    java.srcDir 'src/starsectorAdapter/java'
+    java.exclude 'org/sectorbourse/adapters/starsector/ui/framework/**'
+    compileClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.uiFramework.output
+    runtimeClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.uiFramework.output
+    runtimeClasspath += output
+  }
+  uiFrameworkTest {
+    java.srcDir 'src/test/java'
+    java.include 'org/sectorbourse/adapters/starsector/ui/framework/**'
+    compileClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.uiFramework.output
+    runtimeClasspath += output
+    runtimeClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.uiFramework.output
+  }
+  saveProbe {
+    java.srcDir 'src/saveProbe/java'
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.main.output
+  }
+  saveProbeTest {
+    java.srcDir 'src/saveProbeTest/java'
+    compileClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.test.output
+    compileClasspath += sourceSets.starsectorAdapter.output
+    compileClasspath += sourceSets.uiFramework.output
+    compileClasspath += sourceSets.lunaApiStub.output
+    runtimeClasspath += output
+    runtimeClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.test.output
+    runtimeClasspath += sourceSets.starsectorAdapter.output
+    runtimeClasspath += sourceSets.uiFramework.output
+    runtimeClasspath += sourceSets.lunaApiStub.output
+  }
+  nativeProbe {
+    java.srcDir 'tools/native_probe'
+    compileClasspath += sourceSets.main.output
+    compileClasspath += sourceSets.starsectorAdapter.output
+    compileClasspath += sourceSets.uiFramework.output
+    compileClasspath += sourceSets.starsectorAdapter.compileClasspath
+    runtimeClasspath += output
+    runtimeClasspath += sourceSets.main.output
+    runtimeClasspath += sourceSets.starsectorAdapter.output
+    runtimeClasspath += sourceSets.uiFramework.output
+    runtimeClasspath += sourceSets.starsectorAdapter.compileClasspath
+  }
+}
+
+sourceSets.test.java.exclude 'org/sectorbourse/adapters/starsector/ui/framework/**'
+
+// The probe source is conditional so the default build remains independent of the game install.
+// Supplying the API property activates the real Starsector compile probe and its bytecode gate.
+if (!starsectorApiJarProperty.isPresent()) {
+  sourceSets.starsectorAdapter.java.exclude '**/*.java'
+  sourceSets.saveProbe.java.exclude '**/SaveApiReadOnlyProbe.java'
+  sourceSets.saveProbeTest.java.exclude '**/*.java'
+  sourceSets.nativeProbe.java.exclude '**/*.java'
+}
+
+configurations {
+  uiFrameworkImplementation.extendsFrom implementation
+  uiFrameworkCompileOnly.extendsFrom compileOnly
+  uiFrameworkTestImplementation.extendsFrom testImplementation
+  uiFrameworkTestCompileOnly.extendsFrom uiFrameworkCompileOnly
+  uiFrameworkTestRuntimeOnly.extendsFrom uiFrameworkRuntimeOnly
+  uiFrameworkTestRuntimeOnly.extendsFrom testRuntimeOnly
+  starsectorAdapterImplementation.extendsFrom implementation
+  starsectorAdapterCompileOnly.extendsFrom compileOnly
+  saveProbeImplementation.extendsFrom implementation
+  saveProbeCompileOnly.extendsFrom compileOnly
+  saveProbeTestImplementation.extendsFrom testImplementation
+  saveProbeTestCompileOnly.extendsFrom testCompileOnly
+  saveProbeTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+  compileOnly 'com.github.spotbugs:spotbugs-annotations:4.8.6'
+  testCompileOnly 'com.github.spotbugs:spotbugs-annotations:4.8.6'
+  testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.3'
+  testImplementation 'org.junit.jupiter:junit-jupiter-params:5.10.3'
+  testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
+  testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.3'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.3'
+
+  // Compile-only LunaLib API surface; the real LunaLib classes are supplied at runtime.
+  starsectorAdapterCompileOnly sourceSets.lunaApiStub.output
+
+  signature 'org.codehaus.mojo.signature:java18:1.0@signature'
+
+  if (starsectorApiJarProperty.isPresent()) {
+    starsectorAdapterCompileOnly starsectorRuntimeApiFiles
+    saveProbeCompileOnly saveProbeApiFiles
+    saveProbeTestCompileOnly saveProbeApiFiles
+    saveProbeTestRuntimeOnly saveProbeApiFiles
+    saveProbeTestRuntimeOnly starsectorRuntimeApiFiles
+  }
+}
+
+dependencyLocking {
+  // Lock every resolvable production, test, analysis, and signature configuration.
+  lockAllConfigurations()
+}
+
+tasks.withType(JavaCompile).configureEach {
+  // --release 8 prevents Java 9+ standard-library APIs from entering the core product.
+  options.encoding = 'UTF-8'
+  options.release = 8
+  options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+tasks.named('compileSaveProbeJava') {
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+}
+
+tasks.named('compileSaveProbeTestJava') {
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+}
+
+tasks.named('compileUiFrameworkJava') {
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+}
+
+tasks.named('compileUiFrameworkTestJava') {
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+}
+
+tasks.named('compileStarsectorAdapterJava') {
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+}
+
+tasks.named('compileNativeProbeJava') {
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+}
+
+tasks.register('compileUiPreviewJava', JavaCompile) {
+  group = 'verification'
+  description = 'Compiles the Java2D UI preview renderer used for visual evidence.'
+  dependsOn tasks.named('classes')
+  dependsOn tasks.named('uiFrameworkClasses')
+  source = fileTree('tools/ui_preview') {
+    include '**/*.java'
+  }
+  classpath =
+      files(
+        sourceSets.main.output,
+        sourceSets.uiFramework.output,
+        sourceSets.uiFramework.compileClasspath)
+  destinationDirectory = layout.buildDirectory.dir('classes/java/uiPreview')
+  sourceCompatibility = '17'
+  targetCompatibility = '17'
+  options.release = 17
+  options.encoding = 'UTF-8'
+  options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+// LunaLib's public package intentionally contains a capital S; this compile-only stub must match it.
+tasks.named('checkstyleLunaApiStub') {
+  enabled = false
+}
+tasks.named('pmdLunaApiStub') {
+  enabled = false
+}
+tasks.named('spotbugsLunaApiStub') {
+  enabled = false
+}
+
+tasks.named('processStarsectorAdapterResources') {
+  duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.named('processSaveProbeResources') {
+  duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+
+tasks.named('processResources') {
+  duplicatesStrategy = DuplicatesStrategy.FAIL
+  filteringCharset = 'UTF-8'
+}
+
+tasks.named('test') {
+  useJUnitPlatform()
+  systemProperty 'file.encoding', 'UTF-8'
+}
+
+tasks.register('uiFrameworkTest', Test) {
+  group = 'verification'
+  description = 'Runs the independent Java 17 UI framework tests.'
+  dependsOn tasks.named('uiFrameworkTestClasses')
+  testClassesDirs = sourceSets.uiFrameworkTest.output.classesDirs
+  classpath = sourceSets.uiFrameworkTest.runtimeClasspath
+  useJUnitPlatform()
+  systemProperty 'file.encoding', 'UTF-8'
+}
+
+tasks.register('saveProbeTest', Test) {
+  group = 'verification'
+  description = 'Runs isolated Java 17 Save API shape tests against the real adapter classes.'
+  onlyIf { starsectorApiJarProperty.isPresent() }
+  dependsOn tasks.named('saveProbeTestClasses')
+  dependsOn tasks.named('starsectorAdapterClasses')
+  dependsOn tasks.named('uiFrameworkClasses')
+  testClassesDirs = sourceSets.saveProbeTest.output.classesDirs
+  classpath = sourceSets.saveProbeTest.runtimeClasspath
+  useJUnitPlatform()
+  systemProperty 'file.encoding', 'UTF-8'
+}
+
+tasks.register('uiFrameworkJavadoc', Javadoc) {
+  group = 'documentation'
+  description = 'Generates Java 17 API documentation for the UI framework.'
+  source = sourceSets.uiFramework.allJava
+  classpath = sourceSets.uiFramework.compileClasspath
+  destinationDir = layout.buildDirectory.dir('docs/uiFrameworkJavadoc').get().asFile
+  options.encoding = 'UTF-8'
+  options.addStringOption('Xdoclint:all,-missing', '-quiet')
+}
+
+tasks.named('jar') {
+  archiveBaseName = releaseJarName
+  archiveVersion = ''
+  includeEmptyDirs = false
+  preserveFileTimestamps = false
+  reproducibleFileOrder = true
+  manifest {
+    attributes(
+      'Implementation-Title': 'Sector Bourse',
+      'Implementation-Version': project.version,
+      'Automatic-Module-Name': 'org.sectorbourse'
+    )
+  }
+}
+
+tasks.register('starsectorAdapterJar', Jar) {
+  group = 'build'
+  description = 'Builds the Java 17 Starsector adapter JAR.'
+  dependsOn tasks.named('compileStarsectorAdapterJava')
+  dependsOn tasks.named('uiFrameworkClasses')
+  archiveBaseName = "${releaseJarName}-starsector"
+  archiveVersion = ''
+  includeEmptyDirs = false
+  preserveFileTimestamps = false
+  reproducibleFileOrder = true
+  // Game data belongs in the Mod directory, not inside the adapter code JAR.
+  from sourceSets.starsectorAdapter.output.classesDirs
+  from sourceSets.uiFramework.output.classesDirs
+  manifest {
+    attributes(
+      'Implementation-Title': 'Sector Bourse Starsector Adapter',
+      'Implementation-Version': project.version,
+      'Automatic-Module-Name': 'org.sectorbourse.starsector'
+    )
+  }
+}
+
+tasks.register('assembleMod', Copy) {
+  group = 'build'
+  description = 'Copies the Java 8 core and Java 17 adapter JARs into the loadable mod folder.'
+  onlyIf { starsectorApiJarProperty.isPresent() }
+  dependsOn 'rustRelease'
+  dependsOn tasks.named('jar')
+  dependsOn tasks.named('starsectorAdapterJar')
+  doFirst {
+    File generatedJarDirectory = layout.projectDirectory.dir('mod/sector_bourse/jars').asFile
+    if (generatedJarDirectory.isDirectory()) {
+      project.delete(
+        fileTree(generatedJarDirectory) {
+          include '*.jar'
+        }
+      )
+    }
+  }
+  into layout.projectDirectory.dir('mod/sector_bourse')
+  from(tasks.named('jar').flatMap { it.archiveFile }) {
+    into 'jars'
+  }
+  from(tasks.named('starsectorAdapterJar').flatMap { it.archiveFile }) {
+    into 'jars'
+  }
+  from('src/starsectorAdapter/resources/data/config/sector_bourse/settings.json') {
+    into 'data/config/sector_bourse'
+  }
+  from('src/starsectorAdapter/resources/graphics') {
+    into 'graphics'
+  }
+  from('rust/target/release/sector_bourse_core.dll') {
+    into 'native/windows-x64'
+  }
+  // Starsector's SettingsAPI reads game data through its own resource resolver rather than the
+  // script classloader. Keep the canonical localization files in the Mod directory as loose
+  // resources so the supported reader can find them at runtime; the core JAR still keeps them as
+  // a build-time fallback for standalone tests.
+  from('src/main/resources/data/config/sector_bourse/i18n') {
+    into 'data/config/sector_bourse/i18n'
+  }
+}
+
+tasks.named('javadoc') {
+  // Javadoc is a separate gate from Checkstyle so malformed tags and broken references fail too.
+  options.encoding = 'UTF-8'
+  options.addStringOption('Xdoclint:all,-missing', '-quiet')
+  options.addBooleanOption('Werror', true)
+  failOnError = true
+}
+
+checkstyle {
+  toolVersion = '10.18.2'
+  configFile = file('config/checkstyle/checkstyle.xml')
+  configProperties = ['charset': 'UTF-8']
+  ignoreFailures = false
+  maxWarnings = 0
+}
+
+pmd {
+  toolVersion = '6.55.0'
+  consoleOutput = true
+  ignoreFailures = false
+  ruleSets = []
+  ruleSetConfig = resources.text.fromFile('config/pmd/ruleset.xml')
+}
+
+spotbugs {
+  toolVersion = '4.8.6'
+  effort = com.github.spotbugs.snom.Effort.valueOf('MAX')
+  reportLevel = com.github.spotbugs.snom.Confidence.valueOf('LOW')
+  ignoreFailures = false
+}
+
+tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
+  reports {
+    html.required = true
+    xml.required = true
+  }
+}
+
+spotless {
+  java {
+    target 'src/**/*.java', 'tools/ui_preview/**/*.java'
+    googleJavaFormat('1.22.0')
+    removeUnusedImports()
+    trimTrailingWhitespace()
+    endWithNewline()
+  }
+  format 'buildScripts', {
+    target '*.gradle', 'gradle/**/*.gradle', 'config/**/*.xml', 'config/**/*.txt'
+    trimTrailingWhitespace()
+    endWithNewline()
+  }
+}
+
+animalsniffer {
+  ignoreFailures = false
+}
+
+tasks.register('verifySaveProbeBoundary') {
+  group = 'verification'
+  description = 'Verifies that the Starsector save probe is an isolated optional source set.'
+  dependsOn tasks.named('jar')
+  inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+  doLast {
+    def jarFile = tasks.named('jar').get().archiveFile.get().asFile
+    def forbiddenPrefix = 'org/sectorbourse/adapters/starsector/saveprobe/'
+    def zipFile = new java.util.zip.ZipFile(jarFile)
+    try {
+      def probeEntries = zipFile.entries().findAll { entry ->
+        entry.name.startsWith(forbiddenPrefix)
+      }
+      if (!probeEntries.isEmpty()) {
+        throw new GradleException(
+          "Save probe classes leaked into release JAR: ${probeEntries*.name}"
+        )
+      }
+    } finally {
+      zipFile.close()
+    }
+  }
+}
+
+tasks.register('auditSourceComments', Exec) {
+  group = 'verification'
+  description = 'Audits first-party Java and Rust comments for Chinese-only contracts.'
+  workingDir layout.projectDirectory
+  commandLine(
+    'pwsh.exe',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'tools/audit-source-comments.ps1'
+  )
+}
+
+tasks.register('auditDocs', Exec) {
+  group = 'verification'
+  description = 'Verifies active documentation links and rejects stale review documents.'
+  workingDir layout.projectDirectory
+  commandLine(
+    'pwsh.exe',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'tools/audit-docs.ps1'
+  )
+}
+
+tasks.register('auditRepositoryHygiene', Exec) {
+  group = 'verification'
+  description = 'Rejects orphan tools, obsolete artifacts, stale hashes, and bloated current logs.'
+  workingDir layout.projectDirectory
+  commandLine(
+    'pwsh.exe',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'tools/audit-repository-hygiene.ps1'
+  )
+}
+
+tasks.register('verifyJavaBoundaryInventory', Exec) {
+  group = 'verification'
+  description = 'Requires every production Java file to match the reviewed host/Rust boundary inventory.'
+  workingDir layout.projectDirectory
+  commandLine(
+    'pwsh.exe',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'tools/audit-java-boundary-inventory.ps1',
+    '-VerifyOnly'
+  )
+}
+
+tasks.register('verifyHostAdapterEvidence', Exec) {
+  group = 'verification'
+  description = 'Verifies compiled bytecode, references, hashes, and probes for retained host adapters.'
+  dependsOn tasks.named('compileStarsectorAdapterJava')
+  dependsOn tasks.named('compileSaveProbeTestJava')
+  workingDir layout.projectDirectory
+  commandLine(
+    'pwsh.exe',
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    'tools/audit-host-adapter-evidence.ps1',
+    '-VerifyOnly'
+  )
+}
+
+tasks.register('verifyStarsectorAdapterBoundary') {
+  group = 'verification'
+  description = 'Verifies core and Starsector adapter classes remain physically isolated.'
+  onlyIf { starsectorApiJarProperty.isPresent() }
+  dependsOn tasks.named('jar')
+  dependsOn tasks.named('starsectorAdapterJar')
+  inputs.file(tasks.named('jar').flatMap { it.archiveFile })
+  inputs.file(tasks.named('starsectorAdapterJar').flatMap { it.archiveFile })
+  doLast {
+    File coreJar = tasks.named('jar').get().archiveFile.get().asFile
+    File adapterJar = tasks.named('starsectorAdapterJar').get().archiveFile.get().asFile
+    String adapterPrefix = 'org/sectorbourse/adapters/starsector/'
+    int adapterClasses = 0
+
+    new java.util.zip.ZipFile(coreJar).withCloseable { zipFile ->
+      zipFile.entries().each { entry ->
+        if (!entry.directory && entry.name.startsWith(adapterPrefix)) {
+          throw new GradleException(
+            "Starsector adapter class leaked into core JAR: ${entry.name}"
+          )
+        }
+      }
+    }
+
+    new java.util.zip.ZipFile(adapterJar).withCloseable { zipFile ->
+      zipFile.entries().each { entry ->
+        if (entry.directory) {
+          return
+        }
+        String name = entry.name
+        boolean allowed =
+          name == 'META-INF/MANIFEST.MF' ||
+          name.startsWith(adapterPrefix)
+        if (!allowed) {
+          throw new GradleException("Unexpected Starsector adapter JAR entry: ${name}")
+        }
+        if (name.startsWith(adapterPrefix) && name.endsWith('.class')) {
+          adapterClasses++
+        }
+      }
+    }
+    if (adapterClasses == 0) {
+      throw new GradleException('Starsector adapter JAR contains no classes')
+    }
+    logger.lifecycle(
+      "Starsector adapter boundary PASS: ${adapterClasses} adapter classes"
+    )
+  }
+}
+
+tasks.register('verifySaveProbeApiInput') {
+  group = 'verification'
+  description = 'Validates the optional Starsector API input for the Java 17 save probe.'
+  onlyIf { starsectorApiJarProperty.isPresent() }
+  doLast {
+    File apiJar = file(starsectorApiJarProperty.get())
+    if (!apiJar.isFile()) {
+      throw new GradleException("Configured Starsector API JAR does not exist: ${apiJar}")
+    }
+    Set<File> probeInputs = configurations.saveProbeCompileClasspath.files
+    if (!probeInputs.contains(apiJar.canonicalFile)) {
+      throw new GradleException(
+        "Configured Starsector API JAR is not on saveProbeCompileOnly: ${apiJar}"
+      )
+    }
+    logger.lifecycle("Save probe API input PASS: ${apiJar.name}")
+  }
+}
+
+def cargoBin = new File(System.getProperty('user.home'), '.cargo/bin')
+def vsDevCmd = new File(
+  'C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/Common7/Tools/VsDevCmd.bat'
+)
+def cargoCommand = { String arguments ->
+  "\"${vsDevCmd}\" -arch=x64 >nul && " +
+    "set \"PATH=${cargoBin};%PATH%\" && cargo ${arguments}"
+}
+def requireRustToolchain = {
+  if (!new File(cargoBin, 'cargo.exe').isFile() || !vsDevCmd.isFile()) {
+    throw new GradleException(
+      "Rust gate requires cargo.exe in ${cargoBin} and MSVC at ${vsDevCmd}"
+    )
+  }
+}
+
+tasks.register('rustFmtCheck', Exec) {
+  group = 'verification'
+  description = 'Checks Rust formatting for the parity workspace.'
+  workingDir layout.projectDirectory.dir('rust')
+  doFirst { requireRustToolchain() }
+  commandLine 'cmd.exe', '/d', '/s', '/c', cargoCommand('fmt --all --check')
+}
+
+tasks.register('rustClippy', Exec) {
+  group = 'verification'
+  description = 'Runs clippy with warnings denied for the Rust parity workspace.'
+  workingDir layout.projectDirectory.dir('rust')
+  doFirst { requireRustToolchain() }
+  commandLine(
+    'cmd.exe',
+    '/d',
+    '/s',
+    '/c',
+    cargoCommand('clippy --locked --workspace --all-targets -- -D warnings')
+  )
+}
+
+tasks.register('rustTest', Exec) {
+  group = 'verification'
+  description = 'Runs all Rust parity unit and doc tests.'
+  workingDir layout.projectDirectory.dir('rust')
+  doFirst { requireRustToolchain() }
+  commandLine 'cmd.exe', '/d', '/s', '/c', cargoCommand('test --locked --workspace')
+}
+
+tasks.register('rustRelease', Exec) {
+  group = 'build'
+  description = 'Builds the release Rust workspace and single native DLL.'
+  workingDir layout.projectDirectory.dir('rust')
+  doFirst { requireRustToolchain() }
+  commandLine 'cmd.exe', '/d', '/s', '/c', cargoCommand('build --locked --workspace --release')
+}
+
+tasks.register('rustCheck') {
+  group = 'verification'
+  description = 'Runs every Rust migration-foundation gate.'
+  dependsOn tasks.named('rustFmtCheck')
+  dependsOn tasks.named('rustClippy')
+  dependsOn tasks.named('rustTest')
+  dependsOn tasks.named('rustRelease')
+}
+
+tasks.register('runNativeProbe', JavaExec) {
+  group = 'verification'
+  description = 'Loads the release Rust DLL through the Java 17 ABI bridge.'
+  onlyIf { starsectorApiJarProperty.isPresent() }
+  dependsOn tasks.named('nativeProbeClasses')
+  dependsOn tasks.named('rustRelease')
+  classpath = sourceSets.nativeProbe.runtimeClasspath
+  mainClass = 'org.sectorbourse.nativeprobe.SectorBourseNativeProbe'
+  systemProperty(
+    'log4j.configuration',
+    layout.projectDirectory.file('tools/native_probe/log4j.properties').asFile.toURI()
+  )
+  args layout.projectDirectory.file('rust/target/release/sector_bourse_core.dll').asFile.absolutePath
+  args layout.projectDirectory.file('rust/fixtures/statestore/root-envelope-v1.json').asFile.absolutePath
+  args layout.projectDirectory.file('rust/fixtures/save/save-attempt-recovery-v1.json').asFile.absolutePath
+}
+
+tasks.named('rustCheck') {
+  dependsOn tasks.named('runNativeProbe')
+}
+
+apply from: 'gradle/localization-validation.gradle'
+apply from: 'gradle/bytecode-validation.gradle'
+
+if (starsectorApiJarProperty.isPresent()) {
+  tasks.named('check') {
+    dependsOn tasks.named('checkstyleStarsectorAdapter')
+    dependsOn tasks.named('pmdStarsectorAdapter')
+    dependsOn tasks.named('spotbugsStarsectorAdapter')
+    dependsOn tasks.named('verifyStarsectorAdapterBoundary')
+    dependsOn tasks.named('verifyStarsectorAdapterBytecode')
+    dependsOn tasks.named('verifyHostAdapterEvidence')
+  }
+  tasks.named('build') {
+    dependsOn tasks.named('assembleMod')
+  }
+}
+
+tasks.named('check') {
+  // All quality and contract gates are hard failures; check must not pass on a skipped validator.
+  dependsOn tasks.named('auditDocs')
+  dependsOn tasks.named('auditRepositoryHygiene')
+  dependsOn tasks.named('verifyJavaBoundaryInventory')
+  dependsOn tasks.named('uiFrameworkTest')
+  dependsOn tasks.named('uiFrameworkJavadoc')
+  dependsOn tasks.named('checkstyleUiFramework')
+  dependsOn tasks.named('checkstyleUiFrameworkTest')
+  dependsOn tasks.named('pmdUiFramework')
+  dependsOn tasks.named('pmdUiFrameworkTest')
+  dependsOn tasks.named('spotbugsUiFramework')
+  dependsOn tasks.named('spotbugsUiFrameworkTest')
+  dependsOn tasks.named('animalsnifferUiFramework')
+  dependsOn tasks.named('animalsnifferUiFrameworkTest')
+  dependsOn tasks.named('spotlessCheck')
+  dependsOn tasks.named('compileUiPreviewJava')
+  dependsOn tasks.named('checkstyleMain')
+  dependsOn tasks.named('checkstyleTest')
+  dependsOn tasks.named('pmdMain')
+  dependsOn tasks.named('spotbugsMain')
+  dependsOn tasks.named('animalsnifferMain')
+  dependsOn tasks.named('validateLocalization')
+  dependsOn tasks.named('verifyRequiredCoreKeyNegatives')
+  dependsOn tasks.named('verifyClassMajor')
+  dependsOn tasks.named('verifyReleaseJar')
+  dependsOn tasks.named('verifySaveProbeBoundary')
+  dependsOn tasks.named('verifySaveProbeApiInput')
+  dependsOn tasks.named('verifySaveProbeBytecode')
+  dependsOn tasks.named('saveProbeTest')
+  dependsOn tasks.named('javadoc')
+}

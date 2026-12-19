@@ -1,0 +1,11 @@
+{
+  "schema": "sector_bourse.i18n.manifest.v1",
+  "locale": "en-US",
+  "sourceRevision": "content:stage3-save-acceptance-2",
+  "fallbackLocale": "en-US",
+  "fragments": [
+    "common.json",
+    "ui.json",
+    "errors.json"
+  ]
+}

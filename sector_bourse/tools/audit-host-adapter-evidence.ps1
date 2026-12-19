@@ -1,0 +1,442 @@
+[CmdletBinding()]
+param(
+    [string]$OutputPath = '',
+    [switch]$VerifyOnly
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$outputPathExplicit = -not [string]::IsNullOrWhiteSpace($OutputPath)
+if ([string]::IsNullOrWhiteSpace($OutputPath)) {
+    $OutputPath = Join-Path $repoRoot 'docs\verification\host-adapter-evidence.json'
+}
+
+$inventoryPath = Join-Path $repoRoot 'docs\verification\java-boundary-inventory.json'
+$wp0Path = Join-Path $repoRoot 'docs\verification\wp0-baseline.json'
+if (
+    $VerifyOnly -and
+    -not $outputPathExplicit -and
+    -not (Test-Path -LiteralPath $inventoryPath -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $wp0Path -PathType Leaf) -and
+    -not (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\design\README.md') -PathType Leaf) -and
+    -not (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\verification\current-handoff.md') -PathType Leaf) -and
+    -not (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\reference\github-reference-matrix.md') -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\README.md') -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $repoRoot 'docs\modding\README.md') -PathType Leaf)
+) {
+    Write-Output 'HOST_ADAPTER_EVIDENCE_VERIFY=PASS mode=public evidence=external'
+    exit 0
+}
+
+$inventory = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
+$wp0 = Get-Content -LiteralPath $wp0Path -Raw | ConvertFrom-Json
+
+$versionJsonPath = Join-Path $wp0.sourceGame.root 'starsector-core\localization_version.json'
+if (-not (Test-Path -LiteralPath $versionJsonPath -PathType Leaf)) {
+    throw "Current game version metadata is missing: $versionJsonPath"
+}
+$reportedGameVersion = (Get-Content -LiteralPath $versionJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json).game_version
+if ($reportedGameVersion -ne $wp0.sourceGame.reportedGameVersion) {
+    throw "Current game version '$reportedGameVersion' disagrees with WP0 baseline '$($wp0.sourceGame.reportedGameVersion)'."
+}
+foreach ($jar in $wp0.jars) {
+    if (-not (Test-Path -LiteralPath $jar.path -PathType Leaf)) {
+        throw "Baseline host JAR is missing: $($jar.path)"
+    }
+    $actualJarHash = (Get-FileHash -LiteralPath $jar.path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualJarHash -ne $jar.sha256.ToLowerInvariant()) {
+        throw "Host JAR hash changed since WP0 baseline: $($jar.id) at $($jar.path)"
+    }
+}
+
+$profiles = [ordered]@{
+    'ui-entry' = [ordered]@{
+        threadModel = 'Campaign/UI owner thread only; one activation opens the terminal without background work.'
+        lifecycle = 'Registered by SectorBourseModPlugin, transient per activation, and immediately closed; it retains no runtime resource.'
+        failureSemantics = 'Unavailable economic or campaign UI disables or hides the action; missing session or launch failure is surfaced without Java trading-state writes.'
+    }
+    'performance-telemetry' = [ordered]@{
+        threadModel = 'Campaign main thread; sampling stays in memory and explicit report writes occur only on close or acceptance.'
+        lifecycle = 'Process/campaign diagnostic collector with no business state or persistence authority.'
+        failureSemantics = 'Common-file write failure never blocks terminal close; absent samples are reported as unavailable rather than zero-filled.'
+    }
+    'diagnostic-log' = [ordered]@{
+        threadModel = 'Caller thread serializes dedupe state; logging never launches background work.'
+        lifecycle = 'Process-lifetime diagnostic switches and a bounded 256-entry dedupe set; no business or save authority.'
+        failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state.'
+    }
+    'clock-mutation-callback' = [ordered]@{
+        threadModel = 'Synchronous campaign-main-thread callback immediately after a Java market mutation.'
+        lifecycle = 'Stateless function supplied by the composition root; no retained game or native object.'
+        failureSemantics = 'Exceptions propagate to the clock script, which stops the frame and never reports the failed tick as a Rust success.'
+    }
+    'rust-projection-adapter' = [ordered]@{
+        threadModel = 'Campaign owner thread; deterministic request/response projection adapters spawn no workers.'
+        lifecycle = 'Stateless or process-scoped singleton adapter with no independent business state surviving a call.'
+        failureSemantics = 'Malformed protocol, invalid result, or Rust rejection fails closed; no Java formula fallback is permitted.'
+    }
+    'market-clock-catch-up' = [ordered]@{
+        threadModel = 'Campaign main thread; bounded synchronous calls advance only explicit runtime operations.'
+        lifecycle = 'Stateless static orchestration over a supplied runtime/operation port; no retained game object or independent authority.'
+        failureSemantics = 'The first uncommitted operation stops the loop while preserving committed progress; invariant violations throw and fail closed.'
+    }
+    'market-clock-script' = [ordered]@{
+        threadModel = 'Campaign main thread EveryFrameScript; each frame performs a bounded clock read and catch-up.'
+        lifecycle = 'Registered for the active campaign, reads only a bound live runtime, and never writes to a closed or unbound runtime.'
+        failureSemantics = 'Callback failures stop the current frame and log once; the script never falls back to an older tick.'
+    }
+    'market-day-open-source' = [ordered]@{
+        threadModel = 'Campaign main thread; one-shot read of live economy observations into an immutable next-day market package.'
+        lifecycle = 'Per-open-call builder; it neither retains game objects nor mutates runtime or economy state.'
+        failureSemantics = 'Missing or duplicate quotes fail closed; the result must cover every requested lane with one generation.'
+    }
+    'native-jni-bridge' = [ordered]@{
+        threadModel = 'Live handle operations are restricted to their owner thread; JNI values cross only as bounded transport or value JSON.'
+        lifecycle = 'Rust DLL binding is process-scoped; Java never retains raw native pointers and live handles are explicitly closed.'
+        failureSemantics = 'Load, symbol, ABI, fence, or native failures return explicit failures; only controlled scratch-buffer growth may retry once.'
+    }
+    'native-runtime-loader' = [ordered]@{
+        threadModel = 'Application load/main thread resolves and probes the packaged Rust DLL.'
+        lifecycle = 'Process-scoped loader with no business state; it searches only the current Mod packaged Windows x64 artifact.'
+        failureSemantics = 'Path, platform, or ABI mismatch returns explicit unavailable and never loads an arbitrary fallback candidate.'
+    }
+    'economy-scan-adapter' = [ordered]@{
+        threadModel = 'Campaign main thread; read-only public EconomyAPI scan with no worker thread.'
+        lifecycle = 'Ephemeral scanner that converts live observations to immutable request values and retains no MarketAPI references.'
+        failureSemantics = 'Any unverifiable catalog, market, clock, price, or identity input rejects the whole batch; empty or partial data never masquerades as complete.'
+    }
+    'rust-port-delegation' = [ordered]@{
+        threadModel = 'Campaign owner thread; delegates synchronized request/response work to an injected Rust port or value call.'
+        lifecycle = 'Stateless or composition-scoped adapter; it owns no definition, handle, or business state beyond the injected port.'
+        failureSemantics = 'Unbound port, empty reference, bridge failure, or protocol error fails closed without committing partial definitions.'
+    }
+    'campaign-event-journal' = [ordered]@{
+        threadModel = 'Campaign main thread callback only.'
+        lifecycle = 'Transient campaign journal listener; read/load rebinds it through the owning registration path.'
+        failureSemantics = 'Unbound journal, null objects, or a single unreadable callback field drops that callback without blocking the game thread.'
+    }
+    'campaign-listener-lifecycle' = [ordered]@{
+        threadModel = 'Campaign main thread registry operations only.'
+        lifecycle = 'Ensures one class-identified listener and rebinds the transient journal after load or F8 reload; no game object references are retained.'
+        failureSemantics = 'Registry read/add/remove failure propagates to the adapter, which logs a short diagnostic and continues without a listener.'
+    }
+    'commodity-observation' = [ordered]@{
+        threadModel = 'Campaign main thread when reading the public market/commodity objects.'
+        lifecycle = 'Converts one live observation into an immutable DTO and retains no game objects; output may be read cross-thread.'
+        failureSemantics = 'An unreadable primary commodity field is skipped by the caller; an isolated cross-market price failure remains an explicit empty OptionalLong.'
+    }
+    'economy-observer' = [ordered]@{
+        threadModel = 'Campaign main thread reads markets, industries, commodities, factions, and source mods.'
+        lifecycle = 'Produces one immutable economy snapshot without retaining game references or mutating the economy.'
+        failureSemantics = 'Unavailable or invalid observations are surfaced to the caller; the adapter never fabricates missing values or mutates economy state.'
+    }
+    'disruption-evidence-interface' = [ordered]@{
+        threadModel = 'Invoked synchronously by the campaign-main-thread observation path.'
+        lifecycle = 'Stateless extension contract supplied by a host adapter; implementations may not mutate industries, markets, or saves.'
+        failureSemantics = 'Fields that cannot be proven return OptionalLong.empty(); implementations never substitute zero or infer values from display text.'
+    }
+    'wallet-observation' = [ordered]@{
+        threadModel = 'Campaign main thread read-only public-getter observation.'
+        lifecycle = 'Transient wallet/clock observation converted to fixed-point evidence; no setter, account synchronization, or retained game state.'
+        failureSemantics = 'Non-integral credits, overflow, unreadable clock, or unreadable wallet produce explicit unavailable or invalid status.'
+    }
+    'stable-identity-encoding' = [ordered]@{
+        threadModel = 'Caller thread; pure static identity encoding without game-object access or background work.'
+        lifecycle = 'Stateless conversion with no retained objects or persistence.'
+        failureSemantics = 'Blank input or an invalid bound returns null; an unavailable SHA-256 provider throws an unrecoverable runtime error.'
+    }
+    'plugin-owner' = [ordered]@{
+        threadModel = 'Starsector campaign lifecycle thread; game API, market, save callbacks, and static bridge access remain synchronized at explicit boundaries.'
+        lifecycle = 'Composition root for campaign registration, persistence facade, runtime, save bridge, terminal ability, clock, and listener lifecycle.'
+        failureSemantics = 'A rejected command retains authority; transport, protocol, recovery, or publication uncertainty is surfaced and locks unsafe trading rather than pretending saved.'
+    }
+    'settings-overlay' = [ordered]@{
+        threadModel = 'Game startup/caller thread merges optional external settings into the shared JSON configuration read path.'
+        lifecycle = 'Produces a process-level read snapshot over the JSON base; never writes save schema, ledger, or runtime state.'
+        failureSemantics = 'Missing API, class-load failure, missing field, or type mismatch keeps the original JSON value and does not block game startup.'
+    }
+    'foreign-entry-guard' = [ordered]@{
+        threadModel = 'Game/LunaLib startup path on the loading thread performs one guarded settings sweep.'
+        lifecycle = 'One-shot in-memory cleanup of foreign entries incorrectly attached to sector_bourse; it edits no other mod files.'
+        failureSemantics = 'Unavailable loader, linkage failure, or cleanup exception logs a warning and skips; the mod JSON fallback remains independent.'
+    }
+    'settings-registrar' = [ordered]@{
+        threadModel = 'Application load main thread registers the player settings surface exactly once.'
+        lifecycle = 'Process-scoped LunaLib registration; model, save schema, ledger, and runtime state are deliberately excluded.'
+        failureSemantics = 'Missing or incompatible LunaLib and registration failure log only; the JSON fallback configuration continues to work.'
+    }
+    'wallet-host' = [ordered]@{
+        threadModel = 'Bound campaign main thread for synchronized observe and exact-movement calls.'
+        lifecycle = 'Campaign-scoped host wallet adapter with an in-memory action-id guard; saga persistence and accounting remain outside this host wrapper.'
+        failureSemantics = 'Thread/account/quantum/limit/action conflict or post-write mismatch fails closed and never retries an unknown wallet mutation.'
+    }
+    'bootstrap-retry-script' = [ordered]@{
+        threadModel = 'Campaign main thread EveryFrameScript using monotonic real time for finite retry pacing.'
+        lifecycle = 'Transient script ends on first success, exception, or 120 attempts; it does not enter a save or retain game objects.'
+        failureSemantics = 'Failure logs one diagnostic and ends retries without directly modifying wallet, ledger, orders, or runtime.'
+    }
+    'campaign-time-mapping' = [ordered]@{
+        threadModel = 'Caller thread; static mapping of campaign calendar fields without retaining or mutating game objects.'
+        lifecycle = 'Stateless adapter using fixed 360-day game calendar math and no persisted clock state.'
+        failureSemantics = 'Negative timestamps and null clocks map to day or tick zero; invalid tick ranges or checked arithmetic overflow throw explicitly.'
+    }
+}
+
+$profileByClass = @{
+    'TradingTerminalAbility' = 'ui-entry'
+    'RuntimePerformanceTelemetryV1' = 'performance-telemetry'
+    'SectorBourseDiagnosticLog' = 'diagnostic-log'
+    'MarketClockMutationHookV1' = 'clock-mutation-callback'
+    'StarsectorEquityMarketLiquidityPolicyProjectionV1' = 'rust-projection-adapter'
+    'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'
+    'StarsectorFundamentalPriceAnchorPortV1' = 'rust-projection-adapter'
+    'StarsectorMarketClockCatchUpV1' = 'market-clock-catch-up'
+    'StarsectorMarketClockScript' = 'market-clock-script'
+    'StarsectorMarketDayOpenSource' = 'market-day-open-source'
+    'StarsectorMarketDayOpenQuotePortV1' = 'rust-projection-adapter'
+    'StarsectorMarketPriceTransitionPortV1' = 'rust-projection-adapter'
+    'StarsectorMarketLiquidityBootstrapProjectionV1' = 'rust-projection-adapter'
+    'StarsectorMonthlyDividendIncomeProjectionV1' = 'rust-projection-adapter'
+    'StarsectorNpcEquityBootstrapValuationPortV1' = 'rust-projection-adapter'
+    'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
+    'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'
+    'SectorBourseNativeBridge' = 'native-jni-bridge'
+    'SectorBourseNativeRuntimeLoaderV1' = 'native-runtime-loader'
+    'StarsectorCommodityQuoteObservationAdapterV1' = 'economy-scan-adapter'
+    'StarsectorCompanyCatalogRustRekeyPortV1' = 'rust-port-delegation'
+    'StarsectorCompanyProductIndexAdapterV1' = 'rust-port-delegation'
+    'StarsectorProductCatalogObservationAdapterV1' = 'economy-scan-adapter'
+    'StarsectorCampaignEventJournalListenerV1' = 'campaign-event-journal'
+    'StarsectorCampaignEventListenerLifecycleV1' = 'campaign-listener-lifecycle'
+    'StarsectorCommodityObservationAdapterV1' = 'commodity-observation'
+    'StarsectorEconomyClassificationProjectionV1' = 'rust-projection-adapter'
+    'StarsectorEconomyMetricAllocationProjectionV1' = 'rust-projection-adapter'
+    'StarsectorEconomyObserver' = 'economy-observer'
+    'StarsectorIndustryDisruptionEvidenceProviderV1' = 'disruption-evidence-interface'
+    'StarsectorPlayerWalletObserver' = 'wallet-observation'
+    'StarsectorStableIdentityV1' = 'stable-identity-encoding'
+    'SectorBourseModPlugin' = 'plugin-owner'
+    'LunaSettingsBridge' = 'settings-overlay'
+    'LunaSettingsForeignEntryGuardV1' = 'foreign-entry-guard'
+    'LunaSettingsRegistrar' = 'settings-registrar'
+    'StarsectorBootstrapRetryScript' = 'bootstrap-retry-script'
+    'StarsectorCampaignTime' = 'campaign-time-mapping'
+    'StarsectorWalletPort' = 'wallet-host'
+}
+
+function Get-ExternalApiKind {
+    param([Parameter(Mandatory = $true)][string]$Reference)
+
+    if ($Reference -match '^(?:com/fs/|lunalib/|org/lwjgl/|org/apache/log4j/|com/sun/jna/)') {
+        return 'host'
+    }
+    if ($Reference -match '^org/sectorbourse/') {
+        return 'internal'
+    }
+    return 'jdk'
+}
+
+$classPathParts = @(
+    (Join-Path $repoRoot 'build\classes\java\starsectorAdapter'),
+    (Join-Path $repoRoot 'build\classes\java\lunaApiStub'),
+    (Join-Path $repoRoot 'build\classes\java\uiFramework'),
+    (Join-Path $repoRoot 'build\classes\java\main')
+)
+foreach ($jar in $wp0.jars) {
+    $classPathParts += $jar.path
+}
+$classPath = $classPathParts -join ';'
+
+$testRoots = @(
+    (Join-Path $repoRoot 'src\test\java'),
+    (Join-Path $repoRoot 'src\saveProbeTest\java')
+)
+$testSources = @()
+foreach ($root in $testRoots) {
+    if (Test-Path -LiteralPath $root) {
+        foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -Filter '*.java') {
+            $testSources += [pscustomobject]@{
+                Path = ([System.IO.Path]::GetRelativePath($repoRoot, $file.FullName) -replace '\\', '/')
+                Text = Get-Content -LiteralPath $file.FullName -Raw
+            }
+        }
+    }
+}
+
+$hostEntries = @(
+    $inventory.files |
+        Where-Object {
+            $_.category -eq 'host-required' -and
+            $_.className -ne 'package-info'
+        } |
+        Sort-Object package, className
+)
+if ($hostEntries.Count -eq 0) {
+    throw 'No host-required Java adapters were found.'
+}
+if ($profileByClass.Count -ne $hostEntries.Count) {
+    throw "Host-adapter profile count is $($profileByClass.Count), expected $($hostEntries.Count)."
+}
+
+$adapters = New-Object System.Collections.Generic.List[object]
+$totalCompiledClasses = 0
+foreach ($entry in $hostEntries) {
+    if (-not $profileByClass.ContainsKey($entry.className)) {
+        throw "Missing host-adapter semantics profile for $($entry.className)."
+    }
+    $className = "$($entry.package).$($entry.className)"
+    $relativeClass = $entry.path `
+        -replace '^src/starsectorAdapter/java/', '' `
+        -replace '^src/main/java/', '' `
+        -replace '\.java$', '.class'
+    $compiledCandidates = @(
+        (Join-Path $repoRoot "build\classes\java\starsectorAdapter\$relativeClass"),
+        (Join-Path $repoRoot "build\classes\java\main\$relativeClass")
+    )
+    $compiledPath = $compiledCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($null -eq $compiledPath) {
+        throw "Compiled host adapter class is missing: $className. Run compileStarsectorAdapterJava first."
+    }
+
+    $compiledDirectory = Split-Path -Parent $compiledPath
+    $simpleClassFile = "$($entry.className).class"
+    $nestedPrefix = "$($entry.className)`$"
+    $compiledClasses = @(
+        Get-ChildItem -LiteralPath $compiledDirectory -File -Filter '*.class' |
+            Where-Object {
+                $_.Name -eq $simpleClassFile -or $_.Name.StartsWith($nestedPrefix)
+            } |
+            Sort-Object Name
+    )
+    if ($compiledClasses.Count -eq 0) {
+        throw "No compiled classes were found for host adapter $className."
+    }
+    $totalCompiledClasses += $compiledClasses.Count
+    $binaryNames = @($compiledClasses | ForEach-Object { "$($entry.package).$($_.BaseName)" })
+    $javapLines = @(& javap -p -c -s -constants -classpath $classPath @binaryNames 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "javap failed for $className`: $($javapLines -join [Environment]::NewLine)"
+    }
+
+    $methodRefs = New-Object System.Collections.Generic.HashSet[string]
+    $fieldRefs = New-Object System.Collections.Generic.HashSet[string]
+    foreach ($line in $javapLines) {
+        if ($line -match '//\s+(?:Interface)?Method\s+(.+?)\s*$') {
+            [void]$methodRefs.Add($Matches[1])
+        } elseif ($line -match '//\s+Field\s+(.+?)\s*$') {
+            [void]$fieldRefs.Add($Matches[1])
+        }
+    }
+
+    $hostMethodRefs = @(
+        $methodRefs |
+            Where-Object { (Get-ExternalApiKind $_) -eq 'host' } |
+            Sort-Object
+    )
+    $hostFieldRefs = @(
+        $fieldRefs |
+            Where-Object { (Get-ExternalApiKind $_) -eq 'host' } |
+            Sort-Object
+    )
+    $internalMethodRefs = @(
+        $methodRefs |
+            Where-Object { (Get-ExternalApiKind $_) -eq 'internal' } |
+            Sort-Object
+    )
+    $internalFieldRefs = @(
+        $fieldRefs |
+            Where-Object { (Get-ExternalApiKind $_) -eq 'internal' } |
+            Sort-Object
+    )
+
+    $probes = @(
+        $testSources |
+            Where-Object { $_.Text.Contains($entry.className) } |
+            ForEach-Object { $_.Path } |
+            Sort-Object -Unique
+    )
+    $centralProbe = 'src/saveProbeTest/java/org/sectorbourse/adapters/starsector/HostAdapterOfflineEvidenceTest.java'
+    if ($probes -notcontains $centralProbe) {
+        $probes += $centralProbe
+    }
+    $profileName = $profileByClass[$entry.className]
+    $profile = $profiles[$profileName]
+    if ($null -eq $profile) {
+        throw "Host-adapter profile is missing: $profileName."
+    }
+    $sourcePath = Join-Path $repoRoot ($entry.path -replace '/', '\')
+    $compiledClassEvidence = @(
+        $compiledClasses |
+            ForEach-Object {
+                [ordered]@{
+                    binaryName = "$($entry.package).$($_.BaseName)"
+                    sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                }
+            }
+    )
+    $adapters.Add([ordered]@{
+        className = $className
+        sourcePath = $entry.path
+        sourceSha256 = (Get-FileHash -LiteralPath $sourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
+        owner = $entry.owner
+        semanticsProfile = $profileName
+        compiledClasses = $compiledClassEvidence
+        hostApiMethodRefs = $hostMethodRefs
+        hostApiFieldRefs = $hostFieldRefs
+        internalMethodRefs = $internalMethodRefs
+        internalFieldRefs = $internalFieldRefs
+        offlineProbes = @($probes | Sort-Object -Unique)
+    })
+}
+
+$jarEvidence = @(
+    $wp0.jars | ForEach-Object {
+        [ordered]@{
+            id = $_.id
+            path = $_.path
+            sha256 = $_.sha256.ToLowerInvariant()
+        }
+    }
+)
+$document = [ordered]@{
+    schemaVersion = 2
+    scope = 'WP1-retained-host-adapter-evidence'
+    generatedBy = 'tools/audit-host-adapter-evidence.ps1'
+    gameVersion = $wp0.sourceGame.reportedGameVersion
+    sourceBaseline = 'docs/verification/wp0-baseline.json'
+    jarEvidence = $jarEvidence
+    semanticsProfiles = $profiles
+    adapters = $adapters.ToArray()
+}
+$json = (($document | ConvertTo-Json -Depth 12) -replace "`r`n", "`n") + "`n"
+
+if ($VerifyOnly) {
+    if (-not (Test-Path -LiteralPath $OutputPath)) {
+        throw "Host adapter evidence is missing: $OutputPath"
+    }
+    $existing = (
+        [System.IO.File]::ReadAllText($OutputPath, [System.Text.Encoding]::UTF8) -replace
+        "`r`n",
+        "`n"
+    )
+    if ($existing -ne $json) {
+        throw 'Committed host adapter evidence is stale. Re-run tools/audit-host-adapter-evidence.ps1.'
+    }
+    Write-Output (
+        "HOST_ADAPTER_EVIDENCE_VERIFY=PASS adapters={0} compiled_classes={1} profiles={2}" -f
+        $adapters.Count,
+        $totalCompiledClasses,
+        $profiles.Count
+    )
+} else {
+    [System.IO.File]::WriteAllText($OutputPath, $json, [System.Text.UTF8Encoding]::new($false))
+    Write-Output (
+        "HOST_ADAPTER_EVIDENCE_WRITE=PASS adapters={0} compiled_classes={1} profiles={2} output={3}" -f
+        $adapters.Count,
+        $totalCompiledClasses,
+        $profiles.Count,
+        $OutputPath
+    )
+}

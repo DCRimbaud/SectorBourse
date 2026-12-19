@@ -1,0 +1,243 @@
+/*
+ * 职责：为行情页“列表 / 板块热度”和右侧市场检查器构造共享 retained 内容并绘制 Java2D 示意。
+ * 输入/输出：视口与预览数据输出 PNG 像素；不读取游戏、存档、运行时或正式公司数据。
+ * 不变量：列表、热度图和检查器全部通过 MarketScreenerViewV1 / ReadOnlyDataViewV1 绘制，不另画假页面。
+ * 边界：只用于 LAYOUT SCHEMATIC 预检；所有可见文字为玩家文案，不出现内部 ID、枚举名或诊断码。
+ * 失败语义：非法尺寸由共享视图拒绝，不能吞错生成伪通过图片。
+ */
+package org.sectorbourse.preview;
+
+import java.awt.Graphics2D;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
+import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
+import org.sectorbourse.adapters.starsector.ui.framework.UiRoot;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
+
+/** 行情页共享 retained 视图的 Java2D 示意入口。 */
+final class PreviewMarketScreenerV1 {
+  private PreviewMarketScreenerV1() {}
+
+  static void drawMain(Graphics2D graphics, float x, float y, float width, float height) {
+    int viewWidth = Math.max(1, Math.round(width));
+    int viewHeight = Math.max(1, Math.round(height));
+    MarketScreenerViewV1 view =
+        new MarketScreenerViewV1(viewWidth, viewHeight, marketContent(viewWidth, viewHeight));
+    UiRoot root = new UiRoot(view);
+    Graphics2D viewGraphics = (Graphics2D) graphics.create();
+    try {
+      viewGraphics.translate(Math.round(x), Math.round(y));
+      viewGraphics.clipRect(0, 0, viewWidth, viewHeight);
+      Java2DUiRenderContext context = new Java2DUiRenderContext(viewGraphics, 0L);
+      root.layout(UiRect.viewport(viewWidth, viewHeight), context);
+      root.paint(context);
+    } finally {
+      viewGraphics.dispose();
+    }
+  }
+
+  static ReadOnlyDataContentV1 inspectorContent() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "市场信息"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY, ReadOnlyDataContentV1.ToneV1.FOCUS, "晶格材料集团"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "晶格材料集团 - 采矿 - 有机物、矿石"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.POSITIVE,
+            "1692.00"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.POSITIVE,
+            "今日 +2.10%   周涨跌 +4.80%"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.TEXT,
+            "买价 112.72   卖价 112.88   价差 0.16"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "资产规模（估算） 9.15M cr   覆盖市场 6   最近观察 206-03-05"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.TEXT,
+            "当前持仓 0   活动委托 0   市场状态 可交易"));
+    List<ReadOnlyDataContentV1.ActionV1> actions = new ArrayList<ReadOnlyDataContentV1.ActionV1>();
+    actions.add(
+        new ReadOnlyDataContentV1.ActionV1(
+            "preview-market-enter-trade", "进入交易", true, false, PreviewMarketScreenerV1::noOp));
+    actions.add(
+        new ReadOnlyDataContentV1.ActionV1(
+            "preview-market-watchlist", "加入自选", true, false, PreviewMarketScreenerV1::noOp));
+    blocks.add(ReadOnlyDataContentV1.actionList("", actions));
+    return new ReadOnlyDataContentV1(
+        java.util.Collections.<String>emptyList(),
+        0,
+        null,
+        java.util.Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+        blocks,
+        null);
+  }
+
+  private static MarketScreenerContentV1 marketContent(int viewWidth, int viewHeight) {
+    boolean heatmap =
+        "heatmap".equalsIgnoreCase(System.getProperty("sxb.preview.marketView", "list"));
+    MarketScreenerContentV1.ViewV1 selectedView =
+        heatmap ? MarketScreenerContentV1.ViewV1.HEATMAP : MarketScreenerContentV1.ViewV1.LIST;
+    List<MarketScreenerContentV1.ActionV1> toolbar =
+        new ArrayList<MarketScreenerContentV1.ActionV1>();
+    toolbar.add(action("preview-market-sort-change", "涨跌", true));
+    toolbar.add(action("preview-market-sort-cap", "市值", false));
+    toolbar.add(action("preview-market-group", "势力", false));
+    toolbar.add(action("preview-market-period", "周涨跌 >", false));
+    MarketScreenerContentV1.BuilderV1 builder =
+        MarketScreenerContentV1.builder("列表", "板块热度")
+            .selectedView(selectedView, index -> noOp())
+            .toolbar(toolbar)
+            .summary(
+                "82 家上市公司   上涨 51   下跌 27   平盘 4   待历史 0",
+                "观察周期 周涨跌   板块表现  消费品 -2.10%   防务 +1.40%   采矿 +0.70%   "
+                    + "商业服务 -0.70%   能源加工 -0.60%   重工业 -0.59%")
+            .emptyMessage("当前筛选没有可比较的公司。");
+    if (heatmap) {
+      List<String[]> sectors = heatSectors();
+      List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+          new ArrayList<MarketScreenerContentV1.HeatmapTileV1>(sectors.size());
+      List<MarketScreenerContentV1.RowV1> rows =
+          new ArrayList<MarketScreenerContentV1.RowV1>(sectors.size());
+      for (int index = 0; index < sectors.size(); index++) {
+        String[] sector = sectors.get(index);
+        double returnValue = Double.parseDouble(sector[2]);
+        MarketScreenerContentV1.ToneV1 tone =
+            returnValue > 0
+                ? MarketScreenerContentV1.ToneV1.POSITIVE
+                : returnValue < 0
+                    ? MarketScreenerContentV1.ToneV1.NEGATIVE
+                    : MarketScreenerContentV1.ToneV1.MUTED;
+        tiles.add(
+            new MarketScreenerContentV1.HeatmapTileV1(
+                "preview-sector-" + index,
+                sector[0],
+                sector[1],
+                "上涨 " + sector[3] + "   下跌 " + sector[4] + "   平盘 " + sector[5],
+                noLeader(sector[6]) ? "暂无可用代表公司" : "领涨 " + sector[6] + " " + sector[7],
+                tone,
+                (float) Math.min(1d, Math.abs(returnValue) / 6d),
+                false));
+        rows.add(
+            new MarketScreenerContentV1.RowV1(
+                "preview-sector-row-" + index,
+                Arrays.asList(
+                    sector[0],
+                    sector[1],
+                    "上涨 " + sector[3] + "   下跌 " + sector[4] + "   平盘 " + sector[5],
+                    noLeader(sector[6]) ? "暂无可用代表公司" : "领涨 " + sector[6] + " " + sector[7]),
+                tone));
+      }
+      builder
+          .list("板块排行", sectorColumns(), rows, "", (row, index) -> noOp())
+          .heatmap("板块热度 · 周涨跌", tiles, sectorId -> noOp())
+          .footnote("点击板块卡片会切回列表并筛选该行业；颜色只辅助表达方向，数值与家数始终显示。");
+    } else {
+      int pageSize = Math.max(1, MarketScreenerViewV1.listPageCapacity(viewHeight));
+      int rowCount = Math.min(PreviewCatalogSampleV1.PUBLIC_NAMES.length, pageSize);
+      int pageCount = Math.max(1, (82 + pageSize - 1) / pageSize);
+      List<MarketScreenerContentV1.RowV1> rows =
+          new ArrayList<MarketScreenerContentV1.RowV1>(Math.max(1, rowCount));
+      for (int index = 0; index < Math.max(1, rowCount); index++) {
+        int source = index % PreviewCatalogSampleV1.PUBLIC_NAMES.length;
+        MarketScreenerContentV1.ToneV1 tone =
+            !PreviewCatalogSampleV1.PUBLIC_WEEK_CHANGES[source].startsWith("-")
+                ? MarketScreenerContentV1.ToneV1.POSITIVE
+                : MarketScreenerContentV1.ToneV1.NEGATIVE;
+        rows.add(
+            new MarketScreenerContentV1.RowV1(
+                "preview-market-row-" + source,
+                Arrays.asList(
+                    PreviewCatalogSampleV1.PUBLIC_NAMES[source],
+                    PreviewCatalogSampleV1.PUBLIC_SECTORS[source],
+                    PreviewCatalogSampleV1.PUBLIC_PRICES[source],
+                    PreviewCatalogSampleV1.PUBLIC_WEEK_CHANGES[source],
+                    PreviewCatalogSampleV1.PUBLIC_ASSET_SIZES[source],
+                    PreviewCatalogSampleV1.PUBLIC_STATUSES[source]),
+                tone));
+      }
+      builder
+          .list("行情列表 · 周涨跌", listColumns(), rows, "preview-market-row-0", (row, index) -> noOp())
+          .pager(
+              new MarketScreenerContentV1.PagerV1(
+                  "页 1/" + pageCount, "<", ">", false, true, () -> noOp(), () -> noOp()))
+          .footnote("选择公司只更新右侧详情；进入交易后才会打开下单票据。");
+    }
+    return builder.build();
+  }
+
+  private static MarketScreenerContentV1.ActionV1 action(
+      String id, String label, boolean selected) {
+    return new MarketScreenerContentV1.ActionV1(
+        id, label, true, selected, PreviewMarketScreenerV1::noOp);
+  }
+
+  private static List<MarketScreenerContentV1.ColumnV1> listColumns() {
+    return Arrays.asList(
+        column("公司", 0.30f, 150, UiTextAlignment.LEFT),
+        column("行业", 0.14f, 84, UiTextAlignment.LEFT),
+        column("最新价", 0.11f, 68, UiTextAlignment.RIGHT),
+        column("周期涨跌", 0.14f, 86, UiTextAlignment.RIGHT),
+        column("资产规模", 0.14f, 90, UiTextAlignment.RIGHT),
+        column("状态", 0.17f, 100, UiTextAlignment.LEFT));
+  }
+
+  private static List<MarketScreenerContentV1.ColumnV1> sectorColumns() {
+    return Arrays.asList(
+        column("行业", 0.26f, 120, UiTextAlignment.LEFT),
+        column("周期涨跌", 0.16f, 86, UiTextAlignment.RIGHT),
+        column("涨 / 跌 / 平", 0.22f, 110, UiTextAlignment.LEFT),
+        column("领涨公司", 0.36f, 190, UiTextAlignment.LEFT));
+  }
+
+  private static MarketScreenerContentV1.ColumnV1 column(
+      String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+    return new MarketScreenerContentV1.ColumnV1(header, weight, minimumWidth, alignment);
+  }
+
+  private static List<String[]> heatSectors() {
+    return Arrays.asList(
+        new String[] {"消费品", "-2.10%", "-2.10", "3", "3", "0", "天工集团", "-2.10%"},
+        new String[] {"防务", "+1.40%", "1.40", "6", "4", "0", "德拉孔舰队系统", "+2.90%"},
+        new String[] {"采矿", "+0.70%", "0.70", "18", "9", "2", "晶格材料集团", "+4.80%"},
+        new String[] {"商业服务", "-0.70%", "-0.70", "3", "3", "0", "普拉克斯民生供应集团", "-0.70%"},
+        new String[] {"能源加工", "-0.60%", "-0.60", "4", "11", "0", "辛达安达拉达动力", "-0.60%"},
+        new String[] {"重工业", "-0.59%", "-0.59", "3", "8", "0", "奥雷利安工业集团", "+0.50%"},
+        new String[] {"精炼", "+0.20%", "0.20", "8", "5", "1", "科尔文材料集团", "+1.20%"},
+        new String[] {"生命科学", "+0.20%", "0.20", "5", "3", "1", "三相基因集团", "+0.20%"},
+        new String[] {"物流", "-0.10%", "-0.10", "2", "6", "1", "远洋系统集团", "-0.10%"},
+        new String[] {"科研服务", "+0.10%", "0.10", "4", "2", "0", "速子矢量集团", "+0.10%"},
+        new String[] {"农业", "+0.06%", "0.06", "7", "6", "1", "哈尔登民生集团", "+0.30%"},
+        new String[] {"未分类", "待历史", "0", "0", "0", "0", "", "-"});
+  }
+
+  private static boolean noLeader(String value) {
+    return value == null || value.isEmpty() || "暂无".equals(value);
+  }
+
+  private static void noOp() {
+    return;
+  }
+}

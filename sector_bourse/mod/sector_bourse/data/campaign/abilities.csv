@@ -1,0 +1,2 @@
+name,id,type,tags,activationDays,activationCooldown,durationDays,deactivationDays,deactivationCooldown,unlockedAtStart,defaultForAIFleet,musicSuppression,uiOn,uiOff,uiLoop,worldOn,worldOff,worldLoop,icon,plugin,ai,desc,sortOrder
+Sector Bourse,sxb_open_market,DURATION,,0,0,0,0,0,TRUE,FALSE,,ui_transponder_on,,,,,,graphics/icons/abilities/sector_bourse_trading.png,org.sectorbourse.adapters.starsector.ability.TradingTerminalAbility,,Open the Sector Bourse read-only market preview. Trading is not enabled in this build.,1160

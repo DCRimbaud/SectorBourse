@@ -1,0 +1,325 @@
+/*
+ * 职责：描述公司研究页的页签、声明式正文块、表格行和可选分页动作。
+ * 输入/输出：业务层提供已格式化文字、列规格和主题语义，输出不可变内容供共享视图构造。
+ * 不变量：列规格与行单元格数量一致；页签索引和分页动作在构造期校验。
+ * 边界：不读取工作区、市场、存档或本地化资源，不执行命令，不生成财务或新闻数据。
+ * 失败语义：空页签、列数不一致、非法权重或空动作立即拒绝。
+ * 最近修改：2026-12-14。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/** 运行时和离屏示意共同消费的公司正文声明。 */
+public final class CompanyResearchContentV1 {
+  /** 主题语义色；组件绘制时再解析为当前主题 ARGB。 */
+  public enum ToneV1 {
+    TEXT,
+    MUTED,
+    INFO,
+    POSITIVE,
+    NEGATIVE,
+    WARNING,
+    FOCUS;
+
+    /** 返回冻结主题中的对应颜色。 */
+    public int argb() {
+      UiTheme.Colors colors = UiTheme.defaults().colors();
+      switch (this) {
+        case MUTED:
+          return colors.mutedText();
+        case INFO:
+          return colors.info();
+        case POSITIVE:
+          return colors.positive();
+        case NEGATIVE:
+          return colors.negative();
+        case WARNING:
+          return colors.warning();
+        case FOCUS:
+          return colors.focus();
+        case TEXT:
+        default:
+          return colors.text();
+      }
+    }
+  }
+
+  /** 正文文字层级。 */
+  public enum TextRoleV1 {
+    SECTION,
+    BODY,
+    CAPTION
+  }
+
+  /** 正文块基类；当前允许文字、表格和信号多空 PK 块。 */
+  public abstract static class BlockV1 {
+    private BlockV1() {}
+  }
+
+  /** 一段按共享字体测量规则换行的文字。 */
+  public static final class TextBlockV1 extends BlockV1 {
+    private final TextRoleV1 role;
+    private final ToneV1 tone;
+    private final String text;
+
+    private TextBlockV1(TextRoleV1 role, ToneV1 tone, String text) {
+      this.role = Objects.requireNonNull(role, "role");
+      this.tone = Objects.requireNonNull(tone, "tone");
+      this.text = Objects.requireNonNull(text, "text");
+    }
+
+    public TextRoleV1 role() {
+      return role;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+
+    public String text() {
+      return text;
+    }
+  }
+
+  /** 单个表格列规格。 */
+  public static final class ColumnV1 {
+    private final String header;
+    private final float weight;
+    private final int minimumWidth;
+    private final UiTextAlignment alignment;
+
+    public ColumnV1(String header, float weight, int minimumWidth, UiTextAlignment alignment) {
+      this.header = Objects.requireNonNull(header, "header");
+      if (!Float.isFinite(weight) || weight < 0f || minimumWidth <= 0) {
+        throw new IllegalArgumentException("table column weight/width is invalid");
+      }
+      this.weight = weight;
+      this.minimumWidth = minimumWidth;
+      this.alignment = Objects.requireNonNull(alignment, "alignment");
+    }
+
+    public String header() {
+      return header;
+    }
+
+    public float weight() {
+      return weight;
+    }
+
+    public int minimumWidth() {
+      return minimumWidth;
+    }
+
+    public UiTextAlignment alignment() {
+      return alignment;
+    }
+  }
+
+  /** 一行已格式化表格文字。 */
+  public static final class RowV1 {
+    private final String rowId;
+    private final List<String> cells;
+    private final ToneV1 tone;
+
+    public RowV1(String rowId, List<String> cells, ToneV1 tone) {
+      String checkedId = Objects.requireNonNull(rowId, "rowId").trim();
+      if (checkedId.isEmpty()) {
+        throw new IllegalArgumentException("rowId must not be blank");
+      }
+      if (cells == null) {
+        throw new IllegalArgumentException("cells must not be null");
+      }
+      this.rowId = checkedId;
+      this.cells = Collections.unmodifiableList(new ArrayList<String>(cells));
+      this.tone = Objects.requireNonNull(tone, "tone");
+    }
+
+    public String rowId() {
+      return rowId;
+    }
+
+    public List<String> cells() {
+      return cells;
+    }
+
+    public ToneV1 tone() {
+      return tone;
+    }
+  }
+
+  /** 表格块及可选标题。 */
+  public static final class TableBlockV1 extends BlockV1 {
+    private final String title;
+    private final List<ColumnV1> columns;
+    private final List<RowV1> rows;
+
+    private TableBlockV1(String title, List<ColumnV1> columns, List<RowV1> rows) {
+      this.title = title == null ? "" : title;
+      if (columns == null || columns.isEmpty()) {
+        throw new IllegalArgumentException("table block requires at least one column");
+      }
+      List<ColumnV1> copiedColumns = new ArrayList<ColumnV1>(columns.size());
+      for (ColumnV1 column : columns) {
+        copiedColumns.add(Objects.requireNonNull(column, "column"));
+      }
+      List<RowV1> copiedRows = new ArrayList<RowV1>();
+      if (rows != null) {
+        for (RowV1 row : rows) {
+          RowV1 checked = Objects.requireNonNull(row, "row");
+          if (checked.cells.size() != copiedColumns.size()) {
+            throw new IllegalArgumentException("table row cell count must equal column count");
+          }
+          copiedRows.add(checked);
+        }
+      }
+      this.columns = Collections.unmodifiableList(copiedColumns);
+      this.rows = Collections.unmodifiableList(copiedRows);
+    }
+
+    public String title() {
+      return title;
+    }
+
+    public List<ColumnV1> columns() {
+      return columns;
+    }
+
+    public List<RowV1> rows() {
+      return rows;
+    }
+  }
+
+  /** 一段按真实模型权重绘制的多空 PK 条；颜色由当前主题的涨跌配色约定解析。 */
+  public static final class SignalBalanceBlockV1 extends BlockV1 {
+    private final SignalBalanceContentV1 content;
+
+    private SignalBalanceBlockV1(SignalBalanceContentV1 content) {
+      this.content = Objects.requireNonNull(content, "content");
+    }
+
+    public SignalBalanceContentV1 content() {
+      return content;
+    }
+  }
+
+  /** 固定在正文底部的分页状态与动作。 */
+  public static final class PagerV1 {
+    private final String status;
+    private final String previousLabel;
+    private final String nextLabel;
+    private final boolean previousEnabled;
+    private final boolean nextEnabled;
+    private final Runnable previousAction;
+    private final Runnable nextAction;
+
+    public PagerV1(
+        String status,
+        String previousLabel,
+        String nextLabel,
+        boolean previousEnabled,
+        boolean nextEnabled,
+        Runnable previousAction,
+        Runnable nextAction) {
+      this.status = Objects.requireNonNull(status, "status");
+      this.previousLabel = Objects.requireNonNull(previousLabel, "previousLabel");
+      this.nextLabel = Objects.requireNonNull(nextLabel, "nextLabel");
+      this.previousEnabled = previousEnabled;
+      this.nextEnabled = nextEnabled;
+      this.previousAction = Objects.requireNonNull(previousAction, "previousAction");
+      this.nextAction = Objects.requireNonNull(nextAction, "nextAction");
+    }
+
+    public String status() {
+      return status;
+    }
+
+    public String previousLabel() {
+      return previousLabel;
+    }
+
+    public String nextLabel() {
+      return nextLabel;
+    }
+
+    public boolean previousEnabled() {
+      return previousEnabled;
+    }
+
+    public boolean nextEnabled() {
+      return nextEnabled;
+    }
+
+    public Runnable previousAction() {
+      return previousAction;
+    }
+
+    public Runnable nextAction() {
+      return nextAction;
+    }
+  }
+
+  private final List<String> tabLabels;
+  private final int selectedIndex;
+  private final List<BlockV1> blocks;
+  private final PagerV1 pager;
+
+  /** 创建一份完整公司正文；分页为空时正文占满剩余高度。 */
+  public CompanyResearchContentV1(
+      List<String> tabLabels, int selectedIndex, List<BlockV1> blocks, PagerV1 pager) {
+    if (tabLabels == null || tabLabels.isEmpty()) {
+      throw new IllegalArgumentException("company research requires at least one tab");
+    }
+    List<String> copiedTabs = new ArrayList<String>(tabLabels.size());
+    for (String label : tabLabels) {
+      copiedTabs.add(Objects.requireNonNull(label, "tab label"));
+    }
+    if (selectedIndex < 0 || selectedIndex >= copiedTabs.size()) {
+      throw new IllegalArgumentException("selected tab index is outside tab range");
+    }
+    List<BlockV1> copiedBlocks = new ArrayList<BlockV1>();
+    if (blocks != null) {
+      for (BlockV1 block : blocks) {
+        copiedBlocks.add(Objects.requireNonNull(block, "block"));
+      }
+    }
+    this.tabLabels = Collections.unmodifiableList(copiedTabs);
+    this.selectedIndex = selectedIndex;
+    this.blocks = Collections.unmodifiableList(copiedBlocks);
+    this.pager = pager;
+  }
+
+  /** 创建一段文字块。 */
+  public static TextBlockV1 text(TextRoleV1 role, ToneV1 tone, String text) {
+    return new TextBlockV1(role, tone, text);
+  }
+
+  /** 创建表格块；空行集仍显示带标题和表头的空表。 */
+  public static TableBlockV1 table(String title, List<ColumnV1> columns, List<RowV1> rows) {
+    return new TableBlockV1(title, columns, rows);
+  }
+
+  /** 创建只保留两侧权重的多空 PK 条。 */
+  public static SignalBalanceBlockV1 signalBalance(long bullishWeight, long bearishWeight) {
+    return new SignalBalanceBlockV1(SignalBalanceContentV1.of(bullishWeight, bearishWeight));
+  }
+
+  public List<String> tabLabels() {
+    return tabLabels;
+  }
+
+  public int selectedIndex() {
+    return selectedIndex;
+  }
+
+  public List<BlockV1> blocks() {
+    return blocks;
+  }
+
+  public PagerV1 pager() {
+    return pager;
+  }
+}

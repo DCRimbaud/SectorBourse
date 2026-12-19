@@ -1,0 +1,154 @@
+// 成交市场状态三元组的窄化内存暂存端口，继承代数围栏感知接口。
+// prepare 构造 expected/next 复合对象且不得更改当前公开状态；commit 通过一次引用赋值发布预构建快照，重复 commit 返回原始结果。
+// rollback 默认委托 discard；discard 幂等，可返回先前已提交或拒绝。
+// containsCommittedState 仅依据已记录的精确 expected/next 转换链判定祖先关系，不得从可变哈希推断或接受链外状态。
+
+package org.sectorbourse.contracts.execution.fill;
+
+import java.util.Optional;
+import org.sectorbourse.contracts.runtime.MutationBarrierAwareV1;
+
+/**
+ * 针对参与一次成交的市场状态三元组的窄化内存暂存端口。
+ *
+ * <p>prepare 不得更改当前公开的复合对象。commit 通过一次引用赋值发布预先构建的 快照/日/影响复合对象。重复 commit 返回 原始结果。
+ */
+public interface FillStagedMarketStatePort extends MutationBarrierAwareV1 {
+  /**
+   * 市场 tick 的确定性价格与双边报价转移端口。
+   *
+   * <p>实现必须由 Rust 单源算法提供；本端口只承载不可变输入和结果，不包含 Java 公式回退。
+   */
+  interface PriceTransitionPortV1 {
+    /**
+     * 返回未绑定实现；调用方一旦尝试推进市场 tick 必须 fail-closed。
+     *
+     * @return 显式未绑定端口
+     */
+    static PriceTransitionPortV1 unbound() {
+      return new PriceTransitionPortV1() {
+        @Override
+        public PriceTransitionV1 transition(
+            String instrumentId,
+            String generationId,
+            long dayId,
+            long nextTick,
+            long currentCleanMarkRaw,
+            long tickBudgetUnits,
+            long spreadBps,
+            long effectiveSpreadBps) {
+          throw new IllegalStateException("market price transition port is unbound");
+        }
+      };
+    }
+
+    /**
+     * 计算下一 tick 的 clean mark 与双边报价。
+     *
+     * @param instrumentId 标的稳定标识
+     * @param generationId 运行时业务代次
+     * @param dayId 当前市场日
+     * @param nextTick 目标 tick
+     * @param currentCleanMarkRaw 上一已提交 clean mark 原始价格
+     * @param tickBudgetUnits 目标 tick 基础活动预算
+     * @param spreadBps 快照市场价差基点
+     * @param effectiveSpreadBps 快照有效价差基点
+     * @return 闭合的 clean mark、bid 和 ask 原始价格
+     */
+    PriceTransitionV1 transition(
+        String instrumentId,
+        String generationId,
+        long dayId,
+        long nextTick,
+        long currentCleanMarkRaw,
+        long tickBudgetUnits,
+        long spreadBps,
+        long effectiveSpreadBps);
+  }
+
+  /** 下一 tick 的不可变 clean mark 与双边报价原始值。 */
+  final class PriceTransitionV1 {
+    private final long cleanMarkRaw;
+    private final long bidRaw;
+    private final long askRaw;
+
+    /**
+     * 创建一个经过协议边界传递的价格转移结果。
+     *
+     * @param cleanMarkRaw 下一 clean mark 原始价格
+     * @param bidRaw 下一 bid 原始价格
+     * @param askRaw 下一 ask 原始价格
+     */
+    public PriceTransitionV1(long cleanMarkRaw, long bidRaw, long askRaw) {
+      this.cleanMarkRaw = cleanMarkRaw;
+      this.bidRaw = bidRaw;
+      this.askRaw = askRaw;
+    }
+
+    /** 返回下一 clean mark 原始价格。 */
+    public long cleanMarkRaw() {
+      return cleanMarkRaw;
+    }
+
+    /** 返回下一 bid 原始价格。 */
+    public long bidRaw() {
+      return bidRaw;
+    }
+
+    /** 返回下一 ask 原始价格。 */
+    public long askRaw() {
+      return askRaw;
+    }
+  }
+
+  /**
+   * 准备一对 expected/current 与 next 复合对象。
+   *
+   * @param mutation 不可变市场状态变更
+   * @return 已准备或已拒绝的组件结果
+   */
+  FillStagedComponentResultV1 prepare(FillStagedMarketStateMutationV1 mutation);
+
+  /**
+   * 发布一个已准备的市场状态候选。
+   *
+   * @param candidate 不透明的已准备候选
+   * @return 已提交、先前已提交或已拒绝的结果
+   */
+  FillStagedComponentResultV1 commit(FillStagedComponentCandidateV1 candidate);
+
+  /**
+   * 将一个已提交的候选恢复到其捕获的先前状态。
+   *
+   * @param candidate 该所有者先前发布的精确候选
+   * @return 已丢弃或已处于丢弃状态的组件结果
+   */
+  default FillStagedComponentResultV1 rollback(FillStagedComponentCandidateV1 candidate) {
+    return discard(candidate);
+  }
+
+  /**
+   * 丢弃一个已准备的市场状态候选。
+   *
+   * @param candidate 不透明的已准备候选
+   * @return 幂等丢弃、先前提交或拒绝
+   */
+  FillStagedComponentResultV1 discard(FillStagedComponentCandidateV1 candidate);
+
+  /**
+   * 返回当前已提交的市场状态复合对象。
+   *
+   * @return 可选的当前复合对象
+   */
+  Optional<FillStagedCommitMarketStateV1> current();
+
+  /**
+   * 返回某个状态是否为当前已提交状态或其某个已关闭的祖先。
+   *
+   * <p>内存所有者记录每次成功转换的精确 expected/next 引用。 实现不得从可变哈希推断祖先关系，也不得接受不在 已提交链中的状态。
+   *
+   * @param state 候选历史复合对象
+   * @return 仅当该状态位于已提交祖先链中时为 {@code true}
+   */
+  boolean containsCommittedState(FillStagedCommitMarketStateV1 state);
+}

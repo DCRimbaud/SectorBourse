@@ -1,0 +1,211 @@
+/*
+ * 职责：把共享 Mod JSON 显示配置解析为受约束 TerminalDisplaySettingsV1。
+ * 输入/输出：合并设置 JSON 输出金额、行数、工作区可见性、配色、初始工作区和开发者诊断策略。
+ * 失败语义：字段缺失/越界/非法时逐项回退；隐藏诊断页不可作为初始工作区，改用总览。
+ * 边界：配置错误只影响呈现，不修改账本、订单、存档或游戏对象；开发者模式统一控制详细日志
+ * 和只读训练数据集记录。
+ * 最近修改：2026-12-17。
+ */
+package org.sectorbourse.adapters.starsector.ui;
+
+import com.fs.starfarer.api.Global;
+import java.io.IOException;
+import org.apache.log4j.Logger;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
+import org.sectorbourse.ui.TerminalDisplaySettingsV1;
+import org.sectorbourse.ui.WorkspaceId;
+import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
+
+/** 从共享 Mod 设置文件加载可编辑交易终端显示策略。 */
+public final class StarsectorCreditAmountDisplaySettings {
+  /** 合并设置文件路径。 */
+  public static final String SETTINGS_PATH = "data/config/sector_bourse/settings.json";
+
+  /** 终端显示配置节。 */
+  public static final String DISPLAY_SECTION = "display";
+
+  /** 大额金额缩写开关键。 */
+  public static final String ABBREVIATE_LARGE_CREDIT_AMOUNTS_KEY = "abbreviateLargeCreditAmounts";
+
+  /** 活动订单可见行数键。 */
+  public static final String VISIBLE_ORDER_LIMIT_KEY = "visibleOrderLimit";
+
+  /** 近期成交可见行数键。 */
+  public static final String VISIBLE_FILL_LIMIT_KEY = "visibleFillLimit";
+
+  /** 市场预览可见行数键。 */
+  public static final String VISIBLE_MARKET_LIMIT_KEY = "visibleMarketLimit";
+
+  /** 单行行业标识数量键。 */
+  public static final String VISIBLE_INDUSTRY_LIMIT_KEY = "visibleIndustryLimit";
+
+  /** 经济预览开关键。 */
+  public static final String SHOW_ECONOMY_PREVIEW_KEY = "showEconomyPreview";
+
+  /** NPC 参与者归因开关键。 */
+  public static final String SHOW_PARTICIPANT_ATTRIBUTION_KEY = "showParticipantAttribution";
+
+  /** 诊断工作区可见性键。 */
+  public static final String SHOW_DIAGNOSTICS_WORKSPACE_KEY = "showDiagnosticsWorkspace";
+
+  /** 初始工作区键。 */
+  public static final String INITIAL_WORKSPACE_KEY = "initialWorkspace";
+
+  /** 单市场行业名称数量键。 */
+  public static final String INDUSTRY_NAMES_PER_MARKET_LIMIT_KEY = "industryNamesPerMarketLimit";
+
+  /** 涨跌配色约定键。 */
+  public static final String DIRECTION_COLOR_CONVENTION_KEY = "directionColorConvention";
+
+  /** UI 运行日志开关。 */
+  public static final String UI_LOGGING_ENABLED_KEY = "uiLoggingEnabled";
+
+  /** UI 详细日志开关。 */
+  public static final String UI_LOGGING_DETAILED_KEY = "uiLoggingDetailed";
+
+  /** 开发者诊断模式开关；启用后同时提升 UI 和运行时阶段日志。 */
+  public static final String DEVELOPER_MODE_KEY = "developerMode";
+
+  /** 减少动效开关；开启时直接显示完整工作台。 */
+  public static final String REDUCE_MOTION_KEY = "reduceMotion";
+
+  public static final int DEFAULT_VISIBLE_ORDER_LIMIT =
+      TerminalDisplaySettingsV1.DEFAULT_VISIBLE_ORDER_LIMIT;
+  public static final int DEFAULT_VISIBLE_FILL_LIMIT =
+      TerminalDisplaySettingsV1.DEFAULT_VISIBLE_FILL_LIMIT;
+  public static final int MIN_VISIBLE_ORDER_LIMIT =
+      TerminalDisplaySettingsV1.MIN_VISIBLE_ORDER_LIMIT;
+  public static final int MAX_VISIBLE_ORDER_LIMIT =
+      TerminalDisplaySettingsV1.MAX_VISIBLE_ORDER_LIMIT;
+  public static final int MIN_VISIBLE_FILL_LIMIT = TerminalDisplaySettingsV1.MIN_VISIBLE_FILL_LIMIT;
+  public static final int MAX_VISIBLE_FILL_LIMIT = TerminalDisplaySettingsV1.MAX_VISIBLE_FILL_LIMIT;
+  public static final int DEFAULT_VISIBLE_MARKET_LIMIT =
+      TerminalDisplaySettingsV1.DEFAULT_VISIBLE_MARKET_LIMIT;
+  public static final int MIN_VISIBLE_MARKET_LIMIT =
+      TerminalDisplaySettingsV1.MIN_VISIBLE_MARKET_LIMIT;
+  public static final int MAX_VISIBLE_MARKET_LIMIT =
+      TerminalDisplaySettingsV1.MAX_VISIBLE_MARKET_LIMIT;
+  public static final int DEFAULT_VISIBLE_INDUSTRY_LIMIT =
+      TerminalDisplaySettingsV1.DEFAULT_VISIBLE_INDUSTRY_LIMIT;
+  public static final int MIN_VISIBLE_INDUSTRY_LIMIT =
+      TerminalDisplaySettingsV1.MIN_VISIBLE_INDUSTRY_LIMIT;
+  public static final int MAX_VISIBLE_INDUSTRY_LIMIT =
+      TerminalDisplaySettingsV1.MAX_VISIBLE_INDUSTRY_LIMIT;
+  public static final int DEFAULT_INDUSTRY_NAMES_PER_MARKET_LIMIT =
+      TerminalDisplaySettingsV1.DEFAULT_INDUSTRY_NAMES_PER_MARKET_LIMIT;
+  public static final int MIN_INDUSTRY_NAMES_PER_MARKET_LIMIT =
+      TerminalDisplaySettingsV1.MIN_INDUSTRY_NAMES_PER_MARKET_LIMIT;
+  public static final int MAX_INDUSTRY_NAMES_PER_MARKET_LIMIT =
+      TerminalDisplaySettingsV1.MAX_INDUSTRY_NAMES_PER_MARKET_LIMIT;
+  public static final boolean DEFAULT_SHOW_ECONOMY_PREVIEW =
+      TerminalDisplaySettingsV1.DEFAULT_SHOW_ECONOMY_PREVIEW;
+  public static final boolean DEFAULT_SHOW_PARTICIPANT_ATTRIBUTION =
+      TerminalDisplaySettingsV1.DEFAULT_SHOW_PARTICIPANT_ATTRIBUTION;
+  public static final boolean DEFAULT_SHOW_DIAGNOSTICS_WORKSPACE =
+      TerminalDisplaySettingsV1.DEFAULT_SHOW_DIAGNOSTICS_WORKSPACE;
+  public static final boolean DEFAULT_UI_LOGGING_ENABLED =
+      TerminalDisplaySettingsV1.DEFAULT_UI_LOGGING_ENABLED;
+  public static final boolean DEFAULT_UI_LOGGING_DETAILED =
+      TerminalDisplaySettingsV1.DEFAULT_UI_LOGGING_DETAILED;
+  public static final boolean DEFAULT_REDUCE_MOTION =
+      TerminalDisplaySettingsV1.DEFAULT_REDUCE_MOTION;
+  public static final String DEFAULT_INITIAL_WORKSPACE =
+      TerminalDisplaySettingsV1.DEFAULT_INITIAL_WORKSPACE.id();
+
+  private static final Logger LOG = Global.getLogger(StarsectorCreditAmountDisplaySettings.class);
+
+  private StarsectorCreditAmountDisplaySettings() {}
+
+  /**
+   * 加载一份一致的显示设置快照。
+   *
+   * <p>各字段独立回退；若初始工作区指向已隐藏的诊断页，则回退到总览，避免构造不可达导航状态。
+   */
+  public static TerminalDisplaySettingsV1 load() {
+    TerminalDisplaySettingsV1 defaults = TerminalDisplaySettingsV1.defaults();
+    try {
+      JSONObject merged = LunaSettingsBridge.load(SETTINGS_PATH);
+      StarsectorTerminalDisplaySettingsResolverV1.ResolutionV1 resolution =
+          StarsectorTerminalDisplaySettingsResolverV1.INSTANCE.resolve(merged.toString());
+      for (String warning : resolution.warnings()) {
+        LOG.warn("[SXB][UI] Display setting fallback: " + warning);
+      }
+      return resolution.settings();
+    } catch (IOException | JSONException | RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][UI] Display settings could not be read; using player defaults.", failure);
+      return defaults;
+    }
+  }
+
+  /** 读取大额信用点是否使用紧凑数量级后缀；缺失或非法时回退默认值。 */
+  public static boolean loadAbbreviationEnabled() {
+    return load().abbreviateLargeCreditAmounts();
+  }
+
+  /** 读取原生小对话框中的活动订单行数；缺失或越界时回退默认值。 */
+  public static int loadVisibleOrderLimit() {
+    return load().visibleOrderLimit();
+  }
+
+  /** 读取订单工作区近期成交行数；缺失或越界时回退默认值。 */
+  public static int loadVisibleFillLimit() {
+    return load().visibleFillLimit();
+  }
+
+  /** 读取玩家涨跌配色约定；非法值回退到美股式绿涨红跌。 */
+  public static PriceDirectionColorConvention loadDirectionColorConvention() {
+    return load().directionColorConvention();
+  }
+
+  /** 读取只读经济预览的市场行数；缺失或越界时回退默认值。 */
+  public static int loadVisibleMarketLimit() {
+    return load().visibleMarketLimit();
+  }
+
+  /** 读取单行预览的行业标识上限；缺失或越界时回退默认值。 */
+  public static int loadVisibleIndustryLimit() {
+    return load().visibleIndustryLimit();
+  }
+
+  /** 读取每个经济市场展示的行业名称数；缺失或越界时回退默认值。 */
+  public static int loadIndustryNamesPerMarketLimit() {
+    return load().industryNamesPerMarketLimit();
+  }
+
+  /** 读取是否显示只读战役经济预览；缺失或不可读时回退默认值。 */
+  public static boolean loadEconomyPreviewEnabled() {
+    return load().showEconomyPreview();
+  }
+
+  /** 读取是否显示 NPC 参与者归因。 */
+  public static boolean loadParticipantAttributionEnabled() {
+    return load().showParticipantAttribution();
+  }
+
+  /** 读取玩家是否可访问诊断工作区。 */
+  public static boolean loadDiagnosticsWorkspaceEnabled() {
+    return load().showDiagnosticsWorkspace();
+  }
+
+  /** 读取初始终端工作区；历史 overview 别名折叠到交易页，非法值回退默认。 */
+  public static WorkspaceId loadInitialWorkspace() {
+    return load().initialWorkspace();
+  }
+
+  /** 读取 UI 运行日志开关。 */
+  public static boolean loadUiLoggingEnabled() {
+    return load().uiLoggingEnabled();
+  }
+
+  /** 读取 UI 详细日志开关。 */
+  public static boolean loadUiLoggingDetailed() {
+    return load().uiLoggingDetailed();
+  }
+
+  /** 读取开发者诊断模式；该模式会提升运行时阶段和异常堆栈的可见性。 */
+  public static boolean loadDeveloperMode() {
+    return load().developerMode();
+  }
+}

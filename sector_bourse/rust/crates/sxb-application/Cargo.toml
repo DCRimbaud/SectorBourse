@@ -1,0 +1,28 @@
+[package]
+name = "sxb-application"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+sxb-canonical.workspace = true
+sxb-corporate = { path = "../sxb-corporate" }
+sxb-funds.workspace = true
+sxb-ledger.workspace = true
+sxb-market.workspace = true
+sxb-math.workspace = true
+sxb-orders.workspace = true
+sxb-positions.workspace = true
+sxb-products = { path = "../sxb-products" }
+sxb-risk.workspace = true
+sxb-short.workspace = true
+sxb-settlement = { path = "../sxb-settlement" }
+sxb-statestore.workspace = true
+sxb-types.workspace = true
+sha2.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+
+[lints]
+workspace = true

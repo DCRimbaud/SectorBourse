@@ -1,0 +1,354 @@
+/*
+ * 职责：提供等宽分段页签的共享测量、层级底色、文本绘制和指针切换。
+ * 输入/输出：标签、选中索引和变化监听器输出一个可复用节点。
+ * 不变量：索引始终落在标签范围内；同一索引重复点击不重复通知。
+ * 边界：页签只报告选择，不创建页面、不读取业务数据、不执行命令。
+ * 最近修改：2026-12-15。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+
+/** 由共享 retained tree 绘制的等宽页签条。 */
+public final class Tabs extends UiNode {
+  /** 页签选择变化监听器。 */
+  @FunctionalInterface
+  public interface SelectionListener {
+    void selected(int index);
+  }
+
+  private final List<String> labels;
+  private final UiTextStyle textStyle;
+  private final int selectedTextArgb;
+  private final int unselectedTextArgb;
+  private final SelectionListener listener;
+  private final List<UiTextLayoutV1> tabLayouts;
+  private final UiSlidingSelectionV1 selectionHighlight = new UiSlidingSelectionV1();
+  private int selectedIndex;
+  private int hoveredIndex = -1;
+  private int pendingFromIndex = -1;
+  private long pendingStartNanos = Long.MIN_VALUE;
+
+  /** 创建页签条并选中第一项。 */
+  public Tabs(
+      UiStyle style,
+      List<String> labels,
+      UiTextStyle textStyle,
+      int selectedTextArgb,
+      int unselectedTextArgb,
+      SelectionListener listener) {
+    this(style, labels, textStyle, selectedTextArgb, unselectedTextArgb, 0, listener);
+  }
+
+  /** 创建页签条并恢复指定选中索引。 */
+  public Tabs(
+      UiStyle style,
+      List<String> labels,
+      UiTextStyle textStyle,
+      int selectedTextArgb,
+      int unselectedTextArgb,
+      int initialSelectedIndex,
+      SelectionListener listener) {
+    super(style);
+    if (labels == null || labels.isEmpty()) {
+      throw new IllegalArgumentException("Tabs requires at least one label");
+    }
+    List<String> copied = new ArrayList<String>(labels.size());
+    for (String label : labels) {
+      copied.add(Objects.requireNonNull(label, "label"));
+    }
+    this.labels = Collections.unmodifiableList(copied);
+    this.textStyle =
+        Objects.requireNonNull(textStyle, "textStyle").alignment(UiTextAlignment.CENTER);
+    this.selectedTextArgb = selectedTextArgb;
+    this.unselectedTextArgb = unselectedTextArgb;
+    this.listener = Objects.requireNonNull(listener, "listener");
+    selectedIndex = checkedIndex(initialSelectedIndex);
+    tabLayouts = new ArrayList<UiTextLayoutV1>(labels.size());
+    rebuildEmptyLayouts();
+  }
+
+  public int selectedIndex() {
+    return selectedIndex;
+  }
+
+  public List<String> labels() {
+    return labels;
+  }
+
+  /** 以代码方式选择页签；非法索引拒绝。 */
+  public void select(int index) {
+    if (index < 0 || index >= labels.size()) {
+      throw new IllegalArgumentException("tab index outside label range");
+    }
+    if (selectedIndex == index) {
+      return;
+    }
+    selectSilently(index);
+    listener.selected(index);
+  }
+
+  /** 恢复页签但不重复触发页面重建，供同一页面的局部恢复使用。 */
+  public void selectSilently(int index) {
+    int checked = checkedIndex(index);
+    if (selectedIndex == checked) {
+      return;
+    }
+    selectedIndex = checked;
+    invalidate(bounds());
+  }
+
+  /** 视图重建时延续上一个页签的滑动起点。 */
+  public void setSelectionSlide(int previousIndex, long startNanos) {
+    pendingFromIndex = previousIndex >= 0 && previousIndex < labels.size() ? previousIndex : -1;
+    pendingStartNanos = startNanos;
+    invalidate(bounds());
+  }
+
+  @Override
+  public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
+    return measure(widthSpec, heightSpec, UiTextMeasureContext.FALLBACK);
+  }
+
+  @Override
+  public MeasureResult measure(
+      MeasureSpec widthSpec, MeasureSpec heightSpec, UiTextMeasureContext context) {
+    int padding = style().padding();
+    int widthLimit = UiBoxes.contentLimit(widthSpec, padding);
+    int minimumTabWidth = 0;
+    for (String label : labels) {
+      minimumTabWidth =
+          Math.max(
+              minimumTabWidth,
+              (int)
+                      Math.ceil(
+                          UiTextLayoutEngineV1.layout(label, textStyle, widthLimit, context)
+                              .width())
+                  + padding * 2);
+    }
+    int desiredWidth = UiBoxes.safeAdd(minimumTabWidth * labels.size(), padding * 2);
+    int desiredHeight = UiBoxes.safeAdd(textStyle.lineHeight(), padding * 2);
+    MeasureResult resolved =
+        UiSizing.resolve(style(), widthSpec, heightSpec, desiredWidth, desiredHeight);
+    rebuildLayouts(Math.max(1, resolved.width() - padding * 2), context);
+    return resolved;
+  }
+
+  @Override
+  protected void onLayout(UiRect assignedBounds, UiTextMeasureContext context) {
+    UiBoxes.Box content = UiBoxes.contentBox(assignedBounds, style().padding());
+    rebuildLayouts(Math.max(1, content.width()), context);
+  }
+
+  @Override
+  public void paint(UiRenderContext context) {
+    UiTheme theme = context.theme();
+    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    if (!content.isPositive()) {
+      return;
+    }
+    int tabWidth = tabWidth(content.width());
+    float radius = UiRoundedGlassPaintV1.controlRadius(context);
+    // 浅灰圆角凹槽承载整组页签；未选中项 hover 时抬成白色小胶囊。
+    UiRoundedGlassPaintV1.groove(context, content.toRect(), radius);
+    context.pushClip(content.toRect());
+    try {
+      UiRect selectedSurface = tabSurface(content, selectedIndex, tabWidth);
+      if (hoveredIndex >= 0 && hoveredIndex != selectedIndex) {
+        UiRect hoveredSurface = tabSurface(content, hoveredIndex, tabWidth);
+        UiRoundedGlassPaintV1.fill(
+            context, hoveredSurface, theme.colors().surface(), 0.94f, Math.max(1f, radius - 1f));
+      }
+      boolean animating;
+      if (pendingFromIndex >= 0
+          && pendingFromIndex < labels.size()
+          && pendingFromIndex != selectedIndex) {
+        UiRect fromSurface = tabSurface(content, pendingFromIndex, tabWidth);
+        animating =
+            selectionHighlight.paintTransition(
+                context,
+                Integer.valueOf(selectedIndex),
+                fromSurface,
+                selectedSurface,
+                pendingStartNanos,
+                Math.max(1f, radius - 1f),
+                selectedFillColor(theme),
+                0.96f);
+        if (!animating) {
+          pendingFromIndex = -1;
+          pendingStartNanos = Long.MIN_VALUE;
+        }
+      } else {
+        pendingFromIndex = -1;
+        pendingStartNanos = Long.MIN_VALUE;
+        animating =
+            selectionHighlight.paint(
+                context,
+                Integer.valueOf(selectedIndex),
+                selectedSurface,
+                Math.max(1f, radius - 1f),
+                selectedFillColor(theme),
+                0.96f);
+      }
+      if (animating) {
+        invalidate(bounds());
+      }
+      int x = content.x();
+      for (int index = 0; index < labels.size(); index++) {
+        int width = index + 1 == labels.size() ? content.right() - x : tabWidth;
+        UiRect tabBounds = UiRect.of(x, content.y(), Math.max(0, width), content.height());
+        UiTextLayoutV1 layout = tabLayouts.get(index);
+        UiRect textBounds =
+            UiRect.of(
+                tabBounds.x() + style().padding(),
+                Math.max(
+                    tabBounds.y(), tabBounds.y() + (tabBounds.height() - layout.height()) * 0.5f),
+                Math.max(1, tabBounds.width() - style().padding() * 2),
+                Math.max(1, tabBounds.height()));
+        // 每个 cell 单独裁剪；字体或本地化增长不能把页签文字画入相邻动作区。
+        context.pushClip(textBounds);
+        try {
+          int textY = Math.round(textBounds.y());
+          int textColor =
+              index == selectedIndex
+                  ? 0xffffffff
+                  : index == hoveredIndex ? theme.colors().text() : unselectedTextArgb;
+          for (String line : layout.lines()) {
+            context.drawText(
+                line,
+                UiRect.of(textBounds.x(), textY, textBounds.width(), textStyle.lineHeight()),
+                textStyle.fontKey(),
+                textColor,
+                1f,
+                textStyle.alignment());
+            textY += textStyle.lineHeight() + textStyle.lineGapValue();
+          }
+        } finally {
+          context.popClip();
+        }
+        x += width;
+      }
+    } finally {
+      context.popClip();
+    }
+  }
+
+  private UiRect tabSurface(UiBoxes.Box content, int index, int tabWidth) {
+    int clamped = Math.max(0, Math.min(labels.size() - 1, index));
+    int left = content.x() + clamped * tabWidth;
+    int width =
+        clamped + 1 == labels.size()
+            ? content.right() - left
+            : Math.max(0, Math.min(tabWidth, content.right() - left));
+    return UiRect.of(
+        left + 2f, content.y() + 2f, Math.max(1f, width - 4f), Math.max(1f, content.height() - 4f));
+  }
+
+  /** 选中页签的实心填充色：语义色选中保留语义，其余统一使用蓝色强调。 */
+  private int selectedFillColor(UiTheme theme) {
+    UiTheme.Colors colors = theme.colors();
+    if (selectedTextArgb == colors.positive()) {
+      return colors.positive();
+    }
+    if (selectedTextArgb == colors.negative()) {
+      return colors.negative();
+    }
+    if (selectedTextArgb == colors.warning()) {
+      return colors.warning();
+    }
+    return colors.focus();
+  }
+
+  @Override
+  public boolean handleInput(UiInputEventV1 event) {
+    if (event.kind() == UiInputEventV1.Kind.KEY_DOWN) {
+      if (event.keyCode() == UiInputEventV1.KEY_LEFT) {
+        select(Math.max(0, selectedIndex - 1));
+        return true;
+      }
+      if (event.keyCode() == UiInputEventV1.KEY_RIGHT) {
+        select(Math.min(labels.size() - 1, selectedIndex + 1));
+        return true;
+      }
+      if (event.keyCode() == UiInputEventV1.KEY_ENTER
+          || event.keyCode() == UiInputEventV1.KEY_SPACE) {
+        return true;
+      }
+    }
+    if (!bounds().contains(event.x(), event.y())) {
+      if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+        setHoveredIndex(-1);
+        return false;
+      }
+    }
+    if (event.kind() == UiInputEventV1.Kind.POINTER_MOVE) {
+      UiBoxes.Box moving = UiBoxes.contentBox(bounds(), style().padding());
+      if (!moving.isPositive() || !moving.contains(event.x(), event.y())) {
+        setHoveredIndex(-1);
+        return false;
+      }
+      int movingWidth = tabWidth(moving.width());
+      int movingIndex =
+          Math.max(
+              0,
+              Math.min(
+                  labels.size() - 1, (int) ((event.x() - moving.x()) / Math.max(1, movingWidth))));
+      setHoveredIndex(movingIndex);
+      return false;
+    }
+    if (event.kind() != UiInputEventV1.Kind.POINTER_DOWN) {
+      return false;
+    }
+    UiBoxes.Box content = UiBoxes.contentBox(bounds(), style().padding());
+    if (!content.contains(event.x(), event.y())) {
+      return false;
+    }
+    int width = tabWidth(content.width());
+    int index =
+        Math.max(
+            0, Math.min(labels.size() - 1, (int) ((event.x() - content.x()) / Math.max(1, width))));
+    select(index);
+    return true;
+  }
+
+  @Override
+  protected void onPointerExit() {
+    setHoveredIndex(-1);
+  }
+
+  private void setHoveredIndex(int value) {
+    if (hoveredIndex == value) {
+      return;
+    }
+    hoveredIndex = value;
+    invalidate(bounds());
+  }
+
+  private void rebuildLayouts(int availableWidth, UiTextMeasureContext context) {
+    int width = Math.max(1, tabWidth(availableWidth) - style().padding() * 2);
+    tabLayouts.clear();
+    for (String label : labels) {
+      tabLayouts.add(UiTextLayoutEngineV1.layout(label, textStyle, width, context));
+    }
+  }
+
+  private void rebuildEmptyLayouts() {
+    for (int index = 0; index < labels.size(); index++) {
+      tabLayouts.add(UiTextLayoutV1.empty());
+    }
+  }
+
+  private int tabWidth(int contentWidth) {
+    return Math.max(1, contentWidth / labels.size());
+  }
+
+  private int checkedIndex(int index) {
+    if (index < 0 || index >= labels.size()) {
+      throw new IllegalArgumentException("tab index outside label range");
+    }
+    return index;
+  }
+}

@@ -1,0 +1,1537 @@
+//! SXB-RUST-FILE-HEADER:BEGIN
+//! 文件：rust/crates/sxb-abi/src/lib.rs
+//! Crate：sxb-abi
+//!
+//! 职责：
+//!   导出 ABI40 的普通 C/JNI 入口和有界 UTF-8/DirectByteBuffer 调度，统一返回版本、状态、
+//!   观察信息和严格 JSON。
+//!
+//! 边界与不变量：
+//!   JNI panic 不得越过 extern 边界；每个 handle 只能由其所属线程使用，generation/sequence
+//!   必须匹配。缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
+//!
+//! 已知风险：
+//!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
+//!
+//! 最近修改：2026-12-12
+//! SXB-RUST-FILE-HEADER:END
+#![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
+#![deny(missing_docs)]
+
+use jni::errors::ThrowRuntimeExAndDefault;
+use jni::objects::{JByteBuffer, JClass, JString};
+use jni::sys::{jint, jlong, jstring};
+use jni::EnvUnowned;
+use serde::{Deserialize, Serialize};
+use std::thread;
+use sxb_statestore::{
+    decode_root, decode_save_attempt_recovery, encode_save_attempt_recovery,
+    SaveAttemptSettlementCasV1, SaveAttemptSettlementRequestV1, SaveAttemptSettlementStatusV1,
+    SAVE_ATTEMPT_SIDECAR_KEY,
+};
+mod buffer_bridge;
+mod generation_assembly_shadow;
+mod live_runtime_handle;
+mod stateful_shadow;
+
+/// 当前 Sector Bourse 原生 ABI 版本。
+pub const ABI_VERSION: u32 = 40;
+
+const MAX_STATEFUL_RESPONSE_UTF8_BYTES: usize = 16 * 1024 * 1024;
+const BUFFER_OPERATION_CREATE: jint = 0;
+const BUFFER_OPERATION_OPEN: jint = 1;
+const BUFFER_OPERATION_COMMAND: jint = 2;
+const BUFFER_OPERATION_SAVE: jint = 3;
+const BUFFER_OPERATION_SNAPSHOT: jint = 4;
+const BUFFER_OPERATION_CLOSE: jint = 5;
+const LIVE_BUFFER_OPERATION_INITIALIZE: jint = 0;
+const LIVE_BUFFER_OPERATION_RESTORE: jint = 1;
+const LIVE_BUFFER_OPERATION_PREVIEW: jint = 2;
+const LIVE_BUFFER_OPERATION_SUBMIT: jint = 3;
+const LIVE_BUFFER_OPERATION_CANCEL: jint = 4;
+const LIVE_BUFFER_OPERATION_SET_QUOTES: jint = 5;
+const LIVE_BUFFER_OPERATION_ADVANCE_TICK: jint = 6;
+const LIVE_BUFFER_OPERATION_SNAPSHOT: jint = 7;
+const LIVE_BUFFER_OPERATION_CLOSE: jint = 8;
+const LIVE_BUFFER_OPERATION_READ_VIEW: jint = 9;
+const LIVE_BUFFER_OPERATION_READ_RISK: jint = 10;
+const LIVE_BUFFER_OPERATION_ACCOUNT_SNAPSHOT: jint = 11;
+const LIVE_BUFFER_OPERATION_ORDER_SNAPSHOT: jint = 12;
+const LIVE_BUFFER_OPERATION_COMMIT_LEDGER: jint = 13;
+const LIVE_BUFFER_OPERATION_SETTLE_TERMINATION: jint = 14;
+const LIVE_BUFFER_OPERATION_READ_TERMINATION_RECEIPT: jint = 15;
+const LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY: jint = 16;
+const LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY: jint = 17;
+const LIVE_BUFFER_OPERATION_PREVIEW_MARGIN_LONG: jint = 18;
+const LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG: jint = 19;
+const LIVE_BUFFER_OPERATION_READ_BORROW_POOLS: jint = 20;
+const LIVE_BUFFER_OPERATION_PREVIEW_OPEN_SHORT: jint = 21;
+const LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT: jint = 22;
+const LIVE_BUFFER_OPERATION_PREVIEW_CLOSE_SHORT: jint = 23;
+const LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT: jint = 24;
+const LIVE_BUFFER_OPERATION_RECALL_BORROW: jint = 25;
+const LIVE_BUFFER_OPERATION_EXECUTE_BUY_IN: jint = 26;
+const LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE: jint = 27;
+const LIVE_BUFFER_OPERATION_REPAY_DEBT: jint = 28;
+const LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG: jint = 29;
+const LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG: jint = 30;
+const LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG: jint = 31;
+const LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES: jint = 32;
+const LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS: jint = 33;
+const LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES: jint = 34;
+const LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES: jint = 35;
+const LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES: jint = 36;
+const LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT: jint = 37;
+const LIVE_BUFFER_OPERATION_READ_PRODUCT_INDEX_LEVELS: jint = 38;
+const LIVE_BUFFER_OPERATION_FUND_COMMAND: jint = 39;
+const LIVE_BUFFER_OPERATION_READ_FUND_SNAPSHOT: jint = 40;
+const LIVE_BUFFER_OPERATION_READ_FUND_VIEW: jint = 41;
+const LIVE_BUFFER_OPERATION_DIVIDEND_COMMAND: jint = 42;
+const LIVE_BUFFER_OPERATION_READ_DIVIDEND_SNAPSHOT: jint = 43;
+const LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW: jint = 44;
+const LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER: jint = 45;
+const LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION: jint = 46;
+const LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION: jint = 47;
+const LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS: jint = 48;
+const LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY: jint = 49;
+const LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK: jint = 50;
+const LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY: jint = 51;
+const LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED: jint = 52;
+const LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES: jint = 53;
+const LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION: jint = 54;
+const LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES: jint = 55;
+const LIVE_BUFFER_OPERATION_REKEY_COMPANY_CATALOG_HISTORY: jint = 56;
+const LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION: jint = 57;
+const LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE: jint = 58;
+const LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY: jint = 59;
+const LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION: jint = 60;
+const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE: jint = 61;
+const LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION: jint = 62;
+const LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT: jint = 63;
+const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES: jint = 64;
+const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION: jint = 65;
+const LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE: jint = 66;
+const LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY: jint = 67;
+const LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST: jint = 68;
+const LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT: jint = 69;
+const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP: jint = 70;
+const LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT: jint = 71;
+const LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC: jint = 72;
+const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD: jint = 73;
+const LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION: jint = 74;
+const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY: jint = 75;
+const LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME: jint = 76;
+const LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE: jint = 77;
+const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS: jint = 78;
+const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED: jint = 79;
+const LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI: jint = 80;
+const LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW: jint = 81;
+const LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY: jint = 82;
+const LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL: jint = 83;
+const LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS: jint = 84;
+const LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK: jint = 85;
+const LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT: jint = 86;
+const LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK: jint = 87;
+const LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS: jint = 88;
+const LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY: jint = 89;
+const LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS: jint = 90;
+const LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY: jint = 91;
+const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL: jint = 92;
+const LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY: jint = 93;
+const LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP: jint = 94;
+const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW: jint = 95;
+const LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION: jint = 96;
+const LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN: jint = 97;
+const LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS: jint = 98;
+const LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY: jint = 99;
+const LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND: jint = 100;
+const LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT: jint = 101;
+const LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY: jint = 102;
+const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE: jint = 103;
+const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE: jint = 104;
+const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
+
+/// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
+#[unsafe(no_mangle)]
+pub extern "C" fn sxb_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+/// 通过 JNI 返回原生 ABI 版本。
+///
+/// Java 侧由 `org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge`
+/// 声明 `static native int abiVersion();`，该符号只返回编译期固定的 ABI 版本。
+///
+/// `with_env` 守卫安装 jni-rs 的 panic 到异常转换边界；panic 不得穿过 `extern "system"`。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_abiVersion<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) -> jint {
+    unowned_env
+        .with_env(|_env| -> Result<jint, jni::errors::Error> {
+            jint::try_from(ABI_VERSION)
+                .map_err(|_| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 执行一次仅测试用的保存尝试 CAS 影子，不接触生产状态。
+///
+/// 请求是有界 JSON 对象，包含精确的 sidecar、根、下一记录文本和调用方预期的 CAS 身份。
+/// 返回 JSON 只用于诊断，不会被游戏加载，也不会选择正式存档或释放生产写入屏障。
+///
+/// # 错误
+///
+/// JNI 边界把无效输入和原生失败转换为 JSON 结果或 Java 运行时错误；panic 不得越过
+/// `extern "system"`。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_settleSaveAttemptShadow<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    request_json: JString<'caller>,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let request = request_json.try_to_string(env)?;
+            let result = shadow_settlement(&request);
+            let output = env.new_string(result)?;
+            Ok(output.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 执行一次仅测试用的六域生成装配和根最后写入计划影子。
+///
+/// 请求是有界 JSON，包含 generation、保存尝试身份、精确六域载荷、规范根模板和显式根技术字段。
+/// 结果只用于诊断，绝不写入映射或选择生产根。
+///
+/// # 错误
+///
+/// JNI 转换失败会变成 Java 运行时异常；值级失败返回写入数量为零的稳定 JSON 结果。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_assembleGenerationShadow<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    request_json: JString<'caller>,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let request = request_json.try_to_string(env)?;
+            let result = generation_assembly_shadow::shadow_generation_assembly(&request);
+            let output = env.new_string(result)?;
+            Ok(output.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过旧版字符串边界创建有状态内存影子句柄。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_createStatefulShadowNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    request_json: JString<'caller>,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let request = request_json.try_to_string(env)?;
+            let result = stateful_shadow::create(&request);
+            Ok(env.new_string(result)?.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过旧版字符串边界打开有状态内存影子句柄。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_openStatefulShadowNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let result = stateful_shadow::open(handle_id.max(0) as u64);
+            Ok(env.new_string(result)?.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过旧版字符串边界应用一个命令。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_commandStatefulShadowNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    request_json: JString<'caller>,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let request = request_json.try_to_string(env)?;
+            let result = stateful_shadow::command(handle_id.max(0) as u64, &request);
+            Ok(env.new_string(result)?.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过旧版字符串边界保存有状态影子句柄。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_saveStatefulShadowNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    request_json: JString<'caller>,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let request = request_json.try_to_string(env)?;
+            let result = stateful_shadow::save(handle_id.max(0) as u64, &request);
+            Ok(env.new_string(result)?.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过旧版字符串边界返回有状态影子快照。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_snapshotStatefulShadowNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let result = stateful_shadow::snapshot(handle_id.max(0) as u64);
+            Ok(env.new_string(result)?.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过旧版字符串边界关闭有状态影子句柄。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_closeStatefulShadowNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+) -> jstring {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jstring> {
+            let result = stateful_shadow::close(handle_id.max(0) as u64);
+            Ok(env.new_string(result)?.into_raw())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过调用方持有的直接 UTF-8 缓冲区执行一个有状态操作。
+///
+/// 请求长度由调用方显式给出，不得超过请求缓冲区容量。响应能放入当前缓冲区时直接写入；
+/// 否则返回 [`buffer_bridge::STATUS_RESPONSE_TOO_SMALL`]，并把精确所需字节数写入响应前四个字节。
+/// 两个缓冲区在整个 JNI 调用期间必须保持有效且不得被并发修改；Rust 返回后不保留任何指针。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_invokeStatefulShadowBufferNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    operation: jint,
+    request_length: jint,
+    request_buffer: JByteBuffer<'caller>,
+    response_buffer: JByteBuffer<'caller>,
+) -> jint {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jint> {
+            let request_length = match usize::try_from(request_length) {
+                Ok(length) if length <= stateful_shadow::MAX_STATEFUL_REQUEST_BYTES => length,
+                _ => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let request_capacity = env.get_direct_buffer_capacity(&request_buffer)?;
+            if request_length > request_capacity {
+                return Ok(buffer_bridge::STATUS_INVALID_REQUEST);
+            }
+            let request_address = if request_length == 0 {
+                std::ptr::null_mut()
+            } else {
+                env.get_direct_buffer_address(&request_buffer)?
+            };
+            if request_length > 0 && request_address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 调用已证明直接缓冲区至少有 `request_length` 字节。
+            // Java 包装保持缓冲区存活，并在本次调用期间不得并发访问。
+            let request_bytes: &[u8] = if request_length == 0 {
+                &[]
+            } else {
+                unsafe { std::slice::from_raw_parts(request_address, request_length) }
+            };
+            let request_text = match buffer_bridge::request_text(request_bytes) {
+                Ok(text) => text,
+                Err(status) => return Ok(status),
+            };
+            let handle_id = match u64::try_from(handle_id) {
+                Ok(handle_id) => handle_id,
+                Err(_) => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let output =
+                match dispatch_stateful_buffer_operation(handle_id, operation, request_text) {
+                    Ok(output) => output,
+                    Err(status) => return Ok(status),
+                };
+            if output.len() > MAX_STATEFUL_RESPONSE_UTF8_BYTES {
+                return Ok(buffer_bridge::STATUS_RESPONSE_TOO_LARGE);
+            }
+
+            let response_capacity = env.get_direct_buffer_capacity(&response_buffer)?;
+            let response_address = if response_capacity == 0 {
+                std::ptr::null_mut()
+            } else {
+                env.get_direct_buffer_address(&response_buffer)?
+            };
+            if response_capacity > 0 && response_address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 调用已证明直接缓冲区有 `response_capacity` 个可写字节。
+            // 返回指针只可在此原生方法返回前使用。
+            let response_bytes: &mut [u8] = if response_capacity == 0 {
+                &mut []
+            } else {
+                unsafe { std::slice::from_raw_parts_mut(response_address, response_capacity) }
+            };
+            Ok(buffer_bridge::write_utf8_response(&output, response_bytes))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 通过调用方持有的直接 UTF-8 缓冲区执行真实 live runtime 操作。
+///
+/// 变更操作在 live 句柄注册表内部受 generation/sequence 栅栏保护。快照响应在
+/// `snapshotJson` 中嵌入精确规范 JSON；初始化和恢复还返回第一份规范快照。小响应缓冲区使用
+/// 共享的所需长度重试协议。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_invokeLiveCashStockBufferNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    operation: jint,
+    request_length: jint,
+    request_buffer: JByteBuffer<'caller>,
+    response_buffer: JByteBuffer<'caller>,
+) -> jint {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jint> {
+            let request_length = match usize::try_from(request_length) {
+                Ok(length) if length <= live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES => {
+                    length
+                }
+                _ => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let request_capacity = env.get_direct_buffer_capacity(&request_buffer)?;
+            if request_length > request_capacity {
+                return Ok(buffer_bridge::STATUS_INVALID_REQUEST);
+            }
+            let request_address = if request_length == 0 {
+                std::ptr::null_mut()
+            } else {
+                env.get_direct_buffer_address(&request_buffer)?
+            };
+            if request_length > 0 && request_address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 已证明直接缓冲区至少有 request_length 字节。Java 不得并发修改请求，
+            // Rust 也绝不保留指针。
+            let request_bytes: &[u8] = if request_length == 0 {
+                &[]
+            } else {
+                unsafe { std::slice::from_raw_parts(request_address, request_length) }
+            };
+            let request_text = match buffer_bridge::request_text(request_bytes) {
+                Ok(text) => text,
+                Err(status) => return Ok(status),
+            };
+            let handle_id = match u64::try_from(handle_id) {
+                Ok(handle_id) => handle_id,
+                Err(_) => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let response_capacity = env.get_direct_buffer_capacity(&response_buffer)?;
+            let response_address = if response_capacity == 0 {
+                std::ptr::null_mut()
+            } else {
+                env.get_direct_buffer_address(&response_buffer)?
+            };
+            if response_capacity > 0 && response_address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 已证明直接可写缓冲区有 response_capacity 字节。
+            // 指针只可在此调用返回前使用。
+            let response_bytes: &mut [u8] = if response_capacity == 0 {
+                &mut []
+            } else {
+                unsafe { std::slice::from_raw_parts_mut(response_address, response_capacity) }
+            };
+            let owner = thread::current().id();
+            if is_mutating_live_operation(operation) {
+                if let Some(output) = buffer_bridge::take_pending_live_response(
+                    owner,
+                    handle_id,
+                    operation,
+                    request_text,
+                ) {
+                    let status = buffer_bridge::write_utf8_response(&output, response_bytes);
+                    if status == buffer_bridge::STATUS_RESPONSE_TOO_SMALL {
+                        buffer_bridge::store_pending_live_response(
+                            owner,
+                            handle_id,
+                            operation,
+                            request_text,
+                            &output,
+                        );
+                    }
+                    return Ok(status);
+                }
+            }
+            let output =
+                match dispatch_live_runtime_buffer_operation(handle_id, operation, request_text) {
+                    Ok(output) => output,
+                    Err(status) => return Ok(status),
+                };
+            if output.len() > MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES {
+                return Ok(buffer_bridge::STATUS_RESPONSE_TOO_LARGE);
+            }
+            let status = buffer_bridge::write_utf8_response(&output, response_bytes);
+            if status == buffer_bridge::STATUS_RESPONSE_TOO_SMALL
+                && is_mutating_live_operation(operation)
+            {
+                buffer_bridge::store_pending_live_response(
+                    owner,
+                    handle_id,
+                    operation,
+                    request_text,
+                    &output,
+                );
+            }
+            Ok(status)
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+fn dispatch_live_runtime_buffer_operation(
+    handle_id: u64,
+    operation: jint,
+    request: &str,
+) -> Result<String, i32> {
+    match operation {
+        LIVE_BUFFER_OPERATION_INITIALIZE => Ok(live_runtime_handle::initialize(request)),
+        LIVE_BUFFER_OPERATION_RESTORE => Ok(live_runtime_handle::restore(request)),
+        LIVE_BUFFER_OPERATION_PREVIEW => Ok(live_runtime_handle::preview(handle_id, request)),
+        LIVE_BUFFER_OPERATION_SUBMIT => Ok(live_runtime_handle::submit(handle_id, request)),
+        LIVE_BUFFER_OPERATION_CANCEL => Ok(live_runtime_handle::cancel(handle_id, request)),
+        LIVE_BUFFER_OPERATION_SET_QUOTES => Ok(live_runtime_handle::set_quotes(handle_id, request)),
+        LIVE_BUFFER_OPERATION_ADVANCE_TICK => {
+            Ok(live_runtime_handle::advance_tick(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_VIEW => Ok(live_runtime_handle::read_view(handle_id, request)),
+        LIVE_BUFFER_OPERATION_READ_RISK => Ok(live_runtime_handle::read_risk(handle_id, request)),
+        LIVE_BUFFER_OPERATION_ACCOUNT_SNAPSHOT => {
+            Ok(live_runtime_handle::account_snapshot(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_ORDER_SNAPSHOT => {
+            Ok(live_runtime_handle::order_snapshot(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_COMMIT_LEDGER => {
+            Ok(live_runtime_handle::commit_ledger(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_SETTLE_TERMINATION => {
+            Ok(live_runtime_handle::settle_termination(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_TERMINATION_RECEIPT => Ok(
+            live_runtime_handle::read_termination_receipt(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY => Ok(
+            live_runtime_handle::reserve_margin_capacity(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY => Ok(
+            live_runtime_handle::settle_margin_capacity(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_PREVIEW_MARGIN_LONG => {
+            Ok(live_runtime_handle::preview_margin_long(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG => {
+            Ok(live_runtime_handle::submit_margin_long(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_BORROW_POOLS => {
+            Ok(live_runtime_handle::read_borrow_pools(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_PREVIEW_OPEN_SHORT => {
+            Ok(live_runtime_handle::preview_open_short(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT => {
+            Ok(live_runtime_handle::submit_open_short(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_PREVIEW_CLOSE_SHORT => {
+            Ok(live_runtime_handle::preview_close_short(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT => {
+            Ok(live_runtime_handle::submit_close_short(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_RECALL_BORROW => {
+            Ok(live_runtime_handle::recall_borrow(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_EXECUTE_BUY_IN => {
+            Ok(live_runtime_handle::execute_buy_in(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE => {
+            Ok(live_runtime_handle::accrue_borrow_fee(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_REPAY_DEBT => Ok(live_runtime_handle::repay_debt(handle_id, request)),
+        LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG => Ok(
+            live_runtime_handle::install_product_catalog(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG => Ok(
+            live_runtime_handle::read_product_catalog(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG => Ok(
+            live_runtime_handle::observe_product_catalog(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES => Ok(
+            live_runtime_handle::replace_product_indices(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS => Ok(
+            live_runtime_handle::read_current_commodity_contracts(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES => Ok(
+            live_runtime_handle::observe_product_quotes(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES => {
+            Ok(live_runtime_handle::read_product_quotes(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES => Ok(
+            live_runtime_handle::install_product_quotes(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT => Ok(
+            live_runtime_handle::read_product_quote_snapshot(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_INDEX_LEVELS => Ok(
+            live_runtime_handle::read_product_index_levels(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_FUND_COMMAND => {
+            Ok(live_runtime_handle::fund_command(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_FUND_SNAPSHOT => {
+            Ok(live_runtime_handle::read_fund_snapshot(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_FUND_VIEW => {
+            Ok(live_runtime_handle::read_fund_view(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_DIVIDEND_COMMAND => {
+            Ok(live_runtime_handle::dividend_command(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_DIVIDEND_SNAPSHOT => Ok(
+            live_runtime_handle::read_dividend_snapshot(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW => {
+            Ok(live_runtime_handle::read_dividend_view(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER => Ok(
+            live_runtime_handle::preview_commodity_order(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION => Ok(
+            live_runtime_handle::open_commodity_position(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION => Ok(
+            live_runtime_handle::close_commodity_position(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS => Ok(
+            live_runtime_handle::mark_commodity_contracts(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY => Ok(
+            live_runtime_handle::settle_commodity_expiry(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK => {
+            Ok(live_runtime_handle::read_commodity_book(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY => Ok(
+            live_runtime_handle::read_official_close_history(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED => {
+            Ok(live_runtime_handle::read_day_consumed(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES => {
+            Ok(live_runtime_handle::set_external_quotes(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION => Ok(
+            live_runtime_handle::has_committed_transaction(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES => Ok(
+            live_runtime_handle::advance_and_set_external_quotes(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_REKEY_COMPANY_CATALOG_HISTORY if handle_id == 0 => {
+            Ok(live_runtime_handle::rekey_company_catalog_history(request))
+        }
+        LIVE_BUFFER_OPERATION_REKEY_COMPANY_CATALOG_HISTORY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION => Ok(
+            live_runtime_handle::read_company_valuation(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE if handle_id == 0 => Ok(
+            live_runtime_handle::converge_fundamental_price_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY if handle_id == 0 => {
+            Ok(live_runtime_handle::read_policy_json(request))
+        }
+        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION if handle_id == 0 => {
+            Ok(live_runtime_handle::evaluate_json(request))
+        }
+        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE if handle_id == 0 => {
+            Ok(live_runtime_handle::reference_price_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION if handle_id == 0 => {
+            Ok(live_runtime_handle::parse_convention_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT if handle_id == 0 => {
+            Ok(live_runtime_handle::format_json(request))
+        }
+        LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES if handle_id == 0 => Ok(
+            live_runtime_handle::project_company_candidates_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION if handle_id == 0 => Ok(
+            live_runtime_handle::project_participant_attribution_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE if handle_id == 0 => Ok(
+            live_runtime_handle::estimate_stock_liquidation_price_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY if handle_id == 0 => {
+            Ok(live_runtime_handle::cash_sellable_long_units_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST if handle_id == 0 => {
+            Ok(live_runtime_handle::format_holding_price_json(request))
+        }
+        LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT if handle_id == 0 => Ok(
+            live_runtime_handle::project_player_market_impact_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP if handle_id == 0 => {
+            Ok(live_runtime_handle::calculate_market_liquidity_bootstrap_json(request))
+        }
+        LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT if handle_id == 0 => Ok(
+            live_runtime_handle::parse_player_numeric_input_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC if handle_id == 0 => {
+            Ok(live_runtime_handle::allocate_economy_metric_json(request))
+        }
+        LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD if handle_id == 0 => Ok(
+            live_runtime_handle::project_market_performance_period_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION if handle_id == 0 => {
+            Ok(live_runtime_handle::project_market_return_presentation_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY if handle_id == 0 => {
+            Ok(live_runtime_handle::project_company_catalog_eligibility_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME if handle_id == 0 => Ok(
+            live_runtime_handle::project_monthly_dividend_income_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE if handle_id == 0 => Ok(
+            live_runtime_handle::project_risk_event_timeline_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS if handle_id == 0 => {
+            Ok(live_runtime_handle::project_company_condition_news_rows_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED if handle_id == 0 => {
+            Ok(live_runtime_handle::project_company_news_feed_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI if handle_id == 0 => {
+            Ok(live_runtime_handle::project_dividend_ui_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW if handle_id == 0 => {
+            Ok(live_runtime_handle::project_dividend_ui_view_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY if handle_id == 0 => Ok(
+            live_runtime_handle::project_price_chart_trade_summary_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL if handle_id == 0 => Ok(
+            live_runtime_handle::interpret_public_market_signal_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS if handle_id == 0 => Ok(
+            live_runtime_handle::resolve_terminal_display_settings_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK if handle_id == 0 => {
+            Ok(live_runtime_handle::normalize_check_json(request))
+        }
+        LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT if handle_id == 0 => {
+            Ok(live_runtime_handle::project_report_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK if handle_id == 0 => Ok(
+            live_runtime_handle::evaluate_committed_stock_risk_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS if handle_id == 0 => {
+            Ok(live_runtime_handle::classify_economy_sectors_json(request))
+        }
+        LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY if handle_id == 0 => Ok(
+            live_runtime_handle::project_equity_market_liquidity_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS if handle_id == 0 => {
+            Ok(live_runtime_handle::plan_product_indices_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY if handle_id == 0 => {
+            Ok(live_runtime_handle::evaluate_company_observation_factory_json(request))
+        }
+        LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL if handle_id == 0 => Ok(
+            live_runtime_handle::project_participant_signal_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY if handle_id == 0 => Ok(
+            live_runtime_handle::accumulate_participant_day_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP if handle_id == 0 => Ok(
+            live_runtime_handle::prepare_opening_balance_bootstrap_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW if handle_id == 0 => {
+            Ok(live_runtime_handle::project_participant_flow_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION if handle_id == 0 => Ok(
+            live_runtime_handle::project_conflict_adaptation_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN if handle_id == 0 => {
+            Ok(live_runtime_handle::prepare_participant_market_day_plan_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS if handle_id == 0 => Ok(
+            live_runtime_handle::select_participant_market_signals_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY if handle_id == 0 => Ok(
+            live_runtime_handle::default_participant_flow_policy_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND => Ok(
+            live_runtime_handle::company_lifecycle_command(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT => Ok(
+            live_runtime_handle::read_company_lifecycle_snapshot(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY if handle_id == 0 => {
+            Ok(live_runtime_handle::project_economy_company_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE if handle_id == 0 => {
+            Ok(live_runtime_handle::transition_market_price_json(request))
+        }
+        LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE if handle_id == 0 => Ok(
+            live_runtime_handle::calculate_market_day_open_quote_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
+            Ok(live_runtime_handle::snapshot(handle_id))
+        }
+        LIVE_BUFFER_OPERATION_CLOSE if request.is_empty() => {
+            Ok(live_runtime_handle::close(handle_id))
+        }
+        LIVE_BUFFER_OPERATION_SNAPSHOT | LIVE_BUFFER_OPERATION_CLOSE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        _ => Err(buffer_bridge::STATUS_INVALID_OPERATION),
+    }
+}
+
+fn is_mutating_live_operation(operation: jint) -> bool {
+    matches!(
+        operation,
+        LIVE_BUFFER_OPERATION_INITIALIZE
+            | LIVE_BUFFER_OPERATION_RESTORE
+            | LIVE_BUFFER_OPERATION_SUBMIT
+            | LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG
+            | LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT
+            | LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT
+            | LIVE_BUFFER_OPERATION_RECALL_BORROW
+            | LIVE_BUFFER_OPERATION_EXECUTE_BUY_IN
+            | LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE
+            | LIVE_BUFFER_OPERATION_REPAY_DEBT
+            | LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG
+            | LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG
+            | LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES
+            | LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES
+            | LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES
+            | LIVE_BUFFER_OPERATION_FUND_COMMAND
+            | LIVE_BUFFER_OPERATION_DIVIDEND_COMMAND
+            | LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION
+            | LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION
+            | LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS
+            | LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY
+            | LIVE_BUFFER_OPERATION_CANCEL
+            | LIVE_BUFFER_OPERATION_SET_QUOTES
+            | LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES
+            | LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES
+            | LIVE_BUFFER_OPERATION_ADVANCE_TICK
+            | LIVE_BUFFER_OPERATION_COMMIT_LEDGER
+            | LIVE_BUFFER_OPERATION_SETTLE_TERMINATION
+            | LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY
+            | LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY
+            | LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND
+            | LIVE_BUFFER_OPERATION_CLOSE
+    )
+}
+
+fn dispatch_stateful_buffer_operation(
+    handle_id: u64,
+    operation: jint,
+    request: &str,
+) -> Result<String, i32> {
+    match operation {
+        BUFFER_OPERATION_CREATE => Ok(stateful_shadow::create(request)),
+        BUFFER_OPERATION_OPEN if request.is_empty() => Ok(stateful_shadow::open(handle_id)),
+        BUFFER_OPERATION_COMMAND => Ok(stateful_shadow::command(handle_id, request)),
+        BUFFER_OPERATION_SAVE => Ok(stateful_shadow::save(handle_id, request)),
+        BUFFER_OPERATION_SNAPSHOT if request.is_empty() => Ok(stateful_shadow::snapshot(handle_id)),
+        BUFFER_OPERATION_CLOSE if request.is_empty() => Ok(stateful_shadow::close(handle_id)),
+        BUFFER_OPERATION_OPEN | BUFFER_OPERATION_SNAPSHOT | BUFFER_OPERATION_CLOSE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        _ => Err(buffer_bridge::STATUS_INVALID_OPERATION),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct SaveAttemptSettlementShadowRequest {
+    current_sidecar: Option<String>,
+    root_json: String,
+    expected_attempt_id: String,
+    expected_record_version: u32,
+    expected_record_hash: String,
+    expected_root_commit_id: String,
+    next_record_json: String,
+}
+
+#[derive(Debug, Serialize)]
+struct SaveAttemptSettlementShadowResult {
+    status: String,
+    diagnostic_code: Option<String>,
+    current_record_json: Option<String>,
+    writes_allowed: bool,
+}
+
+impl SaveAttemptSettlementShadowResult {
+    fn invalid(diagnostic: impl Into<String>) -> Self {
+        Self {
+            status: "INVALID_INPUT".to_owned(),
+            diagnostic_code: Some(diagnostic.into()),
+            current_record_json: None,
+            writes_allowed: false,
+        }
+    }
+}
+
+fn shadow_settlement(source: &str) -> String {
+    if source.len() > generation_assembly_shadow::MAX_REQUEST_BYTES {
+        return "{\"status\":\"INVALID_INPUT\",\"diagnostic_code\":\"SXB-ABI-CAPACITY\",\"current_record_json\":null,\"writes_allowed\":false}".to_owned();
+    }
+    let output = match shadow_settlement_inner(source) {
+        Ok(result) => result,
+        Err(diagnostic) => SaveAttemptSettlementShadowResult::invalid(diagnostic),
+    };
+    match serde_json::to_string(&output) {
+        Ok(json) => json,
+        Err(_) => {
+            "{\"status\":\"INVALID_INPUT\",\"diagnostic_code\":\"SXB-ABI-SERIALIZE\",\"current_record_json\":null,\"writes_allowed\":false}".to_owned()
+        }
+    }
+}
+
+fn shadow_settlement_inner(source: &str) -> Result<SaveAttemptSettlementShadowResult, String> {
+    let request: SaveAttemptSettlementShadowRequest =
+        serde_json::from_str(source).map_err(|failure| format!("request JSON: {failure}"))?;
+    let root = decode_root(request.root_json.trim_end_matches(['\r', '\n']))
+        .map_err(|failure| format!("root JSON: {failure}"))?;
+    let next_record =
+        decode_save_attempt_recovery(request.next_record_json.trim_end_matches(['\r', '\n']))
+            .map_err(|failure| format!("next record JSON: {failure}"))?;
+    let expected_root = sxb_statestore::RootCommitId::parse(request.expected_root_commit_id)
+        .map_err(|failure| format!("expected root: {failure}"))?;
+    let settlement_request = SaveAttemptSettlementRequestV1::new(
+        request.expected_attempt_id,
+        request.expected_record_version,
+        request.expected_record_hash,
+        expected_root,
+        next_record,
+    )
+    .map_err(|failure| format!("settlement request: {failure}"))?;
+    let mut store = std::collections::BTreeMap::new();
+    if let Some(sidecar) = request.current_sidecar {
+        store.insert(SAVE_ATTEMPT_SIDECAR_KEY.to_owned(), sidecar);
+    }
+    let result = SaveAttemptSettlementCasV1::settle(&mut store, &settlement_request, &root);
+    Ok(SaveAttemptSettlementShadowResult {
+        status: status_name(result.status()).to_owned(),
+        diagnostic_code: result.diagnostic_code().map(str::to_owned),
+        current_record_json: result.current_record().map(encode_save_attempt_recovery),
+        writes_allowed: result.writes_allowed(),
+    })
+}
+
+fn status_name(status: SaveAttemptSettlementStatusV1) -> &'static str {
+    match status {
+        SaveAttemptSettlementStatusV1::Applied => "APPLIED",
+        SaveAttemptSettlementStatusV1::Replayed => "REPLAYED",
+        SaveAttemptSettlementStatusV1::CasConflict => "CAS_CONFLICT",
+        SaveAttemptSettlementStatusV1::NoRecord => "NO_RECORD",
+        SaveAttemptSettlementStatusV1::ValidationRejected => "VALIDATION_REJECTED",
+        SaveAttemptSettlementStatusV1::StorageFailed => "STORAGE_FAILED",
+        SaveAttemptSettlementStatusV1::WriteLocked => "WRITE_LOCKED",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        is_mutating_live_operation, shadow_settlement, sxb_abi_version, ABI_VERSION,
+        LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE, LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY,
+        LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES,
+        LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC,
+        LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE,
+        LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP,
+        LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS,
+        LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
+        LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
+        LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE,
+        LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
+        LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
+        LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
+        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
+        LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT,
+        LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST,
+        LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION,
+        LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG,
+        LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES,
+        LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL,
+        LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS,
+        LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK,
+        LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG,
+        LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES,
+        LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION,
+        LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT,
+        LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION,
+        LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS,
+        LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP,
+        LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN,
+        LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER, LIVE_BUFFER_OPERATION_PREVIEW_OPEN_SHORT,
+        LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY,
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES,
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY,
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS,
+        LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED,
+        LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION,
+        LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI, LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW,
+        LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY,
+        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY,
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD,
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION,
+        LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME,
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION,
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW,
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL,
+        LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT,
+        LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY,
+        LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE,
+        LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT,
+        LIVE_BUFFER_OPERATION_READ_BORROW_POOLS, LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK,
+        LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT,
+        LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION,
+        LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS,
+        LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED, LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW,
+        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
+        LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY,
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG, LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES,
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT, LIVE_BUFFER_OPERATION_REPAY_DEBT,
+        LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES,
+        LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY,
+        LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY,
+        LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS,
+        LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS,
+        LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY,
+        LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY, LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES,
+        LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT, LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG,
+        LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT, LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE,
+    };
+
+    const ROOT_JSON: &str = include_str!("../../../fixtures/statestore/root-envelope-v1.json");
+    const RECORD_JSON: &str = include_str!("../../../fixtures/save/save-attempt-recovery-v1.json");
+
+    #[test]
+    fn c_probe_reports_current_abi() {
+        assert_eq!(sxb_abi_version(), ABI_VERSION);
+        assert_eq!(ABI_VERSION, 40);
+    }
+
+    #[test]
+    fn commodity_operations_are_continuous_and_preserve_v31_numbers() {
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW, 44);
+        assert_eq!(LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER, 45);
+        assert_eq!(LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION, 46);
+        assert_eq!(LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION, 47);
+        assert_eq!(LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS, 48);
+        assert_eq!(LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY, 49);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK, 50);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY, 51);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED, 52);
+        assert_eq!(LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES, 53);
+        assert_eq!(LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION, 54);
+        assert_eq!(LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES, 55);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION, 57);
+        assert_eq!(LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE, 58);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
+            59
+        );
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
+            60
+        );
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
+            61
+        );
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION,
+            62
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT, 63);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES, 64);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION, 65);
+        assert_eq!(LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE, 66);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY, 67);
+        assert_eq!(LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST, 68);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT, 69);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP,
+            70
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT, 71);
+        assert_eq!(LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC, 72);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD, 73);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION, 74);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY,
+            75
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME, 76);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE, 77);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS,
+            78
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED, 79);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI, 80);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW, 81);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY, 82);
+        assert_eq!(LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL, 83);
+        assert_eq!(LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS, 84);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK,
+            85
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT, 86);
+        assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK, 87);
+        assert_eq!(LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS, 88);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY, 89);
+        assert_eq!(LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS, 90);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
+            91
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL, 92);
+        assert_eq!(LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY, 93);
+        assert_eq!(LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP, 94);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW, 95);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION, 96);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN,
+            97
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS, 98);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY,
+            99
+        );
+        assert_eq!(LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND, 100);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT, 101);
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY, 102);
+        assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE, 103);
+        assert_eq!(LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, 104);
+    }
+
+    #[test]
+    fn shadow_abi_reports_no_record_without_mutating_the_fixture() {
+        let request = format!(
+            "{{\"current_sidecar\":null,\"root_json\":{},\"expected_attempt_id\":\"sxb-save-session-a-00000000000000000001\",\"expected_record_version\":1,\"expected_record_hash\":\"b870ffa2ce75a8aae5267c7f63a4ae0805b61133a6637d5daa977c39d7f6ee9b\",\"expected_root_commit_id\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"next_record_json\":{}}}",
+            serde_json::to_string(ROOT_JSON.trim_end_matches(['\r', '\n']))
+                .unwrap_or_else(|_| "\"\"".to_owned()),
+            serde_json::to_string(RECORD_JSON.trim_end_matches(['\r', '\n']))
+                .unwrap_or_else(|_| "\"\"".to_owned())
+        );
+        let result = shadow_settlement(&request);
+        assert!(result.contains("\"status\":\"NO_RECORD\""), "{result}");
+    }
+
+    #[test]
+    fn settlement_shadow_rejects_oversized_request() {
+        let result = shadow_settlement(
+            &"x".repeat(super::generation_assembly_shadow::MAX_REQUEST_BYTES + 1),
+        );
+        assert!(result.contains("\"diagnostic_code\":\"SXB-ABI-CAPACITY\""));
+    }
+
+    #[test]
+    fn margin_capacity_operations_are_mutating() {
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE
+        ));
+        assert!(is_mutating_live_operation(LIVE_BUFFER_OPERATION_REPAY_DEBT));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_BORROW_POOLS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PREVIEW_OPEN_SHORT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY
+        ));
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES
+        ));
+    }
+}

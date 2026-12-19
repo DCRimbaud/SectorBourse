@@ -1,0 +1,462 @@
+/*
+ * 职责：锁定 Java2D 预览样本与运行时公司目录、状态词、数值格式和默认状态一致。
+ * 输入/输出：读取预览/运行时源码和目录资源，只输出断言结果。
+ * 不变量：预览不得使用目录外公司名、伪 Ticker 或运行时不会出现的状态/格式文案。
+ * 边界：不证明真实 BMFont/CJK、GL 裁剪、DPI 或游戏内点击手感。
+ */
+package org.sectorbourse.integration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+
+/** 防止离线预览再次脱离游戏内真实数据口径。 */
+class PreviewRuntimeParityContractTest {
+  private static final String PREVIEW = "tools/ui_preview/org/sectorbourse/preview/";
+  private static final String DIALOG =
+      "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+          + "TradingTerminalDialogPlugin.java";
+  private static final String ZH =
+      "src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json";
+  private static final String CATALOG =
+      "mod/sector_bourse/data/config/sector_bourse/company_catalog.csv";
+  private static final Pattern QUOTED = Pattern.compile("\"([^\"]*)\"");
+
+  @Test
+  void previewCatalogUsesOnlyRealDirectoryIdentities() throws IOException {
+    String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
+    List<String> names = stringArray(sample, "PUBLIC_NAMES");
+    List<String> tickers = stringArray(sample, "PUBLIC_TICKERS");
+    List<String> statuses = stringArray(sample, "PUBLIC_STATUSES");
+    List<String> lifecycles = stringArray(sample, "PUBLIC_LIFECYCLES");
+    List<String> candidates = stringArray(sample, "CANDIDATE_NAMES");
+
+    assertEquals(names.size(), tickers.size());
+    assertEquals(names.size(), statuses.size());
+    assertEquals(names.size(), lifecycles.size());
+    assertTrue(names.size() >= 20);
+    assertTrue(candidates.size() >= 10);
+
+    Map<String, String> tickerByName = new LinkedHashMap<String, String>();
+    Map<String, String> stateByName = new LinkedHashMap<String, String>();
+    for (String line : read(CATALOG).split("\\r?\\n")) {
+      List<String> columns = quotedValues(line);
+      if (columns.size() < 10) {
+        continue;
+      }
+      tickerByName.put(columns.get(5), columns.get(7));
+      stateByName.put(columns.get(5), columns.get(9));
+    }
+    assertFalse(tickerByName.isEmpty());
+
+    for (int index = 0; index < names.size(); index++) {
+      String name = names.get(index);
+      assertEquals(tickerByName.get(name), tickers.get(index), "unregistered ticker for " + name);
+      assertEquals("PUBLIC", stateByName.get(name), "non-public company in preview rail: " + name);
+    }
+    for (String candidate : candidates) {
+      assertNotNull(stateByName.get(candidate), "catalog candidate missing: " + candidate);
+      assertNotEquals("PUBLIC", stateByName.get(candidate), "listed company in candidate view");
+    }
+    assertTrue(sample.contains("\"可交易\""));
+    assertTrue(sample.contains("\"已暂停\""));
+    assertFalse(sample.contains("\"正常\""));
+
+    String joinedPreviews = allPreviewSources();
+    assertFalse(joinedPreviews.contains("SXB%02d"));
+    assertFalse(joinedPreviews.contains("奇科莫兹托克"));
+    assertFalse(joinedPreviews.contains("采矿 / 冶炼"));
+    assertFalse(joinedPreviews.contains("科尔文重工"));
+  }
+
+  @Test
+  void previewAndRuntimeUseMatchingPlayerFacingFormats() throws IOException {
+    String zh = read(ZH);
+    String context = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String readOnly = read(PREVIEW + "PreviewReadOnlyDataV1.java");
+    String chart = read(PREVIEW + "PreviewPriceChartV1.java");
+    String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
+    String screener = read(PREVIEW + "PreviewMarketScreenerV1.java");
+    String workstation = read(PREVIEW + "TradingWorkstationPreview.java");
+    String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
+
+    assertContainsAll(
+        "context header",
+        context,
+        "PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE",
+        "持仓均价 1326.00",
+        "保证金比例 184.2%",
+        "消费品 -2.10%   防务 +1.40%");
+    assertTrue(context.contains("PreviewCatalogSampleV1.CANDIDATE_CATALOG_STATUS"));
+    assertTrue(sample.contains("\"采矿\""));
+    assertTrue(sample.contains("\"精炼\""));
+    assertTrue(sample.contains("\"重工业\""));
+
+    assertContainsAll(
+        "read-only tables and diagnostics",
+        readOnly,
+        "\"开仓价\"",
+        "上市 51   停牌 27   退市 4   结算 0   其他 0",
+        "市场点 240   风险   警告   风险预警",
+        "成交结算  206-01-10  市场点 9  可用现金 +3.65K cr",
+        "权重 1x");
+    assertFalse(readOnly.contains("已结算 0"));
+    assertFalse(readOnly.contains("风险 警告  保证金"));
+    assertFalse(readOnly.contains("科尔文材料 40 股"));
+
+    assertContainsAll(
+        "price chart",
+        chart,
+        "CreditAmountFormatter",
+        "\"量 \"",
+        "\"开盘 \"",
+        "\"最新 \"",
+        "LocalDate.of(206, 3, 26)",
+        "PreviewCatalogSampleV1.DEFAULT_PRICE_RAW");
+    assertFalse(chart.contains("\"VOL \""));
+    assertFalse(chart.contains("\"HIST \""));
+    assertFalse(chart.contains("206.%02d.%02d"));
+
+    assertContainsAll(
+        "trading controls",
+        controls,
+        "\"常用比例\"",
+        "\"100% / 100 股\"",
+        "\"撤单前有效\"",
+        "1367.70",
+        "+4.17K cr",
+        "184.20%",
+        "1535.00",
+        "\"输入整数信用点。\"",
+        "\"提交\"");
+    assertFalse(controls.contains("\"85% / 85 股\""));
+    assertFalse(controls.contains("滑杆 1%"));
+    assertFalse(controls.contains("94.32"));
+
+    assertContainsAll(
+        "market screener",
+        screener,
+        "当前持仓 0   活动委托 0   市场状态 可交易",
+        "\"页 1/\" + pageCount",
+        "\"周期涨跌\"",
+        "晶格材料集团 - 采矿 - 有机物、矿石");
+    assertFalse(screener.contains("采矿 / 冶炼"));
+    assertFalse(screener.contains("51 上涨"));
+
+    assertContainsAll(
+        "trading workstation",
+        workstation,
+        "保证金比例 184.2%",
+        "详情  ",
+        "采矿 +0.70%",
+        "精炼 +0.20%",
+        "TradingNavigationViewV1.joinStatusItems(",
+        "206-03-05",
+        "342.00M cr",
+        "PreviewReadOnlyDataV1.accountContent()");
+    assertFalse(workstation.contains("本周广度"));
+
+    assertContainsAll(
+        "runtime/localization vocabulary",
+        zh,
+        "\"text\": \"可交易\"",
+        "\"text\": \"已暂停\"",
+        "\"text\": \"周期涨跌\"",
+        "\"text\": \"开仓价\"",
+        "\"text\": \"保证金比例\"",
+        "\"text\": \"撤单前有效\"",
+        "\"text\": \"当日有效\"",
+        "\"text\": \"常用比例\"",
+        "\"text\": \"输入整数信用点。\"",
+        "\"text\": \"提交\"");
+  }
+
+  @Test
+  void previewSamplesStayOnOneDocumentedDefaultState() throws IOException {
+    String context = read(PREVIEW + "PreviewContextHeaderV1.java");
+    String chart = read(PREVIEW + "PreviewPriceChartV1.java");
+    String controls = read(PREVIEW + "PreviewTradingControlsV1.java");
+    String rail = read(PREVIEW + "PreviewMarketRailV1.java");
+    String companyRail = read(PREVIEW + "PreviewCompanyRailV1.java");
+    String screener = read(PREVIEW + "PreviewMarketScreenerV1.java");
+    String sample = read(PREVIEW + "PreviewCatalogSampleV1.java");
+
+    assertEquals("科尔文材料集团", stringConstant(sample, "DEFAULT_COMPANY"));
+    assertEquals("CMG", stringConstant(sample, "DEFAULT_TICKER"));
+    assertEquals("1367.70", stringConstant(sample, "DEFAULT_PRICE"));
+    assertEquals("晶格材料集团", stringArray(sample, "PUBLIC_NAMES").get(0));
+
+    assertTrue(context.contains("PreviewCatalogSampleV1.DEFAULT_BUSINESS_TITLE"));
+    assertTrue(context.contains("PreviewCatalogSampleV1.DEFAULT_PRICE"));
+    assertTrue(chart.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(chart.contains("PreviewCatalogSampleV1.DEFAULT_PRICE_RAW"));
+    assertTrue(controls.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(rail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(companyRail.contains("PreviewCatalogSampleV1.DEFAULT_COMPANY"));
+    assertTrue(rail.contains("PreviewCatalogSampleV1.PUBLIC_NAMES"));
+
+    assertTrue(screener.contains("preview-market-row-0"));
+    assertTrue(screener.contains("晶格材料集团 - 采矿 - 有机物、矿石"));
+    assertFalse(controls.contains("有效杠杆 2.00x  ·  预计触发价"));
+    assertTrue(controls.contains("保证金收益达到 +10%（有效杠杆 2.00x）时触发；预计触发价为 1436.09。"));
+  }
+
+  @Test
+  void runtimePanelsReadCommittedSnapshotAndWireRealCommands() throws IOException {
+    String dialog = read(DIALOG);
+    assertContainsAll(
+        "market rail",
+        methodBody(dialog, "private MarketRailContentV1 buildMarketRailContent()"),
+        "displaySnapshot()",
+        "marketIdsForWatchlist(current)",
+        "marketRailTone(current, instrumentId, market)",
+        "instrumentDisplayName(",
+        "buttonPressed(OPTION_SELECT_MARKET_PREFIX",
+        "toggleWatchlistInstrument(",
+        "buttonPressed(OPTION_MARKET_PREVIOUS_PAGE)");
+    assertContainsAll(
+        "company rail",
+        methodBody(dialog, "private CompanyRailContentV1 buildCompanyRailContent(int viewHeight)"),
+        "displaySnapshot()",
+        "companySelectionKeys(current)",
+        "companySelectionDisplayName(",
+        "companySelectionStatusText(",
+        "companySelectionActivation(",
+        "buttonPressed(OPTION_COMPANY_FACTION_CYCLE)");
+    assertContainsAll(
+        "market screener",
+        methodBody(dialog, "private MarketScreenerContentV1 marketScreenerContent("),
+        "sortedMarketIdsForActiveFilter(snapshot)",
+        "marketSectorAggregates(snapshot, universe)",
+        "marketScreenerRows(snapshot",
+        "marketSectorHeatTiles(",
+        "buttonPressed(OPTION_MARKET_SORT_CHANGE)",
+        "buttonPressed(OPTION_MARKET_SCREENER_SELECT_PREFIX");
+    assertContainsAll(
+        "stock chart",
+        methodBody(dialog, "private void buildStockPriceChart("),
+        "displaySnapshot()",
+        "projectedChartCandles(current",
+        "chartOverlayInputs(current",
+        "chartEventInputs(current",
+        "chartTradeSummaries(current",
+        "installPriceChartView(");
+    assertContainsAll(
+        "orders page",
+        methodBody(dialog, "private ReadOnlyDataContentV1 ordersPageContent("),
+        "filteredOrders(snapshot)",
+        "ensureSelectedOrder(snapshot, filtered)",
+        "orderStatusText(",
+        "buttonPressed(OPTION_SELECT_ORDER_PREFIX");
+    assertContainsAll(
+        "account page",
+        methodBody(dialog, "private ReadOnlyDataContentV1 accountPageContent("),
+        "accountUnrealizedPnlSummary(snapshot)",
+        "accountPositionRows(pnlSummary)",
+        "accountUnrealizedPnlSummaryText(pnlSummary)",
+        "appendAccountRiskBlocks(blocks, snapshot)");
+    assertContainsAll(
+        "account pnl summary",
+        methodBody(dialog, "private String accountUnrealizedPnlSummaryText("),
+        "sxb.ui.account.unrealized_pl",
+        "summary.returnPercentText()");
+    assertContainsAll(
+        "account activity",
+        methodBody(dialog, "private ReadOnlyDataContentV1 accountActivityContent("),
+        "snapshot.recentLedgerEvents()",
+        "snapshot.fillViews()",
+        "riskTimeline(snapshot)",
+        "buttonPressed(OPTION_ACCOUNT_ACTIVITY_PREFIX");
+    assertContainsAll(
+        "diagnostics",
+        methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent("),
+        "safePersistenceStatus()",
+        "diagnosticMarketStatusSummary(snapshot)",
+        "appendDiagnosticsRiskTimelineBlocks(blocks, snapshot)",
+        "ParticipantAttributionPanelV1");
+    assertContainsAll(
+        "order controls",
+        methodBody(dialog, "private TradingFormContentV1 ordersSidePanelContent("),
+        "snapshot.activeOrders()",
+        "snapshot.terminalOrders()",
+        "selectedOrder(snapshot)",
+        "orderReasonText(",
+        "buttonPressed(actionId)");
+    assertContainsAll(
+        "position card",
+        methodBody(dialog, "private TradingFormContentV1 positionCardContent("),
+        "activeAutoBatchOrders(snapshot, instrumentId)",
+        "snapshot.riskResult()",
+        "appendPositionExitPriceBlocks(blocks, snapshot, instrumentId, entryRaw)",
+        "OPTION_POSITION_EXIT_PLAN",
+        "OPTION_TICKET_CANCEL_AUTO_BATCH",
+        "buttonPressed(OPTION_POSITION_CLOSE)");
+    assertContainsAll(
+        "company side panel",
+        methodBody(dialog, "private TradingFormContentV1 companySidePanelContent("),
+        "selectedCatalogCompanyEntry()",
+        "appendSelectedCompanySideSummary(blocks, snapshot)",
+        "appendDividendSideBlocks(blocks)");
+    assertContainsAll(
+        "ticket submission",
+        methodBody(dialog, "private void submitCurrentTicket()"),
+        "submitTicket(currentTicketType()",
+        "submitCustomTicket(currentTicketType()");
+    assertContainsAll(
+        "order commands",
+        methodBody(dialog, "private void submitCommand("),
+        "commandProvider.previewMarginLong(command)",
+        "commandProvider.preview(command)");
+    assertContainsAll(
+        "order submission",
+        methodBody(dialog, "private void submitAcceptedCommand("),
+        "commandProvider.submitMarginLong(command",
+        "commandProvider.submitAndExecute(command");
+    assertContainsAll(
+        "cancel command",
+        methodBody(dialog, "private void cancelOrder("),
+        "commandProvider.cancel(command)");
+    assertContainsAll(
+        "wallet deposit",
+        methodBody(dialog, "private void depositCredits("),
+        "commandProvider.executeWalletSaga(command)");
+    assertContainsAll(
+        "wallet withdraw",
+        methodBody(dialog, "private void withdrawCredits("),
+        "commandProvider.executeWalletSaga(command)");
+    assertContainsAll(
+        "dividend payment",
+        methodBody(dialog, "private void confirmDividendPayment("),
+        "dividendCommandPort.get().settle(claimId)");
+    assertContainsAll(
+        "company migration",
+        methodBody(dialog, "private void confirmCompanyCatalogMigration("),
+        "companyCatalogMigrationPort.confirm(preview.confirmationToken())");
+    assertContainsAll(
+        "diagnostic export",
+        methodBody(dialog, "private void exportDiagnostics("),
+        "TerminalUiDiagnosticBundle.export(");
+    assertContainsAll(
+        "campaign pause",
+        methodBody(dialog, "private void toggleCampaignPause()"),
+        "Global.getSector().setPaused(paused)");
+    assertFalse(dialog.contains("() -> {}"));
+    assertFalse(dialog.contains("ignored -> {}"));
+  }
+
+  private static void assertContainsAll(String label, String source, String... expected) {
+    for (String value : expected) {
+      assertTrue(source.contains(value), label + " missing preview/runtime token: " + value);
+    }
+  }
+
+  private static String stringConstant(String source, String name) {
+    Matcher matcher =
+        Pattern.compile("static final String " + name + " = \"([^\"]*)\";").matcher(source);
+    assertTrue(matcher.find(), "missing String constant " + name);
+    return matcher.group(1);
+  }
+
+  private static List<String> stringArray(String source, String name) {
+    Matcher matcher =
+        Pattern.compile("static final String\\[\\] " + name + " = \\{(.*?)\\};", Pattern.DOTALL)
+            .matcher(source);
+    assertTrue(matcher.find(), "missing String array " + name);
+    return quotedValues(matcher.group(1));
+  }
+
+  private static List<String> quotedValues(String source) {
+    List<String> values = new ArrayList<String>();
+    Matcher matcher = QUOTED.matcher(source);
+    while (matcher.find()) {
+      values.add(matcher.group(1));
+    }
+    return values;
+  }
+
+  private static String allPreviewSources() throws IOException {
+    StringBuilder result = new StringBuilder();
+    Path directory = Paths.get(PREVIEW);
+    List<Path> files = new ArrayList<Path>();
+    try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*.java")) {
+      for (Path path : stream) {
+        files.add(path);
+      }
+    }
+    for (Path path : files) {
+      result.append(read(path.toString())).append('\n');
+    }
+    return result.toString();
+  }
+
+  private static String read(String path) throws IOException {
+    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+  }
+
+  private static String methodBody(String source, String signature) {
+    int signatureIndex = source.indexOf(signature);
+    if (signatureIndex < 0) {
+      return "";
+    }
+    int open = source.indexOf('{', signatureIndex);
+    int close = matchingDelimiter(source, open, '{', '}');
+    return open >= 0 && close > open ? source.substring(open + 1, close) : "";
+  }
+
+  private static int matchingDelimiter(String source, int open, char opening, char closing) {
+    if (open < 0 || open >= source.length() || source.charAt(open) != opening) {
+      return -1;
+    }
+    int depth = 0;
+    boolean string = false;
+    boolean character = false;
+    boolean escaped = false;
+    for (int index = open; index < source.length(); index++) {
+      char current = source.charAt(index);
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if ((string || character) && current == '\\') {
+        escaped = true;
+        continue;
+      }
+      if (!character && current == '"') {
+        string = !string;
+        continue;
+      }
+      if (!string && current == '\'') {
+        character = !character;
+        continue;
+      }
+      if (string || character) {
+        continue;
+      }
+      if (current == opening) {
+        depth++;
+      } else if (current == closing) {
+        depth--;
+        if (depth == 0) {
+          return index;
+        }
+      }
+    }
+    return -1;
+  }
+}

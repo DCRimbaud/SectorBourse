@@ -1,0 +1,365 @@
+/*
+ * 职责：在战役主线程读取市场、工业、商品、阵营和来源模组并生成不可变经济快照。
+ * 边界：不保留游戏对象引用、不修改经济；定点转换保持 HALF_UP 口径且不创建逐值 BigDecimal。
+ * 最近修改：2026-12-13。
+ */
+package org.sectorbourse.adapters.starsector.observation;
+
+import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.ModSpecAPI;
+import com.fs.starfarer.api.campaign.CampaignClockAPI;
+import com.fs.starfarer.api.campaign.FactionAPI;
+import com.fs.starfarer.api.campaign.SectorAPI;
+import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
+import com.fs.starfarer.api.campaign.econ.EconomyAPI;
+import com.fs.starfarer.api.campaign.econ.Industry;
+import com.fs.starfarer.api.campaign.econ.MarketAPI;
+import com.fs.starfarer.api.campaign.econ.MutableCommodityQuantity;
+import com.fs.starfarer.api.loading.IndustrySpecAPI;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.TreeSet;
+import org.apache.log4j.Logger;
+import org.sectorbourse.contracts.economy.EconomySourceModIdsV1;
+
+/**
+ * 在战役主线程读取公共 Starsector 经济对象并转换为不可变值快照。
+ *
+ * <p>观察器只复制市场、工业、商品、阵营和来源模组数据，随后排序稳定身份并计算规范 source hash；不保留
+ * 可变游戏对象引用，也不修改经济。单个不可读市场/工业/商品会记录失败计数并跳过，时钟不可用时使用空身份； 其他公共 API 异常在边界处转换为诊断，而不是向调用方发布不完整对象。
+ */
+public final class StarsectorEconomyObserver {
+  private static final Logger LOG = Global.getLogger(StarsectorEconomyObserver.class);
+  private final StarsectorEconomyClassifierAdapter classifierAdapter =
+      new StarsectorEconomyClassifierAdapter();
+  private final StarsectorMarketConditionObserver conditionObserver =
+      new StarsectorMarketConditionObserver();
+  private final StarsectorCommodityObservationAdapterV1 commodityObserver =
+      new StarsectorCommodityObservationAdapterV1();
+  private final StarsectorIndustryDisruptionEvidenceProviderV1 disruptionEvidenceProvider;
+
+  /** 使用进程内注册的结构化停产成本提供者创建观察器。 */
+  public StarsectorEconomyObserver() {
+    this(StarsectorIndustryDisruptionEvidenceRegistryV1::resolve);
+  }
+
+  /** 使用显式只读提供者创建观察器，供受控组合与测试注入。 */
+  public StarsectorEconomyObserver(
+      StarsectorIndustryDisruptionEvidenceProviderV1 disruptionEvidenceProvider) {
+    this.disruptionEvidenceProvider =
+        Objects.requireNonNull(disruptionEvidenceProvider, "disruptionEvidenceProvider");
+  }
+
+  /** 在游戏主线程捕获只读经济快照；sector 不能为空。 */
+  public GameEconomySnapshot observe(SectorAPI sector) {
+    Objects.requireNonNull(sector, "sector");
+    EconomyAPI economy = sector.getEconomy();
+    List<MarketAPI> sourceMarkets =
+        economy == null
+            ? Collections.<MarketAPI>emptyList()
+            : new ArrayList<MarketAPI>(economy.getMarketsCopy());
+    Set<String> factionIds = new HashSet<String>();
+    Set<String> industryIds = new TreeSet<String>();
+    Set<String> commodityIds = new TreeSet<String>();
+    Set<String> sourceModIds = new TreeSet<String>();
+    List<GameMarketObservation> visibleMarkets = new ArrayList<GameMarketObservation>();
+    int hiddenMarketCount = 0;
+    int conditionOnlyMarketCount = 0;
+    int failedMarketCount = 0;
+    int failedIndustryCount = 0;
+    int failedCommodityCount = 0;
+    int industryInstanceCount = 0;
+
+    for (MarketAPI market : sourceMarkets) {
+      if (market == null) {
+        continue;
+      }
+      try {
+        if (market.isHidden()) {
+          hiddenMarketCount++;
+          continue;
+        }
+        if (market.isPlanetConditionMarketOnly() || !market.isInEconomy()) {
+          conditionOnlyMarketCount++;
+          continue;
+        }
+
+        String factionId = safe(market.getFactionId(), "unknown");
+        factionIds.add(factionId);
+        List<String> marketSourceModIds = new ArrayList<String>();
+        FactionAPI faction = market.getFaction();
+        String factionName =
+            faction == null ? factionId : safe(faction.getDisplayName(), factionId);
+        List<GameIndustryObservation> observedIndustries = new ArrayList<GameIndustryObservation>();
+        List<Industry> sourceIndustries = market.getIndustries();
+        if (sourceIndustries != null) {
+          for (Industry industry : sourceIndustries) {
+            if (industry == null || industry.isHidden()) {
+              continue;
+            }
+            try {
+              GameIndustryObservation observation = observeIndustry(industry);
+              observedIndustries.add(observation);
+              industryIds.add(observation.id());
+              marketSourceModIds.add(observation.sourceModId());
+              industryInstanceCount++;
+            } catch (RuntimeException | LinkageError failure) {
+              failedIndustryCount++;
+              LOG.warn(
+                  "Sector Bourse skipped an unreadable industry on market "
+                      + safe(market.getId(), "unknown"),
+                  failure);
+            }
+          }
+        }
+        observedIndustries.sort(
+            Comparator.comparing(GameIndustryObservation::displayName)
+                .thenComparing(GameIndustryObservation::id));
+        List<String> industryNames = new ArrayList<String>();
+        List<String> marketIndustryIds = new ArrayList<String>();
+        for (GameIndustryObservation observation : observedIndustries) {
+          industryNames.add(observation.displayName());
+          marketIndustryIds.add(observation.id());
+        }
+
+        List<GameCommodityObservation> observedCommodities =
+            new ArrayList<GameCommodityObservation>();
+        List<CommodityOnMarketAPI> sourceCommodities = market.getCommoditiesCopy();
+        if (sourceCommodities != null) {
+          for (CommodityOnMarketAPI commodity : sourceCommodities) {
+            if (commodity == null || commodity.isNonEcon() || commodity.isMeta()) {
+              continue;
+            }
+            try {
+              GameCommodityObservation observation = commodityObserver.observe(market, commodity);
+              observedCommodities.add(observation);
+              commodityIds.add(observation.id());
+              marketSourceModIds.add(observation.sourceModId());
+            } catch (RuntimeException | LinkageError failure) {
+              failedCommodityCount++;
+              LOG.warn(
+                  "Sector Bourse skipped an unreadable commodity on market "
+                      + safe(market.getId(), "unknown"),
+                  failure);
+            }
+          }
+        }
+        observedCommodities.sort(
+            Comparator.comparing(GameCommodityObservation::displayName)
+                .thenComparing(GameCommodityObservation::id));
+        List<GameMarketConditionObservation> observedConditions = conditionObserver.observe(market);
+        for (GameMarketConditionObservation condition : observedConditions) {
+          marketSourceModIds.add(condition.sourceModId());
+        }
+        visibleMarkets.add(
+            new GameMarketObservation(
+                safe(market.getId(), "unknown"),
+                safe(market.getName(), safe(market.getId(), "unknown")),
+                factionId,
+                factionName,
+                market.getSize(),
+                market.isPlayerOwned(),
+                optionalFixed3(market.getStabilityValue()),
+                optionalFixed4(market.getNetIncome()),
+                optionalFixed4(market.getGrossIncome()),
+                optionalFixed4(market.getExportIncome(true)),
+                optionalFixed4(market.getIndustryIncome()),
+                optionalFixed4(market.getIndustryUpkeep()),
+                new ArrayList<String>(market.getTags()),
+                industryNames,
+                marketIndustryIds,
+                observedCommodities.size(),
+                observedIndustries,
+                observedCommodities,
+                observedConditions));
+        sourceModIds.addAll(EconomySourceModIdsV1.of(marketSourceModIds).values());
+      } catch (RuntimeException | LinkageError failure) {
+        failedMarketCount++;
+        LOG.warn(
+            "Sector Bourse skipped an unreadable market: " + safe(market.getId(), "unknown"),
+            failure);
+      }
+    }
+
+    List<FactionAPI> factions = sector.getAllFactions();
+    if (factions != null) {
+      for (FactionAPI faction : factions) {
+        if (faction != null) {
+          factionIds.add(safe(faction.getId(), "unknown"));
+        }
+      }
+    }
+
+    visibleMarkets.sort(
+        Comparator.comparingInt(GameMarketObservation::size)
+            .reversed()
+            .thenComparing(GameMarketObservation::name));
+    GameRuntimeIdentity identity =
+        new GameRuntimeIdentity(
+            safe(Global.getSettings().getGameVersion(), "unknown"),
+            formatDate(sector.getClock()),
+            safePlayerName(sector),
+            safePlayerFaction(sector),
+            safe(sector.getSeedString(), "unknown"),
+            safe(sector.getDifficulty(), "unknown"),
+            sector.isIronMode());
+    return new GameEconomySnapshot(
+        identity,
+        factionIds.size(),
+        visibleMarkets.size(),
+        hiddenMarketCount,
+        conditionOnlyMarketCount,
+        failedMarketCount,
+        failedIndustryCount,
+        failedCommodityCount,
+        new ArrayList<String>(sourceModIds),
+        industryInstanceCount,
+        industryIds.size(),
+        commodityIds.size(),
+        new ArrayList<String>(industryIds),
+        visibleMarkets,
+        classifierAdapter.classify(visibleMarkets));
+  }
+
+  private static String formatDate(CampaignClockAPI clock) {
+    if (clock == null) {
+      return "unknown";
+    }
+    String date = clock.getDateString();
+    if (date != null && !date.trim().isEmpty()) {
+      return date;
+    }
+    return clock.getCycle() + "-" + clock.getMonth() + "-" + clock.getDay();
+  }
+
+  private static String safePlayerName(SectorAPI sector) {
+    if (sector.getPlayerPerson() == null) {
+      return "unknown";
+    }
+    return safe(sector.getPlayerPerson().getNameString(), "unknown");
+  }
+
+  private static String safePlayerFaction(SectorAPI sector) {
+    FactionAPI faction = sector.getPlayerFaction();
+    return faction == null ? "unknown" : safe(faction.getDisplayName(), "unknown");
+  }
+
+  private static String safe(String value, String fallback) {
+    if (value == null) {
+      return fallback;
+    }
+    String trimmed = value.trim();
+    return trimmed.isEmpty() ? fallback : trimmed;
+  }
+
+  private GameIndustryObservation observeIndustry(Industry industry) {
+    String industryId = safe(industry.getId(), "unknown");
+    IndustrySpecAPI spec = industry.getSpec();
+    String industryName = spec == null ? industryId : safe(spec.getName(), industryId);
+    ModSpecAPI sourceMod = spec == null ? null : spec.getSourceMod();
+    String sourceModId =
+        sourceMod == null
+            ? StarsectorStableIdentityV1.CORE_SOURCE_MOD_ID
+            : stableIdentity(sourceMod.getId(), "unknown", true);
+    List<String> tags =
+        spec == null || spec.getTags() == null
+            ? Collections.<String>emptyList()
+            : new ArrayList<String>(spec.getTags());
+    StarsectorIndustryDisruptionEvidenceV1 disruptionEvidence = readDisruptionEvidence(industry);
+    return new GameIndustryObservation(
+        industryId,
+        industryName,
+        sourceModId,
+        tags,
+        industry.isIndustry(),
+        industry.isStructure(),
+        industry.isOther(),
+        industry.isFunctional(),
+        industry.isDisrupted(),
+        industry.isBuilding(),
+        industry.isUpgrading(),
+        safelyOptionalIncome(industry),
+        safelyOptionalUpkeep(industry),
+        safelyOptionalDisruption(industry),
+        commodityIds(industry.getAllSupply()),
+        commodityIds(industry.getAllDemand()),
+        disruptionEvidence.permanentDamageMinorUnits(),
+        disruptionEvidence.restartCostMinorUnits());
+  }
+
+  private StarsectorIndustryDisruptionEvidenceV1 readDisruptionEvidence(Industry industry) {
+    try {
+      StarsectorIndustryDisruptionEvidenceV1 evidence = disruptionEvidenceProvider.read(industry);
+      return evidence == null ? StarsectorIndustryDisruptionEvidenceV1.empty() : evidence;
+    } catch (RuntimeException | LinkageError failure) {
+      return StarsectorIndustryDisruptionEvidenceV1.empty();
+    }
+  }
+
+  private static List<String> commodityIds(List<MutableCommodityQuantity> values) {
+    if (values == null) {
+      return Collections.emptyList();
+    }
+    List<String> result = new ArrayList<String>();
+    for (MutableCommodityQuantity value : values) {
+      if (value != null) {
+        result.add(safe(value.getCommodityId(), "unknown"));
+      }
+    }
+    return result;
+  }
+
+  private static String stableIdentity(String raw, String fallback, boolean sourceModIdentity) {
+    String canonical =
+        sourceModIdentity
+            ? StarsectorStableIdentityV1.sourceModId(raw)
+            : StarsectorStableIdentityV1.commodityId(raw);
+    return canonical == null ? fallback : canonical;
+  }
+
+  private static OptionalLong optionalModifiedValue(com.fs.starfarer.api.combat.MutableStat value) {
+    return value == null ? OptionalLong.empty() : optionalFixed4(value.getModifiedValue());
+  }
+
+  private static OptionalLong safelyOptionalIncome(Industry industry) {
+    try {
+      return optionalModifiedValue(industry.getIncome());
+    } catch (RuntimeException | LinkageError failure) {
+      return OptionalLong.empty();
+    }
+  }
+
+  private static OptionalLong safelyOptionalUpkeep(Industry industry) {
+    try {
+      return optionalModifiedValue(industry.getUpkeep());
+    } catch (RuntimeException | LinkageError failure) {
+      return OptionalLong.empty();
+    }
+  }
+
+  private static OptionalLong safelyOptionalDisruption(Industry industry) {
+    try {
+      return optionalFixed3(industry.getDisruptedDays());
+    } catch (RuntimeException | LinkageError failure) {
+      return OptionalLong.empty();
+    }
+  }
+
+  private static OptionalLong optionalFixed3(float value) {
+    return optionalFixed(value, 1000.0d);
+  }
+
+  private static OptionalLong optionalFixed4(float value) {
+    return optionalFixed(value, 10000.0d);
+  }
+
+  private static OptionalLong optionalFixed(float value, double scale) {
+    return ObservationFixedPointV1.optionalFixed(value, scale);
+  }
+}
