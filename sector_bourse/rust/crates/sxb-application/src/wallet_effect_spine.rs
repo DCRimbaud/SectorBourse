@@ -3,12 +3,15 @@
 //! Crate：sxb-application
 //!
 //! 职责：
-//!   为单次外部钱包副作用生成稳定 operationId、attemptId 和幂等 token，冻结候选，并在 owner
-//!   线程内驱动一次宿主副作用从待执行到确认、失败、恢复或补偿的短事务。
+//!   为钱包、月报分红、分红、费用、还款和终止清偿候选生成唯一入账域内的稳定 operationId、
+//!   跨 attempt 不变的幂等 token、单次 attemptId 与载荷指纹，并在 owner 线程内驱动一次宿主
+//!   副作用从待执行到确认、失败、显式补偿请求、恢复或补偿终态的短事务。
 //!
 //! 边界与不变量：
 //!   一个状态机只承载一次尝试，不建立余额、账本、持久化 saga、回调历史或可增长集合；候选在准备
-//!   时冻结，宿主动作只能请求一次，只有 CONFIRMED 可以提交候选且最多提交一次。
+//!   时冻结，所有候选共享唯一入账域；幂等 token 只由入账域与业务键派生，重试换 attemptId 不得换
+//!   token，载荷变化必须通过 requestFingerprint 暴露为同 token 冲突。宿主动作只能请求一次，只有
+//!   CONFIRMED 可以提交候选且最多提交一次，补偿请求也必须显式且最多请求一次。
 //!   FAILED 只表示宿主明确确认未应用，不伪造回滚或补偿；未知结果进入 RECOVERY_REQUIRED 并关闭
 //!   重试与提交，直到收到明确对账结果；COMPENSATED 只能由宿主明确补偿回执进入。
 //!
@@ -20,9 +23,9 @@
 //!   状态机由调用方独占并应在同一 owner 线程内串行使用；无内部锁、全局状态、文件或 ABI 依赖。
 //!
 //! 已知风险：
-//!   SXB-LIMITATION：当前仅提供纯 Rust 骨架，尚未接入 ABI、Java 或真实 wallets API。
+//!   SXB-LIMITATION：当前尚未接入 ABI 或真实 wallets API；Java 侧仅有薄入口与离线契约测试。
 //!
-//! 最近修改：2026-12-19 21:14:29 +08:00
+//! 最近修改：2026-12-20 02:57:02 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::error::Error;
@@ -34,9 +37,16 @@ use sxb_types::Money;
 const MAX_BUSINESS_KEY_BYTES: usize = 256;
 const MAX_ACCOUNT_ID_BYTES: usize = 128;
 const MAX_STABLE_ID_BYTES: usize = 128;
+const MAX_SOURCE_COMPONENT_BYTES: usize = 256;
+/// 所有钱包效应候选共享的唯一主账入账域；不得为宿主动作另建第二套会计身份域。
+pub const WALLET_EFFECT_POSTING_DOMAIN_V1: &str = "SECTOR_BOURSE_PRIMARY_LEDGER_POSTING_V1";
 const OPERATION_DOMAIN: &str = "SXB_WALLET_EFFECT_OPERATION_V1";
 const ATTEMPT_DOMAIN: &str = "SXB_WALLET_EFFECT_ATTEMPT_V1";
 const IDEMPOTENCY_DOMAIN: &str = "SXB_WALLET_EFFECT_IDEMPOTENCY_V1";
+const REQUEST_FINGERPRINT_DOMAIN: &str = "SXB_WALLET_EFFECT_REQUEST_FINGERPRINT_V1";
+const COMPENSATION_DOMAIN: &str = "SXB_WALLET_EFFECT_COMPENSATION_V1";
+const COMPENSATION_IDEMPOTENCY_DOMAIN: &str = "SXB_WALLET_EFFECT_COMPENSATION_IDEMPOTENCY_V1";
+const BUSINESS_KEY_DOMAIN: &str = "SXB_WALLET_EFFECT_BUSINESS_KEY_V1";
 
 /// 外部钱包副作用的业务类别。
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -45,6 +55,10 @@ pub enum WalletEffectKindV1 {
     Deposit,
     /// 交易所向玩家钱包转出。
     Withdrawal,
+    /// 外部钱包偿还交易所负债。
+    Repayment,
+    /// 原版月报中的模拟月度分红收入或支出。
+    MonthlyReportDividend,
     /// 外部钱包承担一次费用。
     Fee,
     /// 外部钱包接收一次分红。
@@ -60,6 +74,8 @@ impl WalletEffectKindV1 {
         match self {
             Self::Deposit => "DEPOSIT",
             Self::Withdrawal => "WITHDRAWAL",
+            Self::Repayment => "REPAYMENT",
+            Self::MonthlyReportDividend => "MONTHLY_REPORT_DIVIDEND",
             Self::Fee => "FEE",
             Self::Dividend => "DIVIDEND",
             Self::TerminationSettlement => "TERMINATION_SETTLEMENT",
@@ -111,6 +127,8 @@ pub enum WalletEffectStateV1 {
     Confirmed,
     /// 宿主明确确认副作用未应用。
     Failed,
+    /// 宿主已请求补偿一次，等待明确补偿或对账结果。
+    CompensationRequested,
     /// 结果未知或状态冲突，已关闭重试和提交。
     RecoveryRequired,
     /// 宿主明确确认副作用已补偿。
@@ -126,6 +144,7 @@ impl WalletEffectStateV1 {
             Self::Requested => "REQUESTED",
             Self::Confirmed => "CONFIRMED",
             Self::Failed => "FAILED",
+            Self::CompensationRequested => "COMPENSATION_REQUESTED",
             Self::RecoveryRequired => "RECOVERY_REQUIRED",
             Self::Compensated => "COMPENSATED",
         }
@@ -162,6 +181,10 @@ pub enum WalletEffectErrorCodeV1 {
     CandidateUnavailable,
     /// 已补偿终态收到了相互矛盾或乱序的回调结果。
     ContradictoryCallback,
+    /// 当前状态或已提交候选不允许再发起宿主补偿。
+    CompensationNotAllowed,
+    /// 当前尝试已经请求过补偿，禁止再次发起。
+    CompensationAlreadyRequested,
 }
 
 /// 钱包副作用短事务的结构化错误。
@@ -196,6 +219,209 @@ impl Display for WalletEffectErrorV1 {
 }
 
 impl Error for WalletEffectErrorV1 {}
+
+/// 统一入账域内的可生成副作用候选来源。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum WalletEffectCandidateSourceV1 {
+    /// 钱包向交易所转入。
+    WalletDeposit {
+        /// 稳定钱包意图身份。
+        wallet_intent_id: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+    /// 交易所向钱包转出。
+    WalletWithdrawal {
+        /// 稳定钱包意图身份。
+        wallet_intent_id: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+    /// 外部钱包偿还交易所负债。
+    WalletRepayment {
+        /// 稳定钱包意图身份。
+        wallet_intent_id: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+    /// 月报中的模拟分红收入或支出行。
+    MonthlyReportDividend {
+        /// 稳定月报周期键。
+        period_key: String,
+        /// 持仓标的。
+        instrument_id: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 收入为贷记钱包、空头应付为借记钱包。
+        direction: WalletEffectDirectionV1,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+    /// NPC 分红支付项。
+    DividendPayment {
+        /// 稳定分红 claim 身份。
+        claim_id: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 收入为贷记钱包、空头支付为借记钱包。
+        direction: WalletEffectDirectionV1,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+    /// 费用计提或扣收。
+    FeeCharge {
+        /// 稳定费用业务身份。
+        fee_id: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 宿主资金方向。
+        direction: WalletEffectDirectionV1,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+    /// 终止清偿。
+    TerminationSettlement {
+        /// 终止清偿的稳定幂等键。
+        idempotency_key: String,
+        /// 外部钱包账户。
+        account_id: String,
+        /// 宿主资金方向。
+        direction: WalletEffectDirectionV1,
+        /// 严格正金额。
+        amount: Money,
+        /// 从 1 开始的尝试序号。
+        attempt_number: u32,
+    },
+}
+
+impl WalletEffectCandidateSourceV1 {
+    /// 把具体候选来源规范化为统一请求；同一业务身份跨 attempt 共享 operation 与幂等 token。
+    pub fn into_request(self) -> Result<WalletEffectRequestV1, WalletEffectErrorV1> {
+        match self {
+            Self::WalletDeposit {
+                wallet_intent_id,
+                account_id,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "wallet-intent-v1",
+                &[wallet_intent_id],
+                WalletEffectKindV1::Deposit,
+                WalletEffectDirectionV1::DebitWallet,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+            Self::WalletWithdrawal {
+                wallet_intent_id,
+                account_id,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "wallet-intent-v1",
+                &[wallet_intent_id],
+                WalletEffectKindV1::Withdrawal,
+                WalletEffectDirectionV1::CreditWallet,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+            Self::WalletRepayment {
+                wallet_intent_id,
+                account_id,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "wallet-intent-v1",
+                &[wallet_intent_id],
+                WalletEffectKindV1::Repayment,
+                WalletEffectDirectionV1::DebitWallet,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+            Self::MonthlyReportDividend {
+                period_key,
+                instrument_id,
+                account_id,
+                direction,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "monthly-report-dividend-v1",
+                &[account_id.clone(), period_key, instrument_id],
+                WalletEffectKindV1::MonthlyReportDividend,
+                direction,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+            Self::DividendPayment {
+                claim_id,
+                account_id,
+                direction,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "dividend-payment-v1",
+                &[claim_id],
+                WalletEffectKindV1::Dividend,
+                direction,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+            Self::FeeCharge {
+                fee_id,
+                account_id,
+                direction,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "fee-charge-v1",
+                &[account_id.clone(), fee_id],
+                WalletEffectKindV1::Fee,
+                direction,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+            Self::TerminationSettlement {
+                idempotency_key,
+                account_id,
+                direction,
+                amount,
+                attempt_number,
+            } => request_from_source(
+                "termination-settlement-v1",
+                &[idempotency_key],
+                WalletEffectKindV1::TerminationSettlement,
+                direction,
+                account_id,
+                amount,
+                attempt_number,
+            ),
+        }
+    }
+}
 
 /// 一次外部钱包副作用的冻结输入。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -288,18 +514,21 @@ impl WalletEffectRequestV1 {
         self.amount
     }
 
-    /// 冻结输入并派生稳定的 operationId、attemptId 和幂等 token。
+    /// 冻结输入并派生 operationId、跨 attempt 稳定 token、单次 attemptId 与载荷指纹。
     pub fn freeze(self) -> Result<WalletEffectCandidateV1, WalletEffectErrorV1> {
         let operation_hex = operation_digest(&self)?;
         let operation_id = format!("wallet-op-v1-{operation_hex}");
+        let idempotency_hex = idempotency_digest(&operation_id)?;
+        let idempotency_token = format!("wallet-idem-v1-{idempotency_hex}");
         let attempt_hex = attempt_digest(&operation_id, self.attempt_number)?;
         let attempt_id = format!("wallet-attempt-v1-{attempt_hex}");
-        let idempotency_hex = idempotency_digest(&operation_id, &attempt_id, &self)?;
-        let idempotency_token = format!("wallet-idem-v1-{idempotency_hex}");
+        let fingerprint_hex = request_fingerprint_digest(&operation_id, &self)?;
+        let request_fingerprint = format!("wallet-request-v1-{fingerprint_hex}");
         Ok(WalletEffectCandidateV1 {
             operation_id,
             attempt_id,
             idempotency_token,
+            request_fingerprint,
             business_key: self.business_key,
             kind: self.kind,
             direction: self.direction,
@@ -316,6 +545,7 @@ pub struct WalletEffectCandidateV1 {
     operation_id: String,
     attempt_id: String,
     idempotency_token: String,
+    request_fingerprint: String,
     business_key: String,
     kind: WalletEffectKindV1,
     direction: WalletEffectDirectionV1,
@@ -325,6 +555,12 @@ pub struct WalletEffectCandidateV1 {
 }
 
 impl WalletEffectCandidateV1 {
+    /// 返回所有候选共享的唯一主账入账域。
+    #[must_use]
+    pub const fn posting_domain(&self) -> &'static str {
+        WALLET_EFFECT_POSTING_DOMAIN_V1
+    }
+
     /// 返回稳定 operationId。
     #[must_use]
     pub fn operation_id(&self) -> &str {
@@ -341,6 +577,12 @@ impl WalletEffectCandidateV1 {
     #[must_use]
     pub fn idempotency_token(&self) -> &str {
         &self.idempotency_token
+    }
+
+    /// 返回绑定账户、方向、金额与类别的载荷指纹，用于在同 token 改载荷时 fail-closed。
+    #[must_use]
+    pub fn request_fingerprint(&self) -> &str {
+        &self.request_fingerprint
     }
 
     /// 返回冻结时的业务键。
@@ -379,13 +621,14 @@ impl WalletEffectCandidateV1 {
         self.amount
     }
 
-    /// 为当前候选构造携带精确身份三元组的回调。
+    /// 为当前候选构造携带精确身份与载荷指纹的回调。
     #[must_use]
     pub fn callback(&self, outcome: WalletEffectCallbackOutcomeV1) -> WalletEffectCallbackV1 {
         WalletEffectCallbackV1 {
             operation_id: self.operation_id.clone(),
             attempt_id: self.attempt_id.clone(),
             idempotency_token: self.idempotency_token.clone(),
+            request_fingerprint: self.request_fingerprint.clone(),
             outcome,
         }
     }
@@ -395,6 +638,7 @@ impl WalletEffectCandidateV1 {
             operation_id: self.operation_id.clone(),
             attempt_id: self.attempt_id.clone(),
             idempotency_token: self.idempotency_token.clone(),
+            request_fingerprint: self.request_fingerprint.clone(),
             kind: self.kind,
             direction: self.direction,
             account_id: self.account_id.clone(),
@@ -402,10 +646,28 @@ impl WalletEffectCandidateV1 {
         }
     }
 
+    fn compensation_dispatch(
+        &self,
+    ) -> Result<WalletEffectCompensationDispatchV1, WalletEffectErrorV1> {
+        let compensation_hex = compensation_digest(&self.operation_id, &self.attempt_id)?;
+        let compensation_id = format!("wallet-comp-v1-{compensation_hex}");
+        let token_hex = compensation_idempotency_digest(&compensation_id)?;
+        let compensation_token = format!("wallet-comp-idem-v1-{token_hex}");
+        Ok(WalletEffectCompensationDispatchV1 {
+            operation_id: self.operation_id.clone(),
+            attempt_id: self.attempt_id.clone(),
+            idempotency_token: self.idempotency_token.clone(),
+            request_fingerprint: self.request_fingerprint.clone(),
+            compensation_id,
+            compensation_token,
+        })
+    }
+
     fn matches_callback(&self, callback: &WalletEffectCallbackV1) -> bool {
         self.operation_id == callback.operation_id
             && self.attempt_id == callback.attempt_id
             && self.idempotency_token == callback.idempotency_token
+            && self.request_fingerprint == callback.request_fingerprint
     }
 }
 
@@ -415,6 +677,7 @@ pub struct WalletEffectDispatchV1 {
     operation_id: String,
     attempt_id: String,
     idempotency_token: String,
+    request_fingerprint: String,
     kind: WalletEffectKindV1,
     direction: WalletEffectDirectionV1,
     account_id: String,
@@ -422,6 +685,12 @@ pub struct WalletEffectDispatchV1 {
 }
 
 impl WalletEffectDispatchV1 {
+    /// 返回所有候选共享的唯一主账入账域。
+    #[must_use]
+    pub const fn posting_domain(&self) -> &'static str {
+        WALLET_EFFECT_POSTING_DOMAIN_V1
+    }
+
     /// 返回稳定 operationId。
     #[must_use]
     pub fn operation_id(&self) -> &str {
@@ -438,6 +707,12 @@ impl WalletEffectDispatchV1 {
     #[must_use]
     pub fn idempotency_token(&self) -> &str {
         &self.idempotency_token
+    }
+
+    /// 返回绑定本次载荷的指纹；同 token 不同指纹必须由宿主拒绝。
+    #[must_use]
+    pub fn request_fingerprint(&self) -> &str {
+        &self.request_fingerprint
     }
 
     /// 返回副作用类别。
@@ -465,12 +740,68 @@ impl WalletEffectDispatchV1 {
     }
 }
 
-/// 宿主回传的副作用结果及稳定身份三元组。
+/// 交给宿主执行一次的显式补偿动作。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WalletEffectCompensationDispatchV1 {
+    operation_id: String,
+    attempt_id: String,
+    idempotency_token: String,
+    request_fingerprint: String,
+    compensation_id: String,
+    compensation_token: String,
+}
+
+impl WalletEffectCompensationDispatchV1 {
+    /// 返回所有候选共享的唯一主账入账域。
+    #[must_use]
+    pub const fn posting_domain(&self) -> &'static str {
+        WALLET_EFFECT_POSTING_DOMAIN_V1
+    }
+
+    /// 返回原 effect 的稳定 operationId。
+    #[must_use]
+    pub fn operation_id(&self) -> &str {
+        &self.operation_id
+    }
+
+    /// 返回原 effect 的单次 attemptId。
+    #[must_use]
+    pub fn attempt_id(&self) -> &str {
+        &self.attempt_id
+    }
+
+    /// 返回原 effect 的稳定幂等 token。
+    #[must_use]
+    pub fn idempotency_token(&self) -> &str {
+        &self.idempotency_token
+    }
+
+    /// 返回原 effect 的载荷指纹。
+    #[must_use]
+    pub fn request_fingerprint(&self) -> &str {
+        &self.request_fingerprint
+    }
+
+    /// 返回单次补偿动作的稳定身份。
+    #[must_use]
+    pub fn compensation_id(&self) -> &str {
+        &self.compensation_id
+    }
+
+    /// 返回宿主补偿去重令牌。
+    #[must_use]
+    pub fn compensation_token(&self) -> &str {
+        &self.compensation_token
+    }
+}
+
+/// 宿主回传的副作用结果及精确身份与载荷指纹。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WalletEffectCallbackV1 {
     operation_id: String,
     attempt_id: String,
     idempotency_token: String,
+    request_fingerprint: String,
     outcome: WalletEffectCallbackOutcomeV1,
 }
 
@@ -480,6 +811,7 @@ impl WalletEffectCallbackV1 {
         operation_id: String,
         attempt_id: String,
         idempotency_token: String,
+        request_fingerprint: String,
         outcome: WalletEffectCallbackOutcomeV1,
     ) -> Result<Self, WalletEffectErrorV1> {
         require_visible_ascii(
@@ -500,10 +832,17 @@ impl WalletEffectCallbackV1 {
             WalletEffectErrorCodeV1::InvalidCallback,
             "idempotencyToken must be 1..128 visible ASCII bytes without spaces",
         )?;
+        require_visible_ascii(
+            &request_fingerprint,
+            MAX_STABLE_ID_BYTES,
+            WalletEffectErrorCodeV1::InvalidCallback,
+            "requestFingerprint must be 1..128 visible ASCII bytes without spaces",
+        )?;
         Ok(Self {
             operation_id,
             attempt_id,
             idempotency_token,
+            request_fingerprint,
             outcome,
         })
     }
@@ -524,6 +863,12 @@ impl WalletEffectCallbackV1 {
     #[must_use]
     pub fn idempotency_token(&self) -> &str {
         &self.idempotency_token
+    }
+
+    /// 返回回调携带的载荷指纹。
+    #[must_use]
+    pub fn request_fingerprint(&self) -> &str {
+        &self.request_fingerprint
     }
 
     /// 返回宿主报告的精确结果。
@@ -566,7 +911,7 @@ impl<E: Display + std::fmt::Debug> Error for WalletEffectCommitErrorV1<E> {}
 /// 单次外部钱包副作用的固定容量状态机。
 ///
 /// 实例不保存回调列表、成功后历史或多个操作槽；需要重试时必须由调用方以同一业务键和新的
-/// attemptNumber 创建新的短事务。
+/// attemptNumber 创建新的短事务，新 attempt 必须复用原 operationId 与幂等 token。
 #[derive(Debug)]
 pub struct WalletEffectSpineV1<C> {
     effect: WalletEffectCandidateV1,
@@ -574,6 +919,7 @@ pub struct WalletEffectSpineV1<C> {
     candidate: Option<C>,
     capacity_commit_attempted: bool,
     capacity_committed: bool,
+    compensation_requested: bool,
 }
 
 impl<C> WalletEffectSpineV1<C> {
@@ -589,6 +935,7 @@ impl<C> WalletEffectSpineV1<C> {
             candidate: Some(candidate),
             capacity_commit_attempted: false,
             capacity_committed: false,
+            compensation_requested: false,
         })
     }
 
@@ -622,6 +969,12 @@ impl<C> WalletEffectSpineV1<C> {
         self.capacity_committed
     }
 
+    /// 判断当前 attempt 是否已经发出显式补偿请求。
+    #[must_use]
+    pub const fn compensation_requested(&self) -> bool {
+        self.compensation_requested
+    }
+
     /// 从 PENDING 请求宿主动作一次；任何其他状态都禁止再次发出宿主动作。
     pub fn begin_host_effect_once(
         &mut self,
@@ -642,6 +995,36 @@ impl<C> WalletEffectSpineV1<C> {
         }
     }
 
+    /// 在确认或恢复状态下显式请求一次补偿；已提交候选不可经宿主补偿回滚。
+    pub fn begin_compensation_once(
+        &mut self,
+    ) -> Result<WalletEffectCompensationDispatchV1, WalletEffectErrorV1> {
+        if self.capacity_committed {
+            return Err(WalletEffectErrorV1::new(
+                WalletEffectErrorCodeV1::CompensationNotAllowed,
+                "committed candidate cannot be compensated through the host effect",
+            ));
+        }
+        if self.compensation_requested {
+            return Err(WalletEffectErrorV1::new(
+                WalletEffectErrorCodeV1::CompensationAlreadyRequested,
+                "compensation has already been requested for this attempt",
+            ));
+        }
+        match self.state {
+            WalletEffectStateV1::Confirmed | WalletEffectStateV1::RecoveryRequired => {
+                let dispatch = self.effect.compensation_dispatch()?;
+                self.compensation_requested = true;
+                self.state = WalletEffectStateV1::CompensationRequested;
+                Ok(dispatch)
+            }
+            _ => Err(WalletEffectErrorV1::new(
+                WalletEffectErrorCodeV1::InvalidTransition,
+                "compensation can only be requested from CONFIRMED or RECOVERY_REQUIRED",
+            )),
+        }
+    }
+
     /// 记录宿主调用未得到可判定结果，并 fail-closed 进入 RECOVERY_REQUIRED。
     pub fn mark_result_unknown(
         &mut self,
@@ -653,13 +1036,18 @@ impl<C> WalletEffectSpineV1<C> {
             )),
             WalletEffectStateV1::Requested
             | WalletEffectStateV1::Confirmed
-            | WalletEffectStateV1::Failed => {
+            | WalletEffectStateV1::Failed
+            | WalletEffectStateV1::CompensationRequested => {
                 self.state = WalletEffectStateV1::RecoveryRequired;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
-            WalletEffectStateV1::RecoveryRequired | WalletEffectStateV1::Compensated => {
+            WalletEffectStateV1::RecoveryRequired => {
                 Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored)
             }
+            WalletEffectStateV1::Compensated => Err(WalletEffectErrorV1::new(
+                WalletEffectErrorCodeV1::ContradictoryCallback,
+                "unknown result contradicts the compensated terminal state",
+            )),
         }
     }
 
@@ -738,6 +1126,9 @@ impl<C> WalletEffectSpineV1<C> {
             WalletEffectStateV1::Requested => self.apply_requested_outcome(outcome),
             WalletEffectStateV1::Confirmed => self.apply_confirmed_outcome(outcome),
             WalletEffectStateV1::Failed => self.apply_failed_outcome(outcome),
+            WalletEffectStateV1::CompensationRequested => {
+                self.apply_compensation_requested_outcome(outcome)
+            }
             WalletEffectStateV1::RecoveryRequired => self.apply_recovery_outcome(outcome),
         }
     }
@@ -774,6 +1165,7 @@ impl<C> WalletEffectSpineV1<C> {
                 self.state = WalletEffectStateV1::RecoveryRequired;
             }
             WalletEffectCallbackOutcomeV1::Compensated => {
+                self.compensation_requested = true;
                 self.candidate = None;
                 self.state = WalletEffectStateV1::Compensated;
             }
@@ -798,8 +1190,29 @@ impl<C> WalletEffectSpineV1<C> {
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
             WalletEffectCallbackOutcomeV1::Compensated => {
+                self.compensation_requested = true;
                 self.candidate = None;
                 self.state = WalletEffectStateV1::Compensated;
+                Ok(WalletEffectCallbackDispositionV1::Applied)
+            }
+        }
+    }
+
+    fn apply_compensation_requested_outcome(
+        &mut self,
+        outcome: WalletEffectCallbackOutcomeV1,
+    ) -> Result<WalletEffectCallbackDispositionV1, WalletEffectErrorV1> {
+        match outcome {
+            WalletEffectCallbackOutcomeV1::Compensated => {
+                self.compensation_requested = true;
+                self.candidate = None;
+                self.state = WalletEffectStateV1::Compensated;
+                Ok(WalletEffectCallbackDispositionV1::Applied)
+            }
+            WalletEffectCallbackOutcomeV1::Confirmed
+            | WalletEffectCallbackOutcomeV1::Failed
+            | WalletEffectCallbackOutcomeV1::Unknown => {
+                self.state = WalletEffectStateV1::RecoveryRequired;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
         }
@@ -816,6 +1229,9 @@ impl<C> WalletEffectSpineV1<C> {
             WalletEffectCallbackOutcomeV1::Confirmed
             | WalletEffectCallbackOutcomeV1::Unknown
             | WalletEffectCallbackOutcomeV1::Compensated => {
+                if outcome == WalletEffectCallbackOutcomeV1::Compensated {
+                    self.compensation_requested = true;
+                }
                 self.state = WalletEffectStateV1::RecoveryRequired;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
@@ -828,6 +1244,15 @@ impl<C> WalletEffectSpineV1<C> {
     ) -> Result<WalletEffectCallbackDispositionV1, WalletEffectErrorV1> {
         if self.capacity_commit_attempted {
             if outcome == WalletEffectCallbackOutcomeV1::Compensated && !self.capacity_committed {
+                self.compensation_requested = true;
+                self.candidate = None;
+                self.state = WalletEffectStateV1::Compensated;
+                return Ok(WalletEffectCallbackDispositionV1::Applied);
+            }
+            return Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored);
+        }
+        if self.compensation_requested {
+            if outcome == WalletEffectCallbackOutcomeV1::Compensated {
                 self.candidate = None;
                 self.state = WalletEffectStateV1::Compensated;
                 return Ok(WalletEffectCallbackDispositionV1::Applied);
@@ -844,6 +1269,7 @@ impl<C> WalletEffectSpineV1<C> {
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
             WalletEffectCallbackOutcomeV1::Compensated => {
+                self.compensation_requested = true;
                 self.candidate = None;
                 self.state = WalletEffectStateV1::Compensated;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
@@ -857,40 +1283,41 @@ impl<C> WalletEffectSpineV1<C> {
 
 fn operation_digest(request: &WalletEffectRequestV1) -> Result<String, WalletEffectErrorV1> {
     let mut writer = canonical_writer(OPERATION_DOMAIN)?;
-    write_text(&mut writer, "kind")?;
-    write_text(&mut writer, request.kind.persisted_name())?;
-    write_text(&mut writer, "direction")?;
-    write_text(&mut writer, request.direction.persisted_name())?;
+    write_text(&mut writer, "postingDomain")?;
+    write_text(&mut writer, WALLET_EFFECT_POSTING_DOMAIN_V1)?;
     write_text(&mut writer, "businessKey")?;
     write_text(&mut writer, &request.business_key)?;
-    write_text(&mut writer, "accountId")?;
-    write_text(&mut writer, &request.account_id)?;
-    write_signed_long(
-        &mut writer,
-        "amountMinorUnits",
-        request.amount.minor_units(),
-    )?;
+    Ok(writer.finish_hex())
+}
+
+fn idempotency_digest(operation_id: &str) -> Result<String, WalletEffectErrorV1> {
+    let mut writer = canonical_writer(IDEMPOTENCY_DOMAIN)?;
+    write_text(&mut writer, "postingDomain")?;
+    write_text(&mut writer, WALLET_EFFECT_POSTING_DOMAIN_V1)?;
+    write_text(&mut writer, "operationId")?;
+    write_text(&mut writer, operation_id)?;
     Ok(writer.finish_hex())
 }
 
 fn attempt_digest(operation_id: &str, attempt_number: u32) -> Result<String, WalletEffectErrorV1> {
     let mut writer = canonical_writer(ATTEMPT_DOMAIN)?;
+    write_text(&mut writer, "postingDomain")?;
+    write_text(&mut writer, WALLET_EFFECT_POSTING_DOMAIN_V1)?;
     write_text(&mut writer, "operationId")?;
     write_text(&mut writer, operation_id)?;
     write_unsigned_int(&mut writer, "attemptNumber", attempt_number)?;
     Ok(writer.finish_hex())
 }
 
-fn idempotency_digest(
+fn request_fingerprint_digest(
     operation_id: &str,
-    attempt_id: &str,
     request: &WalletEffectRequestV1,
 ) -> Result<String, WalletEffectErrorV1> {
-    let mut writer = canonical_writer(IDEMPOTENCY_DOMAIN)?;
+    let mut writer = canonical_writer(REQUEST_FINGERPRINT_DOMAIN)?;
+    write_text(&mut writer, "postingDomain")?;
+    write_text(&mut writer, WALLET_EFFECT_POSTING_DOMAIN_V1)?;
     write_text(&mut writer, "operationId")?;
     write_text(&mut writer, operation_id)?;
-    write_text(&mut writer, "attemptId")?;
-    write_text(&mut writer, attempt_id)?;
     write_text(&mut writer, "kind")?;
     write_text(&mut writer, request.kind.persisted_name())?;
     write_text(&mut writer, "direction")?;
@@ -903,6 +1330,73 @@ fn idempotency_digest(
         request.amount.minor_units(),
     )?;
     Ok(writer.finish_hex())
+}
+
+fn compensation_digest(
+    operation_id: &str,
+    attempt_id: &str,
+) -> Result<String, WalletEffectErrorV1> {
+    let mut writer = canonical_writer(COMPENSATION_DOMAIN)?;
+    write_text(&mut writer, "postingDomain")?;
+    write_text(&mut writer, WALLET_EFFECT_POSTING_DOMAIN_V1)?;
+    write_text(&mut writer, "operationId")?;
+    write_text(&mut writer, operation_id)?;
+    write_text(&mut writer, "attemptId")?;
+    write_text(&mut writer, attempt_id)?;
+    Ok(writer.finish_hex())
+}
+
+fn compensation_idempotency_digest(compensation_id: &str) -> Result<String, WalletEffectErrorV1> {
+    let mut writer = canonical_writer(COMPENSATION_IDEMPOTENCY_DOMAIN)?;
+    write_text(&mut writer, "postingDomain")?;
+    write_text(&mut writer, WALLET_EFFECT_POSTING_DOMAIN_V1)?;
+    write_text(&mut writer, "compensationId")?;
+    write_text(&mut writer, compensation_id)?;
+    Ok(writer.finish_hex())
+}
+
+fn request_from_source(
+    prefix: &str,
+    parts: &[String],
+    kind: WalletEffectKindV1,
+    direction: WalletEffectDirectionV1,
+    account_id: String,
+    amount: Money,
+    attempt_number: u32,
+) -> Result<WalletEffectRequestV1, WalletEffectErrorV1> {
+    let business_key = scoped_business_key(prefix, parts)?;
+    WalletEffectRequestV1::new(
+        business_key,
+        kind,
+        direction,
+        attempt_number,
+        account_id,
+        amount,
+    )
+}
+
+fn scoped_business_key(prefix: &str, parts: &[String]) -> Result<String, WalletEffectErrorV1> {
+    let mut writer = canonical_writer(BUSINESS_KEY_DOMAIN)?;
+    write_text(&mut writer, "prefix")?;
+    write_text(&mut writer, prefix)?;
+    let part_count = u32::try_from(parts.len()).map_err(|_| {
+        WalletEffectErrorV1::new(
+            WalletEffectErrorCodeV1::InvalidRequest,
+            "candidate source has too many identity components",
+        )
+    })?;
+    write_unsigned_int(&mut writer, "partCount", part_count)?;
+    for (index, part) in parts.iter().enumerate() {
+        require_visible_ascii(
+            part,
+            MAX_SOURCE_COMPONENT_BYTES,
+            WalletEffectErrorCodeV1::InvalidRequest,
+            "candidate source identity must be 1..256 visible ASCII bytes without spaces",
+        )?;
+        write_text(&mut writer, &format!("part{index}"))?;
+        write_text(&mut writer, part)?;
+    }
+    Ok(format!("{prefix}-{}", writer.finish_hex()))
 }
 
 fn canonical_writer(domain: &str) -> Result<CanonicalWriter, WalletEffectErrorV1> {

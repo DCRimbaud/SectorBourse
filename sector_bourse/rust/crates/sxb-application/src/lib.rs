@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-19 21:48:53 +08:00
+//! 最近修改：2026-12-20 02:57:02 +08:00
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -402,9 +402,10 @@ pub use terminal_display_settings_policy::{
 };
 pub use wallet_effect_spine::{
     WalletEffectCallbackDispositionV1, WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1,
-    WalletEffectCandidateV1, WalletEffectCommitErrorV1, WalletEffectDirectionV1,
-    WalletEffectDispatchV1, WalletEffectErrorCodeV1, WalletEffectErrorV1, WalletEffectKindV1,
-    WalletEffectRequestV1, WalletEffectSpineV1, WalletEffectStateV1,
+    WalletEffectCandidateSourceV1, WalletEffectCandidateV1, WalletEffectCommitErrorV1,
+    WalletEffectCompensationDispatchV1, WalletEffectDirectionV1, WalletEffectDispatchV1,
+    WalletEffectErrorCodeV1, WalletEffectErrorV1, WalletEffectKindV1, WalletEffectRequestV1,
+    WalletEffectSpineV1, WalletEffectStateV1, WALLET_EFFECT_POSTING_DOMAIN_V1,
 };
 pub use wallet_journal::{
     decode_wallet_journal, encode_wallet_journal, SagaState, WalletIntent,
