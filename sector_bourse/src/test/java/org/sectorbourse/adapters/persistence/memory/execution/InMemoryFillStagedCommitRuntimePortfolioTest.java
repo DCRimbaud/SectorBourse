@@ -37,6 +37,7 @@ import org.sectorbourse.modules.accounting.InMemoryLedgerStaging;
 import org.sectorbourse.modules.accounting.InMemoryPositionLotStore;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护共享多 lane fill runtime 容器。 */
 class InMemoryFillStagedCommitRuntimePortfolioTest {
@@ -278,7 +279,9 @@ class InMemoryFillStagedCommitRuntimePortfolioTest {
   private static FillStagedCommitMarketStateV1 initialMarket(String instrumentId, long dayId) {
     try (CoreSessionRuntime runtime =
         CoreSessionRuntimeBootstrapFactory.create(
-            spec(instrumentId, dayId), TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            spec(instrumentId, dayId),
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.currentMarketState().get();
     }
   }

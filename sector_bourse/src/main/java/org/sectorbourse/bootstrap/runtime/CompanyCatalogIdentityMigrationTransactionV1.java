@@ -93,9 +93,11 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       StateStore stateStore,
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
-      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort,
+      CompanyCatalogIdentityMigrationServiceV1.PortV1 runtimeCompositionPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    Objects.requireNonNull(runtimeCompositionPort, "runtimeCompositionPort");
     LoadOutcome loaded = resolvePendingIfNeeded(stateStore, stateStore.load());
     if (!loaded.root().isPresent()) {
       throw new IllegalStateException("company migration requires an active root");
@@ -107,7 +109,8 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
         attemptId,
         loaded.root().get().metadata(),
         null,
-        lifecycleMigrationPort);
+        lifecycleMigrationPort,
+        runtimeCompositionPort);
   }
 
   /** 使用调用方显式根元数据提交一个新代次。 */
@@ -116,10 +119,12 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
       RootMetadata metadata,
-      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort,
+      CompanyCatalogIdentityMigrationServiceV1.PortV1 runtimeCompositionPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(metadata, "metadata");
     Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    Objects.requireNonNull(runtimeCompositionPort, "runtimeCompositionPort");
     return applyFromLoaded(
         stateStore,
         resolvePendingIfNeeded(stateStore, stateStore.load()),
@@ -127,7 +132,8 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
         attemptId,
         metadata,
         null,
-        lifecycleMigrationPort);
+        lifecycleMigrationPort,
+        runtimeCompositionPort);
   }
 
   /** 使用注入的 Rust HISTORY 重键端口和生命周期迁移端口提交一个新代次。 */
@@ -136,10 +142,12 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       CompanyCatalogMigrationPlanV1 plan,
       String attemptId,
       CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort,
-      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort,
+      CompanyCatalogIdentityMigrationServiceV1.PortV1 runtimeCompositionPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(rustRekeyPort, "rustRekeyPort");
     Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    Objects.requireNonNull(runtimeCompositionPort, "runtimeCompositionPort");
     LoadOutcome loaded = resolvePendingIfNeeded(stateStore, stateStore.load());
     if (!loaded.root().isPresent()) {
       throw new IllegalStateException("company migration requires an active root");
@@ -151,7 +159,8 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
         attemptId,
         loaded.root().get().metadata(),
         rustRekeyPort,
-        lifecycleMigrationPort);
+        lifecycleMigrationPort,
+        runtimeCompositionPort);
   }
 
   /** 使用显式根元数据、Rust HISTORY 重键端口和生命周期迁移端口提交一个新代次。 */
@@ -161,11 +170,13 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       String attemptId,
       RootMetadata metadata,
       CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort,
-      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort,
+      CompanyCatalogIdentityMigrationServiceV1.PortV1 runtimeCompositionPort) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(metadata, "metadata");
     Objects.requireNonNull(rustRekeyPort, "rustRekeyPort");
     Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    Objects.requireNonNull(runtimeCompositionPort, "runtimeCompositionPort");
     return applyFromLoaded(
         stateStore,
         resolvePendingIfNeeded(stateStore, stateStore.load()),
@@ -173,7 +184,8 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
         attemptId,
         metadata,
         rustRekeyPort,
-        lifecycleMigrationPort);
+        lifecycleMigrationPort,
+        runtimeCompositionPort);
   }
 
   private static ResultV1 applyFromLoaded(
@@ -183,11 +195,13 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
       String attemptId,
       RootMetadata metadata,
       CompanyCatalogRustHistoryRekeyPortV1 rustRekeyPort,
-      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort,
+      CompanyCatalogIdentityMigrationServiceV1.PortV1 runtimeCompositionPort) {
     Objects.requireNonNull(plan, "plan");
     Objects.requireNonNull(attemptId, "attemptId");
     Objects.requireNonNull(metadata, "metadata");
     Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    Objects.requireNonNull(runtimeCompositionPort, "runtimeCompositionPort");
     if (!loaded.writeAllowed() || loaded.selectedPartTexts().isEmpty()) {
       throw new IllegalStateException(
           "company migration requires a writable complete generation: "
@@ -218,7 +232,7 @@ public final class CompanyCatalogIdentityMigrationTransactionV1 {
     DecodedRuntimeParts decoded = CoreSessionRuntimeStateStoreMapper.decodeWithHistory(sourceParts);
     MigrationResultV1 migration =
         CompanyCatalogIdentityMigrationServiceV1.migrate(
-            decoded.snapshot(), plan, lifecycleMigrationPort);
+            decoded.snapshot(), plan, lifecycleMigrationPort, runtimeCompositionPort);
     SectorBourseJournalSnapshotV1 currentJournal =
         SectorBourseJournalCodec.decode(sourceParts.get(GenerationDomain.JOURNAL));
     CompanyNewsArchiveSnapshotV1 migratedArchive =

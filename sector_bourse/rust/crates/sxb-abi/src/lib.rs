@@ -39,6 +39,7 @@ mod live_runtime_industry_disruption_valuation;
 mod live_runtime_ledger_snapshot_digest;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
+mod live_runtime_runtime_composition_identity;
 mod stateful_shadow;
 
 /// 当前 Sector Bourse 原生 ABI 版本。
@@ -164,6 +165,7 @@ const LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE: jint = 109;
 const LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE: jint = 110;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET: jint = 111;
 const LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT: jint = 112;
+const LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY: jint = 113;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1014,6 +1016,12 @@ fn dispatch_live_runtime_buffer_operation(
             Ok(live_runtime_ledger_snapshot_digest::evaluate_json(request))
         }
         LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY if handle_id == 0 => Ok(
+            live_runtime_runtime_composition_identity::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
             Ok(live_runtime_handle::snapshot(handle_id))
         }
@@ -1186,6 +1194,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE,
+        LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
         LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT,
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
@@ -1370,6 +1379,44 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, 110);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET, 111);
         assert_eq!(LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT, 112);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
+            113
+        );
+    }
+
+    #[test]
+    fn runtime_composition_identity_operation_is_stateless_abi_113() {
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
+            113
+        );
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
+            "{}",
+        )
+        .expect("stateless dispatch");
+        assert!(
+            invalid.contains("\"status\":\"INVALID_INPUT\""),
+            "{invalid}"
+        );
+        assert!(
+            invalid.contains("\"diagnosticCode\":\"SXB-RUNTIME-COMPOSITION-REQUEST\""),
+            "{invalid}"
+        );
+        assert!(super::dispatch_live_runtime_buffer_operation(
+            1,
+            LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
+            "{}",
+        )
+        .is_err());
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT
+        ));
     }
 
     #[test]

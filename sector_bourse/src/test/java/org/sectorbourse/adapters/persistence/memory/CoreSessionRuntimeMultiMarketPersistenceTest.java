@@ -43,6 +43,7 @@ import org.sectorbourse.contracts.settlement.SettlementHashV1;
 import org.sectorbourse.contracts.settlement.TerminationKindV1;
 import org.sectorbourse.modules.company.InMemoryCompanyLifecycleService;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护多市场 StateStore 持久化与旧单市场兼容性。 */
 class CoreSessionRuntimeMultiMarketPersistenceTest {
@@ -54,7 +55,8 @@ class CoreSessionRuntimeMultiMarketPersistenceTest {
             SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
             (barrier, catalog, snapshot) -> new InMemoryCompanyLifecycleService(barrier, catalog),
             FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
-            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       runtime.observeCompanyLifecycle(companyBatch(), companyPolicy());
       org.sectorbourse.contracts.company.CompanyLifecycleStateV1 company =
           runtime.companyLifecycle().all().get(0);
@@ -172,7 +174,9 @@ class CoreSessionRuntimeMultiMarketPersistenceTest {
   private static CoreSessionRuntimeSnapshotV1 runtimeSnapshot(String instrumentId) {
     try (CoreSessionRuntime runtime =
         CoreSessionRuntimeBootstrapFactory.create(
-            spec(instrumentId), TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            spec(instrumentId),
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot();
     }
   }
@@ -180,7 +184,9 @@ class CoreSessionRuntimeMultiMarketPersistenceTest {
   private static RuntimeFillSnapshotV1 runtimeFillSnapshot(String instrumentId) {
     try (CoreSessionRuntime runtime =
         CoreSessionRuntimeBootstrapFactory.create(
-            spec(instrumentId), TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            spec(instrumentId),
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot().fills();
     }
   }

@@ -178,6 +178,7 @@ function Get-JavaBoundaryDecision {
                 'StarsectorCommodityQuoteObservationAdapterV1',
                 'StarsectorCompanyCatalogRustRekeyPortV1',
                 'StarsectorCompanyProductIndexAdapterV1',
+                'StarsectorLedgerDigestPortV1',
                 'StarsectorProductCatalogObservationAdapterV1',
                 'package-info'
             )

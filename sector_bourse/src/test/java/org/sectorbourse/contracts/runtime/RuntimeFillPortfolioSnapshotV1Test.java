@@ -24,6 +24,7 @@ import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护确定性多品种成交快照组合。 */
 class RuntimeFillPortfolioSnapshotV1Test {
@@ -97,7 +98,10 @@ class RuntimeFillPortfolioSnapshotV1Test {
             reservationPolicy(),
             Collections.emptyList());
     try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(spec, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot().fills();
     }
   }

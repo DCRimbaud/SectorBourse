@@ -39,6 +39,7 @@ import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CashTradingKernelCommandPortV1;
 import org.sectorbourse.contracts.runtime.SessionRuntimeRestoreJournalV1;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护生产 runtime 的统一现金交易命令边界。 */
 class CoreSessionRuntimeCommandPortV1Test {
@@ -137,7 +138,10 @@ class CoreSessionRuntimeCommandPortV1Test {
             impactPolicy(),
             reservationPolicy(),
             Arrays.asList(openingTransaction()));
-    return CoreSessionRuntimeBootstrapFactory.create(spec, TestLedgerSnapshotDigestPortV1.INSTANCE);
+    return CoreSessionRuntimeBootstrapFactory.create(
+        spec,
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static OrderSubmissionCommandV1 submission(

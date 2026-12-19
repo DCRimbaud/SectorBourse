@@ -37,7 +37,13 @@ public final class StarsectorLedgerDigestPortV1 implements LedgerSnapshot.PortV1
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("ledger digest native call failed", failure);
     }
-    return RuntimeLedgerSnapshotCodec.decodeLedgerDigestResponse(
-        response, accountId, transactions.size());
+    RuntimeLedgerSnapshotCodec.DigestResultV1 decoded =
+        RuntimeLedgerSnapshotCodec.decodeLedgerDigestResponse(
+            response, accountId, transactions.size());
+    return new LedgerSnapshot.DigestResultV1(
+        transactions.size(),
+        decoded.orderedTransactionIndices(),
+        decoded.ledgerHash(),
+        decoded.inputStrictlyOrdered());
   }
 }

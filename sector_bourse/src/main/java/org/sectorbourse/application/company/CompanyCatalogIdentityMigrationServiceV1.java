@@ -1,20 +1,24 @@
 /*
  * 职责：以固定公司目录迁移预览为输入，生成整份 Core runtime 的不可变迁移候选。
- * 边界：只读旧快照，生命周期身份与嵌入状态经显式 Rust 端口迁移；不直接写 StateStore、不修改当前 runtime。
+ * 边界：只读旧快照，生命周期身份、嵌入状态与组合摘要经显式 Rust 端口计算；不直接写 StateStore、不修改当前 runtime。
  * 失败语义：端口缺失、目录缺失、主键冲突或任一 owner 闭包失败时抛出异常，不返回半成品候选。
  * 最近修改：2026-12-20。
  */
 package org.sectorbourse.application.company;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
 import org.sectorbourse.contracts.company.CompanyCatalogInstrumentMigrationMapV1;
 import org.sectorbourse.contracts.company.CompanyCatalogMigrationPlanV1;
 import org.sectorbourse.contracts.company.CompanyCatalogRustRekeyMappingV1;
+import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
+import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
+import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSnapshotV1;
-import org.sectorbourse.contracts.runtime.RuntimeCompositionHashV1;
+import org.sectorbourse.contracts.runtime.RuntimeFillPortfolioSnapshotV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionBatchV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionPlanV1;
 import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteV1;
@@ -22,6 +26,34 @@ import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteV1;
 /** 公司目录身份与股票主键联合迁移的纯域入口。 */
 public final class CompanyCatalogIdentityMigrationServiceV1 {
   private CompanyCatalogIdentityMigrationServiceV1() {}
+
+  /** 计算迁移后恢复组合摘要的显式 Rust 端口。 */
+  public interface PortV1 {
+    /** 从完整初始 lane、策略与显式组件列表派生组合摘要。 */
+    String recoverPortfolioCompositionHash(
+        String runtimeId,
+        GenerationId generationId,
+        RuntimeFillPortfolioSnapshotV1 portfolio,
+        FillImpactTransitionPolicyV1 impactPolicy,
+        OrderReservationPolicyV1 reservationPolicy,
+        List<String> componentIds);
+
+    /** 返回未绑定端口；任何调用都会显式失败。 */
+    static PortV1 unbound() {
+      return new PortV1() {
+        @Override
+        public String recoverPortfolioCompositionHash(
+            String runtimeId,
+            GenerationId generationId,
+            RuntimeFillPortfolioSnapshotV1 portfolio,
+            FillImpactTransitionPolicyV1 impactPolicy,
+            OrderReservationPolicyV1 reservationPolicy,
+            List<String> componentIds) {
+          throw new IllegalStateException("runtime composition identity port is unbound");
+        }
+      };
+    }
+  }
 
   /**
    * 从旧完整快照生成新的联合迁移候选。
@@ -31,10 +63,12 @@ public final class CompanyCatalogIdentityMigrationServiceV1 {
   public static MigrationResultV1 migrate(
       CoreSessionRuntimeSnapshotV1 source,
       CompanyCatalogMigrationPlanV1 plan,
-      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort) {
+      CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort,
+      PortV1 runtimeCompositionPort) {
     Objects.requireNonNull(source, "source");
     Objects.requireNonNull(plan, "plan");
     Objects.requireNonNull(lifecycleMigrationPort, "lifecycleMigrationPort");
+    Objects.requireNonNull(runtimeCompositionPort, "runtimeCompositionPort");
     CompanyCatalogLifecycleMigrationV1.ResultV1 lifecycle =
         Objects.requireNonNull(
             lifecycleMigrationPort.migrate(source.companyLifecycle(), plan),
@@ -62,13 +96,15 @@ public final class CompanyCatalogIdentityMigrationServiceV1 {
         CompanyCatalogRuntimeTerminationMigrationV1.migrate(
             source.terminationStore(), terminationPrepared, lifecycle, instrumentMigration);
     String compositionHash =
-        RuntimeCompositionHashV1.forRecoveredPortfolio(
-            source.runtimeId(),
-            source.generationId(),
-            fills,
-            source.impactTransitionPolicy(),
-            source.reservationPolicy(),
-            source.componentIds());
+        Objects.requireNonNull(
+            runtimeCompositionPort.recoverPortfolioCompositionHash(
+                source.runtimeId(),
+                source.generationId(),
+                fills,
+                source.impactTransitionPolicy(),
+                source.reservationPolicy(),
+                source.componentIds()),
+            "runtimeCompositionPort result");
     CoreSessionRuntimeSnapshotV1 candidate =
         new CoreSessionRuntimeSnapshotV1(
             source.runtimeId(),

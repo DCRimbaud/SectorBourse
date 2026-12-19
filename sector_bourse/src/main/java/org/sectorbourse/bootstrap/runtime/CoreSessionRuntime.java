@@ -2754,6 +2754,10 @@ public final class CoreSessionRuntime
     /** Rust 账本排序与快照摘要端口；省略时在首次账本排序或快照前 fail closed。 */
     private LedgerSnapshot.PortV1 ledgerDigestPort = LedgerSnapshot.PortV1.unbound();
 
+    /** Rust runtime 组合身份端口；省略时在身份派生时 fail closed。 */
+    private CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity =
+        CoreSessionRuntimeCompositionIdentityV1.PortV1.unbound();
+
     /** 从 JOURNAL v4 恢复的停产恢复差分基线。 */
     private IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger =
         IndustryDisruptionLedgerSnapshotV1.empty();
@@ -3007,6 +3011,18 @@ public final class CoreSessionRuntime
     }
 
     /**
+     * 注入 Rust runtime 组合身份与摘要端口。
+     *
+     * @param value 完整组件身份和组合摘要端口
+     * @return 当前 builder
+     */
+    public synchronized Builder withRuntimeCompositionIdentityPort(
+        CoreSessionRuntimeCompositionIdentityV1.PortV1 value) {
+      runtimeCompositionIdentity = Objects.requireNonNull(value, "runtimeCompositionIdentity");
+      return this;
+    }
+
+    /**
      * 设置从 journal 恢复的停产差分基线。
      *
      * @param value 已验证的停产基线
@@ -3056,7 +3072,8 @@ public final class CoreSessionRuntime
                 industryDisruptionValuation,
                 industryDisruptionLedger,
                 priceTransition,
-                ledgerDigestPort);
+                ledgerDigestPort,
+                runtimeCompositionIdentity);
         built = true;
         return restored;
       }
@@ -3086,7 +3103,8 @@ public final class CoreSessionRuntime
                 industryDisruptionValuation,
                 industryDisruptionLedger,
                 priceTransition,
-                ledgerDigestPort);
+                ledgerDigestPort,
+                runtimeCompositionIdentity);
         built = true;
         return restored;
       }
@@ -3174,6 +3192,7 @@ public final class CoreSessionRuntime
               barrier, orders, quotes, new ExecutionProjectionPlanner());
       SessionRuntimeIdentityV1 identity =
           buildPortfolioIdentity(
+              runtimeCompositionIdentity,
               requiredRuntimeId,
               requiredGeneration,
               requiredMarkets,
@@ -3228,7 +3247,8 @@ public final class CoreSessionRuntime
         IndustryDisruptionValuationPortV1 industryDisruptionValuation,
         IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger,
         FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
-        LedgerSnapshot.PortV1 ledgerDigestPort) {
+        LedgerSnapshot.PortV1 ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
       Objects.requireNonNull(snapshot, "sealedStateSnapshot");
       TreeMap<String, FillStagedCommitMarketStateV1> initialMarkets =
           new TreeMap<String, FillStagedCommitMarketStateV1>();
@@ -3240,6 +3260,7 @@ public final class CoreSessionRuntime
           configurationForSealedPortfolio(snapshot.fillPortfolio());
       SessionRuntimeIdentityV1 identity =
           buildPortfolioIdentity(
+              runtimeCompositionIdentity,
               snapshot.runtimeId(),
               snapshot.generationId(),
               initialMarkets,
@@ -3344,7 +3365,8 @@ public final class CoreSessionRuntime
         IndustryDisruptionValuationPortV1 industryDisruptionValuation,
         IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger,
         FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
-        LedgerSnapshot.PortV1 ledgerDigestPort) {
+        LedgerSnapshot.PortV1 ledgerDigestPort,
+        CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity) {
       Objects.requireNonNull(snapshot, "stateSnapshot");
       if (snapshot.fills().marketHistory().isEmpty()) {
         throw new IllegalArgumentException("state snapshot has no initial market state");
@@ -3363,6 +3385,7 @@ public final class CoreSessionRuntime
           configurationForPortfolio(snapshot.fillPortfolio());
       SessionRuntimeIdentityV1 identity =
           buildPortfolioIdentity(
+              runtimeCompositionIdentity,
               snapshot.runtimeId(),
               snapshot.generationId(),
               initialMarkets,
@@ -3547,6 +3570,7 @@ public final class CoreSessionRuntime
 
     /** 从全部初始 lane 构建身份，同时保留旧单 lane 哈希兼容性。 */
     private static SessionRuntimeIdentityV1 buildPortfolioIdentity(
+        CoreSessionRuntimeCompositionIdentityV1.PortV1 runtimeCompositionIdentity,
         String runtimeId,
         GenerationId generationId,
         Map<String, FillStagedCommitMarketStateV1> markets,
@@ -3554,7 +3578,13 @@ public final class CoreSessionRuntime
         OrderReservationPolicyV1 reservationPolicy,
         MarketRuntimeConfigurationV1 configuration) {
       return CoreSessionRuntimeCompositionIdentityV1.derive(
-          runtimeId, generationId, markets, impactPolicy, reservationPolicy, configuration);
+          runtimeCompositionIdentity,
+          runtimeId,
+          generationId,
+          markets,
+          impactPolicy,
+          reservationPolicy,
+          configuration);
     }
   }
 

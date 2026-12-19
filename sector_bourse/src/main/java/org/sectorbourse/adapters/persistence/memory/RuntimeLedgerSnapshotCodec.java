@@ -19,7 +19,6 @@ import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
-import org.sectorbourse.modules.accounting.LedgerSnapshot;
 
 /** 单份完整已提交 ledger 快照的严格 canonical JSON codec。 */
 public final class RuntimeLedgerSnapshotCodec {
@@ -68,6 +67,59 @@ public final class RuntimeLedgerSnapshotCodec {
           "diagnosticCode");
 
   private RuntimeLedgerSnapshotCodec() {}
+
+  /** ABI112 摘要响应的不可变值型结果，隔离持久化 codec 与模块端口类型。 */
+  public static final class DigestResultV1 {
+    private final List<Integer> orderedTransactionIndices;
+    private final String ledgerHash;
+    private final boolean inputStrictlyOrdered;
+
+    DigestResultV1(
+        int transactionCount,
+        List<Integer> orderedTransactionIndices,
+        String ledgerHash,
+        boolean inputStrictlyOrdered) {
+      if (transactionCount < 0
+          || orderedTransactionIndices == null
+          || orderedTransactionIndices.size() != transactionCount) {
+        throw new IllegalArgumentException("ledger digest result shape is invalid");
+      }
+      boolean[] seen = new boolean[transactionCount];
+      List<Integer> copied = new ArrayList<Integer>(transactionCount);
+      for (Integer index : orderedTransactionIndices) {
+        if (index == null) {
+          throw new IllegalArgumentException("orderedTransactionIndex is null");
+        }
+        int value = index.intValue();
+        if (value < 0 || value >= transactionCount || seen[value]) {
+          throw new IllegalArgumentException("orderedTransactionIndices is not a permutation");
+        }
+        seen[value] = true;
+        copied.add(index);
+      }
+      if (!isLowercaseSha256(ledgerHash)) {
+        throw new IllegalArgumentException("ledgerHash must be lower-case SHA-256");
+      }
+      this.orderedTransactionIndices = Collections.unmodifiableList(copied);
+      this.ledgerHash = ledgerHash;
+      this.inputStrictlyOrdered = inputStrictlyOrdered;
+    }
+
+    /** 返回按规范顺序排列的原始索引。 */
+    public List<Integer> orderedTransactionIndices() {
+      return orderedTransactionIndices;
+    }
+
+    /** 返回小写 SHA-256 账户分区摘要。 */
+    public String ledgerHash() {
+      return ledgerHash;
+    }
+
+    /** 返回原始输入是否已按规范键严格递增。 */
+    public boolean inputStrictlyOrdered() {
+      return inputStrictlyOrdered;
+    }
+  }
 
   /**
    * 编码一份完整 ledger 快照。
@@ -168,7 +220,7 @@ public final class RuntimeLedgerSnapshotCodec {
    * @param transactionCount 请求交易数量
    * @return 已校验的不可变排序与摘要结果
    */
-  public static LedgerSnapshot.DigestResultV1 decodeLedgerDigestResponse(
+  public static DigestResultV1 decodeLedgerDigestResponse(
       String source, String expectedAccountId, int transactionCount) {
     Objects.requireNonNull(source, "source");
     Objects.requireNonNull(expectedAccountId, "expectedAccountId");
@@ -233,8 +285,7 @@ public final class RuntimeLedgerSnapshotCodec {
     boolean inputStrictlyOrdered =
         CanonicalSnapshotJson.requireBoolean(
             root.get("inputStrictlyOrdered"), "inputStrictlyOrdered");
-    return new LedgerSnapshot.DigestResultV1(
-        transactionCount, indices, ledgerHash, inputStrictlyOrdered);
+    return new DigestResultV1(transactionCount, indices, ledgerHash, inputStrictlyOrdered);
   }
 
   private static boolean isLowercaseSha256(String value) {

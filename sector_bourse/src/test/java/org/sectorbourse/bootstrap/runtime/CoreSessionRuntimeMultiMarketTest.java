@@ -42,7 +42,6 @@ import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
-import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.AccountCode;
@@ -102,6 +101,7 @@ import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护首个端到端多市场 runtime 与次级工具现金买入路径。 */
 class CoreSessionRuntimeMultiMarketTest {
@@ -156,6 +156,7 @@ class CoreSessionRuntimeMultiMarketTest {
           CoreSessionRuntime.builder()
               .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(snapshot)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .build();
       try {
         assertEquals(
@@ -215,6 +216,7 @@ class CoreSessionRuntimeMultiMarketTest {
               .withStateSnapshot(snapshot)
               .withCompanyCatalog(catalog)
               .withCompanyLifecycleFactory(testCompanyFactory())
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .build();
       try {
         restored.observeCompanyLifecycle(
@@ -252,6 +254,7 @@ class CoreSessionRuntimeMultiMarketTest {
               .withStateSnapshot(runtime.captureStateSnapshot())
               .withIndustryDisruptionLedger(ledger)
               .withIndustryDisruptionValuationPort(TestIndustryDisruptionValuationPortV1.INSTANCE)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .build();
       try {
         IndustryDisruptionRevaluationV1 duplicate =
@@ -370,8 +373,9 @@ class CoreSessionRuntimeMultiMarketTest {
                 java.util.Optional.of(participant.context())),
             SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
             testCompanyFactory(),
-            FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
-            TestLedgerSnapshotDigestPortV1.INSTANCE);
+            TestMarketPriceTransitionPortV1.INSTANCE,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE);
     try {
       runtime.observeCompanyLifecycle(
           companyBatch("news-signal", 1L, true, Collections.singletonList(companyObservation())),
@@ -417,6 +421,7 @@ class CoreSessionRuntimeMultiMarketTest {
             .withGenerationId(GENERATION)
             .withInitialMarketState(initialMarket(instrumentId, 100_000L))
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .withImpactTransitionPolicy(impactPolicy())
             .withReservationPolicy(reservationPolicy())
             .withOpeningTransactions(Collections.singletonList(openingTransaction()))
@@ -478,6 +483,7 @@ class CoreSessionRuntimeMultiMarketTest {
             .withGenerationId(GENERATION)
             .withInitialMarketState(initialMarket(instrumentId, 100_000L))
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .withMarketDayOpenSource(new SequenceDayOpenSource())
             .withImpactTransitionPolicy(impactPolicy())
             .withReservationPolicy(reservationPolicy())
@@ -562,6 +568,7 @@ class CoreSessionRuntimeMultiMarketTest {
           CoreSessionRuntime.builder()
               .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(snapshot)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .build();
       try {
         TerminationExecutionQueueV1 queue =
@@ -605,6 +612,7 @@ class CoreSessionRuntimeMultiMarketTest {
             .withGenerationId(GENERATION)
             .withInitialMarketState(initialMarket(instrumentId, 100_000L))
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .withMarketDayOpenSource(new SequenceDayOpenSource())
             .withImpactTransitionPolicy(impactPolicy())
             .withReservationPolicy(reservationPolicy())
@@ -751,6 +759,7 @@ class CoreSessionRuntimeMultiMarketTest {
           CoreSessionRuntime.builder()
               .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(snapshot)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .build();
       try {
         assertTrue(restored.terminationEvidence().terminationEvent(event.eventId()).isPresent());
@@ -841,6 +850,7 @@ class CoreSessionRuntimeMultiMarketTest {
               .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
               .withStateSnapshot(committed)
               .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .build();
       try {
         assertEquals(committed, restored.captureStateSnapshot());
@@ -856,6 +866,7 @@ class CoreSessionRuntimeMultiMarketTest {
               .withGenerationId(GENERATION)
               .withInitialMarkets(dualLaneMarkets(), dualLaneConfiguration())
               .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .withImpactTransitionPolicy(impactPolicy())
               .withReservationPolicy(reservationPolicy())
               .withOpeningTransactions(Collections.singletonList(openingTransaction()))
@@ -911,6 +922,7 @@ class CoreSessionRuntimeMultiMarketTest {
         CoreSessionRuntime.builder()
             .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withSealedStateSnapshot(sealed)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       assertEquals(sealed, restored.captureSealedStateSnapshot());
@@ -952,6 +964,7 @@ class CoreSessionRuntimeMultiMarketTest {
               CoreSessionRuntime.builder()
                   .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
                   .withStateSnapshot(changed)
+                  .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
                   .build());
     } finally {
       original.close();
@@ -976,6 +989,7 @@ class CoreSessionRuntimeMultiMarketTest {
               .withGenerationId(GENERATION)
               .withInitialMarkets(initialMarkets, dualLaneConfiguration())
               .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+              .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
               .withImpactTransitionPolicy(impactPolicy())
               .withReservationPolicy(reservationPolicy())
               .withOpeningTransactions(Collections.singletonList(openingTransaction()))
@@ -1194,6 +1208,7 @@ class CoreSessionRuntimeMultiMarketTest {
         .withGenerationId(GENERATION)
         .withInitialMarkets(initialMarkets, dualLaneConfiguration())
         .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+        .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
         .withIndustryDisruptionValuationPort(TestIndustryDisruptionValuationPortV1.INSTANCE)
         .withStockRiskEvaluationPort(TestStockRiskEvaluationPorts.closedOracle())
         .withImpactTransitionPolicy(impactPolicy())
@@ -1511,7 +1526,10 @@ class CoreSessionRuntimeMultiMarketTest {
                 ? Collections.singletonList(openingTransaction())
                 : Collections.<LedgerTransaction>emptyList());
     try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(spec, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot();
     }
   }

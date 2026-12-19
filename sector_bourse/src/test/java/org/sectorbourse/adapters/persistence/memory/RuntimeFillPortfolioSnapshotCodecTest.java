@@ -45,6 +45,7 @@ import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护多工具 fill 快照的 canonical 持久化。 */
 class RuntimeFillPortfolioSnapshotCodecTest {
@@ -304,7 +305,10 @@ class RuntimeFillPortfolioSnapshotCodecTest {
               1L);
     }
     try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(spec, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+        CoreSessionRuntimeBootstrapFactory.create(
+            spec,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       return runtime.captureStateSnapshot().fills();
     }
   }

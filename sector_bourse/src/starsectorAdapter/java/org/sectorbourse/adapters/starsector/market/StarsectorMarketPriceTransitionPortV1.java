@@ -424,7 +424,7 @@ public final class StarsectorMarketPriceTransitionPortV1
     return LiveRuntimeJsonWriteV1.write(root);
   }
 
-  private static Map<String, Object> marketStateMap(FillStagedCommitMarketStateV1 before) {
+  static Map<String, Object> marketStateMap(FillStagedCommitMarketStateV1 before) {
     Map<String, Object> state = new LinkedHashMap<String, Object>();
     state.put("snapshot", snapshotMap(before.snapshot()));
     state.put("dayState", dayStateMap(before.dayState()));

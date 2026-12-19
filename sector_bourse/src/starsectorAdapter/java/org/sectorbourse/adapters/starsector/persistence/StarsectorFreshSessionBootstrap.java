@@ -34,6 +34,7 @@ import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionV
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketPriceTransitionPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorRuntimeCompositionIdentityPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCommittedStockRiskEvaluationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
@@ -293,6 +294,7 @@ public final class StarsectorFreshSessionBootstrap {
                 StarsectorIndustryDisruptionValuationPortV1.INSTANCE)
             .withPriceTransitionPort(StarsectorMarketPriceTransitionPortV1.INSTANCE)
             .withLedgerDigestPort(StarsectorLedgerDigestPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(StarsectorRuntimeCompositionIdentityPortV1.INSTANCE)
             .withCompanyCatalog(companyCatalog)
             .withMarketDayOpenSource(initialDaySource)
             .withOpeningTransactions(opening.transactions())

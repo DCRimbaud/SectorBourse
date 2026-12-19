@@ -29,6 +29,7 @@ import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 保护 Java 市场投影到 Rust 配置值的生产接线契约。 */
 class RustLiveRuntimeConfigMapperV1Test {
@@ -110,7 +111,8 @@ class RustLiveRuntimeConfigMapperV1Test {
         TestStockRiskEvaluationPorts.closedOracle(),
         null,
         FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
-        TestLedgerSnapshotDigestPortV1.INSTANCE);
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static LedgerTransaction openingTransaction() {

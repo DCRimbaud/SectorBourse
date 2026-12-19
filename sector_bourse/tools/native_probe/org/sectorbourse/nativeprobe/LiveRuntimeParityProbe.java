@@ -10,6 +10,8 @@ package org.sectorbourse.nativeprobe;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.adapters.starsector.market.StarsectorRuntimeCompositionIdentityPortV1;
+import org.sectorbourse.adapters.starsector.nativebridge.StarsectorLedgerDigestPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionBootstrapSpecV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
@@ -393,7 +395,10 @@ public final class LiveRuntimeParityProbe {
             impactPolicy(),
             reservationPolicy(),
             Arrays.asList(openingTransaction()));
-    return CoreSessionRuntimeBootstrapFactory.create(spec);
+    return CoreSessionRuntimeBootstrapFactory.create(
+        spec,
+        StarsectorLedgerDigestPortV1.INSTANCE,
+        StarsectorRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   private static OrderSubmissionCommandV1 submission(

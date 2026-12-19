@@ -94,6 +94,7 @@ import org.sectorbourse.modules.accounting.wallet.WalletSagaService;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 活动 runtime 协调器的 StateStore 保存/恢复端到端测试。 */
 class CoreSessionRuntimePersistenceCoordinatorTest {
@@ -192,6 +193,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
         CoreSessionRuntime.builder()
             .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(snapshot)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     CompanyNewsArchiveSnapshotV1 archive =
         new CompanyNewsArchiveSnapshotV1(
@@ -256,7 +258,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
 
     try (CoreSessionRuntimePersistenceCoordinator restoredAfterCheckpoint =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(
           portable,
           restoredAfterCheckpoint
@@ -285,7 +289,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     assertTrue(first.confirmed(), first.diagnosticCode().orElse("first save failed"));
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       SaveAttemptResult second =
           coordinator.save(
               "runtime-generation-second",
@@ -313,6 +319,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             .withStateSnapshot(cashOnlySnapshot(fixture, "coordinator-disruption-ledger"))
             .withIndustryDisruptionValuationPort(
                 org.sectorbourse.bootstrap.runtime.TestIndustryDisruptionValuationPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     IndustryDisruptionFacilityEvidenceV1 first =
         IndustryDisruptionFacilityEvidenceV1.of(
@@ -350,7 +357,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
         CoreSessionRuntimePersistenceCoordinator.restore(
             stateStore,
             org.sectorbourse.bootstrap.runtime.TestIndustryDisruptionValuationPortV1.INSTANCE,
-            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(ledger, restored.journalSnapshot().industryDisruptionLedger());
       IndustryDisruptionFacilityEvidenceV1 nextDay =
           IndustryDisruptionFacilityEvidenceV1.of(
@@ -389,7 +397,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
 
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       SaveAttemptResult checkpoint =
           coordinator.checkpointWalletJournal(
               coordinator.journalSnapshot().walletJournal(),
@@ -425,7 +435,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
 
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       SaveAttemptResult checkpoint =
           coordinator.checkpointWalletJournal(
               coordinator.journalSnapshot().walletJournal(),
@@ -471,7 +483,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     String secondFund = "{\"schemaVersion\":1,\"stateHash\":\"second-fund\"}";
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(firstRust, coordinator.rustLiveSnapshotText());
       assertEquals(firstCatalog, coordinator.rustProductCatalogText());
       assertEquals(firstQuotes, coordinator.rustProductQuoteText());
@@ -489,7 +503,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
 
     try (CoreSessionRuntimePersistenceCoordinator restored =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(secondRust, restored.rustLiveSnapshotText());
       assertEquals(secondCatalog, restored.rustProductCatalogText());
       assertEquals(secondQuotes, restored.rustProductQuoteText());
@@ -526,7 +542,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
         "{\"schemaVersion\":1,\"runtimeId\":\"fund-runtime-b\",\"serviceTick\":13,\"serviceDay\":7}";
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(firstRuntime, coordinator.rustFundRuntimeText());
       assertNull(coordinator.rustFundBookText());
       coordinator.bindRustLiveState(rust, catalog, quotes, null, secondRuntime);
@@ -555,7 +573,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             decoded.fundRuntimeText()));
     try (CoreSessionRuntimePersistenceCoordinator restored =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(secondRuntime, restored.rustFundRuntimeText());
       assertNull(restored.rustFundBookText());
     }
@@ -601,7 +621,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     String secondDividend = "{\"schemaVersion\":1,\"runtimeId\":\"dividend-b\",\"serviceDay\":7}";
     try (CoreSessionRuntimePersistenceCoordinator coordinator =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(firstDividend, coordinator.rustDividendRuntimeText());
       assertNull(coordinator.rustFundRuntimeText());
       coordinator.bindRustLiveState(rust, catalog, quotes, null, null, secondDividend);
@@ -622,7 +644,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     assertNull(decoded.fundRuntimeText());
     try (CoreSessionRuntimePersistenceCoordinator restored =
         CoreSessionRuntimePersistenceCoordinator.restore(
-            stateStore, TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            stateStore,
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(secondDividend, restored.rustDividendRuntimeText());
     }
   }
@@ -766,7 +790,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
         CompanyCatalogV1.empty(),
         null,
         TestMarketPriceTransitionPortV1.INSTANCE,
-        TestLedgerSnapshotDigestPortV1.INSTANCE);
+        TestLedgerSnapshotDigestPortV1.INSTANCE,
+        TestRuntimeCompositionIdentityPortV1.INSTANCE);
   }
 
   /**
@@ -786,6 +811,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(initial)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build()) {
       int ticksPerDay = runtime.currentMarketState("equity:a").get().dayState().ticksPerDay();
       for (int index = 1; index < ticksPerDay; index++) {
@@ -829,7 +855,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             CompanyCatalogV1.empty(),
             null,
             TestMarketPriceTransitionPortV1.INSTANCE,
-            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(closed, coordinator.runtime().captureStateSnapshot());
       assertTrue(coordinator.runtime().openNextTradingDay().isPresent());
       assertEquals(
@@ -863,7 +890,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             CompanyCatalogV1.empty(),
             null,
             TestMarketPriceTransitionPortV1.INSTANCE,
-            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(opened, restored.runtime().captureStateSnapshot());
       assertEquals(2L, restored.runtime().currentMarketState("equity:a").get().snapshot().dayId());
       assertEquals(2L, restored.runtime().currentMarketState("equity:b").get().snapshot().dayId());
@@ -897,7 +925,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             OrderCapacityPolicyV1.defaults(),
             CompanyCatalogV1.empty(),
             legacyProfile,
-            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals(legacyProfile, coordinator.journalSnapshot().campaignStartConfiguration().get());
       assertEquals(legacyProfile, coordinator.campaignStartConfiguration().get());
       coordinator.bindJournalTextProvider(() -> legacyJournal);
@@ -957,6 +986,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             .withInitialMarketState(record.beforeMarketState())
             .withImpactTransitionPolicy(record.impactTransitionPolicy())
             .withReservationPolicy(CashOrderTestFixture.defaultPolicy())
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try {
       identitySeed = template.captureStateSnapshot();
@@ -1111,6 +1141,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(mutated)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     try (CoreSessionRuntimePersistenceCoordinator fresh =
         CoreSessionRuntimePersistenceCoordinator.createFresh(
@@ -1128,6 +1159,7 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
             .withStateSnapshot(mutated)
             .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
             .build();
     assertThrows(
         IllegalStateException.class,
@@ -1164,7 +1196,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
             .withGenerationId(CashOrderTestFixture.GENERATION_ID)
             .withInitialMarkets(markets, marketConfiguration(instrumentIds))
             .withImpactTransitionPolicy(fixture.fillRuntime.impactTransitionPolicy().get())
-            .withReservationPolicy(CashOrderTestFixture.defaultPolicy());
+            .withReservationPolicy(CashOrderTestFixture.defaultPolicy())
+            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE);
     CoreSessionRuntime identityTemplate = builder.build();
     CoreSessionRuntimeSnapshotV1 identitySeed;
     try {

@@ -20,7 +20,6 @@ import org.sectorbourse.contracts.ledger.LedgerStatus;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
-import org.sectorbourse.modules.accounting.LedgerSnapshot;
 
 class RuntimeLedgerSnapshotDigestCodecTest {
   private static final String ACCOUNT_ID = "account-player";
@@ -59,7 +58,7 @@ class RuntimeLedgerSnapshotDigestCodecTest {
             + "\",\"orderedTransactionIndices\":[1,0],"
             + "\"inputStrictlyOrdered\":false,\"diagnosticCode\":null}";
 
-    LedgerSnapshot.DigestResultV1 result =
+    RuntimeLedgerSnapshotCodec.DigestResultV1 result =
         RuntimeLedgerSnapshotCodec.decodeLedgerDigestResponse(response, ACCOUNT_ID, 2);
 
     assertEquals(Arrays.asList(1, 0), result.orderedTransactionIndices());

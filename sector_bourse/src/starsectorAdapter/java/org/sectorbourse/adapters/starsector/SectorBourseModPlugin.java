@@ -36,6 +36,7 @@ import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketPriceTransitionPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorRuntimeCompositionIdentityPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
@@ -1903,7 +1904,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 legacyJournal ? campaignStartConfiguration : null,
                 StarsectorMarketPriceTransitionPortV1.INSTANCE,
                 StarsectorIndustryDisruptionValuationPortV1.INSTANCE,
-                StarsectorLedgerDigestPortV1.INSTANCE);
+                StarsectorLedgerDigestPortV1.INSTANCE,
+                StarsectorRuntimeCompositionIdentityPortV1.INSTANCE);
       } finally {
         recordPersistenceStage(
             RuntimePersistenceStageV1.RUNTIME_RESTORE, System.nanoTime() - restoreStartedNanos);
@@ -2008,13 +2010,16 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         StarsectorCompanyCatalogRustRekeyPortV1 rustPorts =
             new StarsectorCompanyCatalogRustRekeyPortV1();
         CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort = rustPorts;
+        StarsectorRuntimeCompositionIdentityPortV1 runtimeCompositionPort =
+            StarsectorRuntimeCompositionIdentityPortV1.INSTANCE;
         applied =
             CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey(
                 persistenceStateStore,
                 plan,
                 "company-catalog-v39-manual-upgrade",
                 rustPorts,
-                lifecycleMigrationPort);
+                lifecycleMigrationPort,
+                runtimeCompositionPort);
       } catch (RuntimeException | LinkageError failure) {
         SectorBourseDiagnosticLog.warn(
             LOG, "SXB-COMPANY-MIGRATION-APPLY", "company catalog migration apply", failure);

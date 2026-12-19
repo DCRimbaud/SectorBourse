@@ -37,6 +37,7 @@ import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
+import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 /** 确定性 fresh-runtime bootstrap factory 测试。 */
 class CoreSessionRuntimeBootstrapFactoryTest {
@@ -63,7 +64,8 @@ class CoreSessionRuntimeBootstrapFactoryTest {
         CoreSessionRuntimeBootstrapFactory.create(
             spec,
             TestMarketPriceTransitionPortV1.INSTANCE,
-            TestLedgerSnapshotDigestPortV1.INSTANCE)) {
+            TestLedgerSnapshotDigestPortV1.INSTANCE,
+            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
       assertEquals("commodity:ore", runtime.currentMarketState().get().snapshot().instrumentId());
       assertEquals(0L, runtime.currentMarketState().get().snapshot().tick());
       assertEquals(100L, runtime.currentMarketState().get().snapshot().dayId());
