@@ -302,6 +302,8 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     CoreSessionRuntime runtime =
         CoreSessionRuntime.builder()
             .withStateSnapshot(cashOnlySnapshot(fixture, "coordinator-disruption-ledger"))
+            .withIndustryDisruptionValuationPort(
+                org.sectorbourse.bootstrap.runtime.TestIndustryDisruptionValuationPortV1.INSTANCE)
             .build();
     IndustryDisruptionFacilityEvidenceV1 first =
         IndustryDisruptionFacilityEvidenceV1.of(
@@ -336,7 +338,9 @@ class CoreSessionRuntimePersistenceCoordinatorTest {
     }
 
     try (CoreSessionRuntimePersistenceCoordinator restored =
-        CoreSessionRuntimePersistenceCoordinator.restore(stateStore)) {
+        CoreSessionRuntimePersistenceCoordinator.restore(
+            stateStore,
+            org.sectorbourse.bootstrap.runtime.TestIndustryDisruptionValuationPortV1.INSTANCE)) {
       assertEquals(ledger, restored.journalSnapshot().industryDisruptionLedger());
       IndustryDisruptionFacilityEvidenceV1 nextDay =
           IndustryDisruptionFacilityEvidenceV1.of(

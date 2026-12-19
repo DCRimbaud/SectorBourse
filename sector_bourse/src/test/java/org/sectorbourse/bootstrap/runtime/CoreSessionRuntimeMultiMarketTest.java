@@ -244,6 +244,7 @@ class CoreSessionRuntimeMultiMarketTest {
           CoreSessionRuntime.builder()
               .withStateSnapshot(runtime.captureStateSnapshot())
               .withIndustryDisruptionLedger(ledger)
+              .withIndustryDisruptionValuationPort(TestIndustryDisruptionValuationPortV1.INSTANCE)
               .build();
       try {
         IndustryDisruptionRevaluationV1 duplicate =
@@ -1161,6 +1162,7 @@ class CoreSessionRuntimeMultiMarketTest {
         .withGenerationId(GENERATION)
         .withInitialMarkets(initialMarkets, dualLaneConfiguration())
         .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
+        .withIndustryDisruptionValuationPort(TestIndustryDisruptionValuationPortV1.INSTANCE)
         .withStockRiskEvaluationPort(TestStockRiskEvaluationPorts.closedOracle())
         .withImpactTransitionPolicy(impactPolicy())
         .withReservationPolicy(reservationPolicy())

@@ -62,6 +62,8 @@ import org.sectorbourse.contracts.economy.IndustryDisruptionFacilityEvidenceV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionRevaluationV1;
+import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
+import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
 import org.sectorbourse.contracts.execution.ExecutionDayTickFenceV1;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitExecutionPortV1;
@@ -161,7 +163,6 @@ import org.sectorbourse.modules.order.CashOrderLifecycleService;
 import org.sectorbourse.modules.settlement.CashOrderTerminationGuardAdapter;
 import org.sectorbourse.modules.settlement.NpcCompanyTerminationService;
 import org.sectorbourse.modules.settlement.StagedCompanyLifecycleTerminationAdapter;
-import org.sectorbourse.modules.valuation.IndustryDisruptionValuationServiceV1;
 
 /**
  * 面向新鲜内存交易状态的 Java 8 核心会话运行时。
@@ -262,9 +263,8 @@ public final class CoreSessionRuntime
   /** 最近一次完整产业观察的停产恢复差分基线；持久化时写入 JOURNAL v4。 */
   private IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger;
 
-  /** 纯域停产估值服务；只由本运行的屏障内观察路径调用。 */
-  private final IndustryDisruptionValuationServiceV1 industryDisruptionValuation =
-      new IndustryDisruptionValuationServiceV1();
+  /** Rust 单源停产估值与差分重估端口；未绑定时在首次观察前 fail closed。 */
+  private final IndustryDisruptionValuationPortV1 industryDisruptionValuation;
 
   /** 进程内生命周期栅栏；关闭后不能再次进入交易路径。 */
   private boolean closed;
@@ -284,6 +284,70 @@ public final class CoreSessionRuntime
    */
   private final Map<String, TerminationAuthorityIntentV1> pendingAuthorityTerminations =
       new TreeMap<String, TerminationAuthorityIntentV1>();
+
+  /** 停产现金流暴露与差分重估的窄 Rust 权威端口。 */
+  public interface IndustryDisruptionValuationPortV1 {
+    /** 从显式设施证据构建停产投影。 */
+    IndustryDisruptionProjectionV1 project(List<IndustryDisruptionFacilityEvidenceV1> evidence);
+
+    /** 从真实行业观察构建停产投影。 */
+    IndustryDisruptionProjectionV1 projectFromObservations(
+        List<EconomyIndustryObservationV1> observations);
+
+    /** 从与公司投影来源哈希闭合的分类结果构建停产投影。 */
+    IndustryDisruptionProjectionV1 projectForCompany(
+        EconomyCompanyProjectionV1 projection, EconomySectorClassificationBatchV1 classifications);
+
+    /** 一次索引分类批次并为全部公司投影构建停产投影。 */
+    Map<String, IndustryDisruptionProjectionV1> projectForCompanies(
+        EconomyCompanyProjectionBatchV1 projections,
+        EconomySectorClassificationBatchV1 classifications);
+
+    /** 计算相邻停产投影的期限、永久损伤与重启成本差分。 */
+    IndustryDisruptionRevaluationV1 revalue(
+        IndustryDisruptionProjectionV1 previous,
+        IndustryDisruptionProjectionV1 current,
+        long elapsedDays);
+
+    /** 返回未绑定端口；任何方法调用都会显式失败。 */
+    static IndustryDisruptionValuationPortV1 unbound() {
+      return new IndustryDisruptionValuationPortV1() {
+        @Override
+        public IndustryDisruptionProjectionV1 project(
+            List<IndustryDisruptionFacilityEvidenceV1> evidence) {
+          throw new IllegalStateException("industry disruption valuation port is unbound");
+        }
+
+        @Override
+        public IndustryDisruptionProjectionV1 projectFromObservations(
+            List<EconomyIndustryObservationV1> observations) {
+          throw new IllegalStateException("industry disruption valuation port is unbound");
+        }
+
+        @Override
+        public IndustryDisruptionProjectionV1 projectForCompany(
+            EconomyCompanyProjectionV1 projection,
+            EconomySectorClassificationBatchV1 classifications) {
+          throw new IllegalStateException("industry disruption valuation port is unbound");
+        }
+
+        @Override
+        public Map<String, IndustryDisruptionProjectionV1> projectForCompanies(
+            EconomyCompanyProjectionBatchV1 projections,
+            EconomySectorClassificationBatchV1 classifications) {
+          throw new IllegalStateException("industry disruption valuation port is unbound");
+        }
+
+        @Override
+        public IndustryDisruptionRevaluationV1 revalue(
+            IndustryDisruptionProjectionV1 previous,
+            IndustryDisruptionProjectionV1 current,
+            long elapsedDays) {
+          throw new IllegalStateException("industry disruption valuation port is unbound");
+        }
+      };
+    }
+  }
 
   /** 在全部组件接受同一变更屏障后创建完整接线的运行时。 */
   private CoreSessionRuntime(
@@ -307,6 +371,7 @@ public final class CoreSessionRuntime
       MarketDayOpenSourceV1 marketDayOpenSource,
       StockRiskPolicyV1 riskPolicy,
       SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      IndustryDisruptionValuationPortV1 industryDisruptionValuation,
       IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger) {
     this.identity = Objects.requireNonNull(identity, "identity");
     this.mutationBarrier = Objects.requireNonNull(mutationBarrier, "mutationBarrier");
@@ -365,6 +430,8 @@ public final class CoreSessionRuntime
     this.marketDayOpenSource = marketDayOpenSource;
     this.riskPolicy = Objects.requireNonNull(riskPolicy, "riskPolicy");
     this.stockRiskEvaluation = Objects.requireNonNull(stockRiskEvaluation, "stockRiskEvaluation");
+    this.industryDisruptionValuation =
+        Objects.requireNonNull(industryDisruptionValuation, "industryDisruptionValuation");
     this.industryDisruptionLedger =
         Objects.requireNonNull(industryDisruptionLedger, "industryDisruptionLedger");
   }
@@ -2670,6 +2737,10 @@ public final class CoreSessionRuntime
     private SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation =
         SessionRuntimeRiskProjectionV1.unboundEvaluationPort();
 
+    /** Rust 停产现金流暴露与重估端口；省略时保持未绑定并在观察前 fail closed。 */
+    private IndustryDisruptionValuationPortV1 industryDisruptionValuation =
+        IndustryDisruptionValuationPortV1.unbound();
+
     /** 新公司身份使用的当前公司目录；省略时保持旧身份兼容行为。 */
     private CompanyCatalogV1 companyCatalog = CompanyCatalogV1.empty();
 
@@ -2875,6 +2946,18 @@ public final class CoreSessionRuntime
     }
 
     /**
+     * 注入 Rust 停产现金流暴露与差分重估端口。
+     *
+     * @param value 停产估值端口实现
+     * @return 当前 builder
+     */
+    public synchronized Builder withIndustryDisruptionValuationPort(
+        IndustryDisruptionValuationPortV1 value) {
+      industryDisruptionValuation = Objects.requireNonNull(value, "industryDisruptionValuation");
+      return this;
+    }
+
+    /**
      * 设置新公司身份使用的当前公司目录。
      *
      * @param value 已验证的公司目录
@@ -2956,6 +3039,7 @@ public final class CoreSessionRuntime
                 requiredOrderCapacityPolicy(),
                 companyCatalog,
                 companyLifecycleFactory,
+                industryDisruptionValuation,
                 industryDisruptionLedger,
                 priceTransition);
         built = true;
@@ -2984,6 +3068,7 @@ public final class CoreSessionRuntime
                 requiredOrderCapacityPolicy(),
                 companyCatalog,
                 companyLifecycleFactory,
+                industryDisruptionValuation,
                 industryDisruptionLedger,
                 priceTransition);
         built = true;
@@ -3101,6 +3186,7 @@ public final class CoreSessionRuntime
               marketDayOpenSource,
               requiredRiskPolicy,
               stockRiskEvaluation,
+              industryDisruptionValuation,
               industryDisruptionLedger);
       if (restoreJournal != null) {
         try {
@@ -3123,6 +3209,7 @@ public final class CoreSessionRuntime
         OrderCapacityPolicyV1 orderCapacityPolicy,
         CompanyCatalogV1 companyCatalog,
         CompanyLifecycleRuntimePortFactoryV1 companyLifecycleFactory,
+        IndustryDisruptionValuationPortV1 industryDisruptionValuation,
         IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger,
         FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
       Objects.requireNonNull(snapshot, "sealedStateSnapshot");
@@ -3215,6 +3302,7 @@ public final class CoreSessionRuntime
               marketDayOpenSource,
               riskPolicy,
               stockRiskEvaluation,
+              industryDisruptionValuation,
               industryDisruptionLedger);
       try {
         if (!snapshot.equals(runtime.captureSealedStateSnapshot())) {
@@ -3236,6 +3324,7 @@ public final class CoreSessionRuntime
         OrderCapacityPolicyV1 orderCapacityPolicy,
         CompanyCatalogV1 companyCatalog,
         CompanyLifecycleRuntimePortFactoryV1 companyLifecycleFactory,
+        IndustryDisruptionValuationPortV1 industryDisruptionValuation,
         IndustryDisruptionLedgerSnapshotV1 industryDisruptionLedger,
         FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
       Objects.requireNonNull(snapshot, "stateSnapshot");
@@ -3335,6 +3424,7 @@ public final class CoreSessionRuntime
               marketDayOpenSource,
               riskPolicy,
               stockRiskEvaluation,
+              industryDisruptionValuation,
               industryDisruptionLedger);
       if (!snapshot.equals(runtime.captureStateSnapshot())) {
         runtime.close();

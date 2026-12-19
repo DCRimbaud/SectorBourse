@@ -14,31 +14,14 @@ import com.tngtech.archunit.lang.ArchRule;
 /** 独立于游戏的估值切片的依赖性和禁用边界门。 */
 @AnalyzeClasses(packages = "org.sectorbourse", importOptions = ImportOption.DoNotIncludeTests.class)
 class ValuationArchitectureTest {
-  /** 评估模块取决于合同而不是同级实施。 */
+  /** 旧估值服务包不得重新出现生产实现。 */
   @ArchTest
-  static final ArchRule VALUATION_MODULE_DOES_NOT_DEPEND_ON_SIBLING_MODULES =
+  static final ArchRule OLD_VALUATION_BUSINESS_PACKAGE_IS_REMOVED =
       noClasses()
           .that()
-          .resideInAPackage("org.sectorbourse.modules.valuation..")
-          .should()
-          .dependOnClassesThat()
           .resideInAnyPackage(
-              "org.sectorbourse.modules.company..",
-              "org.sectorbourse.modules.economy..",
-              "org.sectorbourse.modules.equity..",
-              "org.sectorbourse.modules.market..",
-              "org.sectorbourse.modules.order..",
-              "org.sectorbourse.modules.accounting..",
-              "org.sectorbourse.modules.index..",
-              "org.sectorbourse.modules.execution..",
-              "org.sectorbourse.modules.participant..",
-              "org.sectorbourse.modules.settlement..",
-              "org.sectorbourse.adapters..",
-              "org.sectorbourse.application..",
-              "org.sectorbourse.domain..",
-              "org.sectorbourse.ui..",
-              "org.sectorbourse.bootstrap..",
-              "org.sectorbourse.game..",
-              "com.fs.starfarer..",
-              "org.lwjgl..");
+              "org.sectorbourse.modules.valuation..", "org.sectorbourse.contracts.valuation..")
+          .should()
+          .haveSimpleNameEndingWith("V1")
+          .allowEmptyShould(true);
 }

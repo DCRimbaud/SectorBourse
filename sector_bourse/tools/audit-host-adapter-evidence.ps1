@@ -191,6 +191,7 @@ $profileByClass = @{
     'MarketClockMutationHookV1' = 'clock-mutation-callback'
     'StarsectorEquityMarketLiquidityPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorEquityValuationPortV1' = 'rust-projection-adapter'
+    'StarsectorIndustryDisruptionValuationPortV1' = 'rust-projection-adapter'
     'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'
     'StarsectorFundamentalPriceAnchorPortV1' = 'rust-projection-adapter'
     'StarsectorMarketClockCatchUpV1' = 'market-clock-catch-up'

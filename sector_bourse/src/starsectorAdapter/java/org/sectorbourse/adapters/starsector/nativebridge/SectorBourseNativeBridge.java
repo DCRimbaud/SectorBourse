@@ -354,6 +354,9 @@ public final class SectorBourseNativeBridge {
   /** 评估基本面股权估值并计算 bootstrap 证据哈希的操作号。 */
   public static final int LIVE_OPERATION_EVALUATE_EQUITY_VALUATION = 105;
 
+  /** 投影产业停产现金流暴露并计算差分重估的操作号。 */
+  public static final int LIVE_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION = 106;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -1336,6 +1339,17 @@ public final class SectorBourseNativeBridge {
    */
   public static String evaluateEquityValuation(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_EVALUATE_EQUITY_VALUATION, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影产业停产现金流暴露或计算相邻投影差分重估。
+   *
+   * @param requestJson 严格 camelCase 的设施证据、观察、分类批次或重估请求
+   * @return 闭合投影、差分或稳定诊断
+   */
+  public static String evaluateIndustryDisruptionValuation(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION, requestJson);
   }
 
   /**

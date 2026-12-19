@@ -466,6 +466,24 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
         null);
   }
 
+  /** 使用默认风险与容量策略恢复，并显式绑定 Rust 停产估值端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation) {
+    Objects.requireNonNull(stateStore, "stateStore");
+    return restore(
+        stateStore,
+        stateStore.load(),
+        StockRiskPolicyV1.currentRetailDefault(),
+        SessionRuntimeRiskProjectionV1.unboundEvaluationPort(),
+        null,
+        OrderCapacityPolicyV1.defaults(),
+        CompanyCatalogV1.empty(),
+        null,
+        FillStagedMarketStatePort.PriceTransitionPortV1.unbound(),
+        industryDisruptionValuation);
+  }
+
   /**
    * 恢复运行时，并把旧 journal 缺失时解析出的开局配置在下次成功保存升级为 v5。
    *
@@ -555,6 +573,31 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
       CompanyCatalogV1 companyCatalog,
       CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
       FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition) {
+    return restore(
+        stateStore,
+        loaded,
+        riskPolicy,
+        stockRiskEvaluation,
+        marketDayOpenSource,
+        orderCapacityPolicy,
+        companyCatalog,
+        legacyCampaignStartConfiguration,
+        priceTransition,
+        CoreSessionRuntime.IndustryDisruptionValuationPortV1.unbound());
+  }
+
+  /** 恢复运行时并额外注入 Rust 停产现金流暴露与差分重估端口。 */
+  public static CoreSessionRuntimePersistenceCoordinator restore(
+      StateStore stateStore,
+      LoadOutcome loaded,
+      StockRiskPolicyV1 riskPolicy,
+      SessionRuntimeRiskProjectionV1.RuntimeRiskEvaluationPortV1 stockRiskEvaluation,
+      MarketDayOpenSourceV1 marketDayOpenSource,
+      OrderCapacityPolicyV1 orderCapacityPolicy,
+      CompanyCatalogV1 companyCatalog,
+      CampaignStartConfigurationV1 legacyCampaignStartConfiguration,
+      FillStagedMarketStatePort.PriceTransitionPortV1 priceTransition,
+      CoreSessionRuntime.IndustryDisruptionValuationPortV1 industryDisruptionValuation) {
     Objects.requireNonNull(stateStore, "stateStore");
     Objects.requireNonNull(loaded, "loaded");
     Objects.requireNonNull(riskPolicy, "riskPolicy");
@@ -562,6 +605,7 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
     Objects.requireNonNull(orderCapacityPolicy, "orderCapacityPolicy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
     Objects.requireNonNull(priceTransition, "priceTransition");
+    Objects.requireNonNull(industryDisruptionValuation, "industryDisruptionValuation");
     LoadOutcome effective = loaded;
     if (stateStore instanceof SaveAttemptStateStore) {
       effective =
@@ -586,6 +630,7 @@ public final class CoreSessionRuntimePersistenceCoordinator implements AutoClose
             .withOrderCapacityPolicy(orderCapacityPolicy)
             .withCompanyCatalog(companyCatalog)
             .withPriceTransitionPort(priceTransition)
+            .withIndustryDisruptionValuationPort(industryDisruptionValuation)
             .withIndustryDisruptionLedger(journal.industryDisruptionLedger());
     if (marketDayOpenSource != null) {
       builder.withMarketDayOpenSource(marketDayOpenSource);

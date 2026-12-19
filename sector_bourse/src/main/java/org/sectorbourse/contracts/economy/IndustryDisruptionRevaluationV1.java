@@ -7,7 +7,6 @@ package org.sectorbourse.contracts.economy;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -16,9 +15,6 @@ import java.util.OptionalLong;
 
 /** 一次停产观察的不可变差分重估结果。 */
 public final class IndustryDisruptionRevaluationV1 {
-  private static final Comparator<FacilityDeltaV1> FACILITY_ORDER =
-      Comparator.comparing(FacilityDeltaV1::facilityId);
-
   private final long elapsedDays;
   private final List<FacilityDeltaV1> facilities;
   private final int matchedFacilityCount;
@@ -33,8 +29,21 @@ public final class IndustryDisruptionRevaluationV1 {
   private final boolean fullyComplete;
   private final boolean duplicateStable;
 
-  /** 创建排序且覆盖感知的差分结果。 */
-  public IndustryDisruptionRevaluationV1(long elapsedDays, List<FacilityDeltaV1> facilities) {
+  /** 创建由 Rust 单源计算并严格回传的排序差分结果。 */
+  public IndustryDisruptionRevaluationV1(
+      long elapsedDays,
+      List<FacilityDeltaV1> facilities,
+      int matchedFacilityCount,
+      int addedFacilityCount,
+      int removedFacilityCount,
+      int completeFacilityCount,
+      OptionalLong knownExpectedRemainingLossMinorUnits,
+      OptionalLong knownRemainingLossDeltaMinorUnits,
+      OptionalLong knownPermanentDamageDeltaMinorUnits,
+      OptionalLong knownRestartCostDeltaMinorUnits,
+      OptionalLong knownTotalDeltaMinorUnits,
+      boolean fullyComplete,
+      boolean duplicateStable) {
     if (elapsedDays < 0L) {
       throw new IllegalArgumentException("elapsedDays must be non-negative");
     }
@@ -44,42 +53,42 @@ public final class IndustryDisruptionRevaluationV1 {
     for (FacilityDeltaV1 facility : facilities) {
       copied.add(Objects.requireNonNull(facility, "facility"));
     }
-    Collections.sort(copied, FACILITY_ORDER);
     for (int index = 1; index < copied.size(); index++) {
-      if (copied.get(index - 1).facilityId().equals(copied.get(index).facilityId())) {
-        throw new IllegalArgumentException("duplicate revaluation facility identity");
+      int order = copied.get(index - 1).facilityId().compareTo(copied.get(index).facilityId());
+      if (order >= 0) {
+        throw new IllegalArgumentException(
+            order == 0
+                ? "duplicate revaluation facility identity"
+                : "revaluation facilities must be canonically sorted");
       }
     }
-    int matched = 0;
-    int added = 0;
-    int removed = 0;
-    int complete = 0;
-    boolean allDuplicates = true;
-    for (FacilityDeltaV1 facility : copied) {
-      if (facility.kind() == FacilityDeltaV1.KindV1.MATCHED) {
-        matched++;
-      } else if (facility.kind() == FacilityDeltaV1.KindV1.ADDED) {
-        added++;
-      } else {
-        removed++;
-      }
-      if (facility.complete()) {
-        complete++;
-      }
-      allDuplicates &= facility.duplicateStable();
+    if (matchedFacilityCount < 0
+        || addedFacilityCount < 0
+        || removedFacilityCount < 0
+        || completeFacilityCount < 0
+        || completeFacilityCount > copied.size()) {
+      throw new IllegalArgumentException("revaluation counts are outside facility range");
     }
     this.facilities = Collections.unmodifiableList(copied);
-    this.matchedFacilityCount = matched;
-    this.addedFacilityCount = added;
-    this.removedFacilityCount = removed;
-    this.completeFacilityCount = complete;
-    this.knownExpectedRemainingLossMinorUnits = sum(copied, DeltaMetricV1.EXPECTED_LOSS);
-    this.knownRemainingLossDeltaMinorUnits = sum(copied, DeltaMetricV1.REMAINING_LOSS_DELTA);
-    this.knownPermanentDamageDeltaMinorUnits = sum(copied, DeltaMetricV1.PERMANENT_DELTA);
-    this.knownRestartCostDeltaMinorUnits = sum(copied, DeltaMetricV1.RESTART_DELTA);
-    this.knownTotalDeltaMinorUnits = sum(copied, DeltaMetricV1.TOTAL_DELTA);
-    this.fullyComplete = removed == 0 && complete == copied.size();
-    this.duplicateStable = fullyComplete && allDuplicates;
+    this.matchedFacilityCount = matchedFacilityCount;
+    this.addedFacilityCount = addedFacilityCount;
+    this.removedFacilityCount = removedFacilityCount;
+    this.completeFacilityCount = completeFacilityCount;
+    this.knownExpectedRemainingLossMinorUnits =
+        Objects.requireNonNull(
+            knownExpectedRemainingLossMinorUnits, "knownExpectedRemainingLossMinorUnits");
+    this.knownRemainingLossDeltaMinorUnits =
+        Objects.requireNonNull(
+            knownRemainingLossDeltaMinorUnits, "knownRemainingLossDeltaMinorUnits");
+    this.knownPermanentDamageDeltaMinorUnits =
+        Objects.requireNonNull(
+            knownPermanentDamageDeltaMinorUnits, "knownPermanentDamageDeltaMinorUnits");
+    this.knownRestartCostDeltaMinorUnits =
+        Objects.requireNonNull(knownRestartCostDeltaMinorUnits, "knownRestartCostDeltaMinorUnits");
+    this.knownTotalDeltaMinorUnits =
+        Objects.requireNonNull(knownTotalDeltaMinorUnits, "knownTotalDeltaMinorUnits");
+    this.fullyComplete = fullyComplete;
+    this.duplicateStable = duplicateStable;
   }
 
   public long elapsedDays() {
@@ -142,47 +151,6 @@ public final class IndustryDisruptionRevaluationV1 {
 
   public boolean duplicateStable() {
     return duplicateStable;
-  }
-
-  private enum DeltaMetricV1 {
-    EXPECTED_LOSS,
-    REMAINING_LOSS_DELTA,
-    PERMANENT_DELTA,
-    RESTART_DELTA,
-    TOTAL_DELTA
-  }
-
-  private static OptionalLong sum(List<FacilityDeltaV1> values, DeltaMetricV1 metric) {
-    boolean any = false;
-    long total = 0L;
-    for (FacilityDeltaV1 value : values) {
-      OptionalLong selected;
-      switch (metric) {
-        case EXPECTED_LOSS:
-          selected = value.expectedRemainingLossMinorUnits();
-          break;
-        case REMAINING_LOSS_DELTA:
-          selected = value.remainingLossDeltaMinorUnits();
-          break;
-        case PERMANENT_DELTA:
-          selected = value.permanentDamageDeltaMinorUnits();
-          break;
-        case RESTART_DELTA:
-          selected = value.restartCostDeltaMinorUnits();
-          break;
-        case TOTAL_DELTA:
-          selected = value.totalDeltaMinorUnits();
-          break;
-        default:
-          throw new IllegalStateException("unhandled revaluation metric");
-      }
-      if (!selected.isPresent()) {
-        continue;
-      }
-      total = Math.addExact(total, selected.getAsLong());
-      any = true;
-    }
-    return any ? OptionalLong.of(total) : OptionalLong.empty();
   }
 
   /** 单个设施相对预期剩余暴露的差分。 */

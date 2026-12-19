@@ -64,6 +64,7 @@ import org.sectorbourse.adapters.starsector.StarsectorCompanySettings;
 import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
 import org.sectorbourse.adapters.starsector.observation.GameCommodityObservation;
@@ -205,7 +206,6 @@ import org.sectorbourse.contracts.wallet.WalletSagaCommand;
 import org.sectorbourse.contracts.wallet.WalletSagaMode;
 import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
 import org.sectorbourse.contracts.wallet.WalletSagaResult;
-import org.sectorbourse.modules.valuation.IndustryDisruptionValuationServiceV1;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
@@ -20319,15 +20319,13 @@ public final class TradingTerminalDialogPlugin
                 StarsectorCompanySettings.loadProjectionPolicy(),
                 activeCatalog,
                 gameDay);
-        IndustryDisruptionValuationServiceV1 disruptionService =
-            new IndustryDisruptionValuationServiceV1();
         for (EconomyCompanyProjectionV1 projection : batch.companies()) {
           String companyInstrumentId = projection.instrument().instrumentSpec().instrumentId();
           projections.put(companyInstrumentId, projection);
-          disruptions.put(
-              companyInstrumentId,
-              disruptionService.projectForCompany(projection, economy.classification()));
         }
+        disruptions.putAll(
+            StarsectorIndustryDisruptionValuationPortV1.INSTANCE.projectForCompanies(
+                batch, economy.classification()));
       } catch (RuntimeException | LinkageError failure) {
         SectorBourseDiagnosticLog.warn(
             LOG, "SXB-UI-COMPANY-FINANCIALS", "company financial projection", failure);

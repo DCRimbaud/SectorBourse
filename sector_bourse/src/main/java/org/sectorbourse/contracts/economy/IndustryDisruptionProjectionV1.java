@@ -7,7 +7,6 @@ package org.sectorbourse.contracts.economy;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -16,9 +15,6 @@ import java.util.OptionalLong;
 
 /** 公司或设施集合的停产现金流暴露投影。 */
 public final class IndustryDisruptionProjectionV1 {
-  private static final Comparator<FacilityValuationV1> FACILITY_ORDER =
-      Comparator.comparing(FacilityValuationV1::facilityId);
-
   private final String policyVersion;
   private final List<FacilityValuationV1> facilities;
   private final OptionalLong knownCurrentRemainingLossMinorUnits;
@@ -35,57 +31,68 @@ public final class IndustryDisruptionProjectionV1 {
   private final boolean allRestartCostKnown;
   private final boolean fullyComplete;
 
-  /** 创建不可变停产暴露投影。 */
+  /** 创建由 Rust 单源计算并严格回传的不可变停产暴露投影。 */
   public IndustryDisruptionProjectionV1(
-      String policyVersion, List<FacilityValuationV1> facilities) {
+      String policyVersion,
+      List<FacilityValuationV1> facilities,
+      OptionalLong knownCurrentRemainingLossMinorUnits,
+      OptionalLong knownOneDayIncomeLossMinorUnits,
+      OptionalLong knownSixtyDayIncomeLossMinorUnits,
+      OptionalLong knownOneHundredTwentyDayIncomeLossMinorUnits,
+      OptionalLong knownPermanentDamageMinorUnits,
+      OptionalLong knownRestartCostMinorUnits,
+      OptionalLong knownTotalExposureMinorUnits,
+      int completeFacilityCount,
+      boolean allCurrentRemainingLossKnown,
+      boolean allScenariosKnown,
+      boolean allPermanentDamageKnown,
+      boolean allRestartCostKnown,
+      boolean fullyComplete) {
     this.policyVersion = EconomyContractText.requireIdentifier(policyVersion, "policyVersion");
     Objects.requireNonNull(facilities, "facilities");
     List<FacilityValuationV1> copied = new ArrayList<FacilityValuationV1>(facilities.size());
     for (FacilityValuationV1 facility : facilities) {
       copied.add(Objects.requireNonNull(facility, "facility"));
     }
-    Collections.sort(copied, FACILITY_ORDER);
     for (int index = 1; index < copied.size(); index++) {
-      if (copied.get(index - 1).facilityId().equals(copied.get(index).facilityId())) {
-        throw new IllegalArgumentException("duplicate disruption facility identity");
+      int order = copied.get(index - 1).facilityId().compareTo(copied.get(index).facilityId());
+      if (order >= 0) {
+        throw new IllegalArgumentException(
+            order == 0
+                ? "duplicate disruption facility identity"
+                : "disruption facilities must be canonically sorted");
       }
+    }
+    if (completeFacilityCount < 0 || completeFacilityCount > copied.size()) {
+      throw new IllegalArgumentException("completeFacilityCount is outside facility range");
     }
     this.facilities = Collections.unmodifiableList(copied);
-    this.knownCurrentRemainingLossMinorUnits = sum(copied, MetricV1.CURRENT);
-    this.knownOneDayIncomeLossMinorUnits = sum(copied, MetricV1.ONE_DAY);
-    this.knownSixtyDayIncomeLossMinorUnits = sum(copied, MetricV1.SIXTY_DAY);
+    this.knownCurrentRemainingLossMinorUnits =
+        requireOptionalNonNegative(
+            knownCurrentRemainingLossMinorUnits, "knownCurrentRemainingLossMinorUnits");
+    this.knownOneDayIncomeLossMinorUnits =
+        requireOptionalNonNegative(
+            knownOneDayIncomeLossMinorUnits, "knownOneDayIncomeLossMinorUnits");
+    this.knownSixtyDayIncomeLossMinorUnits =
+        requireOptionalNonNegative(
+            knownSixtyDayIncomeLossMinorUnits, "knownSixtyDayIncomeLossMinorUnits");
     this.knownOneHundredTwentyDayIncomeLossMinorUnits =
-        sum(copied, MetricV1.ONE_HUNDRED_TWENTY_DAY);
-    this.knownPermanentDamageMinorUnits = sum(copied, MetricV1.PERMANENT_DAMAGE);
-    this.knownRestartCostMinorUnits = sum(copied, MetricV1.RESTART_COST);
+        requireOptionalNonNegative(
+            knownOneHundredTwentyDayIncomeLossMinorUnits,
+            "knownOneHundredTwentyDayIncomeLossMinorUnits");
+    this.knownPermanentDamageMinorUnits =
+        requireOptionalNonNegative(
+            knownPermanentDamageMinorUnits, "knownPermanentDamageMinorUnits");
+    this.knownRestartCostMinorUnits =
+        requireOptionalNonNegative(knownRestartCostMinorUnits, "knownRestartCostMinorUnits");
     this.knownTotalExposureMinorUnits =
-        sumOptional(
-            knownCurrentRemainingLossMinorUnits,
-            knownPermanentDamageMinorUnits,
-            knownRestartCostMinorUnits);
-    int complete = 0;
-    boolean currentKnown = true;
-    boolean scenariosKnown = true;
-    boolean permanentKnown = true;
-    boolean restartKnown = true;
-    for (FacilityValuationV1 facility : copied) {
-      if (facility.complete()) {
-        complete++;
-      }
-      currentKnown &= facility.currentRemainingLostIncomeMinorUnits().isPresent();
-      scenariosKnown &=
-          facility.oneDayIncomeLossMinorUnits().isPresent()
-              && facility.sixtyDayIncomeLossMinorUnits().isPresent()
-              && facility.oneHundredTwentyDayIncomeLossMinorUnits().isPresent();
-      permanentKnown &= facility.permanentDamageMinorUnits().isPresent();
-      restartKnown &= facility.restartCostMinorUnits().isPresent();
-    }
-    this.completeFacilityCount = complete;
-    this.allCurrentRemainingLossKnown = currentKnown;
-    this.allScenariosKnown = scenariosKnown;
-    this.allPermanentDamageKnown = permanentKnown;
-    this.allRestartCostKnown = restartKnown;
-    this.fullyComplete = complete == copied.size();
+        requireOptionalNonNegative(knownTotalExposureMinorUnits, "knownTotalExposureMinorUnits");
+    this.completeFacilityCount = completeFacilityCount;
+    this.allCurrentRemainingLossKnown = allCurrentRemainingLossKnown;
+    this.allScenariosKnown = allScenariosKnown;
+    this.allPermanentDamageKnown = allPermanentDamageKnown;
+    this.allRestartCostKnown = allRestartCostKnown;
+    this.fullyComplete = fullyComplete;
   }
 
   public String policyVersion() {
@@ -172,61 +179,12 @@ public final class IndustryDisruptionProjectionV1 {
     return fullyComplete;
   }
 
-  private enum MetricV1 {
-    CURRENT,
-    ONE_DAY,
-    SIXTY_DAY,
-    ONE_HUNDRED_TWENTY_DAY,
-    PERMANENT_DAMAGE,
-    RESTART_COST
-  }
-
-  private static OptionalLong sum(List<FacilityValuationV1> facilities, MetricV1 metric) {
-    boolean any = false;
-    long total = 0L;
-    for (FacilityValuationV1 facility : facilities) {
-      OptionalLong value;
-      switch (metric) {
-        case CURRENT:
-          value = facility.currentRemainingLostIncomeMinorUnits();
-          break;
-        case ONE_DAY:
-          value = facility.oneDayIncomeLossMinorUnits();
-          break;
-        case SIXTY_DAY:
-          value = facility.sixtyDayIncomeLossMinorUnits();
-          break;
-        case ONE_HUNDRED_TWENTY_DAY:
-          value = facility.oneHundredTwentyDayIncomeLossMinorUnits();
-          break;
-        case PERMANENT_DAMAGE:
-          value = facility.permanentDamageMinorUnits();
-          break;
-        case RESTART_COST:
-          value = facility.restartCostMinorUnits();
-          break;
-        default:
-          throw new IllegalStateException("unhandled projection metric");
-      }
-      if (!value.isPresent()) {
-        continue;
-      }
-      total = Math.addExact(total, value.getAsLong());
-      any = true;
+  private static OptionalLong requireOptionalNonNegative(OptionalLong value, String field) {
+    OptionalLong checked = Objects.requireNonNull(value, field);
+    if (checked.isPresent() && checked.getAsLong() < 0L) {
+      throw new IllegalArgumentException(field + " must be non-negative");
     }
-    return any ? OptionalLong.of(total) : OptionalLong.empty();
-  }
-
-  private static OptionalLong sumOptional(OptionalLong... values) {
-    boolean any = false;
-    long total = 0L;
-    for (OptionalLong value : values) {
-      if (value != null && value.isPresent()) {
-        total = Math.addExact(total, value.getAsLong());
-        any = true;
-      }
-    }
-    return any ? OptionalLong.of(total) : OptionalLong.empty();
+    return checked;
   }
 
   /** 单个设施的停产现金流估值与显式缺失原因。 */

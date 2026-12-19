@@ -30,6 +30,7 @@ import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLo
 import org.sectorbourse.adapters.starsector.market.ProductionPublicSignalPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorEquityMarketLiquidityPolicyProjectionV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorEquityValuationPortV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketPriceTransitionPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
@@ -81,7 +82,6 @@ import org.sectorbourse.contracts.risk.StockRiskPolicyV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.MarketRuntimeConfigurationV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
-import org.sectorbourse.modules.valuation.IndustryDisruptionValuationServiceV1;
 
 /** 使用活动 Starsector observation 创建首个可玩 runtime generation。 */
 public final class StarsectorFreshSessionBootstrap {
@@ -184,8 +184,8 @@ public final class StarsectorFreshSessionBootstrap {
         StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project(
             economy.classification(), companyPolicy, companyCatalog, day);
     Map<String, IndustryDisruptionProjectionV1> disruptionsByInstrument =
-        new IndustryDisruptionValuationServiceV1()
-            .projectForCompanies(companyProjections, economy.classification());
+        StarsectorIndustryDisruptionValuationPortV1.INSTANCE.projectForCompanies(
+            companyProjections, economy.classification());
     NpcEquityBootstrapPlanV1 equityPlan =
         equityPlanner.plan(
             companyProjections,
@@ -288,6 +288,8 @@ public final class StarsectorFreshSessionBootstrap {
             .withOrderCapacityPolicy(orderCapacityPolicy)
             .withRiskPolicy(StockRiskPolicyV1.currentRetailDefault())
             .withStockRiskEvaluationPort(StarsectorCommittedStockRiskEvaluationPortV1.INSTANCE)
+            .withIndustryDisruptionValuationPort(
+                StarsectorIndustryDisruptionValuationPortV1.INSTANCE)
             .withPriceTransitionPort(StarsectorMarketPriceTransitionPortV1.INSTANCE)
             .withCompanyCatalog(companyCatalog)
             .withMarketDayOpenSource(initialDaySource)

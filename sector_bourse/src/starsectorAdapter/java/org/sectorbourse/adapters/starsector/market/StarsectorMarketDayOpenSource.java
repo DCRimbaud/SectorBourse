@@ -29,6 +29,7 @@ import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompany
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.bootstrap.runtime.CoreSessionBootstrapSpecV1;
+import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime.IndustryDisruptionValuationPortV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeBootstrapFactory;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanner;
@@ -56,7 +57,6 @@ import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
 import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.ProjectionPortV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
-import org.sectorbourse.modules.valuation.IndustryDisruptionValuationServiceV1;
 
 /**
  * 从一次主线程实时经济观察构建完整的下一日交易包。
@@ -97,6 +97,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final long boardLotSize;
   private final NpcEquityBootstrapPlanner bootstrapPlanner;
   private final ProductionPublicSignalPortV1 publicSignalPort;
+  private final IndustryDisruptionValuationPortV1 industryDisruptionValuation;
   private final ParticipantMarketBootstrapServiceV1 participantBootstrapService =
       new ParticipantMarketBootstrapServiceV1(
           StarsectorPublicMarketSignalInterpreterPortV1.INSTANCE,
@@ -289,6 +290,38 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       long boardLotSize,
       CompanyCatalogV1 companyCatalog,
       ProductionPublicSignalPortV1 publicSignalPort) {
+    this(
+        sector,
+        generationId,
+        ticksPerDay,
+        economyObserver,
+        projectionPort,
+        bootstrapPlanner,
+        projectionPolicy,
+        bootstrapSharesOutstandingUnits,
+        bootstrapFallbackPrice,
+        bootstrapValuationPolicy,
+        boardLotSize,
+        companyCatalog,
+        publicSignalPort,
+        StarsectorIndustryDisruptionValuationPortV1.INSTANCE);
+  }
+
+  StarsectorMarketDayOpenSource(
+      SectorAPI sector,
+      GenerationId generationId,
+      int ticksPerDay,
+      StarsectorEconomyObserver economyObserver,
+      ProjectionPortV1 projectionPort,
+      NpcEquityBootstrapPlanner bootstrapPlanner,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      long bootstrapSharesOutstandingUnits,
+      Price bootstrapFallbackPrice,
+      NpcEquityBootstrapValuationPortV1 bootstrapValuationPolicy,
+      long boardLotSize,
+      CompanyCatalogV1 companyCatalog,
+      ProductionPublicSignalPortV1 publicSignalPort,
+      IndustryDisruptionValuationPortV1 industryDisruptionValuation) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
     if (ticksPerDay < 1 || ticksPerDay > 4096) {
@@ -315,6 +348,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     this.boardLotSize = boardLotSize;
     this.bootstrapPlanner = Objects.requireNonNull(bootstrapPlanner, "bootstrapPlanner");
     this.publicSignalPort = Objects.requireNonNull(publicSignalPort, "publicSignalPort");
+    this.industryDisruptionValuation =
+        Objects.requireNonNull(industryDisruptionValuation, "industryDisruptionValuation");
   }
 
   /** 构建并校验指定 lane 集合的完整下一日交易包；经济观察缺少任一精确 lane 时拒绝。 */
@@ -373,8 +408,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         projectionPort.project(
             economy.classification(), projectionPolicy, activeCatalog, targetDay);
     Map<String, IndustryDisruptionProjectionV1> disruptionsByInstrument =
-        new IndustryDisruptionValuationServiceV1()
-            .projectForCompanies(projections, economy.classification());
+        industryDisruptionValuation.projectForCompanies(projections, economy.classification());
     NpcEquityBootstrapPlanV1 plan =
         bootstrapPlanner.plan(
             projections,

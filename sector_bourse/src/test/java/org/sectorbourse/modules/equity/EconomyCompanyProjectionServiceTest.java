@@ -28,7 +28,6 @@ import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
 import org.sectorbourse.contracts.economy.EconomySectorDefinitionV1;
 import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyExclusionReasonV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyExclusionV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
@@ -36,7 +35,6 @@ import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
 import org.sectorbourse.contracts.equity.EquityCanonicalHash;
 import org.sectorbourse.contracts.equity.EquityInstrumentIdentityV1;
-import org.sectorbourse.modules.valuation.IndustryDisruptionValuationServiceV1;
 
 /** 测试真实经济聚合、资格、确定性和定点安全性。 */
 class EconomyCompanyProjectionServiceTest {
@@ -98,64 +96,6 @@ class EconomyCompanyProjectionServiceTest {
     assertEquals(Arrays.asList("market-a", "market-b"), company.marketIds());
     assertTrue(hasReason(batch, EconomyCompanyExclusionReasonV1.NON_OPERATING_INDUSTRY_KIND));
     assertTrue(hasReason(batch, EconomyCompanyExclusionReasonV1.UNCLASSIFIED));
-  }
-
-  @Test
-  void disruptionProjectionForCompanyUsesOnlyItsMatchingClassificationHashes() {
-    EconomySectorClassificationV1 first =
-        classifiedWithEvidence(
-            "hegemony",
-            "manufacturing",
-            EconomySectorRoleV1.MANUFACTURING,
-            "market-a",
-            "heavy-industry",
-            EconomyIndustryKindV1.INDUSTRY,
-            new EconomyIndustryOperationalEvidenceV1(false, true, true, false, false),
-            OptionalLong.of(30_000L),
-            OptionalLong.of(10_000L),
-            OptionalLong.of(60_000L));
-    EconomySectorClassificationV1 other =
-        classified(
-            "hegemony",
-            "logistics",
-            EconomySectorRoleV1.LOGISTICS,
-            "market-b",
-            "spaceport",
-            EconomyIndustryKindV1.INDUSTRY,
-            OptionalLong.of(90_000L),
-            OptionalLong.of(20_000L),
-            OptionalLong.of(120_000L));
-    EconomySectorClassificationBatchV1 classifications =
-        new EconomySectorClassificationBatchV1(Arrays.asList(first, other));
-    EconomyCompanyProjectionBatchV1 companies = service.project(classifications, 12L);
-    EconomyCompanyProjectionV1 heavyCompany = null;
-    for (EconomyCompanyProjectionV1 company : companies.companies()) {
-      if (company.sourceClassificationHashes().contains(first.classificationHash())) {
-        heavyCompany = company;
-        break;
-      }
-    }
-    assertTrue(heavyCompany != null);
-    final EconomyCompanyProjectionV1 selectedCompany = heavyCompany;
-    IndustryDisruptionProjectionV1 exposure =
-        new IndustryDisruptionValuationServiceV1()
-            .projectForCompany(selectedCompany, classifications);
-
-    assertEquals(1, exposure.facilityCount());
-    assertTrue(exposure.facility("market-a:heavy-industry").isPresent());
-    assertEquals(OptionalLong.of(1_000L), exposure.knownOneDayIncomeLossMinorUnits());
-    assertEquals(OptionalLong.of(60_000L), exposure.knownSixtyDayIncomeLossMinorUnits());
-    assertEquals(
-        OptionalLong.of(120_000L), exposure.knownOneHundredTwentyDayIncomeLossMinorUnits());
-    assertEquals(OptionalLong.of(60_000L), exposure.knownCurrentRemainingLossMinorUnits());
-
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new IndustryDisruptionValuationServiceV1()
-                .projectForCompany(
-                    selectedCompany,
-                    new EconomySectorClassificationBatchV1(Collections.singletonList(other))));
   }
 
   @Test

@@ -35,7 +35,6 @@ import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.market.InstrumentKind;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.modules.equity.EconomyCompanyProjectionService;
-import org.sectorbourse.modules.valuation.IndustryDisruptionValuationServiceV1;
 
 /** NPC 股票选择与 fallback 定价的确定性 bootstrap 测试。 */
 class NpcEquityBootstrapPlannerTest {
@@ -439,8 +438,8 @@ class NpcEquityBootstrapPlannerTest {
     EconomyCompanyProjectionBatchV1 projections =
         new EconomyCompanyProjectionService().project(classificationBatch, 12L);
     Map<String, IndustryDisruptionProjectionV1> disruptions =
-        new IndustryDisruptionValuationServiceV1()
-            .projectForCompanies(projections, classificationBatch);
+        TestIndustryDisruptionValuationPortV1.INSTANCE.projectForCompanies(
+            projections, classificationBatch);
     NpcEquityBootstrapPlanner planner =
         new NpcEquityBootstrapPlanner(
             TestEquityValuationPortV1.INSTANCE,

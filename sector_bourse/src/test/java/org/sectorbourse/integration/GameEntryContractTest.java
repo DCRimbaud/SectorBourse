@@ -3789,8 +3789,10 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("SectorBourseModPlugin.campaignBootstrapSharesOutstandingUnits()"));
     assertFalse(plugin.contains("company.assetProxy()"));
     assertFalse(plugin.contains("company.economicFlowProxy()"));
-    assertTrue(plugin.contains("IndustryDisruptionValuationServiceV1"));
-    assertTrue(plugin.contains("projectForCompany(projection, economy.classification())"));
+    assertFalse(plugin.contains("IndustryDisruptionValuationServiceV1"));
+    assertTrue(plugin.contains("StarsectorIndustryDisruptionValuationPortV1"));
+    assertTrue(plugin.contains("projectForCompanies("));
+    assertTrue(plugin.contains("batch, economy.classification()"));
     assertTrue(plugin.contains("sxb.ui.company.disruption_remaining"));
     assertTrue(plugin.contains("sxb.ui.company.disruption_one_day"));
     assertTrue(plugin.contains("sxb.ui.company.disruption_sixty_day"));
@@ -4137,9 +4139,9 @@ class GameEntryContractTest {
     assertTrue(marketOpen.contains("StarsectorEquityValuationPortV1.INSTANCE"));
     assertTrue(freshBootstrap.contains("StarsectorEquityValuationPortV1.INSTANCE"));
     assertTrue(marketOpen.contains("projectForCompanies(projections, economy.classification())"));
-    assertTrue(
-        freshBootstrap.contains(
-            "projectForCompanies(companyProjections, economy.classification())"));
+    assertTrue(freshBootstrap.contains("StarsectorIndustryDisruptionValuationPortV1.INSTANCE"));
+    assertTrue(freshBootstrap.contains("projectForCompanies("));
+    assertTrue(freshBootstrap.contains("companyProjections, economy.classification())"));
   }
 
   private static void collectCallActions(String source, String marker, Set<String> actions) {

@@ -29,6 +29,7 @@ import org.sectorbourse.adapters.persistence.memory.CoreSessionRuntimeStateStore
 import org.sectorbourse.adapters.persistence.memory.SectorBourseJournalCodec;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockCatchUpV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
@@ -1898,7 +1899,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 StarsectorOrderSettings.loadCapacityPolicy(),
                 activeCompanyCatalog,
                 legacyJournal ? campaignStartConfiguration : null,
-                StarsectorMarketPriceTransitionPortV1.INSTANCE);
+                StarsectorMarketPriceTransitionPortV1.INSTANCE,
+                StarsectorIndustryDisruptionValuationPortV1.INSTANCE);
       } finally {
         recordPersistenceStage(
             RuntimePersistenceStageV1.RUNTIME_RESTORE, System.nanoTime() - restoreStartedNanos);
