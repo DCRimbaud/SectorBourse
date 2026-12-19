@@ -6,12 +6,12 @@
 //!   用独立计算并固定落盘的旧六域向量验证版本、根、journal、HISTORY 包装、结构化重建、压缩与拒绝路径。
 //!
 //! 边界与不变量：
-//!   测试只构造内存输入；正向量期望值固定为常量或现有 Java fixture，不调用被测 crate 生成期望。
+//!   测试只构造内存输入；正向量期望值固定为常量或冻结 fixture，不调用被测 crate 生成期望。
 //!
 //! 已知风险：
 //!   MARKET v5 sealed 分区与 ACCOUNTS 非默认 ORDER fill-policy 只验证稳定缺口，不写盘。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 
 use flate2::write::DeflateEncoder;
