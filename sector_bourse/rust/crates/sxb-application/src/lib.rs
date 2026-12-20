@@ -76,6 +76,7 @@ mod market_performance_period;
 mod market_period_return;
 mod market_return_presentation;
 mod monthly_dividend_income_projection;
+mod monthly_dividend_wallet_candidates;
 mod npc_equity_bootstrap_valuation;
 mod official_close;
 mod opening_balance_bootstrap;
@@ -287,6 +288,9 @@ pub use monthly_dividend_income_projection::{
     MonthlyDividendIncomeLineV1, MonthlyDividendIncomeProjectionErrorV1,
     MonthlyDividendIncomeProjectionV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
     DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM, MONTHLY_DIVIDEND_INCOME_POLICY_VERSION,
+};
+pub use monthly_dividend_wallet_candidates::{
+    freeze_monthly_dividend_wallet_candidates, MonthlyDividendWalletCandidateErrorV1,
 };
 pub use npc_equity_bootstrap_valuation::{
     market_cap_credits, reference_price, reprice_disruption, NpcEquityBootstrapValuationErrorV1,
