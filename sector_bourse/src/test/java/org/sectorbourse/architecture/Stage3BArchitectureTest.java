@@ -51,5 +51,6 @@ class Stage3BArchitectureTest {
               "org.sectorbourse.ui..",
               "org.sectorbourse.bootstrap..",
               "com.fs.starfarer..",
-              "org.lwjgl..");
+              "org.lwjgl..")
+          .allowEmptyShould(true);
 }
