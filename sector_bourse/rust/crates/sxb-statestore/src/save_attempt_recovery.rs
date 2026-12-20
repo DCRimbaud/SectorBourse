@@ -713,6 +713,16 @@ impl SaveAttemptRecoveryRecordV1 {
         self.record_hash = compute_record_hash(&self)?;
         Ok(self)
     }
+
+    /// 仅供 crate 内测试构造带已成功回调证据的活动记录。
+    #[cfg(test)]
+    pub(crate) fn with_test_succeeded_callback(mut self) -> Result<Self, StateStoreError> {
+        self.phase = SaveAttemptPhaseV1::CallbackSucceeded;
+        self.callback.outcome = SaveCallbackOutcomeV1::Succeeded;
+        self.callback.detail_code = None;
+        self.callback.evidence_hash = compute_callback_hash(&self.callback)?;
+        self.refresh_hashes()
+    }
 }
 
 /// 编码一个记录为精确规范 JSON。
@@ -949,6 +959,9 @@ fn validate_record(record: &SaveAttemptRecoveryRecordV1) -> Result<(), StateStor
             }
         }
     }
+    if let Some(decision) = record.decision {
+        validate_decision_evidence(record, decision)?;
+    }
     match record.record_state {
         RecoveryRecordStateV1::Active => {
             if record.disk_evidence.is_some() || record.decision.is_some() {
@@ -1041,47 +1054,86 @@ fn require_unsettled(record: &SaveAttemptRecoveryRecordV1) -> Result<(), StateSt
 }
 
 fn validate_adjudicated(record: &SaveAttemptRecoveryRecordV1) -> Result<(), StateStoreError> {
-    let disk = record
-        .disk_evidence
-        .as_ref()
-        .ok_or_else(|| field_error("adjudicated attempt requires disk evidence"))?;
+    if record.disk_evidence.is_none() {
+        return Err(field_error("adjudicated attempt requires disk evidence"));
+    }
     let decision = record
         .decision
         .ok_or_else(|| field_error("adjudicated attempt requires decision"))?;
     if decision == SaveAdjudicationDecisionV1::RecoveryRequired {
         return Err(field_error("adjudicated attempt needs a safe decision"));
     }
+    Ok(())
+}
+
+fn validate_decision_evidence(
+    record: &SaveAttemptRecoveryRecordV1,
+    decision: SaveAdjudicationDecisionV1,
+) -> Result<(), StateStoreError> {
+    if decision == SaveAdjudicationDecisionV1::RecoveryRequired {
+        return Ok(());
+    }
+    let disk = record
+        .disk_evidence
+        .as_ref()
+        .ok_or_else(|| field_error("safe decision requires disk evidence"))?;
     if disk.opening_basis_id.as_deref() != Some(record.opening_basis_id.as_str()) {
         return Err(identity_error("adjudicated evidence changed opening basis"));
     }
-    if decision == SaveAdjudicationDecisionV1::Adopt {
-        if disk.kind != SaveDiskEvidenceKindV1::CandidateComplete
-            || disk.observed_root_commit_id.as_deref()
-                != Some(record.candidate_root_commit_id.as_str())
-        {
-            return Err(identity_error(
-                "adopt decision requires complete candidate root",
-            ));
+    match decision {
+        SaveAdjudicationDecisionV1::Adopt => {
+            if disk.kind != SaveDiskEvidenceKindV1::CandidateComplete
+                || disk.observed_root_commit_id.as_deref()
+                    != Some(record.candidate_root_commit_id.as_str())
+            {
+                return Err(identity_error(
+                    "adopt decision requires complete candidate root",
+                ));
+            }
         }
-    } else {
-        let old_root_evidence = matches!(
-            disk.kind,
-            SaveDiskEvidenceKindV1::OldRootComplete | SaveDiskEvidenceKindV1::OrphanCandidate
-        );
-        if !old_root_evidence
-            || disk.observed_root_commit_id.as_deref() != record.old_root_commit_id.as_deref()
-        {
-            return Err(identity_error(
-                "replay or discard requires complete old root",
-            ));
+        SaveAdjudicationDecisionV1::Replay => {
+            validate_old_root_decision_evidence(record, disk)?;
+            if record.callback.outcome != SaveCallbackOutcomeV1::Succeeded {
+                return Err(field_error("replay decision requires a succeeded callback"));
+            }
         }
+        SaveAdjudicationDecisionV1::Discard => {
+            if record.callback.outcome == SaveCallbackOutcomeV1::Succeeded {
+                return Err(field_error(
+                    "discard decision requires an unsuccessful callback",
+                ));
+            }
+            validate_old_root_decision_evidence(record, disk)?;
+        }
+        SaveAdjudicationDecisionV1::RecoveryRequired => {}
     }
-    if record.record_state != RecoveryRecordStateV1::EvidencePersisted
-        && record.record_state != RecoveryRecordStateV1::Settling
-        && record.record_state != RecoveryRecordStateV1::Tombstone
+    if record.phase == SaveAttemptPhaseV1::Adjudicated
+        && !matches!(
+            record.record_state,
+            RecoveryRecordStateV1::Settling | RecoveryRecordStateV1::Tombstone
+        )
     {
         return Err(field_error(
-            "settled attempt requires evidence/settling/tombstone state",
+            "settled attempt requires settling or tombstone state",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_old_root_decision_evidence(
+    record: &SaveAttemptRecoveryRecordV1,
+    disk: &SaveDiskEvidenceV1,
+) -> Result<(), StateStoreError> {
+    let old_root_evidence = matches!(
+        disk.kind,
+        SaveDiskEvidenceKindV1::OldRootComplete | SaveDiskEvidenceKindV1::OrphanCandidate
+    );
+    if !old_root_evidence
+        || record.old_root_commit_id.is_none()
+        || disk.observed_root_commit_id.as_deref() != record.old_root_commit_id.as_deref()
+    {
+        return Err(identity_error(
+            "replay or discard requires complete old root",
         ));
     }
     Ok(())

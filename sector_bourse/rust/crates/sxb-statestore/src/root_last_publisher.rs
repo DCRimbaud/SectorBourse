@@ -333,6 +333,38 @@ fn rollback_failure(
             rollback_errors.push(format!("{}: {}", write.key(), failure));
         }
     }
+    for (write, prior) in writes.iter().zip(previous.iter()) {
+        let first = match store.get(write.key()) {
+            Ok(value) => value,
+            Err(failure) => {
+                rollback_errors.push(format!(
+                    "{}: rollback read failed: {}",
+                    write.key(),
+                    failure
+                ));
+                continue;
+            }
+        };
+        let second = match store.get(write.key()) {
+            Ok(value) => value,
+            Err(failure) => {
+                rollback_errors.push(format!(
+                    "{}: second rollback read failed: {}",
+                    write.key(),
+                    failure
+                ));
+                continue;
+            }
+        };
+        if first != second {
+            rollback_errors.push(format!("{}: unstable rollback readback", write.key()));
+        } else if first.as_deref() != prior.as_deref() {
+            rollback_errors.push(format!(
+                "{}: rollback readback differs from previous state",
+                write.key()
+            ));
+        }
+    }
     if rollback_errors.is_empty() {
         RootPublicationFailureV1 {
             code,

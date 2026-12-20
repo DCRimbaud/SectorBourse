@@ -368,6 +368,12 @@ impl RootEnvelope {
                 "root and state schema versions must be supported",
             ));
         }
+        if root_schema_version == 1 && metadata.opening_basis_id.is_some() {
+            return Err(error(
+                StateStoreErrorCode::InvalidField,
+                "root schema 1 cannot encode an opening basis identity",
+            ));
+        }
         if root_schema_version >= 2 && metadata.opening_basis_id.is_none() {
             return Err(error(
                 StateStoreErrorCode::InvalidField,

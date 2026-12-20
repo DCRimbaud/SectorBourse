@@ -635,7 +635,7 @@ mod tests {
     #[test]
     fn replay_and_discard_use_the_old_root_and_release_only_at_tombstone(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let active = active_record()?;
+        let active = active_record()?.with_test_succeeded_callback()?;
         let root = old_root(&active)?;
         let old_root_id = active
             .old_root_commit_id()

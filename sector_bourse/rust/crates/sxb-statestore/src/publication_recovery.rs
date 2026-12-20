@@ -10,6 +10,7 @@
 
 use super::manifest::hash_text;
 use super::{error, StateStoreError, StateStoreErrorCode};
+use serde::Deserialize;
 use serde_json::Value;
 
 /// 精确恢复文本且 其根-引用证据。
@@ -33,22 +34,19 @@ impl PublicationRecoveryV1 {
                 format!("recovery JSON decoding failed: {failure}"),
             )
         })?;
-        let object = value.as_object().ok_or_else(|| {
-            error(
+        if !value.is_object() {
+            return Err(error(
                 StateStoreErrorCode::InvalidField,
                 "recovery payload must be a JSON object",
+            ));
+        }
+        let header: RecoveryHeader = serde_json::from_str(&text).map_err(|failure| {
+            error(
+                StateStoreErrorCode::InvalidField,
+                format!("recovery_schema_version must be an unambiguous integer: {failure}"),
             )
         })?;
-        let schema_version = object
-            .get("recovery_schema_version")
-            .and_then(Value::as_u64)
-            .and_then(|value| u32::try_from(value).ok())
-            .ok_or_else(|| {
-                error(
-                    StateStoreErrorCode::InvalidField,
-                    "recovery_schema_version must be an integer",
-                )
-            })?;
+        let schema_version = header.recovery_schema_version;
         if schema_version != 1 {
             return Err(error(
                 StateStoreErrorCode::InvalidField,
@@ -80,6 +78,11 @@ impl PublicationRecoveryV1 {
     pub fn sha256_utf8(&self) -> &str {
         &self.sha256_utf8
     }
+}
+
+#[derive(Deserialize)]
+struct RecoveryHeader {
+    recovery_schema_version: u32,
 }
 
 #[cfg(test)]

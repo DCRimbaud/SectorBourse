@@ -48,6 +48,7 @@ impl AccountsPartV1 {
         orders: RuntimeCashOrderSnapshotV1,
         ledger: LedgerSnapshot,
     ) -> Result<Self, StateStoreError> {
+        validate_orders_generation(generation_id, &orders)?;
         let state = AccountsPartStateV1::new(
             runtime_id.clone(),
             generation_id,
@@ -130,6 +131,39 @@ impl AccountsPartV1 {
     pub fn part_key(&self) -> String {
         format!("sector_bourse.gen.{}.accounts", self.generation_id)
     }
+}
+
+fn validate_orders_generation(
+    generation_id: GenerationId,
+    orders: &RuntimeCashOrderSnapshotV1,
+) -> Result<(), StateStoreError> {
+    let order_mismatch = orders
+        .orders()
+        .iter()
+        .any(|order| order.generation_id() != generation_id)
+        || orders
+            .reservations()
+            .iter()
+            .any(|reservation| reservation.generation_id() != generation_id)
+        || orders
+            .submissions()
+            .iter()
+            .any(|evidence| evidence.command().generation_id() != generation_id)
+        || orders.fills().iter().any(|evidence| {
+            let command = evidence.command();
+            command.generation_id() != generation_id
+                || command.proposal().generation_id() != generation_id
+                || evidence
+                    .tick_command()
+                    .is_some_and(|tick| tick.generation_id() != generation_id)
+        });
+    if order_mismatch {
+        return Err(error(
+            StateStoreErrorCode::InvalidIdentity,
+            "ACCOUNTS orders snapshot generation differs from the part generation",
+        ));
+    }
+    Ok(())
 }
 
 /// 编码一个完整 ACCOUNTS 载荷为精确规范 JSON。

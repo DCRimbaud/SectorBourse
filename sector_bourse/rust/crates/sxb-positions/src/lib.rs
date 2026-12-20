@@ -12,6 +12,7 @@ use sxb_canonical::CanonicalWriter;
 use sxb_orders::PositionLotV1;
 
 const STATE_HASH_DOMAIN: &str = "SECTOR_BOURSE_RUNTIME_POSITION_SNAPSHOT_V1";
+const MAX_POSITION_VERSION: u64 = i64::MAX as u64;
 
 /// 稳定 position-store 错误。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -106,6 +107,12 @@ impl AccountPositionSnapshotV1 {
         payload_hash: String,
         lots: Vec<PositionLotV1>,
     ) -> Result<Self, PositionError> {
+        if version > MAX_POSITION_VERSION {
+            return Err(error(
+                PositionErrorCode::InvalidVersion,
+                "position version exceeds signed 64-bit range",
+            ));
+        }
         let account_id = require_account(account_id)?;
         let payload_hash = require_sha256(payload_hash)?;
         Ok(Self {
@@ -350,15 +357,7 @@ impl InMemoryPositionLotStore {
         lots: Vec<PositionLotV1>,
     ) -> Result<PositionLotCandidate, PositionError> {
         let account_id = require_account(account_id.to_owned())?;
-        let mut seen = BTreeSet::new();
-        for lot in &lots {
-            if !seen.insert(lot.lot_id().to_owned()) {
-                return Err(error(
-                    PositionErrorCode::DuplicateLot,
-                    "candidate has duplicate lot identity",
-                ));
-            }
-        }
+        validate_candidate_lot_ids(&self.accounts, &account_id, &lots)?;
         let previous = self.accounts.get(&account_id).cloned();
         let current_version = previous
             .as_ref()
@@ -436,6 +435,7 @@ impl InMemoryPositionLotStore {
                 "position candidate became stale",
             ));
         }
+        validate_candidate_lot_ids(&self.accounts, &candidate.account_id, candidate.next.lots())?;
         self.accounts
             .insert(candidate.account_id.clone(), candidate.next.clone());
         candidate.published = true;
@@ -466,6 +466,38 @@ impl InMemoryPositionLotStore {
         let mut candidate = self.prepare_lots(account_id, expected_version, lots)?;
         self.publish_prepared(&mut candidate)
     }
+}
+
+fn validate_candidate_lot_ids(
+    accounts: &BTreeMap<String, AccountPositionSnapshotV1>,
+    account_id: &str,
+    lots: &[PositionLotV1],
+) -> Result<(), PositionError> {
+    let mut candidate_ids = BTreeSet::new();
+    for lot in lots {
+        if !candidate_ids.insert(lot.lot_id()) {
+            return Err(error(
+                PositionErrorCode::DuplicateLot,
+                "candidate has duplicate lot identity",
+            ));
+        }
+    }
+    for (other_account_id, account) in accounts {
+        if other_account_id == account_id {
+            continue;
+        }
+        if account
+            .lots()
+            .iter()
+            .any(|lot| candidate_ids.contains(lot.lot_id()))
+        {
+            return Err(error(
+                PositionErrorCode::DuplicateLot,
+                "candidate lot identity already exists in another account",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// 编码一个完整持仓快照为精确规范 JSON。
