@@ -290,6 +290,28 @@ fn market_codec_preserves_history_longer_than_one_read_page(
 }
 
 #[test]
+fn market_rebuild_preserving_price_history_matches_normal_tick_advance(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap(2)?;
+    let mut advanced = result.market_state.clone();
+    advanced.advance_next_tick()?;
+    let rebuilt = result.market_state.rebuild_preserving_price_history(
+        advanced.clock().clone(),
+        advanced.impact_policy().clone(),
+        advanced.ledger_tick(),
+        advanced.receipts().clone(),
+        advanced.official_close_history().clone(),
+    )?;
+    assert_eq!(rebuilt, advanced);
+    assert_eq!(
+        rebuilt.price_history().samples("equity:aaa").len(),
+        2,
+        "clock rebuild must append rather than reset committed price history"
+    );
+    Ok(())
+}
+
+#[test]
 fn market_advance_closes_day_after_last_executable_tick_fill(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut result = bootstrap(1)?;

@@ -437,6 +437,47 @@ impl LiveMarketStateV1 {
         Ok(value)
     }
 
+    /// 用同一组市场 lane 的新时钟重建候选，并保留、延续当前 owner 的完整价格历史。
+    ///
+    /// 入口先证明当前 owner 与价格历史闭合，再要求候选保持相同代际、tick 配置和 lane 身份；
+    /// 新时钟的当前报价会按 tick 语义追加或替换历史末样本，随后重算市场状态哈希。
+    pub fn rebuild_preserving_price_history(
+        &self,
+        clock: MarketSessionClockV1,
+        impact_policy: FillImpactTransitionPolicyV1,
+        ledger_tick: u64,
+        receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
+        official_close_history: OfficialCloseHistoryV1,
+    ) -> Result<Self, LiveRuntimeError> {
+        self.validate()?;
+        if clock.generation_id() != self.clock.generation_id()
+            || clock.ticks_per_day() != self.clock.ticks_per_day()
+            || clock
+                .lanes()
+                .markets()
+                .keys()
+                .ne(self.clock.lanes().markets().keys())
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidMarketState,
+                "rebuilt market clock must preserve generation, ticksPerDay, and lane identities",
+            ));
+        }
+        let mut value = Self {
+            clock,
+            impact_policy,
+            ledger_tick,
+            receipts,
+            official_close_history,
+            price_history: self.price_history.clone(),
+            state_hash: String::new(),
+        };
+        value.validate_domain_inputs()?;
+        value.record_current_price_history()?;
+        value.refresh_hash_without_recording()?;
+        Ok(value)
+    }
+
     fn validate_domain_inputs(&self) -> Result<(), LiveRuntimeError> {
         for (request_id, receipt) in &self.receipts {
             if request_id != receipt.request_id() {
