@@ -85,13 +85,13 @@ const MARKET_SHA: &str = "sha256:49dc72579e5feee9bc89b4db24f9f72bf5e860a602c8f1f
 const ACCOUNTS_SHA: &str =
     "sha256:42e2f62af3eb3c95b70f534bfaf316adeb85fc9921c91873da986b142fc3a640";
 const ACCOUNTS_V2_STATE_HASH: &str =
-    "sha256:6078c30dd10a041cb1b6798fe00c9531f1b0820b838828250ed932dc17dd67ef";
+    "sha256:d735a3c35b0eaecd7b0aac3b588a4e76f070644c166af09d5fe826bfc3dd4c1e";
 const ACCOUNTS_DAY_ORDER_STATE_HASH: &str =
     "cf7d902c3efc60bb55198b3f7f5d8799679d1050c82acde649366563753ea85c";
 const ACCOUNTS_DAY_V2_STATE_HASH: &str =
-    "sha256:6fb4b44c6cd2abfd7d2dbb26ff9af907d5e80261936afc485d775a3af36c344b";
+    "sha256:7fbc25d06ed46bfa0e54b2ce6d3d1495ce67bdba0f0556fcf960a2f3837b24e5";
 const MERGED_LEDGER_STATE_HASH: &str =
-    "c17d5d8be54e8d05dcc485de35782dbc9480f08effdfb71b4fdea94295d90b1e";
+    "c351519e5ba06004449c75a950009c5a8ce3a62970d4684297dbd606e9e90fd2";
 const MARKET_STATE_HASH: &str = "c81152653305aa226c566d6606969fb0751c8f87a14e2a38ac9f00de8544b12f";
 const MARKET_V5_PORTFOLIO_HASH: &str =
     "9138584f0631a3672ba9e4d032e938d68e7e323d6f8472df32fc97a1ed7812d4";
@@ -1799,11 +1799,7 @@ fn day_accounts_vector() -> String {
             ACCOUNTS_DAY_ORDER_STATE_HASH,
             1,
         )
-        .replacen(
-            "sha256:6078c30dd10a041cb1b6798fe00c9531f1b0820b838828250ed932dc17dd67ef",
-            ACCOUNTS_DAY_V2_STATE_HASH,
-            1,
-        )
+        .replacen(ACCOUNTS_V2_STATE_HASH, ACCOUNTS_DAY_V2_STATE_HASH, 1)
 }
 
 #[test]
