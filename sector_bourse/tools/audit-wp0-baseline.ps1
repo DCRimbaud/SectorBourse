@@ -314,6 +314,20 @@ function Get-MaxBoundaryRecords {
             if ($pathAndName -match 'PersistentTextCompressionV1\.java::MAX_(MATCH|CHAIN)$') {
                 $classification = 'transport'
                 $reason = 'Compression codec window constants bound one encoded block, not business collection size.'
+            } elseif (
+                $pathAndName -match 'rust/crates/sxb-incident/src/(codec|redaction)\.rs::MAX_(SECTIONS|ACTION_RING_CAPACITY)$' -or
+                $pathAndName -match 'rust/crates/sxb-protocol/src/fragment\.rs::DEFAULT_MAX_CHUNKS$' -or
+                $pathAndName -match 'rust/crates/sxb-protocol/src/generated/sxb_protocol_generated\.rs::(ENUM_MAX[A-Z0-9_]*|VT_MAX_SUPPORTED_SCHEMA_VERSION)$' -or
+                $pathAndName -match 'rust/crates/sxb-protocol/src/lib\.rs::MAX_SUPPORTED_SCHEMA_VERSION$'
+            ) {
+                $classification = 'transport'
+                $reason = 'This bounds one diagnostic wire package, one explicit fragment-transfer decode session, or the supported generated protocol schema range.'
+            } elseif ($pathAndName -match 'rust/crates/sxb-application/src/company_catalog_lifecycle_migration\.rs::MAX_COMPANY_ID_LENGTH$') {
+                $classification = 'domain-policy'
+                $reason = 'This validates one company identifier field rather than capping a stored company collection.'
+            } elseif ($pathAndName -match 'rust/crates/sxb-sim/src/domain\.rs::(DEFAULT_MAX_ACTIVE_ORDERS|MAX_SIM_PRICE_RAW)$') {
+                $classification = 'domain-policy'
+                $reason = 'This is an explicit offline simulation scenario parameter or input-price validity boundary, not a retained production-state cap.'
             } elseif ($symbol -eq 'POSITION_CLOSE_MAX_PERCENT') {
                 $classification = 'domain-policy'
                 $reason = 'This is the gameplay input percentage boundary for a position close, not a stored collection cap.'
