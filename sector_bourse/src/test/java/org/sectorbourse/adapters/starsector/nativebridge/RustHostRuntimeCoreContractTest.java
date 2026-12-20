@@ -30,7 +30,6 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.junit.jupiter.api.AfterAll;
@@ -38,11 +37,8 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.persistence.memory.CompanyLifecycleSnapshotCodec;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeCompositionIdentityV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
-import org.sectorbourse.bootstrap.runtime.SessionRuntimeComponentV1;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
@@ -65,7 +61,6 @@ import org.sectorbourse.contracts.equity.EquityInstrumentIdentityV1;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
-import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.ImpactState;
 import org.sectorbourse.contracts.market.InstrumentAvailability;
 import org.sectorbourse.contracts.market.InstrumentStatus;
@@ -75,11 +70,9 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.StockRiskPolicyV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
-import org.sectorbourse.contracts.runtime.MarketRuntimeConfigurationV1;
 
 class RustHostRuntimeCoreContractTest {
   private static final String GENERATION = "0000000001";
@@ -149,17 +142,17 @@ class RustHostRuntimeCoreContractTest {
         script.lastHostSnapshotRequest.contains("\"riskPolicyId\":\"stock-risk-retail-2x-v1\""));
 
     Object trading = call(authority, "tradingSession");
-    CoreSessionRuntimeReadSnapshotV1 snapshot =
-        (CoreSessionRuntimeReadSnapshotV1)
+    TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot =
+        (TradingRuntimeSessionV1.CommittedSnapshotV1)
             call(trading, "readSnapshot", String.class, fixture.accountId);
-    assertEquals(GENERATION, snapshot.identity().generationId().value());
-    assertTrue(snapshot.marketStates().containsKey(fixture.instrumentId));
-    FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(fixture.instrumentId);
+    assertEquals(GENERATION, snapshot.observation().generationId().value());
+    assertTrue(snapshot.markets().containsKey(fixture.instrumentId));
+    FillStagedCommitMarketStateV1 market = snapshot.markets().get(fixture.instrumentId);
     assertEquals("open-input", market.snapshot().participantOpenInputId());
     assertEquals(repeat('e'), market.snapshot().participantOpenInputHash());
     assertEquals("liquidity-input", market.snapshot().participantLiquidityInputId());
     assertEquals(repeat('f'), market.snapshot().participantLiquidityInputHash());
-    assertEquals(OBS_HASH, snapshot.account().ledgerHash());
+    assertEquals(OBS_HASH, snapshot.account().ledgerHash().get());
 
     Object company = call(trading, "companyForInstrument", String.class, fixture.instrumentId);
     assertTrue(((Optional<?>) company).isPresent());
@@ -196,7 +189,7 @@ class RustHostRuntimeCoreContractTest {
   void abi121RestoreUsesSingleRawTextAndNeverCallsLegacyRestore() throws Exception {
     Fixture fixture = Fixture.create(52L, 17L, RESTORED_HASH, "AVAILABLE");
     TransportScript script = new TransportScript(fixture);
-    SessionRuntimeIdentityV1 identity = identity(fixture.marketState, GenerationId.of(1L));
+    SessionRuntimeIdentityV1 identity = identity(GenerationId.of(1L));
     Method factory =
         authorityClass.getDeclaredMethod(
             "restoreCommittedSnapshot",
@@ -270,10 +263,14 @@ class RustHostRuntimeCoreContractTest {
     for (Class<?> type : new Class<?>[] {authorityClass, sessionClass, cashClass}) {
       for (Field field : type.getDeclaredFields()) {
         assertFalse(
-            CoreSessionRuntime.class.getName().equals(field.getType().getName()),
+            "org.sectorbourse.bootstrap.runtime.CoreSessionRuntime"
+                .equals(field.getType().getName()),
             type.getSimpleName() + " still stores CoreSessionRuntime");
       }
     }
+    assertThrows(
+        ClassNotFoundException.class,
+        () -> Class.forName("org.sectorbourse.bootstrap.runtime.CoreSessionRuntime"));
     assertNotNull(
         authorityClass.getDeclaredMethod(
             "bootstrapHostRuntimeClient",
@@ -327,54 +324,14 @@ class RustHostRuntimeCoreContractTest {
         null,
         "{\"schemaVersion\":1,\"runtimeId\":\"runtime-a\"}",
         fixture.accountId,
-        identity(fixture.marketState, generation),
+        identity(generation),
         StockRiskPolicyV1.currentRetailDefault().policyId(),
         null,
         proxy(script));
   }
 
-  private static SessionRuntimeIdentityV1 identity(
-      FillStagedCommitMarketStateV1 marketState, GenerationId generation) {
-    CoreSessionRuntimeCompositionIdentityV1.PortV1 port =
-        new CoreSessionRuntimeCompositionIdentityV1.PortV1() {
-          @Override
-          public CoreSessionRuntimeCompositionIdentityV1.DerivedIdentityV1 deriveRuntimeIdentity(
-              String runtimeId,
-              GenerationId generationId,
-              Map<String, FillStagedCommitMarketStateV1> markets,
-              FillImpactTransitionPolicyV1 impactPolicy,
-              OrderReservationPolicyV1 reservationPolicy,
-              MarketRuntimeConfigurationV1 configuration) {
-            List<CoreSessionRuntimeCompositionIdentityV1.ComponentIdentityV1> components =
-                new ArrayList<CoreSessionRuntimeCompositionIdentityV1.ComponentIdentityV1>();
-            for (SessionRuntimeComponentV1 component : SessionRuntimeComponentV1.values()) {
-              components.add(
-                  new CoreSessionRuntimeCompositionIdentityV1.ComponentIdentityV1(
-                      component, runtimeId + "/" + component.name()));
-            }
-            return new CoreSessionRuntimeCompositionIdentityV1.DerivedIdentityV1(
-                components, COMPOSITION_HASH);
-          }
-        };
-    String instrumentId = marketState.snapshot().instrumentId();
-    return CoreSessionRuntimeCompositionIdentityV1.derive(
-        port,
-        "runtime-a",
-        generation,
-        Collections.singletonMap(instrumentId, marketState),
-        FillImpactTransitionPolicyV1.create(
-            RatePpm.ofUnitInterval(1_000_000L),
-            RateBps.ofMinorUnits(20L),
-            RateBps.ofMinorUnits(100L),
-            RateBps.ofMinorUnits(0L),
-            FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION),
-        new OrderReservationPolicyV1(
-            "cash-standard",
-            RateBps.ofMinorUnits(0L),
-            RateBps.ofMinorUnits(0L),
-            RateBps.ofMinorUnits(0L),
-            Money.zero()),
-        MarketRuntimeConfigurationV1.defaults(instrumentId));
+  private static SessionRuntimeIdentityV1 identity(GenerationId generation) {
+    return SessionRuntimeIdentityV1.committedHost(generation, COMPOSITION_HASH);
   }
 
   private static Object proxy(TransportScript script) {

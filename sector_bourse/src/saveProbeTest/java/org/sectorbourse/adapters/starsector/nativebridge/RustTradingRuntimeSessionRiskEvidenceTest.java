@@ -19,11 +19,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.market.ImpactState;
@@ -52,12 +51,12 @@ class RustTradingRuntimeSessionRiskEvidenceTest {
   void mapsAbi122RustSummaryAndMarksWithoutRecomputingBusinessValues() {
     Fixture fixture = new Fixture(456L, 333L);
 
-    CoreSessionRuntimeReadSnapshotV1 snapshot = fixture.session.readSnapshot(ACCOUNT_A);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot = fixture.session.readSnapshot(ACCOUNT_A);
 
-    assertEquals(456L, snapshot.account().positionValue().minorUnits());
-    assertEquals(333L, snapshot.account().availableToWithdraw().minorUnits());
+    assertEquals(456L, snapshot.positionValueMinorUnits());
+    assertEquals(333L, snapshot.availableToWithdrawMinorUnits());
     assertEquals(1_000L, snapshot.account().cashFree().minorUnits());
-    assertEquals(OptionalLong.of(9L), snapshot.cashTradingLedgerTick());
+    assertEquals(9L, snapshot.observation().ledgerTick());
     assertEquals(Price.ofRaw(112L), snapshot.previousCleanMark(INSTRUMENT).orElseThrow());
     assertEquals(3, snapshot.recentCleanMarks(INSTRUMENT).size());
     assertEquals(114L, snapshot.recentCleanMarks(INSTRUMENT).get(2).raw());
@@ -71,10 +70,11 @@ class RustTradingRuntimeSessionRiskEvidenceTest {
   void cachesOnlyTheSameAccountAndObservation() {
     Fixture fixture = new Fixture(0L, 0L);
 
-    CoreSessionRuntimeReadSnapshotV1 first = fixture.session.readSnapshot(ACCOUNT_A);
-    CoreSessionRuntimeReadSnapshotV1 repeated = fixture.session.readSnapshot(ACCOUNT_A);
-    CoreSessionRuntimeReadSnapshotV1 second = fixture.session.readSnapshot(ACCOUNT_B);
-    CoreSessionRuntimeReadSnapshotV1 switchedBack = fixture.session.readSnapshot(ACCOUNT_A);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 first = fixture.session.readSnapshot(ACCOUNT_A);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 repeated = fixture.session.readSnapshot(ACCOUNT_A);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 second = fixture.session.readSnapshot(ACCOUNT_B);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 switchedBack =
+        fixture.session.readSnapshot(ACCOUNT_A);
 
     assertSame(first, repeated);
     assertEquals(ACCOUNT_A, first.account().accountId());
@@ -127,7 +127,7 @@ class RustTradingRuntimeSessionRiskEvidenceTest {
     assertThrows(RuntimeException.class, () -> fixture.session.readSnapshot(ACCOUNT_A));
     assertEquals(0L, fixture.client.observation().sequence());
 
-    CoreSessionRuntimeReadSnapshotV1 recovered = fixture.session.readSnapshot(ACCOUNT_A);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 recovered = fixture.session.readSnapshot(ACCOUNT_A);
     assertEquals(ACCOUNT_A, recovered.account().accountId());
     assertEquals(2, fixture.transport.hostSnapshotCalls);
     assertEquals(0L, fixture.client.observation().sequence());

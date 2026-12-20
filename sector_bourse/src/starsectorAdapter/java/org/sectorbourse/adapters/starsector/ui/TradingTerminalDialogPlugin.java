@@ -119,13 +119,10 @@ import org.sectorbourse.adapters.starsector.ui.framework.WatchlistToggleViewV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorUiRenderContext;
 import org.sectorbourse.application.trading.CashOrderTicketFactoryV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapValuationPortV1;
-import org.sectorbourse.bootstrap.runtime.TradingFillViewV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
-import org.sectorbourse.contracts.account.PositionLotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
@@ -147,7 +144,6 @@ import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
-import org.sectorbourse.contracts.execution.fill.FillStagedCommitRecordV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
@@ -186,6 +182,7 @@ import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
 import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
+import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
@@ -569,14 +566,14 @@ public final class TradingTerminalDialogPlugin
 
   // SXB-DESIGN: 命令只从最后一次连贯的已提交运行时快照构造。刷新失败会用空值替换该快照并禁用
   // 交易选项，而不是继续允许基于过期代际、订单版本或市场 tick 写入。
-  private Optional<CoreSessionRuntimeReadSnapshotV1> runtimeSnapshot = Optional.empty();
+  private Optional<CommittedSnapshotV1> runtimeSnapshot = Optional.empty();
 
   /**
    * 最近一次成功读取的展示快照。
    *
    * <p>临时读取失败时保留该快照避免整页闪空；所有写入路径仍只使用 {@link #runtimeSnapshot}， 并在顶部明确显示只读过期状态。
    */
-  private Optional<CoreSessionRuntimeReadSnapshotV1> displayRuntimeSnapshot = Optional.empty();
+  private Optional<CommittedSnapshotV1> displayRuntimeSnapshot = Optional.empty();
 
   /** 最近一次权威读取失败的稳定短码；只用于过期只读检查器，不参与命令或存档。 */
   private String lastRuntimeFailureCode;
@@ -591,7 +588,7 @@ public final class TradingTerminalDialogPlugin
   private Optional<TradingRuntimeSessionV1> displayRuntime = Optional.empty();
 
   /** 同一快照和所选标的复用的风险账户投影，避免文本回退与面板重复读取借券。 */
-  private CoreSessionRuntimeReadSnapshotV1 riskProjectionSnapshot;
+  private CommittedSnapshotV1 riskProjectionSnapshot;
 
   private TradingRuntimeSessionV1 riskProjectionRuntime;
 
@@ -600,12 +597,12 @@ public final class TradingTerminalDialogPlugin
   private RiskAccountProjectionReadViewV1 riskProjectionCache;
 
   /** 同一已提交快照复用的风险与订单事件时间线。 */
-  private CoreSessionRuntimeReadSnapshotV1 riskTimelineSnapshot;
+  private CommittedSnapshotV1 riskTimelineSnapshot;
 
   private RiskEventTimelineViewV1 riskTimelineCache;
 
   /** 同一已提交快照复用的公司展示索引。 */
-  private CoreSessionRuntimeReadSnapshotV1 instrumentMetadataSnapshot;
+  private CommittedSnapshotV1 instrumentMetadataSnapshot;
 
   private TradingRuntimeSessionV1 instrumentMetadataRuntime;
 
@@ -622,7 +619,7 @@ public final class TradingTerminalDialogPlugin
       Collections.emptyMap();
 
   /** Rust 公司财务与估值结果只按当前快照/运行时/标的/价格缓存一次。 */
-  private CoreSessionRuntimeReadSnapshotV1 companyValuationSnapshot;
+  private CommittedSnapshotV1 companyValuationSnapshot;
 
   private TradingRuntimeSessionV1 companyValuationRuntime;
 
@@ -637,7 +634,7 @@ public final class TradingTerminalDialogPlugin
       Collections.emptyMap();
 
   /** 当前 committed 展示快照对应的完整历史新闻档案缓存。 */
-  private CoreSessionRuntimeReadSnapshotV1 companyNewsArchiveSnapshot;
+  private CommittedSnapshotV1 companyNewsArchiveSnapshot;
 
   private TradingRuntimeSessionV1 companyNewsArchiveRuntime;
 
@@ -813,7 +810,7 @@ public final class TradingTerminalDialogPlugin
   private float tradingInspectorWidth;
 
   /** 顶部行业宽度轮播；完整行业集合分页显示，不在布局阶段截成固定四项。 */
-  private CoreSessionRuntimeReadSnapshotV1 sectorBreadthTickerSnapshot;
+  private CommittedSnapshotV1 sectorBreadthTickerSnapshot;
 
   private List<String> sectorBreadthTickerPages = Collections.emptyList();
 
@@ -1016,17 +1013,17 @@ public final class TradingTerminalDialogPlugin
   private LabelAPI chartIndicatorLegendLabel;
 
   /** 同一不可变运行时快照、标的和周期复用的周期投影缓存。 */
-  private CoreSessionRuntimeReadSnapshotV1 chartProjectionSnapshot;
+  private CommittedSnapshotV1 chartProjectionSnapshot;
 
   /** 同一不可变运行时快照和标的复用的按需价格历史源。 */
-  private CoreSessionRuntimeReadSnapshotV1 chartHistorySnapshot;
+  private CommittedSnapshotV1 chartHistorySnapshot;
 
   private String chartHistoryInstrumentId;
 
   private List<CommittedPriceSampleV1> chartHistoryCache = Collections.emptyList();
 
   /** 稳定报价面板的当日区间缓存，按同一 committed snapshot 和标的复用。 */
-  private CoreSessionRuntimeReadSnapshotV1 directPriceHistorySnapshot;
+  private CommittedSnapshotV1 directPriceHistorySnapshot;
 
   private String directPriceHistoryInstrumentId;
 
@@ -1071,7 +1068,7 @@ public final class TradingTerminalDialogPlugin
   private PriceChartRenderSeriesV1 chartRenderSeries;
 
   /** 同一运行时快照和标的复用的覆盖线投影。 */
-  private CoreSessionRuntimeReadSnapshotV1 chartOverlaySnapshot;
+  private CommittedSnapshotV1 chartOverlaySnapshot;
 
   private String chartOverlayInstrumentId;
 
@@ -1084,7 +1081,7 @@ public final class TradingTerminalDialogPlugin
   private List<PriceChartOverlayProjectionV1.OverlayV1> chartOverlayCache = Collections.emptyList();
 
   /** 公开事件标记与当前图表 committed 快照和可见窗口绑定。 */
-  private CoreSessionRuntimeReadSnapshotV1 chartEventSnapshot;
+  private CommittedSnapshotV1 chartEventSnapshot;
 
   private String chartEventInstrumentId;
 
@@ -1205,7 +1202,7 @@ public final class TradingTerminalDialogPlugin
   private String lastWorkstationDataFingerprint;
 
   /** 与显示指纹配对的不变运行时快照；引用变化即代表权威数据变化。 */
-  private CoreSessionRuntimeReadSnapshotV1 lastWorkstationDataSnapshot;
+  private CommittedSnapshotV1 lastWorkstationDataSnapshot;
 
   private boolean lastWorkstationSnapshotPresent;
 
@@ -4654,7 +4651,7 @@ public final class TradingTerminalDialogPlugin
     }
     if (runtimeChanged) {
       refreshEconomySnapshot(false);
-      CoreSessionRuntimeReadSnapshotV1 previousRuntime = runtimeSnapshot.orElse(null);
+      CommittedSnapshotV1 previousRuntime = runtimeSnapshot.orElse(null);
       runtimeSnapshot = renderRuntimeSession(nativeWorkstation ? null : dialog.getTextPanel());
       logRuntimeDataChange(previousRuntime, runtimeSnapshot.orElse(null));
     }
@@ -4729,9 +4726,9 @@ public final class TradingTerminalDialogPlugin
       return false;
     }
     int ticksPerDay = 1;
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
-    if (displayed.isPresent() && displayed.get().marketState().isPresent()) {
-      ticksPerDay = displayed.get().marketState().get().dayState().ticksPerDay();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
+    if (displayed.isPresent() && displayed.get().primaryMarket().isPresent()) {
+      ticksPerDay = displayed.get().primary().dayState().ticksPerDay();
     }
     long targetDay = StarsectorCampaignTime.gameDay(Global.getSector().getClock());
     int targetTick =
@@ -4743,10 +4740,10 @@ public final class TradingTerminalDialogPlugin
       lastMarketClockTick = targetTick;
       return true;
     }
-    if (!displayed.isPresent() || !displayed.get().marketState().isPresent()) {
+    if (!displayed.isPresent() || !displayed.get().primaryMarket().isPresent()) {
       return true;
     }
-    FillStagedCommitMarketStateV1 current = displayed.get().marketState().get();
+    FillStagedCommitMarketStateV1 current = displayed.get().primary();
     if (current.snapshot().dayId() < targetDay) {
       return true;
     }
@@ -4789,8 +4786,8 @@ public final class TradingTerminalDialogPlugin
       return;
     }
     refreshWorkstationHeaderLabels();
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
-    CoreSessionRuntimeReadSnapshotV1 currentSnapshot = displayed.orElse(null);
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
+    CommittedSnapshotV1 currentSnapshot = displayed.orElse(null);
     boolean snapshotPresent = displayed.isPresent();
     String fingerprint = workstationDataFingerprint();
     boolean localStateChanged = !Objects.equals(fingerprint, lastWorkstationDataFingerprint);
@@ -5354,7 +5351,7 @@ public final class TradingTerminalDialogPlugin
     }
     Set<String> quotedInstrumentIds = new TreeSet<String>();
     if (displaySnapshot().isPresent()) {
-      quotedInstrumentIds.addAll(displaySnapshot().get().marketStates().keySet());
+      quotedInstrumentIds.addAll(displaySnapshot().get().markets().keySet());
     }
     Optional<DividendUiProvider.DividendUiViewV1> next =
         dividendUiProvider
@@ -6093,7 +6090,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 从同一已提交快照经 Rust ABI77 派生或复用最多 20 条风险/市场/订单事件。 */
-  private RiskEventTimelineViewV1 riskTimeline(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private RiskEventTimelineViewV1 riskTimeline(CommittedSnapshotV1 snapshot) {
     if (snapshot == riskTimelineSnapshot && riskTimelineCache != null) {
       return riskTimelineCache;
     }
@@ -6106,7 +6103,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 当前权威风险状态或明确不可用原因；普通界面只返回本地化玩家文案。 */
-  private String currentRiskStateCode(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private String currentRiskStateCode(CommittedSnapshotV1 snapshot) {
     return riskStateText(snapshot);
   }
 
@@ -6248,12 +6245,12 @@ public final class TradingTerminalDialogPlugin
     if (assetFilter == AssetFilter.FUNDS) {
       return updateFundMarketRows();
     }
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (!displayed.isPresent()) {
       return false;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displayed.get();
-    if (!workstationMarketUniverse.equals(current.marketStates().keySet())) {
+    CommittedSnapshotV1 current = displayed.get();
+    if (!workstationMarketUniverse.equals(current.markets().keySet())) {
       return false;
     }
     if (assetFilter == AssetFilter.POSITIONS
@@ -6270,7 +6267,7 @@ public final class TradingTerminalDialogPlugin
       if (button == null || nameLabel == null || changeLabel == null) {
         return false;
       }
-      FillStagedCommitMarketStateV1 market = current.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = current.markets().get(instrumentId);
       float rowWidth =
           button.getPosition() == null
               ? marketButtonWidth()
@@ -6435,9 +6432,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 返回行情行的周期涨跌文本；无真实参考价时明确显示不可用。 */
   private String marketWatchChangeText(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
     switch (summary.status()) {
       case AVAILABLE:
@@ -6467,9 +6462,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 返回所选周期收益；所有周期统一使用当前展示价和滚动/短历史回退参考价。 */
   private ViewV1 marketReturnSummary(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     if (marketPerformancePeriod == MarketPerformancePeriodV1.WEEK) {
       return weeklyMarketSummary(snapshot, instrumentId, market);
     }
@@ -6478,16 +6471,12 @@ public final class TradingTerminalDialogPlugin
 
   /** 周收益与其余周期共享同一投影，不再等待两个完整交易周。 */
   private ViewV1 weeklyMarketSummary(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     return periodReturnSummary(snapshot, instrumentId, market);
   }
 
   private ViewV1 periodReturnSummary(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     long dayId = market.snapshot().dayId();
     TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
     if (periodReturnCachePeriod != marketPerformancePeriod
@@ -6525,9 +6514,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 仅用当前游戏日从 tick 0 开始的已提交样本计算真实开盘涨跌。 */
   private ViewV1 currentSessionReturnSummary(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     long displayPrice = market.snapshot().cleanMark().raw();
     long currentDay = market.snapshot().dayId();
     long earliestTick = Long.MAX_VALUE;
@@ -6544,14 +6531,14 @@ public final class TradingTerminalDialogPlugin
   }
 
   private List<CommittedPriceSampleV1> readPriceHistoryDirect(String instrumentId) {
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (!displayed.isPresent()) {
       directPriceHistorySnapshot = null;
       directPriceHistoryInstrumentId = null;
       directPriceHistoryCache = Collections.emptyList();
       return directPriceHistoryCache;
     }
-    CoreSessionRuntimeReadSnapshotV1 snapshot = displayed.get();
+    CommittedSnapshotV1 snapshot = displayed.get();
     if (snapshot == directPriceHistorySnapshot
         && instrumentId.equals(directPriceHistoryInstrumentId)) {
       return directPriceHistoryCache;
@@ -6583,7 +6570,7 @@ public final class TradingTerminalDialogPlugin
                       1,
                       Math.min(
                           maximumSamples,
-                          CoreSessionRuntimeReadSnapshotV1.MAX_RECENT_PRICE_SAMPLES))));
+                          TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES))));
     } catch (RuntimeException | LinkageError failure) {
       return Optional.empty();
     }
@@ -6600,9 +6587,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private Color marketChangeColor(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
     return summary.available()
         ? directionColor(summary.displayPriceRaw() - summary.referencePriceRaw())
@@ -6755,7 +6740,7 @@ public final class TradingTerminalDialogPlugin
         return changed;
       }
       committedRuntimeRevision = null;
-      CoreSessionRuntimeReadSnapshotV1 latest =
+      CommittedSnapshotV1 latest =
           runtime.get().readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       return !runtimeSnapshot.isPresent() || !latest.equals(runtimeSnapshot.get());
     } catch (RuntimeException | LinkageError failure) {
@@ -6764,8 +6749,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void logRuntimeDataChange(
-      CoreSessionRuntimeReadSnapshotV1 before, CoreSessionRuntimeReadSnapshotV1 after) {
+  private void logRuntimeDataChange(CommittedSnapshotV1 before, CommittedSnapshotV1 after) {
     if (after == null) {
       if (lastLoggedSnapshotSummary == null) {
         lastLoggedSnapshotSummary = "unavailable";
@@ -6790,21 +6774,21 @@ public final class TradingTerminalDialogPlugin
     if (displaySettings.uiLoggingDetailed()) {
       logUiDetailed(
           "snapshotCounts markets="
-              + after.marketStates().size()
+              + after.markets().size()
               + " positions="
-              + after.positions().size()
+              + after.positionLots().size()
               + " orders="
               + after.activeOrders().size()
               + " fills="
-              + after.fillViews().size());
+              + after.account().recentFills().size());
     }
   }
 
-  private static boolean allMarksAreFallbackUnit(CoreSessionRuntimeReadSnapshotV1 snapshot) {
-    if (snapshot.marketStates().size() <= 1) {
+  private static boolean allMarksAreFallbackUnit(CommittedSnapshotV1 snapshot) {
+    if (snapshot.markets().size() <= 1) {
       return false;
     }
-    for (FillStagedCommitMarketStateV1 state : snapshot.marketStates().values()) {
+    for (FillStagedCommitMarketStateV1 state : snapshot.markets().values()) {
       if (state.snapshot().cleanMark().raw() != 10_000L) {
         return false;
       }
@@ -6812,12 +6796,12 @@ public final class TradingTerminalDialogPlugin
     return true;
   }
 
-  private String runtimeSnapshotSummary(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private String runtimeSnapshotSummary(CommittedSnapshotV1 snapshot) {
     if (snapshot == null) {
       return "none";
     }
     StringBuilder result = new StringBuilder();
-    result.append("generation=").append(snapshot.identity().generationId().value());
+    result.append("generation=").append(snapshot.observation().generationId().value());
     Optional<FillStagedCommitMarketStateV1> market = selectedMarket(snapshot);
     if (!market.isPresent()) {
       return result.append(" market=none").toString();
@@ -6838,11 +6822,11 @@ public final class TradingTerminalDialogPlugin
         .append(" points=")
         .append(snapshot.recentCleanMarks(instrumentId).size())
         .append(" positions=")
-        .append(snapshot.positions().size())
+        .append(snapshot.positionLots().size())
         .append(" orders=")
         .append(snapshot.activeOrders().size())
         .append(" fills=")
-        .append(snapshot.fillViews().size())
+        .append(snapshot.account().recentFills().size())
         .toString();
   }
 
@@ -6951,7 +6935,7 @@ public final class TradingTerminalDialogPlugin
       renderPersistenceStatus(text);
     }
 
-    CoreSessionRuntimeReadSnapshotV1 previousRuntime = runtimeSnapshot.orElse(null);
+    CommittedSnapshotV1 previousRuntime = runtimeSnapshot.orElse(null);
     // 先刷新已提交运行时事实，再重建选项，确保展示的代际、订单版本和市场 tick 与玩家可选择的命令一致。
     runtimeSnapshot = renderRuntimeSession(text);
     logRuntimeDataChange(previousRuntime, runtimeSnapshot.orElse(null));
@@ -8224,8 +8208,8 @@ public final class TradingTerminalDialogPlugin
     if (!displaySnapshot().isPresent()) {
       return label("sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable.");
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
-    CashAccountSnapshotV1 account = current.account();
+    CommittedSnapshotV1 current = displaySnapshot().get();
+    CashTradingAccountReadViewV1 account = current.account();
     long netAssets = accountNetAssetsMinorUnits(current);
     long frozen = accountFrozenMinorUnits(account);
     return label("sxb.ui.account.net_assets", "NET ASSETS")
@@ -8242,20 +8226,20 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 净资产优先使用风险内核的净权益；旧快照没有风险证据时才退回现金加持仓。 */
-  private static long accountNetAssetsMinorUnits(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static long accountNetAssetsMinorUnits(CommittedSnapshotV1 snapshot) {
     if (snapshot.riskResult().isPresent() && snapshot.riskResult().get().snapshot().isPresent()) {
       return snapshot.riskResult().get().snapshot().get().marginEquity().minorUnits();
     }
     try {
       return Math.addExact(
-          snapshot.account().cash().minorUnits(), snapshot.account().positionValue().minorUnits());
+          snapshot.account().cash().minorUnits(), snapshot.positionValueMinorUnits());
     } catch (ArithmeticException overflow) {
       return Long.MIN_VALUE;
     }
   }
 
   /** 冻结资金由总现金减可用现金得到，涵盖订单预留、空头受限和结算准备金。 */
-  private static long accountFrozenMinorUnits(CashAccountSnapshotV1 account) {
+  private static long accountFrozenMinorUnits(CashTradingAccountReadViewV1 account) {
     try {
       long frozen =
           Math.subtractExact(account.cash().minorUnits(), account.cashFree().minorUnits());
@@ -8346,11 +8330,9 @@ public final class TradingTerminalDialogPlugin
     return -1;
   }
 
-  private List<SectorBreadthAccumulator> sectorBreadthRows(
-      CoreSessionRuntimeReadSnapshotV1 current) {
+  private List<SectorBreadthAccumulator> sectorBreadthRows(CommittedSnapshotV1 current) {
     Map<String, SectorBreadthAccumulator> sectors = new TreeMap<String, SectorBreadthAccumulator>();
-    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry :
-        current.marketStates().entrySet()) {
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : current.markets().entrySet()) {
       String sector = instrumentSectorName(entry.getKey());
       SectorBreadthAccumulator accumulator = sectors.get(sector);
       if (accumulator == null) {
@@ -8381,7 +8363,7 @@ public final class TradingTerminalDialogPlugin
     return Collections.unmodifiableList(new ArrayList<SectorBreadthAccumulator>(sectors.values()));
   }
 
-  private List<String> sectorBreadthTickerPages(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private List<String> sectorBreadthTickerPages(CommittedSnapshotV1 snapshot) {
     List<SectorBreadthAccumulator> rows = sectorBreadthRows(snapshot);
     if (rows.isEmpty()) {
       return Collections.emptyList();
@@ -8415,7 +8397,7 @@ public final class TradingTerminalDialogPlugin
     if (workstationNavigationView == null) {
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().orElse(null);
+    CommittedSnapshotV1 current = displaySnapshot().orElse(null);
     if (current != sectorBreadthTickerSnapshot) {
       sectorBreadthTickerSnapshot = current;
       sectorBreadthTickerPages =
@@ -8525,7 +8507,7 @@ public final class TradingTerminalDialogPlugin
             .search(search)
             .filters(filters)
             .clearAction(clearAction);
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (!displayed.isPresent()) {
       return builder
           .countText("0")
@@ -8534,7 +8516,7 @@ public final class TradingTerminalDialogPlugin
                   "sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable."))
           .build();
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displayed.get();
+    CommittedSnapshotV1 current = displayed.get();
     ensureSelectedMarket(current);
     List<String> allKeys = companySelectionKeys(current);
     if (allKeys.isEmpty()) {
@@ -8735,10 +8717,10 @@ public final class TradingTerminalDialogPlugin
     return true;
   }
 
-  private List<String> companyInstrumentIds(CoreSessionRuntimeReadSnapshotV1 current) {
+  private List<String> companyInstrumentIds(CommittedSnapshotV1 current) {
     List<String> result = new ArrayList<String>();
     Set<String> held = heldInstrumentIds(current);
-    for (String instrumentId : current.marketStates().keySet()) {
+    for (String instrumentId : current.markets().keySet()) {
       CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
       if (company == null) {
         continue;
@@ -8785,7 +8767,7 @@ public final class TradingTerminalDialogPlugin
     return result;
   }
 
-  private List<String> companySelectionKeys(CoreSessionRuntimeReadSnapshotV1 current) {
+  private List<String> companySelectionKeys(CommittedSnapshotV1 current) {
     List<String> result = new ArrayList<String>();
     for (String instrumentId : companyInstrumentIds(current)) {
       result.add(companyInstrumentSelectionKey(instrumentId));
@@ -8796,13 +8778,12 @@ public final class TradingTerminalDialogPlugin
     return result;
   }
 
-  private List<CompanyCatalogEntryV1> companyCatalogCandidates(
-      CoreSessionRuntimeReadSnapshotV1 current) {
+  private List<CompanyCatalogEntryV1> companyCatalogCandidates(CommittedSnapshotV1 current) {
     if (companyStatusFilter != null) {
       return Collections.emptyList();
     }
     List<CompanyIdentityV1> identities = new ArrayList<CompanyIdentityV1>();
-    for (String instrumentId : current.marketStates().keySet()) {
+    for (String instrumentId : current.markets().keySet()) {
       CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
       if (company != null) {
         identities.add(company.identity());
@@ -8928,10 +8909,10 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 公司研究页的势力筛选值只来自当前已提交公司。 */
-  private List<String> companyFactionFilterIds(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private List<String> companyFactionFilterIds(CommittedSnapshotV1 snapshot) {
     TreeSet<String> ids = new TreeSet<String>();
     List<CompanyIdentityV1> identities = new ArrayList<CompanyIdentityV1>();
-    for (String instrumentId : snapshot.marketStates().keySet()) {
+    for (String instrumentId : snapshot.markets().keySet()) {
       CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
       if (company != null) {
         ids.add(company.identity().factionId());
@@ -8954,9 +8935,9 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 公司研究页的行业筛选值与行情页状态分离。 */
-  private List<String> companyIndustryFilterIds(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private List<String> companyIndustryFilterIds(CommittedSnapshotV1 snapshot) {
     TreeSet<String> ids = new TreeSet<String>();
-    for (String instrumentId : snapshot.marketStates().keySet()) {
+    for (String instrumentId : snapshot.markets().keySet()) {
       CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
       if (company != null) {
         ids.add(company.identity().normalizedSector());
@@ -9230,10 +9211,10 @@ public final class TradingTerminalDialogPlugin
           false);
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
+    CommittedSnapshotV1 current = displaySnapshot().get();
     ensureSelectedMarket(current);
     workstationMarketUniverse =
-        Collections.unmodifiableSet(new TreeSet<String>(current.marketStates().keySet()));
+        Collections.unmodifiableSet(new TreeSet<String>(current.markets().keySet()));
     workstationPositionUniverse = heldInstrumentIds(current);
     List<String> allIds = marketIdsForWatchlist(current);
     int pageCapacity = marketRowCapacity(height + (screensMarkets ? 20f : 0f));
@@ -9288,7 +9269,7 @@ public final class TradingTerminalDialogPlugin
     }
     for (int rowIndex = 0; rowIndex < visibleIds.size(); rowIndex++) {
       String instrumentId = visibleIds.get(rowIndex);
-      FillStagedCommitMarketStateV1 market = current.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = current.markets().get(instrumentId);
       MarketWatchColumnLayoutV1.Layout columns = marketWatchColumnLayout(rowWidth);
       String name =
           markets.shortenString(
@@ -9436,7 +9417,7 @@ public final class TradingTerminalDialogPlugin
             .tabs(tabs)
             .controls(controls)
             .emptyMessage(assetFilterEmptyText());
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (!displayed.isPresent()) {
       return builder
           .countText("0")
@@ -9445,7 +9426,7 @@ public final class TradingTerminalDialogPlugin
                   "sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable."))
           .build();
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displayed.get();
+    CommittedSnapshotV1 current = displayed.get();
     ensureSelectedMarket(current);
     List<String> allIds = marketIdsForWatchlist(current);
     TradingWorkstationLayoutV1.Bounds marketBounds = workstationLayout.marketWatch();
@@ -9469,7 +9450,7 @@ public final class TradingTerminalDialogPlugin
     List<MarketRailContentV1.RowV1> rows =
         new ArrayList<MarketRailContentV1.RowV1>(visibleIds.size());
     for (String instrumentId : visibleIds) {
-      FillStagedCommitMarketStateV1 market = current.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = current.markets().get(instrumentId);
       if (market == null) {
         continue;
       }
@@ -9509,9 +9490,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private MarketRailContentV1.ToneV1 marketRailTone(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      String instrumentId,
-      FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
     if (!summary.available()) {
       return MarketRailContentV1.ToneV1.TEXT;
@@ -9636,8 +9615,7 @@ public final class TradingTerminalDialogPlugin
     marketScreenerWidth = 0f;
   }
 
-  private void buildMarketInspectorView(
-      float width, float height, CoreSessionRuntimeReadSnapshotV1 current) {
+  private void buildMarketInspectorView(float width, float height, CommittedSnapshotV1 current) {
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
     ReadOnlyDataViewV1 view =
@@ -9645,7 +9623,7 @@ public final class TradingTerminalDialogPlugin
     installTradingInspectorView(viewWidth, view, view.focusTargets());
   }
 
-  private ReadOnlyDataContentV1 marketInspectorContent(CoreSessionRuntimeReadSnapshotV1 current) {
+  private ReadOnlyDataContentV1 marketInspectorContent(CommittedSnapshotV1 current) {
     Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(current);
     if (!selected.isPresent()) {
       return readOnlyUnavailableContent(
@@ -9734,10 +9712,10 @@ public final class TradingTerminalDialogPlugin
                               company.lastValidObservationGameDay()))));
     }
     long units = 0L;
-    for (PositionLotV1 position : current.positions()) {
+    for (CashTradingAccountReadViewV1.LotV1 position : current.positionLots()) {
       if (instrumentId.equals(position.instrumentId())) {
         try {
-          units = Math.addExact(units, position.signedQuantity());
+          units = Math.addExact(units, position.signedQuantityUnits());
         } catch (ArithmeticException overflow) {
           units = Long.MIN_VALUE;
           break;
@@ -9793,7 +9771,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private MarketScreenerContentV1 marketScreenerContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, int viewWidth, int viewHeight) {
+      CommittedSnapshotV1 snapshot, int viewWidth, int viewHeight) {
     List<String> universe = sortedMarketIdsForActiveFilter(snapshot);
     List<MarketSectorAggregate> sectorAggregates = marketSectorAggregates(snapshot, universe);
     List<String> screened = marketScreenerFilteredIds(universe);
@@ -9803,7 +9781,7 @@ public final class TradingTerminalDialogPlugin
     int pending = 0;
     int failed = 0;
     for (String instrumentId : screened) {
-      FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
       if (market == null) {
         failed++;
         continue;
@@ -10055,7 +10033,7 @@ public final class TradingTerminalDialogPlugin
     if (!nativeWorkstation || workstationLayout == null || !displaySnapshot().isPresent()) {
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 snapshot = displaySnapshot().get();
+    CommittedSnapshotV1 snapshot = displaySnapshot().get();
     int pageCount =
         marketScreenerPageCount(
             snapshot,
@@ -10069,8 +10047,7 @@ public final class TradingTerminalDialogPlugin
     renderLocal();
   }
 
-  private int marketScreenerPageCount(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, int viewWidth, int viewHeight) {
+  private int marketScreenerPageCount(CommittedSnapshotV1 snapshot, int viewWidth, int viewHeight) {
     List<String> universe = sortedMarketIdsForActiveFilter(snapshot);
     if (marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST) {
       int size = marketScreenerFilteredIds(universe).size();
@@ -10096,7 +10073,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private List<MarketScreenerContentV1.RowV1> marketScreenerRows(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, List<String> ids) {
+      CommittedSnapshotV1 snapshot, List<String> ids) {
     if (ids.isEmpty()) {
       return Collections.emptyList();
     }
@@ -10105,7 +10082,7 @@ public final class TradingTerminalDialogPlugin
     List<MarketScreenerContentV1.RowV1> rows =
         new ArrayList<MarketScreenerContentV1.RowV1>(ids.size());
     for (String instrumentId : ids) {
-      FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
       CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
       String name = instrumentDisplayName(instrumentId);
       String sector = instrumentSectorName(instrumentId);
@@ -10142,7 +10119,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private List<MarketSectorAggregate> marketSectorAggregates(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, List<String> ids) {
+      CommittedSnapshotV1 snapshot, List<String> ids) {
     Map<String, MarketSectorAggregate> bySector =
         new LinkedHashMap<String, MarketSectorAggregate>();
     for (String instrumentId : ids) {
@@ -10152,7 +10129,7 @@ public final class TradingTerminalDialogPlugin
         aggregate = new MarketSectorAggregate(sectorId, marketSectorDisplayName(sectorId));
         bySector.put(sectorId, aggregate);
       }
-      FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
       aggregate.addMember(
           instrumentId,
           market == null ? null : marketReturnSummary(snapshot, instrumentId, market));
@@ -10614,18 +10591,18 @@ public final class TradingTerminalDialogPlugin
         : productLabel("sxb.ui.fund.terminated.no", "NO", "否");
   }
 
-  private List<String> marketIdsForWatchlist(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private List<String> marketIdsForWatchlist(CommittedSnapshotV1 snapshot) {
     return limited(sortedMarketIdsForActiveFilter(snapshot), MAX_RENDERED_WATCHLIST_ROWS);
   }
 
-  private List<String> sortedMarketIdsForActiveFilter(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private List<String> sortedMarketIdsForActiveFilter(CommittedSnapshotV1 snapshot) {
     ensureWatchlistInitialized();
     List<String> result = new ArrayList<String>();
     Set<String> activeOrderInstruments = activeOrderInstrumentIds(snapshot);
     switch (assetFilter) {
       case WATCHLIST:
         Set<String> watchHeld = heldInstrumentIds(snapshot);
-        for (String instrumentId : snapshot.marketStates().keySet()) {
+        for (String instrumentId : snapshot.markets().keySet()) {
           if (watchlistInstrumentIds.contains(instrumentId)
               && (watchHeld.contains(instrumentId)
                   || activeOrderInstruments.contains(instrumentId)
@@ -10636,7 +10613,7 @@ public final class TradingTerminalDialogPlugin
         }
         break;
       case STOCKS:
-        result.addAll(snapshot.marketStates().keySet());
+        result.addAll(snapshot.markets().keySet());
         Set<String> stockHoldings = heldInstrumentIds(snapshot);
         result.removeIf(
             instrumentId ->
@@ -10651,7 +10628,7 @@ public final class TradingTerminalDialogPlugin
         break;
       case POSITIONS:
         Set<String> held = heldInstrumentIds(snapshot);
-        for (String instrumentId : snapshot.marketStates().keySet()) {
+        for (String instrumentId : snapshot.markets().keySet()) {
           if (held.contains(instrumentId)) {
             result.add(instrumentId);
           }
@@ -10673,7 +10650,7 @@ public final class TradingTerminalDialogPlugin
    * <p>行情页只展示一个稳定代表；已有持仓、活动订单和当前选择优先保留，避免隐藏玩家仍需处置的 lane。
    */
   private void collapseCatalogDuplicateInstruments(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, List<String> instrumentIds) {
+      CommittedSnapshotV1 snapshot, List<String> instrumentIds) {
     if (companyCatalog.entries().isEmpty() || instrumentIds.size() < 2) {
       return;
     }
@@ -10727,10 +10704,10 @@ public final class TradingTerminalDialogPlugin
         });
   }
 
-  private static Set<String> heldInstrumentIds(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static Set<String> heldInstrumentIds(CommittedSnapshotV1 snapshot) {
     TreeSet<String> held = new TreeSet<String>();
-    for (PositionLotV1 position : snapshot.positions()) {
-      if (position.signedQuantity() > 0L) {
+    for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
+      if (position.signedQuantityUnits() > 0L) {
         held.add(position.instrumentId());
       }
     }
@@ -10745,7 +10722,7 @@ public final class TradingTerminalDialogPlugin
     watchlistInitialized = true;
   }
 
-  private static Set<String> activeOrderInstrumentIds(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static Set<String> activeOrderInstrumentIds(CommittedSnapshotV1 snapshot) {
     Set<String> result = new TreeSet<String>();
     for (OrderReadViewV1 order : snapshot.activeOrders()) {
       result.add(order.order().instrumentId());
@@ -10754,8 +10731,8 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static boolean hasCurrentEconomicCoverage(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
-    FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+      CommittedSnapshotV1 snapshot, String instrumentId) {
+    FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
     return market != null && market.participantContext().isPresent();
   }
 
@@ -10885,7 +10862,7 @@ public final class TradingTerminalDialogPlugin
     workstationRebuildPending = nativeWorkstation;
   }
 
-  private Comparator<String> marketComparator(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private Comparator<String> marketComparator(CommittedSnapshotV1 snapshot) {
     return new Comparator<String>() {
       @Override
       public int compare(String left, String right) {
@@ -10909,7 +10886,7 @@ public final class TradingTerminalDialogPlugin
       }
 
       private long marketCapProxy(String instrumentId) {
-        FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+        FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
         if (market == null) {
           return 0L;
         }
@@ -10923,7 +10900,7 @@ public final class TradingTerminalDialogPlugin
       }
 
       private double changeScore(String instrumentId) {
-        FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+        FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
         if (market == null) {
           return Double.NEGATIVE_INFINITY;
         }
@@ -11103,7 +11080,7 @@ public final class TradingTerminalDialogPlugin
 
   private ContextHeaderContentV1 stockContextHeaderContent() {
     WorkspaceId workspace = navigation.current();
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().orElse(null);
+    CommittedSnapshotV1 current = displaySnapshot().orElse(null);
     if (current == null) {
       CompanyCatalogMigrationUiPort.PreviewV1 migrationPreview = companyCatalogMigrationPreview;
       if (migrationPreview != null
@@ -11211,7 +11188,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ContextHeaderContentV1.BuilderV1 instrumentContextHeaderContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      CommittedSnapshotV1 snapshot) {
     ensureSelectedMarket(snapshot);
     Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(snapshot);
     if (!selected.isPresent()) {
@@ -11241,15 +11218,15 @@ public final class TradingTerminalDialogPlugin
     long units = 0L;
     BigDecimal cost = BigDecimal.ZERO;
     try {
-      for (PositionLotV1 position : snapshot.positions()) {
+      for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
         if (instrumentId.equals(position.instrumentId())) {
-          units = Math.addExact(units, position.signedQuantity());
+          units = Math.addExact(units, position.signedQuantityUnits());
           cost =
               cost.add(
                   position
                       .costPerUnit()
                       .toBigDecimal()
-                      .multiply(BigDecimal.valueOf(position.signedQuantity())));
+                      .multiply(BigDecimal.valueOf(position.signedQuantityUnits())));
         }
       }
     } catch (ArithmeticException overflow) {
@@ -11326,7 +11303,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ContextHeaderContentV1.BuilderV1 marketContextHeaderContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      CommittedSnapshotV1 snapshot) {
     List<String> ids = sortedMarketIdsForActiveFilter(snapshot);
     int advancing = 0;
     int declining = 0;
@@ -11340,7 +11317,7 @@ public final class TradingTerminalDialogPlugin
     long bestPpm = Long.MIN_VALUE;
     long worstPpm = Long.MAX_VALUE;
     for (String instrumentId : ids) {
-      FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
       if (market == null) {
         failed++;
         continue;
@@ -11449,7 +11426,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ContextHeaderContentV1.BuilderV1 ordersContextHeaderContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      CommittedSnapshotV1 snapshot) {
     String riskLine = label("sxb.ui.runtime.risk", "RISK") + " " + riskStateText(snapshot);
     if (terminalOrderHistory) {
       int completed = 0;
@@ -11534,8 +11511,8 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ContextHeaderContentV1.BuilderV1 accountContextHeaderContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
-    CashAccountSnapshotV1 account = snapshot.account();
+      CommittedSnapshotV1 snapshot) {
+    CashTradingAccountReadViewV1 account = snapshot.account();
     long netAssets = accountNetAssetsMinorUnits(snapshot);
     return ContextHeaderContentV1.builder()
         .leading(contextHeaderTitle(WorkspaceId.ACCOUNT), ContextHeaderContentV1.ToneV1.ACCENT)
@@ -11545,7 +11522,7 @@ public final class TradingTerminalDialogPlugin
                 + (netAssets == Long.MIN_VALUE ? "-" : money(netAssets)),
             label("sxb.ui.runtime.available_to_withdraw", "Withdrawable")
                 + " "
-                + money(account.availableToWithdraw().minorUnits()),
+                + money(snapshot.availableToWithdrawMinorUnits()),
             ContextHeaderContentV1.ToneV1.ACCENT)
         .detail(
             label("sxb.ui.runtime.cash_balance", "Cash balance")
@@ -11558,7 +11535,7 @@ public final class TradingTerminalDialogPlugin
                 + "   "
                 + label("sxb.ui.runtime.position_value", "POSITION VALUE")
                 + " "
-                + money(account.positionValue().minorUnits()),
+                + money(snapshot.positionValueMinorUnits()),
             ContextHeaderContentV1.ToneV1.MUTED)
         .detailRight(
             label("sxb.ui.runtime.risk", "Risk")
@@ -11574,7 +11551,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ContextHeaderContentV1.BuilderV1 companyContextHeaderContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      CommittedSnapshotV1 snapshot) {
     Optional<CompanyCatalogEntryV1> catalogCompany = selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
       CompanyCatalogEntryV1 entry = catalogCompany.get();
@@ -11667,7 +11644,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ContextHeaderContentV1.BuilderV1 diagnosticsContextHeaderContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      CommittedSnapshotV1 snapshot) {
     PersistenceStatusSummaryV1 status = safePersistenceStatus();
     boolean saveReady = status.writeAllowed() && status.writePipelineEnabled();
     return ContextHeaderContentV1.builder()
@@ -11685,7 +11662,7 @@ public final class TradingTerminalDialogPlugin
                 ? ContextHeaderContentV1.ToneV1.SUCCESS
                 : ContextHeaderContentV1.ToneV1.CRITICAL)
         .detail(
-            snapshot.marketStates().size()
+            snapshot.markets().size()
                 + " "
                 + label("sxb.ui.market.listed_companies", "listed companies")
                 + "   "
@@ -11695,7 +11672,7 @@ public final class TradingTerminalDialogPlugin
                 + "   "
                 + label("sxb.ui.runtime.positions", "POSITIONS")
                 + " "
-                + snapshot.positions().size()
+                + snapshot.positionLots().size()
                 + "   "
                 + label("sxb.ui.runtime.risk", "RISK")
                 + " "
@@ -11726,8 +11703,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private static ContextHeaderContentV1.ToneV1 contextHeaderRiskTone(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static ContextHeaderContentV1.ToneV1 contextHeaderRiskTone(CommittedSnapshotV1 snapshot) {
     if (!snapshot.riskResult().isPresent()) {
       return ContextHeaderContentV1.ToneV1.WARNING;
     }
@@ -11831,7 +11807,7 @@ public final class TradingTerminalDialogPlugin
           8f);
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
+    CommittedSnapshotV1 current = displaySnapshot().get();
     ensureSelectedMarket(current);
     switch (navigation.current()) {
       case INSTRUMENT:
@@ -11907,7 +11883,7 @@ public final class TradingTerminalDialogPlugin
       addWorkstationFeedback(ui);
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
+    CommittedSnapshotV1 current = displaySnapshot().get();
     switch (workspace) {
       case ORDERS:
         renderOrdersHeader(ui, current);
@@ -11946,7 +11922,7 @@ public final class TradingTerminalDialogPlugin
         || workspace == WorkspaceId.ACCOUNT
         || workspace == WorkspaceId.DIAGNOSTICS) {
       float visibleWidth = companyResearchTabsVisibleWidth(x, width);
-      CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().orElse(null);
+      CommittedSnapshotV1 current = displaySnapshot().orElse(null);
       ReadOnlyDataContentV1 content;
       if (current == null) {
         content =
@@ -11974,7 +11950,7 @@ public final class TradingTerminalDialogPlugin
       float y,
       float width,
       float height,
-      CoreSessionRuntimeReadSnapshotV1 current) {
+      CommittedSnapshotV1 current) {
     switch (workspace) {
       case ORDERS:
         renderOrdersSidePanel(width, height, current);
@@ -12000,7 +11976,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void renderOrdersHeader(TooltipMakerAPI ui, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void renderOrdersHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
     ui.setParaFontDefault();
     int buys = 0;
     int sells = 0;
@@ -12031,7 +12007,7 @@ public final class TradingTerminalDialogPlugin
             + " "
             + sells
             + "   "
-            + snapshot.fillViews().size()
+            + snapshot.account().recentFills().size()
             + " "
             + label("sxb.ui.orders.fills", "fills"),
         WORKSTATION_INFO,
@@ -12053,8 +12029,8 @@ public final class TradingTerminalDialogPlugin
         2f);
   }
 
-  private void renderAccountHeader(TooltipMakerAPI ui, CoreSessionRuntimeReadSnapshotV1 snapshot) {
-    CashAccountSnapshotV1 account = snapshot.account();
+  private void renderAccountHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
+    CashTradingAccountReadViewV1 account = snapshot.account();
     long netAssets = accountNetAssetsMinorUnits(snapshot);
     ui.setParaFontDefault();
     addFittedPara(
@@ -12078,15 +12054,15 @@ public final class TradingTerminalDialogPlugin
             + "   "
             + label("sxb.ui.runtime.position_value", "POSITION VALUE")
             + " "
-            + money(account.positionValue().minorUnits())
+            + money(snapshot.positionValueMinorUnits())
             + "   "
             + label("sxb.ui.runtime.available_to_withdraw", "WITHDRAWABLE")
             + " "
-            + money(account.availableToWithdraw().minorUnits())
+            + money(snapshot.availableToWithdrawMinorUnits())
             + "   "
             + label("sxb.ui.account.positions", "POSITIONS")
             + " "
-            + snapshot.positions().size()
+            + snapshot.positionLots().size()
             + "   "
             + label("sxb.ui.orders.section", "WORKING ORDERS")
             + " "
@@ -12099,7 +12075,7 @@ public final class TradingTerminalDialogPlugin
         2f);
   }
 
-  private void renderCompanyHeader(TooltipMakerAPI ui, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void renderCompanyHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
     ui.setParaFontDefault();
     Optional<CompanyCatalogEntryV1> catalogCompany = selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
@@ -12191,8 +12167,7 @@ public final class TradingTerminalDialogPlugin
         2f);
   }
 
-  private void renderDiagnosticsHeader(
-      TooltipMakerAPI ui, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void renderDiagnosticsHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
     PersistenceStatusSummaryV1 status = safePersistenceStatus();
     ui.setParaSmallOrbitron();
     addFittedPara(
@@ -12211,11 +12186,11 @@ public final class TradingTerminalDialogPlugin
             + " "
             + label("sxb.ui.runtime.generation", "GEN")
             + " "
-            + shortId(snapshot.identity().generationId().value())
+            + shortId(snapshot.observation().generationId().value())
             + "   "
             + label("sxb.ui.runtime.markets", "MARKETS")
             + " "
-            + snapshot.marketStates().size()
+            + snapshot.markets().size()
             + "   "
             + label("sxb.ui.orders.section", "ORDERS")
             + " "
@@ -12223,7 +12198,7 @@ public final class TradingTerminalDialogPlugin
             + "   "
             + label("sxb.ui.runtime.positions", "POSITIONS")
             + " "
-            + snapshot.positions().size(),
+            + snapshot.positionLots().size(),
         status.writeAllowed() ? WORKSTATION_INFO : WORKSTATION_ACCENT,
         2f);
   }
@@ -12259,7 +12234,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private CompanyResearchContentV1 companyResearchContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, int viewportHeight) {
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
     Optional<CompanyCatalogEntryV1> catalogCompany = selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
       return catalogCompanyContent(catalogCompany.get());
@@ -13327,7 +13302,7 @@ public final class TradingTerminalDialogPlugin
       return Optional.empty();
     }
     Price current = market.snapshot().cleanMark();
-    CoreSessionRuntimeReadSnapshotV1 snapshot = displaySnapshot().orElse(null);
+    CommittedSnapshotV1 snapshot = displaySnapshot().orElse(null);
     TradingRuntimeSessionV1 runtime = runtimeOptional.get();
     if (snapshot == companyValuationSnapshot
         && runtime == companyValuationRuntime
@@ -13467,8 +13442,7 @@ public final class TradingTerminalDialogPlugin
     readOnlyDataLayoutDirty = true;
   }
 
-  private void buildStaleInspectorView(
-      float width, float height, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void buildStaleInspectorView(float width, float height, CommittedSnapshotV1 snapshot) {
     clearTradingInspectorView();
     int viewWidth = Math.max(1, Math.round(width));
     int viewHeight = Math.max(1, Math.round(height));
@@ -13548,7 +13522,7 @@ public final class TradingTerminalDialogPlugin
         null);
   }
 
-  private ReadOnlyDataContentV1 ordersPageContent(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private ReadOnlyDataContentV1 ordersPageContent(CommittedSnapshotV1 snapshot) {
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     List<ReadOnlyDataContentV1.ActionV1> toolbar = new ArrayList<ReadOnlyDataContentV1.ActionV1>();
     blocks.add(
@@ -13650,7 +13624,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ReadOnlyDataContentV1 accountPageContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, int viewportHeight) {
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     blocks.add(
         readOnlyText(
@@ -13686,7 +13660,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private ReadOnlyDataContentV1 accountActivityContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, int viewportHeight) {
+      CommittedSnapshotV1 snapshot, int viewportHeight) {
     AccountActivityMode[] modes = {
       AccountActivityMode.LEDGER, AccountActivityMode.FILLS, AccountActivityMode.RISK
     };
@@ -13702,7 +13676,7 @@ public final class TradingTerminalDialogPlugin
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     int itemCount;
     if (accountActivityMode == AccountActivityMode.LEDGER) {
-      itemCount = snapshot.recentLedgerEvents().size();
+      itemCount = snapshot.account().recentLedgerEvents().size();
       if (itemCount == 0) {
         blocks.add(
             readOnlyText(
@@ -13712,7 +13686,7 @@ public final class TradingTerminalDialogPlugin
       } else {
         for (AccountLedgerEventV1 event :
             TradingListWindowV1.page(
-                snapshot.recentLedgerEvents(), accountActivityPage, capacity)) {
+                snapshot.account().recentLedgerEvents(), accountActivityPage, capacity)) {
           blocks.add(
               readOnlyText(
                   ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -13752,7 +13726,8 @@ public final class TradingTerminalDialogPlugin
         }
       }
     } else {
-      List<TradingFillViewV1> fills = new ArrayList<TradingFillViewV1>(snapshot.fillViews());
+      List<CashTradingAccountReadViewV1.FillV1> fills =
+          new ArrayList<CashTradingAccountReadViewV1.FillV1>(snapshot.account().recentFills());
       Collections.reverse(fills);
       itemCount = fills.size();
       if (itemCount == 0) {
@@ -13795,7 +13770,7 @@ public final class TradingTerminalDialogPlugin
         pager);
   }
 
-  private ReadOnlyDataContentV1 staleInspectorContent(CoreSessionRuntimeReadSnapshotV1 current) {
+  private ReadOnlyDataContentV1 staleInspectorContent(CommittedSnapshotV1 current) {
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     blocks.add(
         readOnlyText(
@@ -13839,7 +13814,7 @@ public final class TradingTerminalDialogPlugin
               ReadOnlyDataContentV1.ToneV1.MUTED,
               label("sxb.ui.order.no_market", "No committed market is available.")));
     }
-    CashAccountSnapshotV1 account = current.account();
+    CashTradingAccountReadViewV1 account = current.account();
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
@@ -13859,11 +13834,11 @@ public final class TradingTerminalDialogPlugin
             ReadOnlyDataContentV1.ToneV1.MUTED,
             label("sxb.ui.runtime.position_value", "Position value")
                 + " "
-                + money(account.positionValue().minorUnits())
+                + money(current.positionValueMinorUnits())
                 + "  "
                 + label("sxb.ui.runtime.positions", "Positions")
                 + " "
-                + current.positions().size()
+                + current.positionLots().size()
                 + "  "
                 + label("sxb.ui.runtime.active_orders", "Active orders")
                 + " "
@@ -13878,7 +13853,7 @@ public final class TradingTerminalDialogPlugin
           null);
     }
     String instrumentId = selected.get().snapshot().instrumentId();
-    PositionAggregate position = aggregatePositions(current.positions()).get(instrumentId);
+    PositionAggregate position = aggregatePositions(current.positionLots()).get(instrumentId);
     if (position != null
         && !position.overflow
         && position.units > 0L
@@ -13923,8 +13898,9 @@ public final class TradingTerminalDialogPlugin
                     + view.order().remainingQuantity().units()));
       }
     }
-    List<TradingFillViewV1> fills = new ArrayList<TradingFillViewV1>();
-    for (TradingFillViewV1 fill : current.fillViews()) {
+    List<CashTradingAccountReadViewV1.FillV1> fills =
+        new ArrayList<CashTradingAccountReadViewV1.FillV1>();
+    for (CashTradingAccountReadViewV1.FillV1 fill : current.account().recentFills()) {
       if (instrumentId.equals(fill.instrumentId())) {
         fills.add(fill);
       }
@@ -13935,7 +13911,8 @@ public final class TradingTerminalDialogPlugin
               ReadOnlyDataContentV1.TextRoleV1.SECTION,
               ReadOnlyDataContentV1.ToneV1.MUTED,
               label("sxb.ui.orders.fills", "Fills")));
-      for (TradingFillViewV1 fill : limited(TradingListWindowV1.latestFirst(fills, 3), 3)) {
+      for (CashTradingAccountReadViewV1.FillV1 fill :
+          limited(TradingListWindowV1.latestFirst(fills, 3), 3)) {
         blocks.add(
             readOnlyText(
                 ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -13969,8 +13946,8 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static AccountUnrealizedPnlReadViewV1 accountUnrealizedPnlSummary(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
-    return snapshot.unrealizedPnlSummary();
+      CommittedSnapshotV1 snapshot) {
+    return snapshot.account().unrealizedPnlSummary();
   }
 
   private static ReadOnlyDataContentV1.ToneV1 accountUnrealizedPnlTone(
@@ -14044,7 +14021,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void appendAccountRiskBlocks(
-      List<ReadOnlyDataContentV1.BlockV1> blocks, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      List<ReadOnlyDataContentV1.BlockV1> blocks, CommittedSnapshotV1 snapshot) {
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.SECTION,
@@ -14162,10 +14139,11 @@ public final class TradingTerminalDialogPlugin
         readOnlyColumn(label("sxb.ui.position.pnl", "P&L"), 0.18f, 80, UiTextAlignment.RIGHT));
   }
 
-  private List<ReadOnlyDataContentV1.RowV1> fillRows(List<TradingFillViewV1> fills) {
+  private List<ReadOnlyDataContentV1.RowV1> fillRows(
+      List<CashTradingAccountReadViewV1.FillV1> fills) {
     List<ReadOnlyDataContentV1.RowV1> rows =
         new ArrayList<ReadOnlyDataContentV1.RowV1>(fills.size());
-    for (TradingFillViewV1 fill : fills) {
+    for (CashTradingAccountReadViewV1.FillV1 fill : fills) {
       rows.add(
           new ReadOnlyDataContentV1.RowV1(
               fill.fillId(),
@@ -14208,8 +14186,7 @@ public final class TradingTerminalDialogPlugin
         title, columns, rows, selectedRowId == null ? "" : selectedRowId, selectionListener);
   }
 
-  private static ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(CommittedSnapshotV1 snapshot) {
     if (!snapshot.riskResult().isPresent()) {
       return ReadOnlyDataContentV1.ToneV1.WARNING;
     }
@@ -14355,7 +14332,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private CompanyNewsArchiveSnapshotV1 companyNewsArchiveForDisplay() {
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().orElse(null);
+    CommittedSnapshotV1 current = displaySnapshot().orElse(null);
     TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
     if (current == null) {
       companyNewsArchiveSnapshot = null;
@@ -14562,12 +14539,11 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void renderOrdersSidePanel(
-      float width, float height, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void renderOrdersSidePanel(float width, float height, CommittedSnapshotV1 snapshot) {
     buildTradingPanelView(width, height, ordersSidePanelContent(snapshot), 8, 5);
   }
 
-  private TradingFormContentV1 ordersSidePanelContent(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private TradingFormContentV1 ordersSidePanelContent(CommittedSnapshotV1 snapshot) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
         TradingFormContentV1.text(
@@ -14775,7 +14751,7 @@ public final class TradingTerminalDialogPlugin
     return new TradingFormContentV1(blocks);
   }
 
-  private TradingFormContentV1.ToneV1 riskTone(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private TradingFormContentV1.ToneV1 riskTone(CommittedSnapshotV1 snapshot) {
     if (!snapshot.riskResult().isPresent()) {
       return TradingFormContentV1.ToneV1.WARNING;
     }
@@ -14800,11 +14776,11 @@ public final class TradingTerminalDialogPlugin
 
   /** 公司侧栏始终说明公司行动能力状态，不能因分红 runtime 缺失留下整块空面板。 */
   private void renderCompanySidePanel(
-      float x, float y, float width, float height, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
     buildTradingPanelView(width, height, companySidePanelContent(snapshot), 8, 5);
   }
 
-  private TradingFormContentV1 companySidePanelContent(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private TradingFormContentV1 companySidePanelContent(CommittedSnapshotV1 snapshot) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
         TradingFormContentV1.text(
@@ -14856,7 +14832,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void appendSelectedCompanySideSummary(
-      List<TradingFormContentV1.BlockV1> blocks, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      List<TradingFormContentV1.BlockV1> blocks, CommittedSnapshotV1 snapshot) {
     Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(snapshot);
     if (!selected.isPresent()) {
       return;
@@ -14922,7 +14898,7 @@ public final class TradingTerminalDialogPlugin
             label("sxb.ui.company.blockers", "BLOCKERS") + " " + companyBlockerSummary(company)));
   }
 
-  private String companyLifecycleForSelected(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private String companyLifecycleForSelected(CommittedSnapshotV1 snapshot) {
     Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(snapshot);
     if (!selected.isPresent()) {
       return label("sxb.ui.company.not_available", "N/A");
@@ -14935,7 +14911,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void renderDiagnosticsSidePanel(
-      float x, float y, float width, float height, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      float x, float y, float width, float height, CommittedSnapshotV1 snapshot) {
     buildTradingPanelView(width, height, diagnosticsSidePanelContent(), 8, 5);
   }
 
@@ -15142,7 +15118,7 @@ public final class TradingTerminalDialogPlugin
         TradingListWindowV1.rowCapacity(height, fixedHeight, rowHeight, Math.max(1, maximumRows)));
   }
 
-  private String riskStateText(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private String riskStateText(CommittedSnapshotV1 snapshot) {
     if (!snapshot.riskResult().isPresent()) {
       return riskUnavailableReasonText(Optional.<StockRiskReasonCodeV1>empty());
     }
@@ -15712,7 +15688,7 @@ public final class TradingTerminalDialogPlugin
           6f);
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
+    CommittedSnapshotV1 current = displaySnapshot().get();
     ensureSelectedMarket(current);
     Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(current);
     if (!selected.isPresent()) {
@@ -15874,7 +15850,7 @@ public final class TradingTerminalDialogPlugin
                   .build()));
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
+    CommittedSnapshotV1 current = displaySnapshot().get();
     ensureSelectedMarket(current);
     Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(current);
     if (!selected.isPresent()) {
@@ -15999,9 +15975,9 @@ public final class TradingTerminalDialogPlugin
 
   private void applyChartViewportPreset(String presetId) {
     PriceChartViewportV1 next = PriceChartViewportV1.initial(0);
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (displayed.isPresent()) {
-      CoreSessionRuntimeReadSnapshotV1 current = displayed.get();
+      CommittedSnapshotV1 current = displayed.get();
       ensureSelectedMarket(current);
       Optional<FillStagedCommitMarketStateV1> selected = selectedMarket(current);
       if (selected.isPresent()) {
@@ -16035,10 +16011,10 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static List<PriceChartTradeSummaryV1.SummaryV1> chartTradeSummaries(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     List<PriceChartTradeSummaryV1.InputV1> inputs =
         new ArrayList<PriceChartTradeSummaryV1.InputV1>();
-    for (TradingFillViewV1 fill : snapshot.fillViews()) {
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
       if (!instrumentId.equals(fill.instrumentId())) {
         continue;
       }
@@ -16916,7 +16892,7 @@ public final class TradingTerminalDialogPlugin
           8f);
       return;
     }
-    Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();
+    Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (!displayed.isPresent()) {
       TooltipMakerAPI ticket = addWorkstationElement(x, y, width, height, false, false);
       ticket.addPara(
@@ -16927,7 +16903,7 @@ public final class TradingTerminalDialogPlugin
           10f);
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displayed.get();
+    CommittedSnapshotV1 current = displayed.get();
     if (isRuntimeViewStale()) {
       buildStaleInspectorView(width, height, current);
       return;
@@ -17338,7 +17314,7 @@ public final class TradingTerminalDialogPlugin
    * <p>滑杆拖动过程不触发 JNI；松开后的区域重建才会进入该缓存检查。
    */
   private void ensureMarginPreviewForTicket(
-      CoreSessionRuntimeReadSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
     if (ticketFinancing != TicketFinancing.MARGIN_LONG
         || ticketSide != TicketSide.BUY
         || ticketMode == TicketMode.STOP) {
@@ -17360,7 +17336,7 @@ public final class TradingTerminalDialogPlugin
       return;
     }
     String key =
-        current.identity().generationId()
+        current.observation().generationId()
             + ":"
             + market.snapshot().dayId()
             + ":"
@@ -17387,7 +17363,7 @@ public final class TradingTerminalDialogPlugin
             CashOrderTicketFactoryV1.create(
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 market.snapshot().instrumentId(),
-                current.identity().generationId(),
+                current.observation().generationId(),
                 market.snapshot().tick(),
                 market.snapshot().bid(),
                 market.snapshot().ask(),
@@ -17402,7 +17378,7 @@ public final class TradingTerminalDialogPlugin
             CashOrderTicketFactoryV1.createCustom(
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 market.snapshot().instrumentId(),
-                current.identity().generationId(),
+                current.observation().generationId(),
                 market.snapshot().tick(),
                 CashOrderTicketFactoryV1.TicketType.LIMIT_BUY,
                 quantity,
@@ -17427,7 +17403,7 @@ public final class TradingTerminalDialogPlugin
    * <p>保证金预览协议的最大数量与请求数量无关，但业务预览会校验当前数量；当前草稿失效时 用最小整手探针仍应能取得真实容量。
    */
   private long marginMaximumBuyQuantity(
-      CoreSessionRuntimeReadSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
     if (ticketFinancing != TicketFinancing.MARGIN_LONG
         || ticketSide != TicketSide.BUY
         || ticketMode == TicketMode.STOP) {
@@ -17447,7 +17423,7 @@ public final class TradingTerminalDialogPlugin
       }
     }
     String key =
-        current.identity().generationId()
+        current.observation().generationId()
             + ":"
             + market.snapshot().dayId()
             + ":"
@@ -17473,7 +17449,7 @@ public final class TradingTerminalDialogPlugin
             CashOrderTicketFactoryV1.create(
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 market.snapshot().instrumentId(),
-                current.identity().generationId(),
+                current.observation().generationId(),
                 market.snapshot().tick(),
                 market.snapshot().bid(),
                 market.snapshot().ask(),
@@ -17488,7 +17464,7 @@ public final class TradingTerminalDialogPlugin
             CashOrderTicketFactoryV1.createCustom(
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 market.snapshot().instrumentId(),
-                current.identity().generationId(),
+                current.observation().generationId(),
                 market.snapshot().tick(),
                 CashOrderTicketFactoryV1.TicketType.LIMIT_BUY,
                 probeQuantity,
@@ -17523,9 +17499,9 @@ public final class TradingTerminalDialogPlugin
   private void buildTradeTicket(
       float width,
       float height,
-      CoreSessionRuntimeReadSnapshotV1 current,
+      CommittedSnapshotV1 current,
       FillStagedCommitMarketStateV1 market) {
-    Map<String, PositionAggregate> positionAggregates = aggregatePositions(current.positions());
+    Map<String, PositionAggregate> positionAggregates = aggregatePositions(current.positionLots());
     PositionAggregate displayedPosition = positionAggregates.get(market.snapshot().instrumentId());
     boolean hasDisplayedPosition =
         displayedPosition != null
@@ -18168,7 +18144,7 @@ public final class TradingTerminalDialogPlugin
    */
   /** 右侧底部的位置卡只显示同一 committed 快照中的仓位、风险与可执行动作。 */
   private TradingFormContentV1 positionCardContent(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      CommittedSnapshotV1 snapshot,
       FillStagedCommitMarketStateV1 market,
       String instrumentId,
       int height,
@@ -18438,7 +18414,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static List<OrderV2> activeAutoBatchOrders(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     List<OrderV2> result = new ArrayList<OrderV2>();
     for (OrderReadViewV1 view : snapshot.activeOrders()) {
       OrderV2 order = view.order();
@@ -18452,7 +18428,7 @@ public final class TradingTerminalDialogPlugin
 
   private void appendPositionExitPriceBlocks(
       List<TradingFormContentV1.BlockV1> blocks,
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      CommittedSnapshotV1 snapshot,
       String instrumentId,
       long entryRaw) {
     Optional<Price> takeProfit = Optional.empty();
@@ -18541,13 +18517,11 @@ public final class TradingTerminalDialogPlugin
         + String.format(Locale.ROOT, "(%+.2f%%)", marginReturnPercent.doubleValue());
   }
 
-  private void buildAccountActionTicket(
-      float width, float height, CoreSessionRuntimeReadSnapshotV1 current) {
+  private void buildAccountActionTicket(float width, float height, CommittedSnapshotV1 current) {
     buildTradingPanelView(width, height, accountActionTicketContent(current), 10, 6);
   }
 
-  private TradingFormContentV1 accountActionTicketContent(
-      CoreSessionRuntimeReadSnapshotV1 current) {
+  private TradingFormContentV1 accountActionTicketContent(CommittedSnapshotV1 current) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
         TradingFormContentV1.text(
@@ -18573,7 +18547,7 @@ public final class TradingTerminalDialogPlugin
                 + "\n"
                 + label("sxb.ui.runtime.available_to_withdraw", "Available to withdraw")
                 + " "
-                + money(current.account().availableToWithdraw().minorUnits())));
+                + money(current.availableToWithdrawMinorUnits())));
     blocks.add(TradingFormContentV1.divider());
     blocks.add(
         TradingFormContentV1.text(
@@ -18733,7 +18707,7 @@ public final class TradingTerminalDialogPlugin
               TradingFormContentV1.ToneV1.INFO,
               label("sxb.ui.runtime.position_value", "Position value")
                   + " "
-                  + money(current.account().positionValue().minorUnits())
+                  + money(current.positionValueMinorUnits())
                   + "   "
                   + label("sxb.ui.runtime.active_orders", "Active orders")
                   + " "
@@ -19136,7 +19110,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 创建标的详情的稳定单行结构，后续只更新标签文字。 */
   private void buildStableQuotePanel(
-      TooltipMakerAPI ui, CoreSessionRuntimeReadSnapshotV1 snapshot, float width) {
+      TooltipMakerAPI ui, CommittedSnapshotV1 snapshot, float width) {
     ui.setParaFontDefault();
     LabelAPI title = addFittedPara(ui, " ", WORKSTATION_ACCENT, 1f);
     LabelAPI quote = addFittedPara(ui, " ", WORKSTATION_INFO, 0f);
@@ -19146,7 +19120,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 原地更新标的详情；所有行按 Tooltip 的真实字体宽度截断，避免自动换行叠字。 */
   private void updateStableQuotePanel(
-      TooltipMakerAPI ui, CoreSessionRuntimeReadSnapshotV1 snapshot, float width) {
+      TooltipMakerAPI ui, CommittedSnapshotV1 snapshot, float width) {
     QuotePanelState state = quotePanelState;
     if (state == null) {
       return;
@@ -19231,14 +19205,14 @@ public final class TradingTerminalDialogPlugin
     long units = 0L;
     BigDecimal cost = BigDecimal.ZERO;
     try {
-      for (PositionLotV1 lot : snapshot.positions()) {
+      for (CashTradingAccountReadViewV1.LotV1 lot : snapshot.positionLots()) {
         if (instrumentId.equals(lot.instrumentId())) {
-          units = Math.addExact(units, lot.signedQuantity());
+          units = Math.addExact(units, lot.signedQuantityUnits());
           cost =
               cost.add(
                   lot.costPerUnit()
                       .toBigDecimal()
-                      .multiply(BigDecimal.valueOf(lot.signedQuantity())));
+                      .multiply(BigDecimal.valueOf(lot.signedQuantityUnits())));
         }
       }
     } catch (ArithmeticException overflow) {
@@ -19331,7 +19305,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private Optional<RiskAccountProjectionReadViewV1> riskAccountProjection(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      CommittedSnapshotV1 snapshot) {
     Optional<TradingRuntimeSessionV1> runtimeOptional = displayRuntimeSession();
     TradingRuntimeSessionV1 runtime = runtimeOptional.orElse(null);
     if (riskProjectionCache != null
@@ -19420,7 +19394,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private static Color riskStateColor(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static Color riskStateColor(CommittedSnapshotV1 snapshot) {
     if (!snapshot.riskResult().isPresent() || !snapshot.riskResult().get().snapshot().isPresent()) {
       return WORKSTATION_ACCENT;
     }
@@ -19428,9 +19402,10 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 将同一工具的多批持仓压成一行玩家可读摘要。 */
-  private static Map<String, PositionAggregate> aggregatePositions(List<PositionLotV1> positions) {
+  private static Map<String, PositionAggregate> aggregatePositions(
+      List<CashTradingAccountReadViewV1.LotV1> positions) {
     Map<String, PositionAggregate> result = new TreeMap<String, PositionAggregate>();
-    for (PositionLotV1 position : positions) {
+    for (CashTradingAccountReadViewV1.LotV1 position : positions) {
       PositionAggregate aggregate = result.get(position.instrumentId());
       if (aggregate == null) {
         aggregate = new PositionAggregate();
@@ -19787,7 +19762,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 诊断主区使用共享只读滚动态，不再按 Tooltip 高度截断技术详情和事件时间线。 */
-  private ReadOnlyDataContentV1 diagnosticsMainContent(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private ReadOnlyDataContentV1 diagnosticsMainContent(CommittedSnapshotV1 snapshot) {
     PersistenceStatusSummaryV1 status = safePersistenceStatus();
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
     blocks.add(
@@ -19797,7 +19772,7 @@ public final class TradingTerminalDialogPlugin
             label("sxb.ui.diagnostic.runtime", "RUNTIME").toUpperCase(Locale.ROOT)));
     String clock = label("sxb.ui.diagnostic.not_available", "N/A");
     Optional<FillStagedCommitMarketStateV1> firstMarket =
-        snapshot.marketStates().values().stream().findFirst();
+        snapshot.markets().values().stream().findFirst();
     if (firstMarket.isPresent()) {
       clock =
           label("sxb.ui.chart.day", "DAY")
@@ -19814,7 +19789,7 @@ public final class TradingTerminalDialogPlugin
             ReadOnlyDataContentV1.ToneV1.INFO,
             label("sxb.ui.runtime.generation", "Generation")
                 + " "
-                + shortId(snapshot.identity().generationId().value())
+                + shortId(snapshot.observation().generationId().value())
                 + "   "
                 + clock
                 + "   "
@@ -19872,7 +19847,7 @@ public final class TradingTerminalDialogPlugin
             ReadOnlyDataContentV1.ToneV1.TEXT,
             label("sxb.ui.runtime.positions", "POSITION LOTS")
                 + " "
-                + snapshot.positions().size()
+                + snapshot.positionLots().size()
                 + "   "
                 + label("sxb.ui.orders.section", "ACTIVE ORDERS")
                 + " "
@@ -19906,7 +19881,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void appendDiagnosticsRiskTimelineBlocks(
-      List<ReadOnlyDataContentV1.BlockV1> blocks, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      List<ReadOnlyDataContentV1.BlockV1> blocks, CommittedSnapshotV1 snapshot) {
     RiskEventTimelineViewV1 timeline = riskTimeline(snapshot);
     blocks.add(
         readOnlyText(
@@ -19941,13 +19916,13 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private String diagnosticMarketStatusSummary(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private String diagnosticMarketStatusSummary(CommittedSnapshotV1 snapshot) {
     int active = 0;
     int suspended = 0;
     int delisting = 0;
     int settled = 0;
     int other = 0;
-    for (FillStagedCommitMarketStateV1 market : snapshot.marketStates().values()) {
+    for (FillStagedCommitMarketStateV1 market : snapshot.markets().values()) {
       switch (market.instrumentStatus()) {
         case ACTIVE:
           active++;
@@ -19998,7 +19973,7 @@ public final class TradingTerminalDialogPlugin
           + " "
           + persistenceStateText(persistence);
     }
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().get();
+    CommittedSnapshotV1 current = displaySnapshot().get();
     StringBuilder line =
         new StringBuilder(label("sxb.ui.runtime.risk", "RISK"))
             .append(' ')
@@ -20247,7 +20222,7 @@ public final class TradingTerminalDialogPlugin
    * <p>市场列表和订单表每帧会多次请求显示代码；逐次扫描全部市场会形成二次复杂度，并重复触发公司注册表读取。
    */
   private void ensureInstrumentMetadataIndex() {
-    CoreSessionRuntimeReadSnapshotV1 current = displaySnapshot().orElse(null);
+    CommittedSnapshotV1 current = displaySnapshot().orElse(null);
     TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
     if (current == instrumentMetadataSnapshot && runtime == instrumentMetadataRuntime) {
       return;
@@ -20269,7 +20244,7 @@ public final class TradingTerminalDialogPlugin
     }
     TreeMap<String, CompanyLifecycleStateV1> companies =
         new TreeMap<String, CompanyLifecycleStateV1>();
-    for (String instrumentId : current.marketStates().keySet()) {
+    for (String instrumentId : current.markets().keySet()) {
       if (runtime == null) {
         break;
       }
@@ -21191,7 +21166,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private List<PriceChartProjectedSeriesV1.CandleV1> projectedChartCandles(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     if (snapshot == chartProjectionSnapshot
         && Objects.equals(instrumentId, chartProjectionInstrumentId)
         && chartPeriod == chartProjectionPeriod) {
@@ -21210,41 +21185,26 @@ public final class TradingTerminalDialogPlugin
     }
     List<PriceChartProjectedSeriesV1.ExtremumV1> extremes =
         new ArrayList<PriceChartProjectedSeriesV1.ExtremumV1>();
-    for (FillStagedCommitRecordV1 record : snapshot.fills()) {
-      if (!instrumentId.equals(record.intent().instrumentId())) {
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+      if (!instrumentId.equals(fill.instrumentId())) {
         continue;
       }
       extremes.add(
           new PriceChartProjectedSeriesV1.ExtremumV1(
-              record.beforeMarketState().snapshot().dayId(),
-              record.proposal().tick(),
-              record.proposal().fillPrice().raw()));
-    }
-    if (extremes.isEmpty()) {
-      for (TradingFillViewV1 fill : snapshot.fillViews()) {
-        if (!instrumentId.equals(fill.instrumentId())) {
-          continue;
-        }
-        extremes.add(
-            new PriceChartProjectedSeriesV1.ExtremumV1(
-                fill.gameDay(), fill.transactionTick(), fill.fillPrice().raw()));
-      }
+              fill.gameDay(), fill.transactionTick(), fill.fillPrice().raw()));
     }
     chartProjectionSnapshot = snapshot;
     chartProjectionInstrumentId = instrumentId;
     chartProjectionPeriod = chartPeriod;
     chartProjectionCache =
         PriceChartProjectedSeriesV1.projectWithExtremes(
-            samples,
-            extremes,
-            chartPeriod,
-            CoreSessionRuntimeReadSnapshotV1.MAX_RECENT_PRICE_SAMPLES);
+            samples, extremes, chartPeriod, TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES);
     return chartProjectionCache;
   }
 
   /** 同一不可变快照和标的只读取一次按需价格历史，供当日区间与周期图表共享。 */
   private List<CommittedPriceSampleV1> committedPriceHistory(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     if (snapshot == chartHistorySnapshot
         && Objects.equals(instrumentId, chartHistoryInstrumentId)) {
       return chartHistoryCache;
@@ -21255,7 +21215,7 @@ public final class TradingTerminalDialogPlugin
             ? displayRuntime
                 .get()
                 .readPriceHistory(
-                    instrumentId, CoreSessionRuntimeReadSnapshotV1.MAX_RECENT_PRICE_SAMPLES)
+                    instrumentId, TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES)
             : Collections.<CommittedPriceSampleV1>emptyList();
     chartHistorySnapshot = snapshot;
     chartHistoryInstrumentId = instrumentId;
@@ -21456,7 +21416,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 在真实蜡烛桶上绘制公开事件三角；事件压力不参与价格或订单计算。 */
   private void drawChartEventMarkers(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      CommittedSnapshotV1 snapshot,
       String instrumentId,
       int startIndex,
       int endExclusive,
@@ -21519,7 +21479,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private List<PriceChartEventMarkerProjectionV1.InputV1> chartEventInputs(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     Optional<FillStagedCommitMarketStateV1> market = marketForInstrument(snapshot, instrumentId);
     if (!market.isPresent() || !market.get().participantContext().isPresent()) {
       return Collections.emptyList();
@@ -21537,7 +21497,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void drawChartOverlays(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      CommittedSnapshotV1 snapshot,
       String instrumentId,
       long currentTick,
       List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles,
@@ -21610,7 +21570,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private List<PriceChartOverlayProjectionV1.InputV1> chartOverlayInputs(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     List<PriceChartOverlayProjectionV1.InputV1> inputs =
         new ArrayList<PriceChartOverlayProjectionV1.InputV1>();
     marketForInstrument(snapshot, instrumentId)
@@ -21669,65 +21629,35 @@ public final class TradingTerminalDialogPlugin
           new PriceChartOverlayProjectionV1.InputV1(
               instrumentId, kind, line.get().raw(), -1L, -1L, "order-" + order.orderId()));
     }
-    for (FillStagedCommitRecordV1 record : snapshot.fills()) {
-      if (!instrumentId.equals(record.intent().instrumentId())) {
+    for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
+      if (!instrumentId.equals(fill.instrumentId())) {
         continue;
       }
-      PriceChartOverlayProjectionV1.Kind kind = chartFillKind(record);
       inputs.add(
           new PriceChartOverlayProjectionV1.InputV1(
               instrumentId,
-              kind,
-              record.proposal().fillPrice().raw(),
-              record.beforeMarketState().snapshot().dayId(),
-              record.proposal().tick(),
-              "fill-" + record.fillId()));
-    }
-    if (snapshot.fills().isEmpty()) {
-      for (TradingFillViewV1 fill : snapshot.fillViews()) {
-        if (!instrumentId.equals(fill.instrumentId())) {
-          continue;
-        }
-        inputs.add(
-            new PriceChartOverlayProjectionV1.InputV1(
-                instrumentId,
-                chartFillKind(snapshot, fill),
-                fill.fillPrice().raw(),
-                fill.gameDay(),
-                fill.transactionTick(),
-                "fill-" + fill.fillId()));
-      }
+              chartFillKind(snapshot, fill),
+              fill.fillPrice().raw(),
+              fill.gameDay(),
+              fill.transactionTick(),
+              "fill-" + fill.fillId()));
     }
     return inputs;
   }
 
-  private static PriceChartOverlayProjectionV1.Kind chartFillKind(FillStagedCommitRecordV1 record) {
-    LedgerTransactionKind ledgerKind = record.ledgerTransaction().kind();
-    if (record.intent().orderType() == OrderType.BASIC_STOP
-        || ledgerKind == LedgerTransactionKind.LIQUIDATION
-        || ledgerKind == LedgerTransactionKind.TERMINATION_SETTLEMENT) {
-      return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
-    }
-    return record.intent().side() == OrderSide.BUY
-        ? PriceChartOverlayProjectionV1.Kind.BUY_FILL
-        : PriceChartOverlayProjectionV1.Kind.SELL_FILL;
-  }
-
   private static PriceChartOverlayProjectionV1.Kind chartFillKind(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, TradingFillViewV1 fill) {
-    Optional<String> orderId = fill.orderId();
-    if (orderId.isPresent()) {
-      for (OrderReadViewV1 order : snapshot.activeOrders()) {
-        if (orderId.get().equals(order.order().orderId())
-            && order.order().orderType() == OrderType.BASIC_STOP) {
-          return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
-        }
+      CommittedSnapshotV1 snapshot, CashTradingAccountReadViewV1.FillV1 fill) {
+    String orderId = fill.orderId();
+    for (OrderReadViewV1 order : snapshot.activeOrders()) {
+      if (orderId.equals(order.order().orderId())
+          && order.order().orderType() == OrderType.BASIC_STOP) {
+        return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
       }
-      for (OrderReadViewV1 order : snapshot.terminalOrders()) {
-        if (orderId.get().equals(order.order().orderId())
-            && order.order().orderType() == OrderType.BASIC_STOP) {
-          return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
-        }
+    }
+    for (OrderReadViewV1 order : snapshot.terminalOrders()) {
+      if (orderId.equals(order.order().orderId())
+          && order.order().orderType() == OrderType.BASIC_STOP) {
+        return PriceChartOverlayProjectionV1.Kind.RISK_FILL;
       }
     }
     return fill.side() == OrderSide.BUY
@@ -21907,21 +21837,21 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static OptionalLong averagePositionCostRaw(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+      CommittedSnapshotV1 snapshot, String instrumentId) {
     long units = 0L;
     BigDecimal totalCost = BigDecimal.ZERO;
     try {
-      for (PositionLotV1 position : snapshot.positions()) {
+      for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
         if (!instrumentId.equals(position.instrumentId())) {
           continue;
         }
-        units = Math.addExact(units, position.signedQuantity());
+        units = Math.addExact(units, position.signedQuantityUnits());
         totalCost =
             totalCost.add(
                 position
                     .costPerUnit()
                     .toBigDecimal()
-                    .multiply(BigDecimal.valueOf(position.signedQuantity())));
+                    .multiply(BigDecimal.valueOf(position.signedQuantityUnits())));
       }
       if (units <= 0L) {
         return OptionalLong.empty();
@@ -22389,7 +22319,7 @@ public final class TradingTerminalDialogPlugin
     GL11.glPopAttrib();
   }
 
-  private Optional<CoreSessionRuntimeReadSnapshotV1> renderRuntimeSession(TextPanelAPI text) {
+  private Optional<CommittedSnapshotV1> renderRuntimeSession(TextPanelAPI text) {
     try {
       Optional<? extends TradingRuntimeSessionV1> runtimeOptional = runtimeProvider.read();
       if (!runtimeOptional.isPresent()) {
@@ -22408,7 +22338,7 @@ public final class TradingTerminalDialogPlugin
       renderedRuntime = Optional.of(runtime);
 
       // 一次读取快照同时提供账户、持仓、活动订单和市场状态；若在此拼接独立读取，标签和命令选项可能来自不同代际或 tick。
-      CoreSessionRuntimeReadSnapshotV1 snapshot =
+      CommittedSnapshotV1 snapshot =
           runtime.readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       // 本次渲染后续的工具代码、名称和物料文本必须读取刚捕获的同一快照，不能继续使用上一次刷新结果。
       runtimeSnapshot = Optional.of(snapshot);
@@ -22423,9 +22353,9 @@ public final class TradingTerminalDialogPlugin
               : null;
       ensureSelectedMarket(snapshot);
       if (text != null) {
-        CashAccountSnapshotV1 account = snapshot.account();
+        CashTradingAccountReadViewV1 account = snapshot.account();
         Optional<FillStagedCommitMarketStateV1> market = selectedMarket(snapshot);
-        int positions = snapshot.positions().size();
+        int positions = snapshot.positionLots().size();
         int activeOrders = snapshot.activeOrders().size();
         text.addPara(
             label("sxb.ui.runtime.section", "Trading session")
@@ -22448,7 +22378,7 @@ public final class TradingTerminalDialogPlugin
                   + " | "
                   + label("sxb.ui.runtime.position_value", "Position value")
                   + ": "
-                  + money(account.positionValue().minorUnits()));
+                  + money(snapshot.positionValueMinorUnits()));
           text.addPara(
               label("sxb.ui.runtime.positions", "Position lots")
                   + ": "
@@ -22464,7 +22394,7 @@ public final class TradingTerminalDialogPlugin
         if (navigation.current() == WorkspaceId.MARKETS
             && assetFilter != AssetFilter.FUTURES
             && assetFilter != AssetFilter.FUNDS
-            && snapshot.marketStates().size() > 1) {
+            && snapshot.markets().size() > 1) {
           renderMarketDirectory(text, snapshot);
         }
         if (assetFilter == AssetFilter.FUTURES) {
@@ -22507,7 +22437,7 @@ public final class TradingTerminalDialogPlugin
           renderActiveOrders(text, snapshot.activeOrders());
         }
         if (navigation.current() == WorkspaceId.ORDERS) {
-          renderRecentFills(text, snapshot.fillViews());
+          renderRecentFills(text, snapshot.account().recentFills());
         }
       }
       return Optional.of(snapshot);
@@ -22538,7 +22468,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 返回可用于只读展示的快照；权威读取失败时允许继续展示最后一次已提交画面。 */
-  private Optional<CoreSessionRuntimeReadSnapshotV1> displaySnapshot() {
+  private Optional<CommittedSnapshotV1> displaySnapshot() {
     return RuntimeSnapshotDisplayPolicyV1.display(runtimeSnapshot, displayRuntimeSnapshot);
   }
 
@@ -22552,10 +22482,10 @@ public final class TradingTerminalDialogPlugin
     return RuntimeSnapshotDisplayPolicyV1.isStale(runtimeSnapshot, displayRuntimeSnapshot);
   }
 
-  private void ensureSelectedMarket(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void ensureSelectedMarket(CommittedSnapshotV1 snapshot) {
     Set<String> held = heldInstrumentIds(snapshot);
     Set<String> activeOrderInstruments = activeOrderInstrumentIds(snapshot);
-    if (selectedInstrumentId != null && snapshot.marketStates().containsKey(selectedInstrumentId)) {
+    if (selectedInstrumentId != null && snapshot.markets().containsKey(selectedInstrumentId)) {
       if (held.contains(selectedInstrumentId)
           || activeOrderInstruments.contains(selectedInstrumentId)
           || (hasCurrentEconomicCoverage(snapshot, selectedInstrumentId)
@@ -22563,7 +22493,7 @@ public final class TradingTerminalDialogPlugin
         return;
       }
     }
-    for (String instrumentId : snapshot.marketStates().keySet()) {
+    for (String instrumentId : snapshot.markets().keySet()) {
       if (isCatalogBackedInstrument(instrumentId)
           && hasCurrentEconomicCoverage(snapshot, instrumentId)) {
         selectInstrument(instrumentId);
@@ -22571,26 +22501,24 @@ public final class TradingTerminalDialogPlugin
       }
     }
     for (String instrumentId : held) {
-      if (snapshot.marketStates().containsKey(instrumentId)) {
+      if (snapshot.markets().containsKey(instrumentId)) {
         selectInstrument(instrumentId);
         return;
       }
     }
     for (String instrumentId : activeOrderInstruments) {
-      if (snapshot.marketStates().containsKey(instrumentId)) {
+      if (snapshot.markets().containsKey(instrumentId)) {
         selectInstrument(instrumentId);
         return;
       }
     }
-    Optional<FillStagedCommitMarketStateV1> primary = snapshot.marketState();
+    Optional<FillStagedCommitMarketStateV1> primary = snapshot.primaryMarket();
     if (primary.isPresent()) {
       selectInstrument(primary.get().snapshot().instrumentId());
       return;
     }
     selectInstrument(
-        snapshot.marketStates().isEmpty()
-            ? null
-            : snapshot.marketStates().keySet().iterator().next());
+        snapshot.markets().isEmpty() ? null : snapshot.markets().keySet().iterator().next());
   }
 
   /** 标的切换必须清理与该市场绑定的票据草稿，避免把旧价格或空头模式带到新公司。 */
@@ -22612,15 +22540,14 @@ public final class TradingTerminalDialogPlugin
     clearChartHover();
   }
 
-  private Optional<FillStagedCommitMarketStateV1> selectedMarket(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private Optional<FillStagedCommitMarketStateV1> selectedMarket(CommittedSnapshotV1 snapshot) {
     if (selectedInstrumentId != null) {
-      FillStagedCommitMarketStateV1 selected = snapshot.marketStates().get(selectedInstrumentId);
+      FillStagedCommitMarketStateV1 selected = snapshot.markets().get(selectedInstrumentId);
       if (selected != null) {
         return Optional.of(selected);
       }
     }
-    return snapshot.marketState();
+    return snapshot.primaryMarket();
   }
 
   private boolean showsAccountSummary() {
@@ -22644,9 +22571,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void renderCompanyResearch(
-      TextPanelAPI text,
-      CoreSessionRuntimeReadSnapshotV1 runtimeState,
-      TradingRuntimeSessionV1 runtime) {
+      TextPanelAPI text, CommittedSnapshotV1 runtimeState, TradingRuntimeSessionV1 runtime) {
     Optional<CompanyCatalogEntryV1> catalogCompany = selectedCatalogCompanyEntry();
     if (catalogCompany.isPresent()) {
       CompanyCatalogEntryV1 entry = catalogCompany.get();
@@ -22697,9 +22622,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void renderCompanyLifecycle(
-      TextPanelAPI text,
-      CoreSessionRuntimeReadSnapshotV1 runtimeState,
-      FillStagedCommitMarketStateV1 market) {
+      TextPanelAPI text, CommittedSnapshotV1 runtimeState, FillStagedCommitMarketStateV1 market) {
     String instrumentId = market.snapshot().instrumentId();
     Optional<CompanyLifecycleTerminalStatusReadViewV1> lifecycleOptional =
         runtimeState.lifecycleTerminalStatus(instrumentId);
@@ -22758,7 +22681,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private boolean terminationSettlementReady(CoreSessionRuntimeReadSnapshotV1 current) {
+  private boolean terminationSettlementReady(CommittedSnapshotV1 current) {
     if (!renderedRuntime.isPresent()) {
       return false;
     }
@@ -23036,14 +22959,13 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void renderMarketDirectory(
-      TextPanelAPI text, CoreSessionRuntimeReadSnapshotV1 runtimeState) {
+  private void renderMarketDirectory(TextPanelAPI text, CommittedSnapshotV1 runtimeState) {
     text.addPara(label("sxb.ui.runtime.markets", "Available markets"), Color.CYAN);
     for (String instrumentId :
         limited(
-            new ArrayList<String>(runtimeState.marketStates().keySet()),
+            new ArrayList<String>(runtimeState.markets().keySet()),
             displaySettings.visibleMarketLimit())) {
-      FillStagedCommitMarketStateV1 market = runtimeState.marketStates().get(instrumentId);
+      FillStagedCommitMarketStateV1 market = runtimeState.markets().get(instrumentId);
       String marker = instrumentId.equals(selectedInstrumentId) ? "> " : "  ";
       text.addPara(
           marker
@@ -23064,9 +22986,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void renderPriceChange(
-      TextPanelAPI text,
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
-      FillStagedCommitMarketStateV1 current) {
+      TextPanelAPI text, CommittedSnapshotV1 snapshot, FillStagedCommitMarketStateV1 current) {
     Optional<Price> previous = snapshot.previousCleanMark(current.snapshot().instrumentId());
     if (!previous.isPresent()) {
       return;
@@ -23163,7 +23083,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private List<OrderReadViewV1> filteredOrders(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private List<OrderReadViewV1> filteredOrders(CommittedSnapshotV1 snapshot) {
     if (terminalOrderHistory) {
       return snapshot.terminalOrders();
     }
@@ -23176,8 +23096,7 @@ public final class TradingTerminalDialogPlugin
     return result;
   }
 
-  private void ensureSelectedOrder(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, List<OrderReadViewV1> filtered) {
+  private void ensureSelectedOrder(CommittedSnapshotV1 snapshot, List<OrderReadViewV1> filtered) {
     if (selectedOrderId != null) {
       for (OrderReadViewV1 view : filtered) {
         if (selectedOrderId.equals(view.order().orderId())) {
@@ -23188,7 +23107,7 @@ public final class TradingTerminalDialogPlugin
     selectedOrderId = filtered.isEmpty() ? null : filtered.get(0).order().orderId();
   }
 
-  private Optional<OrderReadViewV1> selectedOrder(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private Optional<OrderReadViewV1> selectedOrder(CommittedSnapshotV1 snapshot) {
     if (selectedOrderId == null) {
       return Optional.empty();
     }
@@ -23284,8 +23203,8 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static Optional<FillStagedCommitMarketStateV1> marketForInstrument(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
-    FillStagedCommitMarketStateV1 market = snapshot.marketStates().get(instrumentId);
+      CommittedSnapshotV1 snapshot, String instrumentId) {
+    FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
     return market == null ? Optional.<FillStagedCommitMarketStateV1>empty() : Optional.of(market);
   }
 
@@ -23293,7 +23212,7 @@ public final class TradingTerminalDialogPlugin
     return creditAmountFormatter.compactCredits(minorUnits);
   }
 
-  private void renderRisk(TextPanelAPI text, CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private void renderRisk(TextPanelAPI text, CommittedSnapshotV1 snapshot) {
     Optional<RiskAccountProjectionReadViewV1> projectionOptional = riskAccountProjection(snapshot);
     if (!projectionOptional.isPresent()) {
       text.addPara(
@@ -23508,12 +23427,14 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void renderRecentFills(TextPanelAPI text, List<TradingFillViewV1> fills) {
+  private void renderRecentFills(
+      TextPanelAPI text, List<CashTradingAccountReadViewV1.FillV1> fills) {
     if (fills.isEmpty()) {
       return;
     }
     text.addPara(label("sxb.ui.orders.fills", "Recent fills"), Color.CYAN);
-    for (TradingFillViewV1 fill : limited(fills, displaySettings.visibleFillLimit())) {
+    for (CashTradingAccountReadViewV1.FillV1 fill :
+        limited(fills, displaySettings.visibleFillLimit())) {
       text.addPara(
           "  "
               + sideText(fill.side())
@@ -23581,7 +23502,7 @@ public final class TradingTerminalDialogPlugin
     if (routeLegacyStockDialogToNativeTicket(ticketType, true)) {
       return;
     }
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+    Optional<CommittedSnapshotV1> current = runtimeSnapshot;
     if (!current.isPresent() || !selectedMarket(current.get()).isPresent()) {
       setFeedback(label("sxb.ui.order.no_market", "No committed market is available."), true);
       render();
@@ -23680,7 +23601,7 @@ public final class TradingTerminalDialogPlugin
     navigation = navigation.select(WorkspaceId.INSTRUMENT);
     workstationInspectorOpen = true;
     if (priceTarget && ticketMode != TicketMode.MARKET) {
-      Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+      Optional<CommittedSnapshotV1> current = runtimeSnapshot;
       Optional<FillStagedCommitMarketStateV1> market =
           current.isPresent() ? selectedMarket(current.get()) : Optional.empty();
       if (!market.isPresent()) {
@@ -24213,7 +24134,7 @@ public final class TradingTerminalDialogPlugin
       return OptionalLong.empty();
     }
     PositionAggregate position =
-        aggregatePositions(runtimeSnapshot.get().positions()).get(selectedInstrumentId);
+        aggregatePositions(runtimeSnapshot.get().positionLots()).get(selectedInstrumentId);
     if (position == null
         || position.units <= 0L
         || position.overflow
@@ -24365,7 +24286,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void preparePositionCloseDraft(int percentage) {
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+    Optional<CommittedSnapshotV1> current = runtimeSnapshot;
     if (percentage < POSITION_CLOSE_MIN_PERCENT
         || percentage > POSITION_CLOSE_MAX_PERCENT
         || !current.isPresent()
@@ -24429,7 +24350,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void fillTicketQuantityToPosition() {
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+    Optional<CommittedSnapshotV1> current = runtimeSnapshot;
     if (!current.isPresent()) {
       return;
     }
@@ -24487,7 +24408,7 @@ public final class TradingTerminalDialogPlugin
 
   /** 使用后端同一预占公式反推包含费用、冲击和价格缓冲后的最大可买整手数量。 */
   private long maximumAffordableCashBuyQuantity(
-      CoreSessionRuntimeReadSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
+      CommittedSnapshotV1 current, FillStagedCommitMarketStateV1 market) {
     if (ticketSide != TicketSide.BUY || ticketFinancing != TicketFinancing.CASH) {
       return 0L;
     }
@@ -24562,7 +24483,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 保证金票据使用风险快照中的可用保证金，现金余额不能再当作购买力展示。 */
-  private String ticketAvailableMarginText(CoreSessionRuntimeReadSnapshotV1 current) {
+  private String ticketAvailableMarginText(CommittedSnapshotV1 current) {
     return current
         .riskResult()
         .flatMap(result -> result.snapshot())
@@ -24571,7 +24492,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   /** 现金提单最多只能动用未被保证金质押的部分，避免同一笔现金重复使用。 */
-  private long ticketSpendableCashMinorUnits(CoreSessionRuntimeReadSnapshotV1 current) {
+  private long ticketSpendableCashMinorUnits(CommittedSnapshotV1 current) {
     long cashFree = current.account().cashFree().minorUnits();
     if (!current.riskResult().isPresent() || !current.riskResult().get().snapshot().isPresent()) {
       return 0L;
@@ -24580,7 +24501,7 @@ public final class TradingTerminalDialogPlugin
     return available <= 0L ? 0L : Math.min(Math.max(0L, cashFree), available);
   }
 
-  private String ticketSpendableCashText(CoreSessionRuntimeReadSnapshotV1 current) {
+  private String ticketSpendableCashText(CommittedSnapshotV1 current) {
     return money(ticketSpendableCashMinorUnits(current));
   }
 
@@ -24613,23 +24534,22 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private String ticketPositionLine(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+  private String ticketPositionLine(CommittedSnapshotV1 snapshot, String instrumentId) {
     long units = 0L;
     long shortPositionUnits = shortUnits(snapshot, instrumentId).orElse(0L);
     BigDecimal totalCost = BigDecimal.ZERO;
     try {
-      for (PositionLotV1 position : snapshot.positions()) {
+      for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
         if (!instrumentId.equals(position.instrumentId())) {
           continue;
         }
-        units = Math.addExact(units, position.signedQuantity());
+        units = Math.addExact(units, position.signedQuantityUnits());
         totalCost =
             totalCost.add(
                 position
                     .costPerUnit()
                     .toBigDecimal()
-                    .multiply(BigDecimal.valueOf(position.signedQuantity())));
+                    .multiply(BigDecimal.valueOf(position.signedQuantityUnits())));
       }
       if (units <= 0L && shortPositionUnits <= 0L) {
         return label("sxb.ui.company.position_units", "POSITION") + " 0";
@@ -24775,7 +24695,7 @@ public final class TradingTerminalDialogPlugin
       setClockAlignmentFeedback();
       return Optional.empty();
     }
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+    Optional<CommittedSnapshotV1> current = runtimeSnapshot;
     if (!current.isPresent()) {
       setFeedback(label("sxb.ui.order.no_market", "No committed market is available."), true);
       render();
@@ -24787,11 +24707,11 @@ public final class TradingTerminalDialogPlugin
       render();
       return Optional.empty();
     }
-    CoreSessionRuntimeReadSnapshotV1 runtimeState = current.get();
+    CommittedSnapshotV1 runtimeState = current.get();
     FillStagedCommitMarketStateV1 market = selected.get();
     return Optional.of(
         new CommittedOrderContext(
-            runtimeState.identity().generationId(),
+            runtimeState.observation().generationId(),
             market.snapshot().instrumentId(),
             market.snapshot().tick(),
             market.snapshot().bid(),
@@ -24969,20 +24889,21 @@ public final class TradingTerminalDialogPlugin
     render();
   }
 
-  private OptionalLong sellableQuantity(Optional<CoreSessionRuntimeReadSnapshotV1> current) {
+  private OptionalLong sellableQuantity(Optional<CommittedSnapshotV1> current) {
     if (!current.isPresent() || !selectedMarket(current.get()).isPresent()) {
       return OptionalLong.empty();
     }
     try {
       return CASH_SELLABLE_QUANTITY_PROJECTION.sellableLongUnits(
-          current.get().positions(), selectedMarket(current.get()).get().snapshot().instrumentId());
+          current.get().positionLots(),
+          selectedMarket(current.get()).get().snapshot().instrumentId());
     } catch (ArithmeticException | IllegalArgumentException exception) {
       return OptionalLong.empty();
     }
   }
 
   /** 从同一已提交风险视图汇总当前标的的空头单位，供回补 MAX 使用。 */
-  private OptionalLong shortUnits(CoreSessionRuntimeReadSnapshotV1 snapshot, String instrumentId) {
+  private OptionalLong shortUnits(CommittedSnapshotV1 snapshot, String instrumentId) {
     if (instrumentId == null || instrumentId.isEmpty()) {
       return OptionalLong.empty();
     }
@@ -25009,7 +24930,7 @@ public final class TradingTerminalDialogPlugin
       setClockAlignmentFeedback();
       return;
     }
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+    Optional<CommittedSnapshotV1> current = runtimeSnapshot;
     if (!current.isPresent() || !selectedMarket(current.get()).isPresent()) {
       setFeedback(label("sxb.ui.order.no_market", "No committed market is available."), true);
       render();
@@ -25156,7 +25077,7 @@ public final class TradingTerminalDialogPlugin
       setClockAlignmentFeedback();
       return;
     }
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
+    Optional<CommittedSnapshotV1> current = runtimeSnapshot;
     if (!current.isPresent()) {
       logUiSummary("cancelOrder=unavailable order=" + orderId);
       setFeedback(
@@ -25194,7 +25115,7 @@ public final class TradingTerminalDialogPlugin
             OrderStatus.CANCELLED,
             OrderReasonCode.USER_CANCELLED,
             tick,
-            current.get().identity().generationId(),
+            current.get().observation().generationId(),
             "sxb-ui-cancel-" + suffix);
     logUiSummary(
         "cancelOrder=request order="
@@ -25502,7 +25423,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void configureOptions(Optional<CoreSessionRuntimeReadSnapshotV1> current) {
+  private void configureOptions(Optional<CommittedSnapshotV1> current) {
     OptionPanelAPI options = dialog.getOptionPanel();
     options.clearOptions();
     if (current.isPresent()) {
@@ -25625,14 +25546,13 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void addMarketSelectionOptions(
-      OptionPanelAPI options, CoreSessionRuntimeReadSnapshotV1 current) {
-    if (current.marketStates().size() <= 1) {
+  private void addMarketSelectionOptions(OptionPanelAPI options, CommittedSnapshotV1 current) {
+    if (current.markets().size() <= 1) {
       return;
     }
     for (String instrumentId :
         limited(
-            new ArrayList<String>(current.marketStates().keySet()),
+            new ArrayList<String>(current.markets().keySet()),
             displaySettings.visibleMarketLimit())) {
       options.addOption(
           String.format(
@@ -25741,8 +25661,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void addTradeOptions(
-      OptionPanelAPI options, Optional<CoreSessionRuntimeReadSnapshotV1> current) {
+  private void addTradeOptions(OptionPanelAPI options, Optional<CommittedSnapshotV1> current) {
     options.addOption(
         String.format(
             Locale.ROOT,
@@ -25819,7 +25738,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private void addCancelOptions(OptionPanelAPI options, CoreSessionRuntimeReadSnapshotV1 current) {
+  private void addCancelOptions(OptionPanelAPI options, CommittedSnapshotV1 current) {
     for (OrderReadViewV1 view :
         limited(current.activeOrders(), displaySettings.visibleOrderLimit())) {
       // 标签刻意保持简短，但 optionData 保留乐观撤单命令所需的完整订单 ID。
@@ -26798,16 +26717,17 @@ public final class TradingTerminalDialogPlugin
     private long costMinor;
     private boolean overflow;
 
-    private void add(PositionLotV1 position) {
+    private void add(CashTradingAccountReadViewV1.LotV1 position) {
       if (overflow) {
         return;
       }
       try {
-        units = Math.addExact(units, position.signedQuantity());
+        units = Math.addExact(units, position.signedQuantityUnits());
         costMinor =
             Math.addExact(
                 costMinor,
-                Math.multiplyExact(position.costPerUnit().minorUnits(), position.signedQuantity()));
+                Math.multiplyExact(
+                    position.costPerUnit().minorUnits(), position.signedQuantityUnits()));
       } catch (ArithmeticException failure) {
         overflow = true;
         units = Long.MIN_VALUE;

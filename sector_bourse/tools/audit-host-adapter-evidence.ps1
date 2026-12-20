@@ -202,7 +202,6 @@ $profileByClass = @{
     'StarsectorNpcEquityBootstrapValuationPortV1' = 'rust-projection-adapter'
     'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'
-    'StarsectorRuntimeCompositionIdentityPortV1' = 'rust-port-delegation'
     'SectorBourseNativeBridge' = 'native-jni-bridge'
     'SectorBourseNativeRuntimeLoaderV1' = 'native-runtime-loader'
     'RustHostRuntimePersistenceV1' = 'runtime-persistence'

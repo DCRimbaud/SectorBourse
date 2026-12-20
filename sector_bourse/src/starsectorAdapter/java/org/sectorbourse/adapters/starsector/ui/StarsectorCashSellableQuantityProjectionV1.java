@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
-import org.sectorbourse.contracts.account.PositionLotV1;
+import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 
 /** 现金多头整仓可卖数量的 Starsector Rust 端口。 */
 final class StarsectorCashSellableQuantityProjectionV1 {
@@ -36,12 +36,14 @@ final class StarsectorCashSellableQuantityProjectionV1 {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
-  OptionalLong sellableLongUnits(List<PositionLotV1> positions, String instrumentId) {
+  OptionalLong sellableLongUnits(
+      List<CashTradingAccountReadViewV1.LotV1> positions, String instrumentId) {
     Objects.requireNonNull(positions, "positions");
     return parseResponse(nativeCall.apply(requestJson(positions, instrumentId)));
   }
 
-  static String requestJson(List<PositionLotV1> positions, String instrumentId) {
+  static String requestJson(
+      List<CashTradingAccountReadViewV1.LotV1> positions, String instrumentId) {
     Objects.requireNonNull(positions, "positions");
     StringBuilder request =
         new StringBuilder(256)
@@ -52,12 +54,13 @@ final class StarsectorCashSellableQuantityProjectionV1 {
       if (index > 0) {
         request.append(',');
       }
-      PositionLotV1 lot = Objects.requireNonNull(positions.get(index), "positionLot");
+      CashTradingAccountReadViewV1.LotV1 lot =
+          Objects.requireNonNull(positions.get(index), "positionLot");
       request
           .append("{\"instrumentId\":")
           .append(quoted(lot.instrumentId()))
           .append(",\"signedQuantity\":")
-          .append(lot.signedQuantity())
+          .append(lot.signedQuantityUnits())
           .append('}');
     }
     return request.append("]}").toString();

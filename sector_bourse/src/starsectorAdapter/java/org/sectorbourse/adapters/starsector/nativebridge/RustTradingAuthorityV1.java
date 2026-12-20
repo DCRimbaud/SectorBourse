@@ -574,7 +574,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       throw new IllegalStateException("raw day-open planning supports exactly the next market day");
     }
     Map<String, FillStagedCommitMarketStateV1> carry =
-        tradingSession.readSnapshot(accountId).marketStates();
+        tradingSession.readSnapshot(accountId).markets();
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planned =
         ((StarsectorMarketDayOpenSource) dayOpenSource).observeRawNextDay(currentDay, carry);
     if (planned.dayId() != targetDay

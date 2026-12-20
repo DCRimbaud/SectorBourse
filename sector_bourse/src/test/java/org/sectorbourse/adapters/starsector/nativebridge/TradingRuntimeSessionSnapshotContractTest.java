@@ -1,6 +1,6 @@
 /*
- * 测试职责：验证 Rust 权威账户 view 到 Java 终端快照组件的映射闭包。
- * 失败不变量：账本元数据必须进入账户快照，lot 成本必须闭合，成交摘要不得伪造费用或 PnL。
+ * 测试职责：验证 ABI122 Rust 读视图到终端 committed snapshot 的薄容器契约。
+ * 失败不变量：订单按终态分桶，账户批次与成交字段保持 Rust 已物化结果，不重算费用或盈亏。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -12,10 +12,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.bootstrap.runtime.RustTradingRuntimeMappingV1;
-import org.sectorbourse.bootstrap.runtime.TradingFillViewV1;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
-import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
@@ -31,35 +27,12 @@ import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
 
-class RustTradingRuntimeSessionV1MappingTest {
+class TradingRuntimeSessionSnapshotContractTest {
   private static final String HASH =
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
   @Test
-  void mapsAccountLotsFillsAndLedgerMetadata() {
-    CashTradingAccountReadViewV1 account = account();
-
-    List<PositionLotV1> positions = RustTradingRuntimeMappingV1.mapPositions(account);
-    CashAccountSnapshotV1 cash =
-        RustTradingRuntimeMappingV1.mapAccount(
-            account, positions, Collections.singletonMap("equity:test", Price.ofRaw(75L)));
-    List<TradingFillViewV1> fills = RustTradingRuntimeMappingV1.mapFills(account);
-
-    assertEquals(2, positions.size());
-    assertEquals(300L, cash.cash().minorUnits());
-    assertEquals(100L, cash.cashFree().minorUnits());
-    assertEquals(200L, cash.orderReserved().minorUnits());
-    assertEquals(225L, cash.positionValue().minorUnits());
-    assertEquals(7L, cash.ledgerVersion().value());
-    assertEquals(HASH, cash.ledgerHash());
-    assertEquals(1, fills.size());
-    assertEquals("order-1", fills.get(0).orderId().get());
-    assertFalse(fills.get(0).feeMinorUnits().isPresent());
-    assertFalse(fills.get(0).realizedPnlMinorUnits().isPresent());
-  }
-
-  @Test
-  void excludesTerminalOrdersFromActiveSnapshot() {
+  void partitionsCompleteOrderViewsByTerminalStatus() {
     CashTradingObservationV1 observation =
         new CashTradingObservationV1(GenerationId.of(1L), 2L, 9L, 4L, HASH);
     OrderReadViewV1 active = orderView("active-order", OrderStatus.PARTIALLY_FILLED, observation);
@@ -73,15 +46,33 @@ class RustTradingRuntimeSessionV1MappingTest {
             CashTradingOrderScopeV1.ALL,
             Arrays.asList(active, terminal));
 
-    List<OrderReadViewV1> mapped = RustTradingRuntimeMappingV1.mapActiveOrders(orders);
-    List<OrderReadViewV1> terminalMapped = RustTradingRuntimeMappingV1.mapTerminalOrders(orders);
+    List<OrderReadViewV1> activeViews = orders.activeOrderViews();
+    List<OrderReadViewV1> terminalViews = orders.terminalOrderViews();
 
-    assertEquals(1, mapped.size());
-    assertEquals("active-order", mapped.get(0).order().orderId());
-    assertFalse(mapped.get(0).order().status().isTerminal());
-    assertEquals(1, terminalMapped.size());
-    assertEquals("terminal-order", terminalMapped.get(0).order().orderId());
-    assertTrue(terminalMapped.get(0).order().status().isTerminal());
+    assertEquals(1, activeViews.size());
+    assertEquals("active-order", activeViews.get(0).order().orderId());
+    assertFalse(activeViews.get(0).order().status().isTerminal());
+    assertEquals(1, terminalViews.size());
+    assertEquals("terminal-order", terminalViews.get(0).order().orderId());
+    assertTrue(terminalViews.get(0).order().status().isTerminal());
+  }
+
+  @Test
+  void preservesMaterializedLotsAndFillsWithoutRecomputingFinancialFields() {
+    CashTradingAccountReadViewV1 account = account();
+
+    assertEquals(1, account.positions().size());
+    assertEquals("equity:test", account.positions().get(0).instrumentId());
+    assertEquals(3L, account.positions().get(0).signedQuantityUnits());
+    assertEquals(2, account.positions().get(0).lots().size());
+    assertEquals(1, account.recentFills().size());
+    CashTradingAccountReadViewV1.FillV1 fill = account.recentFills().get(0);
+    assertEquals("fill-1", fill.fillId());
+    assertEquals("order-1", fill.orderId());
+    assertFalse(fill.feeMinorUnits().isPresent());
+    assertFalse(fill.realizedPnlMinorUnits().isPresent());
+    assertEquals(7L, account.ledgerVersion().getAsLong());
+    assertEquals(HASH, account.ledgerHash().get());
   }
 
   private static OrderReadViewV1 orderView(

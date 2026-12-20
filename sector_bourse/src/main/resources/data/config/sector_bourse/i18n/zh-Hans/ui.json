@@ -4468,6 +4468,10 @@
       "text": "请保存并重新载入存档后再试。",
       "maxLength": 64
     },
+    "sxb.ui.wallet.recovery.compensated": {
+      "text": "补偿已确认，请保存并重载",
+      "maxLength": 24
+    },
     "sxb.ui.wallet.recovery.not_applied": {
       "text": "钱包未发生变动",
       "maxLength": 24

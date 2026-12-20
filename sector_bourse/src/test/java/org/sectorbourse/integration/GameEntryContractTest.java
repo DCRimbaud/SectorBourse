@@ -303,8 +303,7 @@ class GameEntryContractTest {
     assertFalse(dialog.contains("SmallAsciiGlyphAtlasV1"));
     assertFalse(dialog.contains("workstationAscii"));
     assertFalse(dialog.contains("text.equals(button.getText())"));
-    assertTrue(
-        dialog.contains("workstationMarketUniverse.equals(current.marketStates().keySet())"));
+    assertTrue(dialog.contains("workstationMarketUniverse.equals(current.markets().keySet())"));
     assertTrue(dialog.contains("marketRegionRebuildRequested || !updateWorkstationMarketRows()"));
     assertTrue(dialog.contains("currentSnapshot == lastWorkstationDataSnapshot"));
     assertTrue(dialog.contains("lastWorkstationSnapshotPresent"));
@@ -505,10 +504,10 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("companyRailUiRoot.requestFocus(null)"));
     assertTrue(dialog.contains("StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID"));
     assertTrue(dialog.contains("snapshot.account()"));
-    assertTrue(dialog.contains("snapshot.positions()"));
+    assertTrue(dialog.contains("snapshot.positionLots()"));
     assertTrue(dialog.contains("snapshot.activeOrders()"));
-    assertTrue(dialog.contains("snapshot.marketState()"));
-    assertTrue(dialog.contains("snapshot.marketStates()"));
+    assertTrue(dialog.contains("snapshot.primaryMarket()"));
+    assertTrue(dialog.contains("snapshot.markets()"));
     assertTrue(dialog.contains("\"sxb.ui.readonly.label.detected_mods\""));
     assertFalse(dialog.contains("OPTION_WALLET_RECOVERY_PREFIX"));
     assertTrue(dialog.contains("walletRecoverySnapshot()"));
@@ -946,18 +945,17 @@ class GameEntryContractTest {
   @Test
   void developerModeIsTheOnlySwitchForOfflineMarketDatasetRecording() throws IOException {
     String settings = read("mod/sector_bourse/data/config/sector_bourse/settings.json");
-    String recorder =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/telemetry/"
-                + "MarketDatasetRecorderV1.java");
     String lunaSettings =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
                 + "LunaSettingsRegistrar.java");
 
     assertTrue(settings.contains("\"developerMode\": false"));
-    assertTrue(recorder.contains("!SectorBourseDiagnosticLog.developerMode()"));
-    assertFalse(recorder.contains("datasetRecordingEnabled"));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/telemetry/"
+                    + "MarketDatasetRecorderV1.java")));
     assertFalse(settings.contains("\"recordMarketDataset\""));
     assertTrue(lunaSettings.contains("read-only market datasets"));
   }
@@ -1066,7 +1064,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("CompanyLifecycleTerminalStatusReadViewV1"));
     assertTrue(dialog.contains("renderCompanyLifecycle("));
     assertTrue(dialog.contains("renderRecentFills("));
-    assertTrue(dialog.contains("snapshot.fillViews()"));
+    assertTrue(dialog.contains("snapshot.account().recentFills()"));
     assertTrue(english.contains("\"sxb.ui.workspace.current\""));
     assertTrue(chinese.contains("\"sxb.ui.workspace.current\""));
     assertTrue(english.contains("\"sxb.ui.workspace.back\""));
@@ -1597,7 +1595,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("OPTION_SELL_ALL_LIMIT"));
     assertTrue(dialog.contains("OPTION_STOP_ALL"));
     assertTrue(dialog.contains("CASH_SELLABLE_QUANTITY_PROJECTION.sellableLongUnits("));
-    assertTrue(dialog.contains("current.get().positions()"));
+    assertTrue(dialog.contains("current.get().positionLots()"));
     assertTrue(dialog.contains("submitSellAll("));
   }
 
@@ -3065,7 +3063,8 @@ class GameEntryContractTest {
     String glyph = methodBody(dialog, "private static void drawChartMarkerGlyph(");
 
     assertTrue(dialog.contains("drawChartTradeMarker("));
-    assertTrue(dialog.contains("if (snapshot.fills().isEmpty())"));
+    assertTrue(dialog.contains("snapshot.account().recentFills()"));
+    assertFalse(dialog.contains("snapshot.fills()"));
     assertTrue(marker.contains("float size = 16f"));
     assertTrue(marker.contains("Color.BLACK"));
     assertTrue(marker.contains("drawFilledRoundedRect("));
@@ -3816,9 +3815,7 @@ class GameEntryContractTest {
     String diagnostics =
         methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent(");
 
-    assertTrue(
-        ticket.contains(
-            "Optional<CoreSessionRuntimeReadSnapshotV1> displayed = displaySnapshot();"));
+    assertTrue(ticket.contains("Optional<CommittedSnapshotV1> displayed = displaySnapshot();"));
     assertTrue(ticket.contains("if (isRuntimeViewStale())"));
     assertTrue(ticket.contains("buildStaleInspectorView("));
     assertTrue(clearInspector.contains("workstationInspectorPortholeBounds = UiRect.EMPTY;"));

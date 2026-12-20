@@ -14,8 +14,8 @@ import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
-import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 
 class StarsectorCashSellableQuantityProjectionV1Test {
   @Test
@@ -73,8 +73,9 @@ class StarsectorCashSellableQuantityProjectionV1Test {
         () -> StarsectorCashSellableQuantityProjectionV1.parseResponse("{}"));
   }
 
-  private static PositionLotV1 lot(String lotId, String instrumentId, long quantity) {
-    return new PositionLotV1(
+  private static CashTradingAccountReadViewV1.LotV1 lot(
+      String lotId, String instrumentId, long quantity) {
+    return new CashTradingAccountReadViewV1.LotV1(
         lotId, instrumentId, quantity, 7L, Money.ofCredits(10L), "fill-" + lotId);
   }
 }

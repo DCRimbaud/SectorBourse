@@ -7,7 +7,6 @@
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -16,24 +15,15 @@ import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
-import org.sectorbourse.bootstrap.runtime.RustTradingRuntimeMappingV1;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
-import org.sectorbourse.bootstrap.runtime.TradingFillViewV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
-import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
-import org.sectorbourse.contracts.execution.fill.FillStagedCommitRecordV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
-import org.sectorbourse.contracts.ledger.LedgerPartitionVersion;
-import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.risk.StockBorrowPoolViewV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
-import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
@@ -53,10 +43,8 @@ public final class RustTradingRuntimeSessionV1
 
   private LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 cachedHostSnapshot;
   private String cachedHostSnapshotAccountId;
-  private CoreSessionRuntimeReadSnapshotV1 cachedSnapshot;
+  private TradingRuntimeSessionV1.CommittedSnapshotV1 cachedSnapshot;
   private String cachedSnapshotAccountId;
-  private LiveRuntimeClientV1.ObservationV1 cachedSnapshotObservation;
-  private String cachedRevisionKey;
 
   /**
    * 创建绑定单一 Rust 权威现金会话和账户的终端只读会话。
@@ -93,60 +81,33 @@ public final class RustTradingRuntimeSessionV1
   }
 
   @Override
-  public String committedRevisionKeyFor(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String requestedAccountId) {
-    Objects.requireNonNull(snapshot, "snapshot");
-    String requiredAccountId = requireText(requestedAccountId, "accountId");
-    if (snapshot == cachedSnapshot
-        && requiredAccountId.equals(cachedSnapshotAccountId)
-        && cachedSnapshotObservation != null
-        && cachedRevisionKey != null) {
-      return cachedRevisionKey;
-    }
-    return committedRevisionKey(requiredAccountId);
-  }
-
-  @Override
-  public CoreSessionRuntimeReadSnapshotV1 readSnapshot(String requestedAccountId) {
+  public TradingRuntimeSessionV1.CommittedSnapshotV1 readSnapshot(String requestedAccountId) {
     String requiredAccountId = requireText(requestedAccountId, "accountId");
     LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 host = readHostSnapshot(requiredAccountId);
     if (cachedSnapshot != null
         && requiredAccountId.equals(cachedSnapshotAccountId)
-        && cachedSnapshotObservation != null
-        && cachedSnapshotObservation.equals(host.observation())) {
+        && cachedSnapshot.observation().equals(host.account().observation())
+        && cachedSnapshot.revisionKey().equals(host.revisionKey())) {
       return cachedSnapshot;
     }
-    CashTradingAccountReadViewV1 account = host.account();
-    CashAccountSnapshotV1 cashAccount = toCashAccountSnapshot(account, host);
-    List<PositionLotV1> positions = RustTradingRuntimeMappingV1.mapPositions(account);
     RustCashTradingReadPortV1.RiskWithCircuitBreakersV1 risk =
         cashSession.mapHostRuntimeRisk(requiredAccountId, riskPolicyId, host);
-    List<TradingFillViewV1> fills = RustTradingRuntimeMappingV1.mapFills(account);
-    CoreSessionRuntimeReadSnapshotV1 snapshot =
-        new CoreSessionRuntimeReadSnapshotV1(
-            identity,
-            cashAccount,
-            positions,
-            RustTradingRuntimeMappingV1.mapActiveOrders(host.orders()),
-            Collections.<FillStagedCommitRecordV1>emptyList(),
-            host.primary().snapshot().instrumentId(),
+    TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot =
+        new TradingRuntimeSessionV1.CommittedSnapshotV1(
+            host.account().observation(),
+            host.revisionKey(),
+            host.account(),
+            host.orders(),
             host.markets(),
+            host.primary(),
             host.previousCleanMarks(),
-            risk.riskResult(),
             host.recentCleanMarks(),
-            Collections.<String, List<CommittedPriceSampleV1>>emptyMap(),
-            fills,
+            Optional.ofNullable(risk.riskResult()),
             risk.circuitBreakers(),
-            account.realizedPnl().valueMinorUnits(),
-            account.recentLedgerEvents(),
-            RustTradingRuntimeMappingV1.mapTerminalOrders(host.orders()),
-            OptionalLong.of(host.observation().ledgerTick()),
-            account.unrealizedPnlSummary(),
-            account.lifecycleTerminalStatuses());
+            host.positionValueMinorUnits(),
+            host.availableToWithdrawMinorUnits());
     cachedSnapshot = snapshot;
     cachedSnapshotAccountId = requiredAccountId;
-    cachedSnapshotObservation = host.observation();
-    cachedRevisionKey = host.revisionKey();
     return snapshot;
   }
 
@@ -225,7 +186,7 @@ public final class RustTradingRuntimeSessionV1
   /** 返回当前已提交市场 owner 的每交易日 tick 数。 */
   int ticksPerDay() {
     return readSnapshot(accountId)
-        .marketState()
+        .primaryMarket()
         .orElseThrow(
             () ->
                 new IllegalStateException(
@@ -261,22 +222,6 @@ public final class RustTradingRuntimeSessionV1
     cachedHostSnapshot = host;
     cachedHostSnapshotAccountId = requestedAccountId;
     return host;
-  }
-
-  private static CashAccountSnapshotV1 toCashAccountSnapshot(
-      CashTradingAccountReadViewV1 account, LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 host) {
-    if (!account.ledgerVersion().isPresent() || !account.ledgerHash().isPresent()) {
-      throw new IllegalStateException("Rust account ledger metadata is not materialized");
-    }
-    return new CashAccountSnapshotV1(
-        account.accountId(),
-        LedgerPartitionVersion.of(account.ledgerVersion().getAsLong()),
-        account.ledgerHash().get(),
-        account.cash(),
-        account.cashFree(),
-        account.orderReserved(),
-        Money.ofMinorUnits(host.positionValueMinorUnits()),
-        Money.ofMinorUnits(host.availableToWithdrawMinorUnits()));
   }
 
   private static String requireText(String value, String label) {

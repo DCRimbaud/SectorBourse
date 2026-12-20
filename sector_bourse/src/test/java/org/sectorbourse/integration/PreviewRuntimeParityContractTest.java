@@ -279,8 +279,8 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "account activity",
         methodBody(dialog, "private ReadOnlyDataContentV1 accountActivityContent("),
-        "snapshot.recentLedgerEvents()",
-        "snapshot.fillViews()",
+        "snapshot.account().recentLedgerEvents()",
+        "snapshot.account().recentFills()",
         "riskTimeline(snapshot)",
         "buttonPressed(OPTION_ACCOUNT_ACTIVITY_PREFIX");
     assertContainsAll(

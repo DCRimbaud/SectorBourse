@@ -1,36 +1,50 @@
 /*
- * 职责：定义 UI 所需的运行时会话只读边界，使视图不依赖 Java 或 Rust 具体实现。
- * 输入/输出：账户身份输出同一提交窗口的读快照；标的输出公司状态和借券池只读投影。
- * 不变量：实现只能暴露已提交状态，不得通过本接口执行订单、账本或存档修改。
+ * 职责：定义终端 UI 消费的 Rust committed 只读会话边界。
+ * 输入/输出：账户身份输出同一观察窗口的不可变读快照；标的输出公司状态和借券池只读投影。
+ * 不变量：实现只能暴露 Rust 已提交视图，不得在 Java 推导成交、估值、持仓或账本结果。
  * 线程/生命周期：由组合根保证主线程调用；关闭后的实现必须稳定报告 closed。
- * 最近修改：2026-12-08 03:55:00 +08:00
  */
 package org.sectorbourse.bootstrap.runtime;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.TreeMap;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
+import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.contracts.risk.CircuitBreakerEvidenceV1;
+import org.sectorbourse.contracts.risk.StockRiskResultV1;
+import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingBorrowReadPortV1;
+import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
+import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingShortPreviewReadPortV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
+import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 
-/** Java 与后续 Rust 权威运行时共享的终端只读会话端口。 */
+/** Rust 权威运行时向终端 UI 提供的只读会话端口。 */
 public interface TradingRuntimeSessionV1
     extends CashTradingBorrowReadPortV1, CashTradingShortPreviewReadPortV1 {
+  /** 单页价格历史读取上限，与 Rust ABI124 单页边界一致；仅限制单次传输，不限制历史总量。 */
+  int MAX_PRICE_HISTORY_PAGE_SAMPLES = 5_000;
+
   /**
-   * 返回同一提交读窗口中的账户、持仓、订单、市场、成交和风险投影。
+   * 返回同一 Rust observation 下的账户、持仓、订单、市场、成交和风险读视图。
    *
    * @param accountId 稳定账户身份
    * @return 已提交只读快照
    */
-  CoreSessionRuntimeReadSnapshotV1 readSnapshot(String accountId);
+  CommittedSnapshotV1 readSnapshot(String accountId);
 
   /**
    * 读取指定标的最近一段已提交价格样本。
@@ -79,4 +93,211 @@ public interface TradingRuntimeSessionV1
 
   /** 返回会话是否已关闭。 */
   boolean isClosed();
+
+  /**
+   * Rust ABI122/124 已提交读视图的薄不可变容器。
+   *
+   * <p>本对象只持有一份相同 observation 的 Rust typed 读视图，不复制或重算成交、持仓、盈亏、订单或市场结果。
+   */
+  final class CommittedSnapshotV1 {
+    private final CashTradingObservationV1 observation;
+    private final String revisionKey;
+    private final CashTradingAccountReadViewV1 account;
+    private final CashTradingOrderReadViewV1 orders;
+    private final Map<String, FillStagedCommitMarketStateV1> markets;
+    private final FillStagedCommitMarketStateV1 primary;
+    private final Map<String, Price> previousCleanMarks;
+    private final Map<String, List<Price>> recentCleanMarks;
+    private final Optional<StockRiskResultV1> riskResult;
+    private final List<CircuitBreakerEvidenceV1> circuitBreakerEvidence;
+    private final long positionValueMinorUnits;
+    private final long availableToWithdrawMinorUnits;
+    private final List<CashTradingAccountReadViewV1.LotV1> positionLots;
+
+    /**
+     * 创建同一 Rust observation 的只读视图组合。
+     *
+     * @param observation Rust 已提交观察
+     * @param revisionKey 与该 observation 绑定的稳定修订键
+     * @param account Rust 已物化账户读视图
+     * @param orders Rust 已物化订单读视图
+     * @param markets 按工具排序的已提交市场状态
+     * @param primary 当前主工具市场状态；市场集合为空时为 null
+     * @param previousCleanMarks 按工具记录的上一 clean mark
+     * @param recentCleanMarks 按工具记录的有界 clean-mark 历史
+     * @param riskResult 可选 Rust 已计算股票风险结果
+     * @param circuitBreakerEvidence 与风险观察同窗口的熔断证据
+     * @param positionValueMinorUnits Rust 已计算持仓市值
+     * @param availableToWithdrawMinorUnits Rust 已计算可提现金额
+     */
+    public CommittedSnapshotV1(
+        CashTradingObservationV1 observation,
+        String revisionKey,
+        CashTradingAccountReadViewV1 account,
+        CashTradingOrderReadViewV1 orders,
+        Map<String, FillStagedCommitMarketStateV1> markets,
+        FillStagedCommitMarketStateV1 primary,
+        Map<String, Price> previousCleanMarks,
+        Map<String, List<Price>> recentCleanMarks,
+        Optional<StockRiskResultV1> riskResult,
+        List<CircuitBreakerEvidenceV1> circuitBreakerEvidence,
+        long positionValueMinorUnits,
+        long availableToWithdrawMinorUnits) {
+      this.observation = Objects.requireNonNull(observation, "observation");
+      this.revisionKey = requireText(revisionKey, "revisionKey");
+      this.account = Objects.requireNonNull(account, "account");
+      this.orders = Objects.requireNonNull(orders, "orders");
+      if (!observation.equals(account.observation()) || !observation.equals(orders.observation())) {
+        throw new IllegalArgumentException("snapshot read views must share one observation");
+      }
+      this.markets =
+          Collections.unmodifiableMap(
+              new TreeMap<String, FillStagedCommitMarketStateV1>(
+                  Objects.requireNonNull(markets, "markets")));
+      this.primary = primary;
+      if (primary != null && !this.markets.containsKey(primary.snapshot().instrumentId())) {
+        throw new IllegalArgumentException("primary market must belong to the committed markets");
+      }
+      this.previousCleanMarks =
+          Collections.unmodifiableMap(
+              new TreeMap<String, Price>(
+                  Objects.requireNonNull(previousCleanMarks, "previousCleanMarks")));
+      Map<String, List<Price>> copiedRecent = new TreeMap<String, List<Price>>();
+      for (Map.Entry<String, List<Price>> entry :
+          Objects.requireNonNull(recentCleanMarks, "recentCleanMarks").entrySet()) {
+        copiedRecent.put(
+            Objects.requireNonNull(entry.getKey(), "instrumentId"),
+            Collections.unmodifiableList(
+                new ArrayList<Price>(
+                    Objects.requireNonNull(entry.getValue(), "recentCleanMarks value"))));
+      }
+      this.recentCleanMarks = Collections.unmodifiableMap(copiedRecent);
+      this.riskResult = Objects.requireNonNull(riskResult, "riskResult");
+      this.circuitBreakerEvidence =
+          Collections.unmodifiableList(
+              new ArrayList<CircuitBreakerEvidenceV1>(
+                  Objects.requireNonNull(circuitBreakerEvidence, "circuitBreakerEvidence")));
+      this.positionValueMinorUnits = positionValueMinorUnits;
+      this.availableToWithdrawMinorUnits = availableToWithdrawMinorUnits;
+      List<CashTradingAccountReadViewV1.LotV1> lots =
+          new ArrayList<CashTradingAccountReadViewV1.LotV1>();
+      for (CashTradingAccountReadViewV1.PositionV1 position : account.positions()) {
+        lots.addAll(position.lots());
+      }
+      this.positionLots = Collections.unmodifiableList(lots);
+    }
+
+    /** 返回 Rust committed observation。 */
+    public CashTradingObservationV1 observation() {
+      return observation;
+    }
+
+    /** 返回与当前 observation 绑定的稳定修订键。 */
+    public String revisionKey() {
+      return revisionKey;
+    }
+
+    /** 返回 Rust 已物化账户读视图。 */
+    public CashTradingAccountReadViewV1 account() {
+      return account;
+    }
+
+    /** 返回指定工具的 Rust 已计算生命周期终止就绪摘要。 */
+    public Optional<CompanyLifecycleTerminalStatusReadViewV1> lifecycleTerminalStatus(
+        String instrumentId) {
+      return Optional.ofNullable(
+          account
+              .lifecycleTerminalStatuses()
+              .get(Objects.requireNonNull(instrumentId, "instrumentId")));
+    }
+
+    /** 返回 Rust 已物化订单读视图。 */
+    public CashTradingOrderReadViewV1 orders() {
+      return orders;
+    }
+
+    /** 返回全部已物化持仓批次，保持 Rust 位置和批次顺序。 */
+    public List<CashTradingAccountReadViewV1.LotV1> positionLots() {
+      return positionLots;
+    }
+
+    /** 返回非终态订单完整视图。 */
+    public List<org.sectorbourse.contracts.order.OrderReadViewV1> activeOrders() {
+      return orders.activeOrderViews();
+    }
+
+    /** 返回终态订单完整视图。 */
+    public List<org.sectorbourse.contracts.order.OrderReadViewV1> terminalOrders() {
+      return orders.terminalOrderViews();
+    }
+
+    /** 返回按工具排序的已提交市场状态。 */
+    public Map<String, FillStagedCommitMarketStateV1> markets() {
+      return markets;
+    }
+
+    /** 返回可选的当前主工具市场状态。 */
+    public Optional<FillStagedCommitMarketStateV1> primaryMarket() {
+      return Optional.ofNullable(primary);
+    }
+
+    /** 返回当前主工具市场状态；快照没有市场时显式失败。 */
+    public FillStagedCommitMarketStateV1 primary() {
+      if (primary == null) {
+        throw new IllegalStateException("committed snapshot does not contain a market");
+      }
+      return primary;
+    }
+
+    /** 返回按工具记录的上一 clean mark。 */
+    public Map<String, Price> previousCleanMarks() {
+      return previousCleanMarks;
+    }
+
+    /** 返回指定工具的上一 clean mark。 */
+    public Optional<Price> previousCleanMark(String instrumentId) {
+      return Optional.ofNullable(
+          previousCleanMarks.get(Objects.requireNonNull(instrumentId, "instrumentId")));
+    }
+
+    /** 返回按工具记录的有界 clean-mark 历史。 */
+    public Map<String, List<Price>> recentCleanMarks() {
+      return recentCleanMarks;
+    }
+
+    /** 返回指定工具的 clean-mark 历史；缺失时为空列表。 */
+    public List<Price> recentCleanMarks(String instrumentId) {
+      List<Price> values =
+          recentCleanMarks.get(Objects.requireNonNull(instrumentId, "instrumentId"));
+      return values == null ? Collections.<Price>emptyList() : values;
+    }
+
+    /** 返回可选 Rust 已计算股票风险结果。 */
+    public Optional<StockRiskResultV1> riskResult() {
+      return riskResult;
+    }
+
+    /** 返回与风险观察同窗口的熔断证据。 */
+    public List<CircuitBreakerEvidenceV1> circuitBreakerEvidence() {
+      return circuitBreakerEvidence;
+    }
+
+    /** 返回 Rust 已计算持仓市值。 */
+    public long positionValueMinorUnits() {
+      return positionValueMinorUnits;
+    }
+
+    /** 返回 Rust 已计算可提现金额。 */
+    public long availableToWithdrawMinorUnits() {
+      return availableToWithdrawMinorUnits;
+    }
+
+    private static String requireText(String value, String label) {
+      Objects.requireNonNull(value, label);
+      if (value.trim().isEmpty()) {
+        throw new IllegalArgumentException(label + " must not be blank");
+      }
+      return value;
+    }
+  }
 }
