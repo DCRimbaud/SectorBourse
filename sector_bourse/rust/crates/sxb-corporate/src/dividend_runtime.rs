@@ -18,7 +18,7 @@
 //!   当前支付回执只保留每 claim 最新聚合状态，完整账本历史仍由外层账本 owner 保存；
 //!   live runtime 必须把外部交易身份、账本提交和本快照保存纳入同一提交围栏。
 //!
-//! 最近修改：2026-12-08 23:55:00 +08:00
+//! 最近修改：2026-12-20 16:36:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -1612,23 +1612,45 @@ impl DividendRuntimeOwnerV1 {
             if action_id != action.action_id() {
                 return Err(corrupted("dividend action map key mismatch"));
             }
-            if action.status() == DividendActionStatusV1::Cancelled
-                && self.record_receipts.contains_key(action_id)
-            {
-                return Err(corrupted(
-                    "cancelled dividend action contains a record-day receipt",
-                ));
+            let has_record_receipt = self.record_receipts.contains_key(action_id);
+            match action.status() {
+                DividendActionStatusV1::Announced => {
+                    if has_record_receipt {
+                        return Err(corrupted(
+                            "announced dividend action contains a record-day receipt",
+                        ));
+                    }
+                }
+                DividendActionStatusV1::Cancelled => {
+                    if has_record_receipt {
+                        return Err(corrupted(
+                            "cancelled dividend action contains a record-day receipt",
+                        ));
+                    }
+                }
+                DividendActionStatusV1::Recorded
+                | DividendActionStatusV1::Payable
+                | DividendActionStatusV1::Paid => {
+                    if !has_record_receipt {
+                        return Err(corrupted(
+                            "recorded dividend action is missing its frozen input receipt",
+                        ));
+                    }
+                }
             }
             if matches!(
                 action.status(),
-                DividendActionStatusV1::Recorded
-                    | DividendActionStatusV1::Payable
-                    | DividendActionStatusV1::Paid
-            ) && !self.record_receipts.contains_key(action_id)
-            {
-                return Err(corrupted(
-                    "recorded dividend action is missing its frozen input receipt",
-                ));
+                DividendActionStatusV1::Payable | DividendActionStatusV1::Paid
+            ) {
+                let service_day = self.service_day.ok_or_else(|| {
+                    invalid_state("payable dividend action requires a runtime service day")
+                })?;
+                if service_day < action.pay_day() {
+                    return Err(invalid_day(
+                        "serviceDay",
+                        "payable dividend action cannot precede its pay day",
+                    ));
+                }
             }
             if matches!(
                 action.status(),
@@ -1744,6 +1766,21 @@ impl DividendRuntimeOwnerV1 {
                 .registry
                 .action(receipt.action_id())
                 .ok_or_else(|| corrupted("payment receipt references a missing action"))?;
+            if !matches!(
+                action.status(),
+                DividendActionStatusV1::Payable | DividendActionStatusV1::Paid
+            ) {
+                return Err(corrupted(
+                    "payment receipt requires a payable or paid dividend action",
+                ));
+            }
+            if receipt.status() == DividendPaymentStatusV1::Failed
+                && receipt.previous_cumulative_paid_amount().minor_units() != 0
+            {
+                return Err(corrupted(
+                    "failed payment receipt cannot follow a partial payment",
+                ));
+            }
             if receipt.observed_day() < action.pay_day()
                 || self
                     .service_day
@@ -1758,9 +1795,69 @@ impl DividendRuntimeOwnerV1 {
                 day.max(receipt.observed_day())
             }));
         }
-        if latest.is_some() && latest != self.last_payment_day {
+
+        for (action_id, action) in self.registry.actions() {
+            let mut has_claims = false;
+            let mut has_payment_receipt = false;
+            for claim in self
+                .registry
+                .claims()
+                .values()
+                .filter(|claim| claim.action_id() == action_id)
+            {
+                has_claims = true;
+                has_payment_receipt |= self.payment_receipts.contains_key(claim.claim_id());
+            }
+            match action.status() {
+                DividendActionStatusV1::Recorded if has_payment_receipt => {
+                    return Err(corrupted(
+                        "recorded dividend action contains a payment receipt",
+                    ));
+                }
+                DividendActionStatusV1::Paid if !self.all_claims_paid(action_id)? => {
+                    return Err(corrupted("paid dividend action contains an unpaid claim"));
+                }
+                DividendActionStatusV1::Payable
+                    if has_claims && self.all_claims_paid(action_id)? =>
+                {
+                    return Err(corrupted("payable dividend action has no unpaid claim"));
+                }
+                DividendActionStatusV1::Announced
+                | DividendActionStatusV1::Cancelled
+                | DividendActionStatusV1::Recorded
+                | DividendActionStatusV1::Payable
+                | DividendActionStatusV1::Paid => {}
+            }
+        }
+
+        let paid_empty_pay_day = self
+            .registry
+            .actions()
+            .iter()
+            .filter(|(action_id, action)| {
+                action.status() == DividendActionStatusV1::Paid
+                    && !self
+                        .registry
+                        .claims()
+                        .values()
+                        .any(|claim| claim.action_id() == *action_id)
+            })
+            .map(|(_, action)| action.pay_day())
+            .max();
+        let high_water_matches = match (latest, self.last_payment_day, paid_empty_pay_day) {
+            (Some(latest_day), Some(last_day), Some(empty_day)) => {
+                last_day >= latest_day.max(empty_day)
+            }
+            (Some(latest_day), Some(last_day), None) => last_day == latest_day,
+            (Some(_), None, _) => false,
+            (None, Some(last_day), Some(empty_day)) => last_day >= empty_day,
+            (None, Some(_), None) => false,
+            (None, None, None) => true,
+            (None, None, Some(_)) => false,
+        };
+        if !high_water_matches {
             return Err(corrupted(
-                "payment-day high water does not match payment receipts",
+                "payment-day high water does not match payment receipts or paid actions",
             ));
         }
         Ok(())
