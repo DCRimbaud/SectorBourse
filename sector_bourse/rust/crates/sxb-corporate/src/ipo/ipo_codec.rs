@@ -11,13 +11,13 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    IpoApplicationBookSnapshotV1, IpoApplicationBookV1, IpoApplicationSnapshotV1,
-    IpoApplicationStatusV1, IpoApplicationSubmissionInputV1, IpoApplicationSubmissionV1,
-    IpoCancellationReasonV1, IpoCancellationV1, IpoCashDestinationV1, IpoCashIntentKindV1,
-    IpoCashIntentV1, IpoCashSourceV1, IpoDisclosureInputV1, IpoDisclosureV1, IpoError,
-    IpoErrorCodeV1, IpoEscrowScheduleV1, IpoEscrowTrancheV1, IpoListingPlanV1, IpoPolicyV1,
-    IpoPricingInputV1, IpoPricingV1, IpoRoadshowV1, IpoTrancheKindV1, IpoTranchePlanV1,
-    IpoTrancheStatusV1, PlayerIpoApplicationV1,
+    require_hash, require_identifier, IpoApplicationBookSnapshotV1, IpoApplicationBookV1,
+    IpoApplicationSnapshotV1, IpoApplicationStatusV1, IpoApplicationSubmissionInputV1,
+    IpoApplicationSubmissionV1, IpoCancellationReasonV1, IpoCancellationV1, IpoCashDestinationV1,
+    IpoCashIntentKindV1, IpoCashIntentV1, IpoCashSourceV1, IpoDisclosureInputV1, IpoDisclosureV1,
+    IpoError, IpoErrorCodeV1, IpoEscrowScheduleV1, IpoEscrowTrancheV1, IpoListingPlanV1,
+    IpoPolicyV1, IpoPricingInputV1, IpoPricingV1, IpoRoadshowV1, IpoTrancheKindV1,
+    IpoTranchePlanV1, IpoTrancheStatusV1, PlayerIpoApplicationV1,
 };
 use sxb_types::{Money, RatePpm};
 
@@ -481,7 +481,12 @@ fn decode_application(
     let listing_plan = document
         .listing_plan
         .as_ref()
-        .map(|value| decode_listing_plan(value, &submission, disclosure, policy))
+        .map(|value| {
+            let roadshow = roadshow
+                .as_ref()
+                .ok_or_else(|| corrupted("IPO listing plan is present without a roadshow"))?;
+            decode_listing_plan(value, &submission, disclosure, policy, roadshow.end_day())
+        })
         .transpose()?;
     let escrow = document
         .escrow
@@ -582,6 +587,7 @@ fn decode_listing_plan(
     submission: &IpoApplicationSubmissionV1,
     disclosure: &IpoDisclosureV1,
     policy: IpoPolicyV1,
+    roadshow_end_day: u64,
 ) -> Result<IpoListingPlanV1, IpoError> {
     if document.application_id != submission.application_id()
         || document.company_id != submission.company_id()
@@ -590,7 +596,7 @@ fn decode_listing_plan(
         return Err(corrupted("IPO listing plan issuer identity mismatch"));
     }
     check_policy(&document.policy_id, document.policy_version)?;
-    let pricing = decode_pricing(&document.pricing, disclosure, policy)?;
+    let pricing = decode_pricing(&document.pricing, disclosure, policy, roadshow_end_day)?;
     let plan = IpoListingPlanV1::new(
         &document.application_id,
         &document.company_id,
@@ -622,7 +628,13 @@ fn decode_pricing(
     document: &PricingDocument,
     disclosure: &IpoDisclosureV1,
     policy: IpoPolicyV1,
+    roadshow_end_day: u64,
 ) -> Result<IpoPricingV1, IpoError> {
+    if document.price_day != roadshow_end_day {
+        return Err(corrupted(
+            "IPO pricing day does not match the roadshow end day",
+        ));
+    }
     let float = RatePpm::from_ppm(document.float_ppm).map_err(|error| {
         IpoError::new(
             IpoErrorCodeV1::CorruptedSnapshot,
@@ -642,7 +654,7 @@ fn decode_pricing(
             float_ppm: float,
         },
         disclosure,
-        document.price_day,
+        roadshow_end_day,
         policy,
     )?;
     if value.request_id() != document.request_id
@@ -738,12 +750,29 @@ fn decode_tranche(
             Ok(decoded)
         })
         .transpose()?;
+    if let (Some(applied_day), Some(intent)) = (document.applied_day, intent.as_ref()) {
+        if applied_day < intent.created_day() {
+            return Err(corrupted(
+                "IPO tranche applied day predates its release intent",
+            ));
+        }
+    }
     let status = parse_tranche_status(&document.status)?;
+    let release_request_id = document
+        .release_request_id
+        .clone()
+        .map(|value| require_identifier(value, "releaseRequestId", 128))
+        .transpose()?;
+    let release_evidence_hash = document
+        .release_evidence_hash
+        .clone()
+        .map(|value| require_hash(value, "releaseEvidenceHash"))
+        .transpose()?;
     let value = IpoEscrowTrancheV1 {
         plan: tranche_plan,
         status,
-        release_request_id: document.release_request_id.clone(),
-        release_evidence_hash: document.release_evidence_hash.clone(),
+        release_request_id,
+        release_evidence_hash,
         intent,
         applied_day: document.applied_day,
     };
