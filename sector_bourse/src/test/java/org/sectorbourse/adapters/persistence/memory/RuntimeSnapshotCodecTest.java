@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
+import java.util.Collections;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.ledger.AccountCode;
 import org.sectorbourse.contracts.ledger.LedgerPosting;
@@ -16,18 +17,12 @@ import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
-import org.sectorbourse.modules.accounting.InMemoryLedgerService;
-import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
 
 /** runtime ledger 子快照 canonical codec 往返与篡改测试。 */
 class RuntimeSnapshotCodecTest {
   @Test
   void ledgerSnapshotCodecRoundTripsAndRejectsHashTamper() {
-    InMemoryLedgerService ledger =
-        new InMemoryLedgerService(
-            new org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1(),
-            TestLedgerSnapshotDigestPortV1.INSTANCE);
-    ledger.commit(
+    LedgerTransaction transaction =
         new LedgerTransaction(
             "tx-1",
             "account-a",
@@ -39,8 +34,11 @@ class RuntimeSnapshotCodecTest {
             "test/opening",
             Arrays.asList(
                 LedgerPosting.debit(AccountCode.CASH_FREE, Money.ofCredits(10L)),
-                LedgerPosting.credit(AccountCode.EXTERNAL_FLEET, Money.ofCredits(10L)))));
-    RuntimeLedgerSnapshotV1 snapshot = ledger.captureSnapshot();
+                LedgerPosting.credit(AccountCode.EXTERNAL_FLEET, Money.ofCredits(10L))));
+    RuntimeLedgerSnapshotV1 snapshot =
+        new RuntimeLedgerSnapshotV1(
+            Collections.singletonMap(
+                transaction.accountId(), Collections.singletonList(transaction)));
     String encoded = RuntimeLedgerSnapshotCodec.encode(snapshot);
 
     assertEquals(snapshot, RuntimeLedgerSnapshotCodec.decode(encoded));

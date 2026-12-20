@@ -15,26 +15,26 @@ import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.account.CommittedMarketClockV1;
 import org.sectorbourse.contracts.account.MarkPriceQuoteV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
-import org.sectorbourse.modules.order.CashOrderTestFixture;
+import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
+import org.sectorbourse.modules.execution.fill.FillStagedCommitTestFixture;
 
 /** 当前 clean-mark 投影的窄化读取契约。 */
 class RuntimeCommittedMarkPricePortTest {
   @Test
   void readsCurrentMapWithoutRebuildingPortfolioHistory() {
-    CashOrderTestFixture fixture = new CashOrderTestFixture();
-    FillStagedCommitMarketStateV1 state = fixture.fillRuntime.currentMarketState().get();
+    FillStagedCommitMarketStateV1 state = FillStagedCommitTestFixture.validScenario().beforeMarket;
     AtomicInteger reads = new AtomicInteger();
     Map<String, FillStagedCommitMarketStateV1> current =
-        Collections.singletonMap(CashOrderTestFixture.INSTRUMENT_ID, state);
+        Collections.singletonMap(FillStagedCommitTestFixture.INSTRUMENT_ID, state);
     RuntimeCommittedMarkPricePort marks =
         new RuntimeCommittedMarkPricePort(
-            fixture.barrier,
+            new ReentrantMutationBarrierV1(),
             () -> {
               reads.incrementAndGet();
               return current;
             });
 
-    MarkPriceQuoteV1 quote = marks.mark(CashOrderTestFixture.INSTRUMENT_ID).get();
+    MarkPriceQuoteV1 quote = marks.mark(FillStagedCommitTestFixture.INSTRUMENT_ID).get();
     CommittedMarketClockV1 clock = marks.clock().get();
 
     assertEquals(state.snapshot().cleanMark(), quote.cleanMark());
@@ -45,7 +45,7 @@ class RuntimeCommittedMarkPricePortTest {
     assertEquals(state.impactState().impactStateHash(), quote.impactStateHash());
     assertEquals(1, clock.instrumentCount());
     assertFalse(marks.mark("equity:missing").isPresent());
-    assertTrue(marks.supportsInstrument(CashOrderTestFixture.INSTRUMENT_ID));
+    assertTrue(marks.supportsInstrument(FillStagedCommitTestFixture.INSTRUMENT_ID));
     assertTrue(reads.get() >= 4);
   }
 }

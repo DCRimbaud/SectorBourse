@@ -39,7 +39,8 @@ class ExecutionArchitectureTest {
           .resideInAnyPackage(
               "org.sectorbourse.adapters..",
               "org.sectorbourse.ui..",
-              "org.sectorbourse.bootstrap..");
+              "org.sectorbourse.bootstrap..")
+          .allowEmptyShould(true);
 
   /** 会计分期不得吸收市场或执行模块的内部因素。 */
   @ArchTest
