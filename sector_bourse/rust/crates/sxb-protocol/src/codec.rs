@@ -15,7 +15,7 @@
 //!   当前仅服务独立 spike；未知字段策略采用严格拒绝而非向前兼容，生产 schema 演进必须显式升级
 //!   schema 版本与协议指纹。
 //!
-//! 最近修改：2026-12-20 15:52:00 +08:00
+//! 最近修改：2026-12-20 17:40:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::generated::sxb::protocol::{
@@ -32,6 +32,7 @@ use crate::{
 };
 use flatbuffers::{FlatBufferBuilder, Table, VerifierOptions};
 use std::ops::Range;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub(crate) const FRAME_HEADER_BYTES: usize = 16;
 const FRAME_MAGIC: &[u8; 4] = b"SXBP";
@@ -424,6 +425,12 @@ pub fn decode_handshake(bytes: &[u8]) -> Result<Handshake, ProtocolError> {
 }
 
 fn decode_handshake_payload(payload: &[u8]) -> Result<Handshake, ProtocolError> {
+    guard_flatbuffer_decode("handshake decoder dropped malformed input", || {
+        decode_handshake_payload_inner(payload)
+    })
+}
+
+fn decode_handshake_payload_inner(payload: &[u8]) -> Result<Handshake, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -469,6 +476,7 @@ fn decode_handshake_payload(payload: &[u8]) -> Result<Handshake, ProtocolError> 
     };
     ensure_only_known_nonzero_bytes(payload, &mut ranges)?;
     validate_handshake(&handshake)?;
+    ensure_canonical_payload(payload, &encode_handshake(&handshake)?)?;
     Ok(handshake)
 }
 
@@ -521,6 +529,12 @@ pub fn decode_small_frame(bytes: &[u8]) -> Result<SmallFrame, ProtocolError> {
 }
 
 fn decode_small_frame_payload(payload: &[u8]) -> Result<SmallFrame, ProtocolError> {
+    guard_flatbuffer_decode("small-frame decoder dropped malformed input", || {
+        decode_small_frame_payload_inner(payload)
+    })
+}
+
+fn decode_small_frame_payload_inner(payload: &[u8]) -> Result<SmallFrame, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -550,6 +564,7 @@ fn decode_small_frame_payload(payload: &[u8]) -> Result<SmallFrame, ProtocolErro
     };
     ensure_only_known_nonzero_bytes(payload, &mut ranges)?;
     validate_small_frame(&frame)?;
+    ensure_canonical_payload(payload, &encode_small_frame(&frame)?)?;
     Ok(frame)
 }
 
@@ -616,6 +631,14 @@ pub fn decode_read_only_market_quote(bytes: &[u8]) -> Result<ReadOnlyMarketQuote
 fn decode_read_only_market_quote_payload(
     payload: &[u8],
 ) -> Result<ReadOnlyMarketQuote, ProtocolError> {
+    guard_flatbuffer_decode("market-quote decoder dropped malformed input", || {
+        decode_read_only_market_quote_payload_inner(payload)
+    })
+}
+
+fn decode_read_only_market_quote_payload_inner(
+    payload: &[u8],
+) -> Result<ReadOnlyMarketQuote, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -668,6 +691,7 @@ fn decode_read_only_market_quote_payload(
     };
     ensure_only_known_nonzero_bytes(payload, &mut ranges)?;
     validate_read_only_market_quote(&quote)?;
+    ensure_canonical_payload(payload, &encode_read_only_market_quote(&quote)?)?;
     Ok(quote)
 }
 
@@ -732,6 +756,12 @@ pub fn decode_payload_fragment(bytes: &[u8]) -> Result<PayloadFragment, Protocol
 }
 
 fn decode_payload_fragment_payload(payload: &[u8]) -> Result<PayloadFragment, ProtocolError> {
+    guard_flatbuffer_decode("payload-fragment decoder dropped malformed input", || {
+        decode_payload_fragment_payload_inner(payload)
+    })
+}
+
+fn decode_payload_fragment_payload_inner(payload: &[u8]) -> Result<PayloadFragment, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -804,6 +834,7 @@ fn decode_payload_fragment_payload(payload: &[u8]) -> Result<PayloadFragment, Pr
         chunk: chunk_bytes.to_vec(),
     };
     ensure_only_known_nonzero_bytes(payload, &mut ranges)?;
+    ensure_canonical_payload(payload, &encode_payload_fragment(&fragment)?)?;
     Ok(fragment)
 }
 
@@ -959,6 +990,33 @@ fn verified_envelope(payload: &[u8]) -> Result<ProtocolEnvelope<'_>, ProtocolErr
         ignore_missing_null_terminator: false,
     };
     root_as_protocol_envelope_with_opts(&options, payload).map_err(ProtocolError::InvalidFlatBuffer)
+}
+
+/// 把 FlatBuffers 运行时在畸形 vtable/offset 上的算术 panic 隔离为稳定协议错误。
+///
+/// 生成代码和依赖 verifier 面对不可信字节仍可能在内部做未受检减法；允许该 panic 越过
+/// Rust/JNI 边界会导致宿主中止或未定义失败语义，因此统一拦截整次生成解码。
+fn guard_flatbuffer_decode<T>(
+    diagnostic: &'static str,
+    decode: impl FnOnce() -> Result<T, ProtocolError>,
+) -> Result<T, ProtocolError> {
+    match catch_unwind(AssertUnwindSafe(decode)) {
+        Ok(result) => result,
+        Err(_) => Err(ProtocolError::MalformedBufferLayout(diagnostic)),
+    }
+}
+
+fn ensure_canonical_payload(payload: &[u8], encoded_frame: &[u8]) -> Result<(), ProtocolError> {
+    let canonical_payload =
+        encoded_frame
+            .get(FRAME_HEADER_BYTES..)
+            .ok_or(ProtocolError::MalformedBufferLayout(
+                "canonical frame header",
+            ))?;
+    if canonical_payload != payload {
+        return Err(ProtocolError::NonCanonicalFlatBufferEncoding);
+    }
+    Ok(())
 }
 
 fn expect_body(

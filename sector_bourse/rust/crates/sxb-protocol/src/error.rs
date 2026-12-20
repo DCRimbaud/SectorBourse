@@ -13,7 +13,7 @@
 //! 已知风险：
 //!   FlatBuffers 运行时校验错误直接保留其结构化原因；生产接入时需决定是否映射为稳定诊断码。
 //!
-//! 最近修改：2026-12-20 15:52:00 +08:00
+//! 最近修改：2026-12-20 17:40:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use flatbuffers::InvalidFlatbuffer;
@@ -58,6 +58,8 @@ pub enum ProtocolError {
     InvalidFileIdentifier,
     /// FlatBuffers 运行时不接受该结构。
     InvalidFlatBuffer(InvalidFlatbuffer),
+    /// FlatBuffers payload 可解析但字节不是当前 schema 的唯一规范编码。
+    NonCanonicalFlatBufferEncoding,
     /// 枚举转换或长度计算溢出。
     LengthOverflow,
     /// 格式化后的结构范围不在输入缓冲区内。
@@ -225,6 +227,9 @@ impl Display for ProtocolError {
             }
             Self::InvalidFileIdentifier => formatter.write_str("invalid FlatBuffers identifier"),
             Self::InvalidFlatBuffer(error) => write!(formatter, "invalid FlatBuffer: {error}"),
+            Self::NonCanonicalFlatBufferEncoding => {
+                formatter.write_str("FlatBuffer payload is not canonically encoded")
+            }
             Self::LengthOverflow => formatter.write_str("protocol length overflow"),
             Self::MalformedBufferLayout(detail) => {
                 write!(formatter, "malformed FlatBuffer layout: {detail}")
