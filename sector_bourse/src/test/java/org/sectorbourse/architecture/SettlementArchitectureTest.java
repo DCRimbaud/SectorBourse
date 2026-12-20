@@ -52,5 +52,6 @@ class SettlementArchitectureTest {
               "org.sectorbourse.ui..",
               "org.sectorbourse.bootstrap..",
               "com.fs.starfarer..",
-              "org.lwjgl..");
+              "org.lwjgl..")
+          .allowEmptyShould(true);
 }

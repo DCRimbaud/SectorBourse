@@ -32,6 +32,7 @@ import org.sectorbourse.contracts.company.CompanyLifecycleMutationResultV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleMutationStatusV1;
 import org.sectorbourse.contracts.company.CompanyLifecyclePolicyV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleSettlementPort;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
@@ -47,8 +48,6 @@ import org.sectorbourse.contracts.company.ObservationQuality;
 import org.sectorbourse.contracts.company.OwnershipReview;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.runtime.ReentrantMutationBarrierV1;
-import org.sectorbourse.contracts.settlement.TerminationCompanyLifecyclePort.TerminationCompanySettlementCandidate;
-import org.sectorbourse.modules.settlement.StagedCompanyLifecycleTerminationAdapter;
 
 /** 独立于游戏的 NPC 公司生命周期内核的确定性测试。 */
 class InMemoryCompanyLifecycleServiceTest {
@@ -1110,37 +1109,35 @@ class InMemoryCompanyLifecycleServiceTest {
         policy);
     CompanyLifecycleStateV1 pending = service.byMarket("market-a").get(0);
     assertEquals(InstrumentLifecycle.DELIST_PENDING, pending.instrumentLifecycle());
-    StagedCompanyLifecycleTerminationAdapter adapter =
-        new StagedCompanyLifecycleTerminationAdapter(service);
     String evidenceHash = source('e');
 
-    TerminationCompanySettlementCandidate candidate =
-        adapter.prepareSettled(
+    CompanyLifecycleSettlementPort.CompanySettlementCandidate candidate =
+        service.prepareSettled(
             pending.identity().companyId(), pending.stateHash(), "settle-1", evidenceHash, 5L);
     assertEquals(
         InstrumentLifecycle.DELIST_PENDING,
         service.byMarket("market-a").get(0).instrumentLifecycle());
 
-    adapter.publishPrepared(candidate);
+    service.publishPrepared(candidate);
     CompanyLifecycleStateV1 settled = service.byMarket("market-a").get(0);
     assertEquals(InstrumentLifecycle.SETTLED, settled.instrumentLifecycle());
 
-    adapter.rollbackPrepared(candidate);
+    service.rollbackPrepared(candidate);
     assertEquals(pending.stateHash(), service.byMarket("market-a").get(0).stateHash());
 
-    adapter.publishPrepared(candidate);
+    service.publishPrepared(candidate);
     assertEquals(settled.stateHash(), service.byMarket("market-a").get(0).stateHash());
 
-    TerminationCompanySettlementCandidate replay =
-        adapter.prepareSettled(
+    CompanyLifecycleSettlementPort.CompanySettlementCandidate replay =
+        service.prepareSettled(
             pending.identity().companyId(), pending.stateHash(), "settle-1", evidenceHash, 5L);
-    adapter.publishPrepared(replay);
+    service.publishPrepared(replay);
     assertEquals(settled.stateHash(), service.byMarket("market-a").get(0).stateHash());
 
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            adapter.prepareSettled(
+            service.prepareSettled(
                 pending.identity().companyId(),
                 pending.stateHash(),
                 "settle-conflict",

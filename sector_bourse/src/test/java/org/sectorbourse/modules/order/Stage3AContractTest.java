@@ -30,9 +30,12 @@ import org.sectorbourse.contracts.order.ReservationKind;
 import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
 import org.sectorbourse.contracts.order.TimeInForce;
+import org.sectorbourse.contracts.persistence.GenerationId;
 
 /** 第 3A 阶段账户和订单合约的公共边界测试。 */
 class Stage3AContractTest {
+  private static final GenerationId GENERATION_ID = new GenerationId("0000000001");
+
   @Test
   void cashSnapshotRequiresReconciledFreeAndReservedCash() {
     assertThrows(
@@ -41,7 +44,7 @@ class Stage3AContractTest {
             new CashAccountSnapshotV1(
                 "account",
                 LedgerPartitionVersion.of(2L),
-                CashOrderTestFixture.repeat('a'),
+                repeat('a'),
                 Money.ofCredits(10L),
                 Money.ofCredits(9L),
                 Money.ofCredits(0L),
@@ -52,7 +55,7 @@ class Stage3AContractTest {
         new CashAccountSnapshotV1(
                 "account",
                 LedgerPartitionVersion.of(2L),
-                CashOrderTestFixture.repeat('a'),
+                repeat('a'),
                 Money.ofCredits(10L),
                 Money.ofCredits(9L),
                 Money.ofCredits(1L),
@@ -101,12 +104,12 @@ class Stage3AContractTest {
                 "account",
                 "order",
                 1L,
-                CashOrderTestFixture.GENERATION_ID,
+                GENERATION_ID,
                 OrderStatus.PARTIALLY_FILLED,
                 OrderReasonCode.FILL_REPLAYED,
                 1L,
                 "attempt",
-                CashOrderTestFixture.repeat('b')));
+                repeat('b')));
     assertThrows(
         IllegalArgumentException.class,
         () ->
@@ -114,12 +117,12 @@ class Stage3AContractTest {
                 "account",
                 "order",
                 1L,
-                CashOrderTestFixture.GENERATION_ID,
+                GENERATION_ID,
                 OrderStatus.CANCELLED,
                 OrderReasonCode.USER_CANCELLED,
                 1L,
                 "attempt",
-                CashOrderTestFixture.repeat('b')));
+                repeat('b')));
   }
 
   @Test
@@ -159,12 +162,18 @@ class Stage3AContractTest {
 
   @Test
   void reservationTransitionMatrixRejectsTerminalReuse() {
-    OrderReservationPolicyV1 policy = CashOrderTestFixture.defaultPolicy();
+    OrderReservationPolicyV1 policy =
+        new OrderReservationPolicyV1(
+            "cash-reservation-v1",
+            RateBps.ofMinorUnits(0L),
+            RateBps.ofMinorUnits(0L),
+            RateBps.ofMinorUnits(0L),
+            Money.zero());
     ReservationV1 held =
         new ReservationV1(
             "reservation",
             "account",
-            CashOrderTestFixture.GENERATION_ID,
+            GENERATION_ID,
             "order",
             "equity:A",
             ReservationKind.CLOSE_LONG,
@@ -205,7 +214,7 @@ class Stage3AContractTest {
       OrderFillPolicy fillPolicy, Price limit, Price trigger, RateBps protection) {
     return new OrderV2(
         "account",
-        CashOrderTestFixture.GENERATION_ID,
+        GENERATION_ID,
         "order",
         "equity:A",
         OrderType.MARKET,
@@ -225,5 +234,11 @@ class Stage3AContractTest {
         1L,
         1L,
         OrderReasonCode.ACCEPTED);
+  }
+
+  private static String repeat(char value) {
+    char[] characters = new char[64];
+    java.util.Arrays.fill(characters, value);
+    return new String(characters);
   }
 }

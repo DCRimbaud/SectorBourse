@@ -1,9 +1,6 @@
 # 这些文件承担跨模块契约、事务、恢复、ABI、平台生命周期或高风险执行，
 # 必须保留简洁中文文件头。简单 DTO、枚举和短包装不得为了数量加入此清单。
-src/main/java/org/sectorbourse/application/execution/fill/FillStagedCommitCoordinator.java
-src/main/java/org/sectorbourse/modules/accounting/InMemoryLedgerService.java
 src/main/java/org/sectorbourse/modules/market/offlinecycle/OfflineMarketTickCoordinator.java
-src/main/java/org/sectorbourse/modules/order/CashOrderLifecycleService.java
 src/main/java/org/sectorbourse/modules/company/RustBackedCompanyLifecycleServiceV1.java
 src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/SectorBourseModPlugin.java
 src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeClientV1.java
