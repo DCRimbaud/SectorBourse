@@ -290,6 +290,42 @@ fn market_codec_preserves_history_longer_than_one_read_page(
 }
 
 #[test]
+fn market_advance_closes_day_after_last_executable_tick_fill(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut result = bootstrap(1)?;
+    result.runtime.submit(
+        &buy_command("last-tick-fill", 2)?,
+        result.market_state.view(),
+    )?;
+    let plan = LiveMarketAdvancePlanV1 {
+        request_id: "app-last-tick-fill".to_owned(),
+        request_hash: "c".repeat(64),
+        target: MarketClockTargetV1::new(1, 1)?,
+        day_open_facts: BTreeMap::new(),
+        company_day_observations: Vec::new(),
+    };
+    let applied = advance_live_market_session(
+        result.runtime,
+        result.market_state,
+        LiveMarketSideDomainStateV1 {
+            fund_runtime: None,
+            dividend_runtime: None,
+            company_day: None,
+        },
+        plan,
+    )?;
+    assert!(applied.market.clock().is_closed());
+    assert_eq!(applied.market.clock().local_tick(), 0);
+    let result_json: Value = serde_json::from_str(&applied.result_json)?;
+    assert_eq!(
+        result_json["ticks"][0]["fillIds"].as_array().map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(result_json["closedDays"], serde_json::json!([1]));
+    Ok(())
+}
+
+#[test]
 fn market_advance_executes_same_tick_fills_once_and_replays_after_restore(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut result = bootstrap(2)?;

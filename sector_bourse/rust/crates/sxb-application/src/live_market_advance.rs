@@ -377,9 +377,13 @@ fn advance_live_market_session_from_source(
             });
         } else {
             let advance = market_candidate.close_day()?;
-            if advance.status() != MarketClockAdvanceStatusV1::Advanced
-                || !market_candidate.clock().is_closed()
-            {
+            // 最后可执行 tick 的成交影响会先把全部 lane 推到闭市游标；此时 close_day 的
+            // 幂等 Replayed 与首次 Advanced 都表示闭市完成，仍须以最终时钟状态为准。
+            let closed_now = matches!(
+                advance.status(),
+                MarketClockAdvanceStatusV1::Advanced | MarketClockAdvanceStatusV1::Replayed
+            );
+            if !closed_now || !market_candidate.clock().is_closed() {
                 return Err(failure(
                     LiveRuntimeErrorCode::InvalidMarketState,
                     "day close did not reach the closed market cursor",
