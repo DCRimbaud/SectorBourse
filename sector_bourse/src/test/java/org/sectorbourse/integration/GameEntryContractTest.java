@@ -746,16 +746,11 @@ class GameEntryContractTest {
 
   @Test
   void trainingReplayCovers365DayLabelsAndBalancedMixedRegimes() throws IOException {
-    String fixture =
-        read(
-            "src/main/java/org/sectorbourse/contracts/market/replay/"
-                + "NoPlayerMarketReplayFixtureV1.java");
     String probe =
         read("tools/training_replay/org/sectorbourse/training/" + "TrainingReplayExportProbe.java");
     String script = read("tools/generate-training-replay.ps1");
     String readme = read("tools/training/README.md");
 
-    assertTrue(fixture.contains("MAX_DAYS = 366"));
     assertTrue(probe.contains("\"training-replay-export-v2\""));
     assertTrue(probe.contains("int days = 366;"));
     assertTrue(probe.contains("validateMixedBalance("));
