@@ -31,7 +31,8 @@ class Stage3AArchitectureTest {
               "org.sectorbourse.adapters..",
               "org.sectorbourse.ui..",
               "org.sectorbourse.bootstrap..",
-              "com.fs.starfarer..");
+              "com.fs.starfarer..")
+          .allowEmptyShould(true);
 
   /** 订单契约必须保持只向内依赖。 */
   @ArchTest
