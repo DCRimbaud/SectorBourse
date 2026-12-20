@@ -271,14 +271,18 @@ fn run_financing_matrix(seed: u64) -> TestOutput<MatrixOutcome> {
             order_number: 2,
             expected_version: 1,
         },
-        submit_open_short(23, 0, 1, 10_000, 2),
-        advance_tick(24),
-        refresh_quotes(25, [112_000, 210_000]),
-        submit_close_short(26, 0, 1, 2_000_000, 2),
-        advance_tick(27),
+        advance_tick(23),
+        submit_open_short(24, 0, 1, 10_000, 2),
+        advance_tick(25),
+        refresh_quotes(26, [112_000, 210_000]),
+        submit_close_short(27, 0, 1, 2_000_000, 2),
+        advance_tick(28),
     ];
     for (index, command) in commands.into_iter().enumerate() {
-        let _ = execute_at_clock(&mut simulator, &mut logical_clock, &oracle, command)?;
+        let command_context = format!("{command:?}");
+        let _ = execute_at_clock(&mut simulator, &mut logical_clock, &oracle, command).map_err(
+            |error| format!("financing command {index} {command_context} failed: {error}"),
+        )?;
         if index == 11 {
             let submission = simulator
                 .state()
@@ -326,11 +330,11 @@ fn run_financing_matrix(seed: u64) -> TestOutput<MatrixOutcome> {
     let loan_balance = alpha_projection.balance_of(AccountCode::MarginLoan);
     assert!(loan_balance.credit() > loan_balance.debit());
     assert!(
-        simulator
-            .state()
-            .runtime()
-            .position_quantity(account_alpha, "equity:sim-a")?
-            >= 10
+        simulator.state().runtime().position_quantity(
+            account_alpha,
+            "equity:sim-a",
+            simulator.state().market().view(),
+        )? >= 10
     );
     assert!(simulator
         .state()
@@ -418,10 +422,11 @@ fn forced_liquidation_settles_margin_and_restores() -> TestResult {
     )?;
     let _ = execute_at_clock(&mut simulator, &mut logical_clock, &oracle, advance_tick(2))?;
     let account_id = "acct-sim-alpha";
-    let initial_position = simulator
-        .state()
-        .runtime()
-        .position_quantity(account_id, "equity:sim-a")?;
+    let initial_position = simulator.state().runtime().position_quantity(
+        account_id,
+        "equity:sim-a",
+        simulator.state().market().view(),
+    )?;
     let initial_loan = {
         let balance = simulator
             .state()
@@ -450,7 +455,7 @@ fn forced_liquidation_settles_margin_and_restores() -> TestResult {
         let requires_liquidation = simulator
             .state()
             .runtime()
-            .stock_risk_result(account_id)?
+            .stock_risk_result(account_id, simulator.state().market().view())?
             .snapshot()
             .is_some_and(|risk| risk.requires_liquidation());
         let _ = execute_at_clock(
@@ -481,10 +486,11 @@ fn forced_liquidation_settles_margin_and_restores() -> TestResult {
         liquidation_settled,
         "forced liquidation did not settle a completed fill"
     );
-    let final_position = simulator
-        .state()
-        .runtime()
-        .position_quantity(account_id, "equity:sim-a")?;
+    let final_position = simulator.state().runtime().position_quantity(
+        account_id,
+        "equity:sim-a",
+        simulator.state().market().view(),
+    )?;
     assert!(final_position < initial_position);
     let final_loan = {
         let balance = simulator
@@ -1055,13 +1061,15 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
                 10_000,
                 short_quantity,
             ),
-        )?;
+        )
+        .map_err(|error| format!("block {block_index} submit open short failed: {error}"))?;
         let _ = execute_at_clock(
             &mut simulator,
             &mut logical_clock,
             &oracle,
             advance_days(next_sequence(&mut sequence)?, 1),
-        )?;
+        )
+        .map_err(|error| format!("block {block_index} first advance day failed: {error}"))?;
         let first_job_id = simulator.state().next_job_id();
         let period = block_index.checked_add(1).ok_or("period overflow")?;
         let _ = execute_at_clock(
@@ -1159,9 +1167,9 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
     }
 
     oracle.verify_committed_state(simulator.state())?;
-    let snapshot = simulator.state().snapshot();
-    assert_eq!(snapshot.day_id(), 1_001);
-    assert_eq!(snapshot.tick(), 1_000);
+    let market = simulator.state().market();
+    assert_eq!(market.clock().day_id(), 1_001);
+    assert_eq!(market.ledger_tick(), 1_000);
     let metrics = simulator.state().metrics();
     assert!(metrics.dividend_jobs >= 60);
     assert!(metrics.fills >= 60);

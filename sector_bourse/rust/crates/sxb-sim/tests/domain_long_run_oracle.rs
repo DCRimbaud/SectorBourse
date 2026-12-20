@@ -192,8 +192,8 @@ fn run_baseline(
     Ok(Baseline {
         state_hash: simulator.state_hash(),
         trajectory_hash: simulator.trajectory_hash(),
-        day_id: simulator.state().snapshot().day_id(),
-        tick: simulator.state().snapshot().tick(),
+        day_id: simulator.state().market().clock().day_id(),
+        tick: simulator.state().market().ledger_tick(),
         fills: metrics.fills,
     })
 }
@@ -295,14 +295,15 @@ fn live_domain_runs_1000_days_with_bounded_sets_and_recovery(
         }
     }
     let snapshot = simulator.state().snapshot();
+    let market = simulator.state().market();
     let metrics = simulator.state().metrics();
-    assert_eq!(snapshot.day_id(), 1_001);
-    assert_eq!(snapshot.tick(), 1_000);
+    assert_eq!(market.clock().day_id(), 1_001);
+    assert_eq!(market.ledger_tick(), 1_000);
     assert_eq!(metrics.fills, 100);
     assert!(metrics.historical_evidence_len() > metrics.fills);
     assert!(max_working_set <= MAX_WORKING_SET);
     assert!(max_journal_len < usize::try_from(CHECKPOINT_INTERVAL)?);
-    LiveDomainOracle::verify_committed_snapshot(snapshot)?;
+    LiveDomainOracle::verify_committed_snapshot(snapshot, market)?;
     assert_eq!(simulator.current_step(), final_step);
     Ok(())
 }
@@ -406,10 +407,13 @@ fn domain_fault_matrix_recovers_old_or_new_complete_state_and_replays(
         }
         assert_eq!(simulator.state_hash(), baseline.state_hash);
         assert_eq!(simulator.trajectory_hash(), baseline.trajectory_hash);
-        assert_eq!(simulator.state().snapshot().day_id(), baseline.day_id);
-        assert_eq!(simulator.state().snapshot().tick(), baseline.tick);
+        assert_eq!(simulator.state().market().clock().day_id(), baseline.day_id);
+        assert_eq!(simulator.state().market().ledger_tick(), baseline.tick);
         assert_eq!(simulator.state().metrics().fills, baseline.fills);
-        LiveDomainOracle::verify_committed_snapshot(simulator.state().snapshot())?;
+        LiveDomainOracle::verify_committed_snapshot(
+            simulator.state().snapshot(),
+            simulator.state().market(),
+        )?;
     }
     Ok(())
 }

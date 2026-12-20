@@ -1,34 +1,39 @@
 //! 真实金融领域组合、固定事件命令与独立 oracle。
 //!
-//! 本模块把 `LiveCashStockRuntimeV1` 作为唯一运行时 owner，覆盖市场报价、
-//! 账本现金与多头持仓、现金订单预占/成交/撤单、日切过期以及股票风险投影。
-//! 仿真层只构造领域命令并委托给现有 owner，不复制订单撮合、账本记账或风险规则。
+//! 本模块显式组合唯一 `LiveMarketStateV1` 与 `LiveCashStockRuntimeV1`，覆盖市场报价、账本现金、
+//! 多头持仓、现金订单预占/成交/撤单、日切过期以及股票风险投影。所有事件都委托给当前应用层
+//! 公开 owner 或市场推进协调器，不复制订单撮合、账本记账、价格转移或风险规则。
 //!
-//! 边界：
-//!   本切片只使用现金订单、二元标的和两个模拟账户；不覆盖保证金、空头、
-//!   公司行动或外部钱包副作用。状态规范字节直接复用 live runtime 的规范快照编码，
-//!   规范摘要由该快照已验证的状态 hash 派生。
+//! 边界与不变量：
+//!   本切片只使用现金订单、二元标的和两个模拟账户；状态规范字节同时携带市场 owner 与运行时
+//!   快照的严格规范编码，摘要绑定两侧 proven state hash。市场推进失败或任一 owner 恢复校验失败
+//!   都不得发布候选；恢复必须同时通过市场校验和运行时跨 owner 闭包。
+//!
+//! 失败与恢复语义：
+//!   每个转换先克隆两类 owner，再调用公开 API 执行候选转换；只有市场推进、账本/订单发布和完整
+//!   双 owner 证明均成功后才替换状态。未知状态版本、截断、尾随字节、非规范编码或两侧失配均
+//!   fail closed。
 
 use crate::error::MachineError;
 use crate::hash::{digest_parts, HashDigest};
 use crate::oracle::{IndependentOracle, OracleContext, OracleViolation};
 use crate::rng::Seed;
+use crate::sim_market::{
+    advance_one_market_tick, decode_live_owners, initialize_market, prove_live_owners,
+    refresh_market_quotes, validate_clean_mark, MAX_SIM_PRICE_RAW, MIN_SIM_PRICE_RAW,
+};
 use crate::simulation::{DeterministicCommand, DeterministicMachine};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Formatter};
 use std::sync::OnceLock;
 use sxb_application::{
-    decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot,
-    evaluate_committed_stock_risk, CommittedStockRiskLotV1, CommittedStockRiskMarketV1,
-    LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1,
-    LiveRuntimeError, LiveTickAdvanceCommandV1,
+    encode_live_cash_stock_snapshot, encode_live_market_state, evaluate_committed_stock_risk,
+    CommittedStockRiskLotV1, CommittedStockRiskMarketV1, LiveAccountBootstrapV1,
+    LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1, LiveMarketStateV1,
+    LiveRuntimeError,
 };
 use sxb_ledger::{
     AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
-};
-use sxb_market::{
-    InstrumentAvailability, InstrumentStatus, LiquiditySnapshot, MARKET_CANONICAL_ENCODING_VERSION,
-    MARKET_SCHEMA_VERSION,
 };
 use sxb_orders::{
     OrderCancelCommandV1, OrderFillPolicy, OrderReasonCode, OrderReservationPolicyV1, OrderStatus,
@@ -39,6 +44,7 @@ use sxb_risk::{StockRiskResultV1, StockRiskSnapshotV1};
 use sxb_types::{GenerationId, Money, OrderSide, Price, Quantity, RateBps};
 
 const DOMAIN_COMMAND_VERSION: u8 = 1;
+const DOMAIN_STATE_ENVELOPE_VERSION: u8 = 2;
 const DOMAIN_SNAPSHOT_HASH_DOMAIN: &[u8] = b"SXB_SIM_LIVE_DOMAIN_SNAPSHOT_V1";
 const ACCOUNT_COUNT: usize = 2;
 const INSTRUMENT_COUNT: usize = 2;
@@ -47,11 +53,6 @@ const DEFAULT_MAX_ACTIVE_ORDERS: u64 = 16;
 const DEFAULT_INITIAL_DAY: u64 = 1;
 const DEFAULT_INITIAL_LOT_UNITS: u64 = 4_000;
 const DEFAULT_INITIAL_CASH_MINOR: i64 = 1_000_000_000;
-const SIM_TICK_BUDGET_UNITS: i64 = 10_000;
-const SIM_DAILY_BUDGET_UNITS: i64 = 100_000;
-const MIN_SIM_PRICE_RAW: i64 = 10_000;
-const MAX_SIM_PRICE_RAW: i64 = 10_000_000_000;
-const QUOTE_HALF_SPREAD_RAW: i64 = 100;
 
 /// 模拟领域固定的账户身份顺序。
 pub const DOMAIN_ACCOUNT_IDS: [&str; ACCOUNT_COUNT] = ["acct-sim-alpha", "acct-sim-beta"];
@@ -404,18 +405,20 @@ impl DeterministicCommand for DomainCommand {
     }
 }
 
-/// 真实领域运行时与缓存快照的组合状态。
+/// 真实领域运行时、唯一市场 owner 与缓存运行时快照的组合状态。
 pub struct LiveDomainState {
     runtime: LiveCashStockRuntimeV1,
+    market: LiveMarketStateV1,
     snapshot: LiveCashStockSnapshotV1,
     domain_hash: HashDigest,
-    encoded_state: OnceLock<String>,
+    encoded_state: OnceLock<Vec<u8>>,
 }
 
 impl Clone for LiveDomainState {
     fn clone(&self) -> Self {
         Self {
             runtime: self.runtime.clone(),
+            market: self.market.clone(),
             snapshot: self.snapshot.clone(),
             domain_hash: self.domain_hash,
             encoded_state: self.encoded_state.clone(),
@@ -427,8 +430,9 @@ impl Debug for LiveDomainState {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("LiveDomainState")
-            .field("day_id", &self.snapshot.day_id())
-            .field("tick", &self.snapshot.tick())
+            .field("day_id", &self.market.clock().day_id())
+            .field("local_tick", &self.market.view().local_tick())
+            .field("ledger_tick", &self.market.ledger_tick())
             .field("domain_hash", &self.domain_hash)
             .finish_non_exhaustive()
     }
@@ -437,19 +441,6 @@ impl Debug for LiveDomainState {
 impl LiveDomainState {
     /// 从配置建立初始领域运行时。
     pub fn initialize(config: DomainSimulationConfig) -> Result<Self, MachineError> {
-        let mut quotes = Vec::with_capacity(INSTRUMENT_COUNT);
-        for index in 0..INSTRUMENT_COUNT {
-            let instrument_id = DOMAIN_INSTRUMENT_IDS[index];
-            let clean_mark = config.base_clean_marks[index];
-            quotes.push(make_quote(
-                instrument_id,
-                config.generation_id,
-                config.initial_day,
-                0,
-                0,
-                clean_mark,
-            )?);
-        }
         let mut accounts = Vec::with_capacity(ACCOUNT_COUNT);
         for (account_index, account_id) in DOMAIN_ACCOUNT_IDS.iter().copied().enumerate() {
             let mut lots = Vec::with_capacity(INSTRUMENT_COUNT);
@@ -474,26 +465,35 @@ impl LiveDomainState {
                     .map_err(|error| domain_error(error.to_string()))?,
             );
         }
-        let live_config = LiveCashStockConfigV1::new(
+        let market = initialize_market(
             config.generation_id,
             config.initial_day,
-            0,
             config.ticks_per_day,
+            0,
+            config.base_clean_marks,
+        )?;
+        let live_config = LiveCashStockConfigV1::new(
+            config.generation_id,
             config.max_active_orders,
             config.reservation_policy,
-            quotes,
             accounts,
         )
         .map_err(|error| domain_error(error.to_string()))?;
-        let runtime = LiveCashStockRuntimeV1::initialize(live_config)
+        let runtime = LiveCashStockRuntimeV1::initialize(live_config, market.view())
             .map_err(|error| domain_error(error.to_string()))?;
-        Self::from_runtime(runtime)
+        Self::from_owners(runtime, market)
     }
 
     /// 返回底层真实领域运行时引用。
     #[must_use]
     pub const fn runtime(&self) -> &LiveCashStockRuntimeV1 {
         &self.runtime
+    }
+
+    /// 返回唯一已提交市场 owner。
+    #[must_use]
+    pub const fn market(&self) -> &LiveMarketStateV1 {
+        &self.market
     }
 
     /// 返回与运行时同步的不可变规范快照引用。
@@ -539,28 +539,54 @@ impl LiveDomainState {
             .fold(0_usize, |total, account| {
                 total.saturating_add(account.lots().len())
             });
+        let local_tick_index = usize::try_from(self.market.clock().local_tick()).ok();
+        let tick_consumed_entries = self
+            .market
+            .clock()
+            .lanes()
+            .markets()
+            .values()
+            .filter(|lane| {
+                local_tick_index.is_some_and(|index| {
+                    lane.day_state()
+                        .tick_consumed()
+                        .get(index)
+                        .is_some_and(|quantity| quantity.units() > 0)
+                })
+            })
+            .count();
+        let day_consumed_entries = self
+            .market
+            .clock()
+            .lanes()
+            .markets()
+            .values()
+            .filter(|lane| lane.day_state().daily_player_consumed().units() > 0)
+            .count();
         DomainStateMetrics {
-            instrument_count: self.snapshot.quotes().len(),
+            instrument_count: self.market.clock().lanes().markets().len(),
             account_count: self.snapshot.account_ids().len(),
-            tick_consumed_entries: self.snapshot.tick_consumed().len(),
-            day_consumed_entries: self.snapshot.day_consumed().len(),
+            tick_consumed_entries,
+            day_consumed_entries,
             total_orders: orders.len(),
             active_orders,
             held_reservations,
             ledger_transactions,
             fills: self.snapshot.orders().fills().len(),
             position_lots,
-            tick_receipts: self.snapshot.tick_receipts().len(),
+            tick_receipts: self.market.receipts().len(),
         }
     }
 
-    fn from_runtime(runtime: LiveCashStockRuntimeV1) -> Result<Self, MachineError> {
-        let snapshot = runtime
-            .capture_snapshot()
-            .map_err(|error| domain_error(error.to_string()))?;
-        let domain_hash = snapshot_domain_hash(&snapshot)?;
+    fn from_owners(
+        runtime: LiveCashStockRuntimeV1,
+        market: LiveMarketStateV1,
+    ) -> Result<Self, MachineError> {
+        let snapshot = prove_live_owners(&runtime, &market)?;
+        let domain_hash = snapshot_domain_hash(&snapshot, &market)?;
         Ok(Self {
             runtime,
+            market,
             snapshot,
             domain_hash,
             encoded_state: OnceLock::new(),
@@ -572,33 +598,49 @@ impl DeterministicMachine for LiveDomainState {
     type Command = DomainCommand;
 
     fn transition(&self, command: &Self::Command) -> Result<Self, MachineError> {
-        let mut candidate = self.runtime.clone();
-        apply_domain_command(&mut candidate, command)?;
-        Self::from_runtime(candidate)
+        let mut runtime = self.runtime.clone();
+        let mut market = self.market.clone();
+        apply_domain_command(&mut runtime, &mut market, command)?;
+        Self::from_owners(runtime, market)
     }
 
     fn encode_state(&self, output: &mut Vec<u8>) {
         let encoded = self.encoded_state.get_or_init(|| {
-            encode_live_cash_stock_snapshot(&self.snapshot)
-                .unwrap_or_else(|error| format!("SXB_SIM_LIVE_DOMAIN_ENCODE_ERROR:{error}"))
+            encode_domain_state(&self.market, &self.snapshot, self.domain_hash).unwrap_or_else(
+                |error| {
+                    format!(
+                        "SXB_SIM_LIVE_DOMAIN_ENCODE_ERROR:{}:{}",
+                        error.code(),
+                        error.detail()
+                    )
+                    .into_bytes()
+                },
+            )
         });
-        output.extend_from_slice(encoded.as_bytes());
+        output.extend_from_slice(encoded);
     }
 
     fn decode_state(bytes: &[u8]) -> Result<Self, MachineError> {
-        let source = std::str::from_utf8(bytes)
-            .map_err(|_| domain_decode_error("domain state must be valid UTF-8 JSON"))?;
-        let snapshot = decode_live_cash_stock_snapshot(source).map_err(|error| {
-            domain_decode_error(format!("domain snapshot decode failed: {error}"))
-        })?;
-        let runtime = LiveCashStockRuntimeV1::restore(snapshot.clone()).map_err(|error| {
-            domain_decode_error(format!("domain runtime restore failed: {error}"))
-        })?;
-        let domain_hash = snapshot_domain_hash(&snapshot)?;
+        let (market_json, runtime_json, stored_hash) = decode_domain_envelope(bytes)?;
+        let (runtime, market, snapshot) =
+            decode_live_owners(market_json, runtime_json).map_err(|error| {
+                domain_decode_error(format!(
+                    "domain owner restore failed: {}: {}",
+                    error.code(),
+                    error.detail()
+                ))
+            })?;
+        let domain_hash = snapshot_domain_hash(&snapshot, &market)?;
+        if domain_hash.as_bytes() != &stored_hash {
+            return Err(domain_decode_error(
+                "domain state hash does not re-derive from both owners",
+            ));
+        }
         let cache = OnceLock::new();
-        let _ = cache.set(source.to_owned());
+        let _ = cache.set(bytes.to_vec());
         Ok(Self {
             runtime,
+            market,
             snapshot,
             domain_hash,
             encoded_state: cache,
@@ -674,11 +716,12 @@ impl LiveDomainOracle {
         Self
     }
 
-    /// 独立校验一份已提交 live 领域快照的全部跨 owner 不变量。
+    /// 独立校验一份已提交 live 领域快照及其唯一市场 owner 的全部跨 owner 不变量。
     pub fn verify_committed_snapshot(
         snapshot: &LiveCashStockSnapshotV1,
+        market: &LiveMarketStateV1,
     ) -> Result<(), OracleViolation> {
-        verify_snapshot_invariants(snapshot)
+        verify_state_invariants(snapshot, market)
     }
 }
 
@@ -694,7 +737,7 @@ impl IndependentOracle<LiveDomainState, DomainCommand> for LiveDomainOracle {
                 "oracle context state hash differs from cached domain digest",
             ));
         }
-        verify_snapshot_invariants(state.snapshot())
+        verify_state_invariants(state.snapshot(), state.market())
     }
 
     fn verify_transition(
@@ -716,80 +759,46 @@ impl IndependentOracle<LiveDomainState, DomainCommand> for LiveDomainOracle {
                 "committed command step must be nonzero",
             ));
         }
-        verify_transition_by_command(before.snapshot(), command, after.snapshot())
+        verify_transition_by_command(
+            before.snapshot(),
+            before.market(),
+            command,
+            after.snapshot(),
+            after.market(),
+        )
     }
 }
 
 fn apply_domain_command(
     runtime: &mut LiveCashStockRuntimeV1,
+    market: &mut LiveMarketStateV1,
     command: &DomainCommand,
 ) -> Result<(), MachineError> {
     match command {
         DomainCommand::RefreshQuotes {
             clean_a, clean_b, ..
         } => {
-            validate_clean_price(*clean_a)?;
-            validate_clean_price(*clean_b)?;
-            let day_id = runtime.day_id();
-            let local_tick = runtime.local_tick();
-            let generation_id = runtime.generation_id();
-            let first_consumed = runtime
-                .day_consumed()
-                .get(DOMAIN_INSTRUMENT_IDS[0])
-                .copied()
-                .unwrap_or(0);
-            let second_consumed = runtime
-                .day_consumed()
-                .get(DOMAIN_INSTRUMENT_IDS[1])
-                .copied()
-                .unwrap_or(0);
-            let quotes = vec![
-                make_quote(
-                    DOMAIN_INSTRUMENT_IDS[0],
-                    generation_id,
-                    day_id,
-                    local_tick,
-                    first_consumed,
-                    *clean_a,
-                )?,
-                make_quote(
-                    DOMAIN_INSTRUMENT_IDS[1],
-                    generation_id,
-                    day_id,
-                    local_tick,
-                    second_consumed,
-                    *clean_b,
-                )?,
-            ];
-            runtime
-                .set_quotes(quotes)
-                .map_err(|error| live_error("set_quotes", error))
+            let candidate = refresh_market_quotes(market, [*clean_a, *clean_b])?;
+            *market = candidate;
+            Ok(())
         }
         DomainCommand::AdvanceTick { sequence } => {
             let request_id = format!("dom-tick-{sequence}");
-            let command = LiveTickAdvanceCommandV1::new(request_id)
-                .map_err(|error| domain_error(error.to_string()))?;
-            let _result = runtime
-                .advance_tick(&command)
-                .map_err(|error| live_error("advance_tick", error))?;
+            let outcome = advance_one_market_tick(runtime.clone(), market.clone(), request_id)?;
+            *runtime = outcome.runtime;
+            *market = outcome.market;
             Ok(())
         }
         DomainCommand::AdvanceDays { sequence, days } => {
             for offset in 0..*days {
-                let from_tick = runtime.tick();
-                if !quotes_match_runtime_clock(runtime)? {
-                    set_batch_quotes(runtime, *sequence, offset)?;
-                }
+                set_batch_market_quotes(market, *sequence, offset)?;
+                let from_tick = market.ledger_tick();
                 let request_id = format!("dom-batch-{sequence}-{from_tick}");
-                let command = LiveTickAdvanceCommandV1::new(request_id)
-                    .map_err(|error| domain_error(error.to_string()))?;
-                let _result = runtime
-                    .advance_tick(&command)
-                    .map_err(|error| live_error("batch_advance_tick", error))?;
+                let outcome = advance_one_market_tick(runtime.clone(), market.clone(), request_id)?;
+                *runtime = outcome.runtime;
+                *market = outcome.market;
             }
-            if !quotes_match_runtime_clock(runtime)? {
-                set_batch_quotes(runtime, *sequence, *days)?;
-            }
+            set_batch_market_quotes(market, *sequence, *days)?;
             Ok(())
         }
         DomainCommand::SubmitCash {
@@ -823,12 +832,12 @@ fn apply_domain_command(
                 TimeInForce::Day,
                 runtime.generation_id(),
                 format!("dom-sub-{sequence}"),
-                runtime.tick(),
+                market.ledger_tick(),
                 0,
             )
             .map_err(|error| domain_error(error.to_string()))?;
             let _result = runtime
-                .submit(&command)
+                .submit(&command, market.view())
                 .map_err(|error| live_error("submit", error))?;
             Ok(())
         }
@@ -851,14 +860,14 @@ fn apply_domain_command(
                 *expected_version,
                 OrderStatus::Cancelled,
                 OrderReasonCode::UserCancelled,
-                runtime.tick(),
+                market.ledger_tick(),
                 runtime.generation_id(),
                 format!("dom-cancel-{sequence}"),
                 0,
             )
             .map_err(|error| domain_error(error.to_string()))?;
             let _result = runtime
-                .cancel(&command)
+                .cancel(&command, market.view())
                 .map_err(|error| live_error("cancel", error))?;
             Ok(())
         }
@@ -898,7 +907,7 @@ fn apply_domain_command(
                 format!("dom-cash-{sequence}"),
                 account_id.to_owned(),
                 format!("dom-cash-idem-{sequence}"),
-                runtime.tick(),
+                market.ledger_tick(),
                 kind,
                 LedgerStatus::Committed,
                 None,
@@ -909,197 +918,170 @@ fn apply_domain_command(
             )
             .map_err(|error| domain_error(error.to_string()))?;
             let _result = runtime
-                .commit_ledger_transaction(transaction)
+                .commit_ledger_transaction(transaction, market.view())
                 .map_err(|error| live_error("cash_adjustment", error))?;
             Ok(())
         }
     }
 }
 
-fn snapshot_domain_hash(snapshot: &LiveCashStockSnapshotV1) -> Result<HashDigest, MachineError> {
-    let state_hash = snapshot.state_hash();
-    if !is_sha256_hex(state_hash) {
+fn snapshot_domain_hash(
+    snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
+) -> Result<HashDigest, MachineError> {
+    let runtime_hash = snapshot.state_hash();
+    let market_hash = market.state_hash();
+    if !is_sha256_hex(runtime_hash) || !is_sha256_hex(market_hash) {
         return Err(domain_error(
-            "live domain snapshot state hash is not canonical SHA-256",
+            "live domain owner state hash is not canonical SHA-256",
         ));
     }
     Ok(digest_parts(
         DOMAIN_SNAPSHOT_HASH_DOMAIN,
-        &[state_hash.as_bytes()],
+        &[runtime_hash.as_bytes(), market_hash.as_bytes()],
     ))
 }
 
-fn quotes_match_runtime_clock(runtime: &LiveCashStockRuntimeV1) -> Result<bool, MachineError> {
-    let day_id = runtime.day_id();
-    let local_tick = runtime.local_tick();
-    for instrument_id in DOMAIN_INSTRUMENT_IDS {
-        let quote = runtime
-            .quotes()
-            .get(instrument_id)
-            .ok_or_else(|| domain_error("simulated quote is missing"))?;
-        let expected_consumed = runtime
-            .day_consumed()
-            .get(instrument_id)
-            .copied()
-            .unwrap_or(0);
-        let actual_consumed = u64::try_from(quote.daily_player_consumed().units())
-            .map_err(|_| domain_error("quote daily consumed is negative"))?;
-        if quote.day_id() != day_id
-            || quote.tick() != local_tick
-            || actual_consumed != expected_consumed
-        {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-fn set_batch_quotes(
-    runtime: &mut LiveCashStockRuntimeV1,
+fn set_batch_market_quotes(
+    market: &mut LiveMarketStateV1,
     sequence: u64,
     offset: u16,
 ) -> Result<(), MachineError> {
-    let day_id = runtime.day_id();
-    let local_tick = runtime.local_tick();
-    let generation_id = runtime.generation_id();
-    let first_consumed = runtime
-        .day_consumed()
-        .get(DOMAIN_INSTRUMENT_IDS[0])
-        .copied()
-        .unwrap_or(0);
-    let second_consumed = runtime
-        .day_consumed()
-        .get(DOMAIN_INSTRUMENT_IDS[1])
-        .copied()
-        .unwrap_or(0);
-    let first_current = runtime
-        .quotes()
-        .get(DOMAIN_INSTRUMENT_IDS[0])
+    let view = market.view();
+    let first_current = view
+        .quote(DOMAIN_INSTRUMENT_IDS[0])
         .map(|quote| quote.clean_mark().raw())
         .ok_or_else(|| domain_error("first simulated quote is missing"))?;
-    let second_current = runtime
-        .quotes()
-        .get(DOMAIN_INSTRUMENT_IDS[1])
+    let second_current = view
+        .quote(DOMAIN_INSTRUMENT_IDS[1])
         .map(|quote| quote.clean_mark().raw())
         .ok_or_else(|| domain_error("second simulated quote is missing"))?;
     let clean_a = batch_clean_mark(first_current, sequence, offset, 0)?;
     let clean_b = batch_clean_mark(second_current, sequence, offset, 1)?;
-    runtime
-        .set_quotes(vec![
-            make_quote(
-                DOMAIN_INSTRUMENT_IDS[0],
-                generation_id,
-                day_id,
-                local_tick,
-                first_consumed,
-                clean_a,
-            )?,
-            make_quote(
-                DOMAIN_INSTRUMENT_IDS[1],
-                generation_id,
-                day_id,
-                local_tick,
-                second_consumed,
-                clean_b,
-            )?,
-        ])
-        .map_err(|error| live_error("batch_quotes", error))
+    let candidate = refresh_market_quotes(market, [clean_a, clean_b])?;
+    *market = candidate;
+    Ok(())
 }
 
-fn make_quote(
-    instrument_id: &str,
-    generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    daily_consumed: u64,
-    clean_mark: i64,
-) -> Result<LiquiditySnapshot, MachineError> {
-    validate_clean_price(clean_mark)?;
-    let bid_raw = clean_mark
-        .checked_sub(QUOTE_HALF_SPREAD_RAW)
-        .ok_or_else(|| domain_error("quote bid underflow"))?;
-    let ask_raw = clean_mark
-        .checked_add(QUOTE_HALF_SPREAD_RAW)
-        .ok_or_else(|| domain_error("quote ask overflow"))?;
-    let consumed =
-        i64::try_from(daily_consumed).map_err(|_| domain_error("daily consumed exceeds i64"))?;
-    let seed_label = format!("{instrument_id}:{generation_id}:{day_id}:{tick}");
-    let impact_hash = digest_parts(b"SXB_SIM_IMPACT_HASH_V1", &[seed_label.as_bytes()]).to_hex();
-    let base_hash = digest_parts(b"SXB_SIM_MARKET_BASE_HASH_V1", &[seed_label.as_bytes()]).to_hex();
-    let liquidity_hash = digest_parts(
-        b"SXB_SIM_LIQUIDITY_POLICY_HASH_V1",
-        &[instrument_id.as_bytes()],
-    )
-    .to_hex();
-    let open_hash = digest_parts(
-        b"SXB_SIM_PARTICIPANT_OPEN_HASH_V1",
-        &[instrument_id.as_bytes()],
-    )
-    .to_hex();
-    let liquidity_input_hash = digest_parts(
-        b"SXB_SIM_PARTICIPANT_LIQUIDITY_HASH_V1",
-        &[instrument_id.as_bytes()],
-    )
-    .to_hex();
-    LiquiditySnapshot::new(
-        MARKET_SCHEMA_VERSION,
-        MARKET_CANONICAL_ENCODING_VERSION,
-        instrument_id.to_owned(),
-        tick,
-        day_id,
-        generation_id.to_string(),
-        Price::from_raw(clean_mark).map_err(|error| domain_error(error.to_string()))?,
-        Price::from_raw(bid_raw).map_err(|error| domain_error(error.to_string()))?,
-        Price::from_raw(ask_raw).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(10).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(10).map_err(|error| domain_error(error.to_string()))?,
-        Quantity::from_units(1).map_err(|error| domain_error(error.to_string()))?,
-        Quantity::from_units(SIM_DAILY_BUDGET_UNITS)
-            .map_err(|error| domain_error(error.to_string()))?,
-        Quantity::from_units(SIM_TICK_BUDGET_UNITS)
-            .map_err(|error| domain_error(error.to_string()))?,
-        Quantity::from_units(SIM_DAILY_BUDGET_UNITS)
-            .map_err(|error| domain_error(error.to_string()))?,
-        Quantity::from_units(consumed).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(0).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(1_000_000).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(1_000_000).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(0).map_err(|error| domain_error(error.to_string()))?,
-        RateBps::from_minor_units(1_000_000).map_err(|error| domain_error(error.to_string()))?,
-        1,
-        impact_hash,
-        1,
-        liquidity_hash,
-        base_hash,
-        "sim-participant-open".to_owned(),
-        open_hash,
-        "sim-participant-liquidity".to_owned(),
-        liquidity_input_hash,
-        1,
-    )
-    .map_err(|error| domain_error(error.to_string()))
+fn encode_domain_state(
+    market: &LiveMarketStateV1,
+    snapshot: &LiveCashStockSnapshotV1,
+    domain_hash: HashDigest,
+) -> Result<Vec<u8>, MachineError> {
+    let market_json = encode_live_market_state(market)
+        .map_err(|error| domain_error(format!("market snapshot encode failed: {error}")))?;
+    let runtime_json = encode_live_cash_stock_snapshot(snapshot)
+        .map_err(|error| domain_error(format!("runtime snapshot encode failed: {error}")))?;
+    let market_len = u32::try_from(market_json.len())
+        .map_err(|_| domain_error("market snapshot length exceeds u32"))?;
+    let runtime_len = u32::try_from(runtime_json.len())
+        .map_err(|_| domain_error("runtime snapshot length exceeds u32"))?;
+    let capacity = 1_usize
+        .saturating_add(4)
+        .saturating_add(market_json.len())
+        .saturating_add(4)
+        .saturating_add(runtime_json.len())
+        .saturating_add(32);
+    let mut output = Vec::with_capacity(capacity);
+    output.push(DOMAIN_STATE_ENVELOPE_VERSION);
+    output.extend_from_slice(&market_len.to_be_bytes());
+    output.extend_from_slice(market_json.as_bytes());
+    output.extend_from_slice(&runtime_len.to_be_bytes());
+    output.extend_from_slice(runtime_json.as_bytes());
+    output.extend_from_slice(domain_hash.as_bytes());
+    Ok(output)
 }
 
-fn verify_snapshot_invariants(snapshot: &LiveCashStockSnapshotV1) -> Result<(), OracleViolation> {
-    if !is_sha256_hex(snapshot.state_hash()) {
-        return Err(oracle_error(
-            "domain_snapshot_hash_invalid",
-            "live snapshot state hash must be lower-case SHA-256",
+fn decode_domain_envelope(bytes: &[u8]) -> Result<(&str, &str, [u8; 32]), MachineError> {
+    let mut offset = 0_usize;
+    let version = *bytes
+        .get(offset)
+        .ok_or_else(|| domain_decode_error("domain state envelope is truncated"))?;
+    offset = offset
+        .checked_add(1)
+        .ok_or_else(|| domain_decode_error("domain state offset overflow"))?;
+    if version != DOMAIN_STATE_ENVELOPE_VERSION {
+        return Err(domain_decode_error(
+            "unsupported domain state envelope version",
         ));
     }
-    if snapshot.account_ids().len() != ACCOUNT_COUNT || snapshot.quotes().len() != INSTRUMENT_COUNT
+    let read_blob = |offset: &mut usize, label: &str| -> Result<&str, MachineError> {
+        let length_end = offset
+            .checked_add(4)
+            .ok_or_else(|| domain_decode_error("domain state length overflow"))?;
+        let length_bytes: [u8; 4] = bytes
+            .get(*offset..length_end)
+            .ok_or_else(|| domain_decode_error(format!("{label} length is truncated")))?
+            .try_into()
+            .map_err(|_| domain_decode_error(format!("{label} length is invalid")))?;
+        let length = usize::try_from(u32::from_be_bytes(length_bytes))
+            .map_err(|_| domain_decode_error(format!("{label} length exceeds usize")))?;
+        let start = length_end;
+        let end = start
+            .checked_add(length)
+            .ok_or_else(|| domain_decode_error(format!("{label} length overflow")))?;
+        let raw = bytes
+            .get(start..end)
+            .ok_or_else(|| domain_decode_error(format!("{label} payload is truncated")))?;
+        *offset = end;
+        std::str::from_utf8(raw)
+            .map_err(|_| domain_decode_error(format!("{label} payload is not UTF-8")))
+    };
+    let market_json = read_blob(&mut offset, "market snapshot")?;
+    let runtime_json = read_blob(&mut offset, "runtime snapshot")?;
+    let hash_end = offset
+        .checked_add(32)
+        .ok_or_else(|| domain_decode_error("domain state hash offset overflow"))?;
+    let stored_hash: [u8; 32] = bytes
+        .get(offset..hash_end)
+        .ok_or_else(|| domain_decode_error("domain state hash is truncated"))?
+        .try_into()
+        .map_err(|_| domain_decode_error("domain state hash is invalid"))?;
+    if hash_end != bytes.len() {
+        return Err(domain_decode_error(
+            "domain state envelope has trailing bytes",
+        ));
+    }
+    Ok((market_json, runtime_json, stored_hash))
+}
+
+fn verify_state_invariants(
+    snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
+) -> Result<(), OracleViolation> {
+    if !is_sha256_hex(snapshot.state_hash()) || !is_sha256_hex(market.state_hash()) {
+        return Err(oracle_error(
+            "domain_snapshot_hash_invalid",
+            "live runtime and market state hashes must be lower-case SHA-256",
+        ));
+    }
+    market
+        .validate()
+        .map_err(|error| oracle_error("market_owner_invalid", error.to_string()))?;
+    if snapshot.account_ids().len() != ACCOUNT_COUNT
+        || market.clock().lanes().markets().len() != INSTRUMENT_COUNT
     {
         return Err(oracle_error(
             "domain_shape_mismatch",
             "cash stock slice must keep two accounts and two instruments",
         ));
     }
+    if market.clock().generation_id() != snapshot.generation_id() {
+        return Err(oracle_error(
+            "market_runtime_generation_mismatch",
+            "live market generation differs from runtime snapshot",
+        ));
+    }
     let ledger_index = verify_ledger_structure(snapshot)?;
-    let position_totals =
-        verify_position_ledger_closure(snapshot, &ledger_index.quantities, &ledger_index.carrying)?;
-    verify_order_and_reservation_closure(snapshot, &position_totals)?;
-    verify_fill_and_receipt_closure(snapshot, &ledger_index.transactions)?;
-    verify_risk_projection(snapshot, &position_totals)?;
+    let position_totals = verify_position_ledger_closure(
+        snapshot,
+        market,
+        &ledger_index.quantities,
+        &ledger_index.carrying,
+    )?;
+    verify_order_and_reservation_closure(snapshot, market, &position_totals)?;
+    verify_fill_and_receipt_closure(snapshot, market, &ledger_index.transactions)?;
+    verify_risk_projection(snapshot, market, &position_totals)?;
     Ok(())
 }
 
@@ -1314,6 +1296,7 @@ fn verify_ledger_structure(
 
 fn verify_position_ledger_closure<'a>(
     snapshot: &'a LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger_quantity: &BTreeMap<(&'a str, &'a str), i128>,
     ledger_carrying: &BTreeMap<(&'a str, &'a str), i128>,
 ) -> Result<BTreeMap<(&'a str, &'a str), i128>, OracleViolation> {
@@ -1337,7 +1320,7 @@ fn verify_position_ledger_closure<'a>(
                     format!("duplicate position lot {}", lot.lot_id()),
                 ));
             }
-            if !snapshot.quotes().contains_key(lot.instrument_id()) {
+            if !market.view().contains_instrument(lot.instrument_id()) {
                 return Err(oracle_error(
                     "position_unknown_instrument",
                     format!("position lot references {}", lot.instrument_id()),
@@ -1377,6 +1360,7 @@ fn verify_position_ledger_closure<'a>(
 
 fn verify_order_and_reservation_closure(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     position_totals: &BTreeMap<(&str, &str), i128>,
 ) -> Result<(), OracleViolation> {
     let mut reservation_index = BTreeMap::new();
@@ -1392,7 +1376,10 @@ fn verify_order_and_reservation_closure(
                 ),
             ));
         }
-        if !snapshot.quotes().contains_key(reservation.instrument_id()) {
+        if !market
+            .view()
+            .contains_instrument(reservation.instrument_id())
+        {
             return Err(oracle_error(
                 "reservation_unknown_instrument",
                 format!(
@@ -1455,7 +1442,7 @@ fn verify_order_and_reservation_closure(
                 format!("order {} references unknown account", order.order_id()),
             ));
         }
-        if !snapshot.quotes().contains_key(order.instrument_id()) {
+        if !market.view().contains_instrument(order.instrument_id()) {
             return Err(oracle_error(
                 "order_unknown_instrument",
                 format!("order {} references unknown instrument", order.order_id()),
@@ -1652,6 +1639,7 @@ fn verify_order_and_reservation_closure(
 
 fn verify_fill_and_receipt_closure<'a>(
     snapshot: &'a LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger_transactions: &BTreeMap<&'a str, &'a LedgerTransaction>,
 ) -> Result<(), OracleViolation> {
     let mut fill_ids = BTreeSet::new();
@@ -1697,35 +1685,32 @@ fn verify_fill_and_receipt_closure<'a>(
             "fill evidence identities differ from ledger trade settlements",
         ));
     }
-    let mut receipt_fill_ids = BTreeSet::new();
-    for receipt in snapshot.tick_receipts().values() {
-        for fill_id in receipt.fill_ids() {
-            if !fill_ids.contains(fill_id.as_str()) {
-                return Err(oracle_error(
-                    "tick_receipt_missing_fill",
-                    format!("tick receipt references unknown fill {fill_id}"),
-                ));
-            }
-            if !receipt_fill_ids.insert(fill_id.as_str()) {
-                return Err(oracle_error(
-                    "tick_receipt_duplicate_fill",
-                    format!("fill {fill_id} appears in multiple tick receipts"),
-                ));
-            }
-        }
-        for order_id in receipt.expired_order_ids() {
-            if !orders.keys().any(|(_, candidate)| *candidate == order_id) {
-                return Err(oracle_error(
-                    "tick_receipt_missing_expired_order",
-                    format!("tick receipt references unknown expired order {order_id}"),
-                ));
-            }
+    for fill in snapshot.orders().fills() {
+        let fill_tick = fill.command().proposal().tick();
+        if !market.receipts().values().any(|receipt| {
+            let (_, _, from_ledger) = receipt.from_position();
+            let (_, _, to_ledger) = receipt.to_position();
+            from_ledger <= fill_tick && fill_tick < to_ledger
+        }) {
+            return Err(oracle_error(
+                "fill_market_receipt_closure_mismatch",
+                format!(
+                    "committed fill {} at ledger tick {fill_tick} is not covered by a market advance receipt",
+                    fill.command().fill_id()
+                ),
+            ));
         }
     }
-    if receipt_fill_ids != fill_ids {
+    if snapshot
+        .orders()
+        .orders()
+        .iter()
+        .any(|order| order.status() == OrderStatus::Expired)
+        && market.receipts().is_empty()
+    {
         return Err(oracle_error(
-            "fill_receipt_closure_mismatch",
-            "committed fills are not uniquely covered by tick receipts",
+            "expired_order_missing_market_receipt",
+            "expired order evidence exists without a committed market advance receipt",
         ));
     }
     Ok(())
@@ -1822,17 +1807,19 @@ fn verify_fill<'a>(
 
 fn verify_risk_projection(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     position_totals: &BTreeMap<(&str, &str), i128>,
 ) -> Result<(), OracleViolation> {
     let policy = snapshot.margin_capacity().policy().clone();
-    let mut markets = Vec::with_capacity(snapshot.quotes().len());
-    let as_of_tick = i64::try_from(snapshot.tick())
+    let mut markets = Vec::with_capacity(market.clock().lanes().markets().len());
+    let as_of_tick = i64::try_from(market.ledger_tick())
         .map_err(|_| oracle_error("risk_tick_overflow", "snapshot tick exceeds signed range"))?;
-    for quote in snapshot.quotes().values() {
+    for (instrument_id, lane) in market.clock().lanes().markets() {
+        let quote = lane.snapshot();
         markets.push(CommittedStockRiskMarketV1 {
-            instrument_id: quote.instrument_id().to_owned(),
-            status: InstrumentStatus::Active,
-            availability: InstrumentAvailability::Tradable,
+            instrument_id: instrument_id.clone(),
+            status: lane.instrument_status(),
+            availability: lane.availability(),
             bid: quote.bid(),
             tick: as_of_tick,
             snapshot_hash: quote.snapshot_hash().to_owned(),
@@ -1949,16 +1936,39 @@ fn verify_risk_equations(
 
 fn verify_transition_by_command(
     before: &LiveCashStockSnapshotV1,
+    before_market: &LiveMarketStateV1,
     command: &DomainCommand,
     after: &LiveCashStockSnapshotV1,
+    after_market: &LiveMarketStateV1,
 ) -> Result<(), OracleViolation> {
+    if !matches!(
+        command,
+        DomainCommand::RefreshQuotes { .. }
+            | DomainCommand::AdvanceTick { .. }
+            | DomainCommand::AdvanceDays { .. }
+    ) && before_market != after_market
+    {
+        return Err(oracle_error(
+            "non_market_command_mutated_market",
+            "account, order, or ledger command changed the market owner",
+        ));
+    }
     match command {
         DomainCommand::RefreshQuotes {
             clean_a, clean_b, ..
-        } => verify_refresh_quotes(before, *clean_a, *clean_b, after),
-        DomainCommand::AdvanceTick { sequence } => verify_advance_tick(before, *sequence, after),
+        } => verify_refresh_quotes(
+            before,
+            before_market,
+            *clean_a,
+            *clean_b,
+            after,
+            after_market,
+        ),
+        DomainCommand::AdvanceTick { sequence } => {
+            verify_advance_tick(before, before_market, *sequence, after, after_market)
+        }
         DomainCommand::AdvanceDays { sequence: _, days } => {
-            verify_advance_days(before, u64::from(*days), after)
+            verify_advance_days(before, before_market, u64::from(*days), after, after_market)
         }
         DomainCommand::SubmitCash {
             sequence,
@@ -1969,6 +1979,7 @@ fn verify_transition_by_command(
             quantity_units,
         } => verify_submit(
             before,
+            before_market,
             *sequence,
             *account_index,
             *instrument_index,
@@ -1997,6 +2008,7 @@ fn verify_transition_by_command(
             amount_minor,
         } => verify_cash_adjustment(
             before,
+            before_market,
             *sequence,
             *account_index,
             *deposit,
@@ -2008,59 +2020,87 @@ fn verify_transition_by_command(
 
 fn verify_refresh_quotes(
     before: &LiveCashStockSnapshotV1,
+    before_market: &LiveMarketStateV1,
     clean_a: i64,
     clean_b: i64,
     after: &LiveCashStockSnapshotV1,
+    after_market: &LiveMarketStateV1,
 ) -> Result<(), OracleViolation> {
-    if before.day_id() != after.day_id()
-        || before.tick() != after.tick()
-        || before.ledger() != after.ledger()
-        || before.positions() != after.positions()
-        || before.orders() != after.orders()
-        || before.tick_receipts() != after.tick_receipts()
-        || before.day_consumed() != after.day_consumed()
-        || before.tick_consumed() != after.tick_consumed()
+    if before != after
+        || before_market.ledger_tick() != after_market.ledger_tick()
+        || before_market.clock().position() != after_market.clock().position()
+        || before_market.clock().is_closed() != after_market.clock().is_closed()
+        || before_market.impact_policy() != after_market.impact_policy()
+        || before_market.receipts() != after_market.receipts()
+        || before_market.official_close_history() != after_market.official_close_history()
     {
         return Err(oracle_error(
             "refresh_quotes_unexpected_mutation",
             "quote refresh changed non-market state",
         ));
     }
-    let first = after
-        .quotes()
-        .get(DOMAIN_INSTRUMENT_IDS[0])
-        .ok_or_else(|| oracle_error("quote_missing", "first simulated quote is missing"))?;
-    let second = after
-        .quotes()
-        .get(DOMAIN_INSTRUMENT_IDS[1])
-        .ok_or_else(|| oracle_error("quote_missing", "second simulated quote is missing"))?;
-    if first.clean_mark().raw() != clean_a || second.clean_mark().raw() != clean_b {
+    let expected_marks = [clean_a, clean_b];
+    let local_tick = after_market.view().local_tick();
+    let day_id = after_market.clock().day_id();
+    let changed = expected_marks.iter().enumerate().any(|(index, mark)| {
+        before_market
+            .clock()
+            .lanes()
+            .current_market_state(DOMAIN_INSTRUMENT_IDS[index])
+            .is_some_and(|lane| lane.snapshot().clean_mark().raw() != *mark)
+    });
+    if !changed && before_market != after_market {
         return Err(oracle_error(
-            "quote_price_mismatch",
-            "committed quote clean marks differ from refresh command",
+            "refresh_quotes_noop_mismatch",
+            "unchanged quote refresh must preserve the market owner exactly",
         ));
     }
-    if first.tick() != after.local_tick()
-        || second.tick() != after.local_tick()
-        || first.day_id() != after.day_id()
-        || second.day_id() != after.day_id()
-    {
-        return Err(oracle_error(
-            "quote_fence_mismatch",
-            "committed quote fence differs from runtime clock",
-        ));
+    for (index, instrument_id) in DOMAIN_INSTRUMENT_IDS.iter().copied().enumerate() {
+        let before_lane = before_market
+            .clock()
+            .lanes()
+            .current_market_state(instrument_id)
+            .ok_or_else(|| oracle_error("quote_missing", "prior simulated quote is missing"))?;
+        let after_lane = after_market
+            .clock()
+            .lanes()
+            .current_market_state(instrument_id)
+            .ok_or_else(|| oracle_error("quote_missing", "refreshed simulated quote is missing"))?;
+        if before_lane.day_state() != after_lane.day_state()
+            || before_lane.impact_state() != after_lane.impact_state()
+            || before_lane.instrument_status() != after_lane.instrument_status()
+            || before_lane.availability() != after_lane.availability()
+        {
+            return Err(oracle_error(
+                "refresh_market_lane_state_changed",
+                "quote refresh changed lane budget, impact, status, or availability",
+            ));
+        }
+        let quote = after_lane.snapshot();
+        let mark = expected_marks[index];
+        if quote.clean_mark().raw() != mark
+            || quote.day_id() != day_id
+            || quote.tick() != local_tick
+        {
+            return Err(oracle_error(
+                "quote_fields_mismatch",
+                "committed quote differs from refresh command or market clock",
+            ));
+        }
     }
     Ok(())
 }
 
 fn verify_advance_tick(
     before: &LiveCashStockSnapshotV1,
+    before_market: &LiveMarketStateV1,
     sequence: u64,
     after: &LiveCashStockSnapshotV1,
+    after_market: &LiveMarketStateV1,
 ) -> Result<(), OracleViolation> {
     let request_id = format!("dom-tick-{sequence}");
-    if before.tick_receipts().contains_key(&request_id) {
-        if before != after {
+    if before_market.receipt(&request_id).is_some() {
+        if before != after || before_market != after_market {
             return Err(oracle_error(
                 "advance_replay_mutated_state",
                 "replayed tick request changed committed state",
@@ -2068,45 +2108,73 @@ fn verify_advance_tick(
         }
         return Ok(());
     }
-    let receipt = after.tick_receipts().get(&request_id).ok_or_else(|| {
+    let receipt = after_market.receipt(&request_id).ok_or_else(|| {
         oracle_error(
             "advance_receipt_missing",
             "fresh advance command did not publish its tick receipt",
         )
     })?;
-    if receipt.from_day_id() != before.day_id()
-        || receipt.from_tick() != before.tick()
-        || receipt.request_id() != request_id
-    {
+    let before_position = market_position(before_market);
+    if receipt.from_position() != before_position || receipt.request_id() != request_id {
         return Err(oracle_error(
             "advance_receipt_fence_mismatch",
             "tick receipt does not start at the prior committed clock",
         ));
     }
-    let expected_next_tick = before
-        .tick()
+    let before_local = u64::from(before_market.clock().local_tick());
+    let ticks_per_day = u64::from(before_market.clock().ticks_per_day());
+    let (expected_day, expected_local, expected_ledger, expected_closed) = if before_market
+        .clock()
+        .is_closed()
+    {
+        (
+            before_market
+                .clock()
+                .day_id()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_day_overflow", "next market day overflow"))?,
+            0_u64,
+            before_market.ledger_tick(),
+            false,
+        )
+    } else if before_local
         .checked_add(1)
-        .ok_or_else(|| oracle_error("advance_tick_overflow", "next runtime tick overflow"))?;
-    let ticks_per_day = u64::from(before.ticks_per_day());
-    let rollover = expected_next_tick
-        .checked_rem(ticks_per_day)
-        .is_some_and(|value| value == 0);
-    let expected_next_day = if rollover {
-        before
-            .day_id()
-            .checked_add(1)
-            .ok_or_else(|| oracle_error("advance_day_overflow", "next runtime day overflow"))?
+        .is_some_and(|next| next < ticks_per_day)
+    {
+        (
+            before_market.clock().day_id(),
+            before_local + 1,
+            before_market
+                .ledger_tick()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_tick_overflow", "ledger tick overflow"))?,
+            false,
+        )
     } else {
-        before.day_id()
+        (
+            before_market
+                .clock()
+                .day_id()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_day_overflow", "next market day overflow"))?,
+            0_u64,
+            before_market
+                .ledger_tick()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_tick_overflow", "ledger tick overflow"))?,
+            false,
+        )
     };
-    if after.tick() != expected_next_tick
-        || after.day_id() != expected_next_day
-        || receipt.to_tick() != expected_next_tick
-        || receipt.to_day_id() != expected_next_day
+    let after_position = market_position(after_market);
+    if after_market.clock().day_id() != expected_day
+        || u64::from(after_market.clock().local_tick()) != expected_local
+        || after_market.ledger_tick() != expected_ledger
+        || after_market.clock().is_closed() != expected_closed
+        || receipt.to_position() != after_position
     {
         return Err(oracle_error(
             "advance_clock_mismatch",
-            "runtime clock did not advance exactly one tick",
+            "market clock or receipt did not advance exactly one tick",
         ));
     }
     let before_fills = fill_id_set(before);
@@ -2117,22 +2185,7 @@ fn verify_advance_tick(
             "advance command removed committed fill evidence",
         ));
     }
-    let new_fills = after_fills
-        .difference(&before_fills)
-        .copied()
-        .collect::<BTreeSet<_>>();
-    let receipt_fills = receipt
-        .fill_ids()
-        .iter()
-        .map(String::as_str)
-        .collect::<BTreeSet<_>>();
-    if new_fills != receipt_fills {
-        return Err(oracle_error(
-            "advance_fill_set_mismatch",
-            "new fill evidence differs from the tick receipt",
-        ));
-    }
-    for fill_id in &new_fills {
+    for fill_id in after_fills.difference(&before_fills) {
         let fill = after
             .orders()
             .fills()
@@ -2144,30 +2197,35 @@ fn verify_advance_tick(
                     format!("new fill {fill_id} lacks evidence"),
                 )
             })?;
-        if fill.command().proposal().tick() != before.tick() {
+        if !before_market.clock().is_closed()
+            && fill.command().proposal().tick() != before_market.ledger_tick()
+        {
             return Err(oracle_error(
                 "advance_fill_tick_mismatch",
-                format!("fill {fill_id} tick differs from the executed tick"),
+                format!("fill {fill_id} tick differs from the executed ledger tick"),
             ));
         }
     }
-    for order_id in receipt.expired_order_ids() {
+    for order in after.orders().orders() {
+        if order.status() != OrderStatus::Expired {
+            continue;
+        }
         let was_active = before
             .orders()
             .orders()
             .iter()
-            .find(|order| order.order_id() == order_id)
-            .is_some_and(|order| !order.status().is_terminal());
-        let is_terminal = after
-            .orders()
-            .orders()
-            .iter()
-            .find(|order| order.order_id() == order_id)
-            .is_some_and(|order| order.status().is_terminal());
-        if !was_active || !is_terminal {
+            .find(|candidate| {
+                candidate.account_id() == order.account_id()
+                    && candidate.order_id() == order.order_id()
+            })
+            .is_some_and(|candidate| !candidate.status().is_terminal());
+        if !was_active {
             return Err(oracle_error(
                 "advance_expiry_mismatch",
-                format!("expired order {order_id} did not transition from active to terminal"),
+                format!(
+                    "expired order {} was not active before market advancement",
+                    order.order_id()
+                ),
             ));
         }
     }
@@ -2176,40 +2234,61 @@ fn verify_advance_tick(
 
 fn verify_advance_days(
     before: &LiveCashStockSnapshotV1,
+    before_market: &LiveMarketStateV1,
     expected_days: u64,
     after: &LiveCashStockSnapshotV1,
+    after_market: &LiveMarketStateV1,
 ) -> Result<(), OracleViolation> {
-    let added_ticks = after
-        .tick()
-        .checked_sub(before.tick())
-        .ok_or_else(|| oracle_error("advance_days_tick_underflow", "batch tick regressed"))?;
+    let added_ticks = after_market
+        .ledger_tick()
+        .checked_sub(before_market.ledger_tick())
+        .ok_or_else(|| oracle_error("advance_days_tick_underflow", "ledger tick regressed"))?;
     if added_ticks != expected_days {
         return Err(oracle_error(
             "advance_days_tick_mismatch",
-            "advance-days batch advanced a different number of ticks than requested",
+            "advance-days batch advanced a different number of executable ticks than requested",
         ));
     }
-    let expected_day = before
+    let ticks_per_day = u64::from(before_market.clock().ticks_per_day());
+    let before_linear = before_market
+        .clock()
         .day_id()
-        .checked_add(expected_days)
-        .ok_or_else(|| oracle_error("advance_days_day_overflow", "batch day overflow"))?;
-    if after.day_id() != expected_day {
+        .checked_mul(ticks_per_day)
+        .and_then(|value| value.checked_add(u64::from(before_market.clock().local_tick())))
+        .ok_or_else(|| oracle_error("advance_days_overflow", "market linear tick overflow"))?;
+    let remaining_steps = expected_days
+        .checked_sub(1)
+        .ok_or_else(|| oracle_error("advance_days_overflow", "expected days must be positive"))?;
+    let expected_linear = before_linear
+        .checked_add(1)
+        .and_then(|value| value.checked_add(remaining_steps))
+        .ok_or_else(|| oracle_error("advance_days_overflow", "market linear tick overflow"))?;
+    let expected_day = expected_linear
+        .checked_div(ticks_per_day)
+        .ok_or_else(|| oracle_error("advance_days_overflow", "market day division failed"))?;
+    let expected_local = expected_linear
+        .checked_rem(ticks_per_day)
+        .ok_or_else(|| oracle_error("advance_days_overflow", "market tick remainder failed"))?;
+    if after_market.clock().day_id() != expected_day
+        || u64::from(after_market.clock().local_tick()) != expected_local
+        || after_market.clock().is_closed()
+    {
         return Err(oracle_error(
             "advance_days_day_mismatch",
-            "advance-days batch advanced a different number of game days than requested",
+            "advance-days batch landed on an unexpected market clock position",
         ));
     }
-    let expected_receipts = before
-        .tick_receipts()
+    let expected_receipts = before_market
+        .receipts()
         .len()
         .checked_add(usize::try_from(added_ticks).map_err(|_| {
             oracle_error("advance_days_receipt_overflow", "tick delta exceeds usize")
         })?)
         .ok_or_else(|| oracle_error("advance_days_receipt_overflow", "receipt count overflow"))?;
-    if after.tick_receipts().len() != expected_receipts {
+    if after_market.receipts().len() != expected_receipts {
         return Err(oracle_error(
             "advance_days_receipt_count_mismatch",
-            "advance-days batch did not add one receipt per internal day",
+            "advance-days batch did not add one market receipt per executable tick",
         ));
     }
     let before_fills = fill_id_set(before);
@@ -2233,7 +2312,7 @@ fn verify_advance_days(
                 )
             })?;
         let fill_tick = fill.command().proposal().tick();
-        if fill_tick < before.tick() || fill_tick >= after.tick() {
+        if fill_tick < before_market.ledger_tick() || fill_tick >= after_market.ledger_tick() {
             return Err(oracle_error(
                 "advance_days_fill_tick_mismatch",
                 format!("batch fill {fill_id} tick is outside the batch interval"),
@@ -2243,9 +2322,20 @@ fn verify_advance_days(
     Ok(())
 }
 
+fn market_position(market: &LiveMarketStateV1) -> (u64, u32, u64) {
+    let clock = market.clock();
+    let local_tick = if clock.is_closed() {
+        clock.ticks_per_day()
+    } else {
+        clock.local_tick()
+    };
+    (clock.day_id(), local_tick, market.ledger_tick())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn verify_submit(
     before: &LiveCashStockSnapshotV1,
+    before_market: &LiveMarketStateV1,
     sequence: u64,
     account_index: u8,
     instrument_index: u8,
@@ -2306,7 +2396,7 @@ fn verify_submit(
         limit_price_raw,
         quantity_units,
         idempotency_key.as_str(),
-        before.tick(),
+        before_market.ledger_tick(),
     )?;
     if new_evidence.command() != &expected {
         return Err(oracle_error(
@@ -2552,6 +2642,7 @@ fn verify_cancel(
 
 fn verify_cash_adjustment(
     before: &LiveCashStockSnapshotV1,
+    before_market: &LiveMarketStateV1,
     sequence: u64,
     account_index: u8,
     deposit: bool,
@@ -2600,7 +2691,7 @@ fn verify_cash_adjustment(
         LedgerTransactionKind::Withdrawal
     };
     if transaction.kind() != expected_kind
-        || transaction.tick() != before.tick()
+        || transaction.tick() != before_market.ledger_tick()
         || transaction.account_id() != account_id
     {
         return Err(oracle_error(
@@ -2713,12 +2804,8 @@ fn validate_instrument_index(index: u8) -> Result<(), MachineError> {
 }
 
 fn validate_clean_price(value: i64) -> Result<(), MachineError> {
-    if !(MIN_SIM_PRICE_RAW..=MAX_SIM_PRICE_RAW).contains(&value) {
-        return Err(domain_decode_error(
-            "clean mark price is outside the simulation range",
-        ));
-    }
-    Ok(())
+    validate_clean_mark(value)
+        .map_err(|_| domain_decode_error("clean mark price is outside the simulation range"))
 }
 
 fn side_to_byte(side: OrderSide) -> u8 {

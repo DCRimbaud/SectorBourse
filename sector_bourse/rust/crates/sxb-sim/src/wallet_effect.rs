@@ -51,7 +51,7 @@ const GENERATED_COMMIT_SUCCESS: u64 = 8;
 const GENERATED_COMMIT_FAILURE: u64 = 9;
 const GENERATED_COMPENSATION_REQUEST: u64 = 10;
 const GENERATED_UNKNOWN_RESULT: u64 = 11;
-const WALLET_STATE_ENCODING_VERSION: u8 = 1;
+const WALLET_STATE_ENCODING_VERSION: u8 = 2;
 
 /// 钱包副作用仿真可注入的确定性故障检查点。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -421,6 +421,7 @@ struct WalletEffectSpineSnapshotV1 {
     capacity_commit_attempted: bool,
     capacity_committed: bool,
     compensation_requested: bool,
+    compensation_evidence_seen: bool,
 }
 
 fn snapshot_spine<C>(spine: &WalletEffectSpineV1<C>) -> WalletEffectSpineSnapshotV1 {
@@ -430,6 +431,7 @@ fn snapshot_spine<C>(spine: &WalletEffectSpineV1<C>) -> WalletEffectSpineSnapsho
         capacity_commit_attempted: spine.capacity_commit_attempted(),
         capacity_committed: spine.capacity_committed(),
         compensation_requested: spine.compensation_requested(),
+        compensation_evidence_seen: spine.compensation_evidence_seen(),
     }
 }
 
@@ -653,12 +655,17 @@ impl WalletEffectOracleV1 {
                 "production committed flag disagrees with oracle count",
             ));
         }
-        let expected_compensation_requested =
-            self.external_compensation_count > 0 || self.callback_compensation_evidence_count > 0;
+        let expected_compensation_requested = self.external_compensation_count > 0;
         if snapshot.compensation_requested != expected_compensation_requested {
             return Err(oracle_error(
                 "wallet_effect_compensation_mismatch",
                 "production compensation flag disagrees with oracle evidence",
+            ));
+        }
+        if snapshot.compensation_evidence_seen != (self.callback_compensation_evidence_count > 0) {
+            return Err(oracle_error(
+                "wallet_effect_compensation_evidence_mismatch",
+                "production compensation evidence flag disagrees with accepted callbacks",
             ));
         }
         if snapshot.state == WalletEffectStateV1::Pending && self.external_wallet_effect_count != 0
@@ -837,18 +844,20 @@ impl WalletEffectOracleV1 {
                             &mut self.compensated_callback_count,
                             "wallet_effect_compensated_callback_overflow",
                         )?;
-                        if !before.capacity_committed {
-                            increment_counter(
-                                &mut self.callback_compensation_evidence_count,
-                                "wallet_effect_compensation_evidence_overflow",
-                            )?;
-                        }
-                        let expected_state = if before.capacity_committed
-                            || before.state == WalletEffectStateV1::Failed
-                        {
-                            WalletEffectStateV1::RecoveryRequired
-                        } else {
+                        increment_counter(
+                            &mut self.callback_compensation_evidence_count,
+                            "wallet_effect_compensation_evidence_overflow",
+                        )?;
+                        let expected_state = if !before.capacity_committed
+                            && before.compensation_requested
+                            && matches!(
+                                before.state,
+                                WalletEffectStateV1::CompensationRequested
+                                    | WalletEffectStateV1::RecoveryRequired
+                            ) {
                             WalletEffectStateV1::Compensated
+                        } else {
+                            WalletEffectStateV1::RecoveryRequired
                         };
                         if after.state != expected_state {
                             return Err(oracle_error(
@@ -1572,6 +1581,7 @@ fn wallet_state_hash<C>(
     encoded.push(u8::from(spine.capacity_commit_attempted()));
     encoded.push(u8::from(spine.capacity_committed()));
     encoded.push(u8::from(spine.compensation_requested()));
+    encoded.push(u8::from(spine.compensation_evidence_seen()));
     write_u32(&mut encoded, oracle.external_wallet_effect_count);
     write_u32(&mut encoded, oracle.external_compensation_count);
     write_u32(&mut encoded, oracle.capacity_commit_attempt_count);

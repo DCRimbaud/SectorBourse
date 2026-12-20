@@ -31,6 +31,7 @@ mod margin_short_dividend;
 mod margin_short_dividend_oracle;
 mod oracle;
 mod rng;
+mod sim_market;
 mod simulation;
 mod wallet_effect;
 

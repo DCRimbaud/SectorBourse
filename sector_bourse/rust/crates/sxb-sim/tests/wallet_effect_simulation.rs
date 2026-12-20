@@ -421,12 +421,13 @@ fn duplicate_and_out_of_order_callbacks_follow_fault_plan_and_expose_conflicts(
     );
     assert_eq!(
         second_reordered.result,
-        WalletEffectCallbackResultV1::Rejected(WalletEffectErrorCodeV1::ContradictoryCallback)
+        WalletEffectCallbackResultV1::DuplicateIgnored
     );
     assert!(second_reordered.reordered_delivery);
-    assert_eq!(reordered.after_state, WalletEffectStateV1::Compensated);
+    assert_eq!(reordered.after_state, WalletEffectStateV1::RecoveryRequired);
+    assert!(reorder_sim.spine().frozen_candidate().is_some());
     assert_eq!(reorder_sim.oracle().reordered_delivery_count(), 2);
-    assert_eq!(reorder_sim.oracle().contradictory_callback_count(), 1);
+    assert_eq!(reorder_sim.oracle().contradictory_callback_count(), 0);
     assert_eq!(reorder_sim.oracle().compensated_callback_count(), 1);
     assert_eq!(reorder_sim.oracle().external_compensation_count(), 0);
     reorder_sim.oracle().verify_spine(reorder_sim.spine())?;

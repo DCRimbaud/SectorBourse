@@ -37,8 +37,9 @@ use crate::wallet_effect::{
     WalletEffectSimulationCommandV1,
 };
 use sxb_application::{
-    LiveCashStockSnapshotV1, WalletEffectCallbackOutcomeV1, WalletEffectDirectionV1,
-    WalletEffectKindV1, WalletEffectStateV1, WALLET_EFFECT_POSTING_DOMAIN_V1,
+    LiveCashStockSnapshotV1, LiveMarketStateV1, WalletEffectCallbackOutcomeV1,
+    WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectStateV1,
+    WALLET_EFFECT_POSTING_DOMAIN_V1,
 };
 use sxb_ledger::{AccountCode, LedgerStatus, LedgerTransaction, LedgerTransactionKind};
 use sxb_orders::{OrderSide, OrderStatus, OrderType, ReservationKind, ReservationState};
@@ -137,28 +138,53 @@ fn verify_state(
     verify_wallet_replay: bool,
 ) -> Result<(), OracleViolation> {
     let snapshot = state.snapshot();
-    verify_snapshot_shape(snapshot)?;
+    let market = state.market();
+    let live_snapshot = state.runtime().capture_snapshot().map_err(|error| {
+        oracle_error(
+            "financing_runtime_snapshot_failed",
+            format!("live runtime snapshot capture failed: {error}"),
+        )
+    })?;
+    if &live_snapshot != snapshot {
+        return Err(oracle_error(
+            "financing_runtime_snapshot_mismatch",
+            "cached financing snapshot differs from live runtime owner",
+        ));
+    }
+    verify_snapshot_shape(snapshot, market)?;
     let ledger = audit_ledger(snapshot)?;
-    verify_long_positions(snapshot, &ledger)?;
-    let short_quantities = verify_borrow_and_short_closure(snapshot, &ledger)?;
-    verify_orders_margin_and_submissions(snapshot, &ledger, &short_quantities)?;
-    verify_fills_and_receipts(snapshot, &ledger)?;
-    verify_liquidation_plans(snapshot)?;
-    verify_risk(state, snapshot, &ledger)?;
+    verify_long_positions(snapshot, market, &ledger)?;
+    let short_quantities = verify_borrow_and_short_closure(snapshot, market, &ledger)?;
+    verify_orders_margin_and_submissions(snapshot, market, &ledger, &short_quantities)?;
+    verify_fills_and_receipts(snapshot, market, &ledger)?;
+    verify_liquidation_plans(snapshot, market)?;
+    verify_risk(state, snapshot, market, &ledger)?;
     verify_dividend_jobs(state, verify_wallet_replay)
 }
 
-fn verify_snapshot_shape(snapshot: &LiveCashStockSnapshotV1) -> Result<(), OracleViolation> {
-    if !is_sha256_hex(snapshot.state_hash()) {
+fn verify_snapshot_shape(
+    snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
+) -> Result<(), OracleViolation> {
+    if !is_sha256_hex(snapshot.state_hash()) || !is_sha256_hex(market.state_hash()) {
         return Err(oracle_error(
             "financing_snapshot_hash_invalid",
-            "live snapshot state hash must be lower-case SHA-256",
+            "live runtime and market state hashes must be lower-case SHA-256",
         ));
     }
-    if snapshot.account_ids().len() != 2 || snapshot.quotes().len() != 2 {
+    market
+        .validate()
+        .map_err(|error| oracle_error("financing_market_owner_invalid", error.to_string()))?;
+    if snapshot.account_ids().len() != 2 || market.clock().lanes().markets().len() != 2 {
         return Err(oracle_error(
             "financing_snapshot_shape_mismatch",
             "financing slice must keep two accounts and two instruments",
+        ));
+    }
+    if market.clock().generation_id() != snapshot.generation_id() {
+        return Err(oracle_error(
+            "financing_market_generation_mismatch",
+            "financing market generation differs from runtime snapshot",
         ));
     }
     for account_id in snapshot.account_ids() {
@@ -169,7 +195,7 @@ fn verify_snapshot_shape(snapshot: &LiveCashStockSnapshotV1) -> Result<(), Oracl
             ));
         }
     }
-    for instrument_id in snapshot.quotes().keys() {
+    for instrument_id in market.clock().lanes().markets().keys() {
         if !crate::domain::DOMAIN_INSTRUMENT_IDS.contains(&instrument_id.as_str()) {
             return Err(oracle_error(
                 "financing_unknown_instrument",
@@ -416,6 +442,7 @@ fn audit_ledger<'a>(
 
 fn verify_long_positions(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger: &LedgerAudit<'_>,
 ) -> Result<(), OracleViolation> {
     let mut lot_ids = BTreeSet::new();
@@ -438,7 +465,7 @@ fn verify_long_positions(
                     format!("duplicate long lot {}", lot.lot_id()),
                 ));
             }
-            if !snapshot.quotes().contains_key(lot.instrument_id()) {
+            if !market.view().contains_instrument(lot.instrument_id()) {
                 return Err(oracle_error(
                     "position_unknown_instrument",
                     format!("position lot references {}", lot.instrument_id()),
@@ -487,6 +514,7 @@ fn verify_long_positions(
 
 fn verify_borrow_and_short_closure(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger: &LedgerAudit<'_>,
 ) -> Result<BTreeMap<(String, String), i128>, OracleViolation> {
     let mut contract_index = BTreeMap::new();
@@ -501,7 +529,7 @@ fn verify_borrow_and_short_closure(
                 format!("borrow pool map key {pool_id} differs from pool identity"),
             ));
         }
-        if !snapshot.quotes().contains_key(pool.instrument_id()) {
+        if !market.view().contains_instrument(pool.instrument_id()) {
             return Err(oracle_error(
                 "borrow_pool_unknown_instrument",
                 format!("borrow pool {pool_id} references unknown instrument"),
@@ -844,6 +872,7 @@ fn verify_borrow_and_short_closure(
 
 fn verify_orders_margin_and_submissions(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger: &LedgerAudit<'_>,
     short_quantities: &BTreeMap<(String, String), i128>,
 ) -> Result<(), OracleViolation> {
@@ -859,7 +888,10 @@ fn verify_orders_margin_and_submissions(
                 ),
             ));
         }
-        if !snapshot.quotes().contains_key(reservation.instrument_id()) {
+        if !market
+            .view()
+            .contains_instrument(reservation.instrument_id())
+        {
             return Err(oracle_error(
                 "reservation_unknown_instrument",
                 format!(
@@ -924,7 +956,7 @@ fn verify_orders_margin_and_submissions(
                 format!("order {} references unknown account", order.order_id()),
             ));
         }
-        if !snapshot.quotes().contains_key(order.instrument_id()) {
+        if !market.view().contains_instrument(order.instrument_id()) {
             return Err(oracle_error(
                 "order_unknown_instrument",
                 format!("order {} references unknown instrument", order.order_id()),
@@ -1423,6 +1455,7 @@ fn verify_submission_evidence(
 
 fn verify_fills_and_receipts(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger: &LedgerAudit<'_>,
 ) -> Result<(), OracleViolation> {
     let mut fill_ids = BTreeSet::new();
@@ -1554,48 +1587,48 @@ fn verify_fills_and_receipts(
         ));
     }
 
-    let mut receipt_fill_ids = BTreeSet::new();
-    for receipt in snapshot.tick_receipts().values() {
-        for fill_id in receipt.fill_ids() {
-            if !fill_ids.contains(fill_id) {
-                return Err(oracle_error(
-                    "tick_receipt_missing_fill",
-                    format!("tick receipt references unknown fill {fill_id}"),
-                ));
-            }
-            if !receipt_fill_ids.insert(fill_id.to_owned()) {
-                return Err(oracle_error(
-                    "tick_receipt_duplicate_fill",
-                    format!("fill {fill_id} appears in multiple tick receipts"),
-                ));
-            }
-        }
-        for order_id in receipt.expired_order_ids() {
-            if !orders.values().any(|order| order.order_id() == order_id) {
-                return Err(oracle_error(
-                    "tick_receipt_missing_expired_order",
-                    format!("tick receipt references unknown expired order {order_id}"),
-                ));
-            }
+    for fill in snapshot.orders().fills() {
+        let fill_tick = fill.command().proposal().tick();
+        if !market.receipts().values().any(|receipt| {
+            let (_, _, from_ledger) = receipt.from_position();
+            let (_, _, to_ledger) = receipt.to_position();
+            from_ledger <= fill_tick && fill_tick < to_ledger
+        }) {
+            return Err(oracle_error(
+                "fill_market_receipt_closure_mismatch",
+                format!(
+                    "committed fill {} at ledger tick {fill_tick} is not covered by a market advance receipt",
+                    fill.command().fill_id()
+                ),
+            ));
         }
     }
-    if receipt_fill_ids != fill_ids {
+    if snapshot
+        .orders()
+        .orders()
+        .iter()
+        .any(|order| order.status() == OrderStatus::Expired)
+        && market.receipts().is_empty()
+    {
         return Err(oracle_error(
-            "fill_receipt_closure_mismatch",
-            "committed fills are not uniquely covered by tick receipts",
+            "expired_order_missing_market_receipt",
+            "expired order evidence exists without a committed market advance receipt",
         ));
     }
     Ok(())
 }
 
-fn verify_liquidation_plans(snapshot: &LiveCashStockSnapshotV1) -> Result<(), OracleViolation> {
+fn verify_liquidation_plans(
+    snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
+) -> Result<(), OracleViolation> {
     let expected_policy = StockRiskPolicyV1::current_retail_default().map_err(|error| {
         oracle_error(
             "risk_policy_invalid",
             format!("default risk policy failed: {error}"),
         )
     })?;
-    let current_tick = i64::try_from(snapshot.tick())
+    let current_tick = i64::try_from(market.ledger_tick())
         .map_err(|_| oracle_error("liquidation_tick_overflow", "snapshot tick exceeds i64"))?;
     let mut plan_ids = BTreeSet::new();
     for (account_id, plan) in snapshot.liquidation_plans() {
@@ -1613,7 +1646,7 @@ fn verify_liquidation_plans(snapshot: &LiveCashStockSnapshotV1) -> Result<(), Or
         }
         if let Some(batch) = plan.pending_batch() {
             if batch.account_id() != account_id
-                || !snapshot.quotes().contains_key(batch.instrument_id())
+                || !market.view().contains_instrument(batch.instrument_id())
                 || batch.quantity().units() <= 0
                 || batch.tick() > current_tick
                 || batch.state_generation() != snapshot.generation_id()
@@ -1631,6 +1664,7 @@ fn verify_liquidation_plans(snapshot: &LiveCashStockSnapshotV1) -> Result<(), Or
 fn verify_risk(
     state: &FinancingDomainState,
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     ledger: &LedgerAudit<'_>,
 ) -> Result<(), OracleViolation> {
     let expected_policy = StockRiskPolicyV1::current_retail_default().map_err(|error| {
@@ -1639,13 +1673,13 @@ fn verify_risk(
             format!("default risk policy failed: {error}"),
         )
     })?;
-    let tick = i64::try_from(snapshot.tick())
+    let tick = i64::try_from(market.ledger_tick())
         .map_err(|_| oracle_error("risk_tick_overflow", "snapshot tick exceeds i64"))?;
     for account_id in snapshot.account_ids() {
         let reserved_capacity = snapshot.margin_capacity().total_held(account_id);
         let result = state
             .runtime()
-            .stock_risk_result(account_id)
+            .stock_risk_result(account_id, market.view())
             .map_err(|error| {
                 oracle_error(
                     "risk_projection_error",
@@ -2018,7 +2052,10 @@ fn verify_dividend_job_spec(
         || spec.attempt_number() == 0
         || !is_dividend_period_key(spec.period_key())
         || !state.snapshot().account_ids().contains(spec.account_id())
-        || !state.snapshot().quotes().contains_key(spec.instrument_id())
+        || !state
+            .market()
+            .view()
+            .contains_instrument(spec.instrument_id())
     {
         return Err(oracle_error(
             "dividend_spec_binding_invalid",
@@ -2454,19 +2491,28 @@ fn verify_transition_specific(
     command: &FinancingCommandV1,
     after: &FinancingDomainState,
 ) -> Result<(), OracleViolation> {
+    if !matches!(
+        command,
+        FinancingCommandV1::RefreshQuotes { .. }
+            | FinancingCommandV1::AdvanceTick { .. }
+            | FinancingCommandV1::AdvanceDays { .. }
+    ) && before.market() != after.market()
+    {
+        return Err(oracle_error(
+            "financing_non_market_command_mutated_market",
+            "non-market financing command changed the unique market owner",
+        ));
+    }
     match command {
         FinancingCommandV1::RefreshQuotes { clean_marks, .. } => {
-            if before.snapshot().ledger() != after.snapshot().ledger()
-                || before.snapshot().positions() != after.snapshot().positions()
-                || before.snapshot().orders() != after.snapshot().orders()
-                || before.snapshot().margin_capacity() != after.snapshot().margin_capacity()
-                || before.snapshot().stock_borrow_pools() != after.snapshot().stock_borrow_pools()
-                || before.snapshot().short_position_books()
-                    != after.snapshot().short_position_books()
-                || before.snapshot().liquidation_plans() != after.snapshot().liquidation_plans()
-                || before.snapshot().tick_receipts() != after.snapshot().tick_receipts()
-                || before.snapshot().day_id() != after.snapshot().day_id()
-                || before.snapshot().tick() != after.snapshot().tick()
+            if before.snapshot() != after.snapshot()
+                || before.market().ledger_tick() != after.market().ledger_tick()
+                || before.market().clock().position() != after.market().clock().position()
+                || before.market().clock().is_closed() != after.market().clock().is_closed()
+                || before.market().impact_policy() != after.market().impact_policy()
+                || before.market().receipts() != after.market().receipts()
+                || before.market().official_close_history()
+                    != after.market().official_close_history()
                 || !jobs_and_identity_unchanged(before, after)
             {
                 return Err(oracle_error(
@@ -2474,75 +2520,186 @@ fn verify_transition_specific(
                     "quote refresh changed non-market state",
                 ));
             }
+            let changed = clean_marks.iter().enumerate().any(|(index, mark)| {
+                before
+                    .market()
+                    .view()
+                    .quote(crate::domain::DOMAIN_INSTRUMENT_IDS[index])
+                    .is_some_and(|quote| quote.clean_mark().raw() != *mark)
+            });
+            if !changed && before.market() != after.market() {
+                return Err(oracle_error(
+                    "refresh_market_noop_mismatch",
+                    "unchanged quote refresh altered the market owner",
+                ));
+            }
             for (index, instrument_id) in crate::domain::DOMAIN_INSTRUMENT_IDS
                 .iter()
                 .copied()
                 .enumerate()
             {
-                let quote = after
-                    .snapshot()
-                    .quotes()
-                    .get(instrument_id)
+                let before_lane = before
+                    .market()
+                    .clock()
+                    .lanes()
+                    .current_market_state(instrument_id)
+                    .ok_or_else(|| {
+                        oracle_error("refresh_prior_lane_missing", "prior market lane is missing")
+                    })?;
+                let after_lane = after
+                    .market()
+                    .clock()
+                    .lanes()
+                    .current_market_state(instrument_id)
                     .ok_or_else(|| {
                         oracle_error("refresh_quote_missing", "refreshed quote is missing")
                     })?;
                 let mark = clean_marks.get(index).copied().ok_or_else(|| {
                     oracle_error("refresh_quote_missing_mark", "command mark slot is missing")
                 })?;
+                let mark_changed = before_lane.snapshot().clean_mark().raw() != mark;
+                let expected_day_state = if mark_changed {
+                    let next_version = before_lane
+                        .day_state()
+                        .state_version()
+                        .checked_add(1)
+                        .ok_or_else(|| {
+                            oracle_error(
+                                "refresh_day_state_overflow",
+                                "market day-state version overflow",
+                            )
+                        })?;
+                    before_lane
+                        .day_state()
+                        .with_progress(
+                            before_lane.day_state().daily_player_consumed(),
+                            before_lane.day_state().tick_consumed().to_vec(),
+                            before_lane.day_state().tick_cursor(),
+                            before_lane.day_state().last_committed_fill_seq(),
+                            next_version,
+                        )
+                        .map_err(|error| {
+                            oracle_error(
+                                "refresh_day_state_projection",
+                                format!("failed to project refreshed day state: {error}"),
+                            )
+                        })?
+                } else {
+                    before_lane.day_state().clone()
+                };
+                let expected_snapshot_version = if mark_changed {
+                    before_lane
+                        .snapshot()
+                        .state_version()
+                        .checked_add(1)
+                        .ok_or_else(|| {
+                            oracle_error(
+                                "refresh_snapshot_version_overflow",
+                                "market snapshot version overflow",
+                            )
+                        })?
+                } else {
+                    before_lane.snapshot().state_version()
+                };
+                if after_lane.day_state() != &expected_day_state
+                    || before_lane.impact_state() != after_lane.impact_state()
+                    || before_lane.instrument_status() != after_lane.instrument_status()
+                    || before_lane.availability() != after_lane.availability()
+                    || after_lane.snapshot().state_version() != expected_snapshot_version
+                {
+                    return Err(oracle_error(
+                        "refresh_lane_state_mutated",
+                        "quote refresh changed lane budget, impact, status, availability, or versions",
+                    ));
+                }
+                let quote = after_lane.snapshot();
                 if quote.clean_mark().raw() != mark
-                    || quote.day_id() != after.snapshot().day_id()
-                    || quote.tick() != after.snapshot().local_tick()
+                    || quote.day_id() != after.market().clock().day_id()
+                    || quote.tick() != after.market().view().local_tick()
                 {
                     return Err(oracle_error(
                         "refresh_quote_fields_mismatch",
-                        "committed quote differs from refresh command or runtime clock",
+                        "committed quote differs from refresh command or market clock",
                     ));
                 }
             }
         }
-        FinancingCommandV1::AdvanceTick { .. } => {
-            let expected_tick =
-                before.snapshot().tick().checked_add(1).ok_or_else(|| {
-                    oracle_error("advance_tick_overflow", "expected tick overflow")
-                })?;
-            if after.snapshot().tick() != expected_tick
-                || !jobs_and_identity_unchanged(before, after)
-                || !history_is_contained(before.snapshot(), after.snapshot())
-            {
-                return Err(oracle_error(
-                    "advance_tick_transition_mismatch",
-                    "advance-tick changed forbidden state or clock",
-                ));
-            }
+        FinancingCommandV1::AdvanceTick { sequence } => {
+            verify_advance_tick_transition(before, after, *sequence)?;
         }
         FinancingCommandV1::AdvanceDays { days, .. } => {
-            let ticks_per_day = u64::from(before.snapshot().ticks_per_day());
+            let ticks_per_day = u64::from(before.market().view().ticks_per_day());
             let tick_delta = u64::from(*days).checked_mul(ticks_per_day).ok_or_else(|| {
                 oracle_error("advance_days_overflow", "expected tick delta overflow")
             })?;
             let expected_tick = before
-                .snapshot()
-                .tick()
+                .market()
+                .ledger_tick()
                 .checked_add(tick_delta)
                 .ok_or_else(|| {
                     oracle_error("advance_days_overflow", "expected final tick overflow")
                 })?;
             let expected_day = before
-                .snapshot()
+                .market()
+                .clock()
                 .day_id()
                 .checked_add(u64::from(*days))
                 .ok_or_else(|| {
                     oracle_error("advance_days_overflow", "expected final day overflow")
                 })?;
-            if after.snapshot().tick() != expected_tick
-                || after.snapshot().day_id() != expected_day
+            let expected_receipts = before
+                .market()
+                .receipts()
+                .len()
+                .checked_add(usize::try_from(tick_delta).map_err(|_| {
+                    oracle_error("advance_days_receipt_overflow", "tick delta exceeds usize")
+                })?)
+                .ok_or_else(|| {
+                    oracle_error("advance_days_receipt_overflow", "receipt count overflow")
+                })?;
+            if after.market().ledger_tick() != expected_tick
+                || after.market().clock().day_id() != expected_day
+                || after.market().view().local_tick() != before.market().view().local_tick()
+                || after.market().clock().is_closed()
+                || after.market().receipts().len() != expected_receipts
                 || !jobs_and_identity_unchanged(before, after)
-                || !history_is_contained(before.snapshot(), after.snapshot())
+                || !history_is_contained(before, after)
             {
                 return Err(oracle_error(
                     "advance_days_transition_mismatch",
                     "advance-days changed forbidden state or final clock",
                 ));
+            }
+            let before_fills = fill_id_set(before.snapshot());
+            let after_fills = fill_id_set(after.snapshot());
+            if !after_fills.is_superset(&before_fills) {
+                return Err(oracle_error(
+                    "advance_days_removed_fill_evidence",
+                    "advance-days batch removed committed fill evidence",
+                ));
+            }
+            for fill_id in after_fills.difference(&before_fills) {
+                let fill = after
+                    .snapshot()
+                    .orders()
+                    .fills()
+                    .iter()
+                    .find(|candidate| candidate.command().fill_id() == *fill_id)
+                    .ok_or_else(|| {
+                        oracle_error(
+                            "advance_days_fill_missing",
+                            format!("batch fill {fill_id} lacks evidence"),
+                        )
+                    })?;
+                let fill_tick = fill.command().proposal().tick();
+                if fill_tick < before.market().ledger_tick()
+                    || fill_tick >= after.market().ledger_tick()
+                {
+                    return Err(oracle_error(
+                        "advance_days_fill_tick_mismatch",
+                        format!("batch fill {fill_id} tick is outside the batch interval"),
+                    ));
+                }
             }
         }
         FinancingCommandV1::SubmitMarginLong {
@@ -2601,14 +2758,10 @@ fn verify_transition_specific(
             ReservationKind::CloseShort,
         )?,
         FinancingCommandV1::CancelOrder { .. } => {
-            if before.snapshot().day_id() != after.snapshot().day_id()
-                || before.snapshot().tick() != after.snapshot().tick()
-                || !jobs_and_identity_unchanged(before, after)
-                || !history_is_contained(before.snapshot(), after.snapshot())
-            {
+            if !jobs_and_identity_unchanged(before, after) || !history_is_contained(before, after) {
                 return Err(oracle_error(
                     "cancel_order_transition_mismatch",
-                    "cancel order changed clock, jobs, or removed historical evidence",
+                    "cancel order changed jobs or removed historical evidence",
                 ));
             }
         }
@@ -2719,10 +2872,7 @@ fn verify_submission_transition(
     leverage_half_units: Option<u8>,
     expected_kind: ReservationKind,
 ) -> Result<(), OracleViolation> {
-    if before.snapshot().day_id() != after.snapshot().day_id()
-        || before.snapshot().tick() != after.snapshot().tick()
-        || !jobs_and_identity_unchanged(before, after)
-    {
+    if before.market() != after.market() || !jobs_and_identity_unchanged(before, after) {
         return Err(oracle_error(
             "order_submission_clock_or_jobs_changed",
             "order submission changed clock or dividend state",
@@ -2863,8 +3013,7 @@ fn verify_borrow_fee_transition(
     instrument_id: &str,
     borrow_ordinal: u32,
 ) -> Result<(), OracleViolation> {
-    if before.snapshot().day_id() != after.snapshot().day_id()
-        || before.snapshot().tick() != after.snapshot().tick()
+    if before.market() != after.market()
         || !jobs_and_identity_unchanged(before, after)
         || before.snapshot().orders() != after.snapshot().orders()
         || before.snapshot().positions() != after.snapshot().positions()
@@ -2897,7 +3046,7 @@ fn verify_borrow_fee_transition(
             "borrow fee command must apply exactly one daily accrual",
         ));
     }
-    if after_contract.last_accrual_day() != Some(before.snapshot().day_id()) {
+    if after_contract.last_accrual_day() != Some(before.market().clock().day_id()) {
         return Err(oracle_error(
             "borrow_fee_day_mismatch",
             "new borrow fee accrual is not fenced to current runtime day",
@@ -2914,8 +3063,7 @@ fn verify_recall_transition(
     borrow_ordinal: u32,
     buy_in_window_ticks: i64,
 ) -> Result<(), OracleViolation> {
-    if before.snapshot().day_id() != after.snapshot().day_id()
-        || before.snapshot().tick() != after.snapshot().tick()
+    if before.market() != after.market()
         || !jobs_and_identity_unchanged(before, after)
         || before.snapshot().ledger() != after.snapshot().ledger()
         || before.snapshot().positions() != after.snapshot().positions()
@@ -2943,7 +3091,7 @@ fn verify_recall_transition(
         }
         return Ok(());
     }
-    let expected_tick = i64::try_from(before.snapshot().tick())
+    let expected_tick = i64::try_from(before.market().ledger_tick())
         .map_err(|_| oracle_error("borrow_recall_tick_overflow", "runtime tick exceeds i64"))?;
     let expected_deadline = expected_tick
         .checked_add(buy_in_window_ticks)
@@ -3018,10 +3166,7 @@ fn verify_buy_in_transition(
     instrument_id: &str,
     borrow_ordinal: u32,
 ) -> Result<(), OracleViolation> {
-    if before.snapshot().day_id() != after.snapshot().day_id()
-        || before.snapshot().tick() != after.snapshot().tick()
-        || !jobs_and_identity_unchanged(before, after)
-    {
+    if before.market() != after.market() || !jobs_and_identity_unchanged(before, after) {
         return Err(oracle_error(
             "buy_in_unexpected_mutation",
             "buy-in changed clock or dividend state",
@@ -3095,6 +3240,7 @@ fn verify_queue_dividends_transition(
     let expected_period = format!("dividend-period-{period_index:016x}");
     let mut missing_expected = independent_monthly_dividend_lines(
         before.snapshot(),
+        before.market(),
         account_id,
         &expected_period,
         attempt_number,
@@ -3223,6 +3369,7 @@ fn verify_wallet_transition(
 
 fn independent_monthly_dividend_lines(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     account_id: &str,
     period_key: &str,
     attempt_number: u32,
@@ -3257,7 +3404,7 @@ fn independent_monthly_dividend_lines(
                 "net dividend position exceeds i64",
             )
         })?;
-        let quote = snapshot.quotes().get(&instrument_id).ok_or_else(|| {
+        let quote = market.view().quote(&instrument_id).ok_or_else(|| {
             oracle_error(
                 "dividend_mark_missing",
                 format!("dividend mark {instrument_id} is missing"),
@@ -3375,12 +3522,160 @@ fn jobs_and_identity_unchanged(
         && before.dividend_fault_template() == after.dividend_fault_template()
 }
 
-fn history_is_contained(before: &LiveCashStockSnapshotV1, after: &LiveCashStockSnapshotV1) -> bool {
+fn verify_advance_tick_transition(
+    before: &FinancingDomainState,
+    after: &FinancingDomainState,
+    sequence: u64,
+) -> Result<(), OracleViolation> {
+    let request_id = format!("fin-tick-{sequence}");
+    if before.market().receipt(&request_id).is_some() {
+        if before.snapshot() != after.snapshot() || before.market() != after.market() {
+            return Err(oracle_error(
+                "advance_tick_replay_mutated_state",
+                "replayed financing tick request changed committed state",
+            ));
+        }
+        return Ok(());
+    }
+    let receipt = after.market().receipt(&request_id).ok_or_else(|| {
+        oracle_error(
+            "advance_tick_receipt_missing",
+            "fresh financing tick did not publish its market advance receipt",
+        )
+    })?;
+    if receipt.from_position() != market_position(before.market()) {
+        return Err(oracle_error(
+            "advance_tick_receipt_fence_mismatch",
+            "financing tick receipt does not start at the prior market clock",
+        ));
+    }
+    let before_local = before.market().view().local_tick();
+    let next_local = before_local
+        .checked_add(1)
+        .ok_or_else(|| oracle_error("advance_tick_overflow", "local tick overflow"))?;
+    let ticks_per_day = u64::from(before.market().view().ticks_per_day());
+    let (expected_day, expected_local, expected_ledger) = if next_local < ticks_per_day {
+        (
+            before.market().clock().day_id(),
+            next_local,
+            before
+                .market()
+                .ledger_tick()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_tick_overflow", "ledger tick overflow"))?,
+        )
+    } else {
+        (
+            before
+                .market()
+                .clock()
+                .day_id()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_tick_overflow", "market day overflow"))?,
+            0_u64,
+            before
+                .market()
+                .ledger_tick()
+                .checked_add(1)
+                .ok_or_else(|| oracle_error("advance_tick_overflow", "ledger tick overflow"))?,
+        )
+    };
+    if after.market().clock().day_id() != expected_day
+        || after.market().view().local_tick() != expected_local
+        || after.market().ledger_tick() != expected_ledger
+        || after.market().clock().is_closed()
+        || receipt.to_position() != market_position(after.market())
+        || !jobs_and_identity_unchanged(before, after)
+        || !history_is_contained(before, after)
+    {
+        return Err(oracle_error(
+            "advance_tick_transition_mismatch",
+            "financing tick advanced an unexpected market clock or removed history",
+        ));
+    }
+    for fill_id in fill_id_set(after.snapshot()).difference(&fill_id_set(before.snapshot())) {
+        let fill = after
+            .snapshot()
+            .orders()
+            .fills()
+            .iter()
+            .find(|candidate| candidate.command().fill_id() == *fill_id)
+            .ok_or_else(|| {
+                oracle_error(
+                    "advance_tick_fill_missing",
+                    format!("new fill {fill_id} lacks financing evidence"),
+                )
+            })?;
+        if fill.command().proposal().tick() != before.market().ledger_tick() {
+            return Err(oracle_error(
+                "advance_tick_fill_fence_mismatch",
+                format!("new fill {fill_id} tick differs from the executed ledger tick"),
+            ));
+        }
+    }
+    for order in after.snapshot().orders().orders() {
+        if order.status() != OrderStatus::Expired {
+            continue;
+        }
+        let prior = before
+            .snapshot()
+            .orders()
+            .orders()
+            .iter()
+            .find(|candidate| {
+                candidate.account_id() == order.account_id()
+                    && candidate.order_id() == order.order_id()
+            });
+        if prior.is_some_and(|candidate| !candidate.status().is_terminal()) {
+            continue;
+        }
+        if prior.is_none_or(|candidate| candidate.status() != OrderStatus::Expired) {
+            return Err(oracle_error(
+                "advance_tick_expiry_mismatch",
+                format!(
+                    "expired order {} was not active before the market tick",
+                    order.order_id()
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn market_position(market: &LiveMarketStateV1) -> (u64, u32, u64) {
+    let clock = market.clock();
+    let local_tick = if clock.is_closed() {
+        clock.ticks_per_day()
+    } else {
+        clock.local_tick()
+    };
+    (clock.day_id(), local_tick, market.ledger_tick())
+}
+
+fn fill_id_set(snapshot: &LiveCashStockSnapshotV1) -> BTreeSet<&str> {
+    snapshot
+        .orders()
+        .fills()
+        .iter()
+        .map(|fill| fill.command().fill_id())
+        .collect()
+}
+
+fn history_is_contained(before: &FinancingDomainState, after: &FinancingDomainState) -> bool {
+    if before
+        .market()
+        .receipts()
+        .iter()
+        .any(|(request_id, receipt)| after.market().receipt(request_id) != Some(receipt))
+    {
+        return false;
+    }
+    let before = before.snapshot();
+    let after = after.snapshot();
     if before.orders().orders().len() > after.orders().orders().len()
         || before.orders().fills().len() > after.orders().fills().len()
         || before.orders().submissions().len() > after.orders().submissions().len()
         || before.orders().reservations().len() > after.orders().reservations().len()
-        || before.tick_receipts().len() > after.tick_receipts().len()
     {
         return false;
     }
