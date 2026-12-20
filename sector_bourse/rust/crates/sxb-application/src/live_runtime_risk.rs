@@ -30,6 +30,7 @@ use sxb_risk::{
 use sxb_types::{MarginLeverageV1, Money, RATE_PPM_MIN, RATE_PPM_UNIT_DENOMINATOR};
 
 use super::live_runtime::{LiveCashStockRuntimeV1, LiveRuntimeError, LiveRuntimeErrorCode};
+use crate::LiveMarketViewV1;
 
 impl LiveCashStockRuntimeV1 {
     /// 从当前 runtime 的已提交状态评估一个账户的股票风险。
@@ -39,6 +40,7 @@ impl LiveCashStockRuntimeV1 {
     pub fn stock_risk_result(
         &self,
         account_id: &str,
+        market: LiveMarketViewV1<'_>,
     ) -> Result<StockRiskResultV1, LiveRuntimeError> {
         if !self.account_ids().contains(account_id) {
             return Err(runtime_failure(
@@ -47,10 +49,10 @@ impl LiveCashStockRuntimeV1 {
             ));
         }
         let policy = StockRiskPolicyV1::current_retail_default().map_err(risk_input_failure)?;
-        if let Some(reason) = mark_calendar_reason(self, account_id) {
+        if let Some(reason) = mark_calendar_reason(self, account_id, market) {
             return Ok(StockRiskResultV1::Unavailable(reason));
         }
-        let input = derive_risk_input(self, account_id, policy)?;
+        let input = derive_risk_input(self, account_id, policy, market)?;
         Ok(StockRiskCalculator.evaluate(&input))
     }
 }
@@ -59,6 +61,7 @@ fn derive_risk_input(
     runtime: &LiveCashStockRuntimeV1,
     account_id: &str,
     policy: StockRiskPolicyV1,
+    market: LiveMarketViewV1<'_>,
 ) -> Result<StockRiskInputV1, LiveRuntimeError> {
     let projection = runtime.ledger().account_projection(account_id);
     let cash_free = cash_balance(&projection, AccountCode::CashFree)?;
@@ -70,8 +73,8 @@ fn derive_risk_input(
     let debt = liability_balance(&projection, AccountCode::Debt)?;
     let payable = payable_balance(&projection)?;
     let reserved_margin_capacity = runtime.margin_capacity().total_held(account_id);
-    let positions = risk_positions(runtime, account_id)?;
-    let as_of_tick = i64::try_from(runtime.tick()).map_err(|_| {
+    let positions = risk_positions(runtime, account_id, market)?;
+    let as_of_tick = i64::try_from(market.ledger_tick()).map_err(|_| {
         runtime_failure(
             LiveRuntimeErrorCode::Overflow,
             "runtime tick exceeds Java long",
@@ -140,6 +143,7 @@ fn payable_balance(projection: &AccountProjection) -> Result<Money, LiveRuntimeE
 fn risk_positions(
     runtime: &LiveCashStockRuntimeV1,
     account_id: &str,
+    market: LiveMarketViewV1<'_>,
 ) -> Result<Vec<StockRiskPositionV1>, LiveRuntimeError> {
     let mut signed_by_instrument = BTreeMap::<String, i64>::new();
     let mut long_financing = BTreeMap::<String, Vec<LongLotFinancingV1>>::new();
@@ -187,10 +191,10 @@ fn risk_positions(
     let policy = StockRiskPolicyV1::current_retail_default().map_err(risk_input_failure)?;
     let mut positions = Vec::with_capacity(signed_by_instrument.len());
     for (instrument_id, signed_units) in signed_by_instrument {
-        let mark = match runtime.quotes().get(&instrument_id) {
+        let mark = match market.quote(&instrument_id) {
             None => StockRiskMarkV1::missing(),
             Some(quote) => {
-                let quote_tick = i64::try_from(runtime.tick()).map_err(|_| {
+                let quote_tick = i64::try_from(market.ledger_tick()).map_err(|_| {
                     runtime_failure(
                         LiveRuntimeErrorCode::Overflow,
                         "runtime tick exceeds Java long",
@@ -199,8 +203,8 @@ fn risk_positions(
                 let state = runtime.circuit_breaker_states().get(&instrument_id);
                 if state.is_none()
                     || quote.generation_id() != generation_id
-                    || quote.day_id() != runtime.day_id()
-                    || quote.tick() != runtime.local_tick()
+                    || quote.day_id() != market.day_id()
+                    || quote.tick() != market.local_tick()
                 {
                     StockRiskMarkV1::inconsistent()
                 } else if state
@@ -443,6 +447,7 @@ fn add_signed_units(
 fn mark_calendar_reason(
     runtime: &LiveCashStockRuntimeV1,
     account_id: &str,
+    market: LiveMarketViewV1<'_>,
 ) -> Option<StockRiskReasonCodeV1> {
     let generation_id = runtime.generation_id().to_string();
     let mut instruments = runtime
@@ -461,7 +466,7 @@ fn mark_calendar_reason(
     instruments.sort_unstable();
     instruments.dedup();
     for instrument_id in &instruments {
-        let Some(quote) = runtime.quotes().get(instrument_id) else {
+        let Some(quote) = market.quote(instrument_id) else {
             continue;
         };
         let Some(state) = runtime.circuit_breaker_states().get(instrument_id) else {
@@ -470,13 +475,13 @@ fn mark_calendar_reason(
         if quote.generation_id() != generation_id {
             return Some(StockRiskReasonCodeV1::InconsistentMark);
         }
-        if quote.day_id() < runtime.day_id() {
+        if quote.day_id() < market.day_id() {
             return Some(StockRiskReasonCodeV1::StaleMark);
         }
-        if quote.day_id() > runtime.day_id() || quote.tick() > runtime.local_tick() {
+        if quote.day_id() > market.day_id() || quote.tick() > market.local_tick() {
             return Some(StockRiskReasonCodeV1::InconsistentMark);
         }
-        if state.last_tick() != Some(i64::try_from(runtime.tick()).ok()?) {
+        if state.last_tick() != Some(i64::try_from(market.ledger_tick()).ok()?) {
             return Some(StockRiskReasonCodeV1::InconsistentMark);
         }
     }

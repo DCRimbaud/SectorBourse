@@ -1,7 +1,7 @@
 /*
- * 测试职责：锁定公司目录人工迁移的加载顺序、确认口令、共享 retained Modal 与预览同树边界。
+ * 测试职责：锁定插件公司目录迁移入口只返回 unavailable 预览/失败结果，并固定终端接线与预览同树边界。
  * 边界：只检查源码契约和资源接线，不启动游戏、不访问真实存档或运行 GL/字体。
- * 最近修改：2026-12-16。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.integration;
 
@@ -22,31 +22,40 @@ class CompanyCatalogMigrationUiContractTest {
   private static final String PREVIEW_ROOT = "tools/ui_preview/org/sectorbourse/preview/";
 
   @Test
-  void loadDefersPendingMigrationUntilPlayerConfirmation() throws IOException {
+  void pluginExposesUnavailablePreviewAndFailureWithoutLegacyMigrationPath() throws IOException {
     String plugin =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "SectorBourseModPlugin.java");
-    int branch = plugin.indexOf("Legacy company catalog migration requires manual confirmation");
-    int restoreEnd = plugin.indexOf("previewCompanyCatalogMigrationForUi(String locale)");
+    String preview = methodBody(plugin, "previewCompanyCatalogMigrationForUi(String locale) {");
+    String confirm =
+        methodBody(plugin, "confirmCompanyCatalogMigrationForUi(String confirmationToken) {");
+    String previewProjection = methodBody(plugin, "unavailableCompanyCatalogMigrationPreview() {");
+    String failure = methodBody(plugin, "CompanyCatalogMigrationUiPort.FailureV1 failure) {");
 
-    assertTrue(branch > 0);
-    assertTrue(restoreEnd > branch);
-    String gate = plugin.substring(branch, restoreEnd);
-    assertTrue(gate.contains("return;"));
-    assertFalse(gate.contains("applyWithRustRekey("));
-    assertTrue(plugin.contains("previewCompanyCatalogMigrationForUi(String locale)"));
-    assertTrue(plugin.contains("confirmCompanyCatalogMigrationForUi(String confirmationToken)"));
-    assertTrue(plugin.contains("CompanyCatalogMigrationUiLogic.inspectPlan("));
-    assertTrue(plugin.contains("company-catalog-v39-manual-upgrade"));
-    assertTrue(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey("));
-    assertTrue(plugin.contains("new StarsectorCompanyCatalogRustRekeyPortV1()"));
-    assertTrue(plugin.contains("CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort"));
+    assertTrue(preview.contains("Objects.requireNonNull(locale, \"locale\")"));
+    assertTrue(preview.contains("return unavailableCompanyCatalogMigrationPreview();"));
+    assertFalse(preview.contains("StateStore"));
+    assertFalse(preview.contains("apply"));
+    assertTrue(previewProjection.contains("CompanyCatalogMigrationUiPort.StateV1.UNAVAILABLE"));
+    assertTrue(previewProjection.contains("CompanyCatalogMigrationUiPort.BlockReasonV1.NONE"));
+    assertTrue(previewProjection.contains("\"\","));
     assertTrue(
-        plugin.contains("StarsectorRuntimeCompositionIdentityPortV1 runtimeCompositionPort"));
-    assertTrue(plugin.contains("runtimeCompositionPort);"));
-    assertTrue(plugin.contains("runtimeReady = hasWritableRuntimeSession()"));
-    assertTrue(plugin.indexOf("previewPending(") < plugin.indexOf("upgradeIfNeeded("));
+        previewProjection.contains(
+            "java.util.Collections.<CompanyCatalogMigrationUiPort.TargetCompanyV1>emptyList()"));
+    assertTrue(
+        confirm.contains("Objects.requireNonNull(confirmationToken, \"confirmationToken\")"));
+    assertTrue(
+        confirm.contains(
+            "companyCatalogMigrationFailure("
+                + "CompanyCatalogMigrationUiPort.FailureV1.UNAVAILABLE)"));
+    assertTrue(failure.contains("new CompanyCatalogMigrationUiPort.ResultV1("));
+    assertTrue(failure.contains("false, hasWritableRuntimeSession(), failure, 0, 0"));
+    assertFalse(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1"));
+    assertFalse(plugin.contains("CompanyCatalogMigrationUiLogic"));
+    assertFalse(plugin.contains("applyWithRustRekey("));
+    assertFalse(plugin.contains("previewPending("));
+    assertFalse(plugin.contains("inspectPlan("));
   }
 
   @Test

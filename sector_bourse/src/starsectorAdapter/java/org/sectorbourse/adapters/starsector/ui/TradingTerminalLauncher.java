@@ -20,6 +20,7 @@ import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
+import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
@@ -28,8 +29,8 @@ import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
-import org.sectorbourse.contracts.wallet.WalletSagaCommand;
-import org.sectorbourse.contracts.wallet.WalletSagaResult;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 import org.sectorbourse.ui.CreditAmountFormatterPortV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
@@ -223,18 +224,14 @@ public final class TradingTerminalLauncher {
           }
 
           @Override
-          public Optional<WalletSagaResult> executeWalletSaga(WalletSagaCommand command) {
-            return SectorBourseModPlugin.executeWalletSaga(command);
+          public Optional<WalletShortTransactionResultV1> executeWalletTransaction(
+              WalletShortTransactionModeV1 mode, Money amount, String requestId) {
+            return SectorBourseModPlugin.executeWalletTransaction(mode, amount, requestId);
           }
 
           @Override
           public WalletRecoverySnapshotV1 walletRecoverySnapshot() {
             return SectorBourseModPlugin.walletRecoverySnapshot();
-          }
-
-          @Override
-          public Optional<WalletSagaResult> recoverWalletSaga(String walletIntentId) {
-            return SectorBourseModPlugin.recoverWalletSaga(walletIntentId);
           }
 
           @Override

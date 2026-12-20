@@ -19,8 +19,6 @@ import java.util.Map;
 import java.util.OptionalLong;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.CoreSessionRuntimeStateStoreMapper;
-import org.sectorbourse.adapters.persistence.memory.StateStoreTestFixtures;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -560,10 +558,6 @@ class CoreSessionRuntimeMultiMarketTest {
           replay.recoveryEvidence().orElse(""));
 
       CoreSessionRuntimeSnapshotV1 snapshot = runtime.captureStateSnapshot();
-      Map<org.sectorbourse.contracts.persistence.GenerationDomain, String> persistedParts =
-          CoreSessionRuntimeStateStoreMapper.encode(
-              snapshot, StateStoreTestFixtures.emptyJournalText());
-      assertEquals(snapshot, CoreSessionRuntimeStateStoreMapper.decode(persistedParts));
       CoreSessionRuntime restored =
           CoreSessionRuntime.builder()
               .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)

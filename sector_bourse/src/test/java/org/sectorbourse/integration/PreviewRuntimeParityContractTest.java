@@ -335,11 +335,11 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "wallet deposit",
         methodBody(dialog, "private void depositCredits("),
-        "commandProvider.executeWalletSaga(command)");
+        "commandProvider.executeWalletTransaction(");
     assertContainsAll(
         "wallet withdraw",
         methodBody(dialog, "private void withdrawCredits("),
-        "commandProvider.executeWalletSaga(command)");
+        "commandProvider.executeWalletTransaction(");
     assertContainsAll(
         "dividend payment",
         methodBody(dialog, "private void confirmDividendPayment("),

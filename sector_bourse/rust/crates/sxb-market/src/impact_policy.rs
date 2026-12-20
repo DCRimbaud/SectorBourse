@@ -26,6 +26,33 @@ const RATE_PPM_DENOMINATOR: i64 = 1_000_000;
 const ZERO_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const LIQUIDITY_MATH_VERSION: &str = "market-math-liquidity-v2";
 
+/// 一次成交影响投影，同时给出成交后状态和该笔成交使用的有效临时冲击。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FillImpactProjectionV1 {
+    after_state: ImpactState,
+    execution_impact: RateBps,
+}
+
+impl FillImpactProjectionV1 {
+    /// 返回应用成交后的完整冲击状态。
+    #[must_use]
+    pub const fn after_state(&self) -> &ImpactState {
+        &self.after_state
+    }
+
+    /// 消费投影并返回成交后的完整冲击状态。
+    #[must_use]
+    pub fn into_after_state(self) -> ImpactState {
+        self.after_state
+    }
+
+    /// 返回用于计算本笔成交价格的有效临时冲击。
+    #[must_use]
+    pub const fn execution_impact(&self) -> RateBps {
+        self.execution_impact
+    }
+}
+
 /// 单次已实现成交冲击迁移的版本化数学策略。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FillImpactTransitionPolicyV1 {
@@ -133,6 +160,36 @@ impl FillImpactTransitionPolicyV1 {
         realized_permanent_impact: RateBps,
         next_state_version: u64,
     ) -> Result<ImpactState, MarketError> {
+        self.project(
+            before_state,
+            side,
+            fill_quantity,
+            base_volume_at_open,
+            participant_input_hash,
+            fill_id,
+            tick,
+            fill_sequence,
+            realized_permanent_impact,
+            next_state_version,
+        )
+        .map(FillImpactProjectionV1::into_after_state)
+    }
+
+    /// 计算成交后状态及成交价格使用的有效临时冲击。
+    #[allow(clippy::too_many_arguments)]
+    pub fn project(
+        &self,
+        before_state: &ImpactState,
+        side: OrderSide,
+        fill_quantity: Quantity,
+        base_volume_at_open: Quantity,
+        participant_input_hash: String,
+        fill_id: String,
+        tick: u64,
+        fill_sequence: u64,
+        realized_permanent_impact: RateBps,
+        next_state_version: u64,
+    ) -> Result<FillImpactProjectionV1, MarketError> {
         if fill_quantity.units() <= 0 || base_volume_at_open.units() <= 0 {
             return Err(error(
                 MarketErrorCode::InvalidState,
@@ -226,7 +283,22 @@ impl FillImpactTransitionPolicyV1 {
             .map_err(|failure| error(MarketErrorCode::InvalidRate, failure.to_string()))?;
         let after_pressure = RateBps::from_minor_units(after_pressure_raw)
             .map_err(|failure| error(MarketErrorCode::InvalidRate, failure.to_string()))?;
-        ImpactState::new(
+        let before_pressure_abs = before_state
+            .inventory_pressure_bps()
+            .minor_units()
+            .checked_abs()
+            .ok_or_else(|| error(MarketErrorCode::InvalidState, "execution impact overflow"))?;
+        let after_pressure_abs = after_pressure_raw
+            .checked_abs()
+            .ok_or_else(|| error(MarketErrorCode::InvalidState, "execution impact overflow"))?;
+        let execution_impact_raw = before_pressure_abs
+            .checked_add(after_pressure_abs)
+            .and_then(|value| value.checked_add(1))
+            .and_then(|value| value.checked_div(2))
+            .ok_or_else(|| error(MarketErrorCode::InvalidState, "execution impact overflow"))?;
+        let execution_impact = RateBps::from_minor_units(execution_impact_raw)
+            .map_err(|failure| error(MarketErrorCode::InvalidRate, failure.to_string()))?;
+        let after_state = ImpactState::new(
             before_state.schema_version(),
             before_state.canonical_encoding_version(),
             before_state.instrument_id().to_owned(),
@@ -240,7 +312,11 @@ impl FillImpactTransitionPolicyV1 {
             fill_sequence,
             self.math_algorithm_version.clone(),
             next_state_version,
-        )
+        )?;
+        Ok(FillImpactProjectionV1 {
+            after_state,
+            execution_impact,
+        })
     }
 
     /// 返回压力保留率。

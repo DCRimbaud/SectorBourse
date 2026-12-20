@@ -888,9 +888,6 @@ mod tests {
     use super::{fund_command, read_fund_snapshot, read_fund_view};
     use serde_json::{json, Value};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
-
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
     }
@@ -910,7 +907,7 @@ mod tests {
     #[test]
     fn runtime_install_read_advance_nav_and_settlement_intent_round_trip(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = generation_text(&initialized)?;
         let created = response(&fund_command(
@@ -1083,7 +1080,7 @@ mod tests {
             "CLOSED"
         );
 
-        let restored_host = response(&super::super::initialize(CONFIG))?;
+        let restored_host = response(&super::super::initialize_test_fixture())?;
         let restored_handle = handle(&restored_host)?;
         let restored_generation = generation_text(&restored_host)?;
         let installed = response(&fund_command(
@@ -1133,7 +1130,7 @@ mod tests {
 
     #[test]
     fn fund_business_command_requires_runtime() -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = generation_text(&initialized)?;
         let rejected = response(&fund_command(
@@ -1158,7 +1155,7 @@ mod tests {
 
     #[test]
     fn tampered_runtime_snapshot_is_not_installed() -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = generation_text(&initialized)?;
         response(&fund_command(
@@ -1191,7 +1188,7 @@ mod tests {
             "CLOSED"
         );
 
-        let target = response(&super::super::initialize(CONFIG))?;
+        let target = response(&super::super::initialize_test_fixture())?;
         let target_handle = handle(&target)?;
         let target_generation = generation_text(&target)?;
         let rejected = response(&fund_command(

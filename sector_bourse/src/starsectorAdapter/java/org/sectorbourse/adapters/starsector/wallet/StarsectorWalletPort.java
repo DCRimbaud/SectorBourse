@@ -1,7 +1,9 @@
 /*
- * 职责：在战役主线程观察玩家钱包，并按 action identity 执行精确整信用点移动和结果复核。
- * 边界：PREPARED 持久化、账本分录、补偿和恢复分类由钱包 saga 拥有；本适配器只提供外部钱包侧。
- * 失败语义：线程、账户、整点量子、额度、动作冲突或写入后观察不一致都 fail closed，不自动重试未知结果。
+ * 职责：在战役主线程读取玩家钱包余额，并按 Rust 提供的精确变动和稳定 token 执行一次
+ * MutableValue.set(float) 后复核余额。
+ * 边界：不规划金额、账户、优先级、账本分录或幂等身份；这些完全由 Rust owner 短事务决定。
+ * 失败语义：提交前可证明未变化时返回 NOT_APPLIED；写入调用或写后观察无法证明时返回 UNKNOWN，
+ * 调用方不得自动重试。
  */
 package org.sectorbourse.adapters.starsector.wallet;
 
@@ -16,36 +18,25 @@ import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
 import org.sectorbourse.contracts.wallet.WalletFloatConversion;
 import org.sectorbourse.contracts.wallet.WalletFloatConverter;
-import org.sectorbourse.contracts.wallet.WalletPort;
-import org.sectorbourse.contracts.wallet.WalletSagaPortException;
-import org.sectorbourse.contracts.wallet.WalletSnapshot;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1;
 
 /**
- * 实时 Starsector 玩家舰队的游戏主线程钱包适配器。
+ * 实时 Starsector 玩家钱包的薄宿主边界。
  *
- * <p>适配器刻意保持窄边界：只观察当前钱包，并在每个 action identity 下最多执行一次精确整信用点移动。 PREPARED 持久化、账本分录、补偿和恢复分类由钱包 saga
- * 负责，这里只提供协议的外部钱包侧。
+ * <p>该适配器只观察余额并执行 Rust 已经规划的一次精确整信用点变动。它不持有 saga、journal、计划金额或恢复状态机；宿主幂等证明必须来自 Rust 冻结的前后余额边界，
+ * 进程内动作表只补充发现同一 token 的不同载荷冲突。
  */
-public final class StarsectorWalletPort implements WalletPort {
+public final class StarsectorWalletPort implements WalletHostPortV1 {
   /** 整信用点转账量子，单位为 Money 最小单位。 */
   public static final long WALLET_QUANTUM_MINOR_UNITS = (long) Money.MONEY_SCALE;
 
-  /** 构造时绑定的实时战役 sector。 */
   private final SectorAPI sector;
-
-  /** 稳定外部钱包账户身份。 */
   private final String accountId;
-
-  /** 绑定适配器时捕获的战役主线程。 */
   private final Thread campaignThread;
-
-  /** 可编辑的钱包额度策略。 */
   private final WalletCreditLimitPolicyV1 creditLimitPolicy;
-
-  /** 持久化意图后用于第二道防线的进程内动作证据。 */
   private final Map<String, AppliedAction> appliedActions = new HashMap<String, AppliedAction>();
 
-  /** 创建主线程钱包适配器；参数不能为空，账户身份格式必须有效。 */
+  /** 创建使用扩展额度默认策略的主线程钱包适配器。 */
   public StarsectorWalletPort(SectorAPI sector, String accountId) {
     this(sector, accountId, WalletCreditLimitPolicyV1.extended());
   }
@@ -59,123 +50,184 @@ public final class StarsectorWalletPort implements WalletPort {
     this.campaignThread = Thread.currentThread();
   }
 
-  /** 观察当前玩家钱包；钱包不可用或无法精确转换时抛出异常。 */
-  @Override
-  public synchronized WalletSnapshot observe(String requestedAccountId)
-      throws WalletSagaPortException {
+  /** 观察一个精确、非负、可转换且满足额度策略的整信用点钱包余额。 */
+  public synchronized Money observeExactBalance() throws ObservationException {
     requireCampaignThread();
-    requireAccount(requestedAccountId);
-    WalletFloatConversion conversion = WalletFloatConverter.convert(readCredits().get());
-    if (!conversion.isObserved()) {
-      throw new WalletSagaPortException(
-          "Starsector wallet is not convertible: " + conversion.status().name());
+    try {
+      return readBalance(readCredits());
+    } catch (ObservationException failure) {
+      throw failure;
+    } catch (RuntimeException failure) {
+      throw new ObservationException("wallet-observation-failed", failure);
     }
-    Money balance = Money.ofMinorUnits(conversion.requireMinorUnits());
-    if (balance.minorUnits() % WALLET_QUANTUM_MINOR_UNITS != 0L) {
-      throw new WalletSagaPortException(
-          "Starsector wallet adapter requires a whole-credit observed balance");
-    }
-    requireWithinCreditLimit(balance);
-    return new WalletSnapshot(accountId, balance);
   }
 
   /**
-   * 执行一次精确整信用点移动并验证结果观察。
+   * 按稳定 token 执行一次精确钱包变动。
    *
-   * <p>actionId 相同且参数一致时幂等返回；冲突、非整信用点、钱包不可用或变更后观察不一致都 fail closed。
+   * <p>同一稳定 token 携带相同账户和变动时幂等返回 APPLIED，attemptId 不扩大去重范围。 所有提交前检查失败返回
+   * NOT_APPLIED；写入调用异常或写后无法精确证明目标余额返回 UNKNOWN，调用方必须 fail closed。
    */
-  @Override
-  public synchronized void applyExact(
-      String requestedAccountId, Money expectedWalletDelta, String actionId)
-      throws WalletSagaPortException {
-    requireCampaignThread();
-    requireAccount(requestedAccountId);
-    Objects.requireNonNull(expectedWalletDelta, "expectedWalletDelta");
-    String requiredActionId = requireIdentifier(actionId, "actionId", 96);
-    AppliedAction previous = appliedActions.get(requiredActionId);
-    if (previous != null) {
-      if (previous.matches(requestedAccountId, expectedWalletDelta)) {
-        return;
-      }
-      throw new WalletSagaPortException(
-          "Starsector wallet action identity was reused with different data");
+  public synchronized ApplyResultV1 applyExactOnce(
+      String requestedAccountId,
+      Money expectedBalanceBefore,
+      Money expectedBalanceAfter,
+      Money expectedWalletDelta,
+      String idempotencyToken,
+      String attemptId) {
+    if (Thread.currentThread() != campaignThread) {
+      return ApplyResultV1.notApplied("wallet-thread-mismatch");
+    }
+    if (requestedAccountId == null || !accountId.equals(requestedAccountId)) {
+      return ApplyResultV1.notApplied("wallet-account-mismatch");
+    }
+    final String token;
+    try {
+      token = requireIdentifier(idempotencyToken, "idempotencyToken", 128);
+      requireIdentifier(attemptId, "attemptId", 128);
+    } catch (RuntimeException failure) {
+      return ApplyResultV1.notApplied("wallet-invalid-identity");
+    }
+    if (expectedWalletDelta == null) {
+      return ApplyResultV1.notApplied("wallet-missing-delta");
+    }
+    if (expectedBalanceBefore == null || expectedBalanceAfter == null) {
+      return ApplyResultV1.notApplied("wallet-missing-balance-bounds");
     }
     if (expectedWalletDelta.isZero()) {
-      throw new WalletSagaPortException("Exact wallet movement must be non-zero");
+      return ApplyResultV1.notApplied("wallet-zero-delta");
     }
     if (expectedWalletDelta.minorUnits() % WALLET_QUANTUM_MINOR_UNITS != 0L) {
-      throw new WalletSagaPortException(
-          "Starsector wallet adapter requires a whole-credit movement");
+      return ApplyResultV1.notApplied("wallet-non-whole-credit-delta");
     }
-
-    MutableValue credits = readCredits();
-    WalletSnapshot before = observe(requestedAccountId);
-    final Money target;
+    if (expectedBalanceBefore.isNegative()
+        || expectedBalanceAfter.isNegative()
+        || expectedBalanceBefore.minorUnits() % WALLET_QUANTUM_MINOR_UNITS != 0L
+        || expectedBalanceAfter.minorUnits() % WALLET_QUANTUM_MINOR_UNITS != 0L) {
+      return ApplyResultV1.notApplied("wallet-invalid-balance-bounds");
+    }
     try {
-      target = before.balance().plus(expectedWalletDelta);
-    } catch (ArithmeticException exception) {
-      throw new WalletSagaPortException("Starsector wallet arithmetic overflow", exception);
+      if (!expectedBalanceBefore.plus(expectedWalletDelta).equals(expectedBalanceAfter)) {
+        return ApplyResultV1.notApplied("wallet-inconsistent-balance-bounds");
+      }
+    } catch (ArithmeticException failure) {
+      return ApplyResultV1.notApplied("wallet-arithmetic-overflow");
     }
-    if (target.isNegative()) {
-      throw new WalletSagaPortException("Starsector wallet has insufficient funds");
+    AppliedAction previous = appliedActions.get(token);
+    if (previous != null) {
+      if (!previous.matches(
+          accountId, expectedBalanceBefore, expectedBalanceAfter, expectedWalletDelta)) {
+        return ApplyResultV1.unknown("wallet-idempotency-conflict");
+      }
     }
-    requireWithinCreditLimit(target);
 
-    float targetCredits = (float) (target.minorUnits() / (double) Money.MONEY_SCALE);
+    final MutableValue credits;
+    final Money before;
+    try {
+      credits = readCredits();
+      before = readBalance(credits);
+    } catch (ObservationException failure) {
+      return ApplyResultV1.notApplied(failure.diagnosticCode());
+    } catch (RuntimeException failure) {
+      return ApplyResultV1.notApplied("wallet-preflight-read-failed");
+    }
+    if (before.equals(expectedBalanceAfter)) {
+      appliedActions.put(
+          token,
+          new AppliedAction(
+              accountId, expectedBalanceBefore, expectedBalanceAfter, expectedWalletDelta));
+      return ApplyResultV1.applied(true);
+    }
+    if (previous != null) {
+      return ApplyResultV1.unknown("wallet-replay-balance-conflict");
+    }
+    if (!before.equals(expectedBalanceBefore)) {
+      return ApplyResultV1.unknown("wallet-balance-conflict");
+    }
+    try {
+      requireWithinCreditLimit(expectedBalanceAfter);
+    } catch (ObservationException failure) {
+      return ApplyResultV1.notApplied(failure.diagnosticCode());
+    }
+
+    float targetCredits = (float) (expectedBalanceAfter.minorUnits() / (double) Money.MONEY_SCALE);
     WalletFloatConversion targetConversion = WalletFloatConverter.convert(targetCredits);
     if (!targetConversion.isObserved()
-        || targetConversion.requireMinorUnits() != target.minorUnits()) {
-      throw new WalletSagaPortException(
-          "Starsector wallet target is not exactly representable at the ledger quantum");
+        || targetConversion.requireMinorUnits() != expectedBalanceAfter.minorUnits()) {
+      return ApplyResultV1.notApplied("wallet-target-not-representable");
     }
 
     try {
       credits.set(targetCredits);
-    } catch (RuntimeException exception) {
-      throw new WalletSagaPortException("Starsector wallet mutation failed", exception);
+    } catch (RuntimeException failure) {
+      return ApplyResultV1.unknown("wallet-mutation-result-unknown");
     }
-    WalletSnapshot after = observe(requestedAccountId);
-    if (!after.balance().equals(target)) {
-      throw new WalletSagaPortException("Starsector wallet post-change observation mismatch");
+
+    final Money after;
+    try {
+      after = readBalance(readCredits());
+    } catch (ObservationException failure) {
+      return ApplyResultV1.unknown("wallet-post-observe-unknown");
+    } catch (RuntimeException failure) {
+      return ApplyResultV1.unknown("wallet-post-observe-unknown");
     }
-    appliedActions.put(
-        requiredActionId, new AppliedAction(requestedAccountId, expectedWalletDelta));
+    if (after.equals(expectedBalanceAfter)) {
+      appliedActions.put(
+          token,
+          new AppliedAction(
+              accountId, expectedBalanceBefore, expectedBalanceAfter, expectedWalletDelta));
+      return ApplyResultV1.applied(false);
+    }
+    if (after.equals(expectedBalanceBefore)) {
+      return ApplyResultV1.notApplied("wallet-mutation-not-applied");
+    }
+    return ApplyResultV1.unknown("wallet-post-balance-mismatch");
   }
 
-  private void requireAccount(String requestedAccountId) throws WalletSagaPortException {
-    if (!accountId.equals(requestedAccountId)) {
-      throw new WalletSagaPortException("Starsector wallet account mismatch");
-    }
-  }
-
-  private void requireCampaignThread() throws WalletSagaPortException {
+  private void requireCampaignThread() throws ObservationException {
     if (Thread.currentThread() != campaignThread) {
-      throw new WalletSagaPortException(
-          "Starsector wallet may only be accessed on the campaign main thread");
+      throw new ObservationException("wallet-thread-mismatch", null);
     }
   }
 
-  private void requireWithinCreditLimit(Money balance) throws WalletSagaPortException {
+  private void requireWithinCreditLimit(Money balance) throws ObservationException {
     if (!creditLimitPolicy.allows(balance)) {
-      throw new WalletSagaPortException(
-          "Starsector wallet balance exceeds configured credit limit: "
-              + creditLimitPolicy.maximumBalance().minorUnits());
+      throw new ObservationException("wallet-credit-limit-exceeded", null);
     }
   }
 
-  private MutableValue readCredits() throws WalletSagaPortException {
+  private Money readBalance(MutableValue credits) throws ObservationException {
+    final float observed;
+    try {
+      observed = credits.get();
+    } catch (RuntimeException failure) {
+      throw new ObservationException("wallet-read-failed", failure);
+    }
+    WalletFloatConversion conversion = WalletFloatConverter.convert(observed);
+    if (!conversion.isObserved()) {
+      throw new ObservationException("wallet-not-convertible-" + conversion.status().name(), null);
+    }
+    Money balance = Money.ofMinorUnits(conversion.requireMinorUnits());
+    if (balance.minorUnits() % WALLET_QUANTUM_MINOR_UNITS != 0L) {
+      throw new ObservationException("wallet-non-whole-credit-balance", null);
+    }
+    requireWithinCreditLimit(balance);
+    return balance;
+  }
+
+  private MutableValue readCredits() throws ObservationException {
     try {
       CampaignFleetAPI fleet = sector.getPlayerFleet();
       CargoAPI cargo = fleet == null ? null : fleet.getCargo();
       MutableValue credits = cargo == null ? null : cargo.getCredits();
       if (credits == null) {
-        throw new WalletSagaPortException("Starsector player wallet is unavailable");
+        throw new ObservationException("wallet-unavailable", null);
       }
       return credits;
-    } catch (WalletSagaPortException exception) {
-      throw exception;
-    } catch (RuntimeException exception) {
-      throw new WalletSagaPortException("Starsector player wallet read failed", exception);
+    } catch (ObservationException failure) {
+      throw failure;
+    } catch (RuntimeException failure) {
+      throw new ObservationException("wallet-read-failed", failure);
     }
   }
 
@@ -193,18 +245,29 @@ public final class StarsectorWalletPort implements WalletPort {
     return value;
   }
 
-  /** 不可变的进程内动作证据。 */
+  /** 不可变的进程内 token 证据；跨重载幂等仍由余额前后边界证明，attemptId 不参与去重范围。 */
   private static final class AppliedAction {
     private final String accountId;
+    private final Money before;
+    private final Money after;
     private final Money delta;
 
-    private AppliedAction(String accountId, Money delta) {
+    private AppliedAction(String accountId, Money before, Money after, Money delta) {
       this.accountId = accountId;
+      this.before = before;
+      this.after = after;
       this.delta = delta;
     }
 
-    private boolean matches(String candidateAccountId, Money candidateDelta) {
-      return accountId.equals(candidateAccountId) && delta.equals(candidateDelta);
+    private boolean matches(
+        String candidateAccountId,
+        Money candidateBefore,
+        Money candidateAfter,
+        Money candidateDelta) {
+      return accountId.equals(candidateAccountId)
+          && before.equals(candidateBefore)
+          && after.equals(candidateAfter)
+          && delta.equals(candidateDelta);
     }
   }
 }

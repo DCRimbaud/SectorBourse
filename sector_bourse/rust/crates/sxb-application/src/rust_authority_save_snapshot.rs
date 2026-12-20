@@ -1,6 +1,6 @@
 //! Rust 权威存档的六域物理 owner 组合。
 //!
-//! HISTORY 承载完整 live 运行时和可选旧版历史，JOURNAL 承载 generation 绑定的期初余额与钱包
+//! HISTORY 承载完整 live 运行时和可选旧版历史，JOURNAL 承载 generation 绑定的期初余额与组合
 //! 账本，其余域复用 ACCOUNTS、COMPANIES、CORPORATE 和 MARKET owner。组合前必须校验所有
 //! generation 栅栏、live 与 ACCOUNTS 投影一致，以及六域规范载荷的复合状态哈希。
 //!
@@ -13,12 +13,9 @@ use crate::{
     encode_runtime_fill_portfolio_snapshot, GenerationAssemblyRequestV1,
     GenerationAssemblyServiceV1, GenerationAssemblyV1, GenerationOwnerPayloadsV1,
     OpeningBalanceIntentJournalSnapshotV1, RuntimeFillPortfolioSnapshotV1, RuntimeMarketPartV1,
-    SectorBourseJournalSnapshotV1, WalletSagaJournalSnapshotV1,
+    SectorBourseJournalSnapshotV1,
 };
-use crate::{
-    LiveCashStockRuntimeV1, LiveCashStockSnapshotV1, RustAuthorityHistoryOwnerV1,
-    RustAuthorityJournalOwnerV1,
-};
+use crate::{LiveCashStockSnapshotV1, RustAuthorityHistoryOwnerV1, RustAuthorityJournalOwnerV1};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -87,8 +84,6 @@ pub enum RustAuthorityOwnerV1 {
     AccountsEnvelope,
     /// Opening-balance 证据绑定内部绑定到代 JOURNAL owner。
     OpeningBalanceJournal,
-    /// Wallet-saga 证据绑定内部绑定到代 JOURNAL owner。
-    WalletJournal,
     /// 公司生命周期状态, 事件, 且观察批次。
     CompanyLifecycle,
     /// 已提交公司终止事件。
@@ -102,7 +97,7 @@ pub enum RustAuthorityOwnerV1 {
 }
 
 /// 冻结 owner-到-域 map 用于此保存契约。
-pub const RUST_AUTHORITY_DOMAIN_ROUTES_V1: [RustAuthorityDomainRouteV1; 9] = [
+pub const RUST_AUTHORITY_DOMAIN_ROUTES_V1: [RustAuthorityDomainRouteV1; 8] = [
     RustAuthorityDomainRouteV1::new(
         RustAuthorityOwnerV1::LiveCashStockSnapshot,
         GenerationDomain::History,
@@ -113,10 +108,6 @@ pub const RUST_AUTHORITY_DOMAIN_ROUTES_V1: [RustAuthorityDomainRouteV1; 9] = [
     ),
     RustAuthorityDomainRouteV1::new(
         RustAuthorityOwnerV1::OpeningBalanceJournal,
-        GenerationDomain::Journal,
-    ),
-    RustAuthorityDomainRouteV1::new(
-        RustAuthorityOwnerV1::WalletJournal,
         GenerationDomain::Journal,
     ),
     RustAuthorityDomainRouteV1::new(
@@ -428,13 +419,6 @@ impl RustAuthoritySaveSnapshotV1 {
     ) -> Result<Self, RustAuthoritySaveErrorV1> {
         validate_generation_fences(generation_id, &history, &journal_owner, &accounts, &market)?;
         validate_accounts_projection(history.live_runtime(), &accounts)?;
-        LiveCashStockRuntimeV1::restore(history.live_runtime().clone()).map_err(|failure| {
-            owner_error(
-                RustAuthoritySaveErrorCodeV1::OwnerMismatch,
-                "live runtime",
-                failure,
-            )
-        })?;
         CorporateStatePartV1::new(
             generation_id,
             &termination_events,
@@ -504,12 +488,6 @@ impl RustAuthoritySaveSnapshotV1 {
     #[must_use]
     pub const fn opening_balance(&self) -> &OpeningBalanceIntentJournalSnapshotV1 {
         self.journal_owner.opening_balance()
-    }
-
-    /// 返回 wallet-saga journal 证据。
-    #[must_use]
-    pub const fn wallet_journal(&self) -> &WalletSagaJournalSnapshotV1 {
-        self.journal_owner.wallet_journal()
     }
 
     /// 返回 combined JOURNAL-域值。

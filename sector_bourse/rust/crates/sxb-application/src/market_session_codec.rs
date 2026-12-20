@@ -1,0 +1,611 @@
+//! 市场会话、冲击策略与推进回执的严格持久化编解码。
+
+use crate::{
+    ApplicationError, ApplicationErrorCode, LiveMarketAdvanceReceiptV1, LiveMarketStateV1,
+};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use sxb_market::{
+    FillImpactTransitionPolicyV1, FillStagedCommitMarketStateV1, ImpactState,
+    InstrumentAvailability, InstrumentStatus, LiquidityDayState, LiquiditySnapshot,
+    MarketLaneSetV1, MarketSessionClockV1, MARKET_CANONICAL_ENCODING_VERSION,
+    MARKET_SCHEMA_VERSION,
+};
+use sxb_types::{Price, Quantity, RateBps, RatePpm};
+
+const CLOCK_CODEC_VERSION: u32 = 1;
+const POLICY_CODEC_VERSION: u32 = 1;
+const MARKET_STATE_CODEC_VERSION: u32 = 1;
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ClockDocument {
+    codec_version: u32,
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    generation_id: String,
+    day_id: u64,
+    local_tick: u32,
+    ticks_per_day: u32,
+    phase: String,
+    lanes: Vec<LaneDocument>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct LaneDocument {
+    instrument_status: String,
+    availability: String,
+    executable_price_raw: i64,
+    snapshot: SnapshotDocument,
+    day_state: DayStateDocument,
+    impact_state: ImpactStateDocument,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SnapshotDocument {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    instrument_id: String,
+    tick: u64,
+    day_id: u64,
+    generation_id: String,
+    clean_mark_raw: i64,
+    bid_raw: i64,
+    ask_raw: i64,
+    spread_bps: i64,
+    effective_spread_bps: i64,
+    lot_size_units: i64,
+    base_volume_at_open_units: i64,
+    tick_budget_units: i64,
+    daily_player_budget_units: i64,
+    daily_player_consumed_units: i64,
+    permanent_impact: i64,
+    temporary_impact_cap_bps: i64,
+    permanent_impact_cap_bps: i64,
+    inventory_pressure_bps: i64,
+    inventory_pressure_cap_bps: i64,
+    impact_state_version: u64,
+    impact_state_hash: String,
+    liquidity_policy_version: u64,
+    liquidity_policy_hash: String,
+    market_base_snapshot_hash: String,
+    participant_open_input_id: String,
+    participant_open_input_hash: String,
+    participant_liquidity_input_id: String,
+    participant_liquidity_input_hash: String,
+    state_version: u64,
+    snapshot_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DayStateDocument {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    instrument_id: String,
+    day_id: u64,
+    generation_id: String,
+    liquidity_policy_version: u64,
+    liquidity_policy_hash: String,
+    participant_open_input_id: String,
+    participant_open_input_hash: String,
+    base_volume_at_open_units: i64,
+    ticks_per_day: u32,
+    tick_allocation_policy_version: u64,
+    tick_allocation_policy_hash: String,
+    tick_cumulative_budget_units: Vec<i64>,
+    tick_budget_units: Vec<i64>,
+    tick_allocation_curve_hash: String,
+    effective_player_participation_ppm: i64,
+    daily_player_budget_units: i64,
+    daily_player_consumed_units: i64,
+    tick_consumed_units: Vec<i64>,
+    tick_cursor: u64,
+    last_committed_fill_seq: u64,
+    state_version: u64,
+    liquidity_day_state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ImpactStateDocument {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    instrument_id: String,
+    permanent_impact: i64,
+    permanent_impact_cap_bps: i64,
+    inventory_pressure_bps: i64,
+    inventory_pressure_cap_bps: i64,
+    last_pressure_input_hash: Option<String>,
+    last_pressure_fill_id: Option<String>,
+    last_decay_tick: u64,
+    last_fill_seq: u64,
+    math_algorithm_version: String,
+    state_version: u64,
+    impact_state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PolicyDocument {
+    codec_version: u32,
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    pressure_retention_ppm: i64,
+    pressure_per_turnover_bps: i64,
+    player_pressure_cap_bps: i64,
+    regime_pressure_target_bps: i64,
+    math_algorithm_version: String,
+    policy_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MarketStateDocument {
+    codec_version: u32,
+    clock_json: String,
+    impact_policy_json: String,
+    ledger_tick: u64,
+    receipts: Vec<LiveMarketAdvanceReceiptV1>,
+    official_close_history_json: String,
+    state_hash: String,
+}
+
+fn failure(message: impl Into<String>) -> ApplicationError {
+    ApplicationError::new(ApplicationErrorCode::StateStore, message)
+}
+
+fn quantities(values: &[Quantity]) -> Vec<i64> {
+    values.iter().map(|value| value.units()).collect()
+}
+
+fn parse_quantities(values: Vec<i64>) -> Result<Vec<Quantity>, ApplicationError> {
+    values
+        .into_iter()
+        .map(|value| Quantity::from_units(value).map_err(|error| failure(error.to_string())))
+        .collect()
+}
+
+impl From<&LiquiditySnapshot> for SnapshotDocument {
+    fn from(value: &LiquiditySnapshot) -> Self {
+        Self {
+            schema_version: value.schema_version(),
+            canonical_encoding_version: value.canonical_encoding_version(),
+            instrument_id: value.instrument_id().to_owned(),
+            tick: value.tick(),
+            day_id: value.day_id(),
+            generation_id: value.generation_id().to_owned(),
+            clean_mark_raw: value.clean_mark().raw(),
+            bid_raw: value.bid().raw(),
+            ask_raw: value.ask().raw(),
+            spread_bps: value.spread_bps().minor_units(),
+            effective_spread_bps: value.effective_spread_bps().minor_units(),
+            lot_size_units: value.lot_size_units().units(),
+            base_volume_at_open_units: value.base_volume_at_open().units(),
+            tick_budget_units: value.tick_budget().units(),
+            daily_player_budget_units: value.daily_player_budget().units(),
+            daily_player_consumed_units: value.daily_player_consumed().units(),
+            permanent_impact: value.permanent_impact().minor_units(),
+            temporary_impact_cap_bps: value.temporary_impact_cap_bps().minor_units(),
+            permanent_impact_cap_bps: value.permanent_impact_cap_bps().minor_units(),
+            inventory_pressure_bps: value.inventory_pressure_bps().minor_units(),
+            inventory_pressure_cap_bps: value.inventory_pressure_cap_bps().minor_units(),
+            impact_state_version: value.impact_state_version(),
+            impact_state_hash: value.impact_state_hash().to_owned(),
+            liquidity_policy_version: value.liquidity_policy_version(),
+            liquidity_policy_hash: value.liquidity_policy_hash().to_owned(),
+            market_base_snapshot_hash: value.market_base_snapshot_hash().to_owned(),
+            participant_open_input_id: value.participant_open_input_id().to_owned(),
+            participant_open_input_hash: value.participant_open_input_hash().to_owned(),
+            participant_liquidity_input_id: value.participant_liquidity_input_id().to_owned(),
+            participant_liquidity_input_hash: value.participant_liquidity_input_hash().to_owned(),
+            state_version: value.state_version(),
+            snapshot_hash: value.snapshot_hash().to_owned(),
+        }
+    }
+}
+
+impl SnapshotDocument {
+    fn into_domain(self) -> Result<LiquiditySnapshot, ApplicationError> {
+        let snapshot_hash = self.snapshot_hash;
+        let value = LiquiditySnapshot::new(
+            self.schema_version,
+            self.canonical_encoding_version,
+            self.instrument_id,
+            self.tick,
+            self.day_id,
+            self.generation_id,
+            Price::from_raw(self.clean_mark_raw).map_err(|e| failure(e.to_string()))?,
+            Price::from_raw(self.bid_raw).map_err(|e| failure(e.to_string()))?,
+            Price::from_raw(self.ask_raw).map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.spread_bps).map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.effective_spread_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.lot_size_units).map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.base_volume_at_open_units)
+                .map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.tick_budget_units).map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.daily_player_budget_units)
+                .map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.daily_player_consumed_units)
+                .map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.permanent_impact).map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.temporary_impact_cap_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.permanent_impact_cap_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.inventory_pressure_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.inventory_pressure_cap_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            self.impact_state_version,
+            self.impact_state_hash,
+            self.liquidity_policy_version,
+            self.liquidity_policy_hash,
+            self.market_base_snapshot_hash,
+            self.participant_open_input_id,
+            self.participant_open_input_hash,
+            self.participant_liquidity_input_id,
+            self.participant_liquidity_input_hash,
+            self.state_version,
+        )
+        .map_err(|e| failure(e.to_string()))?;
+        if value.snapshot_hash() != snapshot_hash {
+            return Err(failure("liquidity snapshot hash does not re-derive"));
+        }
+        Ok(value)
+    }
+}
+
+impl From<&LiquidityDayState> for DayStateDocument {
+    fn from(value: &LiquidityDayState) -> Self {
+        Self {
+            schema_version: value.schema_version(),
+            canonical_encoding_version: value.canonical_encoding_version(),
+            instrument_id: value.instrument_id().to_owned(),
+            day_id: value.day_id(),
+            generation_id: value.generation_id().to_owned(),
+            liquidity_policy_version: value.liquidity_policy_version(),
+            liquidity_policy_hash: value.liquidity_policy_hash().to_owned(),
+            participant_open_input_id: value.participant_open_input_id().to_owned(),
+            participant_open_input_hash: value.participant_open_input_hash().to_owned(),
+            base_volume_at_open_units: value.base_volume_at_open().units(),
+            ticks_per_day: value.ticks_per_day(),
+            tick_allocation_policy_version: value.tick_allocation_policy_version(),
+            tick_allocation_policy_hash: value.tick_allocation_policy_hash().to_owned(),
+            tick_cumulative_budget_units: quantities(value.tick_cumulative_budget()),
+            tick_budget_units: quantities(value.tick_budget()),
+            tick_allocation_curve_hash: value.tick_allocation_curve_hash().to_owned(),
+            effective_player_participation_ppm: value.effective_player_participation_ppm().ppm(),
+            daily_player_budget_units: value.daily_player_budget().units(),
+            daily_player_consumed_units: value.daily_player_consumed().units(),
+            tick_consumed_units: quantities(value.tick_consumed()),
+            tick_cursor: value.tick_cursor(),
+            last_committed_fill_seq: value.last_committed_fill_seq(),
+            state_version: value.state_version(),
+            liquidity_day_state_hash: value.liquidity_day_state_hash().to_owned(),
+        }
+    }
+}
+
+impl DayStateDocument {
+    fn into_domain(self) -> Result<LiquidityDayState, ApplicationError> {
+        let state_hash = self.liquidity_day_state_hash;
+        let value = LiquidityDayState::new(
+            self.schema_version,
+            self.canonical_encoding_version,
+            self.instrument_id,
+            self.day_id,
+            self.generation_id,
+            self.liquidity_policy_version,
+            self.liquidity_policy_hash,
+            self.participant_open_input_id,
+            self.participant_open_input_hash,
+            Quantity::from_units(self.base_volume_at_open_units)
+                .map_err(|e| failure(e.to_string()))?,
+            self.ticks_per_day,
+            self.tick_allocation_policy_version,
+            self.tick_allocation_policy_hash,
+            parse_quantities(self.tick_cumulative_budget_units)?,
+            parse_quantities(self.tick_budget_units)?,
+            self.tick_allocation_curve_hash,
+            RatePpm::from_unit_interval(self.effective_player_participation_ppm)
+                .map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.daily_player_budget_units)
+                .map_err(|e| failure(e.to_string()))?,
+            Quantity::from_units(self.daily_player_consumed_units)
+                .map_err(|e| failure(e.to_string()))?,
+            parse_quantities(self.tick_consumed_units)?,
+            self.tick_cursor,
+            self.last_committed_fill_seq,
+            self.state_version,
+        )
+        .map_err(|e| failure(e.to_string()))?;
+        if value.liquidity_day_state_hash() != state_hash {
+            return Err(failure("liquidity day state hash does not re-derive"));
+        }
+        Ok(value)
+    }
+}
+
+impl From<&ImpactState> for ImpactStateDocument {
+    fn from(value: &ImpactState) -> Self {
+        Self {
+            schema_version: value.schema_version(),
+            canonical_encoding_version: value.canonical_encoding_version(),
+            instrument_id: value.instrument_id().to_owned(),
+            permanent_impact: value.permanent_impact().minor_units(),
+            permanent_impact_cap_bps: value.permanent_impact_cap_bps().minor_units(),
+            inventory_pressure_bps: value.inventory_pressure_bps().minor_units(),
+            inventory_pressure_cap_bps: value.inventory_pressure_cap_bps().minor_units(),
+            last_pressure_input_hash: value.last_pressure_input_hash().map(str::to_owned),
+            last_pressure_fill_id: value.last_pressure_fill_id().map(str::to_owned),
+            last_decay_tick: value.last_decay_tick(),
+            last_fill_seq: value.last_fill_seq(),
+            math_algorithm_version: value.math_algorithm_version().to_owned(),
+            state_version: value.state_version(),
+            impact_state_hash: value.impact_state_hash().to_owned(),
+        }
+    }
+}
+
+impl ImpactStateDocument {
+    fn into_domain(self) -> Result<ImpactState, ApplicationError> {
+        let state_hash = self.impact_state_hash;
+        let value = ImpactState::new(
+            self.schema_version,
+            self.canonical_encoding_version,
+            self.instrument_id,
+            RateBps::from_minor_units(self.permanent_impact).map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.permanent_impact_cap_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.inventory_pressure_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            RateBps::from_minor_units(self.inventory_pressure_cap_bps)
+                .map_err(|e| failure(e.to_string()))?,
+            self.last_pressure_input_hash,
+            self.last_pressure_fill_id,
+            self.last_decay_tick,
+            self.last_fill_seq,
+            self.math_algorithm_version,
+            self.state_version,
+        )
+        .map_err(|e| failure(e.to_string()))?;
+        if value.impact_state_hash() != state_hash {
+            return Err(failure("impact state hash does not re-derive"));
+        }
+        Ok(value)
+    }
+}
+
+/// 编码完整市场会话时钟。
+pub fn encode_market_session_clock(
+    clock: &MarketSessionClockV1,
+) -> Result<String, ApplicationError> {
+    if clock.recompute_hash().map_err(|e| failure(e.to_string()))? != clock.state_hash() {
+        return Err(failure(
+            "market session clock state hash does not re-derive",
+        ));
+    }
+    let mut lanes = Vec::new();
+    for (instrument_id, state) in clock.lanes().markets() {
+        sxb_market::validate_market_lane_state_v1(state).map_err(|e| failure(e.to_string()))?;
+        if instrument_id != state.snapshot().instrument_id() {
+            return Err(failure(
+                "market lane key differs from snapshot instrumentId",
+            ));
+        }
+        lanes.push(LaneDocument {
+            instrument_status: state.instrument_status().persisted_name().to_owned(),
+            availability: state.availability().persisted_name().to_owned(),
+            executable_price_raw: state.executable_price().raw(),
+            snapshot: state.snapshot().into(),
+            day_state: state.day_state().into(),
+            impact_state: state.impact_state().into(),
+        });
+    }
+    serde_json::to_string(&ClockDocument {
+        codec_version: CLOCK_CODEC_VERSION,
+        schema_version: MARKET_SCHEMA_VERSION,
+        canonical_encoding_version: MARKET_CANONICAL_ENCODING_VERSION,
+        generation_id: clock.generation_id().to_string(),
+        day_id: clock.day_id(),
+        local_tick: clock.local_tick(),
+        ticks_per_day: clock.ticks_per_day(),
+        phase: if clock.is_closed() { "CLOSED" } else { "OPEN" }.to_owned(),
+        lanes,
+        state_hash: clock.state_hash().to_owned(),
+    })
+    .map_err(|e| failure(e.to_string()))
+}
+
+/// 解码并复核完整市场会话时钟。
+pub fn decode_market_session_clock(source: &str) -> Result<MarketSessionClockV1, ApplicationError> {
+    let document: ClockDocument =
+        serde_json::from_str(source).map_err(|e| failure(e.to_string()))?;
+    if document.codec_version != CLOCK_CODEC_VERSION
+        || document.schema_version != MARKET_SCHEMA_VERSION
+        || document.canonical_encoding_version != MARKET_CANONICAL_ENCODING_VERSION
+    {
+        return Err(failure(
+            "market session clock codec or domain version mismatch",
+        ));
+    }
+    let mut lanes = BTreeMap::new();
+    for lane in document.lanes {
+        let snapshot = lane.snapshot.into_domain()?;
+        let instrument_id = snapshot.instrument_id().to_owned();
+        if lanes.contains_key(&instrument_id) {
+            return Err(failure(
+                "market session clock lanes contain duplicate instrumentId",
+            ));
+        }
+        let status = InstrumentStatus::from_persisted_name(&lane.instrument_status)
+            .ok_or_else(|| failure("unknown persisted instrument status"))?;
+        let availability = InstrumentAvailability::from_persisted_name(&lane.availability)
+            .ok_or_else(|| failure("unknown persisted instrument availability"))?;
+        let executable =
+            Price::from_raw(lane.executable_price_raw).map_err(|e| failure(e.to_string()))?;
+        let state = FillStagedCommitMarketStateV1::with_execution(
+            snapshot,
+            lane.day_state.into_domain()?,
+            lane.impact_state.into_domain()?,
+            status,
+            availability,
+            executable,
+        )
+        .map_err(|e| failure(e.to_string()))?;
+        sxb_market::validate_market_lane_state_v1(&state).map_err(|e| failure(e.to_string()))?;
+        lanes.insert(instrument_id, state);
+    }
+    let lane_set = MarketLaneSetV1::new(lanes).map_err(|e| failure(e.to_string()))?;
+    let clock = MarketSessionClockV1::from_lanes(lane_set).map_err(|e| failure(e.to_string()))?;
+    if clock.generation_id().to_string() != document.generation_id
+        || clock.day_id() != document.day_id
+        || clock.local_tick() != document.local_tick
+        || clock.ticks_per_day() != document.ticks_per_day
+        || (document.phase == "CLOSED") != clock.is_closed()
+        || (document.phase != "OPEN" && document.phase != "CLOSED")
+        || clock.state_hash() != document.state_hash
+    {
+        return Err(failure(
+            "market session clock projection or state hash mismatch",
+        ));
+    }
+    if encode_market_session_clock(&clock)? != source {
+        return Err(failure("market session clock JSON is not canonical"));
+    }
+    Ok(clock)
+}
+
+/// 编码成交冲击策略。
+pub fn encode_market_impact_policy(
+    policy: &FillImpactTransitionPolicyV1,
+) -> Result<String, ApplicationError> {
+    serde_json::to_string(&PolicyDocument {
+        codec_version: POLICY_CODEC_VERSION,
+        schema_version: policy.schema_version(),
+        canonical_encoding_version: policy.canonical_encoding_version(),
+        pressure_retention_ppm: policy.pressure_retention_ppm().ppm(),
+        pressure_per_turnover_bps: policy.pressure_per_turnover_bps().minor_units(),
+        player_pressure_cap_bps: policy.player_pressure_cap_bps().minor_units(),
+        regime_pressure_target_bps: policy.regime_pressure_target_bps().minor_units(),
+        math_algorithm_version: policy.math_algorithm_version().to_owned(),
+        policy_hash: policy.policy_hash().to_owned(),
+    })
+    .map_err(|e| failure(e.to_string()))
+}
+
+/// 解码成交冲击策略并复核策略哈希。
+pub fn decode_market_impact_policy(
+    source: &str,
+) -> Result<FillImpactTransitionPolicyV1, ApplicationError> {
+    let document: PolicyDocument =
+        serde_json::from_str(source).map_err(|e| failure(e.to_string()))?;
+    if document.codec_version != POLICY_CODEC_VERSION
+        || document.schema_version != MARKET_SCHEMA_VERSION
+        || document.canonical_encoding_version != MARKET_CANONICAL_ENCODING_VERSION
+    {
+        return Err(failure(
+            "market impact policy codec or domain version mismatch",
+        ));
+    }
+    let policy = FillImpactTransitionPolicyV1::with_declared_hash(
+        RatePpm::from_unit_interval(document.pressure_retention_ppm)
+            .map_err(|e| failure(e.to_string()))?,
+        RateBps::from_minor_units(document.pressure_per_turnover_bps)
+            .map_err(|e| failure(e.to_string()))?,
+        RateBps::from_minor_units(document.player_pressure_cap_bps)
+            .map_err(|e| failure(e.to_string()))?,
+        RateBps::from_minor_units(document.regime_pressure_target_bps)
+            .map_err(|e| failure(e.to_string()))?,
+        document.math_algorithm_version,
+        document.policy_hash,
+    )
+    .map_err(|e| failure(e.to_string()))?;
+    if encode_market_impact_policy(&policy)? != source {
+        return Err(failure("market impact policy JSON is not canonical"));
+    }
+    Ok(policy)
+}
+
+/// 编码完整 committed 市场 owner。
+pub fn encode_live_market_state(state: &LiveMarketStateV1) -> Result<String, ApplicationError> {
+    state
+        .validate()
+        .map_err(|error| failure(error.to_string()))?;
+    let document = MarketStateDocument {
+        codec_version: MARKET_STATE_CODEC_VERSION,
+        clock_json: encode_market_session_clock(state.clock())?,
+        impact_policy_json: encode_market_impact_policy(state.impact_policy())?,
+        ledger_tick: state.ledger_tick(),
+        receipts: state.receipts().values().cloned().collect(),
+        official_close_history_json: state
+            .official_close_history()
+            .encode_canonical()
+            .map_err(|error| failure(error.to_string()))?,
+        state_hash: state.state_hash().to_owned(),
+    };
+    serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
+}
+
+/// 解码并复核完整 committed 市场 owner。
+pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, ApplicationError> {
+    let document: MarketStateDocument =
+        serde_json::from_str(source).map_err(|error| failure(error.to_string()))?;
+    if document.codec_version != MARKET_STATE_CODEC_VERSION {
+        return Err(failure("live market state codec version mismatch"));
+    }
+    let clock = decode_market_session_clock(&document.clock_json)?;
+    let impact_policy = decode_market_impact_policy(&document.impact_policy_json)?;
+    let history = sxb_application_official_close_decode(&document.official_close_history_json)?;
+    let mut receipts = BTreeMap::new();
+    for receipt in document.receipts {
+        if receipts
+            .insert(receipt.request_id().to_owned(), receipt)
+            .is_some()
+        {
+            return Err(failure(
+                "live market state contains duplicate requestId receipts",
+            ));
+        }
+    }
+    let state = LiveMarketStateV1::new(
+        clock,
+        impact_policy,
+        document.ledger_tick,
+        receipts,
+        history,
+    )
+    .map_err(|error| failure(error.to_string()))?;
+    if state.state_hash() != document.state_hash {
+        return Err(failure("live market state hash does not re-derive"));
+    }
+    if encode_live_market_state(&state)? != source {
+        return Err(failure("live market state JSON is not canonical"));
+    }
+    Ok(state)
+}
+
+fn sxb_application_official_close_decode(
+    source: &str,
+) -> Result<crate::OfficialCloseHistoryV1, ApplicationError> {
+    crate::OfficialCloseHistoryV1::decode_canonical(source)
+        .map_err(|error| failure(error.to_string()))
+}
+
+/// 对严格市场推进请求 DTO 的规范序列化计算 SHA-256 幂等哈希。
+pub fn market_advance_request_hash<T: Serialize>(request: &T) -> Result<String, ApplicationError> {
+    let bytes = serde_json::to_vec(request).map_err(|error| failure(error.to_string()))?;
+    let digest = Sha256::digest(&bytes);
+    let mut output = String::with_capacity(64);
+    for byte in digest {
+        output.push(char::from_digit(u32::from(byte >> 4), 16).unwrap_or('0'));
+        output.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap_or('0'));
+    }
+    Ok(output)
+}

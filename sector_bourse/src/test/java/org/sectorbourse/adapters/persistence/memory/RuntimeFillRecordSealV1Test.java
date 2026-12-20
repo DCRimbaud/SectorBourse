@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证已提交 fill 封条绑定完整记录与前后市场状态，并在 v4 持久化往返后保持稳定。
+ * 测试职责：验证已提交 fill 封条绑定完整记录与前后市场状态。
  * 边界：只构造进程内真实 committed fill，不读写游戏或正式存档。
  */
 package org.sectorbourse.adapters.persistence.memory;
@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Collections;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.execution.ExecutionDayTickFenceV1;
@@ -22,15 +21,14 @@ import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.OrderV2;
-import org.sectorbourse.contracts.runtime.RuntimeFillPortfolioSnapshotV1;
 import org.sectorbourse.contracts.runtime.RuntimeFillRecordSealV1;
 import org.sectorbourse.contracts.runtime.RuntimeFillSnapshotV1;
 import org.sectorbourse.modules.order.CashOrderTestFixture;
 
-/** fill 记录封条的稳定摘要与 v4 往返回归。 */
+/** fill 记录封条的稳定摘要与绑定校验。 */
 class RuntimeFillRecordSealV1Test {
   @Test
-  void sealIsStableAcrossV4RoundTripAndRejectsAnotherFill() {
+  void sealIsStableAndRejectsAnotherFill() {
     CashOrderTestFixture fixture = new CashOrderTestFixture(sealPolicy());
     fixture.seedCash(10_000_000L);
     for (int index = 0; index < 2; index++) {
@@ -81,26 +79,6 @@ class RuntimeFillRecordSealV1Test {
     assertTrue(firstSeal.recordDigest().matches("[0-9a-f]{64}"));
     assertTrue(firstSeal.beforeMarketStateDigest().matches("[0-9a-f]{64}"));
     assertTrue(firstSeal.afterMarketStateDigest().matches("[0-9a-f]{64}"));
-
-    String instrumentId = original.marketHistory().get(0).snapshot().instrumentId();
-    RuntimeFillPortfolioSnapshotV1 portfolio =
-        new RuntimeFillPortfolioSnapshotV1(
-            instrumentId, Collections.singletonMap(instrumentId, original));
-    RuntimeLedgerSnapshotCodec.TransactionIndex transactionIndex =
-        RuntimeLedgerSnapshotCodec.indexTransactions(fixture.ledger.captureSnapshot());
-    String encoded =
-        RuntimeFillPortfolioSnapshotCodec.encodeCompactDeltaReferenced(portfolio, transactionIndex);
-    RuntimeFillPortfolioSnapshotV1 decoded =
-        RuntimeFillPortfolioSnapshotCodec.decodeCompactWithLedger(encoded, transactionIndex);
-    FillStagedCommitRecordV1 restoredFirst =
-        decoded.primary().records().stream()
-            .filter(record -> record.fillId().equals(first.fillId()))
-            .findFirst()
-            .orElseThrow(AssertionError::new);
-    RuntimeFillRecordSealV1 restoredSeal = RuntimeFillRecordSealV1.from(restoredFirst);
-
-    assertEquals(firstSeal, restoredSeal);
-    assertTrue(firstSeal.matches(restoredFirst));
   }
 
   private static OrderReservationPolicyV1 sealPolicy() {

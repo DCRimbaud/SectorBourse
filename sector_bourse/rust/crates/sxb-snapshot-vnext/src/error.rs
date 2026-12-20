@@ -20,6 +20,16 @@ use std::fmt::{Display, Formatter};
 /// 透明快照失败类别。
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SnapshotErrorKind {
+    /// 单 key 二进制 envelope 的 magic、固定字段或结构无效。
+    InvalidSingleKeySnapshot,
+    /// 单 key 稳定文本的版本前缀或 Base64 编码无效。
+    InvalidSnapshotText,
+    /// envelope 使用了当前版本不允许的非规范编码。
+    NonCanonicalEncoding,
+    /// 单 key envelope 外层 SHA-256 不匹配。
+    EnvelopeHashMismatch,
+    /// 单 key 压缩载荷 SHA-256 不匹配。
+    CompressedHashMismatch,
     /// `coreBuildId` 不是限定长度内的可见 ASCII。
     InvalidCoreBuildId,
     /// 编码选项或解码上限自身无效。

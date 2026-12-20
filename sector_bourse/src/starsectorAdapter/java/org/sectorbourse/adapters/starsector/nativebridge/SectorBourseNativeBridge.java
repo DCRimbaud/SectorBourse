@@ -66,8 +66,6 @@ public final class SectorBourseNativeBridge {
   private static final int LIVE_OPERATION_PREVIEW = 2;
   private static final int LIVE_OPERATION_SUBMIT = 3;
   private static final int LIVE_OPERATION_CANCEL = 4;
-  private static final int LIVE_OPERATION_SET_QUOTES = 5;
-  private static final int LIVE_OPERATION_ADVANCE_TICK = 6;
   private static final int LIVE_OPERATION_SNAPSHOT = 7;
   private static final int LIVE_OPERATION_CLOSE = 8;
   private static final int LIVE_OPERATION_READ_VIEW = 9;
@@ -198,13 +196,13 @@ public final class SectorBourseNativeBridge {
   /** 读取各工具当前日消耗的轻量只读投影。 */
   public static final int LIVE_OPERATION_READ_DAY_CONSUMED = 52;
 
-  /** 安装由 Rust 绑定日消耗的外部市场报价。 */
+  /** 已移除的外部报价写入口；保留 ABI53 编号并始终失败关闭。 */
   public static final int LIVE_OPERATION_SET_EXTERNAL_QUOTES = 53;
 
   /** 查询指定账户是否已提交某笔账本交易。 */
   public static final int LIVE_OPERATION_HAS_COMMITTED_TRANSACTION = 54;
 
-  /** 原子推进 Rust tick 并安装外部市场报价。 */
+  /** 已移除的推进并安装外部报价入口；保留 ABI55 编号并始终失败关闭。 */
   public static final int LIVE_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES = 55;
 
   /** 无状态重键公司目录 HISTORY 全量子载荷。 */
@@ -377,6 +375,33 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态 runtime 组件身份与单/多 lane 组合摘要 ABI113。 */
   public static final int LIVE_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY = 113;
+
+  /** 由宿主不可变输入创建 committed live handle 的 ABI114。 */
+  public static final int LIVE_OPERATION_BOOTSTRAP_HOST_RUNTIME = 114;
+
+  /** 从同一 committed observation 读取宿主视图的 ABI115。 */
+  public static final int LIVE_OPERATION_READ_COMMITTED_HOST_VIEW = 115;
+
+  /** 原子观察公司日并提交生命周期与停产基线的 ABI116。 */
+  public static final int LIVE_OPERATION_OBSERVE_COMPANY_DAY = 116;
+
+  /** 在单一 committed 市场 owner 上原子推进会话的 ABI117。 */
+  public static final int LIVE_OPERATION_ADVANCE_MARKET_SESSION = 117;
+
+  /** 对 committed 终止工作流执行一条原子写命令的 ABI118。 */
+  public static final int LIVE_OPERATION_TERMINATION_COMMAND = 118;
+
+  /** 读取 committed 终止摘要、完整快照和按身份查询结果的 ABI119。 */
+  public static final int LIVE_OPERATION_READ_TERMINATION_STATE = 119;
+
+  /** 将完整 committed 状态导出为单个 sector_bourse.save 不透明文本的 ABI120。 */
+  public static final int LIVE_OPERATION_EXPORT_COMMITTED_SNAPSHOT = 120;
+
+  /** 从 ABI120 导出的单个 SXB1 文本恢复新 committed handle 的 ABI121。 */
+  public static final int LIVE_OPERATION_RESTORE_COMMITTED_SNAPSHOT = 121;
+
+  /** owner 线程钱包短事务准备、确认、显式补偿和状态读取的 ABI122。 */
+  public static final int LIVE_OPERATION_WALLET_SHORT_TRANSACTION = 122;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -742,28 +767,6 @@ public final class SectorBourseNativeBridge {
    */
   public static String cancelLiveCashStock(long handleId, String requestJson) {
     return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_CANCEL, requestJson);
-  }
-
-  /**
-   * 替换 live handle 当前 tick 的报价。
-   *
-   * @param handleId live handle 标识
-   * @param requestJson 严格 fenced quotes 请求
-   * @return 稳定 live handle 响应
-   */
-  public static String setLiveCashStockQuotes(long handleId, String requestJson) {
-    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SET_QUOTES, requestJson);
-  }
-
-  /**
-   * 推进一个 live tick。
-   *
-   * @param handleId live handle 标识
-   * @param requestJson 严格 fenced advance 请求
-   * @return 稳定 live handle 响应
-   */
-  public static String advanceLiveCashStockTick(long handleId, String requestJson) {
-    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_ADVANCE_TICK, requestJson);
   }
 
   /**
@@ -1163,21 +1166,10 @@ public final class SectorBourseNativeBridge {
     return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_READ_DAY_CONSUMED, requestJson);
   }
 
-  /** 安装外部市场报价，由 Rust 绑定权威日消耗并重建规范快照哈希。 */
-  public static String setExternalQuotesLiveCashStock(long handleId, String requestJson) {
-    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SET_EXTERNAL_QUOTES, requestJson);
-  }
-
   /** 查询账户级已提交交易存在性，不解析完整 canonical snapshot。 */
   public static String hasCommittedTransactionLiveCashStock(long handleId, String requestJson) {
     return invokeLiveCashStockBuffered(
         handleId, LIVE_OPERATION_HAS_COMMITTED_TRANSACTION, requestJson);
-  }
-
-  /** 在同一候选上推进 tick 并安装外部报价，失败不发布半状态。 */
-  public static String advanceAndSetExternalQuotesLiveCashStock(long handleId, String requestJson) {
-    return invokeLiveCashStockBuffered(
-        handleId, LIVE_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES, requestJson);
   }
 
   /**
@@ -1755,6 +1747,108 @@ public final class SectorBourseNativeBridge {
   }
 
   /**
+   * 以宿主原始输入创建 committed live handle。
+   *
+   * @param requestJson 严格 JSON 的宿主 bootstrap 请求
+   * @return 稳定 BOOTSTRAPPED 响应或错误信封
+   */
+  public static String bootstrapHostRuntimeBuffered(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_BOOTSTRAP_HOST_RUNTIME, requestJson);
+  }
+
+  /**
+   * 从活动 handle 的同一 committed observation 读取宿主视图。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的宿主视图请求
+   * @return 稳定 COMMITTED_HOST_VIEW 响应或错误信封
+   */
+  public static String readCommittedHostViewLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_COMMITTED_HOST_VIEW, requestJson);
+  }
+
+  /**
+   * 在活动 handle 上原子观察一个公司日。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的公司日观察请求
+   * @return 稳定 COMPANY_DAY_RESULT 响应或错误信封
+   */
+  public static String observeCompanyDayLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_OBSERVE_COMPANY_DAY, requestJson);
+  }
+
+  /**
+   * 在活动 handle 上原子推进市场会话。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的市场推进请求
+   * @return 稳定 live handle 响应
+   */
+  public static String advanceMarketSessionLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_ADVANCE_MARKET_SESSION, requestJson);
+  }
+
+  /**
+   * 在活动 handle 上执行一条原子终止工作流写命令。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的终止工作流命令请求
+   * @return 稳定 APPLIED、REPLAYED、REJECTED 或错误信封
+   */
+  public static String terminationCommandLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_TERMINATION_COMMAND, requestJson);
+  }
+
+  /**
+   * 从活动 handle 读取 committed 终止状态。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的终止状态读取请求
+   * @return 稳定 TERMINATION_STATE 或错误信封
+   */
+  public static String readTerminationStateLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_TERMINATION_STATE, requestJson);
+  }
+
+  /**
+   * 在活动 handle 上导出单个 sector_bourse.save 不透明快照文本。
+   *
+   * @param handleId 正 live handle 身份
+   * @return 稳定 COMMITTED_SNAPSHOT 响应或错误信封
+   */
+  public static String exportCommittedSnapshotLiveCashStock(long handleId) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_EXPORT_COMMITTED_SNAPSHOT, "");
+  }
+
+  /**
+   * 使用 ABI120 导出的原始 SXB1 文本原子恢复新 handle。
+   *
+   * @param singleKeySnapshot 未包装的原始 SXB1 文本
+   * @return 稳定 RESTORED 响应或错误信封
+   */
+  public static String restoreCommittedSnapshotLiveCashStock(String singleKeySnapshot) {
+    Objects.requireNonNull(singleKeySnapshot, "singleKeySnapshot");
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_RESTORE_COMMITTED_SNAPSHOT, singleKeySnapshot);
+  }
+
+  /**
+   * 在 live owner 线程上执行钱包短事务阶段命令。
+   *
+   * @param handleId live handle 标识
+   * @param requestJson 严格 JSON 的阶段请求
+   * @return 稳定 live handle 响应
+   */
+  public static String walletShortTransactionLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_WALLET_SHORT_TRANSACTION, requestJson);
+  }
+
+  /**
    * 返回 live handle 的完整账户快照。
    *
    * @param handleId live handle 标识
@@ -2133,28 +2227,6 @@ public final class SectorBourseNativeBridge {
     }
 
     /**
-     * 在 owner 线程替换当前 tick 报价。
-     *
-     * @param requestJson 严格 fenced quotes 请求
-     * @return 稳定 live handle 响应
-     */
-    public String setQuotes(String requestJson) {
-      requireOwnerThread();
-      return setLiveCashStockQuotes(handleId, requestJson);
-    }
-
-    /**
-     * 在 owner 线程推进一个 tick。
-     *
-     * @param requestJson 严格 fenced advance 请求
-     * @return 稳定 live handle 响应
-     */
-    public String advanceTick(String requestJson) {
-      requireOwnerThread();
-      return advanceLiveCashStockTick(handleId, requestJson);
-    }
-
-    /**
      * 在 owner 线程返回只读账户视图。
      *
      * @param requestJson 严格 fenced view 请求
@@ -2174,6 +2246,71 @@ public final class SectorBourseNativeBridge {
     public String readRisk(String requestJson) {
       requireOwnerThread();
       return readRiskLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程读取同一 committed observation 的宿主视图。
+     *
+     * @param requestJson 严格 JSON 的宿主视图请求
+     * @return 稳定 live handle 响应
+     */
+    public String readCommittedHostView(String requestJson) {
+      requireOwnerThread();
+      return readCommittedHostViewLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程原子观察一个公司日。
+     *
+     * @param requestJson 严格 JSON 的公司日观察请求
+     * @return 稳定 live handle 响应
+     */
+    public String observeCompanyDay(String requestJson) {
+      requireOwnerThread();
+      return observeCompanyDayLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程原子推进市场会话。
+     *
+     * @param requestJson 严格 JSON 的市场推进请求
+     * @return 稳定 live handle 响应
+     */
+    public String advanceMarketSession(String requestJson) {
+      requireOwnerThread();
+      return advanceMarketSessionLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程执行一条原子终止工作流写命令。
+     *
+     * @param requestJson 严格 JSON 的终止工作流命令请求
+     * @return 稳定 live handle 响应
+     */
+    public String terminationCommand(String requestJson) {
+      requireOwnerThread();
+      return terminationCommandLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程读取 committed 终止状态。
+     *
+     * @param requestJson 严格 JSON 的终止状态读取请求
+     * @return 稳定 live handle 响应
+     */
+    public String readTerminationState(String requestJson) {
+      requireOwnerThread();
+      return readTerminationStateLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程把完整 committed 状态导出为单个不透明快照文本。
+     *
+     * @return 稳定 COMMITTED_SNAPSHOT 响应
+     */
+    public String exportCommittedSnapshot() {
+      requireOwnerThread();
+      return exportCommittedSnapshotLiveCashStock(handleId);
     }
 
     /**

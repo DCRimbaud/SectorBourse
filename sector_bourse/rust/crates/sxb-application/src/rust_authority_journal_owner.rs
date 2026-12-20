@@ -1,30 +1,24 @@
 //! Rust 权威存档中的 JOURNAL 域 owner payload。
 //!
-//! 载荷携带期初余额账本、钱包账本、两者组合后的精确规范 JSON 及各自哈希，并绑定一个显式
-//! generation。解码通过各子 owner 解码器重建值，复核所有 payload 哈希和 generation provenance，
-//! 再要求逐字节规范重编码一致。
-//!
-//! 本模块不写物理 StateStore、不访问文件、游戏、JNI 或存档回调。子账本本身没有 generation
-//! 字段，混合 generation 只能由本 owner envelope 的持久化与解码拒绝。
-//!
-//! 最近修改：2026-12-12
+//! 载荷只携带期初余额账本、组合后的精确规范 JSON 及各自哈希，并绑定一个显式
+//! generation。钱包短事务不进入该持久化 owner；旧钱包 intent/journal 字段被拒绝。
+//! 本模块不写物理 StateStore、不访问文件、游戏、JNI 或存档回调。
 
 use crate::{
-    decode_opening_journal, decode_sector_bourse_journal, decode_wallet_journal,
-    encode_opening_journal, encode_sector_bourse_journal, encode_wallet_journal, ApplicationError,
-    ApplicationErrorCode, OpeningBalanceIntentJournalSnapshotV1, SectorBourseJournalSnapshotV1,
-    WalletSagaJournalSnapshotV1,
+    decode_opening_journal, decode_sector_bourse_journal, encode_opening_journal,
+    encode_sector_bourse_journal, ApplicationError, ApplicationErrorCode,
+    OpeningBalanceIntentJournalSnapshotV1, SectorBourseJournalSnapshotV1,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sxb_canonical::CanonicalWriter;
 use sxb_types::GenerationId;
 
-const SCHEMA_VERSION: u32 = 1;
-const CANONICAL_ENCODING_VERSION: u32 = 1;
+const SCHEMA_VERSION: u32 = 2;
+const CANONICAL_ENCODING_VERSION: u32 = 2;
 const MAX_CANONICAL_BYTES: usize = 64 * 1024 * 1024;
-const OWNER_KIND: &str = "RUST_AUTHORITY_JOURNAL_V1";
-const OWNER_HASH_DOMAIN: &str = "SXB_RUST_AUTHORITY_JOURNAL_OWNER_V1";
+const OWNER_KIND: &str = "RUST_AUTHORITY_JOURNAL_V2";
+const OWNER_HASH_DOMAIN: &str = "SXB_RUST_AUTHORITY_JOURNAL_OWNER_V2";
 
 /// 绑定到代 JOURNAL-域 owner 载荷。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -33,9 +27,6 @@ pub struct RustAuthorityJournalOwnerV1 {
     opening_balance: OpeningBalanceIntentJournalSnapshotV1,
     opening_balance_payload: String,
     opening_balance_payload_hash: String,
-    wallet_journal: WalletSagaJournalSnapshotV1,
-    wallet_journal_payload: String,
-    wallet_journal_payload_hash: String,
     journal: SectorBourseJournalSnapshotV1,
     journal_payload: String,
     journal_payload_hash: String,
@@ -43,25 +34,19 @@ pub struct RustAuthorityJournalOwnerV1 {
 }
 
 impl RustAuthorityJournalOwnerV1 {
-    /// 把期初余额与钱包账本绑定到一个保存 generation。
+    /// 把期初余额账本绑定到一个保存 generation。
     pub fn new(
         generation_id: GenerationId,
         opening_balance: OpeningBalanceIntentJournalSnapshotV1,
-        wallet_journal: WalletSagaJournalSnapshotV1,
     ) -> Result<Self, ApplicationError> {
         let opening_balance_payload = encode_opening_journal(&opening_balance)?;
-        let wallet_journal_payload = encode_wallet_journal(&wallet_journal)?;
-        let journal =
-            SectorBourseJournalSnapshotV1::new(opening_balance.clone(), wallet_journal.clone())?;
+        let journal = SectorBourseJournalSnapshotV1::new_without_wallet(opening_balance.clone())?;
         let journal_payload = encode_sector_bourse_journal(&journal)?;
         let mut value = Self {
             generation_id,
             opening_balance,
             opening_balance_payload_hash: sha256_hex(opening_balance_payload.as_bytes()),
             opening_balance_payload,
-            wallet_journal,
-            wallet_journal_payload_hash: sha256_hex(wallet_journal_payload.as_bytes()),
-            wallet_journal_payload,
             journal,
             journal_payload_hash: sha256_hex(journal_payload.as_bytes()),
             journal_payload,
@@ -104,14 +89,10 @@ impl RustAuthorityJournalOwnerV1 {
             &dto.opening_balance_payload_hash,
             "openingBalancePayloadHash",
         )?;
-        require_hash(&dto.wallet_journal_payload_hash, "walletJournalPayloadHash")?;
         require_hash(&dto.journal_payload_hash, "journalPayloadHash")?;
         require_hash(&dto.owner_hash, "ownerHash")?;
         if sha256_hex(dto.opening_balance_payload.as_bytes()) != dto.opening_balance_payload_hash {
             return Err(failure("opening-balance payload hash mismatch"));
-        }
-        if sha256_hex(dto.wallet_journal_payload.as_bytes()) != dto.wallet_journal_payload_hash {
-            return Err(failure("wallet-journal payload hash mismatch"));
         }
         if sha256_hex(dto.journal_payload.as_bytes()) != dto.journal_payload_hash {
             return Err(failure("combined journal payload hash mismatch"));
@@ -122,24 +103,18 @@ impl RustAuthorityJournalOwnerV1 {
                 "opening-balance payload is not exact canonical JSON",
             ));
         }
-        let wallet_journal = decode_wallet_journal(&dto.wallet_journal_payload)?;
-        if encode_wallet_journal(&wallet_journal)? != dto.wallet_journal_payload {
-            return Err(failure(
-                "wallet-journal payload is not exact canonical JSON",
-            ));
-        }
         let journal = decode_sector_bourse_journal(&dto.journal_payload)?;
         if journal.opening_balance() != &opening_balance
-            || journal.wallet_journal() != &wallet_journal
+            || !journal.has_empty_legacy_wallet_journal()
         {
             return Err(failure(
-                "combined journal does not match the generation-bound child journals",
+                "combined journal does not match the generation-bound opening journal or carries a legacy wallet journal",
             ));
         }
         let canonical_journal = encode_sector_bourse_journal(&journal)?;
         if canonical_journal != dto.journal_payload {
             return Err(failure(
-                "combined journal does not match the generation-bound child journals",
+                "combined journal does not match the generation-bound opening journal",
             ));
         }
         let value = Self {
@@ -147,9 +122,6 @@ impl RustAuthorityJournalOwnerV1 {
             opening_balance,
             opening_balance_payload: dto.opening_balance_payload,
             opening_balance_payload_hash: dto.opening_balance_payload_hash,
-            wallet_journal,
-            wallet_journal_payload: dto.wallet_journal_payload,
-            wallet_journal_payload_hash: dto.wallet_journal_payload_hash,
             journal,
             journal_payload: dto.journal_payload,
             journal_payload_hash: dto.journal_payload_hash,
@@ -175,8 +147,6 @@ impl RustAuthorityJournalOwnerV1 {
             owner_kind: OWNER_KIND.to_owned(),
             opening_balance_payload: self.opening_balance_payload.clone(),
             opening_balance_payload_hash: self.opening_balance_payload_hash.clone(),
-            wallet_journal_payload: self.wallet_journal_payload.clone(),
-            wallet_journal_payload_hash: self.wallet_journal_payload_hash.clone(),
             journal_payload: self.journal_payload.clone(),
             journal_payload_hash: self.journal_payload_hash.clone(),
             owner_hash: self.owner_hash.clone(),
@@ -212,24 +182,6 @@ impl RustAuthorityJournalOwnerV1 {
     #[must_use]
     pub fn opening_balance_payload_hash(&self) -> &str {
         &self.opening_balance_payload_hash
-    }
-
-    /// 返回强类型 wallet journal。
-    #[must_use]
-    pub const fn wallet_journal(&self) -> &WalletSagaJournalSnapshotV1 {
-        &self.wallet_journal
-    }
-
-    /// 返回精确 wallet-journal 规范载荷。
-    #[must_use]
-    pub fn wallet_journal_payload(&self) -> &str {
-        &self.wallet_journal_payload
-    }
-
-    /// 返回 wallet-journal 载荷哈希。
-    #[must_use]
-    pub fn wallet_journal_payload_hash(&self) -> &str {
-        &self.wallet_journal_payload_hash
     }
 
     /// 返回强类型 combined journal。
@@ -271,12 +223,6 @@ impl RustAuthorityJournalOwnerV1 {
                 "openingBalancePayloadHash",
                 &self.opening_balance_payload_hash,
             )
-            .and_then(|()| {
-                writer.hash_reference(
-                    "walletJournalPayloadHash",
-                    &self.wallet_journal_payload_hash,
-                )
-            })
             .and_then(|()| writer.hash_reference("journalPayloadHash", &self.journal_payload_hash))
             .map_err(canonical)?;
         Ok(writer.finish_hex())
@@ -292,8 +238,6 @@ struct JournalOwnerDto {
     owner_kind: String,
     opening_balance_payload: String,
     opening_balance_payload_hash: String,
-    wallet_journal_payload: String,
-    wallet_journal_payload_hash: String,
     journal_payload: String,
     journal_payload_hash: String,
     owner_hash: String,
@@ -343,4 +287,27 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 fn failure(message: impl Into<String>) -> ApplicationError {
     ApplicationError::new(ApplicationErrorCode::StateStore, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn authority_journal_owner_never_encodes_wallet_journal() -> Result<(), ApplicationError> {
+        let generation = GenerationId::parse("0000000001")
+            .map_err(|error| failure(format!("test generation is invalid: {error}")))?;
+        let opening = OpeningBalanceIntentJournalSnapshotV1::new(
+            "opening-basis-wallet-cutover".to_owned(),
+            Vec::new(),
+        )?;
+        let owner = RustAuthorityJournalOwnerV1::new(generation, opening)?;
+        let encoded = owner.encode()?;
+        assert!(!encoded.contains("wallet_journal"));
+        assert_eq!(
+            RustAuthorityJournalOwnerV1::decode(&encoded, generation)?,
+            owner
+        );
+        Ok(())
+    }
 }

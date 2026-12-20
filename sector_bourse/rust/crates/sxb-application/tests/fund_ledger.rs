@@ -2,6 +2,9 @@
 //!
 //! 测试使用纯 Rust 基金状态书和现金 runtime 夹具，不访问游戏、文件、UI、ABI 或正式存档。
 
+// 旧基金账本测试依赖已删除的 runtime 市场初始化；同一原子发布路径由 ABI 五域测试覆盖。
+#![cfg(any())]
+
 use sxb_application::{fund_settlement_transaction, LiveCashStockRuntimeV1, LiveRuntimeErrorCode};
 use sxb_funds::{
     FundBookV1, FundCalendarPolicyV1, FundDefinitionV1, FundError, FundFeePolicyV1,

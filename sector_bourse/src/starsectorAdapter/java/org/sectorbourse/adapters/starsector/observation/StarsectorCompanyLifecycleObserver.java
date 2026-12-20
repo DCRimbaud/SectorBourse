@@ -4,22 +4,27 @@
  */
 package org.sectorbourse.adapters.starsector.observation;
 
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SectorAPI;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
+import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
+import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyLifecycleAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanner;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleMutationResultV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleMutationStatusV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
+import org.sectorbourse.contracts.economy.IndustryDisruptionFacilityEvidenceV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
@@ -33,8 +38,6 @@ import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.Pr
  * gameDay、运行时拒绝或观察不完整都向上返回明确失败， 适配器不自行补市场、不修改公司状态，也不重试部分批次。
  */
 public final class StarsectorCompanyLifecycleObserver {
-  private static final Logger LOG = Global.getLogger(StarsectorCompanyLifecycleObserver.class);
-
   private final SectorAPI sector;
   private final StarsectorEconomyObserver economyObserver;
   private final ProjectionPortV1 projectionPort;
@@ -85,46 +88,82 @@ public final class StarsectorCompanyLifecycleObserver {
         Objects.requireNonNull(observationFactoryPort, "observationFactoryPort");
   }
 
-  /** 观察实时经济并按活动运行时契约应用一个完整生命周期批次；gameDay 必须非负。 */
-  public CompanyLifecycleMutationResultV1 observe(CoreSessionRuntime runtime, long gameDay) {
-    Objects.requireNonNull(runtime, "runtime");
+  /**
+   * 为一个已关闭市场日生成 ABI117 公司日观察对象，不提交任何领域状态。
+   *
+   * <p>公司状态和停产基线全部来自同一 Rust 权威的 committed 快照，不依赖宿主 Java 运行时对象。
+   *
+   * @param authority 正在推进的 Rust 交易权威
+   * @param gameDay 已关闭市场日
+   * @return 严格 JSON 公司日观察对象
+   */
+  public String prepareObservationJson(RustTradingAuthorityV1 authority, long gameDay) {
+    Objects.requireNonNull(authority, "authority");
+    CompanyLifecycleSnapshotV1 snapshot =
+        authority
+            .companyLifecycleAuthority()
+            .readSnapshot()
+            .orElse(CompanyLifecycleSnapshotV1.empty());
+    return prepareObservationJson(
+        snapshot.states(), authority.tradingSession().industryDisruptionLedger(), gameDay);
+  }
+
+  private String prepareObservationJson(
+      List<CompanyLifecycleStateV1> currentCompanies,
+      Optional<IndustryDisruptionLedgerSnapshotV1> ledger,
+      long gameDay) {
+    Objects.requireNonNull(currentCompanies, "currentCompanies");
+    Objects.requireNonNull(ledger, "ledger");
     if (gameDay < 0L) {
       throw new IllegalArgumentException("gameDay must be non-negative");
     }
     GameEconomySnapshot economy = economyObserver.observe(sector);
-    boolean catalogMode =
-        CompanyCatalogIdentityModeV1.catalogContinuationEnabled(runtime.companyLifecycle().all());
+    boolean catalogMode = CompanyCatalogIdentityModeV1.catalogContinuationEnabled(currentCompanies);
     CompanyCatalogV1 activeCatalog = catalogMode ? companyCatalog : CompanyCatalogV1.empty();
     EconomyCompanyProjectionBatchV1 projections =
         projectionPort.project(economy.classification(), projectionPolicy, activeCatalog, gameDay);
     Set<String> expectedMarketIds = new TreeSet<String>();
-    for (CompanyLifecycleStateV1 state : runtime.companyLifecycle().all()) {
+    for (CompanyLifecycleStateV1 state : currentCompanies) {
       expectedMarketIds.addAll(state.coveredMarketIds());
       expectedMarketIds.addAll(state.missingMarketIds());
     }
-    CompanyLifecycleMutationResultV1 result =
-        runtime.observeCompanyLifecycle(
-            observationFactoryPort.create(
-                projections, gameDay, 0L, !expectedMarketIds.isEmpty(), expectedMarketIds),
-            NpcEquityBootstrapPlanner.bootstrapLifecyclePolicy());
-    if (result.status() == CompanyLifecycleMutationStatusV1.APPLIED
-        || result.status() == CompanyLifecycleMutationStatusV1.REPLAYED) {
-      if (!economy.completeObservation()) {
-        return result;
+    CompanyObservationBatchV1 batch =
+        observationFactoryPort.create(
+            projections, gameDay, 0L, !expectedMarketIds.isEmpty(), expectedMarketIds);
+    Map<String, Object> observation = new LinkedHashMap<String, Object>();
+    observation.put("gameDay", Long.valueOf(gameDay));
+    observation.put(
+        "catalogJson", StarsectorCompanyLifecycleAuthorityV1.encodeCatalog(activeCatalog));
+    observation.put("batch", StarsectorCompanyLifecycleAuthorityV1.encodeBatch(batch));
+    observation.put(
+        "policy",
+        StarsectorCompanyLifecycleAuthorityV1.encodePolicy(
+            NpcEquityBootstrapPlanner.bootstrapLifecyclePolicy()));
+    if (economy.completeObservation() && shouldObserveIndustryDisruption(gameDay, ledger)) {
+      List<Object> evidenceValues = new ArrayList<Object>();
+      for (org.sectorbourse.contracts.economy.EconomySectorClassificationV1 classification :
+          economy.classification().results()) {
+        IndustryDisruptionFacilityEvidenceV1 evidence =
+            IndustryDisruptionFacilityEvidenceV1.from(classification.observation());
+        Map<String, Object> item = new LinkedHashMap<String, Object>();
+        item.put("facilityId", evidence.facilityId());
+        putOptionalLong(item, "monthlyIncomeMinorUnits", evidence.monthlyIncomeMinorUnits());
+        putOptionalLong(
+            item, "remainingDisruptedDaysMilli", evidence.remainingDisruptedDaysMilli());
+        putOptionalLong(item, "permanentDamageMinorUnits", evidence.permanentDamageMinorUnits());
+        putOptionalLong(item, "restartCostMinorUnits", evidence.restartCostMinorUnits());
+        item.put("functional", Boolean.valueOf(evidence.functional()));
+        item.put("disrupted", Boolean.valueOf(evidence.disrupted()));
+        evidenceValues.add(item);
       }
-      Optional<IndustryDisruptionLedgerSnapshotV1> ledger = runtime.industryDisruptionLedger();
-      if (!shouldObserveIndustryDisruption(gameDay, ledger)) {
-        // 旧档追赶市场日时，已持久化基线可能领先于运行时市场日；只推进市场，不允许把停产基线回写。
-        LOG.warn(
-            "[SXB][COMPANY] skipped stale industry disruption observation runtimeDay="
-                + gameDay
-                + " ledgerDay="
-                + ledger.get().lastGameDay());
-        return result;
-      }
-      runtime.observeIndustryDisruptions(economy.classification(), gameDay);
+      observation.put("shutdownEvidence", evidenceValues);
     }
-    return result;
+    return LiveRuntimeJsonWriteV1.write(observation);
+  }
+
+  private static void putOptionalLong(
+      Map<String, Object> target, String field, java.util.OptionalLong value) {
+    target.put(field, value.isPresent() ? Long.valueOf(value.getAsLong()) : null);
   }
 
   /** 已持久化停产基线领先于追赶市场日时跳过旧日观察，避免把基线回退或卡死启动时钟。 */

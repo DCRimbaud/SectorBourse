@@ -92,7 +92,7 @@ public final class StarsectorEconomyObserver {
 
         String factionId = safe(market.getFactionId(), "unknown");
         factionIds.add(factionId);
-        List<String> marketSourceModIds = new ArrayList<String>();
+        List<String> economicSourceModIds = new ArrayList<String>();
         FactionAPI faction = market.getFaction();
         String factionName =
             faction == null ? factionId : safe(faction.getDisplayName(), factionId);
@@ -107,7 +107,7 @@ public final class StarsectorEconomyObserver {
               GameIndustryObservation observation = observeIndustry(industry);
               observedIndustries.add(observation);
               industryIds.add(observation.id());
-              marketSourceModIds.add(observation.sourceModId());
+              economicSourceModIds.add(observation.sourceModId());
               industryInstanceCount++;
             } catch (RuntimeException | LinkageError failure) {
               failedIndustryCount++;
@@ -140,7 +140,7 @@ public final class StarsectorEconomyObserver {
               GameCommodityObservation observation = commodityObserver.observe(market, commodity);
               observedCommodities.add(observation);
               commodityIds.add(observation.id());
-              marketSourceModIds.add(observation.sourceModId());
+              economicSourceModIds.add(observation.sourceModId());
             } catch (RuntimeException | LinkageError failure) {
               failedCommodityCount++;
               LOG.warn(
@@ -155,7 +155,7 @@ public final class StarsectorEconomyObserver {
                 .thenComparing(GameCommodityObservation::id));
         List<GameMarketConditionObservation> observedConditions = conditionObserver.observe(market);
         for (GameMarketConditionObservation condition : observedConditions) {
-          marketSourceModIds.add(condition.sourceModId());
+          economicSourceModIds.add(condition.sourceModId());
         }
         visibleMarkets.add(
             new GameMarketObservation(
@@ -178,7 +178,7 @@ public final class StarsectorEconomyObserver {
                 observedIndustries,
                 observedCommodities,
                 observedConditions));
-        sourceModIds.addAll(EconomySourceModIdsV1.of(marketSourceModIds).values());
+        sourceModIds.addAll(EconomySourceModIdsV1.of(economicSourceModIds).values());
       } catch (RuntimeException | LinkageError failure) {
         failedMarketCount++;
         LOG.warn(

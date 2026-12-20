@@ -8,6 +8,7 @@ package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.Optional;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
+import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
@@ -15,8 +16,8 @@ import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
-import org.sectorbourse.contracts.wallet.WalletSagaCommand;
-import org.sectorbourse.contracts.wallet.WalletSagaResult;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 
 /**
  * 终端 UI 发起的交易命令所使用的窄战役主线程端口。
@@ -137,14 +138,12 @@ public interface TradingCommandProvider {
   /** 使用命令携带的期望版本撤单；版本过期返回类型化拒绝，UI 必须刷新已提交状态而不能覆盖新修订。 */
   Optional<OrderResultV1> cancel(OrderCancelCommandV1 command);
 
-  /** 通过绑定运行时代际执行可恢复存款或还款 saga；无钱包会话时返回空。 */
-  Optional<WalletSagaResult> executeWalletSaga(WalletSagaCommand command);
+  /** 通过同一 Rust owner 短事务执行存款、取款或还款；无钱包会话时返回空。 */
+  Optional<WalletShortTransactionResultV1> executeWalletTransaction(
+      WalletShortTransactionModeV1 mode, Money amount, String requestId);
 
   /** 返回阻塞账户的钱包恢复状态，不修改钱包或账本；不可用状态也显式返回。 */
   WalletRecoverySnapshotV1 walletRecoverySnapshot();
-
-  /** 通过原始幂等身份恢复持久钱包意图；未绑定钱包会话时返回空。 */
-  Optional<WalletSagaResult> recoverWalletSaga(String walletIntentId);
 
   /** 对一个股票持仓执行完整现金 NPC 终止流程，并返回应用、重放、延迟、拒绝、冲突或需恢复结果。 */
   Optional<TerminationSettlementResultV1> settleNpcTermination(

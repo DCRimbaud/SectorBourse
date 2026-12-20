@@ -1,6 +1,6 @@
 /*
- * 测试职责：校验 fill record envelope 的跨语言规范 fixture。
- * 边界：只验证序列化字段和哈希，不提交成交或写持久化状态。
+ * 测试职责：校验 fill record envelope 的跨语言规范 fixture 字段与哈希。
+ * 边界：不提交成交或写持久化状态。
  */
 package org.sectorbourse.application.execution.fill;
 
@@ -9,14 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Properties;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.RuntimeFillPortfolioSnapshotCodec;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitRecordV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitResultV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitStatusV1;
@@ -80,9 +78,6 @@ class FillRecordEnvelopeRustParityTest {
     assertFalse(record.stage3Evidence().isPresent());
     assertEquals(fixture.getProperty("SnapshotStateHash"), snapshot.stateHash());
     assertEquals(fixture.getProperty("PortfolioStateHash"), portfolio.stateHash());
-    assertEquals(
-        loadText("rust/fixtures/fill/runtime-fill-portfolio-snapshot-v1.json"),
-        RuntimeFillPortfolioSnapshotCodec.encode(portfolio));
   }
 
   private static Properties loadFixture(String path) throws IOException {
@@ -91,10 +86,5 @@ class FillRecordEnvelopeRustParityTest {
       properties.load(input);
     }
     return properties;
-  }
-
-  private static String loadText(String path) throws IOException {
-    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8)
-        .replaceFirst("\\s+$", "");
   }
 }

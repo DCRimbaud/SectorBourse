@@ -8,16 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.RuntimeOrderSnapshotCodec;
 import org.sectorbourse.contracts.execution.ExecutionDayTickFenceV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
@@ -46,35 +42,7 @@ import org.sectorbourse.contracts.runtime.RuntimeOrderSubmissionEvidenceV1;
 /** 完整的订单所有者快照和恢复测试。 */
 class CashOrderSnapshotTest {
   @Test
-  void marginLongSnapshotMatchesRustFixtureAndRejectsVersionMismatch() throws Exception {
-    String fixture =
-        new String(
-                Files.readAllBytes(
-                    Paths.get("rust", "fixtures", "order", "margin-order-snapshot-v2.json")),
-                StandardCharsets.UTF_8)
-            .trim();
-    RuntimeCashOrderSnapshotV1 snapshot = RuntimeOrderSnapshotCodec.decode(fixture);
-    assertEquals(ReservationKind.OPEN_MARGIN_LONG, snapshot.reservations().get(0).kind());
-    assertEquals(fixture, RuntimeOrderSnapshotCodec.encode(snapshot));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            RuntimeOrderSnapshotCodec.decode(
-                fixture.replace(
-                    "\"canonical_encoding_version\":2", "\"canonical_encoding_version\":1")));
-
-    String legacyKind =
-        fixture
-            .replace("\"kind\":\"OPEN_MARGIN_LONG\"", "\"kind\":\"OPEN_CASH_BUY\"")
-            .replace(
-                "\"state_hash\":\"7c42fdc31eb2c622eeedb2c791c148122df5105e83d9d77e87cc37a736f945f2\"",
-                "\"state_hash\":\"0000000000000000000000000000000000000000000000000000000000000000\"");
-    assertThrows(
-        IllegalArgumentException.class, () -> RuntimeOrderSnapshotCodec.decode(legacyKind));
-  }
-
-  @Test
-  void marginLongReservationUsesCashBuffersAndSnapshotVersionTwo() {
+  void marginLongReservationUsesCashBuffers() {
     CashOrderTestFixture source = new CashOrderTestFixture();
     source.seedCash(10_000L);
     accepted(
@@ -105,29 +73,10 @@ class CashOrderSnapshotTest {
     assertEquals(
         cash.feeBuffer().plus(cash.impactBuffer()).plus(cash.cashBuffer()),
         margin.totalCashReservation());
-    RuntimeCashOrderSnapshotV1 snapshot =
-        new RuntimeCashOrderSnapshotV1(
-            original.orders(),
-            Collections.singletonList(margin),
-            original.eventBuckets(),
-            original.submissions(),
-            original.fills(),
-            original.observationKeys(),
-            original.nextOrderNumbers(),
-            original.nextSequences(),
-            original.nextGlobalSequence());
-    String encoded = RuntimeOrderSnapshotCodec.encode(snapshot);
-    assertEquals(snapshot, RuntimeOrderSnapshotCodec.decode(encoded));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            RuntimeOrderSnapshotCodec.decode(
-                encoded.replace(
-                    "\"canonical_encoding_version\":2", "\"canonical_encoding_version\":1")));
   }
 
   @Test
-  void customMarginLeverageUsesSnapshotVersionFourAndRoundTrips() {
+  void customMarginLeverageIsPreservedInReservation() {
     CashOrderTestFixture source = new CashOrderTestFixture();
     source.seedCash(10_000L);
     accepted(
@@ -156,23 +105,7 @@ class CashOrderSnapshotTest {
             cash.reservationVersion(),
             cash.createdMoment(),
             ReservationState.HELD);
-    RuntimeCashOrderSnapshotV1 snapshot =
-        new RuntimeCashOrderSnapshotV1(
-            original.orders(),
-            Collections.singletonList(margin),
-            original.eventBuckets(),
-            original.submissions(),
-            original.fills(),
-            original.observationKeys(),
-            original.nextOrderNumbers(),
-            original.nextSequences(),
-            original.nextGlobalSequence());
-    String encoded = RuntimeOrderSnapshotCodec.encode(snapshot);
-    assertEquals(true, encoded.contains("\"canonical_encoding_version\":4"));
-    assertEquals(true, encoded.contains("\"margin_leverage_half_units\":10"));
-    RuntimeCashOrderSnapshotV1 decoded = RuntimeOrderSnapshotCodec.decode(encoded);
-    assertEquals(snapshot, decoded);
-    assertEquals(leverage, decoded.reservations().get(0).marginLeverage());
+    assertEquals(leverage, margin.marginLeverage());
   }
 
   @Test
@@ -223,7 +156,7 @@ class CashOrderSnapshotTest {
   }
 
   @Test
-  void observationKeySurvivesCanonicalSnapshotRoundTrip() {
+  void observationKeySurvivesSnapshotRestore() {
     CashOrderTestFixture source = new CashOrderTestFixture();
     source.seedCash(1_000L);
     OrderV2 order =
@@ -245,13 +178,9 @@ class CashOrderSnapshotTest {
     assertEquals(OrderCommandStatusV1.UPDATED, observed.status());
 
     RuntimeCashOrderSnapshotV1 snapshot = source.orders.captureSnapshot();
-    RuntimeCashOrderSnapshotV1 decoded =
-        RuntimeOrderSnapshotCodec.decode(RuntimeOrderSnapshotCodec.encode(snapshot));
-    assertEquals(snapshot, decoded);
-
     CashOrderTestFixture restored = new CashOrderTestFixture();
-    restored.orders.restoreSnapshot(decoded);
-    assertEquals(decoded, restored.orders.captureSnapshot());
+    restored.orders.restoreSnapshot(snapshot);
+    assertEquals(snapshot, restored.orders.captureSnapshot());
   }
 
   @Test

@@ -1,0 +1,448 @@
+//! 公司日 ABI 入口。
+//!
+//! 职责：在 live handle 的同一 committed 候选中执行完整公司生命周期观察与停产基线更新，
+//! 并返回组合快照、生命周期快照及停产原始事实账。
+//!
+//! 边界：所有写入先通过 generation/sequence 栅栏和候选校验；拒绝、冲突或失败不得推进
+//! sequence，也不得发布半更新状态。
+
+use super::company_lifecycle::{
+    company_failure, CompanyLifecyclePolicyRequest, CompanyObservationBatchRequest,
+};
+use super::{
+    attach_observation, commit_committed_candidate, fence_generation, guarded, parse_request,
+    run_handle, share_company_day_domain, HandleEntry, LiveFailure, LiveHandleResponse,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sxb_corporate::{
+    decode_company_catalog, encode_company_day_snapshot, encode_company_lifecycle_snapshot,
+    encode_industry_disruption_ledger, CompanyDayDomainV1, CompanyDayError,
+    CompanyDayMutationResultV1, CompanyDayMutationStatusV1, CompanyDayReasonCodeV1,
+    CompanyLifecycleMutationStatusV1, CompanyLifecycleReasonCodeV1,
+    IndustryDisruptionFacilityEvidenceV1, ShutdownBaselineObservationV1,
+};
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FencedCompanyDayRequest {
+    expected_generation: String,
+    expected_sequence: u64,
+    #[serde(default)]
+    catalog_json: Option<String>,
+    batch: Option<CompanyObservationBatchRequest>,
+    policy: Option<CompanyLifecyclePolicyRequest>,
+    game_day: Option<u64>,
+    #[serde(default)]
+    shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ShutdownFacilityRequest {
+    facility_id: String,
+    #[serde(default)]
+    monthly_income_minor_units: Option<i64>,
+    #[serde(default)]
+    remaining_disrupted_days_milli: Option<i64>,
+    #[serde(default)]
+    permanent_damage_minor_units: Option<i64>,
+    #[serde(default)]
+    restart_cost_minor_units: Option<i64>,
+    functional: bool,
+    disrupted: bool,
+}
+
+impl ShutdownFacilityRequest {
+    pub(super) fn to_domain(
+        &self,
+        before: &super::Observation,
+    ) -> Result<IndustryDisruptionFacilityEvidenceV1, LiveFailure> {
+        IndustryDisruptionFacilityEvidenceV1::new(
+            self.facility_id.clone(),
+            self.monthly_income_minor_units,
+            self.remaining_disrupted_days_milli,
+            self.permanent_damage_minor_units,
+            self.restart_cost_minor_units,
+            self.functional,
+            self.disrupted,
+        )
+        .map_err(|error| company_day_failure(error, before))
+    }
+}
+
+/// 执行一次原子公司日观察。
+pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
+    guarded(Some(handle_id), || {
+        match run_handle(handle_id, |entry| {
+            let before = entry.observation()?;
+            let request: FencedCompanyDayRequest =
+                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
+            fence_generation(entry, &request.expected_generation, &before)?;
+            if request.expected_sequence != entry.sequence {
+                return Err(LiveFailure::with_observation(
+                    "SXB-LIVE-HANDLE-SEQUENCE",
+                    before,
+                ));
+            }
+            let batch = request
+                .batch
+                .as_ref()
+                .ok_or_else(|| invalid_request("batch is required", &before))?
+                .to_domain(&before)?;
+            let policy = request
+                .policy
+                .as_ref()
+                .ok_or_else(|| invalid_request("policy is required", &before))?
+                .to_domain(&before)?;
+            let game_day = request
+                .game_day
+                .ok_or_else(|| invalid_request("gameDay is required", &before))?;
+            let (mut domain, _) =
+                candidate_domain(entry, request.catalog_json.as_deref(), &before)?;
+            let shutdown_baseline = match request.shutdown_evidence.as_ref() {
+                Some(items) => ShutdownBaselineObservationV1::Complete(
+                    items
+                        .iter()
+                        .map(|item| item.to_domain(&before))
+                        .collect::<Result<Vec<_>, _>>()?,
+                ),
+                None => ShutdownBaselineObservationV1::NotObserved,
+            };
+            let mutation = domain
+                .observe_day(&batch, &policy, game_day, shutdown_baseline)
+                .map_err(|error| company_day_failure(error, &before))?;
+            let result = mutation_result_json(&domain, &mutation, &before)?;
+            if mutation.status() == CompanyDayMutationStatusV1::Applied {
+                let shared = share_company_day_domain(domain)?;
+                let mut committed = entry.committed.clone();
+                committed.company_day = Some(shared);
+                commit_committed_candidate(
+                    handle_id,
+                    entry,
+                    committed,
+                    before,
+                    "COMPANY_DAY_RESULT",
+                    result,
+                    None,
+                )
+            } else {
+                Ok(LiveHandleResponse::success(
+                    "COMPANY_DAY_RESULT",
+                    handle_id,
+                    before,
+                    Some(result),
+                    None,
+                ))
+            }
+        }) {
+            Ok(response) => response,
+            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        }
+    })
+}
+
+fn candidate_domain(
+    entry: &HandleEntry,
+    catalog_json: Option<&str>,
+    before: &super::Observation,
+) -> Result<(CompanyDayDomainV1, bool), LiveFailure> {
+    match entry.committed.company_day.as_deref() {
+        Some(shared) => {
+            if let Some(source) = catalog_json {
+                let catalog = decode_company_catalog(source)
+                    .map_err(|error| company_failure(error, before))?;
+                if shared.domain.lifecycle().catalog() != &catalog {
+                    return Err(invalid_request(
+                        "company catalog differs from the committed catalog",
+                        before,
+                    ));
+                }
+            }
+            Ok((shared.domain.clone(), true))
+        }
+        None => {
+            let source =
+                catalog_json.ok_or_else(|| invalid_request("catalogJson is required", before))?;
+            let catalog =
+                decode_company_catalog(source).map_err(|error| company_failure(error, before))?;
+            let domain = CompanyDayDomainV1::new(catalog)
+                .map_err(|error| company_day_failure(error, before))?;
+            Ok((domain, false))
+        }
+    }
+}
+
+fn mutation_result_json(
+    domain: &CompanyDayDomainV1,
+    mutation: &CompanyDayMutationResultV1,
+    before: &super::Observation,
+) -> Result<Value, LiveFailure> {
+    let snapshot = domain
+        .capture_snapshot()
+        .map_err(|error| company_day_failure(error, before))?;
+    let snapshot_json = encode_company_day_snapshot(&snapshot)
+        .map_err(|error| company_day_failure(error, before))?;
+    let lifecycle_snapshot_json = encode_company_lifecycle_snapshot(snapshot.lifecycle())
+        .map_err(|error| company_failure(error, before))?;
+    let shutdown_baseline_json = encode_industry_disruption_ledger(snapshot.shutdown_baseline())
+        .map_err(|error| company_day_failure(error, before))?;
+    let event_keys = mutation
+        .events()
+        .iter()
+        .map(|event| event.idempotency_key().to_owned())
+        .collect::<Vec<_>>();
+    Ok(json!({
+        "status": mutation.status().persisted_name(),
+        "reasonCode": mutation.reason_code().map(CompanyDayReasonCodeV1::persisted_name),
+        "lifecycleStatus": mutation.lifecycle_status().map(CompanyLifecycleMutationStatusV1::persisted_name),
+        "lifecycleReasonCode": mutation.lifecycle_reason_code().map(CompanyLifecycleReasonCodeV1::persisted_name),
+        "shutdownBaseline": mutation.shutdown_baseline().persisted_name(),
+        "eventKeys": event_keys,
+        "snapshotJson": snapshot_json,
+        "snapshotStateHash": snapshot.state_hash(),
+        "lifecycleSnapshotJson": lifecycle_snapshot_json,
+        "lifecycleStateHash": snapshot.lifecycle().state_hash(),
+        "shutdownBaselineJson": shutdown_baseline_json,
+        "shutdownBaselineStateHash": snapshot.shutdown_baseline().state_hash(),
+        "shutdownLastGameDay": snapshot.shutdown_baseline().last_game_day(),
+        "shutdownFacilityCount": snapshot.shutdown_baseline().facilities().len(),
+    }))
+}
+
+fn company_day_failure(error: CompanyDayError, before: &super::Observation) -> LiveFailure {
+    LiveFailure::with_observation("SXB-LIVE-COMPANY-DAY", before.clone())
+        .diagnostic_with(error.to_string())
+}
+
+fn invalid_request(message: impl Into<String>, before: &super::Observation) -> LiveFailure {
+    LiveFailure::with_observation("SXB-LIVE-COMPANY-DAY", before.clone()).diagnostic_with(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dispatch_live_runtime_buffer_operation;
+    use serde_json::json;
+    use sxb_corporate::{
+        decode_company_day_snapshot, encode_company_catalog, encode_company_lifecycle_snapshot,
+        CompanyCatalogV1, CompanyLifecycleSnapshotV1,
+    };
+
+    fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
+        Ok(serde_json::from_str(source)?)
+    }
+
+    fn handle_id(value: &Value) -> Result<u64, Box<dyn std::error::Error>> {
+        value["handleId"]
+            .as_u64()
+            .ok_or_else(|| "handleId is missing".into())
+    }
+
+    fn dispatch(
+        handle_id: u64,
+        operation: i32,
+        request: &str,
+    ) -> Result<Value, Box<dyn std::error::Error>> {
+        let encoded = dispatch_live_runtime_buffer_operation(handle_id, operation, request)
+            .map_err(|status| format!("dispatch failed with status {status}"))?;
+        response(&encoded)
+    }
+
+    fn policy_json() -> Value {
+        json!({
+            "schemaVersion": 1,
+            "canonicalEncodingVersion": 1,
+            "policyVersion": "company-day-abi-v1",
+            "companyListingMinCompleteScans": 2,
+            "companyListingMinEconomicFlowProxy": 100,
+            "companyListingMinAssetProxy": 200,
+            "companyListingMinSectorCoveragePpm": 500000,
+            "independentMarketSplitEnabled": true,
+            "independentMarketSplitMinMarketCount": 1,
+            "independentMarketSplitMinCoveragePpm": 600000,
+            "independentMarketSplitMinEconomicFlowProxy": 200,
+            "independentMarketSplitMinAssetProxy": 300,
+            "tombstoneConsecutiveCompleteMissingScans": 2,
+            "ownershipResolutionStableScans": 2,
+            "rebirthConsecutiveCompleteScans": 2,
+            "partialHistoryMinValidScans": 1,
+            "matureHistoryMinValidScans": 2,
+            "staleAfterGameDays": 3,
+            "suspensionCoverageThresholdPpm": 400000,
+            "delistReviewCoverageThresholdPpm": 250000,
+            "delistReviewConsecutiveCompleteScans": 2
+        })
+    }
+
+    fn batch_json(day: u64) -> Value {
+        json!({
+            "scanId": format!("scan-{day}"),
+            "idempotencyKey": format!("batch-{day}"),
+            "captureSequence": day,
+            "gameDay": day,
+            "scanStatus": "COMPLETE",
+            "adapterEnabled": true,
+            "baselineReady": true,
+            "environmentGeneration": 1,
+            "sourceObservationHash": "b".repeat(64),
+            "observations": [{
+                "marketId": "market-a",
+                "marketInstanceId": "instance-a",
+                "marketFingerprintHash": "a".repeat(64),
+                "ownerFactionId": "hegemony",
+                "ownership": "NPC",
+                "visibility": "VISIBLE",
+                "normalizedSector": "heavy_industry",
+                "sectorClassified": true,
+                "coveragePpm": 800000,
+                "economicFlowProxy": 1000,
+                "assetProxy": 2000,
+                "readable": true,
+                "activeEconomy": true,
+                "marketGeneration": 1,
+                "replacementEvidence": false
+            }],
+            "deletionEvidenceMarketIds": []
+        })
+    }
+
+    fn request(sequence: u64, day: u64, catalog: &str, facility_id: &str) -> String {
+        json!({
+            "expectedGeneration": "0000000001",
+            "expectedSequence": sequence,
+            "catalogJson": catalog,
+            "batch": batch_json(day),
+            "policy": policy_json(),
+            "gameDay": day,
+            "shutdownEvidence": [{
+                "facilityId": facility_id,
+                "monthlyIncomeMinorUnits": 30000,
+                "remainingDisruptedDaysMilli": 60000,
+                "permanentDamageMinorUnits": null,
+                "restartCostMinorUnits": null,
+                "functional": false,
+                "disrupted": true
+            }]
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn observe_company_day_commits_both_domains_and_replays_idempotently(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let initialized = response(&super::super::initialize_test_fixture())?;
+        let initialized_handle = handle_id(&initialized)?;
+        let catalog = encode_company_catalog(&CompanyCatalogV1::empty())?;
+        let operation = crate::LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY;
+
+        let first = dispatch(
+            initialized_handle,
+            operation,
+            &request(0, 1, &catalog, "market-a:industry-a"),
+        )?;
+        assert_eq!(first["status"], "COMPANY_DAY_RESULT", "{first}");
+        assert_eq!(first["result"]["status"], "APPLIED");
+        assert_eq!(first["result"]["shutdownBaseline"], "APPLIED");
+        assert_eq!(first["sequence"], 1);
+        let snapshot = decode_company_day_snapshot(
+            first["result"]["snapshotJson"]
+                .as_str()
+                .ok_or("company day snapshot is missing")?,
+        )?;
+        assert_eq!(snapshot.shutdown_baseline().last_game_day(), 1);
+        assert_eq!(snapshot.shutdown_baseline().facilities().len(), 1);
+
+        let view = dispatch(
+            initialized_handle,
+            crate::LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW,
+            &json!({
+                "schemaVersion": 1,
+                "accountId": "acct-alpha",
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 1
+            })
+            .to_string(),
+        )?;
+        assert_eq!(view["status"], "COMMITTED_HOST_VIEW", "{view}");
+        assert_eq!(
+            view["result"]["sideDomains"]["companyDay"]["status"],
+            "AVAILABLE"
+        );
+        assert_eq!(
+            view["result"]["sideDomains"]["industryDisruption"]["status"],
+            "AVAILABLE"
+        );
+
+        let legacy_install = json!({
+            "expectedGeneration": "0000000001",
+            "expectedSequence": 1,
+            "kind": "INSTALL_SNAPSHOT",
+            "snapshotJson": encode_company_lifecycle_snapshot(
+                &CompanyLifecycleSnapshotV1::empty()?
+            )?,
+            "catalogJson": catalog
+        })
+        .to_string();
+        let rejected = dispatch(
+            initialized_handle,
+            crate::LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
+            &legacy_install,
+        )?;
+        assert_eq!(rejected["status"], "ERROR", "{rejected}");
+        assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-COMPANY-DAY");
+        assert_eq!(rejected["sequence"], 1);
+
+        let replay = dispatch(
+            initialized_handle,
+            operation,
+            &request(1, 1, &catalog, "market-a:industry-a"),
+        )?;
+        assert_eq!(replay["result"]["status"], "REPLAYED", "{replay}");
+        assert_eq!(replay["result"]["shutdownBaseline"], "REPLAYED");
+        assert_eq!(replay["sequence"], 1);
+
+        let conflict = dispatch(
+            initialized_handle,
+            operation,
+            &request(1, 1, &catalog, "market-a:industry-b"),
+        )?;
+        assert_eq!(conflict["status"], "COMPANY_DAY_RESULT", "{conflict}");
+        assert_eq!(conflict["result"]["status"], "REJECTED");
+        assert_eq!(conflict["result"]["reasonCode"], "SHUTDOWN_DAY_CONFLICT");
+        assert_eq!(conflict["sequence"], 1);
+        Ok(())
+    }
+
+    #[test]
+    fn company_day_snapshot_restores_and_keeps_one_committed_observation(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let initialized = response(&super::super::initialize_test_fixture())?;
+        let initialized_handle = handle_id(&initialized)?;
+        let catalog = encode_company_catalog(&CompanyCatalogV1::empty())?;
+        let operation = crate::LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY;
+        let applied = dispatch(
+            initialized_handle,
+            operation,
+            &request(0, 2, &catalog, "market-a:industry-a"),
+        )?;
+        assert_eq!(applied["result"]["status"], "APPLIED", "{applied}");
+
+        let snapshot = response(&super::super::snapshot(initialized_handle))?;
+        let metadata = &snapshot["result"];
+        assert!(metadata["companyDayJson"].is_string());
+        assert!(metadata["companyLifecycleJson"].is_string());
+        let restore = super::super::committed_restore_request_from_snapshot(&snapshot)
+            .map_err(|error| error.to_string())?;
+        let restored = response(&super::super::restore(&restore))?;
+        assert_eq!(restored["status"], "RESTORED", "{restored}");
+        assert_eq!(restored["stateHash"], snapshot["stateHash"]);
+        let restored_handle = handle_id(&restored)?;
+        let restored_snapshot = response(&super::super::snapshot(restored_handle))?;
+        assert_eq!(
+            restored_snapshot["result"]["companyDayJson"],
+            metadata["companyDayJson"]
+        );
+        Ok(())
+    }
+}

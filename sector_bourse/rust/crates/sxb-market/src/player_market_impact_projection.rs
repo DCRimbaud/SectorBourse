@@ -40,6 +40,7 @@ pub fn project_player_market_impact(
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::project_player_market_impact;
     use sxb_types::RateBps;

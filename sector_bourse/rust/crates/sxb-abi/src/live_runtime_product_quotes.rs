@@ -275,18 +275,14 @@ pub(crate) fn read_product_index_levels(handle_id: u64, source: &str) -> String 
                 &before,
             )?;
             let catalog = require_catalog(entry, &before)?;
-            let runtime = entry
-                .committed
-                .runtime
-                .capture_snapshot()
-                .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
-            let game_day = runtime.day_id();
+            let market = entry.committed.market.view();
+            let game_day = market.day_id();
             let mut values = Vec::with_capacity(catalog.snapshot.catalog().indices().len());
             for definition in catalog.snapshot.catalog().indices().values() {
                 let mut prices = Vec::with_capacity(definition.components().len());
                 let mut missing = Vec::new();
                 for component in definition.components() {
-                    match runtime.quotes().get(component.instrument_id()) {
+                    match market.quote(component.instrument_id()) {
                         Some(quote) => prices.push(
                             IndexComponentPriceV1::new(
                                 component.instrument_id().to_owned(),
@@ -745,9 +741,6 @@ mod tests {
         CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
     };
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
-
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
     }
@@ -830,7 +823,7 @@ mod tests {
     #[test]
     fn quote_observation_is_fenced_replayable_and_returns_real_history(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         assert_eq!(initialized["status"], "INITIALIZED");
         let handle_id = handle(&initialized)?;
         let generation = initialized["generation"]

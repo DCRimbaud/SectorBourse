@@ -388,6 +388,7 @@ dependencies = [
  "sxb-products",
  "sxb-risk",
  "sxb-settlement",
+ "sxb-snapshot-vnext",
  "sxb-statestore",
  "sxb-types",
 ]

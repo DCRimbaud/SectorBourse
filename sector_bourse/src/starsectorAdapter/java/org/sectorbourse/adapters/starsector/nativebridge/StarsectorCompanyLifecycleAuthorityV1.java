@@ -42,8 +42,8 @@ public final class StarsectorCompanyLifecycleAuthorityV1
       CompanyCatalogV1 catalog, CompanyObservationBatchV1 batch, CompanyLifecyclePolicyV1 policy) {
     Map<String, Object> fields = new LinkedHashMap<String, Object>();
     fields.put("catalogJson", catalogJson(catalog));
-    fields.put("batch", batchJson(batch));
-    fields.put("policy", policyJson(policy));
+    fields.put("batch", encodeBatch(batch));
+    fields.put("policy", encodePolicy(policy));
     CommandSnapshot parsed = execute("OBSERVE", fields);
     return parseMutationResult(parsed.clientResult, parsed.snapshot);
   }
@@ -92,7 +92,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     fields.put("gameDay", Long.valueOf(gameDay));
     fields.put("sourceObservationHash", sourceObservationHash);
     fields.put("idempotencyKey", idempotencyKey);
-    fields.put("policy", policyJson(policy));
+    fields.put("policy", encodePolicy(policy));
     CommandSnapshot parsed = execute("MARK_SETTLED", fields);
     return parseMutationResult(parsed.clientResult, parsed.snapshot);
   }
@@ -110,7 +110,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     fields.put("gameDay", Long.valueOf(gameDay));
     fields.put("sourceObservationHash", sourceObservationHash);
     fields.put("idempotencyKey", idempotencyKey);
-    fields.put("policy", policyJson(policy));
+    fields.put("policy", encodePolicy(policy));
     CommandSnapshot parsed = execute("RESOLVE_OWNERSHIP", fields);
     return parseMutationResult(parsed.clientResult, parsed.snapshot);
   }
@@ -256,7 +256,8 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     return LiveRuntimeJsonWriteV1.write(document);
   }
 
-  private static Map<String, Object> batchJson(CompanyObservationBatchV1 batch) {
+  /** 编码公司观察批次为 ABI117 同构对象。 */
+  public static Map<String, Object> encodeBatch(CompanyObservationBatchV1 batch) {
     Map<String, Object> result = new LinkedHashMap<String, Object>();
     result.put("scanId", batch.scanId());
     result.put("idempotencyKey", batch.idempotencyKey());
@@ -299,7 +300,8 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     return result;
   }
 
-  private static Map<String, Object> policyJson(CompanyLifecyclePolicyV1 policy) {
+  /** 编码公司生命周期策略为 ABI117 同构对象。 */
+  public static Map<String, Object> encodePolicy(CompanyLifecyclePolicyV1 policy) {
     Map<String, Object> result = new LinkedHashMap<String, Object>();
     result.put("schemaVersion", Integer.valueOf(policy.schemaVersion()));
     result.put("canonicalEncodingVersion", Integer.valueOf(policy.canonicalEncodingVersion()));

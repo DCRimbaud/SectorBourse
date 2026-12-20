@@ -11,16 +11,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.EnumMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.InMemoryStateStore;
 import org.sectorbourse.contracts.persistence.GenerationDomain;
 import org.sectorbourse.contracts.persistence.LoadOutcome;
 import org.sectorbourse.contracts.persistence.LoadStatus;
+import org.sectorbourse.contracts.persistence.PersistenceBudgetStatusV1;
 
 class DiagnosticReportV1Test {
   @Test
-  void diagnosticBudgetMatchesTheStateStoreHardLimit() {
+  void diagnosticBudgetMatchesDefaultPersistenceLimit() {
     assertEquals(
-        InMemoryStateStore.MAX_TOTAL_JAVA_CHARS, DiagnosticReportV1.SAVE_BUDGET_JAVA_CHARS);
+        PersistenceBudgetStatusV1.DEFAULT_MAX_TOTAL_JAVA_CHARS,
+        DiagnosticReportV1.SAVE_BUDGET_JAVA_CHARS);
   }
 
   @Test

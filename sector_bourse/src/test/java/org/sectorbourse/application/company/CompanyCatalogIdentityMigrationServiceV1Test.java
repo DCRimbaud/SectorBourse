@@ -1,6 +1,7 @@
 /*
  * 测试职责：验证公司目录身份与股票主键联合迁移覆盖真实订单、持仓、账本和成交闭包。
  * 边界：只构造丢弃式 runtime 与内存快照，不接触游戏、正式存档或持久化文件。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.application.company;
 
@@ -13,29 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalLong;
 import java.util.TreeMap;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.CoreSessionRuntimeStateStoreMapper;
-import org.sectorbourse.adapters.persistence.memory.InMemoryStateStore;
-import org.sectorbourse.adapters.persistence.memory.RustLiveHistoryPartCodec;
-import org.sectorbourse.adapters.persistence.memory.SectorBourseJournalCodec;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.bootstrap.runtime.CompanyCatalogIdentityMigrationTransactionV1;
-import org.sectorbourse.bootstrap.runtime.CompanyCatalogMigrationUiLogic;
-import org.sectorbourse.bootstrap.runtime.CompanyCatalogRustHistoryRekeyPortV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionBootstrapSpecV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeBootstrapFactory;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimePersistenceCoordinator;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeRiskProjectionV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
-import org.sectorbourse.contracts.company.CompanyCatalogBindingJournalSnapshotV1;
-import org.sectorbourse.contracts.company.CompanyCatalogBindingV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogMigrationPlanV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -47,15 +34,11 @@ import org.sectorbourse.contracts.company.CompanyMarketVisibility;
 import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
 import org.sectorbourse.contracts.company.CompanyPortableIdV1;
 import org.sectorbourse.contracts.company.CompanyScanStatus;
-import org.sectorbourse.contracts.economy.IndustryDisruptionFacilityEvidenceV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.equity.EquityInstrumentIdentityV1;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitRecordV1;
-import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
-import org.sectorbourse.contracts.journal.SectorBourseJournalSnapshotV1;
 import org.sectorbourse.contracts.ledger.AccountCode;
 import org.sectorbourse.contracts.ledger.LedgerPosting;
 import org.sectorbourse.contracts.ledger.LedgerStatus;
@@ -68,7 +51,6 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.opening.OpeningBalanceIntentJournalSnapshotV1;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
@@ -78,17 +60,7 @@ import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
-import org.sectorbourse.contracts.persistence.CompatibilitySeal;
-import org.sectorbourse.contracts.persistence.DiagnosticsSummary;
-import org.sectorbourse.contracts.persistence.EconomySampleSeal;
 import org.sectorbourse.contracts.persistence.GenerationId;
-import org.sectorbourse.contracts.persistence.LoadOutcome;
-import org.sectorbourse.contracts.persistence.LoadStatus;
-import org.sectorbourse.contracts.persistence.RiskPolicy;
-import org.sectorbourse.contracts.persistence.RootMetadata;
-import org.sectorbourse.contracts.persistence.SaveRequest;
-import org.sectorbourse.contracts.persistence.StateStore;
-import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSealedSnapshotV1;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSnapshotV1;
 import org.sectorbourse.contracts.runtime.RuntimeLedgerSnapshotV1;
 import org.sectorbourse.contracts.settlement.CompanyTerminationEventV1;
@@ -118,7 +90,6 @@ import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementStatusV1;
 import org.sectorbourse.contracts.settlement.TerminationStoreSnapshotV1;
 import org.sectorbourse.contracts.settlement.TerminationValueKindV1;
-import org.sectorbourse.contracts.wallet.WalletSagaJournalSnapshotV1;
 import org.sectorbourse.modules.company.InMemoryCompanyLifecycleService;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
@@ -129,7 +100,6 @@ import org.sectorbourse.testfixtures.TestMarketPriceTransitionPortV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
 import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
 import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
-import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
 
 class CompanyCatalogIdentityMigrationServiceV1Test {
   private static final GenerationId GENERATION = GenerationId.of(1L);
@@ -275,13 +245,6 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     assertEquals(0, repeated.remappedCompanies());
     assertEquals(0, repeated.remappedInstruments());
 
-    String journalText = journalText();
-    Map<org.sectorbourse.contracts.persistence.GenerationDomain, String> parts =
-        CoreSessionRuntimeStateStoreMapper.encode(migrated, journalText);
-    CoreSessionRuntimeStateStoreMapper.DecodedRuntimeParts decoded =
-        CoreSessionRuntimeStateStoreMapper.decodeWithHistory(parts);
-    assertEquals(migrated, decoded.snapshot());
-
     CoreSessionRuntime restored =
         CoreSessionRuntime.builder()
             .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
@@ -340,247 +303,6 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
     } finally {
       runtime.close();
     }
-  }
-
-  @Test
-  void appliesJointMigrationToStateStoreAndRollsBackRootWriteFailure() {
-    CompanyIdentityV1 identityShape =
-        new CompanyIdentityV1(
-            CompanyAggregationKindV1.FACTION_SECTOR_CONSORTIUM,
-            "hegemony",
-            "heavy_industry",
-            java.util.Optional.<String>empty(),
-            0L,
-            "company.hegemony.heavy_industry");
-    String legacyInstrumentId = EquityInstrumentIdentityV1.forCompany(identityShape);
-    CoreSessionRuntime runtime = runtime(legacyInstrumentId);
-    CoreSessionRuntimeSnapshotV1 source;
-    String legacyCompanyId;
-    try {
-      runtime.observeCompanyLifecycle(companyBatch(), companyLifecyclePolicy());
-      legacyCompanyId = runtime.companyLifecycle().all().get(0).identity().companyId();
-      source = runtime.captureStateSnapshot();
-    } finally {
-      runtime.close();
-    }
-    String portableCompanyId =
-        CompanyPortableIdV1.derive(
-            "testmod", "hegemony", "industry", "company.hegemony.test_profile");
-    CompanyCatalogMigrationPlanV1 plan = plan(source, portableCompanyId);
-    String targetInstrumentId = plan.items().get(0).targetInstrumentId();
-    IndustryDisruptionLedgerSnapshotV1 disruptionLedger =
-        new IndustryDisruptionLedgerSnapshotV1(
-            5L,
-            Collections.singletonList(
-                IndustryDisruptionFacilityEvidenceV1.of(
-                    "market-a:industry-a",
-                    OptionalLong.of(30_000L),
-                    OptionalLong.of(60_000L),
-                    OptionalLong.of(0L),
-                    OptionalLong.of(0L),
-                    false,
-                    true)));
-    SectorBourseJournalSnapshotV1 initialJournal =
-        new SectorBourseJournalSnapshotV1(
-            new OpeningBalanceIntentJournalSnapshotV1("migration-opening", Collections.emptyList()),
-            new WalletSagaJournalSnapshotV1(Collections.emptyList()),
-            new CompanyCatalogBindingJournalSnapshotV1(
-                Collections.singletonList(
-                    new CompanyCatalogBindingV1(legacyCompanyId, portableCompanyId))),
-            CompanyNewsArchiveDerivationV1.derive(source),
-            disruptionLedger);
-    String initialJournalText = SectorBourseJournalCodec.encode(initialJournal);
-    RootMetadata metadata = rootMetadata();
-
-    ToggleFailMap successfulStorage = new ToggleFailMap();
-    InMemoryStateStore successfulStore = new InMemoryStateStore(successfulStorage);
-    assertTrue(
-        successfulStore
-            .save(
-                new SaveRequest(
-                    "seed-catalog-migration",
-                    CoreSessionRuntimeStateStoreMapper.encode(source, initialJournalText),
-                    null,
-                    metadata))
-            .confirmed());
-    String oldRoot = successfulStore.load().root().get().rootCommitId().value();
-    CompanyCatalogV1 migrationCatalog = migrationCatalog(portableCompanyId);
-    assertTrue(
-        CompanyCatalogIdentityMigrationTransactionV1.previewPending(
-                successfulStore.load(), migrationCatalog)
-            .isPresent());
-
-    CompanyCatalogIdentityMigrationTransactionV1.ResultV1 applied =
-        CompanyCatalogIdentityMigrationTransactionV1.apply(
-            successfulStore,
-            plan,
-            "apply-catalog-migration",
-            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
-            TestRuntimeCompositionIdentityPortV1.INSTANCE);
-
-    assertTrue(applied.saveResult().confirmed());
-    assertEquals(1L, successfulStore.loadControlState().record().ordinal());
-    assertFalse(
-        CompanyCatalogIdentityMigrationTransactionV1.previewPending(
-                successfulStore.load(), migrationCatalog)
-            .isPresent());
-    LoadOutcome loaded = successfulStore.load();
-    assertTrue(loaded.writeAllowed());
-    assertNotEquals(oldRoot, loaded.root().get().rootCommitId().value());
-    CoreSessionRuntimeStateStoreMapper.DecodedStoredRuntimeParts stored =
-        CoreSessionRuntimeStateStoreMapper.decodeStoredWithHistory(loaded.selectedPartTexts());
-    assertEquals(5, stored.marketEncodingVersion());
-    CoreSessionRuntimeStateStoreMapper.DecodedSealedRuntimeParts decoded =
-        CoreSessionRuntimeStateStoreMapper.decodeSealedWithHistory(loaded.selectedPartTexts());
-    assertEquals(
-        CoreSessionRuntimeSealedSnapshotV1.fromFull(
-            applied.migration().candidate(),
-            CoreSessionRuntimePersistenceCoordinator.PRODUCTION_RETAINED_STATES_PER_LANE),
-        decoded.snapshot());
-    assertTrue(decoded.rustLiveSnapshotText() == null);
-    SectorBourseJournalSnapshotV1 persistedJournal =
-        SectorBourseJournalCodec.decode(
-            loaded
-                .selectedPartTexts()
-                .get(org.sectorbourse.contracts.persistence.GenerationDomain.JOURNAL));
-    assertTrue(
-        persistedJournal.companyNewsArchive().entries().stream()
-            .allMatch(entry -> entry.companyId().equals(portableCompanyId)));
-    List<CompanyNewsArchiveEntryV1> persistedLifecycleEntries =
-        new ArrayList<CompanyNewsArchiveEntryV1>();
-    for (CompanyNewsArchiveEntryV1 entry :
-        persistedJournal.companyNewsArchive().entriesForCompany(portableCompanyId)) {
-      if (entry.kind() == CompanyNewsArchiveEntryV1.KindV1.LIFECYCLE_EVENT) {
-        persistedLifecycleEntries.add(entry);
-      }
-    }
-    assertEquals(source.companyLifecycle().events().size(), persistedLifecycleEntries.size());
-    assertEquals(
-        applied.migration().candidate().companyLifecycle().events().get(0).eventHash(),
-        persistedLifecycleEntries.get(0).sourceHash());
-    assertEquals(
-        java.util.Optional.of(portableCompanyId),
-        persistedJournal.companyCatalogBindings().portableCompanyId(legacyCompanyId));
-    assertEquals(disruptionLedger, persistedJournal.industryDisruptionLedger());
-    CoreSessionRuntime restored =
-        CoreSessionRuntime.builder()
-            .withLedgerDigestPort(TestLedgerSnapshotDigestPortV1.INSTANCE)
-            .withSealedStateSnapshot(decoded.snapshot())
-            .withPriceTransitionPort(TestMarketPriceTransitionPortV1.INSTANCE)
-            .withRuntimeCompositionIdentityPort(TestRuntimeCompositionIdentityPortV1.INSTANCE)
-            .build();
-    try {
-      assertEquals(
-          portableCompanyId,
-          restored
-              .companyForInstrument(targetInstrumentId)
-              .orElseThrow(AssertionError::new)
-              .identity()
-              .companyId());
-    } finally {
-      restored.close();
-    }
-
-    ToggleFailMap failingStorage = new ToggleFailMap();
-    InMemoryStateStore failingStore = new InMemoryStateStore(failingStorage);
-    assertEquals(
-        true,
-        failingStore
-            .save(
-                new SaveRequest(
-                    "seed-catalog-failure",
-                    CoreSessionRuntimeStateStoreMapper.encode(source, initialJournalText),
-                    null,
-                    metadata))
-            .confirmed());
-    String beforeFailedRoot = failingStore.load().root().get().rootCommitId().value();
-    failingStorage.failRootWritesRemaining = 1;
-    CompanyCatalogIdentityMigrationTransactionV1.ResultV1 failed =
-        CompanyCatalogIdentityMigrationTransactionV1.apply(
-            failingStore,
-            plan,
-            "apply-catalog-failure",
-            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
-            TestRuntimeCompositionIdentityPortV1.INSTANCE);
-
-    assertFalse(failed.saveResult().confirmed());
-    assertEquals(beforeFailedRoot, failingStore.load().root().get().rootCommitId().value());
-    assertEquals(
-        source,
-        CoreSessionRuntimeStateStoreMapper.decodeWithHistory(
-                failingStore.load().selectedPartTexts())
-            .snapshot());
-
-    SectorBourseJournalSnapshotV1 unboundJournal =
-        new SectorBourseJournalSnapshotV1(
-            initialJournal.openingBalance(),
-            initialJournal.walletJournal(),
-            new CompanyCatalogBindingJournalSnapshotV1(),
-            initialJournal.companyNewsArchive(),
-            initialJournal.industryDisruptionLedger());
-    InMemoryStateStore rustStore = new InMemoryStateStore(new ToggleFailMap());
-    assertTrue(
-        rustStore
-            .save(
-                new SaveRequest(
-                    "seed-catalog-rust-migration",
-                    CoreSessionRuntimeStateStoreMapper.encode(
-                        source,
-                        SectorBourseJournalCodec.encode(unboundJournal),
-                        "{\"fixture\":\"legacy-live\"}"),
-                    null,
-                    metadata))
-            .confirmed());
-    AtomicReference<String> capturedRequest = new AtomicReference<String>();
-    CompanyCatalogRustHistoryRekeyPortV1 fakeRustPort =
-        request -> {
-          capturedRequest.set(request);
-          return "{\"schemaVersion\":1,\"status\":\"REKEYED\","
-              + "\"historyEncodingVersion\":1,"
-              + "\"liveRuntimeJson\":\"{\\\"fixture\\\":\\\"migrated-live\\\"}\","
-              + "\"liveRuntimeStateHash\":\""
-              + repeat('a')
-              + "\"}";
-        };
-    CompanyCatalogIdentityMigrationTransactionV1.ResultV1 rustApplied =
-        CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey(
-            rustStore,
-            plan,
-            "apply-catalog-rust-migration",
-            fakeRustPort,
-            TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
-            TestRuntimeCompositionIdentityPortV1.INSTANCE);
-    assertTrue(rustApplied.saveResult().confirmed());
-    assertEquals(1L, rustStore.loadControlState().record().ordinal());
-    LoadOutcome rustLoaded = rustStore.load();
-    CoreSessionRuntimeStateStoreMapper.DecodedSealedRuntimeParts rustDecoded =
-        CoreSessionRuntimeStateStoreMapper.decodeSealedWithHistory(rustLoaded.selectedPartTexts());
-    assertEquals("{\"fixture\":\"migrated-live\"}", rustDecoded.rustLiveSnapshotText());
-    SectorBourseJournalSnapshotV1 rustJournal =
-        SectorBourseJournalCodec.decode(
-            rustLoaded
-                .selectedPartTexts()
-                .get(org.sectorbourse.contracts.persistence.GenerationDomain.JOURNAL));
-    assertEquals(
-        java.util.Optional.of(portableCompanyId),
-        rustJournal.companyCatalogBindings().portableCompanyId(legacyCompanyId));
-
-    Map<String, Object> requestRoot = StrictJson.parseObject(capturedRequest.get());
-    @SuppressWarnings("unchecked")
-    Map<String, Object> mapping = (Map<String, Object>) requestRoot.get("mapping");
-    @SuppressWarnings("unchecked")
-    Map<String, Object> instrumentIds = (Map<String, Object>) mapping.get("instrumentIds");
-    @SuppressWarnings("unchecked")
-    Map<String, Object> companyIds = (Map<String, Object>) mapping.get("companyIds");
-    assertEquals(targetInstrumentId, instrumentIds.get(legacyInstrumentId));
-    assertEquals(portableCompanyId, companyIds.get(legacyCompanyId));
-    assertEquals(
-        "{\"fixture\":\"migrated-live\"}",
-        RustLiveHistoryPartCodec.decode(
-                rustLoaded
-                    .selectedPartTexts()
-                    .get(org.sectorbourse.contracts.persistence.GenerationDomain.HISTORY))
-            .snapshotText());
   }
 
   @Test
@@ -708,197 +430,6 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
                                     posting.instrumentId().orElse("").equals(targetInstrumentId))));
   }
 
-  @Test
-  void uiReviewClassifiesReadyMissingSealedAndCompletedStates() {
-    CompanyIdentityV1 identityShape =
-        new CompanyIdentityV1(
-            CompanyAggregationKindV1.FACTION_SECTOR_CONSORTIUM,
-            "hegemony",
-            "heavy_industry",
-            java.util.Optional.<String>empty(),
-            0L,
-            "company.hegemony.heavy_industry");
-    String legacyInstrumentId = EquityInstrumentIdentityV1.forCompany(identityShape);
-    CoreSessionRuntime runtime = runtime(legacyInstrumentId);
-    CoreSessionRuntimeSnapshotV1 source;
-    try {
-      runtime.observeCompanyLifecycle(companyBatch(), companyLifecyclePolicy());
-      runtime.observeCompanyLifecycle(companyBatch(), companyLifecyclePolicy());
-      source = runtime.captureStateSnapshot();
-    } finally {
-      runtime.close();
-    }
-    String portableCompanyId =
-        CompanyPortableIdV1.derive(
-            "testmod", "hegemony", "industry", "company.hegemony.test_profile");
-    CompanyCatalogV1 catalog = migrationCatalog(portableCompanyId);
-    CompanyCatalogMigrationPlanV1 plan =
-        CompanyCatalogMigrationPlanV1.preview(
-            source.companyLifecycle().states().stream()
-                .map(state -> state.identity())
-                .collect(java.util.stream.Collectors.toList()),
-            catalog);
-
-    InMemoryStateStore store = new InMemoryStateStore(new TreeMap<String, String>());
-    assertTrue(
-        store
-            .save(
-                new SaveRequest(
-                    "seed-ui-review",
-                    CoreSessionRuntimeStateStoreMapper.encode(source, journalText()),
-                    null,
-                    rootMetadata()))
-            .confirmed());
-    LoadOutcome loaded = store.load();
-    CompanyCatalogMigrationUiPort.PreviewV1 ready =
-        CompanyCatalogMigrationUiLogic.inspect(loaded, catalog, "zh-Hans");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.READY, ready.state());
-    assertEquals(CompanyCatalogMigrationUiPort.BlockReasonV1.NONE, ready.blockReason());
-    assertEquals(1, ready.totalCompanies());
-    assertEquals(1, ready.mappedCompanies());
-    assertEquals(0, ready.missingCatalogEntries());
-    assertEquals(1, ready.mappedTargets().size());
-    assertEquals("霸业主实集团", ready.mappedTargets().get(0).displayName("zh-Hans"));
-    assertEquals("Hegemony Test Group", ready.mappedTargets().get(0).displayName("en-US"));
-    assertEquals(64, ready.confirmationToken().length());
-    assertEquals(
-        ready.confirmationToken(),
-        CompanyCatalogMigrationUiLogic.inspect(loaded, catalog, "en-US").confirmationToken());
-
-    Map<org.sectorbourse.contracts.persistence.GenerationDomain, String> seededParts =
-        CoreSessionRuntimeStateStoreMapper.encode(source, journalText());
-    InMemoryStateStore nextGenerationStore = new InMemoryStateStore(new TreeMap<String, String>());
-    assertTrue(
-        nextGenerationStore
-            .save(new SaveRequest("seed-ui-review-next", seededParts, null, rootMetadata()))
-            .confirmed());
-    CompanyCatalogMigrationUiPort.PreviewV1 nextGeneration =
-        CompanyCatalogMigrationUiLogic.inspect(nextGenerationStore.load(), catalog, "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.READY, nextGeneration.state());
-    assertNotEquals(ready.confirmationToken(), nextGeneration.confirmationToken());
-
-    Map<org.sectorbourse.contracts.persistence.GenerationDomain, String> futureParts =
-        new EnumMap<org.sectorbourse.contracts.persistence.GenerationDomain, String>(
-            org.sectorbourse.contracts.persistence.GenerationDomain.class);
-    futureParts.putAll(seededParts);
-    String futureMarket =
-        futureParts
-            .get(org.sectorbourse.contracts.persistence.GenerationDomain.MARKET)
-            .replaceFirst(
-                "\"canonical_encoding_version\":[0-9]+", "\"canonical_encoding_version\":6");
-    assertNotEquals(
-        seededParts.get(org.sectorbourse.contracts.persistence.GenerationDomain.MARKET),
-        futureMarket);
-    futureParts.put(org.sectorbourse.contracts.persistence.GenerationDomain.MARKET, futureMarket);
-    LoadOutcome futureLoaded =
-        new LoadOutcome(
-            LoadStatus.ACTIVE,
-            loaded.root().get(),
-            loaded.selectedGeneration().orElse(null),
-            futureParts,
-            null,
-            "SXB-TEST-FUTURE-SOURCE");
-    CompanyCatalogMigrationUiPort.PreviewV1 unsupported =
-        CompanyCatalogMigrationUiLogic.inspectPlan(futureLoaded, plan, catalog, "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.BLOCKED, unsupported.state());
-    assertEquals(
-        CompanyCatalogMigrationUiPort.BlockReasonV1.UNSUPPORTED_SOURCE, unsupported.blockReason());
-    assertTrue(unsupported.confirmationToken().isEmpty());
-
-    LoadOutcome incompleteLoaded =
-        new LoadOutcome(
-            LoadStatus.ACTIVE,
-            loaded.root().get(),
-            null,
-            Collections.<org.sectorbourse.contracts.persistence.GenerationDomain, String>emptyMap(),
-            null,
-            "SXB-TEST-INCOMPLETE");
-    CompanyCatalogMigrationUiPort.PreviewV1 incomplete =
-        CompanyCatalogMigrationUiLogic.inspectPlan(incompleteLoaded, plan, catalog, "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.UNAVAILABLE, incomplete.state());
-    assertTrue(incomplete.confirmationToken().isEmpty());
-
-    String alternatePortableId =
-        CompanyPortableIdV1.derive(
-            "alternate", "hegemony", "industry", "company.hegemony.alternate_profile");
-    CompanyCatalogV1 alternateCatalog =
-        CompanyCatalogV1.of(
-            Collections.singletonList(
-                new CompanyCatalogEntryV1(
-                    alternatePortableId,
-                    "company.hegemony.alternate_profile",
-                    "alternate",
-                    "hegemony",
-                    "industry",
-                    "霸业主实集团",
-                    "Hegemony Test Group",
-                    "HGT",
-                    "TEST",
-                    "PUBLIC")));
-    CompanyCatalogMigrationPlanV1 alternatePlan =
-        CompanyCatalogMigrationPlanV1.preview(
-            source.companyLifecycle().states().stream()
-                .map(state -> state.identity())
-                .collect(java.util.stream.Collectors.toList()),
-            alternateCatalog);
-    CompanyCatalogMigrationUiPort.PreviewV1 alternate =
-        CompanyCatalogMigrationUiLogic.inspectPlan(
-            loaded, alternatePlan, alternateCatalog, "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.READY, alternate.state());
-    assertNotEquals(ready.confirmationToken(), alternate.confirmationToken());
-
-    CompanyCatalogMigrationUiPort.PreviewV1 missing =
-        CompanyCatalogMigrationUiLogic.inspect(loaded, CompanyCatalogV1.empty(), "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.BLOCKED, missing.state());
-    assertEquals(
-        CompanyCatalogMigrationUiPort.BlockReasonV1.CATALOG_ENTRY_MISSING, missing.blockReason());
-    assertEquals(0, missing.mappedCompanies());
-    assertEquals(1, missing.missingCatalogEntries());
-    assertTrue(missing.confirmationToken().isEmpty());
-
-    InMemoryStateStore sealedStore = new InMemoryStateStore(new TreeMap<String, String>());
-    Map<org.sectorbourse.contracts.persistence.GenerationDomain, String> sealedParts =
-        CoreSessionRuntimeStateStoreMapper.encodeSealed(
-            CoreSessionRuntimeSealedSnapshotV1.fromFull(
-                source,
-                CoreSessionRuntimePersistenceCoordinator.PRODUCTION_RETAINED_STATES_PER_LANE),
-            journalText());
-    assertTrue(
-        sealedStore
-            .save(new SaveRequest("seed-sealed-ui-review", sealedParts, null, rootMetadata()))
-            .confirmed());
-    CompanyCatalogMigrationUiPort.PreviewV1 sealed =
-        CompanyCatalogMigrationUiLogic.inspect(sealedStore.load(), catalog, "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.BLOCKED, sealed.state());
-    assertEquals(CompanyCatalogMigrationUiPort.BlockReasonV1.SEALED_ARCHIVE, sealed.blockReason());
-    assertTrue(sealed.confirmationToken().isEmpty());
-    String sealedRootBefore = sealedStore.load().root().get().rootCommitId().value();
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            CompanyCatalogIdentityMigrationTransactionV1.apply(
-                sealedStore,
-                plan,
-                "sealed-ui-review-apply",
-                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
-                TestRuntimeCompositionIdentityPortV1.INSTANCE));
-    assertEquals(sealedRootBefore, sealedStore.load().root().get().rootCommitId().value());
-
-    assertTrue(
-        CompanyCatalogIdentityMigrationTransactionV1.apply(
-                store,
-                plan,
-                "ui-review-apply",
-                TestCompanyCatalogLifecycleMigrationPortV1.INSTANCE,
-                TestRuntimeCompositionIdentityPortV1.INSTANCE)
-            .saveResult()
-            .confirmed());
-    CompanyCatalogMigrationUiPort.PreviewV1 completed =
-        CompanyCatalogMigrationUiLogic.inspect(store.load(), catalog, "en-US");
-    assertEquals(CompanyCatalogMigrationUiPort.StateV1.NONE, completed.state());
-    assertTrue(completed.confirmationToken().isEmpty());
-  }
-
   private static void assertTargetOnly(
       CoreSessionRuntimeSnapshotV1 source,
       CoreSessionRuntimeSnapshotV1 migrated,
@@ -956,36 +487,6 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
           .filter(posting -> posting.instrumentId().isPresent())
           .forEach(posting -> assertNotEquals(legacyInstrumentId, posting.instrumentId().get()));
     }
-  }
-
-  private static String journalText() {
-    SectorBourseJournalSnapshotV1 journal =
-        new SectorBourseJournalSnapshotV1(
-            new OpeningBalanceIntentJournalSnapshotV1("migration-opening", Collections.emptyList()),
-            new WalletSagaJournalSnapshotV1(Collections.emptyList()));
-    return SectorBourseJournalCodec.encode(journal);
-  }
-
-  private static RootMetadata rootMetadata() {
-    Map<String, Integer> extensions = new TreeMap<String, Integer>();
-    extensions.put("compatibility", Integer.valueOf(1));
-    extensions.put("diagnostics", Integer.valueOf(1));
-    extensions.put("economy_sample", Integer.valueOf(1));
-    return new RootMetadata(
-        "0.0.0-catalog-migration-test",
-        "catalog-migration-lineage",
-        "catalog-migration-branch",
-        "migration-opening",
-        extensions,
-        new CompatibilitySeal(1, "C1", "0.98a-RC8", hashRef('1'), hashRef('2'), hashRef('3')),
-        new RiskPolicy("risk-v1", 10, false),
-        new EconomySampleSeal("eco-1", 5L, hashRef('4')),
-        new DiagnosticsSummary(1, "diag-1", hashRef('5'), 5L),
-        5L);
-  }
-
-  private static String hashRef(char value) {
-    return "sha256:" + repeat(value);
   }
 
   private static CompanyCatalogMigrationPlanV1 plan(
@@ -1445,21 +946,6 @@ class CompanyCatalogIdentityMigrationServiceV1Test {
         TerminationEventSnapshotV1 events, TerminationStoreSnapshotV1 store) {
       this.events = events;
       this.store = store;
-    }
-  }
-
-  private static final class ToggleFailMap extends TreeMap<String, String> {
-    private static final long serialVersionUID = 1L;
-
-    private int failRootWritesRemaining;
-
-    @Override
-    public String put(String key, String value) {
-      if (failRootWritesRemaining > 0 && StateStore.ROOT_KEY.equals(key)) {
-        failRootWritesRemaining--;
-        throw new IllegalStateException("injected root write failure");
-      }
-      return super.put(key, value);
     }
   }
 }

@@ -19,16 +19,17 @@
 
 use super::{
     attach_observation, commit_committed_candidate, fence, fence_generation, guarded,
-    parse_request, run_handle, share_company_lifecycle, HandleEntry, LiveCommittedStateV1,
+    parse_request, run_handle, share_company_day_domain, HandleEntry, LiveCommittedStateV1,
     LiveFailure, LiveHandleResponse, Observation,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sxb_corporate::{
     decode_company_catalog, decode_company_lifecycle_snapshot, encode_company_lifecycle_snapshot,
-    CompanyError, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
-    CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1, CompanyMarketObservationV1,
-    CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
+    CompanyDayDomainV1, CompanyDayError, CompanyDaySnapshotV1, CompanyError,
+    CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1, CompanyLifecyclePolicyV1,
+    CompanyLifecycleReasonCodeV1, CompanyMarketObservationV1, CompanyMarketOwnership,
+    CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
     CompanySettlementCandidateV1,
 };
 use sxb_types::RatePpm;
@@ -64,7 +65,7 @@ struct FencedCompanyLifecycleReadRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompanyObservationBatchRequest {
+pub(super) struct CompanyObservationBatchRequest {
     scan_id: String,
     idempotency_key: String,
     capture_sequence: u64,
@@ -100,7 +101,7 @@ struct CompanyMarketObservationRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompanyLifecyclePolicyRequest {
+pub(super) struct CompanyLifecyclePolicyRequest {
     schema_version: u32,
     canonical_encoding_version: u32,
     policy_version: String,
@@ -125,7 +126,10 @@ struct CompanyLifecyclePolicyRequest {
 }
 
 impl CompanyObservationBatchRequest {
-    fn to_domain(&self, before: &Observation) -> Result<CompanyObservationBatchV1, LiveFailure> {
+    pub(super) fn to_domain(
+        &self,
+        before: &Observation,
+    ) -> Result<CompanyObservationBatchV1, LiveFailure> {
         let mut observations = Vec::with_capacity(self.observations.len());
         for item in &self.observations {
             let coverage = rate_ppm(item.coverage_ppm, "coveragePpm", before)?;
@@ -168,7 +172,10 @@ impl CompanyObservationBatchRequest {
 }
 
 impl CompanyLifecyclePolicyRequest {
-    fn to_domain(&self, before: &Observation) -> Result<CompanyLifecyclePolicyV1, LiveFailure> {
+    pub(super) fn to_domain(
+        &self,
+        before: &Observation,
+    ) -> Result<CompanyLifecyclePolicyV1, LiveFailure> {
         CompanyLifecyclePolicyV1::new(
             self.schema_version,
             self.canonical_encoding_version,
@@ -279,10 +286,10 @@ pub(crate) fn read_company_lifecycle_snapshot(handle_id: u64, source: &str) -> S
                 request.expected_sequence,
                 &before,
             )?;
-            let result = match entry.committed.company_lifecycle.as_deref() {
+            let result = match entry.committed.company_day.as_deref() {
                 Some(shared) => {
                     let (snapshot_json, state_hash) =
-                        encode_engine_snapshot(&shared.engine, &before)?;
+                        encode_engine_snapshot(shared.domain.lifecycle(), &before)?;
                     json!({
                         "snapshotJson": snapshot_json,
                         "stateHash": state_hash,
@@ -338,18 +345,21 @@ fn install_snapshot(
         .map_err(|error| company_failure(error, before))?;
     let catalog =
         decode_company_catalog(catalog_json).map_err(|error| company_failure(error, before))?;
-    let engine = CompanyLifecycleEngineV1::restore(snapshot.clone(), catalog.clone())
-        .map_err(|error| company_failure(error, before))?;
-    let (canonical_snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
+    let day_snapshot = CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(snapshot.clone())
+        .map_err(|error| company_day_failure(error, before))?;
+    let domain = CompanyDayDomainV1::restore(day_snapshot, catalog.clone())
+        .map_err(|error| company_day_failure(error, before))?;
+    let (canonical_snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     let existing_matches = entry
         .committed
-        .company_lifecycle
+        .company_day
         .as_deref()
         .is_some_and(|shared| {
-            shared.state_hash == snapshot.state_hash()
-                && shared.engine.catalog() == &catalog
+            shared.lifecycle_state_hash == snapshot.state_hash()
+                && shared.domain.lifecycle().catalog() == &catalog
                 && shared
-                    .engine
+                    .domain
+                    .lifecycle()
                     .capture_snapshot()
                     .ok()
                     .is_some_and(|current| current == snapshot)
@@ -368,9 +378,21 @@ fn install_snapshot(
             settlement_update: None,
         });
     }
-    let shared = share_company_lifecycle(engine)?;
+    if entry
+        .committed
+        .company_day
+        .as_deref()
+        .is_some_and(|shared| !shared.domain.shutdown_baseline().is_empty())
+    {
+        return Err(
+            LiveFailure::with_observation("SXB-LIVE-COMPANY-DAY", before.clone()).diagnostic_with(
+                "legacy company lifecycle install cannot replace a committed shutdown baseline",
+            ),
+        );
+    }
+    let shared = share_company_day_domain(domain)?;
     let mut committed = entry.committed.clone();
-    committed.company_lifecycle = Some(shared);
+    committed.company_day = Some(shared);
     entry.company_settlements.clear();
     Ok(CommandOutcome {
         result: command_result(
@@ -401,20 +423,20 @@ fn observe(
         .ok_or_else(|| invalid_request("policy is required", before))?;
     let batch = batch_request.to_domain(before)?;
     let policy = policy_request.to_domain(before)?;
-    let (mut engine, _) = candidate_engine(entry, request.catalog_json.as_deref(), before)?;
-    let mutation = engine.observe(&batch, &policy);
+    let (mut domain, _) = candidate_domain(entry, request.catalog_json.as_deref(), before)?;
+    let mutation = domain.lifecycle_mut().observe(&batch, &policy);
     if mutation.status().persisted_name() == "APPLIED" {
-        let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
-        let shared = share_company_lifecycle(engine)?;
+        let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+        let shared = share_company_day_domain(domain)?;
         let mut committed = entry.committed.clone();
-        committed.company_lifecycle = Some(shared);
+        committed.company_day = Some(shared);
         return Ok(CommandOutcome {
             result: mutation_result_json(&mutation, &snapshot_json, &state_hash, None),
             candidate: Some(committed),
             settlement_update: None,
         });
     }
-    let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
+    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     Ok(CommandOutcome {
         result: mutation_result_json(&mutation, &snapshot_json, &state_hash, None),
         candidate: None,
@@ -441,9 +463,15 @@ fn mark_settled(
         .as_ref()
         .ok_or_else(|| invalid_request("policy is required", before))?;
     let policy = policy_request.to_domain(before)?;
-    let mut engine = require_engine(entry, before)?.clone();
-    let mutation = engine.mark_settled(company_id, game_day, source_hash, idempotency_key, &policy);
-    finish_engine_mutation(entry, engine, &mutation, before)
+    let mut domain = require_domain(entry, before)?.clone();
+    let mutation = domain.lifecycle_mut().mark_settled(
+        company_id,
+        game_day,
+        source_hash,
+        idempotency_key,
+        &policy,
+    );
+    finish_domain_mutation(entry, domain, &mutation, before)
 }
 
 fn resolve_ownership(
@@ -465,10 +493,15 @@ fn resolve_ownership(
         .as_ref()
         .ok_or_else(|| invalid_request("policy is required", before))?;
     let policy = policy_request.to_domain(before)?;
-    let mut engine = require_engine(entry, before)?.clone();
-    let mutation =
-        engine.resolve_ownership(company_id, game_day, source_hash, idempotency_key, &policy);
-    finish_engine_mutation(entry, engine, &mutation, before)
+    let mut domain = require_domain(entry, before)?.clone();
+    let mutation = domain.lifecycle_mut().resolve_ownership(
+        company_id,
+        game_day,
+        source_hash,
+        idempotency_key,
+        &policy,
+    );
+    finish_domain_mutation(entry, domain, &mutation, before)
 }
 
 fn prepare_settled(
@@ -489,7 +522,7 @@ fn prepare_settled(
         before,
     )?;
     let game_day = required_u64(request.game_day, "gameDay", before)?;
-    let engine = require_engine(entry, before)?;
+    let engine = require_domain(entry, before)?.lifecycle();
     let candidate = engine
         .prepare_settled(
             company_id,
@@ -530,13 +563,14 @@ fn publish_prepared(
         .get(&candidate_id)
         .cloned()
         .ok_or_else(|| invalid_request("company settlement candidate is unknown", before))?;
-    let mut engine = require_engine(entry, before)?.clone();
+    let mut domain = require_domain(entry, before)?.clone();
     let mut candidate = stored.clone();
-    engine
+    domain
+        .lifecycle_mut()
         .publish_prepared(&mut candidate)
         .map_err(|error| company_failure(error, before))?;
     if candidate.is_published() == stored.is_published() {
-        let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
+        let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
         return Ok(CommandOutcome {
             result: command_result(
                 "UNCHANGED",
@@ -550,10 +584,10 @@ fn publish_prepared(
             settlement_update: Some((candidate_id, candidate)),
         });
     }
-    let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
-    let shared = share_company_lifecycle(engine)?;
+    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let shared = share_company_day_domain(domain)?;
     let mut committed = entry.committed.clone();
-    committed.company_lifecycle = Some(shared);
+    committed.company_day = Some(shared);
     Ok(CommandOutcome {
         result: command_result(
             "PUBLISHED",
@@ -579,13 +613,14 @@ fn rollback_prepared(
         .get(&candidate_id)
         .cloned()
         .ok_or_else(|| invalid_request("company settlement candidate is unknown", before))?;
-    let mut engine = require_engine(entry, before)?.clone();
+    let mut domain = require_domain(entry, before)?.clone();
     let mut candidate = stored.clone();
-    engine
+    domain
+        .lifecycle_mut()
         .rollback_prepared(&mut candidate)
         .map_err(|error| company_failure(error, before))?;
     if candidate.is_published() == stored.is_published() {
-        let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
+        let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
         return Ok(CommandOutcome {
             result: command_result(
                 "UNCHANGED",
@@ -599,10 +634,10 @@ fn rollback_prepared(
             settlement_update: Some((candidate_id, candidate)),
         });
     }
-    let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
-    let shared = share_company_lifecycle(engine)?;
+    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let shared = share_company_day_domain(domain)?;
     let mut committed = entry.committed.clone();
-    committed.company_lifecycle = Some(shared);
+    committed.company_day = Some(shared);
     Ok(CommandOutcome {
         result: command_result(
             "ROLLED_BACK",
@@ -617,18 +652,18 @@ fn rollback_prepared(
     })
 }
 
-fn finish_engine_mutation(
+fn finish_domain_mutation(
     entry: &HandleEntry,
-    engine: CompanyLifecycleEngineV1,
+    domain: CompanyDayDomainV1,
     mutation: &CompanyLifecycleMutationResultV1,
     before: &Observation,
 ) -> Result<CommandOutcome, LiveFailure> {
     let changed = mutation.status().persisted_name() == "APPLIED";
-    let (snapshot_json, state_hash) = encode_engine_snapshot(&engine, before)?;
+    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     let candidate = if changed {
-        let shared = share_company_lifecycle(engine)?;
+        let shared = share_company_day_domain(domain)?;
         let mut committed = entry.committed.clone();
-        committed.company_lifecycle = Some(shared);
+        committed.company_day = Some(shared);
         Some(committed)
     } else {
         None
@@ -640,44 +675,46 @@ fn finish_engine_mutation(
     })
 }
 
-fn candidate_engine(
+fn candidate_domain(
     entry: &HandleEntry,
     catalog_json: Option<&str>,
     before: &Observation,
-) -> Result<(CompanyLifecycleEngineV1, bool), LiveFailure> {
-    match entry.committed.company_lifecycle.as_deref() {
+) -> Result<(CompanyDayDomainV1, bool), LiveFailure> {
+    match entry.committed.company_day.as_deref() {
         Some(shared) => {
             if let Some(source) = catalog_json {
                 let catalog = decode_company_catalog(source)
                     .map_err(|error| company_failure(error, before))?;
-                if shared.engine.catalog() != &catalog {
+                if shared.domain.lifecycle().catalog() != &catalog {
                     return Err(invalid_request(
                         "company catalog differs from the committed catalog",
                         before,
                     ));
                 }
             }
-            Ok((shared.engine.clone(), true))
+            Ok((shared.domain.clone(), true))
         }
         None => {
             let source = required_string(catalog_json, "catalogJson", before)?;
             let catalog =
                 decode_company_catalog(source).map_err(|error| company_failure(error, before))?;
-            Ok((CompanyLifecycleEngineV1::new(catalog), false))
+            let domain = CompanyDayDomainV1::new(catalog)
+                .map_err(|error| company_day_failure(error, before))?;
+            Ok((domain, false))
         }
     }
 }
 
-fn require_engine<'a>(
+fn require_domain<'a>(
     entry: &'a HandleEntry,
     before: &Observation,
-) -> Result<&'a CompanyLifecycleEngineV1, LiveFailure> {
+) -> Result<&'a CompanyDayDomainV1, LiveFailure> {
     entry
         .committed
-        .company_lifecycle
+        .company_day
         .as_deref()
-        .map(|shared| &shared.engine)
-        .ok_or_else(|| invalid_request("company lifecycle is not initialized", before))
+        .map(|shared| &shared.domain)
+        .ok_or_else(|| invalid_request("company day is not initialized", before))
 }
 
 fn encode_engine_snapshot(
@@ -756,8 +793,13 @@ fn required_u64(value: Option<u64>, label: &str, before: &Observation) -> Result
     value.ok_or_else(|| invalid_request(format!("{label} is required"), before))
 }
 
-fn company_failure(error: CompanyError, before: &Observation) -> LiveFailure {
+pub(super) fn company_failure(error: CompanyError, before: &Observation) -> LiveFailure {
     LiveFailure::with_observation("SXB-LIVE-COMPANY-LIFECYCLE", before.clone())
+        .diagnostic_with(error.to_string())
+}
+
+fn company_day_failure(error: CompanyDayError, before: &Observation) -> LiveFailure {
+    LiveFailure::with_observation("SXB-LIVE-COMPANY-DAY", before.clone())
         .diagnostic_with(error.to_string())
 }
 
@@ -775,9 +817,6 @@ mod tests {
         encode_company_catalog, CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1,
         CompanyIdentityV1, InstrumentLifecycle,
     };
-
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
@@ -906,7 +945,7 @@ mod tests {
     #[test]
     fn observe_lists_and_round_trips_through_committed_restore(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = "0000000001";
         let catalog = catalog_json()?;
@@ -950,14 +989,9 @@ mod tests {
             before_handle_snapshot["result"]["companyLifecycleJson"].as_str(),
             Some(snapshot_json)
         );
-        let restore_request = format!(
-            "{{\"committedSnapshotVersion\":1,\"runtimeSnapshotJson\":{},\"productCatalogJson\":null,\"productQuoteJson\":null,\"fundRuntimeJson\":null,\"dividendRuntimeJson\":null,\"companyLifecycleJson\":{},\"companyCatalogJson\":{}}}",
-            before_handle_snapshot["snapshotJson"]
-                .as_str()
-                .ok_or("runtime snapshot")?,
-            serde_json::to_string(snapshot_json)?,
-            serde_json::to_string(&catalog)?,
-        );
+        let restore_request =
+            super::super::committed_restore_request_from_snapshot(&before_handle_snapshot)
+                .map_err(|error| error.to_string())?;
         let restored = response(&super::super::restore(&restore_request))?;
         assert_eq!(restored["status"], "RESTORED");
         let restored_handle = handle(&restored)?;
@@ -973,7 +1007,7 @@ mod tests {
     #[test]
     fn settlement_publish_rollback_and_idempotency_preserve_committed_state(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = "0000000001";
         let catalog = catalog_json()?;

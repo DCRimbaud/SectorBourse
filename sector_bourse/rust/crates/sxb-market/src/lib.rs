@@ -13,11 +13,14 @@ mod day_state;
 mod fill_evidence;
 mod impact_policy;
 mod instrument;
+mod market_day_open_observation;
 mod market_day_open_quote;
 mod market_lane_state;
 mod market_liquidity_bootstrap_math;
 mod market_price_transition;
+mod market_session_clock;
 mod market_state;
+mod market_tick_allocation;
 mod participant_liquidity;
 mod participant_open;
 mod player_market_impact_projection;
@@ -25,9 +28,16 @@ mod snapshot;
 
 pub use day_state::LiquidityDayState;
 pub use fill_evidence::{FillJournalEntryV1, FillParticipantImpactRecordV1};
+pub use impact_policy::FillImpactProjectionV1;
 pub use impact_policy::FillImpactTransitionPolicyV1;
 pub use instrument::{
     InstrumentKind, InstrumentSpec, MarketBaseSnapshot, SettlementMode, VolatilityState,
+};
+pub use market_day_open_observation::{
+    MarketDayOpenFrozenLaneV1, MarketDayOpenLaneObservationV1, MarketDayOpenLiquidityPolicyV1,
+    MarketDayOpenObservationV1, MarketDayOpenObservedLaneV1, MarketDayOpenParticipantLiquidityV1,
+    MarketDayOpenParticipantObservationV1, MarketDayOpenParticipantOpenV1,
+    MarketDayOpenTickPolicyV1,
 };
 pub use market_day_open_quote::{
     calculate_market_day_open_quote_v1, MarketDayOpenQuoteErrorV1, MarketDayOpenQuoteV1,
@@ -46,7 +56,18 @@ pub use market_price_transition::{
     transition_market_price_v1, MarketPriceTransitionErrorV1, MarketPriceTransitionInputV1,
     MarketPriceTransitionV1,
 };
+pub use market_session_clock::{
+    build_market_day_open_lane_v1, MarketClockAdvanceRequestV1, MarketClockAdvanceStatusV1,
+    MarketClockAdvanceV1, MarketClockBackwardPolicyV1, MarketClockDayOpenReceiptV1,
+    MarketClockErrorCodeV1, MarketClockErrorV1, MarketClockMultiDayPolicyV1, MarketClockPolicyV1,
+    MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneContextV1,
+    MarketDayOpenLaneFactsV1, MarketDayOpenLaneInputV1, MarketLaneImpactInputV1,
+    MarketSessionClockV1,
+};
 pub use market_state::{FillStagedCommitMarketStateV1, InstrumentAvailability, InstrumentStatus};
+pub use market_tick_allocation::{
+    derive_market_tick_allocation_v1, DerivedMarketTickAllocationV1, MarketTickAllocationInputV1,
+};
 pub use participant_liquidity::ParticipantLiquidityInput;
 pub use participant_open::{DataQuality, ParticipantOpenInput};
 pub use player_market_impact_projection::{

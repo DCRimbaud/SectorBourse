@@ -1,7 +1,7 @@
 /*
  * 职责：静态验证可加载 Mod 入口、Ability/Plugin、adapter 窄边界和本地化目录契约。
  * 边界：测试只读取源码与资源，不启动游戏或访问正式存档；任一入口或键集合漂移都应在此失败。
- * 最近修改：2026-12-14。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.integration;
 
@@ -82,6 +82,22 @@ class GameEntryContractTest {
               .filter(path -> path.toString().endsWith(".java"))
               .noneMatch(GameEntryContractTest::containsStarsectorImport));
     }
+  }
+
+  @Test
+  void legacyCompanyCatalogMigrationTransactionAndUiPathsStayDeleted() throws IOException {
+    Path coreRoot = PROJECT_ROOT.resolve("src/main/java");
+    assertTrue(
+        Files.notExists(
+            coreRoot.resolve(
+                "org/sectorbourse/bootstrap/runtime/"
+                    + "CompanyCatalogIdentityMigrationTransactionV1.java")));
+    assertTrue(
+        Files.notExists(
+            coreRoot.resolve(
+                "org/sectorbourse/bootstrap/runtime/CompanyCatalogMigrationUiLogic.java")));
+    assertNoLegacyCompanyCatalogMigrationPath(coreRoot);
+    assertNoLegacyCompanyCatalogMigrationPath(PROJECT_ROOT.resolve("src/starsectorAdapter/java"));
   }
 
   @Test
@@ -391,37 +407,74 @@ class GameEntryContractTest {
                 + "StarsectorEconomyClassifierAdapter.java");
 
     assertFalse(plugin.contains("Optional<CoreSessionRuntime> runtimeSession()"));
-    assertTrue(
-        plugin.contains(
-            "private static synchronized Optional<CoreSessionRuntime> runtimeMarketSource()"));
-    assertTrue(plugin.contains("SectorBourseModPlugin::runtimeMarketSource"));
+    assertFalse(plugin.contains("runtimeMarketSource"));
+    assertFalse(plugin.contains("StarsectorMarketClockCatchUpV1"));
+    assertTrue(plugin.contains("activeMarketDayOpenSource"));
+    assertTrue(plugin.contains("StarsectorCompanyLifecycleObserver"));
+    String companyObserver =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorCompanyLifecycleObserver.java");
+    assertFalse(companyObserver.contains("CoreSessionRuntime"));
+    assertFalse(companyObserver.contains("observeCompanyLifecycle("));
+    assertFalse(companyObserver.contains("prepareObservationJson(CoreSessionRuntime"));
+    assertTrue(companyObserver.contains("prepareObservationJson(RustTradingAuthorityV1"));
     assertTrue(plugin.contains("Optional<TradingRuntimeSessionV1> tradingRuntimeSession()"));
-    assertTrue(plugin.contains("RustTradingAuthorityV1.initialize"));
-    assertTrue(plugin.contains("RustTradingAuthorityV1.restore"));
+    assertTrue(plugin.contains("RustHostRuntimePersistenceV1"));
+    assertTrue(plugin.contains("persistence.restoreIfPresent()"));
+    assertTrue(plugin.contains("persistence.bootstrap(freshPlan.requestJson())"));
+    assertTrue(plugin.contains("persistence.save(authority)"));
+    assertTrue(plugin.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
+    assertTrue(plugin.contains("advanceMarketClockTo("));
+    assertTrue(plugin.contains("restoredClient"));
+    assertTrue(plugin.contains(".readCommittedHostView("));
+    assertFalse(plugin.contains("CoreSessionRuntimePersistenceCoordinator"));
+    assertFalse(plugin.contains("runtimePersistence"));
+    assertFalse(plugin.contains("runtimeSaveBridge"));
+    assertFalse(
+        Files.exists(
+            PROJECT_ROOT.resolve(
+                "src/main/java/org/sectorbourse/bootstrap/runtime/"
+                    + "MarketSealedMigrationTransactionV1.java")));
+    assertFalse(
+        Files.exists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/persistence/"
+                    + "StarsectorPersistentDataStateStore.java")));
+    assertFalse(
+        Files.exists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/persistence/"
+                    + "PersistentDataStateStoreDiagnosticsV1.java")));
     String authority =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
                 + "RustTradingAuthorityV1.java");
-    assertTrue(authority.contains("sxb-restore-align-"));
-    assertTrue(authority.contains("requireExpectedOneStepAdvance(primary, restored)"));
-    assertTrue(authority.contains("canSafelyRebootstrap"));
-    assertTrue(authority.contains("有交易历史的陈旧快照不能伪造中间报价"));
-    assertTrue(
-        authority.contains("Rust live snapshot is too stale to align safely; refusing recovery"));
-    assertTrue(
-        authority.contains(
-            "Rust live snapshot generation differs from the Java runtime; refusing recovery"));
-    assertTrue(authority.contains("reinitializing from the aligned Java market clock"));
+    assertFalse(authority.contains("marketSource"));
+    assertFalse(authority.contains("canSafelyRebootstrap"));
+    assertFalse(authority.contains("sxb-restore-align-"));
+    assertTrue(authority.contains("RustCommittedMarketProjectionV1"));
+    assertTrue(authority.contains("advanceMarketClockTo("));
+    assertTrue(authority.contains("advanceToCampaignDay("));
+    assertTrue(authority.contains("restoreCommittedSnapshot("));
+    assertFalse(authority.contains("CoreSessionRuntime"));
+    assertFalse(authority.contains("RustLiveRuntimeConfigMapperV1"));
+    assertFalse(authority.contains("restoreCommittedRequest("));
+    assertTrue(authority.contains("cashSession.advanceMarketSession("));
+    assertTrue(authority.contains("cashSession.committedSnapshot()"));
     assertTrue(authority.contains("public static boolean isTerminalRecoveryFailure"));
     assertTrue(plugin.contains("if (rustAuthorityRebindTerminal)"));
-    assertTrue(plugin.contains("RustTradingAuthorityV1.isTerminalRecoveryFailure(failure)"));
+    assertTrue(plugin.contains("adoptRustTradingAuthority(authority)"));
     assertTrue(plugin.contains("refreshRustAuthoritySnapshotCache(authority)"));
-    assertTrue(plugin.contains("new RustWalletLedgerPortV1("));
-    assertTrue(plugin.contains("Optional<WalletSagaResult> executeWalletSaga("));
+    assertTrue(plugin.contains("RustWalletShortTransactionExecutorV1"));
+    assertTrue(plugin.contains("Optional<WalletShortTransactionResultV1>"));
+    assertTrue(plugin.contains("executeWalletTransaction("));
     assertTrue(plugin.contains("walletRecoverySnapshot()"));
     assertTrue(plugin.contains("WalletRecoverySnapshotV1 walletRecoverySnapshot()"));
-    assertTrue(plugin.contains("recoverWalletSaga("));
-    assertTrue(plugin.contains("checkpointWalletJournal("));
+    assertFalse(plugin.contains("recoverWalletSaga("));
+    assertFalse(plugin.contains("InMemoryWalletSagaJournal"));
+    assertFalse(plugin.contains("WalletSagaService"));
+    assertFalse(plugin.contains("checkpointWalletJournal("));
     // 这些源码级守卫让适配器架构无需启动游戏即可测试：对话框只能使用已提交读取和窄命令入口，
     // 不得重新直接持有运行时修改方法。
     assertTrue(plugin.contains("Optional<OrderPreviewV1> previewOrder("));
@@ -456,13 +509,14 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("snapshot.marketState()"));
     assertTrue(dialog.contains("snapshot.marketStates()"));
     assertTrue(dialog.contains("\"sxb.ui.readonly.label.detected_mods\""));
-    assertTrue(dialog.contains("OPTION_WALLET_RECOVERY_PREFIX"));
+    assertFalse(dialog.contains("OPTION_WALLET_RECOVERY_PREFIX"));
     assertTrue(dialog.contains("walletRecoverySnapshot()"));
     assertTrue(dialog.contains("normalWalletOperationsAllowed()"));
     assertTrue(dialog.contains("\"sxb.ui.wallet.recovery_unavailable\""));
-    assertTrue(dialog.contains("recoverWallet("));
+    assertFalse(dialog.contains("recoverWallet("));
     assertTrue(commandBridge.contains("WalletRecoverySnapshotV1 walletRecoverySnapshot()"));
-    assertTrue(commandBridge.contains("recoverWalletSaga("));
+    assertTrue(commandBridge.contains("executeWalletTransaction("));
+    assertFalse(commandBridge.contains("recoverWalletSaga("));
     assertTrue(commandBridge.contains("previewMarginLong("));
     assertTrue(commandBridge.contains("submitMarginLong("));
     assertTrue(economyClassifier.contains("metricAllocation.allocate("));
@@ -675,11 +729,11 @@ class GameEntryContractTest {
     assertTrue(host.contains("jni-stage-p95-p99-during-open-tick-save-load"));
     assertTrue(host.contains("persistence-save-load-wallet-p95-p99"));
     assertTrue(plugin.contains("RuntimePerformanceTelemetryV1.recordPersistenceStage("));
-    assertTrue(plugin.contains("RuntimePersistenceStageV1.STATE_LOAD"));
     assertTrue(plugin.contains("RuntimePersistenceStageV1.RUNTIME_RESTORE"));
     assertTrue(plugin.contains("RuntimePersistenceStageV1.BOOTSTRAP"));
     assertTrue(plugin.contains("RuntimePersistenceStageV1.SAVE"));
-    assertTrue(plugin.contains("RuntimePersistenceStageV1.WALLET_CHECKPOINT"));
+    assertFalse(plugin.contains("RuntimePersistenceStageV1.STATE_LOAD"));
+    assertFalse(plugin.contains("RuntimePersistenceStageV1.WALLET_CHECKPOINT"));
     assertTrue(english.contains("\"sxb.ui.test.full_acceptance\""));
     assertTrue(chinese.contains("\"sxb.ui.test.full_acceptance\""));
     assertTrue(dialog.contains("OPTION_TEST_PREFIX"));
@@ -717,19 +771,54 @@ class GameEntryContractTest {
   }
 
   @Test
-  void starsectorWalletAdapterUsesTheExplicitWalletPortAndWholeCreditMutation() throws IOException {
+  void starsectorWalletAdapterUsesOneRustDrivenWholeCreditMutation() throws IOException {
     String wallet =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/wallet/"
                 + "StarsectorWalletPort.java");
 
-    assertTrue(wallet.contains("implements WalletPort"));
+    assertTrue(wallet.contains("observeExactBalance()"));
+    assertTrue(wallet.contains("applyExactOnce("));
+    assertTrue(wallet.contains("implements WalletHostPortV1"));
+    assertTrue(wallet.contains("ApplyResultV1.unknown("));
     assertTrue(wallet.contains("WALLET_QUANTUM_MINOR_UNITS"));
     assertTrue(wallet.contains("credits.set(targetCredits)"));
     assertTrue(wallet.contains("appliedActions"));
     assertTrue(wallet.contains("requireCampaignThread()"));
+    assertFalse(wallet.contains("implements WalletPort"));
+    assertFalse(wallet.contains("WalletSaga"));
     assertFalse(wallet.contains("wallet.give("));
     assertFalse(wallet.contains("wallet.take("));
+  }
+
+  @Test
+  void walletShortTransactionContractsStayInsideRetainedProductionJavaFiles() throws IOException {
+    String contracts =
+        read("src/main/java/org/sectorbourse/contracts/wallet/" + "WalletRecoveryStatusV1.java");
+    String session =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "RustAuthoritativeCashSessionV1.java");
+    String[] removedPaths = {
+      "src/main/java/org/sectorbourse/contracts/wallet/WalletHostPortV1.java",
+      "src/main/java/org/sectorbourse/contracts/wallet/WalletShortTransactionModeV1.java",
+      "src/main/java/org/sectorbourse/contracts/wallet/WalletShortTransactionResultV1.java",
+      "src/main/java/org/sectorbourse/contracts/wallet/WalletShortTransactionStatusKindV1.java",
+      "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+          + "RustWalletShortTransactionClientV1.java",
+      "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+          + "RustWalletShortTransactionExecutorV1.java"
+    };
+
+    assertTrue(contracts.contains("public interface WalletHostPortV1"));
+    assertTrue(contracts.contains("public enum WalletShortTransactionModeV1"));
+    assertTrue(contracts.contains("public static final class WalletShortTransactionResultV1"));
+    assertTrue(contracts.contains("public enum WalletShortTransactionStatusKindV1"));
+    assertTrue(session.contains("public static final class RustWalletShortTransactionExecutorV1"));
+    assertTrue(session.contains("private static final class RustWalletShortTransactionClientV1"));
+    for (String removedPath : removedPaths) {
+      assertFalse(Files.exists(PROJECT_ROOT.resolve(removedPath)), removedPath);
+    }
   }
 
   @Test
@@ -750,8 +839,8 @@ class GameEntryContractTest {
     assertTrue(adapterSettings.contains("LunaSettingsBridge.load"));
     assertTrue(adapterSettings.contains("WalletCreditLimitPolicyV1.extended()"));
     assertTrue(wallet.contains("WalletCreditLimitPolicyV1"));
-    assertTrue(wallet.contains("whole-credit observed balance"));
-    assertTrue(wallet.contains("requireWithinCreditLimit(target)"));
+    assertTrue(wallet.contains("wallet-non-whole-credit-balance"));
+    assertTrue(wallet.contains("requireWithinCreditLimit(expectedBalanceAfter)"));
   }
 
   @Test
@@ -1210,7 +1299,8 @@ class GameEntryContractTest {
   }
 
   @Test
-  void terminalUsesTheRecoverableWalletSagaForDepositsAndWithdrawals() throws IOException {
+  void terminalUsesOwnerThreadWalletShortTransactionsForDepositsAndWithdrawals()
+      throws IOException {
     String dialog =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
@@ -1226,9 +1316,11 @@ class GameEntryContractTest {
 
     assertTrue(dialog.contains("OPTION_DEPOSIT_ONE_THOUSAND"));
     assertTrue(dialog.contains("OPTION_WITHDRAW_ONE_THOUSAND"));
-    assertTrue(dialog.contains("WalletSagaCommand.deposit("));
-    assertTrue(dialog.contains("WalletSagaCommand.withdraw("));
-    assertTrue(dialog.contains("current.get().cashTradingLedgerTick()"));
+    assertTrue(dialog.contains("WalletShortTransactionModeV1.DEPOSIT"));
+    assertTrue(dialog.contains("WalletShortTransactionModeV1.WITHDRAWAL"));
+    assertTrue(dialog.contains("commandProvider.executeWalletTransaction("));
+    assertFalse(dialog.contains("WalletSagaCommand"));
+    assertFalse(dialog.contains("recoverWallet("));
     assertFalse(dialog.contains("runtime.get().ledgerTick()"));
     assertTrue(dialog.contains("committedRevisionKeyFor("));
     assertTrue(dialog.contains("snapshot, StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID"));
@@ -1239,9 +1331,11 @@ class GameEntryContractTest {
                     + "MarketLedgerTickMapperV1.java")));
     assertTrue(dialog.contains("tradingSettings.walletWithdrawalCredits()"));
     assertTrue(dialog.contains("walletNeedsAttention(result.get())"));
-    assertTrue(dialog.contains("executeWalletSaga(command)"));
-    assertTrue(provider.contains("Optional<WalletSagaResult> executeWalletSaga("));
-    assertTrue(launcher.contains("SectorBourseModPlugin.executeWalletSaga(command)"));
+    assertTrue(
+        provider.contains("Optional<WalletShortTransactionResultV1> executeWalletTransaction("));
+    assertTrue(
+        launcher.contains(
+            "SectorBourseModPlugin.executeWalletTransaction(mode, amount, requestId)"));
   }
 
   @Test
@@ -1420,7 +1514,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("adjustConditionalPrice("));
     assertFalse(dialog.contains("workstationClockLine()"));
     assertFalse(dialog.contains("marketSessionLine()"));
-    assertTrue(clock.contains("[SXB][CLOCK] Market progress day="));
+    assertTrue(clock.contains("[SXB][CLOCK] Rust market clock advancement failed closed."));
+    assertFalse(clock.contains("[SXB][CLOCK] Market progress day="));
     assertTrue(english.contains("\"sxb.ui.ticket.tif.day\""));
     assertTrue(english.contains("\"sxb.ui.ticket.tif.gtc\""));
     assertTrue(chinese.contains("当日有效"));
@@ -1544,7 +1639,8 @@ class GameEntryContractTest {
     assertTrue(dayOpen.contains("LIQUIDITY_BOOTSTRAP_PROJECTION.calculate("));
     assertTrue(dayOpen.contains("selection.liquidityPolicy()"));
     assertTrue(bootstrap.contains("new StarsectorMarketDayOpenSource("));
-    assertTrue(bootstrap.contains("openInitialDay("));
+    assertTrue(bootstrap.contains("observeRawInitialDay("));
+    assertFalse(bootstrap.contains("openInitialDay("));
   }
 
   @Test
@@ -1577,7 +1673,7 @@ class GameEntryContractTest {
     assertTrue(loader.contains("new OrderReservationPolicyV1("));
     assertTrue(bootstrap.contains("StarsectorOrderSettings.load()"));
     assertTrue(bootstrap.contains("StarsectorOrderSettings.loadCapacityPolicy()"));
-    assertTrue(bootstrap.contains("withOrderCapacityPolicy("));
+    assertTrue(bootstrap.contains("orderCapacityPolicy.maximumActiveOrdersPerAccount()"));
   }
 
   @Test
@@ -1597,10 +1693,8 @@ class GameEntryContractTest {
             Paths.get(
                 "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                     + "StarsectorRiskSettings.java")));
-    assertTrue(
-        freshBootstrap.contains(".withRiskPolicy(StockRiskPolicyV1.currentRetailDefault())"));
-    assertTrue(
-        plugin.contains("loaded,\n                StockRiskPolicyV1.currentRetailDefault(),"));
+    assertTrue(freshBootstrap.contains("StockRiskPolicyV1.currentRetailDefault().policyId()"));
+    assertTrue(plugin.contains("freshPlan.riskPolicyId()"));
     assertFalse(freshBootstrap.contains("StarsectorRiskSettings"));
     assertFalse(plugin.contains("StarsectorRiskSettings"));
   }
@@ -1641,15 +1735,6 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "SectorBourseModPlugin.java");
-    String coordinator =
-        read(
-            "src/main/java/org/sectorbourse/bootstrap/runtime/"
-                + "CoreSessionRuntimePersistenceCoordinator.java");
-    String snapshotCodec =
-        read(
-            "src/main/java/org/sectorbourse/adapters/persistence/memory/"
-                + "CoreSessionRuntimeSnapshotCodec.java");
-
     assertTrue(profile.contains("ticksPerDay()"));
     assertTrue(profile.contains("bootstrapSharesOutstandingUnits()"));
     assertTrue(profile.contains("companyProjectionPolicy()"));
@@ -1661,28 +1746,20 @@ class GameEntryContractTest {
     assertFalse(profile.contains("visibleMarketLimit"));
     assertTrue(adapter.contains("StarsectorCampaignStartSettings"));
     assertTrue(adapter.contains("resolveValuationPolicy"));
+    assertTrue(adapter.contains("encodeFrozen"));
+    assertTrue(adapter.contains("decodeFrozen"));
     assertTrue(bootstrap.contains("StarsectorCampaignStartSettings.loadCurrent()"));
-    assertTrue(bootstrap.contains("withCampaignStartConfiguration("));
+    assertTrue(
+        bootstrap.contains(
+            "StarsectorCampaignStartSettings.encodeFrozen(campaignStartConfiguration)"));
     assertTrue(
         bootstrap.contains(
             "campaignStartConfiguration.marketRuntimeConfiguration(selected.instrumentId())"));
-    assertTrue(plugin.contains("StarsectorCampaignStartSettings.inferLegacy("));
-    assertTrue(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1.previewPending("));
-    assertTrue(plugin.contains("CompanyCatalogIdentityMigrationTransactionV1.applyWithRustRekey("));
-    assertTrue(plugin.contains("new StarsectorCompanyCatalogRustRekeyPortV1()"));
-    assertTrue(plugin.contains("CompanyCatalogLifecycleMigrationV1.PortV1 lifecycleMigrationPort"));
-    assertTrue(
-        plugin.contains("StarsectorRuntimeCompositionIdentityPortV1 runtimeCompositionPort"));
-    assertTrue(plugin.contains("runtimeCompositionPort);"));
-    assertTrue(plugin.contains("StarsectorRuntimeCompositionIdentityPortV1.INSTANCE"));
-    assertTrue(plugin.contains("MarketSealedMigrationTransactionV1.upgradeIfNeeded("));
-    assertTrue(
-        plugin.indexOf("CompanyCatalogIdentityMigrationTransactionV1.previewPending(")
-            < plugin.indexOf("MarketSealedMigrationTransactionV1.upgradeIfNeeded("));
-    assertTrue(plugin.contains("legacyJournal ? campaignStartConfiguration : null"));
-    assertTrue(coordinator.contains("legacyCampaignStartConfiguration"));
-    assertTrue(coordinator.contains(".orElse(legacyCampaignStartConfiguration)"));
-    assertFalse(snapshotCodec.contains("TerminalTradingSettingsV1"));
+    assertTrue(bootstrap.contains("campaignStartConfiguration.ticksPerDay()"));
+    assertTrue(plugin.contains("freshPlan.campaignStartConfiguration()"));
+    assertTrue(plugin.contains("StarsectorCampaignStartSettings.decodeFrozen("));
+    assertTrue(plugin.contains(".campaignStartConfiguration();"));
+    assertFalse(plugin.contains("StarsectorCampaignStartSettings.loadCurrent()"));
   }
 
   @Test
@@ -3179,8 +3256,8 @@ class GameEntryContractTest {
         bootstrap.contains("CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load()"));
     assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE"));
     assertFalse(bootstrap.contains("EconomyCompanyProjectionService"));
-    assertTrue(bootstrap.contains(".withCompanyCatalog(companyCatalog)"));
-    assertTrue(bootstrap.contains("companyCatalog);"));
+    assertTrue(bootstrap.contains("encodeCompanyDayInitialization("));
+    assertTrue(bootstrap.contains("companyCatalog,"));
     assertFalse(bootstrap.contains("commodity-"));
     assertFalse(bootstrap.contains("GameCommodityObservation"));
   }
@@ -3226,7 +3303,7 @@ class GameEntryContractTest {
     assertTrue(adapter.contains("StarsectorCompanySettings.loadBootstrapValuationPolicy()"));
     assertTrue(bootstrap.contains("StarsectorCampaignStartSettings.loadCurrent()"));
     assertTrue(bootstrap.contains("campaignStartConfiguration.companyProjectionPolicy()"));
-    assertTrue(bootstrap.contains("bootstrapFallbackPrice.raw()"));
+    assertTrue(bootstrap.contains("campaignStartConfiguration.bootstrapFallbackPrice()"));
     assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project"));
     assertTrue(bootstrap.contains("companyPolicy, companyCatalog, day"));
     assertTrue(dayOpen.contains("CampaignStartConfigurationV1 configuration"));
@@ -3247,38 +3324,40 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
                 + "StarsectorMarketClockScript.java");
-    String catchUp =
+    String observationSource =
         read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
-                + "StarsectorMarketClockCatchUpV1.java");
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "RustCompanyDayObservationSourceV1.java");
 
     assertTrue(plugin.contains("ensureMarketClockScript()"));
     assertTrue(plugin.contains("StarsectorMarketClockScript.class"));
+    assertTrue(plugin.contains("observer::prepareObservationJson"));
+    assertTrue(observationSource.contains("RustTradingAuthorityV1 authority"));
+    assertFalse(observationSource.contains("CoreSessionRuntime"));
+    assertFalse(script.contains("requires CoreSessionRuntime"));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+                    + "StarsectorMarketClockCatchUpV1.java")));
     assertTrue(script.contains("implements EveryFrameScript"));
+    assertTrue(script.contains("RustTradingAuthorityV1"));
+    assertTrue(script.contains("RustCompanyDayObservationSourceV1"));
     assertTrue(script.contains("maximumCatchUpTicksPerFrame"));
     assertTrue(script.contains("StarsectorCampaignTime.tickForCalendar("));
     assertTrue(script.contains("lastObservedCampaignDay"));
     assertTrue(script.contains("lastObservedCampaignTick"));
-    assertTrue(script.contains("observedTicksPerDay"));
-    assertTrue(script.contains("campaignDayChanged"));
-    assertTrue(script.contains("campaignTickChanged"));
     assertFalse(script.contains("pollElapsed"));
     assertTrue(script.contains("POLL_INTERVAL_NANOS"));
     assertTrue(script.contains("pollDue("));
     assertTrue(script.contains("catchUpPending"));
     assertTrue(script.contains("System.nanoTime()"));
-    assertTrue(script.contains("StarsectorMarketClockCatchUpV1.advanceToCampaignDay("));
-    assertTrue(script.contains("StarsectorMarketClockCatchUpV1.advanceWithinDay("));
-    assertFalse(catchUp.contains("expireDayOrdersAtDayEnd"));
-    assertTrue(catchUp.contains("runtime.closeTradingDay()"));
-    assertTrue(catchUp.contains("runtime.openNextTradingDay()"));
-    assertTrue(catchUp.contains("cursor.tick() < lastExecutableTick"));
-    assertTrue(catchUp.contains("cursor.tick() < ticksPerDay"));
-    assertTrue(catchUp.contains("closedDayObserver.afterDayClosed(closedDay)"));
-    assertTrue(script.contains("bounded catch-up continues before day close"));
-    assertTrue(script.contains("logWaitingForDayClose(current)"));
-    assertTrue(script.contains("maximumCatchUpTicksPerFrame"));
-    assertTrue(script.contains("Runtime day"));
+    assertTrue(script.contains("authority.advanceToCampaignDay("));
+    assertTrue(script.contains("authority.advanceMarketClockTo("));
+    assertTrue(script.contains("afterAdvance.run()"));
+    assertFalse(script.contains("StarsectorMarketClockCatchUpV1"));
+    assertFalse(script.contains("closeTradingDay("));
+    assertFalse(script.contains("openNextTradingDay("));
     assertFalse(script.contains("new LiquidityDayState"));
     assertTrue(plugin.contains("advanceMarketClockForUi("));
     assertTrue(plugin.contains("ensureMarketClockAlignedForUi("));
@@ -3649,13 +3728,26 @@ class GameEntryContractTest {
     assertTrue(source.contains("CompanyCatalogV1 activeCatalog"));
     assertTrue(source.contains("NpcEquityBootstrapPlanner"));
     assertTrue(source.contains("currentInstrumentIds"));
-    assertTrue(source.contains("new MarketDayOpenBundleV1("));
+    assertTrue(source.contains("new RawDayOpenPlanV1("));
+    assertFalse(source.contains("new MarketDayOpenBundleV1("));
+    assertFalse(source.contains("CoreSessionRuntimeBootstrapFactory"));
+    assertFalse(source.contains("openInitialDay("));
+    assertFalse(source.contains("nextDayMarket("));
+    assertFalse(source.contains("frozenHaltedMarket("));
+    assertFalse(source.contains("participantOpenPriceMoveRawBps("));
+    assertFalse(source.contains("effectiveSpreadBps("));
+    assertFalse(source.contains("frozenStatusFor("));
     assertFalse(source.contains("new LiquiditySnapshot("));
     assertTrue(bootstrap.contains("new StarsectorMarketDayOpenSource("));
     assertTrue(plugin.contains("new StarsectorMarketDayOpenSource("));
     String restore = methodBody(plugin, "private void restoreRuntimeSession(");
-    assertTrue(restore.contains("CoreSessionRuntimePersistenceCoordinator.runtimeGeneration("));
-    assertTrue(restore.contains("persistenceStateStore, loaded"));
+    assertTrue(restore.contains("persistence.restoreIfPresent()"));
+    assertTrue(restore.contains("persistence.bootstrap(freshPlan.requestJson())"));
+    assertTrue(restore.contains("restoredClient"));
+    assertTrue(restore.contains(".readCommittedHostView("));
+    assertTrue(restore.contains("StarsectorCampaignStartSettings.decodeFrozen("));
+    assertTrue(restore.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
+    assertFalse(restore.contains("CoreSessionRuntimePersistenceCoordinator.runtimeGeneration("));
   }
 
   @Test
@@ -4086,6 +4178,22 @@ class GameEntryContractTest {
     assertTrue(batch.contains("GL11.glBegin(GL11.GL_QUADS)"));
     assertTrue(batch.contains("GL11.glTexCoord2f(textureX, textureY)"));
     assertTrue(batch.contains("for (int index = 0; index < regionCount; index++)"));
+  }
+
+  private static void assertNoLegacyCompanyCatalogMigrationPath(Path root) throws IOException {
+    List<Path> sources = new ArrayList<Path>();
+    try (Stream<Path> paths = Files.walk(root)) {
+      paths.filter(path -> path.toString().endsWith(".java")).forEach(sources::add);
+    }
+    for (Path sourcePath : sources) {
+      String source = new String(Files.readAllBytes(sourcePath), StandardCharsets.UTF_8);
+      assertFalse(
+          source.contains("CompanyCatalogIdentityMigrationTransactionV1"), sourcePath.toString());
+      assertFalse(source.contains("CompanyCatalogMigrationUiLogic"), sourcePath.toString());
+      assertFalse(source.contains("applyWithRustRekey("), sourcePath.toString());
+      assertFalse(source.contains("previewPending("), sourcePath.toString());
+      assertFalse(source.contains("inspectPlan("), sourcePath.toString());
+    }
   }
 
   private static String methodBody(String source, String signature) {

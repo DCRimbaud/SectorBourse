@@ -1,11 +1,11 @@
 /*
- * 职责：把 Rust 权威现金账户/订单/风险/借券池与同一代际的市场、公司只读投影组合成终端会话。
- * 输入输出：Rust 观察、账户、订单、风险、熔断证据和借券数据与 Java 市场投影组成终端读模型。
+ * 职责：把 Rust 权威现金账户/订单/风险/借券池与同一 live handle 的 committed 市场、公司只读投影组合成终端会话。
+ * 输入输出：ABI115 host view 的账户、订单、风险、熔断证据与 committed snapshot 的市场、公司数据组成终端读模型。
  * 不变量：generation、账户、day/tick 和账本元数据必须一致；成交与资金历史只使用同一 ABI
  * 账户快照的 recentFills 和 recentLedgerEvents。
- * 边界：当前市场/公司投影仍由适配源提供；现金账户、订单、成交和风险由 Rust 权威提供。
+ * 边界：全部业务状态来自同一 Rust handle；Java 只构造不可变只读快照和显示历史。
  * 线程/生命周期：所有 read 必须由 owner 线程调用；close 只关闭 Rust hold，不关闭共享市场投影。
- * 最近修改：2026-12-16
+ * 最近修改：2026-12-20
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -60,6 +60,7 @@ public final class RustTradingRuntimeSessionV1
 
   private final RustCashTradingReadPortV1 cashSession;
   private final TradingRuntimeSessionV1 marketProjection;
+  private final RustMarketStateProjectionV1 rustMarketProjection;
   private final String riskPolicyId;
 
   /** 同一 owner 线程最近一次完整读取使用的市场快照，仅供紧随其后的修订键复用。 */
@@ -89,6 +90,27 @@ public final class RustTradingRuntimeSessionV1
       String riskPolicyId) {
     this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
     this.marketProjection = Objects.requireNonNull(marketProjection, "marketProjection");
+    this.rustMarketProjection = null;
+    this.riskPolicyId = Objects.requireNonNull(riskPolicyId, "riskPolicyId");
+    if (riskPolicyId.isEmpty()) {
+      throw new IllegalArgumentException("riskPolicyId must not be empty");
+    }
+  }
+
+  /**
+   * 创建完全由 Rust committed 市场 owner 驱动的只读会话。
+   *
+   * @param cashSession Rust 权威现金只读会话
+   * @param marketProjection Rust committed 市场投影
+   * @param riskPolicyId Rust 风险策略身份
+   */
+  public RustTradingRuntimeSessionV1(
+      RustCashTradingReadPortV1 cashSession,
+      RustMarketStateProjectionV1 marketProjection,
+      String riskPolicyId) {
+    this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
+    this.marketProjection = null;
+    this.rustMarketProjection = Objects.requireNonNull(marketProjection, "marketProjection");
     this.riskPolicyId = Objects.requireNonNull(riskPolicyId, "riskPolicyId");
     if (riskPolicyId.isEmpty()) {
       throw new IllegalArgumentException("riskPolicyId must not be empty");
@@ -107,6 +129,12 @@ public final class RustTradingRuntimeSessionV1
   @Override
   public String committedRevisionKey(String accountId) {
     Objects.requireNonNull(accountId, "accountId");
+    if (rustMarketProjection != null) {
+      CashTradingObservationV1 observation = cashSession.observation();
+      RustMarketStateProjectionV1.ViewV1 market = rustMarketProjection.readMarketView();
+      requireSameFence(rustMarketProjection.identity(), market.markets(), observation);
+      return revisionKey(observation, market.revisionKey());
+    }
     if (!(marketProjection instanceof CommittedMarketQuoteReadPortV1)) {
       CoreSessionRuntimeReadSnapshotV1 snapshot = readSnapshot(accountId);
       return revisionKeyFromSnapshot(snapshot);
@@ -122,6 +150,9 @@ public final class RustTradingRuntimeSessionV1
       CoreSessionRuntimeReadSnapshotV1 snapshot, String accountId) {
     Objects.requireNonNull(snapshot, "snapshot");
     Objects.requireNonNull(accountId, "accountId");
+    if (rustMarketProjection != null) {
+      return committedRevisionKey(accountId);
+    }
     if (!(marketProjection instanceof CommittedMarketQuoteReadPortV1)) {
       return revisionKeyFromSnapshot(snapshot);
     }
@@ -137,38 +168,67 @@ public final class RustTradingRuntimeSessionV1
   @Override
   public CoreSessionRuntimeReadSnapshotV1 readSnapshot(String accountId) {
     Objects.requireNonNull(accountId, "accountId");
+    if (cashSession instanceof RustAuthoritativeCashSessionV1
+        && rustMarketProjection instanceof RustCommittedMarketProjectionV1) {
+      return readCommittedHostSnapshot(accountId);
+    }
     CashTradingObservationV1 observation = readStage("OBS", cashSession::observation);
     if (lastCommittedSnapshot != null
         && accountId.equals(lastCommittedSnapshotAccountId)
         && observation.equals(lastCommittedSnapshotObservation)
-        && lastMarketQuotes != null
         && lastCommittedSnapshotMarketRevision != null
-        && lastCommittedSnapshotMarketRevision.equals(lastMarketQuotes.revisionKey())) {
+        && (rustMarketProjection != null
+            || (lastMarketQuotes != null
+                && lastCommittedSnapshotMarketRevision.equals(lastMarketQuotes.revisionKey())))) {
       return lastCommittedSnapshot;
     }
-    CoreSessionRuntimeReadSnapshotV1 fullMarket = null;
-    CommittedMarketViewSnapshotV1 marketView = null;
-    if (marketProjection instanceof CommittedMarketViewReadPortV1) {
-      marketView =
-          readStage(
-              "MKT",
-              () ->
-                  ((CommittedMarketViewReadPortV1) marketProjection)
-                      .readCommittedMarketView(
-                          CoreSessionRuntimeReadSnapshotV1.MARKET_VIEW_CLEAN_MARKS));
+    org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1 identity;
+    Map<String, FillStagedCommitMarketStateV1> markets;
+    FillStagedCommitMarketStateV1 primary;
+    Map<String, Price> previousMarks;
+    Map<String, List<Price>> recentMarks;
+    String marketRevision;
+    if (rustMarketProjection != null) {
+      RustMarketStateProjectionV1.ViewV1 marketView =
+          readStage("MKT", rustMarketProjection::readMarketView);
+      identity = rustMarketProjection.identity();
+      markets = marketView.markets();
+      primary = marketView.primary();
+      previousMarks = marketView.previousCleanMarks();
+      recentMarks = marketView.recentCleanMarks();
+      marketRevision = marketView.revisionKey();
     } else {
-      fullMarket = readStage("MKT", () -> marketProjection.readSnapshot(accountId));
+      CoreSessionRuntimeReadSnapshotV1 fullMarket = null;
+      CommittedMarketViewSnapshotV1 marketView = null;
+      if (marketProjection instanceof CommittedMarketViewReadPortV1) {
+        marketView =
+            readStage(
+                "MKT",
+                () ->
+                    ((CommittedMarketViewReadPortV1) marketProjection)
+                        .readCommittedMarketView(
+                            CoreSessionRuntimeReadSnapshotV1.MARKET_VIEW_CLEAN_MARKS));
+      } else {
+        fullMarket = readStage("MKT", () -> marketProjection.readSnapshot(accountId));
+      }
+      if (marketView != null) {
+        lastMarketQuotes = marketView.quotes();
+        lastMarketObservation = observation;
+        identity = marketView.quotes().identity();
+        markets = marketView.markets();
+        primary = marketView.primary();
+        previousMarks = marketView.previousCleanMarks();
+        recentMarks = marketView.recentCleanMarks();
+        marketRevision = lastMarketQuotes.revisionKey();
+      } else {
+        identity = fullMarket.identity();
+        markets = fullMarket.marketStates();
+        primary = fullMarket.marketState().orElse(null);
+        previousMarks = previousCleanMarks(fullMarket);
+        recentMarks = recentCleanMarks(fullMarket);
+        marketRevision = revisionKeyFromSnapshot(fullMarket);
+      }
     }
-    if (marketView != null) {
-      lastMarketQuotes = marketView.quotes();
-      lastMarketObservation = observation;
-    }
-    org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1 identity =
-        marketView != null ? marketView.quotes().identity() : fullMarket.identity();
-    Map<String, FillStagedCommitMarketStateV1> markets =
-        marketView != null ? marketView.markets() : fullMarket.marketStates();
-    FillStagedCommitMarketStateV1 primary =
-        marketView != null ? marketView.primary() : fullMarket.marketState().orElse(null);
     requireSameFence(identity, markets, observation);
     List<CashTradingAccountReadViewV1.LifecycleMarketContextV1> lifecycleMarkets =
         lifecycleMarketContexts(markets);
@@ -208,9 +268,9 @@ public final class RustTradingRuntimeSessionV1
             Collections.<FillStagedCommitRecordV1>emptyList(),
             primary == null ? null : primary.snapshot().instrumentId(),
             markets,
-            marketView != null ? marketView.previousCleanMarks() : previousCleanMarks(fullMarket),
+            previousMarks,
             riskRead.riskResult(),
-            marketView != null ? marketView.recentCleanMarks() : recentCleanMarks(fullMarket),
+            recentMarks,
             Collections.<String, List<CommittedPriceSampleV1>>emptyMap(),
             fills,
             riskRead.circuitBreakers(),
@@ -223,8 +283,76 @@ public final class RustTradingRuntimeSessionV1
     lastCommittedSnapshot = snapshot;
     lastCommittedSnapshotAccountId = accountId;
     lastCommittedSnapshotObservation = observation;
-    lastCommittedSnapshotMarketRevision =
-        lastMarketQuotes == null ? null : lastMarketQuotes.revisionKey();
+    lastCommittedSnapshotMarketRevision = marketRevision;
+    return snapshot;
+  }
+
+  /** 从同一 ABI115 committed host view 组装账户、订单、风险与市场快照。 */
+  private CoreSessionRuntimeReadSnapshotV1 readCommittedHostSnapshot(String accountId) {
+    RustAuthoritativeCashSessionV1 authoritativeCash = (RustAuthoritativeCashSessionV1) cashSession;
+    RustCommittedMarketProjectionV1 committedProjection =
+        (RustCommittedMarketProjectionV1) rustMarketProjection;
+    RustHostRuntimeCoreViewV1.SnapshotV1 host =
+        readStage("OBS", () -> committedProjection.readHostSnapshot());
+    CashTradingObservationV1 observation = host.observation();
+    if (lastCommittedSnapshot != null
+        && accountId.equals(lastCommittedSnapshotAccountId)
+        && observation.equals(lastCommittedSnapshotObservation)) {
+      return lastCommittedSnapshot;
+    }
+    RustMarketStateProjectionV1.ViewV1 marketView = committedProjection.readMarketView();
+    Map<String, FillStagedCommitMarketStateV1> markets = marketView.markets();
+    requireSameFence(committedProjection.identity(), markets, observation);
+    CashTradingAccountReadViewV1 account = host.hostView().account();
+    CashTradingOrderReadViewV1 orders = host.hostView().orders();
+    if (!observation.equals(account.observation())
+        || !observation.equals(orders.observation())
+        || !accountId.equals(account.accountId())
+        || !accountId.equals(orders.accountId())) {
+      throw new IllegalStateException("committed host view does not share one observation/account");
+    }
+    RustCashTradingReadPortV1.RiskWithCircuitBreakersV1 riskRead =
+        readStage(
+            "RSK",
+            () -> authoritativeCash.mapCommittedHostRisk(accountId, riskPolicyId, host.hostView()));
+    if (!observation.equals(riskRead.observation())) {
+      throw new IllegalStateException("Rust host risk read does not share one observation");
+    }
+    List<PositionLotV1> positions = RustTradingRuntimeMappingV1.mapPositions(account);
+    TreeMap<String, Price> cleanMarks = new TreeMap<String, Price>();
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : markets.entrySet()) {
+      cleanMarks.put(entry.getKey(), entry.getValue().snapshot().cleanMark());
+    }
+    CashAccountSnapshotV1 cashAccount =
+        marginBoundedAccount(
+            RustTradingRuntimeMappingV1.mapAccount(account, positions, cleanMarks),
+            riskRead.riskResult());
+    List<TradingFillViewV1> fills = RustTradingRuntimeMappingV1.mapFills(account);
+    CoreSessionRuntimeReadSnapshotV1 snapshot =
+        new CoreSessionRuntimeReadSnapshotV1(
+            committedProjection.identity(),
+            cashAccount,
+            positions,
+            RustTradingRuntimeMappingV1.mapActiveOrders(orders),
+            Collections.<FillStagedCommitRecordV1>emptyList(),
+            marketView.primary().snapshot().instrumentId(),
+            markets,
+            marketView.previousCleanMarks(),
+            riskRead.riskResult(),
+            marketView.recentCleanMarks(),
+            Collections.<String, List<CommittedPriceSampleV1>>emptyMap(),
+            fills,
+            riskRead.circuitBreakers(),
+            account.realizedPnl().valueMinorUnits(),
+            account.recentLedgerEvents(),
+            RustTradingRuntimeMappingV1.mapTerminalOrders(orders),
+            OptionalLong.of(observation.ledgerTick()),
+            account.unrealizedPnlSummary(),
+            account.lifecycleTerminalStatuses());
+    lastCommittedSnapshot = snapshot;
+    lastCommittedSnapshotAccountId = accountId;
+    lastCommittedSnapshotObservation = observation;
+    lastCommittedSnapshotMarketRevision = marketView.revisionKey();
     return snapshot;
   }
 
@@ -235,8 +363,7 @@ public final class RustTradingRuntimeSessionV1
     for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : markets.entrySet()) {
       String instrumentId = entry.getKey();
       FillStagedCommitMarketStateV1 market = Objects.requireNonNull(entry.getValue(), "market");
-      Optional<CompanyLifecycleStateV1> company =
-          marketProjection.companyForInstrument(instrumentId);
+      Optional<CompanyLifecycleStateV1> company = companyForInstrumentInternal(instrumentId);
       result.add(
           new CashTradingAccountReadViewV1.LifecycleMarketContextV1(
               instrumentId,
@@ -274,7 +401,9 @@ public final class RustTradingRuntimeSessionV1
 
   @Override
   public List<CommittedPriceSampleV1> readPriceHistory(String instrumentId, int maximumSamples) {
-    return marketProjection.readPriceHistory(instrumentId, maximumSamples);
+    return rustMarketProjection != null
+        ? rustMarketProjection.readPriceHistory(instrumentId, maximumSamples)
+        : marketProjection.readPriceHistory(instrumentId, maximumSamples);
   }
 
   @Override
@@ -307,12 +436,14 @@ public final class RustTradingRuntimeSessionV1
 
   @Override
   public Optional<CompanyLifecycleStateV1> companyForInstrument(String instrumentId) {
-    return marketProjection.companyForInstrument(instrumentId);
+    return companyForInstrumentInternal(instrumentId);
   }
 
   @Override
   public Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive() {
-    return marketProjection.companyNewsArchive();
+    return rustMarketProjection != null
+        ? rustMarketProjection.companyNewsArchive()
+        : marketProjection.companyNewsArchive();
   }
 
   @Override
@@ -328,7 +459,9 @@ public final class RustTradingRuntimeSessionV1
 
   @Override
   public Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger() {
-    return marketProjection.industryDisruptionLedger();
+    return rustMarketProjection != null
+        ? rustMarketProjection.industryDisruptionLedger()
+        : marketProjection.industryDisruptionLedger();
   }
 
   @Override
@@ -339,6 +472,12 @@ public final class RustTradingRuntimeSessionV1
   @Override
   public void close() {
     cashSession.close();
+  }
+
+  private Optional<CompanyLifecycleStateV1> companyForInstrumentInternal(String instrumentId) {
+    return rustMarketProjection != null
+        ? rustMarketProjection.companyForInstrument(instrumentId)
+        : marketProjection.companyForInstrument(instrumentId);
   }
 
   private static void requireSameFence(

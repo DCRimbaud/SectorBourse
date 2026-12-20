@@ -1,6 +1,6 @@
 /*
- * 职责：验证 ABI94 请求编码、期初交易与 journal 还原，并确认结果可装配全新 runtime。
- * 边界：使用假原生响应与内存 StateStore，不加载 DLL、不读取游戏或正式存档。
+ * 职责：验证 ABI94 请求编码、期初交易与 journal 原文保持，并确认结果可装配全新 runtime。
+ * 边界：使用假原生响应与内存夹具，不加载 DLL、不读取游戏或正式存档。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.SectorBourseJournalCodec;
 import org.sectorbourse.bootstrap.runtime.CoreSessionBootstrapSpecV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeBootstrapFactory;
@@ -82,9 +81,7 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
     assertTrue(captured.get().contains("\"gameDay\":100"));
     assertEquals(OpeningBalanceClaimApplyStatusV1.POSTED, opening.status());
     assertEquals(1, opening.transactions().size());
-    assertEquals(
-        "opening-basis-stage1b",
-        SectorBourseJournalCodec.decode(opening.journalText()).openingBalance().openingBasisId());
+    assertEquals(JOURNAL_TEXT, opening.journalText());
     assertRuntimeAcceptsTradableCash(opening);
     assertEquals(94, SectorBourseNativeBridge.LIVE_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP);
   }

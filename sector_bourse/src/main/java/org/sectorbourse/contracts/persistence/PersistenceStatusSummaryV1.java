@@ -110,6 +110,30 @@ public final class PersistenceStatusSummaryV1 {
   }
 
   /**
+   * 根据当前单 key committed live handle 创建只读状态摘要。
+   *
+   * @param generationId 当前十位 generation 标识
+   * @param committedSequence 当前 Rust observation sequence
+   * @param writePipelineEnabled 单 key 保存回调是否已绑定
+   * @return 不可变的已绑定摘要
+   */
+  public static PersistenceStatusSummaryV1 singleKeyBound(
+      String generationId, long committedSequence, boolean writePipelineEnabled) {
+    return new PersistenceStatusSummaryV1(
+        true,
+        LoadStatus.ACTIVE,
+        Objects.requireNonNull(generationId, "generationId"),
+        Long.valueOf(committedSequence),
+        null,
+        true,
+        false,
+        writePipelineEnabled,
+        writePipelineEnabled,
+        PersistenceSaveEventV1.NOT_OBSERVED,
+        null);
+  }
+
+  /**
    * 测试游戏持久化地图是否已绑定并被观察。
    *
    * @return 已绑定摘要时为 {@code true}

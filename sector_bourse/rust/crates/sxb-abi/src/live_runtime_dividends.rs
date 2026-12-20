@@ -163,7 +163,7 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                 let account_id = item.account_id().to_owned();
                 let mut runtime_candidate = entry.committed.runtime.clone();
                 let ledger_result = runtime_candidate
-                    .settle_dividend_payment(&mut candidate, &item)
+                    .settle_dividend_payment(&mut candidate, &item, entry.committed.market.view())
                     .map_err(|error| {
                         LiveFailure::with_observation(
                             "SXB-LIVE-DIVIDEND-SETTLEMENT",
@@ -736,9 +736,6 @@ mod tests {
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::{json, Value};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
-
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
     }
@@ -763,7 +760,7 @@ mod tests {
     #[test]
     fn dividend_runtime_register_freeze_pay_and_snapshot_round_trip(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let pure_runtime_state_hash = initialized["stateHash"]
             .as_str()

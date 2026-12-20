@@ -1,12 +1,12 @@
 /*
- * 职责：从一次主线程实时经济观察构建完整的下一日多标的市场包。
+ * 职责：从主线程实时经济观察采集 ABI117 原始日开输入和参与者证据。
  * 输入：当前日、精确 instrument 集合、generation、tick 节奏、流动性和公司策略。
- * 边界：输出必须覆盖全部请求 lane 并保持同一 generation；缺失/重复行情 fail closed，本类不修改运行时或游戏经济。
+ * 边界：只输出原始 OBSERVED/FROZEN lane，不构造最终报价、预算、哈希或 lane 状态；
+ * 旧完整开盘包入口保持 fail closed，最终市场状态只能由 Rust live handle 提交。
  */
 package org.sectorbourse.adapters.starsector.market;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -19,7 +19,7 @@ import java.util.TreeSet;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.StarsectorCompanySettings;
 import org.sectorbourse.adapters.starsector.StarsectorMarketRuntimeSettings;
-import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorConflictAdaptationEngineV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorParticipantFlowCalculatorV1;
@@ -28,9 +28,7 @@ import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
-import org.sectorbourse.bootstrap.runtime.CoreSessionBootstrapSpecV1;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime.IndustryDisruptionValuationPortV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeBootstrapFactory;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanner;
 import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapValuationPortV1;
@@ -39,17 +37,14 @@ import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
-import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
-import org.sectorbourse.contracts.market.FundamentalPriceAnchorPortV1;
-import org.sectorbourse.contracts.market.InstrumentAvailability;
-import org.sectorbourse.contracts.market.InstrumentStatus;
 import org.sectorbourse.contracts.market.MarketLiquidityPolicyV1;
+import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
+import org.sectorbourse.contracts.market.ParticipantOpenInput;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowProjectionV1;
+import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
@@ -59,10 +54,9 @@ import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.Pr
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 
 /**
- * 从一次主线程实时经济观察构建完整的下一日交易包。
+ * 采集首日与下一日原始市场观察。
  *
- * <p>输入包含当前已提交日、精确 instrument 集合、活动 generation、tick 节奏、流动性/公司策略和当前经济 观察。输出必须覆盖请求的每个 lane 且保持同一
- * generation；缺失、重复或无法解释的行情会 fail closed。 本类只做读取和纯规划，不修改游戏经济、运行时、订单、账本或持久化状态。
+ * <p>ABI114/117 路径只序列化原始输入，最终状态由 Rust 构造。旧完整开盘包入口始终失败关闭。
  */
 public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV1 {
   private static final Logger LOG = Logger.getLogger(StarsectorMarketDayOpenSource.class);
@@ -77,13 +71,10 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
           return Collections.emptyMap();
         }
       };
-  private static final long MAX_PARTICIPANT_PRICE_MOVE_BPS = 500L;
-  private static final long MAX_EFFECTIVE_SPREAD_BPS = 400L;
-  private static final long MIN_FLUIDITY_PPM = 100_000L;
+  private static final long RAW_TICK_ALLOCATION_POLICY_VERSION = 1L;
+  private static final long RAW_TICK_SHARE_FACTOR_PPM = 1_000_000L;
   private static final StarsectorMarketLiquidityBootstrapProjectionV1
       LIQUIDITY_BOOTSTRAP_PROJECTION = StarsectorMarketLiquidityBootstrapProjectionV1.INSTANCE;
-  private static final StarsectorMarketDayOpenQuotePortV1 DAY_OPEN_QUOTE =
-      StarsectorMarketDayOpenQuotePortV1.INSTANCE;
 
   private final SectorAPI sector;
   private final GenerationId generationId;
@@ -94,7 +85,6 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final long bootstrapSharesOutstandingUnits;
   private final Price bootstrapFallbackPrice;
-  private final long boardLotSize;
   private final NpcEquityBootstrapPlanner bootstrapPlanner;
   private final ProductionPublicSignalPortV1 publicSignalPort;
   private final IndustryDisruptionValuationPortV1 industryDisruptionValuation;
@@ -104,8 +94,6 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
           StarsectorParticipantFlowCalculatorV1.INSTANCE,
           StarsectorConflictAdaptationEngineV1.INSTANCE,
           StarsectorParticipantMarketDayPlanPortV1.INSTANCE);
-  private final FundamentalPriceAnchorPortV1 fundamentalPriceAnchor =
-      new StarsectorFundamentalPriceAnchorPortV1();
 
   /** 创建实时开日来源；所需依赖不能为空，且 {@code ticksPerDay} 必须有效。 */
   public StarsectorMarketDayOpenSource(
@@ -345,60 +333,102 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       throw new IllegalArgumentException("boardLotSize must be positive");
     }
     Objects.requireNonNull(bootstrapValuationPolicy, "bootstrapValuationPolicy");
-    this.boardLotSize = boardLotSize;
     this.bootstrapPlanner = Objects.requireNonNull(bootstrapPlanner, "bootstrapPlanner");
     this.publicSignalPort = Objects.requireNonNull(publicSignalPort, "publicSignalPort");
     this.industryDisruptionValuation =
         Objects.requireNonNull(industryDisruptionValuation, "industryDisruptionValuation");
   }
 
-  /** 构建并校验指定 lane 集合的完整下一日交易包；经济观察缺少任一精确 lane 时拒绝。 */
+  /** 已退役的完整下一日交易包入口；生产调用 fail closed，改用 {@link #observeRawNextDay}。 */
   @Override
   public MarketDayOpenBundleV1 openNextDay(long currentDayId, List<String> currentInstrumentIds) {
-    return openNextDayInternal(
-        currentDayId,
-        Objects.requireNonNull(currentInstrumentIds, "currentInstrumentIds"),
-        java.util.Collections.<String, FillStagedCommitMarketStateV1>emptyMap());
+    throw new IllegalStateException(
+        "derived day-open bundles are retired; submit raw day-open observations");
   }
 
-  /** {@inheritDoc} */
+  /** 已退役的完整下一日交易包入口；生产调用 fail closed。 */
   @Override
   public MarketDayOpenBundleV1 openNextDay(
       long currentDayId, Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
-    Objects.requireNonNull(currentMarkets, "currentMarkets");
-    List<String> instrumentIds = new ArrayList<String>(currentMarkets.keySet());
-    Collections.sort(instrumentIds);
-    return openNextDayInternal(currentDayId, instrumentIds, currentMarkets);
+    throw new IllegalStateException(
+        "derived day-open bundles are retired; submit raw day-open observations");
   }
 
-  private MarketDayOpenBundleV1 openNextDayInternal(
-      long currentDayId,
-      List<String> currentInstrumentIds,
-      Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
-    Objects.requireNonNull(currentInstrumentIds, "currentInstrumentIds");
+  /**
+   * 为下一市场日收集原始观察和冻结策略输入，不构造任何最终报价、预算、哈希或 lane 状态。
+   *
+   * @param currentDayId 当前已提交市场日
+   * @param currentMarkets 当前已提交 lane 投影，仅用于参与者上下文和前一快照身份
+   * @return 可直接放入 ABI117 请求的严格原始观察
+   */
+  public RawDayOpenPlanV1 observeRawNextDay(
+      long currentDayId, Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
+    Objects.requireNonNull(currentMarkets, "currentMarkets");
     if (currentDayId < 0L) {
       throw new IllegalArgumentException("currentDayId must be non-negative");
     }
-    long nextDay = Math.addExact(currentDayId, 1L);
-    return openDay(nextDay, currentInstrumentIds, currentMarkets);
+    long targetDay = Math.addExact(currentDayId, 1L);
+    List<String> instrumentIds = new ArrayList<String>(currentMarkets.keySet());
+    Collections.sort(instrumentIds);
+    return observeRawDay(targetDay, instrumentIds, currentMarkets);
   }
 
-  /** 使用同一信号与参与者管线构建全新存档的首个市场日。 */
-  public MarketDayOpenBundleV1 openInitialDay(long dayId, List<String> currentInstrumentIds) {
-    Objects.requireNonNull(currentInstrumentIds, "currentInstrumentIds");
-    if (dayId < 0L) {
-      throw new IllegalArgumentException("dayId must be non-negative");
+  /**
+   * 为新存档首个市场日收集与下一日相同格式的原始观察，不构造最终报价、预算、哈希或 lane 状态。
+   *
+   * @param dayId 首日市场日
+   * @param instrumentIds 已选定的初始股票工具
+   * @return 可直接提交给 Rust 首日 bootstrap 的原始观察
+   */
+  public RawDayOpenPlanV1 observeRawInitialDay(long dayId, List<String> instrumentIds) {
+    Objects.requireNonNull(instrumentIds, "instrumentIds");
+    if (dayId < 0L || instrumentIds.isEmpty()) {
+      throw new IllegalArgumentException("dayId must be non-negative and instruments non-empty");
     }
-    return openDay(
+    List<String> sortedInstrumentIds = new ArrayList<String>(instrumentIds);
+    Collections.sort(sortedInstrumentIds);
+    return observeRawDay(
         dayId,
-        currentInstrumentIds,
+        sortedInstrumentIds,
         java.util.Collections.<String, FillStagedCommitMarketStateV1>emptyMap());
   }
 
-  private MarketDayOpenBundleV1 openDay(
+  private RawDayOpenPlanV1 observeRawDay(
       long targetDay,
-      List<String> currentInstrumentIds,
+      List<String> instrumentIds,
       Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
+    DayInputs inputs = collectDayInputs(targetDay, instrumentIds);
+    List<Object> lanes = new ArrayList<Object>();
+    TreeMap<String, ParticipantMarketContextV1> contexts =
+        new TreeMap<String, ParticipantMarketContextV1>();
+    for (String instrumentId : instrumentIds) {
+      NpcEquityBootstrapPlanV1.SelectionV1 selection = inputs.selections.get(instrumentId);
+      FillStagedCommitMarketStateV1 current = currentMarkets.get(instrumentId);
+      if (selection == null && current == null) {
+        throw new IllegalArgumentException(
+            "day-open economy no longer contains instrument " + instrumentId);
+      }
+      if (selection == null) {
+        lanes.add(encodeFrozenRawLane(instrumentId));
+        continue;
+      }
+      ParticipantMarketBootstrapServiceV1.ResultV1 participant =
+          participantFor(selection, current, targetDay, inputs.signalBatches.get(instrumentId))
+              .orElseThrow(
+                  () ->
+                      new IllegalStateException(
+                          "selected instrument is missing participant observation"));
+      contexts.put(instrumentId, participant.context());
+      lanes.add(encodeObservedRawLane(selection, participant));
+    }
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("dayId", Long.valueOf(targetDay));
+    root.put("lanes", lanes);
+    return new RawDayOpenPlanV1(
+        targetDay, LiveRuntimeJsonWriteV1.write(root), Collections.unmodifiableMap(contexts));
+  }
+
+  private DayInputs collectDayInputs(long targetDay, List<String> currentInstrumentIds) {
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
             && CompanyCatalogIdentityModeV1.catalogMarketSet(currentInstrumentIds);
@@ -425,74 +455,94 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     for (NpcEquityBootstrapPlanV1.SelectionV1 selection : plan.selections()) {
       selections.put(selection.instrumentId(), selection);
     }
+    return new DayInputs(selections, signalBatches);
+  }
 
-    Map<String, FillStagedCommitMarketStateV1> markets =
-        new LinkedHashMap<String, FillStagedCommitMarketStateV1>();
-    int changedMarks = 0;
-    for (String instrumentId : currentInstrumentIds) {
-      NpcEquityBootstrapPlanV1.SelectionV1 selection = selections.get(instrumentId);
-      FillStagedCommitMarketStateV1 current = currentMarkets.get(instrumentId);
-      if (selection == null && current == null) {
-        throw new IllegalArgumentException(
-            "next-day economy no longer contains instrument " + instrumentId);
-      }
-      Optional<ParticipantMarketBootstrapServiceV1.ResultV1> participant =
-          participantFor(selection, current, targetDay, signalBatches.get(instrumentId));
-      Price openingReference =
-          current == null
-              ? selection.referencePrice()
-              : selection == null
-                  ? current.snapshot().cleanMark()
-                  : fundamentalPriceAnchor.convergeTowardAnchor(
-                      movePriceByRawBps(
-                          current.snapshot().cleanMark(),
-                          StarsectorPlayerMarketImpactProjectionV1.INSTANCE.openPriceMoveRawBps(
-                              current.impactState())),
-                      selection.referencePrice());
-      FillStagedCommitMarketStateV1 opened =
-          selection == null
-              ? frozenHaltedMarket(
-                  generationId,
-                  targetDay,
-                  ticksPerDay,
-                  instrumentId,
-                  current.snapshot().cleanMark(),
-                  bootstrapSharesOutstandingUnits,
-                  MarketLiquidityPolicyV1.defaults(),
-                  boardLotSize,
-                  frozenStatusFor(current.instrumentStatus()),
-                  // 停牌快照没有新的参与者开盘证据，不能把上一日 context 绑定到新 liquidity snapshot。
-                  Optional
-                      .<org.sectorbourse.contracts.participant.ParticipantMarketContextV1>empty())
-              : nextDayMarket(
-                  generationId,
-                  targetDay,
-                  ticksPerDay,
-                  selection.instrumentId(),
-                  openingReference,
-                  selection.sharesOutstandingUnits(),
-                  selection.liquidityPolicy(),
-                  boardLotSize,
-                  participant);
-      markets.put(instrumentId, opened);
-      if (current != null
-          && !opened.snapshot().cleanMark().equals(current.snapshot().cleanMark())) {
-        changedMarks++;
-      }
-    }
-    String progress =
-        "[SXB][CLOCK] day-open day="
-            + targetDay
-            + " markets="
-            + markets.size()
-            + " moved="
-            + changedMarks;
-    if (changedMarks == 0 && !markets.isEmpty() && !currentMarkets.isEmpty()) {
-      LOG.warn(progress + " diagnostic=SXB-MARKET-FLAT-OPEN");
-    } else {
-      LOG.info(progress);
-    }
-    return new MarketDayOpenBundleV1(targetDay, markets);
+  private static Map<String, Object> encodeObservedRawLane(
+      NpcEquityBootstrapPlanV1.SelectionV1 selection,
+      ParticipantMarketBootstrapServiceV1.ResultV1 participant) {
+    Map<String, Object> lane = new LinkedHashMap<String, Object>();
+    lane.put("kind", "OBSERVED");
+    lane.put("instrumentId", selection.instrumentId());
+    lane.put("externalReferencePriceRaw", Long.valueOf(selection.referencePrice().raw()));
+    lane.put("sharesOutstandingUnits", Long.valueOf(selection.sharesOutstandingUnits()));
+    lane.put("liquidityPolicy", encodeLiquidityPolicy(selection.liquidityPolicy()));
+    lane.put("tickAllocationPolicyVersion", Long.valueOf(RAW_TICK_ALLOCATION_POLICY_VERSION));
+    lane.put("tickShareFactorPpm", Long.valueOf(RAW_TICK_SHARE_FACTOR_PPM));
+    lane.put("companyEvidenceHash", selection.companyEvidenceHash());
+    lane.put("valuationEvidenceHash", selection.valuationEvidenceHash());
+    lane.put("participant", encodeParticipantObservation(participant));
+    return lane;
+  }
+
+  private Map<String, Object> encodeFrozenRawLane(String instrumentId) {
+    Map<String, Object> lane = new LinkedHashMap<String, Object>();
+    lane.put("kind", "FROZEN");
+    lane.put("instrumentId", instrumentId);
+    lane.put("sharesOutstandingUnits", Long.valueOf(bootstrapSharesOutstandingUnits));
+    lane.put("liquidityPolicy", encodeLiquidityPolicy(MarketLiquidityPolicyV1.defaults()));
+    lane.put("tickAllocationPolicyVersion", Long.valueOf(RAW_TICK_ALLOCATION_POLICY_VERSION));
+    lane.put("tickShareFactorPpm", Long.valueOf(RAW_TICK_SHARE_FACTOR_PPM));
+    return lane;
+  }
+
+  private static Map<String, Object> encodeLiquidityPolicy(MarketLiquidityPolicyV1 policy) {
+    Map<String, Object> encoded = new LinkedHashMap<String, Object>();
+    encoded.put("dailyLiquidityRatePpm", Long.valueOf(policy.dailyLiquidityRate().ppm()));
+    encoded.put("totalSpreadRatePpm", Long.valueOf(policy.totalSpreadRate().ppm()));
+    encoded.put("maximumDailyVolumeUnits", Long.valueOf(policy.maximumDailyVolumeUnits()));
+    return encoded;
+  }
+
+  private static Map<String, Object> encodeParticipantObservation(
+      ParticipantMarketBootstrapServiceV1.ResultV1 participant) {
+    ParticipantOpenInput open = participant.openInput();
+    ParticipantLiquidityInput liquidity = participant.liquidityInput();
+    Map<String, Object> encoded = new LinkedHashMap<String, Object>();
+    encoded.put(
+        "expectedWarRiskBpsMinorUnits",
+        Long.valueOf(participant.context().conflictState().expectedWarRiskBps().minorUnits()));
+    encoded.put("previousLiquiditySnapshotHash", liquidity.previousLiquiditySnapshotHash());
+    Map<String, Object> openFields = new LinkedHashMap<String, Object>();
+    openFields.put("inputId", open.inputId());
+    openFields.put("configHash", open.configHash());
+    openFields.put("participantPolicyVersion", Long.valueOf(open.participantPolicyVersion()));
+    openFields.put("instrumentStateVersion", Long.valueOf(open.instrumentStateVersion()));
+    openFields.put("participantStateHash", open.participantStateHash());
+    openFields.put(
+        "previousDaySummaryHash",
+        open.previousDaySummaryHash().isPresent() ? open.previousDaySummaryHash().get() : null);
+    openFields.put("retailActivityDeltaPpm", Long.valueOf(open.retailActivityDeltaPpm().ppm()));
+    openFields.put(
+        "institutionActivityDeltaPpm", Long.valueOf(open.institutionActivityDeltaPpm().ppm()));
+    openFields.put("factionActivityDeltaPpm", Long.valueOf(open.factionActivityDeltaPpm().ppm()));
+    openFields.put("retailParticipationPpm", Long.valueOf(open.retailParticipationPpm().ppm()));
+    openFields.put(
+        "institutionParticipationPpm", Long.valueOf(open.institutionParticipationPpm().ppm()));
+    openFields.put("factionParticipationPpm", Long.valueOf(open.factionParticipationPpm().ppm()));
+    openFields.put(
+        "externalFlowPressureBpsMinorUnits",
+        Long.valueOf(open.externalFlowPressureBps().minorUnits()));
+    openFields.put("attentionPpm", Long.valueOf(open.attentionPpm().ppm()));
+    openFields.put("liquidityStressPpm", Long.valueOf(open.liquidityStressPpm().ppm()));
+    openFields.put("borrowSupplyHintUnits", Long.valueOf(open.borrowSupplyHintUnits().units()));
+    openFields.put("dataQuality", open.dataQuality().name());
+    encoded.put("open", openFields);
+    Map<String, Object> liquidityFields = new LinkedHashMap<String, Object>();
+    liquidityFields.put("inputId", liquidity.inputId());
+    liquidityFields.put("retailFlowPpm", Long.valueOf(liquidity.retailFlowPpm().ppm()));
+    liquidityFields.put("institutionFlowPpm", Long.valueOf(liquidity.institutionFlowPpm().ppm()));
+    liquidityFields.put("factionFlowPpm", Long.valueOf(liquidity.factionFlowPpm().ppm()));
+    liquidityFields.put(
+        "retailParticipationPpm", Long.valueOf(liquidity.retailParticipationPpm().ppm()));
+    liquidityFields.put(
+        "institutionParticipationPpm", Long.valueOf(liquidity.institutionParticipationPpm().ppm()));
+    liquidityFields.put(
+        "factionParticipationPpm", Long.valueOf(liquidity.factionParticipationPpm().ppm()));
+    liquidityFields.put(
+        "flowPressureBpsMinorUnits", Long.valueOf(liquidity.flowPressureBps().minorUnits()));
+    encoded.put("liquidity", liquidityFields);
+    return encoded;
   }
 
   private Optional<ParticipantMarketBootstrapServiceV1.ResultV1> participantFor(
@@ -652,215 +702,44 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         5);
   }
 
-  /** 使用规范 RateBps 原始单位推进价格，保留亚基点市场噪声。 */
-  private static Price movePriceByRawBps(Price referencePrice, long moveRawBps) {
-    BigInteger delta =
-        BigInteger.valueOf(referencePrice.raw())
-            .multiply(BigInteger.valueOf(moveRawBps))
-            .divide(BigInteger.valueOf(RateBps.RATIO_DENOMINATOR));
-    if (delta.signum() == 0 && moveRawBps != 0L) {
-      delta = BigInteger.valueOf(moveRawBps > 0L ? 1L : -1L);
+  /** 下一市场日的原始观察计划和仅用于后续参与者规划的上下文。 */
+  public static final class RawDayOpenPlanV1 {
+    private final long dayId;
+    private final String dayJson;
+    private final Map<String, ParticipantMarketContextV1> contexts;
+
+    private RawDayOpenPlanV1(
+        long dayId, String dayJson, Map<String, ParticipantMarketContextV1> contexts) {
+      this.dayId = dayId;
+      this.dayJson = Objects.requireNonNull(dayJson, "dayJson");
+      this.contexts = Objects.requireNonNull(contexts, "contexts");
     }
-    long moved =
-        BigInteger.valueOf(referencePrice.raw())
-            .add(delta)
-            .max(BigInteger.ONE)
-            .min(BigInteger.valueOf(Price.MAX_RAW))
-            .longValueExact();
-    return Price.ofRaw(moved);
-  }
 
-  /** 把参与者流量压力扣除战争风险后夹紧到市场日允许的开盘价格移动。 */
-  static long participantOpenPriceMoveRawBps(long flowPressureRawBps, long expectedWarRiskRawBps) {
-    long netPressure = Math.subtractExact(flowPressureRawBps, expectedWarRiskRawBps);
-    long cap = Math.multiplyExact(MAX_PARTICIPANT_PRICE_MOVE_BPS, RateBps.RAW_PER_BPS);
-    return Math.max(-cap, Math.min(cap, netPressure));
-  }
-
-  /** 将政策价差、供应压力与战争风险按基点合成；压力 ppm 必须先除以 10,000。 */
-  static long effectiveSpreadBps(long baseSpreadBps, long stressPpm, long warRiskBps) {
-    long pressureBps = Math.max(0L, stressPpm) / 10_000L;
-    long riskPremiumBps = Math.max(0L, warRiskBps) / 2L;
-    long combined = Math.max(0L, baseSpreadBps) + pressureBps + riskPremiumBps;
-    return Math.min(MAX_EFFECTIVE_SPREAD_BPS, combined);
-  }
-
-  private static long multiplyPpm(long value, long ppm) {
-    return BigInteger.valueOf(value)
-        .multiply(BigInteger.valueOf(ppm))
-        .divide(BigInteger.valueOf(RatePpm.UNIT_INTERVAL_MAX_PPM))
-        .longValueExact();
-  }
-
-  private static FillStagedCommitMarketStateV1 nextDayMarket(
-      GenerationId generationId,
-      long dayId,
-      int ticksPerDay,
-      String instrumentId,
-      Price referencePrice,
-      long sharesOutstandingUnits,
-      MarketLiquidityPolicyV1 liquidityPolicy,
-      long boardLotSize) {
-    return nextDayMarket(
-        generationId,
-        dayId,
-        ticksPerDay,
-        instrumentId,
-        referencePrice,
-        sharesOutstandingUnits,
-        liquidityPolicy,
-        boardLotSize,
-        Optional.<ParticipantMarketBootstrapServiceV1.ResultV1>empty());
-  }
-
-  private static FillStagedCommitMarketStateV1 nextDayMarket(
-      GenerationId generationId,
-      long dayId,
-      int ticksPerDay,
-      String instrumentId,
-      Price referencePrice,
-      long sharesOutstandingUnits,
-      MarketLiquidityPolicyV1 liquidityPolicy,
-      long boardLotSize,
-      Optional<ParticipantMarketBootstrapServiceV1.ResultV1> participant) {
-    StarsectorMarketLiquidityBootstrapProjectionV1.ResultV1 liquidity =
-        LIQUIDITY_BOOTSTRAP_PROJECTION.calculate(
-            sharesOutstandingUnits, ticksPerDay, referencePrice, liquidityPolicy);
-    Price adjustedReference = referencePrice;
-    Price adjustedBid = liquidity.bid();
-    Price adjustedAsk = liquidity.ask();
-    long adjustedBaseVolume = liquidity.baseVolumeUnits();
-    long adjustedTickBudget = liquidity.tickBudgetUnits();
-    long adjustedPlayerBudget = liquidity.playerBudgetUnits();
-    if (participant.isPresent()) {
-      ParticipantFlowProjectionV1 projection = participant.get().projection();
-      long warRiskRawBps =
-          participant.get().context().conflictState().expectedWarRiskBps().minorUnits();
-      long warRiskBps = warRiskRawBps / RateBps.RAW_PER_BPS;
-      long pressureRawBps =
-          participantOpenPriceMoveRawBps(
-              projection.observation().flowPressureBps().minorUnits(), warRiskRawBps);
-      adjustedReference = movePriceByRawBps(referencePrice, pressureRawBps);
-      long stressPpm = projection.observation().liquidityStressPpm().ppm();
-      long baseSpreadBps = liquidityPolicy.totalSpreadRate().ppm() / 100L;
-      long effectiveSpreadBps = effectiveSpreadBps(baseSpreadBps, stressPpm, warRiskBps);
-      StarsectorMarketDayOpenQuotePortV1.Quote quote =
-          DAY_OPEN_QUOTE.quote(adjustedReference, effectiveSpreadBps);
-      adjustedBid = quote.bid();
-      adjustedAsk = quote.ask();
-      long fluidityPpm =
-          Math.max(
-              MIN_FLUIDITY_PPM,
-              RatePpm.UNIT_INTERVAL_MAX_PPM - Math.min(RatePpm.UNIT_INTERVAL_MAX_PPM, stressPpm));
-      long scaledBase = multiplyPpm(liquidity.baseVolumeUnits(), fluidityPpm);
-      adjustedTickBudget = Math.max(1L, scaledBase / ticksPerDay);
-      try {
-        adjustedBaseVolume = Math.multiplyExact(adjustedTickBudget, (long) ticksPerDay);
-      } catch (ArithmeticException overflow) {
-        throw new IllegalArgumentException("participant base volume overflow", overflow);
-      }
-      adjustedPlayerBudget = adjustedBaseVolume;
+    /** 返回目标市场日。 */
+    public long dayId() {
+      return dayId;
     }
-    CoreSessionBootstrapSpecV1 spec =
-        participant.isPresent()
-            ? new CoreSessionBootstrapSpecV1(
-                "runtime-market-day-open",
-                generationId,
-                instrumentId,
-                dayId,
-                ticksPerDay,
-                adjustedReference,
-                adjustedBid,
-                adjustedAsk,
-                adjustedBaseVolume,
-                adjustedTickBudget,
-                adjustedPlayerBudget,
-                impactPolicy(),
-                reservationPolicy(),
-                java.util.Collections
-                    .<org.sectorbourse.contracts.ledger.LedgerTransaction>emptyList(),
-                boardLotSize,
-                Optional.of(participant.get().openInput()),
-                Optional.of(participant.get().liquidityInput()),
-                Optional.of(participant.get().context()))
-            : new CoreSessionBootstrapSpecV1(
-                "runtime-market-day-open",
-                generationId,
-                instrumentId,
-                dayId,
-                ticksPerDay,
-                adjustedReference,
-                adjustedBid,
-                adjustedAsk,
-                adjustedBaseVolume,
-                adjustedTickBudget,
-                adjustedPlayerBudget,
-                impactPolicy(),
-                reservationPolicy(),
-                java.util.Collections
-                    .<org.sectorbourse.contracts.ledger.LedgerTransaction>emptyList(),
-                boardLotSize);
-    return CoreSessionRuntimeBootstrapFactory.createMarketState(spec);
+
+    /** 返回可直接放入 ABI117 {@code dayOpenFacts} 数组的原始观察对象。 */
+    public String dayJson() {
+      return dayJson;
+    }
+
+    /** 返回下一轮参与者规划需要的上下文，按标的排序。 */
+    public Map<String, ParticipantMarketContextV1> participantContexts() {
+      return contexts;
+    }
   }
 
-  private static FillStagedCommitMarketStateV1 frozenHaltedMarket(
-      GenerationId generationId,
-      long dayId,
-      int ticksPerDay,
-      String instrumentId,
-      Price referencePrice,
-      long sharesOutstandingUnits,
-      MarketLiquidityPolicyV1 liquidityPolicy,
-      long boardLotSize,
-      InstrumentStatus status,
-      Optional<org.sectorbourse.contracts.participant.ParticipantMarketContextV1>
-          participantContext) {
-    FillStagedCommitMarketStateV1 active =
-        nextDayMarket(
-            generationId,
-            dayId,
-            ticksPerDay,
-            instrumentId,
-            referencePrice,
-            sharesOutstandingUnits,
-            liquidityPolicy,
-            boardLotSize);
-    return new FillStagedCommitMarketStateV1(
-        active.snapshot(),
-        active.dayState(),
-        active.impactState(),
-        status,
-        InstrumentAvailability.HALTED,
-        active.executablePrice(),
-        participantContext);
-  }
+  private static final class DayInputs {
+    private final Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections;
+    private final Map<String, PublicMarketSignalBatchV1> signalBatches;
 
-  /**
-   * 只把已有明确终态继续保留为终态；单个开盘计划缺少当日选择时只能视为暂停。
-   *
-   * <p>旧路径把所有缺少 economy selection 的现有市场都写成 DELIST_PENDING，导致新档开局在
-   * 下一交易日后随机出现“退市中”。退市必须由公司生命周期权威状态决定，市场开盘源不能推断。
-   */
-  static InstrumentStatus frozenStatusFor(InstrumentStatus current) {
-    return current == InstrumentStatus.DELIST_PENDING
-            || current == InstrumentStatus.TERMINATION_PENDING
-            || current == InstrumentStatus.SETTLED
-        ? current
-        : InstrumentStatus.SUSPENDED;
-  }
-
-  private static FillImpactTransitionPolicyV1 impactPolicy() {
-    return FillImpactTransitionPolicyV1.create(
-        RatePpm.ofUnitInterval(1_000_000L),
-        // 自然饱和曲线在当日流动性完全成交时产生约 400 bps 累计冲击；
-        // 800 bps 振幅使 100 亿中位公司单笔 1000 万买单的次日冲击控制在约 0.69%。
-        RateBps.ofBps(800L),
-        RateBps.ofBps(800L),
-        RateBps.ofBps(0L),
-        FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION);
-  }
-
-  private static OrderReservationPolicyV1 reservationPolicy() {
-    return StarsectorOrderSettings.load();
+    private DayInputs(
+        Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections,
+        Map<String, PublicMarketSignalBatchV1> signalBatches) {
+      this.selections = Objects.requireNonNull(selections, "selections");
+      this.signalBatches = Objects.requireNonNull(signalBatches, "signalBatches");
+    }
   }
 }

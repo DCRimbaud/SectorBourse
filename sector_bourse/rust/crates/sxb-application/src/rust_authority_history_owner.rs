@@ -14,8 +14,7 @@
 use crate::generation_assembly::decode_legacy_history_part_only;
 use crate::{
     decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot, ApplicationError,
-    ApplicationErrorCode, CompanyCatalogRustRekeyV1, LegacyHistoryPartV1, LiveCashStockRuntimeV1,
-    LiveCashStockSnapshotV1,
+    ApplicationErrorCode, CompanyCatalogRustRekeyV1, LegacyHistoryPartV1, LiveCashStockSnapshotV1,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -248,11 +247,6 @@ impl RustAuthorityHistoryOwnerV1 {
                 live_runtime.generation_id()
             )));
         }
-        LiveCashStockRuntimeV1::restore(live_runtime.clone()).map_err(|error| {
-            failure(format!(
-                "live runtime closure failed during HISTORY binding: {error}"
-            ))
-        })?;
         let live_runtime_payload = encode_live_cash_stock_snapshot(&live_runtime)
             .map_err(|error| failure(format!("live runtime encoding failed: {error}")))?;
         let live_runtime_payload_hash = sha256_hex(live_runtime_payload.as_bytes());

@@ -17,10 +17,6 @@ final class SectorBourseJournalCanonicalHash {
     MessageDigest digest = digest();
     update(digest, "SXB_SECTOR_BOURSE_JOURNAL_V1");
     update(digest, value.openingBalance().snapshotHash());
-    if (!value.walletJournal().intents().isEmpty()) {
-      update(digest, "WALLET_JOURNAL");
-      update(digest, value.walletJournal().snapshotHash());
-    }
     java.util.List<org.sectorbourse.contracts.company.CompanyCatalogBindingV1> bindings =
         value.companyCatalogBindings().bindings();
     if (!bindings.isEmpty()) {

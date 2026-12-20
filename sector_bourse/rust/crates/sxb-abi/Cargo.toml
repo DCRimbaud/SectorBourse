@@ -22,6 +22,7 @@ sxb-orders.workspace = true
 sxb-products.workspace = true
 sxb-risk = { path = "../sxb-risk" }
 sxb-settlement = { path = "../sxb-settlement" }
+sxb-snapshot-vnext = { path = "../sxb-snapshot-vnext" }
 sxb-statestore.workspace = true
 sxb-types.workspace = true
 

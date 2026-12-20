@@ -57,6 +57,7 @@ pub(crate) fn repay_debt(handle_id: u64, source: &str) -> String {
                     &request.account_id,
                     Money::from_minor_units(request.amount_minor_units),
                     &request.idempotency_key,
+                    entry.committed.market.view(),
                 )
                 .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
             let result_json = serde_json::to_value(DebtRepaymentResultView {
@@ -109,8 +110,6 @@ mod tests {
     use serde_json::{json, Value};
     use std::sync::{Mutex, MutexGuard};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     fn test_guard() -> MutexGuard<'static, ()> {
@@ -126,7 +125,7 @@ mod tests {
     #[test]
     fn debt_repayment_rejects_non_positive_amount() -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = initialized["handleId"]
             .as_u64()
             .ok_or("handleId is missing")?;

@@ -44,9 +44,7 @@ use crate::live_termination::{
     LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
     LiveTerminationSettlementRecordV1,
 };
-use crate::official_close::{
-    OfficialCloseErrorV1, OfficialCloseHistoryV1, MAX_OFFICIAL_CLOSE_TICKS_PER_DAY,
-};
+use crate::official_close::OfficialCloseHistoryV1;
 use crate::{
     commodity_cashflow_transaction, dividend_payment_item_transaction, fund_settlement_transaction,
     AccountsRuntimeV1, CompanyCatalogRustRekeyV1, FundSettlementLedgerPlanV1,
@@ -59,10 +57,10 @@ use sxb_corporate::{DividendPaymentItemV1, DividendPaymentStatusV1, DividendRunt
 use sxb_funds::{FundRuntimeOwnerV1, FundSettlementIntentV1};
 use sxb_ledger::{
     AccountCode, AtomicPublicationStatus, AtomicTransactionRequest, CommitResult, InMemoryLedger,
-    InMemoryStagedLedger, LedgerErrorCode, LedgerPosting, LedgerSnapshot, LedgerStatus,
-    LedgerTransaction, LedgerTransactionKind,
+    InMemoryStagedLedger, LedgerErrorCode, LedgerPartitionVersion, LedgerPosting, LedgerSnapshot,
+    LedgerStatus, LedgerTransaction, LedgerTransactionKind,
 };
-use sxb_market::{ImpactState, LiquiditySnapshot};
+use sxb_market::LiquiditySnapshot;
 use sxb_math::{checked_multiply, mul_div_ceiling};
 use sxb_orders::{
     AdvancedOrderSchedulerV1, AdvancedSchedulerDayBoundaryCommandV1,
@@ -98,6 +96,7 @@ use sxb_risk::{
     StockBorrowPoolSnapshotV1, StockBorrowPoolV1, StockBorrowRecallResultV1, StockRiskPolicyV1,
     StockRiskResultV1,
 };
+use sxb_settlement::TerminationPositionAccountV1;
 use sxb_short::{
     encode_short_position_book_snapshot, ShortCoverFillInputV1, ShortCoverFillPlanV1,
     ShortOpenFillInputV1, ShortOpenFillPlanV1, ShortPositionBookV1, ShortTradeError,
@@ -108,16 +107,18 @@ use sxb_types::{
     RATE_BPS_RATIO_DENOMINATOR, RATE_PPM_UNIT_DENOMINATOR,
 };
 
-#[cfg(test)]
+// 旧双 owner 测试依赖已删除的 runtime quote/tick API，由 live_market_session_tests 替代。
+#[cfg(any())]
 mod advanced_scheduler_runtime_tests;
 
-pub(crate) const SNAPSHOT_SCHEMA_VERSION: u32 = 1;
+pub(crate) const SNAPSHOT_SCHEMA_VERSION: u32 = 2;
 const MAX_IDENTIFIER_BYTES: usize = 256;
 const AUTO_BATCH_MAX_PARTICIPATION_BPS: u64 = 1_000;
-const MARKET_MATH_ALGORITHM_VERSION: &str = "market-math-liquidity-v2";
 const DEBT_DAILY_INTEREST_BPS: i64 = 5;
 const COMMODITY_FULL_CASH_CONTRACT_POLICY_ID: &str = "commodity-contract-cash-1x-v1";
 const COMMODITY_FULL_CASH_MARGIN_POLICY_ID: &str = "commodity-margin-cash-1x-v1";
+const WORKFLOW_TERMINATION_BUSINESS_KEY_PREFIX: &str = "sector_bourse.termination-batch/";
+const ABI6_LEGACY_TERMINATION_EVENT_PREFIX: &str = "term-event-";
 
 /// live runtime 的稳定失败类别。
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -365,12 +366,8 @@ impl LiveAccountBootstrapV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LiveCashStockConfigV1 {
     generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    ticks_per_day: u32,
     max_active_orders: u64,
     reservation_policy: OrderReservationPolicyV1,
-    quotes: Vec<LiquiditySnapshot>,
     accounts: Vec<LiveAccountBootstrapV1>,
 }
 
@@ -379,36 +376,14 @@ impl LiveCashStockConfigV1 {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         generation_id: GenerationId,
-        day_id: u64,
-        tick: u64,
-        ticks_per_day: u32,
         max_active_orders: u64,
         reservation_policy: OrderReservationPolicyV1,
-        mut quotes: Vec<LiquiditySnapshot>,
         mut accounts: Vec<LiveAccountBootstrapV1>,
     ) -> Result<Self, LiveRuntimeError> {
-        if ticks_per_day == 0 || ticks_per_day as usize > MAX_OFFICIAL_CLOSE_TICKS_PER_DAY {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidConfig,
-                "ticksPerDay must be between one and the supported official close range",
-            ));
-        }
-        if tick >= u64::from(ticks_per_day) {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidConfig,
-                "initial tick must be below ticksPerDay",
-            ));
-        }
         if max_active_orders == 0 {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidConfig,
                 "maxActiveOrders must be positive",
-            ));
-        }
-        if quotes.is_empty() {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidConfig,
-                "at least one market quote is required",
             ));
         }
         if accounts.is_empty() {
@@ -416,37 +391,6 @@ impl LiveCashStockConfigV1 {
                 LiveRuntimeErrorCode::InvalidConfig,
                 "at least one account is required",
             ));
-        }
-        quotes.sort_by(|left, right| left.instrument_id().cmp(right.instrument_id()));
-        let mut instruments = BTreeSet::new();
-        for quote in &quotes {
-            if !instruments.insert(quote.instrument_id().to_owned()) {
-                return Err(failure(
-                    LiveRuntimeErrorCode::DuplicateInstrument,
-                    quote.instrument_id(),
-                ));
-            }
-            if quote.generation_id() != generation_id.to_string()
-                || quote.day_id() != day_id
-                || quote.tick() != tick
-            {
-                return Err(failure(
-                    LiveRuntimeErrorCode::GenerationMismatch,
-                    format!(
-                        "quote {} is not fenced to the initial runtime",
-                        quote.instrument_id()
-                    ),
-                ));
-            }
-            let recomputed = quote
-                .recompute_hash()
-                .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
-            if recomputed != quote.snapshot_hash() {
-                return Err(failure(
-                    LiveRuntimeErrorCode::InvalidMarketState,
-                    "market quote hash does not re-derive",
-                ));
-            }
         }
         accounts.sort_by(|left, right| left.account_id().cmp(right.account_id()));
         let mut account_ids = BTreeSet::new();
@@ -459,12 +403,6 @@ impl LiveCashStockConfigV1 {
                 ));
             }
             for lot in account.positions() {
-                if !instruments.contains(lot.instrument_id()) {
-                    return Err(failure(
-                        LiveRuntimeErrorCode::UnknownInstrument,
-                        lot.instrument_id(),
-                    ));
-                }
                 if !lot_ids.insert(lot.lot_id().to_owned()) {
                     return Err(failure(
                         LiveRuntimeErrorCode::InvalidConfig,
@@ -475,12 +413,8 @@ impl LiveCashStockConfigV1 {
         }
         Ok(Self {
             generation_id,
-            day_id,
-            tick,
-            ticks_per_day,
             max_active_orders,
             reservation_policy,
-            quotes,
             accounts,
         })
     }
@@ -489,30 +423,6 @@ impl LiveCashStockConfigV1 {
     #[must_use]
     pub const fn generation_id(&self) -> GenerationId {
         self.generation_id
-    }
-
-    /// 返回初始交易日身份。
-    #[must_use]
-    pub const fn day_id(&self) -> u64 {
-        self.day_id
-    }
-
-    /// 返回初始全局单调 live tick。
-    #[must_use]
-    pub const fn tick(&self) -> u64 {
-        self.tick
-    }
-
-    /// 返回当前游戏日内的局部 tick；跨日时从零重新开始。
-    #[must_use]
-    pub fn local_tick(&self) -> u64 {
-        local_tick_for(self.tick, self.ticks_per_day)
-    }
-
-    /// 返回每个交易日的 tick 数。
-    #[must_use]
-    pub const fn ticks_per_day(&self) -> u32 {
-        self.ticks_per_day
     }
 
     /// 返回每个账户的活动订单上限。
@@ -527,24 +437,11 @@ impl LiveCashStockConfigV1 {
         &self.reservation_policy
     }
 
-    /// 返回按标的身份确定性排序的报价。
-    #[must_use]
-    pub fn quotes(&self) -> &[LiquiditySnapshot] {
-        &self.quotes
-    }
-
     /// 返回按账户身份确定性排序的账户引导值。
     #[must_use]
     pub fn accounts(&self) -> &[LiveAccountBootstrapV1] {
         &self.accounts
     }
-}
-
-/// 一次玩家成交对报价的候选冲击；成交成功后由同一运行时候选发布。
-#[derive(Clone, Debug)]
-struct PlayerImpactPlanV1 {
-    next_quote: LiquiditySnapshot,
-    temporary_impact: RateBps,
 }
 
 /// 单个现金股票订单的纯预览结果。
@@ -934,39 +831,6 @@ pub struct LiveTickReceiptV1 {
 }
 
 impl LiveTickReceiptV1 {
-    pub(crate) fn new(
-        request_id: String,
-        from_day_id: u64,
-        from_tick: u64,
-        to_day_id: u64,
-        to_tick: u64,
-        fill_ids: Vec<String>,
-        expired_order_ids: Vec<String>,
-    ) -> Result<Self, LiveRuntimeError> {
-        let request_id = require_identifier(request_id, "requestId", MAX_IDENTIFIER_BYTES)?;
-        if fill_ids.windows(2).any(|pair| pair[0] >= pair[1]) {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidConfig,
-                "tick receipt fill identities are not strictly ordered",
-            ));
-        }
-        if expired_order_ids.windows(2).any(|pair| pair[0] >= pair[1]) {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidConfig,
-                "tick receipt expired identities are not strictly ordered",
-            ));
-        }
-        Ok(Self {
-            request_id,
-            from_day_id,
-            from_tick,
-            to_day_id,
-            to_tick,
-            fill_ids,
-            expired_order_ids,
-        })
-    }
-
     /// 返回调用方幂等身份。
     #[must_use]
     pub fn request_id(&self) -> &str {
@@ -1224,12 +1088,8 @@ impl LiveCommodityExpiryOutcomeV1 {
 pub struct LiveCashStockSnapshotV1 {
     schema_version: u32,
     generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    ticks_per_day: u32,
     max_active_orders: u64,
     reservation_policy: OrderReservationPolicyV1,
-    quotes: BTreeMap<String, LiquiditySnapshot>,
     account_ids: BTreeSet<String>,
     ledger: LedgerSnapshot,
     positions: RuntimePositionSnapshotV1,
@@ -1243,10 +1103,6 @@ pub struct LiveCashStockSnapshotV1 {
     commodity_contract_policy: CommodityContractPolicyV1,
     commodity_margin_policy: CommodityMarginPolicyV1,
     commodity_contract_book: CommodityContractBookV1,
-    official_close_history: OfficialCloseHistoryV1,
-    tick_consumed: BTreeMap<String, u64>,
-    day_consumed: BTreeMap<String, u64>,
-    tick_receipts: BTreeMap<String, LiveTickReceiptV1>,
     termination_receipts: Vec<LiveTerminationSettlementRecordV1>,
     state_hash: String,
 }
@@ -1391,12 +1247,12 @@ impl LiveCashStockSnapshotV1 {
     pub(crate) fn new_with_termination_receipts_and_commodity(
         schema_version: u32,
         generation_id: GenerationId,
-        day_id: u64,
-        tick: u64,
-        ticks_per_day: u32,
+        _day_id: u64,
+        _tick: u64,
+        _ticks_per_day: u32,
         max_active_orders: u64,
         reservation_policy: OrderReservationPolicyV1,
-        mut quotes: Vec<LiquiditySnapshot>,
+        _quotes: Vec<LiquiditySnapshot>,
         mut account_ids: Vec<String>,
         ledger: LedgerSnapshot,
         positions: RuntimePositionSnapshotV1,
@@ -1410,10 +1266,10 @@ impl LiveCashStockSnapshotV1 {
         commodity_contract_policy: CommodityContractPolicyV1,
         commodity_margin_policy: CommodityMarginPolicyV1,
         commodity_contract_book: CommodityContractBookV1,
-        official_close_history: OfficialCloseHistoryV1,
-        tick_consumed: BTreeMap<String, u64>,
-        day_consumed: BTreeMap<String, u64>,
-        mut tick_receipts: Vec<LiveTickReceiptV1>,
+        _official_close_history: OfficialCloseHistoryV1,
+        _tick_consumed: BTreeMap<String, u64>,
+        _day_consumed: BTreeMap<String, u64>,
+        _tick_receipts: Vec<LiveTickReceiptV1>,
         termination_receipts: Vec<LiveTerminationSettlementRecordV1>,
     ) -> Result<Self, LiveRuntimeError> {
         if schema_version != SNAPSHOT_SCHEMA_VERSION {
@@ -1422,27 +1278,10 @@ impl LiveCashStockSnapshotV1 {
                 "live snapshot schema version mismatch",
             ));
         }
-        if ticks_per_day == 0
-            || ticks_per_day as usize > MAX_OFFICIAL_CLOSE_TICKS_PER_DAY
-            || max_active_orders == 0
-        {
+        if max_active_orders == 0 {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidConfig,
-                "live snapshot ticksPerDay or order limit is invalid",
-            ));
-        }
-        quotes.sort_by(|left, right| left.instrument_id().cmp(right.instrument_id()));
-        let mut quote_map = BTreeMap::new();
-        for quote in quotes {
-            let key = quote.instrument_id().to_owned();
-            if quote_map.insert(key.clone(), quote).is_some() {
-                return Err(failure(LiveRuntimeErrorCode::DuplicateInstrument, key));
-            }
-        }
-        if quote_map.is_empty() {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidConfig,
-                "live snapshot requires at least one quote",
+                "live snapshot order limit is invalid",
             ));
         }
         account_ids.sort();
@@ -1457,26 +1296,6 @@ impl LiveCashStockSnapshotV1 {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidConfig,
                 "live snapshot requires at least one account",
-            ));
-        }
-        official_close_history
-            .validate()
-            .map_err(|error| child(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
-        official_close_history
-            .validate_against_runtime(
-                day_id,
-                tick.checked_rem(u64::from(ticks_per_day)).unwrap_or(0),
-                ticks_per_day,
-            )
-            .map_err(|error| child(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
-        if !official_close_history
-            .instrument_ids()
-            .iter()
-            .all(|instrument_id| quote_map.contains_key(instrument_id))
-        {
-            return Err(failure(
-                LiveRuntimeErrorCode::SnapshotMismatch,
-                "official close history references an unknown quote instrument",
             ));
         }
         if margin_capacity.generation_id() != generation_id {
@@ -1569,33 +1388,22 @@ impl LiveCashStockSnapshotV1 {
         let mut circuit_breakers = BTreeMap::new();
         for state in circuit_breaker_states {
             let instrument_id = state.instrument_id().to_owned();
-            if !quote_map.contains_key(&instrument_id)
-                || state.policy() != expected_breaker_policy
+            if state.policy() != expected_breaker_policy
                 || circuit_breakers
                     .insert(instrument_id.clone(), state)
                     .is_some()
             {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
-                    format!(
-                        "circuit breaker instrument {instrument_id} is outside the runtime or duplicated"
-                    ),
+                    format!("circuit breaker instrument {instrument_id} is duplicated"),
                 ));
             }
-        }
-        if !circuit_breakers.is_empty() && circuit_breakers.len() != quote_map.len() {
-            return Err(failure(
-                LiveRuntimeErrorCode::SnapshotMismatch,
-                "circuit breaker state set does not cover every quote",
-            ));
         }
         liquidation_plans.sort_by(|left, right| left.account_id().cmp(right.account_id()));
         let expected_risk_policy_id = StockRiskPolicyV1::current_retail_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?
             .policy_id()
             .to_owned();
-        let current_tick = i64::try_from(tick)
-            .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let mut liquidation_plan_map = BTreeMap::new();
         for plan in liquidation_plans {
             LiquidationPlanSnapshotV1::new(plan.clone()).map_err(|error| {
@@ -1608,7 +1416,6 @@ impl LiveCashStockSnapshotV1 {
             if !checked_accounts.contains(&account_id)
                 || plan.risk_policy_id() != expected_risk_policy_id
                 || plan.last_risk_evidence().state_generation() != generation_id
-                || plan.last_risk_evidence().as_of_tick() > current_tick
                 || liquidation_plan_map
                     .insert(account_id.clone(), plan)
                     .is_some()
@@ -1619,22 +1426,9 @@ impl LiveCashStockSnapshotV1 {
                 ));
             }
         }
-        tick_receipts.sort_by(|left, right| left.request_id.cmp(&right.request_id));
-        let mut receipts = BTreeMap::new();
-        for receipt in tick_receipts {
-            if receipts
-                .insert(receipt.request_id.clone(), receipt)
-                .is_some()
-            {
-                return Err(failure(
-                    LiveRuntimeErrorCode::IdempotencyConflict,
-                    "duplicate tick receipt identity",
-                ));
-            }
-        }
         let commodity_contract_book = validate_commodity_contract_owner(
             &checked_accounts,
-            day_id,
+            commodity_contract_book.current_game_day(),
             &commodity_contract_policy,
             &commodity_margin_policy,
             &commodity_contract_book,
@@ -1643,12 +1437,8 @@ impl LiveCashStockSnapshotV1 {
         let mut snapshot = Self {
             schema_version,
             generation_id,
-            day_id,
-            tick,
-            ticks_per_day,
             max_active_orders,
             reservation_policy,
-            quotes: quote_map,
             account_ids: checked_accounts,
             ledger,
             positions,
@@ -1662,10 +1452,6 @@ impl LiveCashStockSnapshotV1 {
             commodity_contract_policy,
             commodity_margin_policy,
             commodity_contract_book,
-            official_close_history,
-            tick_consumed,
-            day_consumed,
-            tick_receipts: receipts,
             termination_receipts: termination_store.records().cloned().collect(),
             state_hash: String::new(),
         };
@@ -1685,30 +1471,6 @@ impl LiveCashStockSnapshotV1 {
         self.generation_id
     }
 
-    /// 返回当前日。
-    #[must_use]
-    pub const fn day_id(&self) -> u64 {
-        self.day_id
-    }
-
-    /// 返回当前全局单调 live tick。
-    #[must_use]
-    pub const fn tick(&self) -> u64 {
-        self.tick
-    }
-
-    /// 返回当前游戏日内的局部 tick；跨日时从零重新开始。
-    #[must_use]
-    pub fn local_tick(&self) -> u64 {
-        local_tick_for(self.tick, self.ticks_per_day)
-    }
-
-    /// 返回每个交易日的 tick 数。
-    #[must_use]
-    pub const fn ticks_per_day(&self) -> u32 {
-        self.ticks_per_day
-    }
-
     /// 返回每个账户的活动订单上限。
     #[must_use]
     pub const fn max_active_orders(&self) -> u64 {
@@ -1719,12 +1481,6 @@ impl LiveCashStockSnapshotV1 {
     #[must_use]
     pub const fn reservation_policy(&self) -> &OrderReservationPolicyV1 {
         &self.reservation_policy
-    }
-
-    /// 返回按标的身份索引的规范报价。
-    #[must_use]
-    pub const fn quotes(&self) -> &BTreeMap<String, LiquiditySnapshot> {
-        &self.quotes
     }
 
     /// 返回全部运行时账户身份。
@@ -1807,30 +1563,6 @@ impl LiveCashStockSnapshotV1 {
         &self.commodity_contract_book
     }
 
-    /// 返回认证官方收盘观测与历史。
-    #[must_use]
-    pub const fn official_close_history(&self) -> &OfficialCloseHistoryV1 {
-        &self.official_close_history
-    }
-
-    /// 返回各标的已消耗的 tick 预算。
-    #[must_use]
-    pub const fn tick_consumed(&self) -> &BTreeMap<String, u64> {
-        &self.tick_consumed
-    }
-
-    /// 返回各标的已消耗的日预算。
-    #[must_use]
-    pub const fn day_consumed(&self) -> &BTreeMap<String, u64> {
-        &self.day_consumed
-    }
-
-    /// 返回按请求身份索引的 tick 回执。
-    #[must_use]
-    pub const fn tick_receipts(&self) -> &BTreeMap<String, LiveTickReceiptV1> {
-        &self.tick_receipts
-    }
-
     /// 返回持久化终止回执数量。
     #[must_use]
     pub fn termination_receipt_count(&self) -> usize {
@@ -1857,23 +1589,6 @@ impl LiveCashStockSnapshotV1 {
         dividend_payment_item_identities: &BTreeMap<String, String>,
     ) -> Result<Self, LiveRuntimeError> {
         rekey.validate()?;
-        let mut quotes = Vec::with_capacity(self.quotes.len());
-        for quote in self.quotes.values() {
-            quotes.push(
-                quote
-                    .rekey_company_catalog(
-                        &rekey.instrument_ids,
-                        &rekey.impact_state_hashes,
-                        &rekey.participant_open_input_hashes,
-                    )
-                    .map_err(|error| {
-                        failure(
-                            LiveRuntimeErrorCode::InvalidMarketState,
-                            format!("live quote company migration failed: {error}"),
-                        )
-                    })?,
-            );
-        }
         let ledger = self
             .ledger
             .rekey_company_catalog_with_dividend_identities(
@@ -1977,17 +1692,6 @@ impl LiveCashStockSnapshotV1 {
                 },
             )?);
         }
-        let official_close_history = self
-            .official_close_history
-            .rekey_company_catalog(rekey)
-            .map_err(|error| {
-                failure(
-                    LiveRuntimeErrorCode::InvalidConfig,
-                    format!("official close company migration failed: {error}"),
-                )
-            })?;
-        let tick_consumed = remap_consumption(&self.tick_consumed, rekey)?;
-        let day_consumed = remap_consumption(&self.day_consumed, rekey)?;
         let termination_store =
             LiveTerminationReceiptStoreV1::new(self.termination_receipts.clone())?;
         let termination_receipts = termination_store
@@ -1998,12 +1702,12 @@ impl LiveCashStockSnapshotV1 {
         Self::new_with_termination_receipts_and_commodity(
             self.schema_version,
             self.generation_id,
-            self.day_id,
-            self.tick,
-            self.ticks_per_day,
+            0,
+            0,
+            1,
             self.max_active_orders,
             self.reservation_policy.clone(),
-            quotes,
+            Vec::new(),
             self.account_ids.iter().cloned().collect(),
             ledger,
             positions,
@@ -2017,10 +1721,11 @@ impl LiveCashStockSnapshotV1 {
             self.commodity_contract_policy.clone(),
             self.commodity_margin_policy.clone(),
             self.commodity_contract_book.clone(),
-            official_close_history,
-            tick_consumed,
-            day_consumed,
-            self.tick_receipts.values().cloned().collect(),
+            OfficialCloseHistoryV1::empty()
+                .map_err(|error| failure(LiveRuntimeErrorCode::InvalidConfig, error.to_string()))?,
+            BTreeMap::new(),
+            BTreeMap::new(),
+            Vec::new(),
             termination_receipts,
         )
     }
@@ -2039,12 +1744,8 @@ impl LiveCashStockSnapshotV1 {
 #[derive(Clone)]
 pub struct LiveCashStockRuntimeV1 {
     generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    ticks_per_day: u32,
     max_active_orders: u64,
     reservation_policy: OrderReservationPolicyV1,
-    quotes: BTreeMap<String, LiquiditySnapshot>,
     account_ids: BTreeSet<String>,
     accounts: AccountsRuntimeV1,
     margin_capacity: MarginCapacityBookV1,
@@ -2056,20 +1757,19 @@ pub struct LiveCashStockRuntimeV1 {
     commodity_contract_policy: CommodityContractPolicyV1,
     commodity_margin_policy: CommodityMarginPolicyV1,
     commodity_contract_book: CommodityContractBookV1,
-    official_close_history: OfficialCloseHistoryV1,
-    tick_consumed: BTreeMap<String, u64>,
-    day_consumed: BTreeMap<String, u64>,
-    tick_receipts: BTreeMap<String, LiveTickReceiptV1>,
     termination_receipts: LiveTerminationReceiptStoreV1,
 }
 
 impl LiveCashStockRuntimeV1 {
-    /// 从报价和账户引导值初始化确定性运行时。
-    pub fn initialize(config: LiveCashStockConfigV1) -> Result<Self, LiveRuntimeError> {
+    /// 从账户引导值和唯一 committed 市场视图初始化执行运行时。
+    pub fn initialize(
+        config: LiveCashStockConfigV1,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Self, LiveRuntimeError> {
         let mut ledger = InMemoryStagedLedger::new(InMemoryLedger::new());
         let mut positions = InMemoryPositionLotStore::empty();
         for account in &config.accounts {
-            if let Some(transaction) = opening_balance_transaction(account, config.tick)? {
+            if let Some(transaction) = opening_balance_transaction(account, market.ledger_tick())? {
                 ledger
                     .commit_direct(transaction)
                     .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
@@ -2097,18 +1797,6 @@ impl LiveCashStockRuntimeV1 {
                 format!("initial owner composition failed: {error}"),
             )
         })?;
-        let mut day_consumed = BTreeMap::new();
-        for quote in &config.quotes {
-            day_consumed.insert(
-                quote.instrument_id().to_owned(),
-                u64::try_from(quote.daily_player_consumed().units()).map_err(|_| {
-                    failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        "daily consumed quantity is negative",
-                    )
-                })?,
-            );
-        }
         let borrow_policy = StockBorrowPoolPolicyV1::current_default().map_err(|error| {
             child(
                 LiveRuntimeErrorCode::InvalidConfig,
@@ -2116,7 +1804,8 @@ impl LiveCashStockRuntimeV1 {
             )
         })?;
         let mut stock_borrow_pools = Vec::new();
-        for quote in &config.quotes {
+        for state in market.clock().lanes().markets().values() {
+            let quote = state.snapshot();
             if !is_equity_instrument(quote.instrument_id()) {
                 continue;
             }
@@ -2135,17 +1824,24 @@ impl LiveCashStockRuntimeV1 {
                     })?,
             );
         }
+        let quotes = market
+            .clock()
+            .lanes()
+            .markets()
+            .values()
+            .map(|state| state.snapshot().clone())
+            .collect::<Vec<_>>();
         let circuit_breaker_states =
-            initial_circuit_breaker_states(&config.quotes, config.tick, config.day_id)?;
+            initial_circuit_breaker_states(&quotes, market.ledger_tick(), market.day_id())?;
         let snapshot = LiveCashStockSnapshotV1::new_with_termination_receipts(
             SNAPSHOT_SCHEMA_VERSION,
             config.generation_id,
-            config.day_id,
-            config.tick,
-            config.ticks_per_day,
+            0,
+            0,
+            1,
             config.max_active_orders,
             config.reservation_policy,
-            config.quotes,
+            Vec::new(),
             config
                 .accounts
                 .iter()
@@ -2172,15 +1868,18 @@ impl LiveCashStockRuntimeV1 {
             circuit_breaker_states,
             Vec::new(),
             BTreeMap::new(),
-            day_consumed,
+            BTreeMap::new(),
             Vec::new(),
             Vec::new(),
         )?;
-        Self::restore(snapshot)
+        Self::restore(snapshot, market)
     }
 
     /// 恢复完整直接快照，并重新校验所有跨 owner 闭包。
-    pub fn restore(snapshot: LiveCashStockSnapshotV1) -> Result<Self, LiveRuntimeError> {
+    pub fn restore(
+        snapshot: LiveCashStockSnapshotV1,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Self, LiveRuntimeError> {
         let recomputed = crate::live_runtime_codec::compute_state_hash(&snapshot)?;
         if snapshot.state_hash != recomputed {
             return Err(failure(
@@ -2203,11 +1902,18 @@ impl LiveCashStockRuntimeV1 {
                     format!("termination receipt restore failed: {error}"),
                 )
             })?;
+        let quote_map = market
+            .clock()
+            .lanes()
+            .markets()
+            .iter()
+            .map(|(id, state)| (id.clone(), state.snapshot().clone()))
+            .collect::<BTreeMap<_, _>>();
         let circuit_breaker_states = restore_circuit_breaker_states(
-            &snapshot.quotes,
+            &quote_map,
             snapshot.circuit_breaker_states,
-            snapshot.tick,
-            snapshot.day_id,
+            market.ledger_tick(),
+            market.day_id(),
         )?;
         let borrow_policy = StockBorrowPoolPolicyV1::current_default().map_err(|error| {
             child(
@@ -2233,12 +1939,8 @@ impl LiveCashStockRuntimeV1 {
         }
         let runtime = Self {
             generation_id: snapshot.generation_id,
-            day_id: snapshot.day_id,
-            tick: snapshot.tick,
-            ticks_per_day: snapshot.ticks_per_day,
             max_active_orders: snapshot.max_active_orders,
             reservation_policy: snapshot.reservation_policy,
-            quotes: snapshot.quotes,
             account_ids: snapshot.account_ids,
             accounts,
             margin_capacity: snapshot.margin_capacity,
@@ -2250,13 +1952,9 @@ impl LiveCashStockRuntimeV1 {
             commodity_contract_policy: snapshot.commodity_contract_policy,
             commodity_margin_policy: snapshot.commodity_margin_policy,
             commodity_contract_book: snapshot.commodity_contract_book,
-            official_close_history: snapshot.official_close_history,
-            tick_consumed: snapshot.tick_consumed,
-            day_consumed: snapshot.day_consumed,
-            tick_receipts: snapshot.tick_receipts,
             termination_receipts,
         };
-        runtime.validate_state()?;
+        runtime.validate_state_with_market(market)?;
         Ok(runtime)
     }
 
@@ -2265,12 +1963,12 @@ impl LiveCashStockRuntimeV1 {
         LiveCashStockSnapshotV1::new_with_termination_receipts_and_commodity(
             SNAPSHOT_SCHEMA_VERSION,
             self.generation_id,
-            self.day_id,
-            self.tick,
-            self.ticks_per_day,
+            0,
+            0,
+            1,
             self.max_active_orders,
             self.reservation_policy.clone(),
-            self.quotes.values().cloned().collect(),
+            Vec::new(),
             self.account_ids.iter().cloned().collect(),
             self.accounts
                 .ledger()
@@ -2290,10 +1988,11 @@ impl LiveCashStockRuntimeV1 {
             self.commodity_contract_policy.clone(),
             self.commodity_margin_policy.clone(),
             self.commodity_contract_book.clone(),
-            self.official_close_history.clone(),
-            self.tick_consumed.clone(),
-            self.day_consumed.clone(),
-            self.tick_receipts.values().cloned().collect(),
+            OfficialCloseHistoryV1::empty()
+                .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error.to_string()))?,
+            BTreeMap::new(),
+            BTreeMap::new(),
+            Vec::new(),
             self.termination_receipts.records().cloned().collect(),
         )
     }
@@ -2304,45 +2003,18 @@ impl LiveCashStockRuntimeV1 {
     }
 
     /// 从严格规范 JSON 恢复运行时。
-    pub fn restore_canonical_snapshot(source: &str) -> Result<Self, LiveRuntimeError> {
+    pub fn restore_canonical_snapshot(
+        source: &str,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Self, LiveRuntimeError> {
         let snapshot = crate::live_runtime_codec::decode_live_cash_stock_snapshot(source)?;
-        Self::restore(snapshot)
+        Self::restore(snapshot, market)
     }
 
     /// 返回当前保存代。
     #[must_use]
     pub const fn generation_id(&self) -> GenerationId {
         self.generation_id
-    }
-
-    /// 返回当前日 身份。
-    #[must_use]
-    pub const fn day_id(&self) -> u64 {
-        self.day_id
-    }
-
-    /// 返回当前全局单调 live tick。
-    #[must_use]
-    pub const fn tick(&self) -> u64 {
-        self.tick
-    }
-
-    /// 返回当前游戏日内的局部 tick；跨日时从零重新开始。
-    #[must_use]
-    pub fn local_tick(&self) -> u64 {
-        local_tick_for(self.tick, self.ticks_per_day)
-    }
-
-    /// 返回指定交易日内的 tick 序号。
-    #[must_use]
-    pub const fn ticks_per_day(&self) -> u32 {
-        self.ticks_per_day
-    }
-
-    /// 按标的身份返回规范报价。
-    #[must_use]
-    pub const fn quotes(&self) -> &BTreeMap<String, LiquiditySnapshot> {
-        &self.quotes
     }
 
     /// 返回全部运行时账户身份。
@@ -2417,29 +2089,12 @@ impl LiveCashStockRuntimeV1 {
         &self.commodity_contract_book
     }
 
-    /// 返回认证官方收盘观测与历史。
-    #[must_use]
-    pub const fn official_close_history(&self) -> &OfficialCloseHistoryV1 {
-        &self.official_close_history
-    }
-
-    /// 返回各标的当前 tick 已消耗的玩家流动性预算。
-    #[must_use]
-    pub const fn tick_consumed(&self) -> &BTreeMap<String, u64> {
-        &self.tick_consumed
-    }
-
-    /// 返回各标的当前日已消耗的玩家流动性预算。
-    #[must_use]
-    pub const fn day_consumed(&self) -> &BTreeMap<String, u64> {
-        &self.day_consumed
-    }
-
     /// 为一个账户预留影子保证金容量；风险快照只能由当前 runtime 派生，失败不修改 registry。
     pub fn reserve_margin_capacity(
         &mut self,
         account_id: &str,
         request: &ReserveRequestV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<MarginCapacityReserveResultV1, LiveRuntimeError> {
         self.require_account(account_id)?;
         let replay = self
@@ -2469,7 +2124,7 @@ impl LiveCashStockRuntimeV1 {
                 "margin capacity request references a future ledger version",
             ));
         }
-        let risk = self.stock_risk_result(account_id)?;
+        let risk = self.stock_risk_result(account_id, market)?;
         let snapshot = match risk {
             StockRiskResultV1::Available(snapshot) => snapshot,
             StockRiskResultV1::Unavailable(reason) => {
@@ -2517,6 +2172,7 @@ impl LiveCashStockRuntimeV1 {
         borrow_id: &str,
         recall_tick: i64,
         buy_in_window_ticks: i64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<StockBorrowRecallResultV1, LiveRuntimeError> {
         let mut candidate = self.clone();
         let result = candidate.recall_borrow_inner(
@@ -2524,8 +2180,9 @@ impl LiveCashStockRuntimeV1 {
             borrow_id,
             recall_tick,
             buy_in_window_ticks,
+            market,
         )?;
-        candidate.validate_state()?;
+        candidate.validate_state_with_market(market)?;
         *self = candidate;
         Ok(result)
     }
@@ -2536,9 +2193,10 @@ impl LiveCashStockRuntimeV1 {
         borrow_id: &str,
         recall_tick: i64,
         buy_in_window_ticks: i64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<StockBorrowRecallResultV1, LiveRuntimeError> {
         self.require_account(account_id)?;
-        let current_tick = i64::try_from(self.tick)
+        let current_tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         if recall_tick != current_tick {
             return Err(failure(
@@ -2580,9 +2238,10 @@ impl LiveCashStockRuntimeV1 {
         borrow_id: &str,
         evidence_hash: String,
         execution_tick: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<String, LiveRuntimeError> {
         self.require_account(account_id)?;
-        if execution_tick != self.tick {
+        if execution_tick != market.ledger_tick() {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "buy-in tick must equal the current runtime tick",
@@ -2598,7 +2257,7 @@ impl LiveCashStockRuntimeV1 {
             .find_committed_transaction(account_id, &transaction_id)
             .is_some()
         {
-            self.validate_state()?;
+            self.validate_state_with_market(market)?;
             return Ok(transaction_id);
         }
         let mut candidate = self.clone();
@@ -2607,11 +2266,18 @@ impl LiveCashStockRuntimeV1 {
             account_id,
             &instrument_id,
             "buy-in-priority",
+            market,
         )?;
-        candidate.require_buy_in_inner(account_id, borrow_id, evidence_hash, execution_tick)?;
+        candidate.require_buy_in_inner(
+            account_id,
+            borrow_id,
+            evidence_hash,
+            execution_tick,
+            market,
+        )?;
         let transaction_id =
-            candidate.execute_buy_in_fill_inner(account_id, borrow_id, execution_tick)?;
-        candidate.validate_state()?;
+            candidate.execute_buy_in_fill_inner(account_id, borrow_id, execution_tick, market)?;
+        candidate.validate_state_with_market(market)?;
         *self = candidate;
         Ok(transaction_id)
     }
@@ -2622,9 +2288,10 @@ impl LiveCashStockRuntimeV1 {
         borrow_id: &str,
         evidence_hash: String,
         execution_tick: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         self.require_account(account_id)?;
-        if execution_tick != self.tick {
+        if execution_tick != market.ledger_tick() {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "buy-in tick must equal the current runtime tick",
@@ -2664,8 +2331,9 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         borrow_id: &str,
         execution_tick: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<String, LiveRuntimeError> {
-        if execution_tick != self.tick {
+        if execution_tick != market.ledger_tick() {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "buy-in fill tick must equal the current runtime tick",
@@ -2715,7 +2383,9 @@ impl LiveCashStockRuntimeV1 {
                     "buy-in has no matching short lot",
                 )
             })?;
-        let quote = self.require_current_instrument(lot.instrument_id())?;
+        let quote = market
+            .quote(lot.instrument_id())
+            .ok_or_else(|| failure(LiveRuntimeErrorCode::UnknownInstrument, lot.instrument_id()))?;
         let fill_price = quote.ask();
         let quantity = lot.quantity();
         let notional = checked_notional(fill_price, quantity)?;
@@ -2740,7 +2410,7 @@ impl LiveCashStockRuntimeV1 {
                 self.cash_balance(account_id)?,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?
-            .with_loan_financing(self.certified_loan_capacity(account_id)?)
+            .with_loan_financing(self.certified_loan_capacity(account_id, market)?)
             .with_debt_financing(Money::from_minor_units(i64::MAX)),
             &lot,
         )
@@ -2789,10 +2459,11 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         borrow_id: &str,
         game_day: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<StockBorrowAccrualResultV1, LiveRuntimeError> {
         let mut candidate = self.clone();
-        let result = candidate.accrue_borrow_fee_inner(account_id, borrow_id, game_day)?;
-        candidate.validate_state()?;
+        let result = candidate.accrue_borrow_fee_inner(account_id, borrow_id, game_day, market)?;
+        candidate.validate_state_with_market(market)?;
         *self = candidate;
         Ok(result)
     }
@@ -2802,9 +2473,10 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         borrow_id: &str,
         game_day: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<StockBorrowAccrualResultV1, LiveRuntimeError> {
         self.require_account(account_id)?;
-        if game_day != self.day_id {
+        if game_day != market.day_id() {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "borrow fee day must equal the current runtime day",
@@ -2833,7 +2505,7 @@ impl LiveCashStockRuntimeV1 {
                     .find(|contract| contract.borrow_id() == borrow_id)
             })
             .map(|contract| contract.instrument_id().to_owned())
-            .and_then(|instrument_id| self.quotes.get(&instrument_id))
+            .and_then(|instrument_id| market.quote(&instrument_id))
             .map(LiquiditySnapshot::clean_mark)
             .ok_or_else(|| {
                 failure(
@@ -2860,7 +2532,11 @@ impl LiveCashStockRuntimeV1 {
             );
             if result.status() == StockBorrowAccrualStatusV1::Applied {
                 let transaction = Self::build_borrow_fee_transaction(
-                    account_id, borrow_id, game_day, self.tick, fee,
+                    account_id,
+                    borrow_id,
+                    game_day,
+                    market.ledger_tick(),
+                    fee,
                 )?;
                 self.accounts
                     .commit_ledger_transaction(transaction)
@@ -2931,6 +2607,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         account_id: &str,
         game_day: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         let transaction_id = stable_id(
             "borrow-fee-settlement",
@@ -2953,7 +2630,7 @@ impl LiveCashStockRuntimeV1 {
         if payable.minor_units() <= 0 {
             return Ok(());
         }
-        let split = self.certified_obligation_payment_split(account_id, payable)?;
+        let split = self.certified_obligation_payment_split(account_id, payable, market)?;
         let cash_paid = split.cash_paid;
         let loan_drawn = split.loan_drawn;
         let debt_rolled = split.debt_rolled;
@@ -2985,7 +2662,7 @@ impl LiveCashStockRuntimeV1 {
             transaction_id,
             account_id.to_owned(),
             stable_token("live-borrow-fee-settlement", &[account_id, &day]),
-            self.tick,
+            market.ledger_tick(),
             LedgerTransactionKind::ObligationPayment,
             LedgerStatus::Committed,
             Some(stable_id(
@@ -3006,9 +2683,12 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn settle_borrow_day_end(&mut self) -> Result<(), LiveRuntimeError> {
-        let game_day = self.day_id;
-        let tick = i64::try_from(self.tick)
+    fn settle_borrow_day_end(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        let game_day = market.day_id();
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let fee_targets = self
             .stock_borrow_pools
@@ -3025,11 +2705,11 @@ impl LiveCashStockRuntimeV1 {
             .collect::<Vec<_>>();
         for (account_id, borrow_id, last_accrual_day) in fee_targets {
             if last_accrual_day != Some(game_day) {
-                self.accrue_borrow_fee_inner(&account_id, &borrow_id, game_day)?;
+                self.accrue_borrow_fee_inner(&account_id, &borrow_id, game_day, market)?;
             }
         }
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
-            self.settle_borrow_fee_payable(&account_id, game_day)?;
+            self.settle_borrow_fee_payable(&account_id, game_day, market)?;
         }
 
         let recall_targets = self
@@ -3048,11 +2728,11 @@ impl LiveCashStockRuntimeV1 {
                 )
             })
             .collect::<Vec<_>>();
-        let buy_in_window_ticks = i64::from(self.ticks_per_day)
+        let buy_in_window_ticks = i64::from(market.ticks_per_day())
             .checked_mul(2)
             .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "buy-in window overflow"))?;
         for (account_id, borrow_id) in recall_targets {
-            self.recall_borrow_inner(&account_id, &borrow_id, tick, buy_in_window_ticks)?;
+            self.recall_borrow_inner(&account_id, &borrow_id, tick, buy_in_window_ticks, market)?;
         }
 
         let due_targets = self
@@ -3083,9 +2763,21 @@ impl LiveCashStockRuntimeV1 {
                 &account_id,
                 &instrument_id,
                 "buy-in-priority",
+                market,
             )?;
-            self.require_buy_in_inner(&account_id, &borrow_id, evidence, self.tick)?;
-            match self.execute_buy_in_fill_inner(&account_id, &borrow_id, self.tick) {
+            self.require_buy_in_inner(
+                &account_id,
+                &borrow_id,
+                evidence,
+                market.ledger_tick(),
+                market,
+            )?;
+            match self.execute_buy_in_fill_inner(
+                &account_id,
+                &borrow_id,
+                market.ledger_tick(),
+                market,
+            ) {
                 Ok(_) => {}
                 Err(error) if error.code() == LiveRuntimeErrorCode::InsufficientCash => {
                     // 进入 BUY_IN_REQUIRED 后保留强制回补义务，避免现金不足冻结整个市场时钟。
@@ -3094,8 +2786,8 @@ impl LiveCashStockRuntimeV1 {
             }
         }
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
-            self.accrue_debt_interest(&account_id, game_day)?;
-            self.settle_interest_payable(&account_id, game_day)?;
+            self.accrue_debt_interest(&account_id, game_day, market)?;
+            self.settle_interest_payable(&account_id, game_day, market)?;
         }
         Ok(())
     }
@@ -3105,6 +2797,7 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         instrument_id: &str,
         reason: &str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         // CloseShort 订单当前只绑定账户和标的，成交器按 FIFO 选择空头批次。
         // 强制买券会改变 lot/borrow 基础，因此同一标的上的活动回补单必须先全部撤销。
@@ -3140,7 +2833,7 @@ impl LiveCashStockRuntimeV1 {
                 version,
                 OrderStatus::Cancelled,
                 OrderReasonCode::InstrumentSuspended,
-                self.tick,
+                market.ledger_tick(),
                 self.generation_id,
                 stable_id(
                     reason,
@@ -3154,7 +2847,7 @@ impl LiveCashStockRuntimeV1 {
                 0,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-            self.cancel(&command)?;
+            self.cancel(&command, market)?;
         }
         Ok(())
     }
@@ -3179,20 +2872,23 @@ impl LiveCashStockRuntimeV1 {
             })
     }
 
-    fn observe_risk_confirmations(&mut self) -> Result<(), LiveRuntimeError> {
-        let tick = i64::try_from(self.tick)
+    fn observe_risk_confirmations(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let policy_id = StockRiskPolicyV1::current_retail_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?
             .policy_id()
             .to_owned();
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
-            let risk = self.stock_risk_result(&account_id)?;
+            let risk = self.stock_risk_result(&account_id, market)?;
             let StockRiskResultV1::Available(snapshot) = risk else {
                 continue;
             };
-            let risk_price_valid = self.risk_price_valid_for_account(&account_id)?;
-            let snapshot_hash = self.risk_evidence_hash(&account_id, &snapshot)?;
+            let risk_price_valid = self.risk_price_valid_for_account(&account_id, market)?;
+            let snapshot_hash = self.risk_evidence_hash(&account_id, &snapshot, market)?;
             let evidence = LiquidationRiskEvidenceV1::new(tick, self.generation_id, snapshot_hash)
                 .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
             let input = LiquidationConfirmationInputV1::new(
@@ -3231,8 +2927,12 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn risk_price_valid_for_account(&self, account_id: &str) -> Result<bool, LiveRuntimeError> {
-        let tick = i64::try_from(self.tick)
+    fn risk_price_valid_for_account(
+        &self,
+        account_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<bool, LiveRuntimeError> {
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let mut instruments = self
             .accounts
@@ -3273,13 +2973,14 @@ impl LiveCashStockRuntimeV1 {
         &self,
         account_id: &str,
         snapshot: &sxb_risk::StockRiskSnapshotV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiquidationRiskEvidenceV1, LiveRuntimeError> {
-        let tick = i64::try_from(self.tick)
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         LiquidationRiskEvidenceV1::new(
             tick,
             self.generation_id,
-            self.risk_evidence_hash(account_id, snapshot)?,
+            self.risk_evidence_hash(account_id, snapshot, market)?,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))
     }
@@ -3345,7 +3046,10 @@ impl LiveCashStockRuntimeV1 {
         Ok(true)
     }
 
-    fn record_liquidation_plan_fills(&mut self) -> Result<(), LiveRuntimeError> {
+    fn record_liquidation_plan_fills(
+        &mut self,
+        _market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
             let Some(mut plan) = self.liquidation_plans.remove(&account_id) else {
                 continue;
@@ -3426,15 +3130,18 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn submit_confirmed_liquidation_batches(&mut self) -> Result<Vec<String>, LiveRuntimeError> {
+    fn submit_confirmed_liquidation_batches(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Vec<String>, LiveRuntimeError> {
         let mut order_ids = Vec::new();
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
             let Some(confirmation) = self.risk_confirmation_states.get(&account_id).cloned() else {
-                self.cancel_active_liquidation_orders(&account_id)?;
+                self.cancel_active_liquidation_orders(&account_id, market)?;
                 continue;
             };
             if !confirmation.is_confirmed() {
-                self.cancel_active_liquidation_orders(&account_id)?;
+                self.cancel_active_liquidation_orders(&account_id, market)?;
                 continue;
             }
             let confirmed_tick = confirmation.confirmed_tick().ok_or_else(|| {
@@ -3443,20 +3150,20 @@ impl LiveCashStockRuntimeV1 {
                     "confirmed liquidation state has no confirmed tick",
                 )
             })?;
-            if !self.risk_price_valid_for_account(&account_id)? {
-                self.cancel_active_liquidation_orders(&account_id)?;
+            if !self.risk_price_valid_for_account(&account_id, market)? {
+                self.cancel_active_liquidation_orders(&account_id, market)?;
                 continue;
             }
-            let risk = self.stock_risk_result(&account_id)?;
+            let risk = self.stock_risk_result(&account_id, market)?;
             let StockRiskResultV1::Available(snapshot) = risk else {
-                self.cancel_active_liquidation_orders(&account_id)?;
+                self.cancel_active_liquidation_orders(&account_id, market)?;
                 continue;
             };
             if !snapshot.requires_liquidation() || snapshot.positions().is_empty() {
-                self.cancel_active_liquidation_orders(&account_id)?;
+                self.cancel_active_liquidation_orders(&account_id, market)?;
                 continue;
             }
-            self.cancel_open_risk_orders_for_account(&account_id)?;
+            self.cancel_open_risk_orders_for_account(&account_id, market)?;
 
             let existing_plan = match self.liquidation_plans.get(&account_id).cloned() {
                 Some(plan) if plan.status().is_active() => Some(plan),
@@ -3479,8 +3186,8 @@ impl LiveCashStockRuntimeV1 {
                 }
             }
 
-            let elapsed = self
-                .tick
+            let elapsed = market
+                .ledger_tick()
                 .checked_sub(u64::try_from(confirmed_tick).map_err(|_| {
                     failure(
                         LiveRuntimeErrorCode::SnapshotMismatch,
@@ -3499,6 +3206,7 @@ impl LiveCashStockRuntimeV1 {
                 confirmed_tick,
                 &snapshot,
                 existing_plan,
+                market,
             )?;
             if let Some(plan) = updated_plan {
                 self.liquidation_plans.insert(account_id, plan);
@@ -3511,14 +3219,17 @@ impl LiveCashStockRuntimeV1 {
         Ok(order_ids)
     }
 
-    fn reconcile_liquidation_lifecycle(&mut self) -> Result<(), LiveRuntimeError> {
+    fn reconcile_liquidation_lifecycle(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         for account_id in self.account_ids.iter().cloned().collect::<Vec<_>>() {
-            let risk = self.stock_risk_result(&account_id)?;
+            let risk = self.stock_risk_result(&account_id, market)?;
             if matches!(
                 &risk,
                 StockRiskResultV1::Available(snapshot) if !snapshot.can_open_risk()
             ) {
-                self.cancel_open_risk_orders_for_account(&account_id)?;
+                self.cancel_open_risk_orders_for_account(&account_id, market)?;
             }
             let risk_snapshot = match &risk {
                 StockRiskResultV1::Available(snapshot) => Some(snapshot),
@@ -3528,20 +3239,20 @@ impl LiveCashStockRuntimeV1 {
                 .risk_confirmation_states
                 .get(&account_id)
                 .is_some_and(LiquidationConfirmationStateV1::is_confirmed);
-            let risk_price_valid = self.risk_price_valid_for_account(&account_id)?;
+            let risk_price_valid = self.risk_price_valid_for_account(&account_id, market)?;
             let requires_liquidation =
                 risk_snapshot.is_some_and(|snapshot| snapshot.requires_liquidation());
             let stop_plan = !confirmed || !risk_price_valid || !requires_liquidation;
 
             let Some(mut plan) = self.liquidation_plans.remove(&account_id) else {
                 // 没有持久计划时，任何活动强平订单都是孤儿订单，不能继续执行。
-                self.cancel_active_liquidation_orders(&account_id)?;
+                self.cancel_active_liquidation_orders(&account_id, market)?;
                 continue;
             };
 
             let had_pending = plan.pending_batch().is_some();
             if stop_plan || plan.pending_batch().is_none() {
-                self.cancel_active_liquidation_orders(&account_id)?;
+                self.cancel_active_liquidation_orders(&account_id, market)?;
             }
             if stop_plan && had_pending {
                 Self::close_liquidation_plan_pending(
@@ -3551,12 +3262,12 @@ impl LiveCashStockRuntimeV1 {
             }
             if stop_plan && plan.status().is_active() {
                 if let (Some(snapshot), true) = (risk_snapshot, risk_price_valid) {
-                    let evidence = self.liquidation_risk_evidence(&account_id, snapshot)?;
+                    let evidence = self.liquidation_risk_evidence(&account_id, snapshot, market)?;
                     plan.complete_if_target_reached(snapshot, &evidence)
                         .map_err(|error| child(LiveRuntimeErrorCode::RecoveryRequired, error))?;
                 }
             } else {
-                self.cancel_open_risk_orders_for_account(&account_id)?;
+                self.cancel_open_risk_orders_for_account(&account_id, market)?;
             }
             self.liquidation_plans.insert(account_id, plan);
         }
@@ -3581,6 +3292,7 @@ impl LiveCashStockRuntimeV1 {
     fn cancel_active_liquidation_orders(
         &mut self,
         account_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         let active = self
             .accounts
@@ -3616,7 +3328,7 @@ impl LiveCashStockRuntimeV1 {
                 version,
                 OrderStatus::Cancelled,
                 OrderReasonCode::InstrumentSuspended,
-                self.tick,
+                market.ledger_tick(),
                 self.generation_id,
                 stable_id(
                     "liquidation-cancel",
@@ -3625,7 +3337,7 @@ impl LiveCashStockRuntimeV1 {
                 0,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-            self.cancel(&command)?;
+            self.cancel(&command, market)?;
         }
         Ok(())
     }
@@ -3633,6 +3345,7 @@ impl LiveCashStockRuntimeV1 {
     fn cancel_open_risk_orders_for_account(
         &mut self,
         account_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         let active = self
             .accounts
@@ -3669,7 +3382,7 @@ impl LiveCashStockRuntimeV1 {
                 version,
                 OrderStatus::Cancelled,
                 OrderReasonCode::InstrumentSuspended,
-                self.tick,
+                market.ledger_tick(),
                 self.generation_id,
                 stable_id(
                     "liquidation-cancel-open-risk",
@@ -3678,7 +3391,7 @@ impl LiveCashStockRuntimeV1 {
                 0,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-            self.cancel(&command)?;
+            self.cancel(&command, market)?;
         }
         Ok(())
     }
@@ -3686,23 +3399,21 @@ impl LiveCashStockRuntimeV1 {
     fn liquidation_budget_snapshot(
         &self,
         snapshot: &sxb_risk::StockRiskSnapshotV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiquidationBudgetSnapshotV1, LiveRuntimeError> {
-        let tick = i64::try_from(self.tick)
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let mut budgets = Vec::with_capacity(snapshot.positions().len());
         let mut budget_tokens = Vec::with_capacity(snapshot.positions().len());
         for position in snapshot.positions() {
-            let quote = self.require_current_instrument(position.instrument_id())?;
-            let tick_consumed = self
-                .tick_consumed
-                .get(position.instrument_id())
-                .copied()
-                .unwrap_or(0);
-            let day_consumed = self
-                .day_consumed
-                .get(position.instrument_id())
-                .copied()
-                .unwrap_or(0);
+            let quote = market.quote(position.instrument_id()).ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::UnknownInstrument,
+                    position.instrument_id(),
+                )
+            })?;
+            let tick_consumed = market.tick_consumed(position.instrument_id())?;
+            let day_consumed = market.day_consumed(position.instrument_id())?;
             let remaining_tick = quantity_remaining(
                 quote.tick_budget().units(),
                 tick_consumed,
@@ -3745,6 +3456,7 @@ impl LiveCashStockRuntimeV1 {
         confirmed_tick: i64,
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         evidence: &LiquidationRiskEvidenceV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<Option<LiquidationPlanV1>, LiveRuntimeError> {
         let position_version = self.accounts.positions().committed_version(account_id);
         let position_hash = self
@@ -3759,7 +3471,14 @@ impl LiveCashStockRuntimeV1 {
                 .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "position quantity"))?;
             largest_position_units = largest_position_units.max(signed_units);
             maximum_lot_size = maximum_lot_size.max(
-                self.require_current_instrument(position.instrument_id())?
+                market
+                    .quote(position.instrument_id())
+                    .ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::UnknownInstrument,
+                            position.instrument_id(),
+                        )
+                    })?
                     .lot_size_units()
                     .units(),
             );
@@ -3773,7 +3492,12 @@ impl LiveCashStockRuntimeV1 {
             if position.initial_margin().minor_units() <= 0 {
                 return Ok(None);
             }
-            let quote = self.require_current_instrument(position.instrument_id())?;
+            let quote = market.quote(position.instrument_id()).ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::UnknownInstrument,
+                    position.instrument_id(),
+                )
+            })?;
             let gap_raw = if position.is_long() {
                 quote.clean_mark().raw().checked_sub(quote.bid().raw())
             } else {
@@ -3836,7 +3560,7 @@ impl LiveCashStockRuntimeV1 {
             &[
                 account_id,
                 &confirmed_tick.to_string(),
-                &self.tick.to_string(),
+                &market.ledger_tick().to_string(),
                 evidence.snapshot_hash(),
             ],
         );
@@ -3865,11 +3589,12 @@ impl LiveCashStockRuntimeV1 {
         confirmed_tick: i64,
         snapshot: &sxb_risk::StockRiskSnapshotV1,
         existing_plan: Option<LiquidationPlanV1>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Option<String>, Option<LiquidationPlanV1>), LiveRuntimeError> {
-        let tick = i64::try_from(self.tick)
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
-        let evidence = self.liquidation_risk_evidence(account_id, snapshot)?;
-        let budget = self.liquidation_budget_snapshot(snapshot)?;
+        let evidence = self.liquidation_risk_evidence(account_id, snapshot, market)?;
+        let budget = self.liquidation_budget_snapshot(snapshot, market)?;
         let mut plan = match existing_plan {
             Some(plan) => {
                 if plan.account_id() != account_id {
@@ -3881,8 +3606,13 @@ impl LiveCashStockRuntimeV1 {
                 plan
             }
             None => {
-                let Some(plan) =
-                    self.create_liquidation_plan(account_id, confirmed_tick, snapshot, &evidence)?
+                let Some(plan) = self.create_liquidation_plan(
+                    account_id,
+                    confirmed_tick,
+                    snapshot,
+                    &evidence,
+                    market,
+                )?
                 else {
                     return Ok((None, None));
                 };
@@ -3957,13 +3687,13 @@ impl LiveCashStockRuntimeV1 {
             TimeInForce::Gtc,
             self.generation_id,
             liquidation_order_key(plan.plan_id(), batch.batch_sequence()),
-            self.tick,
+            market.ledger_tick(),
             0,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let result = match batch.side() {
-            sxb_risk::LiquidationSideV1::SellLong => self.submit(&command)?,
-            sxb_risk::LiquidationSideV1::BuyToCover => self.submit_close_short(&command)?,
+            sxb_risk::LiquidationSideV1::SellLong => self.submit(&command, market)?,
+            sxb_risk::LiquidationSideV1::BuyToCover => self.submit_close_short(&command, market)?,
         };
         match result.status() {
             OrderCommandStatus::Accepted | OrderCommandStatus::Replayed => {
@@ -4049,9 +3779,11 @@ impl LiveCashStockRuntimeV1 {
         &self,
         account_id: &str,
         snapshot: &sxb_risk::StockRiskSnapshotV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<String, LiveRuntimeError> {
         let mut quote_evidence = String::new();
-        for (instrument_id, quote) in &self.quotes {
+        for (instrument_id, state) in market.clock().lanes().markets() {
+            let quote = state.snapshot();
             quote_evidence.push_str(instrument_id);
             quote_evidence.push('=');
             quote_evidence.push_str(quote.snapshot_hash());
@@ -4063,8 +3795,8 @@ impl LiveCashStockRuntimeV1 {
                 account_id,
                 snapshot.status().as_str(),
                 &self.generation_id.to_string(),
-                &self.day_id.to_string(),
-                &self.tick.to_string(),
+                &market.day_id().to_string(),
+                &market.ledger_tick().to_string(),
                 &self
                     .accounts
                     .ledger()
@@ -4108,6 +3840,7 @@ impl LiveCashStockRuntimeV1 {
         leverage: MarginLeverageV1,
         available_margin: Money,
         cash_free: Money,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<Quantity, LiveRuntimeError> {
         let available_margin = Money::from_minor_units(available_margin.minor_units().max(0));
         let reserve_price =
@@ -4147,7 +3880,7 @@ impl LiveCashStockRuntimeV1 {
             let impact = buy_impact_buffer(
                 reserve_price,
                 quantity,
-                execution_impact_bps(quote, middle, OrderSide::Buy)?,
+                market.project_execution_impact(quote.instrument_id(), OrderSide::Buy, quantity)?,
             )?;
             let initial =
                 self.margin_long_initial_margin(money_add(principal, impact)?, leverage)?;
@@ -4279,6 +4012,7 @@ impl LiveCashStockRuntimeV1 {
     fn current_circuit_breaker_access(
         &self,
         instrument_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CircuitBreakerAccessV1, LiveRuntimeError> {
         let state = self
             .circuit_breaker_states
@@ -4289,7 +4023,7 @@ impl LiveCashStockRuntimeV1 {
                     format!("circuit breaker state for {instrument_id} is missing"),
                 )
             })?;
-        circuit_breaker_access(state, self.tick, self.day_id)
+        circuit_breaker_access(state, market.ledger_tick(), market.day_id())
     }
 
     pub(crate) fn circuit_breaker_evidence_hash(
@@ -4303,99 +4037,6 @@ impl LiveCashStockRuntimeV1 {
             "circuit-breaker-evidence",
             &[instrument_id, &encoded],
         ))
-    }
-
-    /// 替换运行时当前日且当前 tick 的完整报价集合。
-    ///
-    /// 报价集合必须包含完全相同的标的，并携带本运行时已经观察到的累计日内消耗；
-    /// 过期或未来报价都会被拒绝。
-    pub fn set_quotes(
-        &mut self,
-        mut quotes: Vec<LiquiditySnapshot>,
-    ) -> Result<(), LiveRuntimeError> {
-        quotes.sort_by(|left, right| left.instrument_id().cmp(right.instrument_id()));
-        let mut replacement = BTreeMap::new();
-        for quote in quotes {
-            let instrument_id = quote.instrument_id().to_owned();
-            if replacement.insert(instrument_id.clone(), quote).is_some() {
-                return Err(failure(
-                    LiveRuntimeErrorCode::DuplicateInstrument,
-                    instrument_id,
-                ));
-            }
-        }
-        if replacement.keys().ne(self.quotes.keys()) {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidMarketState,
-                "quote update changes the runtime instrument set",
-            ));
-        }
-        for (instrument_id, quote) in &replacement {
-            validate_current_quote(
-                quote,
-                self.generation_id,
-                self.day_id,
-                self.local_tick(),
-                self.day_consumed.get(instrument_id).copied().unwrap_or(0),
-            )?;
-            let state = self
-                .circuit_breaker_states
-                .get(instrument_id)
-                .ok_or_else(|| {
-                    failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        format!("circuit breaker state for {instrument_id} is missing"),
-                    )
-                })?;
-            let current_tick = i64::try_from(self.tick)
-                .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
-            if state
-                .last_tick()
-                .is_some_and(|last_tick| last_tick > current_tick)
-            {
-                return Err(failure(
-                    LiveRuntimeErrorCode::InvalidMarketState,
-                    "circuit breaker state is ahead of the runtime tick",
-                ));
-            }
-            if state.last_tick() == Some(current_tick)
-                && self.quotes.get(instrument_id).is_some_and(|previous| {
-                    previous.clean_mark() != quote.clean_mark()
-                        || previous.bid() != quote.bid()
-                        || previous.ask() != quote.ask()
-                })
-            {
-                return Err(failure(
-                    LiveRuntimeErrorCode::InvalidMarketState,
-                    "same-tick quote replacement cannot change market prices",
-                ));
-            }
-        }
-        let mut breaker_candidate = self.circuit_breaker_states.clone();
-        let tick = i64::try_from(self.tick)
-            .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
-        for (instrument_id, quote) in &replacement {
-            let state = breaker_candidate.get_mut(instrument_id).ok_or_else(|| {
-                failure(
-                    LiveRuntimeErrorCode::InvalidMarketState,
-                    format!("circuit breaker state for {instrument_id} is missing"),
-                )
-            })?;
-            if state.last_tick().is_none_or(|last_tick| last_tick < tick) {
-                state
-                    .observe_market_quote(
-                        tick,
-                        self.day_id,
-                        quote.clean_mark(),
-                        quote.bid(),
-                        quote.ask(),
-                    )
-                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
-            }
-        }
-        self.quotes = replacement;
-        self.circuit_breaker_states = breaker_candidate;
-        Ok(())
     }
 
     /// 返回当前可用现金用于一个账户。
@@ -4473,15 +4114,17 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityTradePreviewV1, LiveRuntimeError> {
         self.require_account(account_id)?;
         require_commodity_long(side)?;
-        let resolved = self.resolve_commodity_open(commodity, quantity, evidence)?;
+        let resolved = self.resolve_commodity_open(commodity, quantity, evidence, market)?;
         let command = self.commodity_open_command(
             self.unique_commodity_preview_request_id(account_id, CommodityCashflowKindV1::Open),
             account_id,
             &resolved,
             evidence,
+            market,
         )?;
         let mut book = self.commodity_contract_book.clone();
         let outcome = book
@@ -4494,6 +4137,7 @@ impl LiveCashStockRuntimeV1 {
     ///
     /// 合约由已提交产品目录和运行时冻结策略派生，调用方不能自行提交价格、乘数或合约。
     /// book 和账本必须同时成功，否则原运行时保持不变。
+    #[allow(clippy::too_many_arguments)]
     pub fn open_commodity_contract(
         &mut self,
         client_request_id: &str,
@@ -4502,6 +4146,7 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityTradeOutcomeV1, LiveRuntimeError> {
         let (candidate, outcome) = self.prepare_commodity_open_candidate(
             client_request_id,
@@ -4510,8 +4155,9 @@ impl LiveCashStockRuntimeV1 {
             side,
             quantity,
             evidence,
+            market,
         )?;
-        self.publish_commodity_candidate(candidate)?;
+        self.publish_commodity_candidate(candidate, market)?;
         Ok(outcome)
     }
 
@@ -4523,6 +4169,7 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityTradePreviewV1, LiveRuntimeError> {
         self.require_account(account_id)?;
         require_commodity_long(side)?;
@@ -4533,6 +4180,7 @@ impl LiveCashStockRuntimeV1 {
             side,
             quantity,
             evidence,
+            market,
         )?;
         let mut book = self.commodity_contract_book.clone();
         let outcome = book
@@ -4542,6 +4190,7 @@ impl LiveCashStockRuntimeV1 {
     }
 
     /// 以完整候选事务执行商品 LONG FIFO 平仓。
+    #[allow(clippy::too_many_arguments)]
     pub fn close_commodity_contract(
         &mut self,
         client_request_id: &str,
@@ -4550,6 +4199,7 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityTradeOutcomeV1, LiveRuntimeError> {
         let (candidate, outcome) = self.prepare_commodity_close_candidate(
             client_request_id,
@@ -4558,8 +4208,9 @@ impl LiveCashStockRuntimeV1 {
             side,
             quantity,
             evidence,
+            market,
         )?;
-        self.publish_commodity_candidate(candidate)?;
+        self.publish_commodity_candidate(candidate, market)?;
         Ok(outcome)
     }
 
@@ -4569,10 +4220,11 @@ impl LiveCashStockRuntimeV1 {
         contract: &CommodityContractV1,
         mark: CommoditySettlementMarkV1,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityMarkOutcomeV1, LiveRuntimeError> {
         let (candidate, outcome) =
-            self.prepare_commodity_mark_candidate(contract, mark, evidence)?;
-        self.publish_commodity_candidate(candidate)?;
+            self.prepare_commodity_mark_candidate(contract, mark, evidence, market)?;
+        self.publish_commodity_candidate(candidate, market)?;
         Ok(outcome)
     }
 
@@ -4586,14 +4238,16 @@ impl LiveCashStockRuntimeV1 {
         contract: &CommodityContractV1,
         final_mark: &CommoditySettlementMarkV1,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiveCommodityExpiryOutcomeV1, LiveRuntimeError> {
         let (candidate, outcome) = self.prepare_commodity_expiry_candidate(
             client_request_id,
             contract,
             final_mark,
             evidence,
+            market,
         )?;
-        self.publish_commodity_candidate(candidate)?;
+        self.publish_commodity_candidate(candidate, market)?;
         Ok(outcome)
     }
 
@@ -4604,6 +4258,7 @@ impl LiveCashStockRuntimeV1 {
     pub fn commit_ledger_transaction(
         &mut self,
         transaction: LedgerTransaction,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommitResult, LiveRuntimeError> {
         self.commit_ledger_transaction_for_kinds(
             transaction,
@@ -4612,6 +4267,7 @@ impl LiveCashStockRuntimeV1 {
                 LedgerTransactionKind::Withdrawal,
             ],
             "external cash command accepts DEPOSIT or WITHDRAWAL only",
+            market,
         )
     }
 
@@ -4622,6 +4278,7 @@ impl LiveCashStockRuntimeV1 {
     pub fn commit_dividend_transaction(
         &mut self,
         transaction: LedgerTransaction,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommitResult, LiveRuntimeError> {
         self.commit_ledger_transaction_for_kinds(
             transaction,
@@ -4630,6 +4287,7 @@ impl LiveCashStockRuntimeV1 {
                 LedgerTransactionKind::DividendPayment,
             ],
             "dividend command accepts DIVIDEND_ACCRUAL or DIVIDEND_PAYMENT only",
+            market,
         )
     }
 
@@ -4642,13 +4300,14 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         funds: &mut FundRuntimeOwnerV1,
         intent: &FundSettlementIntentV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommitResult, LiveRuntimeError> {
         self.require_account(intent.account_id())?;
         let plan = fund_settlement_transaction(intent)
             .map_err(|error| failure(LiveRuntimeErrorCode::LedgerRejected, error.to_string()))?;
         let mut runtime_candidate = self.clone();
         let mut fund_candidate = funds.clone();
-        let ledger_result = runtime_candidate.commit_fund_settlement_plan(&plan)?;
+        let ledger_result = runtime_candidate.commit_fund_settlement_plan(&plan, market)?;
         let ledger_transaction_id = plan.transaction().transaction_id().to_owned();
         fund_candidate
             .acknowledge_settlement(intent.order_id(), ledger_transaction_id)
@@ -4658,7 +4317,7 @@ impl LiveCashStockRuntimeV1 {
                     format!("fund order settlement acknowledgement failed: {error}"),
                 )
             })?;
-        runtime_candidate.validate_state()?;
+        runtime_candidate.validate_state_with_market(market)?;
         *self = runtime_candidate;
         *funds = fund_candidate;
         Ok(ledger_result)
@@ -4672,11 +4331,12 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         dividends: &mut DividendRuntimeOwnerV1,
         item: &DividendPaymentItemV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommitResult, LiveRuntimeError> {
         self.require_account(item.account_id())?;
         if dividends
             .service_day()
-            .is_none_or(|service_day| service_day < self.day_id)
+            .is_none_or(|service_day| service_day < market.day_id())
         {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidConfig,
@@ -4720,7 +4380,7 @@ impl LiveCashStockRuntimeV1 {
             })?;
         let is_current_item = current_batch.items().iter().any(|current| current == item);
         let available_cash = self.cash_balance(item.account_id())?;
-        let tick = self.tick;
+        let tick = market.ledger_tick();
         let plan = dividend_payment_item_transaction(item, available_cash, tick)
             .map_err(|error| failure(LiveRuntimeErrorCode::LedgerRejected, error.to_string()))?;
         let transaction_id = plan.transaction().transaction_id().to_owned();
@@ -4754,7 +4414,7 @@ impl LiveCashStockRuntimeV1 {
         let mut runtime_candidate = self.clone();
         let mut dividend_candidate = dividends.clone();
         let ledger_result =
-            runtime_candidate.commit_dividend_transaction(plan.transaction().clone())?;
+            runtime_candidate.commit_dividend_transaction(plan.transaction().clone(), market)?;
         let cumulative_paid = item
             .cumulative_paid_amount()
             .checked_add(item.remaining_amount())
@@ -4773,7 +4433,7 @@ impl LiveCashStockRuntimeV1 {
                     format!("dividend payment acknowledgement failed: {error}"),
                 )
             })?;
-        runtime_candidate.validate_state()?;
+        runtime_candidate.validate_state_with_market(market)?;
         *self = runtime_candidate;
         *dividends = dividend_candidate;
         Ok(ledger_result)
@@ -4782,11 +4442,13 @@ impl LiveCashStockRuntimeV1 {
     fn commit_fund_settlement_plan(
         &mut self,
         plan: &FundSettlementLedgerPlanV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommitResult, LiveRuntimeError> {
         self.commit_ledger_transaction_for_kinds(
             plan.transaction().clone(),
             &[LedgerTransactionKind::TradeSettlement],
             "fund settlement command accepts TRADE_SETTLEMENT only",
+            market,
         )
     }
 
@@ -4795,6 +4457,7 @@ impl LiveCashStockRuntimeV1 {
         transaction: LedgerTransaction,
         allowed_kinds: &[LedgerTransactionKind],
         rejection: &'static str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommitResult, LiveRuntimeError> {
         self.require_account(transaction.account_id())?;
         if transaction.status() != LedgerStatus::Committed {
@@ -4812,12 +4475,13 @@ impl LiveCashStockRuntimeV1 {
             .commit_ledger_transaction(transaction)
             .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
         if result == CommitResult::Committed {
-            candidate.validate_state()?;
+            candidate.validate_state_with_market(market)?;
             *self = candidate;
         }
         Ok(result)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn prepare_commodity_open_candidate(
         &self,
         client_request_id: &str,
@@ -4826,14 +4490,20 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Self, CommodityTradeOutcomeV1), LiveRuntimeError> {
         self.require_account(account_id)?;
         require_commodity_long(side)?;
         let client_request_id =
             require_identifier(client_request_id.to_owned(), "clientRequestId", 128)?;
-        let resolved = self.resolve_commodity_open(commodity, quantity, evidence)?;
-        let command =
-            self.commodity_open_command(client_request_id, account_id, &resolved, evidence)?;
+        let resolved = self.resolve_commodity_open(commodity, quantity, evidence, market)?;
+        let command = self.commodity_open_command(
+            client_request_id,
+            account_id,
+            &resolved,
+            evidence,
+            market,
+        )?;
         let mut candidate = self.clone();
         candidate.commodity_contract_policy = resolved.contract_policy.clone();
         candidate.commodity_margin_policy = resolved.margin_policy.clone();
@@ -4845,6 +4515,7 @@ impl LiveCashStockRuntimeV1 {
         Ok((candidate, outcome))
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn prepare_commodity_close_candidate(
         &self,
         client_request_id: &str,
@@ -4853,6 +4524,7 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Self, CommodityTradeOutcomeV1), LiveRuntimeError> {
         self.require_account(account_id)?;
         require_commodity_long(side)?;
@@ -4865,6 +4537,7 @@ impl LiveCashStockRuntimeV1 {
             side,
             quantity,
             evidence,
+            market,
         )?;
         let mut candidate = self.clone();
         let outcome = candidate
@@ -4880,6 +4553,7 @@ impl LiveCashStockRuntimeV1 {
         contract: &CommodityContractV1,
         mark: CommoditySettlementMarkV1,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Self, CommodityMarkOutcomeV1), LiveRuntimeError> {
         self.validate_commodity_market_evidence(evidence)?;
         if mark.contract() != contract {
@@ -4888,16 +4562,17 @@ impl LiveCashStockRuntimeV1 {
                 "commodity mark contract differs from the requested contract",
             ));
         }
-        if mark.game_day() != self.day_id
-            || mark.certified_at_tick() > self.local_tick()
-            || mark.valid_until_tick() < self.local_tick()
+        if mark.game_day() != market.day_id()
+            || mark.certified_at_tick() > market.local_tick()
+            || mark.valid_until_tick() < market.local_tick()
         {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
                 "commodity mark is not valid for the current live day and tick",
             ));
         }
-        let quote = self.commodity_quote_from_evidence(contract.commodity(), evidence, false)?;
+        let quote =
+            self.commodity_quote_from_evidence(contract.commodity(), evidence, false, market)?;
         if quote.game_day() != mark.game_day()
             || quote.tick() != mark.certified_at_tick()
             || quote.source_hash() != mark.source_hash()
@@ -4907,8 +4582,9 @@ impl LiveCashStockRuntimeV1 {
                 "commodity mark source does not match the committed quote evidence",
             ));
         }
-        let command = CommodityMarkToMarketCommandV1::new(self.day_id, self.local_tick(), mark)
-            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        let command =
+            CommodityMarkToMarketCommandV1::new(market.day_id(), market.local_tick(), mark)
+                .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let mut candidate = self.clone();
         let outcome = candidate
             .commodity_contract_book
@@ -4923,10 +4599,11 @@ impl LiveCashStockRuntimeV1 {
         contract: &CommodityContractV1,
         final_mark: &CommoditySettlementMarkV1,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(Self, LiveCommodityExpiryOutcomeV1), LiveRuntimeError> {
         let client_request_id =
             require_identifier(client_request_id.to_owned(), "clientRequestId", 128)?;
-        if self.day_id < contract.expiry_game_day() {
+        if market.day_id() < contract.expiry_game_day() {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "commodity contract has not reached its expiry day",
@@ -5005,15 +4682,16 @@ impl LiveCashStockRuntimeV1 {
         self.validate_commodity_market_evidence(evidence)?;
         if final_mark.contract() != contract
             || final_mark.game_day() != contract.expiry_game_day()
-            || final_mark.certified_at_tick() > self.local_tick()
-            || final_mark.valid_until_tick() < self.local_tick()
+            || final_mark.certified_at_tick() > market.local_tick()
+            || final_mark.valid_until_tick() < market.local_tick()
         {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
                 "commodity final mark is not the certified expiry mark",
             ));
         }
-        let quote = self.commodity_quote_from_evidence(contract.commodity(), evidence, false)?;
+        let quote =
+            self.commodity_quote_from_evidence(contract.commodity(), evidence, false, market)?;
         if quote.game_day() != final_mark.game_day()
             || quote.tick() != final_mark.certified_at_tick()
             || quote.source_hash() != final_mark.source_hash()
@@ -5038,7 +4716,7 @@ impl LiveCashStockRuntimeV1 {
                 request_id,
                 account_id,
                 contract.clone(),
-                self.day_id,
+                market.day_id(),
                 final_mark.certified_at_tick(),
                 final_mark.clone(),
             )
@@ -5074,6 +4752,7 @@ impl LiveCashStockRuntimeV1 {
         commodity: &CommodityKeyV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<ResolvedCommodityOpenV1, LiveRuntimeError> {
         if quantity.units() <= 0 {
             return Err(failure(
@@ -5101,15 +4780,15 @@ impl LiveCashStockRuntimeV1 {
         }
         let (contract_policy, margin_policy) = self.commodity_open_policies()?;
         let contract = contract_policy
-            .current_contract(commodity, self.day_id)
+            .current_contract(commodity, market.day_id())
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?;
-        if !contract.allows_new_position(self.day_id) {
+        if !contract.allows_new_position(market.day_id()) {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "commodity current contract no longer allows new positions",
             ));
         }
-        let quote = self.commodity_quote_from_evidence(commodity, evidence, true)?;
+        let quote = self.commodity_quote_from_evidence(commodity, evidence, true, market)?;
         let price = quote.ask().ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
@@ -5147,6 +4826,7 @@ impl LiveCashStockRuntimeV1 {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn commodity_close_command(
         &self,
         client_request_id: String,
@@ -5155,6 +4835,7 @@ impl LiveCashStockRuntimeV1 {
         side: CommodityPositionSideV1,
         quantity: Quantity,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityCloseCommandV1, LiveRuntimeError> {
         if quantity.units() <= 0 {
             return Err(failure(
@@ -5162,7 +4843,8 @@ impl LiveCashStockRuntimeV1 {
                 "commodity close quantity must be positive",
             ));
         }
-        let quote = self.commodity_quote_from_evidence(contract.commodity(), evidence, true)?;
+        let quote =
+            self.commodity_quote_from_evidence(contract.commodity(), evidence, true, market)?;
         let price = quote.bid().ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
@@ -5188,7 +4870,7 @@ impl LiveCashStockRuntimeV1 {
             side,
             quantity,
             price,
-            self.day_id,
+            market.day_id(),
             fee,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))
@@ -5200,6 +4882,7 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         resolved: &ResolvedCommodityOpenV1,
         evidence: CommodityMarketEvidenceV1<'_>,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityOpenCommandV1, LiveRuntimeError> {
         let margin_reservation_id = stable_id(
             "commodity-margin",
@@ -5217,7 +4900,7 @@ impl LiveCashStockRuntimeV1 {
             CommodityPositionSideV1::Long,
             resolved.quantity,
             resolved.price,
-            self.day_id,
+            market.day_id(),
             resolved.fee,
             margin_reservation_id,
         )
@@ -5372,6 +5055,7 @@ impl LiveCashStockRuntimeV1 {
         commodity: &CommodityKeyV1,
         evidence: CommodityMarketEvidenceV1<'_>,
         require_current: bool,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<CommodityQuoteV1, LiveRuntimeError> {
         self.validate_commodity_market_evidence(evidence)?;
         let quote = evidence
@@ -5385,7 +5069,8 @@ impl LiveCashStockRuntimeV1 {
                     commodity.canonical_key(),
                 )
             })?;
-        if require_current && (quote.game_day() != self.day_id || quote.tick() != self.local_tick())
+        if require_current
+            && (quote.game_day() != market.day_id() || quote.tick() != market.local_tick())
         {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidMarketState,
@@ -5448,8 +5133,12 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn publish_commodity_candidate(&mut self, candidate: Self) -> Result<(), LiveRuntimeError> {
-        candidate.validate_state()?;
+    fn publish_commodity_candidate(
+        &mut self,
+        candidate: Self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        candidate.validate_state_with_market(market)?;
         *self = candidate;
         Ok(())
     }
@@ -5462,6 +5151,7 @@ impl LiveCashStockRuntimeV1 {
         account_id: &str,
         amount: Money,
         idempotency_key: &str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<DebtRepaymentResultV1, LiveRuntimeError> {
         self.require_account(account_id)?;
         if amount.minor_units() <= 0 {
@@ -5489,7 +5179,7 @@ impl LiveCashStockRuntimeV1 {
                     "debt repayment replay differs",
                 ));
             }
-            self.validate_state()?;
+            self.validate_state_with_market(market)?;
             return Ok(DebtRepaymentResultV1 {
                 status: DebtRepaymentStatusV1::Replayed,
                 transaction_id,
@@ -5516,13 +5206,13 @@ impl LiveCashStockRuntimeV1 {
             account_id,
             amount,
             idempotency_key,
-            candidate.tick,
+            market.ledger_tick(),
         )?;
         candidate
             .accounts
             .commit_ledger_transaction(transaction)
             .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
-        candidate.validate_state()?;
+        candidate.validate_state_with_market(market)?;
         *self = candidate;
         Ok(DebtRepaymentResultV1 {
             status: DebtRepaymentStatusV1::Applied,
@@ -5531,6 +5221,156 @@ impl LiveCashStockRuntimeV1 {
             outstanding_debt: self.debt_balance(account_id)?,
             cash_free: self.cash_balance(account_id)?,
         })
+    }
+
+    /// 读取钱包短事务规划所需的已提交现金与负债余额。
+    ///
+    /// 所有值来自同一已提交 runtime 的账户投影；任何负现金、负负债或溢出都显式失败。
+    pub(crate) fn wallet_short_transaction_ledger_view(
+        &self,
+        account_id: &str,
+    ) -> Result<crate::wallet_short_transaction::WalletShortTransactionLedgerViewV1, LiveRuntimeError>
+    {
+        self.require_account(account_id)?;
+        let projection = self.accounts.ledger().account_projection(account_id);
+        let cash_free = projection
+            .balance_of(AccountCode::CashFree)
+            .net_debit()
+            .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+        let debt = liability_balance(&projection, AccountCode::Debt)?;
+        let margin_loan = liability_balance(&projection, AccountCode::MarginLoan)?;
+        Ok(
+            crate::wallet_short_transaction::WalletShortTransactionLedgerViewV1::new(
+                cash_free,
+                debt,
+                margin_loan,
+            ),
+        )
+    }
+
+    /// 返回账户级已提交账本交易副本，供钱包短事务去重与恢复判定使用。
+    pub(crate) fn wallet_short_transaction_committed_transaction(
+        &self,
+        account_id: &str,
+        transaction_id: &str,
+    ) -> Result<Option<LedgerTransaction>, LiveRuntimeError> {
+        self.require_account(account_id)?;
+        Ok(self
+            .accounts
+            .ledger()
+            .find_committed_transaction(account_id, transaction_id)
+            .cloned())
+    }
+
+    /// 在私有候选上原子提交一笔钱包短事务产生的全部账本分录。
+    ///
+    /// 只接受来自钱包候选的固定交易序列：单笔 DEPOSIT/WITHDRAWAL，或以 DEPOSIT 开头并可选
+    /// 跟随 DEBT_REPAYMENT、LOAN_REPAYMENT 的还款组合。全部账户、tick、方向和分录形状先校验，
+    /// 再逐笔写入候选；任一失败都不发布候选。若全部精确重放则返回 `Replayed`，部分存在则
+    /// fail closed 为 `RecoveryRequired`。
+    pub fn commit_wallet_short_transactions(
+        &mut self,
+        transactions: &[LedgerTransaction],
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<CommitResult, LiveRuntimeError> {
+        let first = transactions.first().ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "wallet short transaction requires at least one ledger transaction",
+            )
+        })?;
+        let account_id = first.account_id().to_owned();
+        let tick = first.tick();
+        self.require_account(&account_id)?;
+        let kinds = transactions
+            .iter()
+            .map(|value| value.kind())
+            .collect::<Vec<_>>();
+        let valid_sequence = matches!(
+            kinds.as_slice(),
+            [LedgerTransactionKind::Deposit]
+                | [LedgerTransactionKind::Withdrawal]
+                | [
+                    LedgerTransactionKind::Deposit,
+                    LedgerTransactionKind::DebtRepayment
+                ]
+                | [
+                    LedgerTransactionKind::Deposit,
+                    LedgerTransactionKind::LoanRepayment
+                ]
+                | [
+                    LedgerTransactionKind::Deposit,
+                    LedgerTransactionKind::DebtRepayment,
+                    LedgerTransactionKind::LoanRepayment
+                ]
+        );
+        if !valid_sequence {
+            return Err(failure(
+                LiveRuntimeErrorCode::LedgerRejected,
+                "wallet short transaction ledger kind sequence is invalid",
+            ));
+        }
+        for transaction in transactions {
+            if transaction.account_id() != account_id
+                || transaction.tick() != tick
+                || transaction.status() != LedgerStatus::Committed
+            {
+                return Err(failure(
+                    LiveRuntimeErrorCode::LedgerRejected,
+                    "wallet short transaction ledger transactions do not share one account, tick and status",
+                ));
+            }
+            validate_wallet_short_transaction_shape(transaction)?;
+        }
+
+        let mut existing = 0_usize;
+        for transaction in transactions {
+            if let Some(committed) = self
+                .accounts
+                .ledger()
+                .find_committed_transaction(&account_id, transaction.transaction_id())
+            {
+                if committed != transaction {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::IdempotencyConflict,
+                        "wallet short transaction id already has a different committed payload",
+                    ));
+                }
+                existing = existing.checked_add(1).ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::Overflow,
+                        "wallet short transaction existing-count overflow",
+                    )
+                })?;
+            }
+        }
+        if existing == transactions.len() {
+            self.validate_state_with_market(market)?;
+            return Ok(CommitResult::Replayed);
+        }
+        if existing != 0 {
+            return Err(failure(
+                LiveRuntimeErrorCode::RecoveryRequired,
+                "wallet short transaction is only partially present in the committed ledger",
+            ));
+        }
+
+        let mut candidate = self.clone();
+        for transaction in transactions {
+            let result = candidate
+                .accounts
+                .commit_ledger_transaction(transaction.clone())
+                .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))?;
+            if result != CommitResult::Committed {
+                return Err(failure(
+                    LiveRuntimeErrorCode::RecoveryRequired,
+                    "wallet short transaction candidate did not commit cleanly",
+                ));
+            }
+        }
+        candidate.validate_state_with_market(market)?;
+        *self = candidate;
+        Ok(CommitResult::Committed)
     }
 
     fn debt_balance(&self, account_id: &str) -> Result<Money, LiveRuntimeError> {
@@ -5581,6 +5421,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         account_id: &str,
         game_day: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         let transaction_id = stable_id("debt-interest", &[account_id, &game_day.to_string()]);
         if self
@@ -5607,7 +5448,7 @@ impl LiveCashStockRuntimeV1 {
             transaction_id,
             account_id.to_owned(),
             stable_token("live-debt-interest", &[account_id, &day]),
-            self.tick,
+            market.ledger_tick(),
             LedgerTransactionKind::InterestAccrual,
             LedgerStatus::Committed,
             Some(stable_id("debt-interest-event", &[account_id, &day])),
@@ -5634,6 +5475,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         account_id: &str,
         game_day: u64,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         let transaction_id = stable_id("interest-settlement", &[account_id, &game_day.to_string()]);
         if self
@@ -5653,7 +5495,7 @@ impl LiveCashStockRuntimeV1 {
         if payable.minor_units() <= 0 {
             return Ok(());
         }
-        let split = self.certified_obligation_payment_split(account_id, payable)?;
+        let split = self.certified_obligation_payment_split(account_id, payable, market)?;
         let cash_paid = split.cash_paid;
         let loan_drawn = split.loan_drawn;
         let debt_rolled = split.debt_rolled;
@@ -5685,7 +5527,7 @@ impl LiveCashStockRuntimeV1 {
             transaction_id,
             account_id.to_owned(),
             stable_token("live-interest-settlement", &[account_id, &day]),
-            self.tick,
+            market.ledger_tick(),
             LedgerTransactionKind::ObligationPayment,
             LedgerStatus::Committed,
             Some(stable_id("interest-settlement-event", &[account_id, &day])),
@@ -5707,6 +5549,7 @@ impl LiveCashStockRuntimeV1 {
         &self,
         account_id: &str,
         payable: Money,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<ObligationPaymentSplitV1, LiveRuntimeError> {
         if payable.is_negative() {
             return Err(failure(
@@ -5726,7 +5569,7 @@ impl LiveCashStockRuntimeV1 {
                 debt_rolled: Money::zero(),
             });
         }
-        let certified_capacity = self.certified_loan_capacity(account_id)?;
+        let certified_capacity = self.certified_loan_capacity(account_id, market)?;
         let loan_drawn = Money::from_minor_units(
             shortfall
                 .minor_units()
@@ -5743,13 +5586,301 @@ impl LiveCashStockRuntimeV1 {
     }
 
     /// 读取当前账户风险快照中的认证融资容量；不可用风险证据不能凭空产生借款。
-    fn certified_loan_capacity(&self, account_id: &str) -> Result<Money, LiveRuntimeError> {
-        Ok(match self.stock_risk_result(account_id)? {
+    fn certified_loan_capacity(
+        &self,
+        account_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Money, LiveRuntimeError> {
+        Ok(match self.stock_risk_result(account_id, market)? {
             StockRiskResultV1::Available(snapshot) => {
                 Money::from_minor_units(snapshot.available_margin().minor_units().max(0))
             }
             StockRiskResultV1::Unavailable(_) => Money::zero(),
         })
+    }
+
+    /// 判断账本交易是否具有终止工作流生成的精确结构。
+    #[must_use]
+    pub fn is_workflow_termination_ledger_transaction(transaction: &LedgerTransaction) -> bool {
+        is_workflow_termination_transaction(transaction)
+    }
+
+    /// 原子应用终止工作流已经验证过的账本交易与目标持仓结果。
+    ///
+    /// 账本与持仓先在独立候选上闭合，任何失败都不修改当前运行时。
+    pub fn apply_termination_settlement_host_effects(
+        &mut self,
+        account_id: &str,
+        instrument_id: &str,
+        ledger_transaction: &LedgerTransaction,
+        next_position_account: &TerminationPositionAccountV1,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        self.require_account(account_id)?;
+        if market.quote(instrument_id).is_none() {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "termination instrument is absent from committed market quotes",
+            ));
+        }
+        if self
+            .accounts
+            .orders()
+            .has_active_order(account_id, instrument_id)
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::OrderRejected,
+                "termination host effects require no active order for the instrument",
+            ));
+        }
+        if ledger_transaction.account_id() != account_id
+            || ledger_transaction.kind() != LedgerTransactionKind::TerminationSettlement
+            || ledger_transaction.status() != LedgerStatus::Committed
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "termination ledger transaction does not match the committed account or kind",
+            ));
+        }
+        if ledger_transaction.tick() != market.ledger_tick() {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "termination ledger transaction tick differs from the committed market tick",
+            ));
+        }
+        if next_position_account.account_id() != account_id {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "termination position account differs from the committed account",
+            ));
+        }
+        let recomputed_position_hash =
+            next_position_account
+                .recomputed_payload_hash()
+                .map_err(|error| {
+                    failure(
+                        LiveRuntimeErrorCode::PositionRejected,
+                        format!("termination next-position hash failed: {error}"),
+                    )
+                })?;
+        if recomputed_position_hash != next_position_account.payload_hash() {
+            return Err(failure(
+                LiveRuntimeErrorCode::PositionRejected,
+                "termination next-position payload hash does not close",
+            ));
+        }
+        if self
+            .accounts
+            .ledger()
+            .find_committed_transaction(account_id, ledger_transaction.transaction_id())
+            .is_some()
+            || self
+                .accounts
+                .ledger()
+                .find_committed_transaction_by_idempotency_key(
+                    account_id,
+                    ledger_transaction.idempotency_key(),
+                )
+                .is_some()
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::RecoveryRequired,
+                "termination ledger identity is already committed without a terminating store entry",
+            ));
+        }
+
+        let current_position_version = self.accounts.positions().committed_version(account_id);
+        let expected_position_version =
+            current_position_version.checked_add(1).ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::Overflow,
+                    "termination position version overflow",
+                )
+            })?;
+        if next_position_account.version() != expected_position_version {
+            return Err(failure(
+                LiveRuntimeErrorCode::PositionRejected,
+                "termination next-position version is not exactly one committed version ahead",
+            ));
+        }
+        let mut converted_lots = Vec::with_capacity(next_position_account.lots().len());
+        for lot in next_position_account.lots() {
+            converted_lots.push(
+                PositionLotV1::new(
+                    lot.lot_id().to_owned(),
+                    lot.instrument_id().to_owned(),
+                    lot.signed_quantity(),
+                    lot.opened_tick(),
+                    lot.cost_per_unit(),
+                    lot.source_fill_id().to_owned(),
+                )
+                .map_err(|error| {
+                    failure(
+                        LiveRuntimeErrorCode::PositionRejected,
+                        format!("termination next-position lot conversion failed: {error}"),
+                    )
+                })?,
+            );
+        }
+        let current_lots = self.accounts.positions().lots(account_id);
+        let mut current_by_id = BTreeMap::new();
+        let mut current_target_units = 0_u64;
+        for lot in current_lots {
+            current_by_id.insert(lot.lot_id(), lot);
+            if lot.instrument_id() == instrument_id {
+                current_target_units = current_target_units
+                    .checked_add(lot.signed_quantity())
+                    .ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::Overflow,
+                            "termination current position quantity overflow",
+                        )
+                    })?;
+            }
+        }
+        let mut next_by_id = BTreeMap::new();
+        let mut next_target_units = 0_u64;
+        for lot in &converted_lots {
+            if next_by_id.insert(lot.lot_id(), lot).is_some() {
+                return Err(failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    "termination next-position contains a duplicate lot identity",
+                ));
+            }
+            let Some(current) = current_by_id.get(lot.lot_id()) else {
+                return Err(failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    "termination next-position introduced an unknown lot",
+                ));
+            };
+            if current.instrument_id() != lot.instrument_id()
+                || current.opened_tick() != lot.opened_tick()
+                || current.cost_per_unit() != lot.cost_per_unit()
+                || current.source_fill_id() != lot.source_fill_id()
+                || lot.signed_quantity() > current.signed_quantity()
+            {
+                return Err(failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    "termination next-position changed immutable lot terms or increased quantity",
+                ));
+            }
+            if lot.instrument_id() != instrument_id
+                && lot.signed_quantity() != current.signed_quantity()
+            {
+                return Err(failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    "termination host effects changed a non-target instrument lot",
+                ));
+            }
+            if lot.instrument_id() == instrument_id {
+                next_target_units = next_target_units
+                    .checked_add(lot.signed_quantity())
+                    .ok_or_else(|| {
+                        failure(
+                            LiveRuntimeErrorCode::Overflow,
+                            "termination next position quantity overflow",
+                        )
+                    })?;
+            }
+        }
+        for lot in current_lots {
+            if lot.instrument_id() != instrument_id && !next_by_id.contains_key(lot.lot_id()) {
+                return Err(failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    "termination host effects removed a non-target instrument lot",
+                ));
+            }
+        }
+        if current_target_units == 0 || next_target_units >= current_target_units {
+            return Err(failure(
+                LiveRuntimeErrorCode::PositionRejected,
+                "termination host effects must reduce a positive target position",
+            ));
+        }
+        let mut position_candidate = self
+            .accounts
+            .positions()
+            .prepare_lots(account_id, next_position_account.version(), converted_lots)
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    format!("termination position candidate failed: {error}"),
+                )
+            })?;
+        let mut next_positions = self.accounts.positions().clone();
+        next_positions
+            .publish_prepared(&mut position_candidate)
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    format!("termination position publication failed: {error}"),
+                )
+            })?;
+        let captured_version = next_positions.committed_version(account_id);
+        let captured_hash = next_positions
+            .committed_payload_hash(account_id)
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::PositionRejected,
+                    format!("termination next-position evidence failed: {error}"),
+                )
+            })?;
+        if captured_version != next_position_account.version()
+            || captured_hash != next_position_account.payload_hash()
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::PositionRejected,
+                "termination published position differs from the prepared host effects",
+            ));
+        }
+        let positions_snapshot = next_positions.capture_snapshot().map_err(|error| {
+            failure(
+                LiveRuntimeErrorCode::PositionRejected,
+                format!("termination position snapshot failed: {error}"),
+            )
+        })?;
+
+        let mut next_ledger = self.accounts.ledger().clone();
+        let current_ledger_version = next_ledger.current_version(account_id);
+        let request = AtomicTransactionRequest::new(
+            ledger_transaction.clone(),
+            self.generation_id,
+            LedgerPartitionVersion::from_count(current_ledger_version.value()),
+        );
+        match next_ledger.execute_atomic_batch(&[request], self.generation_id) {
+            sxb_ledger::AtomicCommitResult::Committed => {}
+            sxb_ledger::AtomicCommitResult::Replayed => {
+                return Err(failure(
+                    LiveRuntimeErrorCode::RecoveryRequired,
+                    "termination ledger reported replay while its store entry is still uncommitted",
+                ));
+            }
+            sxb_ledger::AtomicCommitResult::Rejected(error) => {
+                return Err(child(LiveRuntimeErrorCode::LedgerRejected, error));
+            }
+        }
+        if next_ledger.find_committed_transaction(account_id, ledger_transaction.transaction_id())
+            != Some(ledger_transaction)
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::RecoveryRequired,
+                "termination ledger committed without exact readable transaction evidence",
+            ));
+        }
+
+        let mut candidate = self.clone();
+        candidate
+            .accounts
+            .replace_ledger_and_positions(next_ledger, &positions_snapshot)
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::RecoveryRequired,
+                    format!("termination host owner replacement failed: {error}"),
+                )
+            })?;
+        candidate.validate_state_with_market(market)?;
+        *self = candidate;
+        Ok(())
     }
 
     /// 执行一次全量 NPC 股票终止结算。
@@ -5759,13 +5890,15 @@ impl LiveCashStockRuntimeV1 {
     pub fn settle_termination(
         &mut self,
         command: &LiveTerminationSettlementCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiveTerminationSettlementReceiptV1, LiveRuntimeError> {
-        let loan_capacity = self.certified_loan_capacity(command.settlement().account_id())?;
+        let loan_capacity =
+            self.certified_loan_capacity(command.settlement().account_id(), market)?;
         let execution = execute_termination_cash_settlement_with_loan_capacity(
             command,
             self.generation_id,
-            self.day_id,
-            self.tick,
+            market.day_id(),
+            market.ledger_tick(),
             self.accounts.ledger(),
             self.accounts.positions(),
             self.accounts.orders(),
@@ -5783,7 +5916,7 @@ impl LiveCashStockRuntimeV1 {
                 )
             })?;
         candidate.termination_receipts = execution.receipts().clone();
-        candidate.validate_state()?;
+        candidate.validate_state_with_market(market)?;
         let receipt = execution.receipt().clone();
         *self = candidate;
         Ok(receipt)
@@ -5891,9 +6024,15 @@ impl LiveCashStockRuntimeV1 {
         &self,
         account_id: &str,
         instrument_id: &str,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<u64, LiveRuntimeError> {
         self.require_account(account_id)?;
-        self.require_instrument(instrument_id)?;
+        if market.quote(instrument_id).is_none() {
+            return Err(failure(
+                LiveRuntimeErrorCode::UnknownInstrument,
+                instrument_id,
+            ));
+        }
         total_position_units(self.accounts.positions().lots(account_id), instrument_id)
     }
 
@@ -5901,9 +6040,10 @@ impl LiveCashStockRuntimeV1 {
     pub fn preview(
         &self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiveOrderPreviewV1, LiveRuntimeError> {
         Ok(self
-            .plan_submission(command, true, ReservationIntentV1::Cash, true)?
+            .plan_submission(command, true, ReservationIntentV1::Cash, true, market)?
             .preview)
     }
 
@@ -5911,6 +6051,7 @@ impl LiveCashStockRuntimeV1 {
     pub fn preview_margin_long(
         &self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(LiveOrderPreviewV1, ReservationV1), LiveRuntimeError> {
         if command.side() != OrderSide::Buy {
             return Err(failure(
@@ -5918,7 +6059,8 @@ impl LiveCashStockRuntimeV1 {
                 "margin-long preview requires BUY",
             ));
         }
-        let plan = self.plan_submission(command, true, ReservationIntentV1::MarginLong, true)?;
+        let plan =
+            self.plan_submission(command, true, ReservationIntentV1::MarginLong, true, market)?;
         Ok((plan.preview, plan.reservation))
     }
 
@@ -5930,6 +6072,7 @@ impl LiveCashStockRuntimeV1 {
     pub fn preview_open_short(
         &self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<LiveShortPreviewV1, LiveRuntimeError> {
         if command.side() != OrderSide::Sell {
             return Err(failure(
@@ -5950,8 +6093,14 @@ impl LiveCashStockRuntimeV1 {
             ));
         }
         self.require_account(command.account_id())?;
-        let quote = self.require_current_instrument(command.instrument_id())?;
-        let circuit_access = self.current_circuit_breaker_access(command.instrument_id())?;
+        let quote = market.quote(command.instrument_id()).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::UnknownInstrument,
+                command.instrument_id(),
+            )
+        })?;
+        let circuit_access =
+            self.current_circuit_breaker_access(command.instrument_id(), market)?;
         let allowed = match command.order_type() {
             OrderType::Market => circuit_access.allow_market_open,
             OrderType::Limit => circuit_access.allow_limit_open,
@@ -6029,7 +6178,7 @@ impl LiveCashStockRuntimeV1 {
         let estimated_maintenance_margin =
             rate_amount_ppm(gross_proceeds, risk_policy.maintenance_margin_rate().ppm())?;
         let (risk_status, risk_reason_code, risk_capacity_ok) = match self
-            .stock_risk_result(command.account_id())?
+            .stock_risk_result(command.account_id(), market)?
         {
             StockRiskResultV1::Available(snapshot) => (
                 Some(snapshot.status().as_str()),
@@ -6062,8 +6211,8 @@ impl LiveCashStockRuntimeV1 {
             account_id: command.account_id().to_owned(),
             instrument_id: command.instrument_id().to_owned(),
             generation_id: self.generation_id,
-            day_id: self.day_id,
-            tick: self.tick,
+            day_id: market.day_id(),
+            tick: market.ledger_tick(),
             order_type: command.order_type(),
             requested_quantity: command.requested_quantity(),
             limit_price: command.limit_price(),
@@ -6093,8 +6242,9 @@ impl LiveCashStockRuntimeV1 {
     pub fn preview_with_reservation(
         &self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(LiveOrderPreviewV1, ReservationV1), LiveRuntimeError> {
-        let plan = self.plan_submission(command, true, ReservationIntentV1::Cash, true)?;
+        let plan = self.plan_submission(command, true, ReservationIntentV1::Cash, true, market)?;
         Ok((plan.preview, plan.reservation))
     }
 
@@ -6102,8 +6252,10 @@ impl LiveCashStockRuntimeV1 {
     pub fn preview_close_short(
         &self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(LiveOrderPreviewV1, ReservationV1), LiveRuntimeError> {
-        let plan = self.plan_submission(command, true, ReservationIntentV1::CloseShort, true)?;
+        let plan =
+            self.plan_submission(command, true, ReservationIntentV1::CloseShort, true, market)?;
         Ok((plan.preview, plan.reservation))
     }
 
@@ -6111,17 +6263,19 @@ impl LiveCashStockRuntimeV1 {
     pub fn submit(
         &mut self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
-        self.submit_inner(command, ReservationIntentV1::Cash)
+        self.submit_inner(command, ReservationIntentV1::Cash, market)
     }
 
     /// 提交一个保证金多头订单；失败不会发布订单、账本或 margin registry 半状态。
     pub fn submit_margin_long(
         &mut self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
         let mut candidate = self.clone();
-        let result = candidate.submit_inner(command, ReservationIntentV1::MarginLong)?;
+        let result = candidate.submit_inner(command, ReservationIntentV1::MarginLong, market)?;
         *self = candidate;
         Ok(result)
     }
@@ -6133,9 +6287,10 @@ impl LiveCashStockRuntimeV1 {
     pub fn submit_open_short(
         &mut self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
         let mut candidate = self.clone();
-        let result = candidate.submit_inner(command, ReservationIntentV1::Short)?;
+        let result = candidate.submit_inner(command, ReservationIntentV1::Short, market)?;
         *self = candidate;
         Ok(result)
     }
@@ -6144,9 +6299,10 @@ impl LiveCashStockRuntimeV1 {
     pub fn submit_close_short(
         &mut self,
         command: &OrderSubmissionCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
         let mut candidate = self.clone();
-        let result = candidate.submit_inner(command, ReservationIntentV1::CloseShort)?;
+        let result = candidate.submit_inner(command, ReservationIntentV1::CloseShort, market)?;
         *self = candidate;
         Ok(result)
     }
@@ -6155,6 +6311,7 @@ impl LiveCashStockRuntimeV1 {
         &mut self,
         command: &OrderSubmissionCommandV1,
         intent: ReservationIntentV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
         if intent == ReservationIntentV1::MarginLong && command.side() != OrderSide::Buy {
             return Err(failure(
@@ -6213,10 +6370,10 @@ impl LiveCashStockRuntimeV1 {
             self.verify_submission_replay(command, &order, &reservation)?;
             return OrderResultV1::new(OrderCommandStatus::Replayed, Some(order), None, None)
                 .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error));
-        } else if command.created_moment() != self.tick {
+        } else if command.created_moment() != market.ledger_tick() {
             return Ok(OrderResultV1::rejected(OrderReasonCode::StaleVersion));
         }
-        let plan = match self.plan_submission(command, true, intent, true) {
+        let plan = match self.plan_submission(command, true, intent, true, market) {
             Ok(plan) => plan,
             Err(error)
                 if matches!(
@@ -6288,7 +6445,7 @@ impl LiveCashStockRuntimeV1 {
         if command.side() == OrderSide::Buy {
             let mut margin_candidate = self.margin_capacity.clone();
             if intent == ReservationIntentV1::MarginLong {
-                let risk = self.stock_risk_result(command.account_id())?;
+                let risk = self.stock_risk_result(command.account_id(), market)?;
                 let StockRiskResultV1::Available(snapshot) = risk else {
                     return Err(failure(
                         LiveRuntimeErrorCode::RiskUnavailable,
@@ -6312,7 +6469,7 @@ impl LiveCashStockRuntimeV1 {
                             "ledger version exceeds Java long",
                         )
                     })?,
-                    i64::try_from(self.tick).map_err(|_| {
+                    i64::try_from(market.ledger_tick()).map_err(|_| {
                         failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long")
                     })?,
                     stable_id(
@@ -6374,7 +6531,7 @@ impl LiveCashStockRuntimeV1 {
                 }
             }
         } else if intent == ReservationIntentV1::Short {
-            let risk = self.stock_risk_result(command.account_id())?;
+            let risk = self.stock_risk_result(command.account_id(), market)?;
             let StockRiskResultV1::Available(snapshot) = risk else {
                 return Err(failure(
                     LiveRuntimeErrorCode::RiskUnavailable,
@@ -6399,7 +6556,7 @@ impl LiveCashStockRuntimeV1 {
                         "ledger version exceeds Java long",
                     )
                 })?,
-                i64::try_from(self.tick).map_err(|_| {
+                i64::try_from(market.ledger_tick()).map_err(|_| {
                     failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long")
                 })?,
                 stable_id(
@@ -6433,7 +6590,7 @@ impl LiveCashStockRuntimeV1 {
                 .reserve(
                     plan.reservation.reservation_id().to_owned(),
                     plan.reservation.reserved_quantity(),
-                    i64::try_from(self.tick).map_err(|_| {
+                    i64::try_from(market.ledger_tick()).map_err(|_| {
                         failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long")
                     })?,
                 )
@@ -6498,9 +6655,10 @@ impl LiveCashStockRuntimeV1 {
     pub fn cancel(
         &mut self,
         command: &OrderCancelCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
         let mut candidate = self.clone();
-        let result = candidate.cancel_inner(command)?;
+        let result = candidate.cancel_inner(command, market)?;
         *self = candidate;
         Ok(result)
     }
@@ -6508,6 +6666,7 @@ impl LiveCashStockRuntimeV1 {
     fn cancel_inner(
         &mut self,
         command: &OrderCancelCommandV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<OrderResultV1, LiveRuntimeError> {
         if command.generation_id() != self.generation_id {
             return Ok(OrderResultV1::rejected(OrderReasonCode::StaleVersion));
@@ -6607,7 +6766,7 @@ impl LiveCashStockRuntimeV1 {
             return OrderResultV1::new(OrderCommandStatus::Replayed, Some(order), None, None)
                 .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error));
         }
-        if command.tick() != self.tick {
+        if command.tick() != market.ledger_tick() {
             return Ok(OrderResultV1::rejected(OrderReasonCode::StaleVersion));
         }
         let reservation = self.reservation_for_order(&order);
@@ -6739,93 +6898,74 @@ impl LiveCashStockRuntimeV1 {
         Ok(result)
     }
 
-    /// 推进一个 tick，执行符合条件订单，并在日切时过期 DAY 和 GTD 订单。
-    ///
-    /// 执行顺序固定为：强平生命周期、以当前已提交报价推进高级条件单、普通订单成交、
-    /// 强平成交登记/人工风险确认/已确认强平批次、DAY 过期、借券日终、日切 GTD 扫描。
-    /// 所有变更都发生在
-    /// 恢复出的候选运行时上；任一账户的调度拒绝或硬失败都会保持当前运行时不变。
-    pub fn advance_tick(
+    /// 在当前 committed 市场位置执行一个执行 tick 的全部账户动作，并返回成交和过期身份。
+    pub(crate) fn execute_market_tick(
         &mut self,
-        command: &LiveTickAdvanceCommandV1,
-    ) -> Result<LiveTickAdvanceResultV1, LiveRuntimeError> {
-        if let Some(receipt) = self.tick_receipts.get(command.request_id()) {
-            return Ok(LiveTickAdvanceResultV1 {
-                receipt: receipt.clone(),
-                replayed: true,
-            });
-        }
-        self.ensure_quotes_current()?;
-        let mut candidate = self.mutation_candidate_without_tick_receipts();
-        candidate.observe_official_close_quotes()?;
-        let from_day = candidate.day_id;
-        let from_tick = candidate.tick;
-        candidate.reconcile_liquidation_lifecycle()?;
-        let mut expired_order_ids = candidate.process_advanced_scheduler_tick()?;
-        let fill_ids = sorted_evidence_ids(candidate.execute_eligible_orders()?);
-        candidate.record_liquidation_plan_fills()?;
-        candidate.observe_risk_confirmations()?;
-        candidate.submit_confirmed_liquidation_batches()?;
-        let next_tick = from_tick
-            .checked_add(1)
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "tick advancement overflow"))?;
-        let rollover = next_tick
-            .checked_rem(u64::from(candidate.ticks_per_day))
-            .is_some_and(|value| value == 0);
-        if rollover {
-            expired_order_ids.extend(candidate.expire_day_orders()?);
-            candidate.settle_borrow_day_end()?;
-            candidate
-                .official_close_history
-                .certify_day(from_day, candidate.ticks_per_day)
-                .map_err(official_close_failure)?;
-            candidate.day_id = candidate.day_id.checked_add(1).ok_or_else(|| {
-                failure(LiveRuntimeErrorCode::Overflow, "day advancement overflow")
-            })?;
-            candidate.day_consumed.clear();
-            candidate.tick = next_tick;
-            expired_order_ids.extend(candidate.process_advanced_scheduler_day_boundary()?);
-        }
-        candidate.tick = next_tick;
-        candidate.tick_consumed.clear();
-        let expired_order_ids = sorted_unique_evidence_ids(expired_order_ids);
-        let receipt = LiveTickReceiptV1::new(
-            command.request_id().to_owned(),
-            from_day,
-            from_tick,
-            candidate.day_id,
-            candidate.tick,
-            fill_ids,
-            expired_order_ids,
-        )?;
-        candidate.validate_state_after_advance(&receipt)?;
-        self.quotes = candidate.quotes;
-        self.accounts = candidate.accounts;
-        self.margin_capacity = candidate.margin_capacity;
-        self.stock_borrow_pools = candidate.stock_borrow_pools;
-        self.short_position_books = candidate.short_position_books;
-        self.risk_confirmation_states = candidate.risk_confirmation_states;
-        self.circuit_breaker_states = candidate.circuit_breaker_states;
-        self.liquidation_plans = candidate.liquidation_plans;
-        self.official_close_history = candidate.official_close_history;
-        self.day_id = candidate.day_id;
-        self.tick = candidate.tick;
-        self.tick_consumed = candidate.tick_consumed;
-        self.day_consumed = candidate.day_consumed;
-        self.tick_receipts
-            .insert(receipt.request_id.clone(), receipt.clone());
-        Ok(LiveTickAdvanceResultV1 {
-            receipt,
-            replayed: false,
-        })
+        market: &mut crate::LiveMarketStateV1,
+    ) -> Result<(Vec<String>, Vec<String>), LiveRuntimeError> {
+        self.reconcile_liquidation_lifecycle(market.view())?;
+        let mut expired_order_ids = self.process_advanced_scheduler_tick(market.view())?;
+        let fill_ids = sorted_evidence_ids(self.execute_eligible_orders(market)?);
+        self.record_liquidation_plan_fills(market.view())?;
+        self.observe_risk_confirmations(market.view())?;
+        expired_order_ids.extend(self.submit_confirmed_liquidation_batches(market.view())?);
+        self.validate_state_with_market(market.view())?;
+        Ok((fill_ids, sorted_unique_evidence_ids(expired_order_ids)))
     }
 
-    fn process_advanced_scheduler_tick(&mut self) -> Result<Vec<String>, LiveRuntimeError> {
+    /// 执行日终订单过期、借券和债务日终。
+    pub(crate) fn execute_day_end(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Vec<String>, LiveRuntimeError> {
+        let mut expired = self.expire_day_orders(market)?;
+        self.settle_borrow_day_end(market)?;
+        expired.extend(self.process_advanced_scheduler_day_boundary(market)?);
+        Ok(sorted_unique_evidence_ids(expired))
+    }
+
+    /// 进入新 tick 后，把唯一市场报价观测到派生熔断风险状态。
+    pub(crate) fn observe_committed_market_quotes(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        let tick = i64::try_from(market.ledger_tick())
+            .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
+        for (instrument_id, lane) in market.clock().lanes().markets() {
+            let quote = lane.snapshot();
+            let state = self
+                .circuit_breaker_states
+                .get_mut(instrument_id)
+                .ok_or_else(|| {
+                    failure(
+                        LiveRuntimeErrorCode::InvalidMarketState,
+                        format!("circuit breaker state for {instrument_id} is missing"),
+                    )
+                })?;
+            if state.last_tick().is_none_or(|last| last < tick) {
+                state
+                    .observe_market_quote(
+                        tick,
+                        market.day_id(),
+                        quote.clean_mark(),
+                        quote.bid(),
+                        quote.ask(),
+                    )
+                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn process_advanced_scheduler_tick(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Vec<String>, LiveRuntimeError> {
         let active_streams = self.advanced_order_streams();
         if active_streams.is_empty() {
             return Ok(Vec::new());
         }
-        let all_streams = self.all_market_streams();
+        let all_streams = self.all_market_streams(market);
         let total_streams = u64::try_from(all_streams.len()).map_err(|_| {
             failure(
                 LiveRuntimeErrorCode::Overflow,
@@ -6868,8 +7008,8 @@ impl LiveCashStockRuntimeV1 {
                         "advanced order stream is outside the runtime registry",
                     )
                 })?;
-            let sequence = self
-                .tick
+            let sequence = market
+                .ledger_tick()
                 .checked_mul(total_streams)
                 .and_then(|base| base.checked_add(ordinal))
                 .ok_or_else(|| {
@@ -6878,9 +7018,11 @@ impl LiveCashStockRuntimeV1 {
                         "advanced scheduler observation sequence overflow",
                     )
                 })?;
-            let quote = self.require_current_instrument(&instrument_id)?;
+            let quote = market
+                .quote(&instrument_id)
+                .ok_or_else(|| failure(LiveRuntimeErrorCode::UnknownInstrument, &instrument_id))?;
             let observation = MarketObservationV1::new(
-                self.tick,
+                market.ledger_tick(),
                 quote.bid(),
                 quote.ask(),
                 quote.clean_mark().max(quote.ask()),
@@ -6893,8 +7035,8 @@ impl LiveCashStockRuntimeV1 {
                     account_id,
                     instrument_id,
                     sequence,
-                    self.day_id,
-                    self.tick,
+                    market.day_id(),
+                    market.ledger_tick(),
                     observation,
                 )
                 .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?,
@@ -6904,8 +7046,8 @@ impl LiveCashStockRuntimeV1 {
             "live-advanced-tick",
             &[
                 &self.generation_id.to_string(),
-                &self.day_id.to_string(),
-                &self.tick.to_string(),
+                &market.day_id().to_string(),
+                &market.ledger_tick().to_string(),
             ],
         );
         let command =
@@ -6939,7 +7081,10 @@ impl LiveCashStockRuntimeV1 {
             .collect())
     }
 
-    fn process_advanced_scheduler_day_boundary(&mut self) -> Result<Vec<String>, LiveRuntimeError> {
+    fn process_advanced_scheduler_day_boundary(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Vec<String>, LiveRuntimeError> {
         let accounts = self
             .advanced_order_streams()
             .into_iter()
@@ -6952,15 +7097,15 @@ impl LiveCashStockRuntimeV1 {
                 &[
                     &self.generation_id.to_string(),
                     &account_id,
-                    &self.day_id.to_string(),
-                    &self.tick.to_string(),
+                    &market.day_id().to_string(),
+                    &market.ledger_tick().to_string(),
                 ],
             );
             let command = AdvancedSchedulerDayBoundaryCommandV1::new(
                 account_id,
                 self.generation_id,
-                self.day_id,
-                self.tick,
+                market.day_id(),
+                market.ledger_tick(),
                 idempotency_key,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
@@ -6997,11 +7142,14 @@ impl LiveCashStockRuntimeV1 {
         Ok(expired_order_ids)
     }
 
-    fn all_market_streams(&self) -> Vec<(String, String)> {
-        let mut streams =
-            Vec::with_capacity(self.account_ids.len().saturating_mul(self.quotes.len()));
+    fn all_market_streams(&self, market: crate::LiveMarketViewV1<'_>) -> Vec<(String, String)> {
+        let mut streams = Vec::with_capacity(
+            self.account_ids
+                .len()
+                .saturating_mul(market.clock().lanes().markets().len()),
+        );
         for account_id in &self.account_ids {
-            for instrument_id in self.quotes.keys() {
+            for instrument_id in market.clock().lanes().markets().keys() {
                 streams.push((account_id.clone(), instrument_id.clone()));
             }
         }
@@ -7032,6 +7180,7 @@ impl LiveCashStockRuntimeV1 {
         enforce_capacity: bool,
         intent: ReservationIntentV1,
         enforce_circuit_breaker: bool,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<SubmissionPlanV1, LiveRuntimeError> {
         if command.generation_id() != self.generation_id {
             return Err(failure(
@@ -7063,8 +7212,14 @@ impl LiveCashStockRuntimeV1 {
             ));
         }
         self.require_account(command.account_id())?;
-        let quote = self.require_current_instrument(command.instrument_id())?;
-        let circuit_access = self.current_circuit_breaker_access(command.instrument_id())?;
+        let quote = market.quote(command.instrument_id()).ok_or_else(|| {
+            failure(
+                LiveRuntimeErrorCode::UnknownInstrument,
+                command.instrument_id(),
+            )
+        })?;
+        let circuit_access =
+            self.current_circuit_breaker_access(command.instrument_id(), market)?;
         let opens_new_risk = match intent {
             ReservationIntentV1::Cash => command.side() == OrderSide::Buy,
             ReservationIntentV1::MarginLong | ReservationIntentV1::Short => true,
@@ -7085,7 +7240,7 @@ impl LiveCashStockRuntimeV1 {
                     ),
                 ));
             }
-            let risk = self.stock_risk_result(command.account_id())?;
+            let risk = self.stock_risk_result(command.account_id(), market)?;
             match risk {
                 StockRiskResultV1::Available(snapshot) if !snapshot.can_open_risk() => {
                     return Err(failure(
@@ -7123,8 +7278,11 @@ impl LiveCashStockRuntimeV1 {
             })?,
         };
         let base_expected_fill_price = quote_side_price(quote, command.side());
-        let estimated_impact_bps =
-            execution_impact_bps(quote, command.requested_quantity().units(), command.side())?;
+        let estimated_impact_bps = market.project_execution_impact(
+            command.instrument_id(),
+            command.side(),
+            command.requested_quantity(),
+        )?;
         let expected_fill_price = apply_impact_to_price(
             base_expected_fill_price,
             command.side(),
@@ -7151,7 +7309,7 @@ impl LiveCashStockRuntimeV1 {
             .submission(command.account_id(), command.idempotency_key())
             .cloned();
         // live runtime 的订单、预占和账本统一使用全局单调 tick；ABI 在入口完成 local→global 转换。
-        if existing.is_none() && command.created_moment() != self.tick {
+        if existing.is_none() && command.created_moment() != market.ledger_tick() {
             return Err(failure(
                 LiveRuntimeErrorCode::InvalidCommand,
                 "new submission is not fenced to the current live tick",
@@ -7215,10 +7373,10 @@ impl LiveCashStockRuntimeV1 {
                         .reservation_policy
                         .fee_for(principal)
                         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-                    let impact_bps = execution_impact_bps(
-                        quote,
-                        command.requested_quantity().units(),
+                    let impact_bps = market.project_execution_impact(
+                        command.instrument_id(),
                         command.side(),
+                        command.requested_quantity(),
                     )?;
                     let impact_buffer = match command.side() {
                         OrderSide::Buy => buy_impact_buffer(
@@ -7309,7 +7467,7 @@ impl LiveCashStockRuntimeV1 {
                         // 保证金仓位存在时，cashFree 中的质押现金不能被现金买单再次使用。
                         // 可用保证金已扣除持仓初始保证金、在途保证金容量和订单现金预占；
                         // 现金买单会等额消耗现金并增加同额初始保证金，因此必须同时满足可用保证金上限。
-                        let risk = self.stock_risk_result(command.account_id())?;
+                        let risk = self.stock_risk_result(command.account_id(), market)?;
                         let StockRiskResultV1::Available(snapshot) = risk else {
                             return Err(failure(
                                 LiveRuntimeErrorCode::RiskUnavailable,
@@ -7387,10 +7545,10 @@ impl LiveCashStockRuntimeV1 {
                             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
                         let impact_buffer = apply_bps_ceiling(
                             gross,
-                            execution_impact_bps(
-                                quote,
-                                command.requested_quantity().units(),
+                            market.project_execution_impact(
+                                command.instrument_id(),
                                 command.side(),
+                                command.requested_quantity(),
                             )?,
                             "short impact reservation",
                         )?;
@@ -7406,7 +7564,7 @@ impl LiveCashStockRuntimeV1 {
                                 ),
                             ));
                         }
-                        let risk = self.stock_risk_result(command.account_id())?;
+                        let risk = self.stock_risk_result(command.account_id(), market)?;
                         let StockRiskResultV1::Available(risk_snapshot) = risk else {
                             return Err(failure(
                                 LiveRuntimeErrorCode::RiskUnavailable,
@@ -7510,7 +7668,7 @@ impl LiveCashStockRuntimeV1 {
             && reservation.kind() == ReservationKind::OpenMarginLong
         {
             let StockRiskResultV1::Available(snapshot) =
-                self.stock_risk_result(command.account_id())?
+                self.stock_risk_result(command.account_id(), market)?
             else {
                 return Err(failure(
                     LiveRuntimeErrorCode::RiskUnavailable,
@@ -7529,7 +7687,7 @@ impl LiveCashStockRuntimeV1 {
                     "ledger version exceeds Java long",
                 )
             })?;
-            let tick = i64::try_from(self.tick)
+            let tick = i64::try_from(market.ledger_tick())
                 .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
             let cash_required = reservation
                 .total_cash_reservation()
@@ -7575,7 +7733,7 @@ impl LiveCashStockRuntimeV1 {
         }
         let margin_long = if intent == ReservationIntentV1::MarginLong {
             let StockRiskResultV1::Available(risk) =
-                self.stock_risk_result(command.account_id())?
+                self.stock_risk_result(command.account_id(), market)?
             else {
                 return Err(failure(
                     LiveRuntimeErrorCode::RiskUnavailable,
@@ -7589,6 +7747,7 @@ impl LiveCashStockRuntimeV1 {
                 leverage,
                 risk.available_margin(),
                 self.cash_balance(command.account_id())?,
+                market,
             )?;
             Some(MarginLongPreviewEconomicsV1 {
                 leverage,
@@ -7612,8 +7771,8 @@ impl LiveCashStockRuntimeV1 {
                 account_id: command.account_id().to_owned(),
                 instrument_id: command.instrument_id().to_owned(),
                 generation_id: self.generation_id,
-                day_id: self.day_id,
-                tick: self.tick,
+                day_id: market.day_id(),
+                tick: market.ledger_tick(),
                 side: command.side(),
                 order_type: command.order_type(),
                 requested_quantity: command.requested_quantity(),
@@ -7728,7 +7887,10 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn execute_eligible_orders(&mut self) -> Result<Vec<String>, LiveRuntimeError> {
+    fn execute_eligible_orders(
+        &mut self,
+        market: &mut crate::LiveMarketStateV1,
+    ) -> Result<Vec<String>, LiveRuntimeError> {
         let mut orders: Vec<(String, String)> = self
             .accounts
             .orders()
@@ -7766,166 +7928,35 @@ impl LiveCashStockRuntimeV1 {
             ) {
                 continue;
             }
-            if let Some(fill_id) = self.try_fill_order(&order)? {
+            if let Some(fill_id) = self.try_fill_order(&order, market)? {
                 fill_ids.push(fill_id);
             }
         }
         Ok(fill_ids)
     }
 
-    fn plan_player_impact(
-        &self,
-        quote: &LiquiditySnapshot,
-        side: OrderSide,
-        quantity: Quantity,
-        fill_id: &str,
-        fill_sequence: u64,
-    ) -> Result<PlayerImpactPlanV1, LiveRuntimeError> {
-        let base_volume = quote.base_volume_at_open().units();
-        if base_volume <= 0 || quantity.units() <= 0 {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidMarketState,
-                "player impact requires positive quantity and base volume",
-            ));
-        }
-        // 冲击振幅随快照格栅携带；旧档保留 400 bps，新市场使用新政策值。
-        let slope = quote.inventory_pressure_cap_bps();
-        let pressure_cap = quote.inventory_pressure_cap_bps().minor_units();
-        let old_pressure = quote.inventory_pressure_bps().minor_units();
-        let signed_quantity = match side {
-            OrderSide::Buy => quantity.units(),
-            OrderSide::Sell => quantity.units().checked_neg().ok_or_else(|| {
-                failure(
-                    LiveRuntimeErrorCode::Overflow,
-                    "player impact sell quantity exceeds i64",
-                )
-            })?,
-        };
-        let requested_pressure = liquidity_pressure_delta(
-            slope.minor_units(),
-            signed_quantity,
-            base_volume,
-            old_pressure,
-        )?;
-        let next_pressure = old_pressure
-            .checked_add(requested_pressure)
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact pressure overflow"))?
-            .clamp(pressure_cap.saturating_neg(), pressure_cap);
-        let average_impact = old_pressure
-            .abs()
-            .checked_add(next_pressure.abs())
-            .and_then(|value| value.checked_add(1))
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact average overflow"))?
-            / 2;
-        let temporary_impact = RateBps::from_minor_units(average_impact)
-            .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))?;
-        let next_impact_version = quote
-            .impact_state_version()
-            .checked_add(1)
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact version overflow"))?;
-        let next_impact = ImpactState::new(
-            quote.schema_version(),
-            quote.canonical_encoding_version(),
-            quote.instrument_id().to_owned(),
-            quote.permanent_impact(),
-            quote.permanent_impact_cap_bps(),
-            RateBps::from_minor_units(next_pressure).map_err(|error| {
-                child(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
-            })?,
-            quote.inventory_pressure_cap_bps(),
-            Some(quote.participant_liquidity_input_hash().to_owned()),
-            Some(fill_id.to_owned()),
-            self.tick,
-            fill_sequence,
-            MARKET_MATH_ALGORITHM_VERSION.to_owned(),
-            next_impact_version,
-        )
-        .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))?;
-        let consumed = quote
-            .daily_player_consumed()
-            .units()
-            .checked_add(quantity.units())
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "daily consumption overflow"))?;
-        let next_snapshot_version = quote
-            .state_version()
-            .checked_add(1)
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "snapshot version overflow"))?;
-        let next_quote = LiquiditySnapshot::new(
-            quote.schema_version(),
-            quote.canonical_encoding_version(),
-            quote.instrument_id().to_owned(),
-            quote.tick(),
-            quote.day_id(),
-            quote.generation_id().to_owned(),
-            quote.clean_mark(),
-            quote.bid(),
-            quote.ask(),
-            quote.spread_bps(),
-            quote.effective_spread_bps(),
-            quote.lot_size_units(),
-            quote.base_volume_at_open(),
-            quote.tick_budget(),
-            quote.daily_player_budget(),
-            Quantity::from_units(consumed)
-                .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?,
-            next_impact.permanent_impact(),
-            quote.temporary_impact_cap_bps(),
-            next_impact.permanent_impact_cap_bps(),
-            next_impact.inventory_pressure_bps(),
-            next_impact.inventory_pressure_cap_bps(),
-            next_impact.state_version(),
-            next_impact.impact_state_hash().to_owned(),
-            quote.liquidity_policy_version(),
-            quote.liquidity_policy_hash().to_owned(),
-            quote.market_base_snapshot_hash().to_owned(),
-            quote.participant_open_input_id().to_owned(),
-            quote.participant_open_input_hash().to_owned(),
-            quote.participant_liquidity_input_id().to_owned(),
-            quote.participant_liquidity_input_hash().to_owned(),
-            next_snapshot_version,
-        )
-        .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
-        Ok(PlayerImpactPlanV1 {
-            next_quote,
-            temporary_impact,
-        })
-    }
-
-    fn apply_player_impact(
+    fn try_fill_order(
         &mut self,
-        instrument_id: &str,
-        plan: PlayerImpactPlanV1,
-    ) -> Result<(), LiveRuntimeError> {
-        if self
-            .quotes
-            .insert(instrument_id.to_owned(), plan.next_quote)
-            .is_none()
-        {
-            return Err(failure(
-                LiveRuntimeErrorCode::InvalidMarketState,
-                "filled instrument disappeared from runtime quotes",
-            ));
-        }
-        Ok(())
-    }
-
-    fn try_fill_order(&mut self, order: &OrderV2) -> Result<Option<String>, LiveRuntimeError> {
+        order: &OrderV2,
+        market: &mut crate::LiveMarketStateV1,
+    ) -> Result<Option<String>, LiveRuntimeError> {
         let auto_batch = order.fill_policy() == OrderFillPolicy::RemainingActive;
         if auto_batch {
-            let local_tick = self
-                .tick
-                .checked_rem(u64::from(self.ticks_per_day))
-                .ok_or_else(|| {
-                    failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        "auto-batch tick calendar has zero ticks per day",
-                    )
-                })?;
+            let local_tick = market.view().local_tick();
             if local_tick != 0 {
                 return Ok(None);
             }
         }
-        let quote = self.require_current_instrument(order.instrument_id())?;
+        let quote = market
+            .view()
+            .quote(order.instrument_id())
+            .cloned()
+            .ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::UnknownInstrument,
+                    order.instrument_id(),
+                )
+            })?;
         let reservation = self.reservation_for_order(order);
         let opens_new_risk = reservation.as_ref().is_some_and(|reservation| {
             matches!(
@@ -7944,7 +7975,7 @@ impl LiveCashStockRuntimeV1 {
             return Ok(None);
         }
         if opens_new_risk {
-            let risk = self.stock_risk_result(order.account_id())?;
+            let risk = self.stock_risk_result(order.account_id(), market.view())?;
             match risk {
                 StockRiskResultV1::Available(snapshot) if !snapshot.can_open_risk() => {
                     return Ok(None);
@@ -7954,12 +7985,13 @@ impl LiveCashStockRuntimeV1 {
             }
         }
         if self.is_liquidation_order(order)
-            && !self.risk_price_valid_for_account(order.account_id())?
+            && !self.risk_price_valid_for_account(order.account_id(), market.view())?
         {
             return Ok(None);
         }
         if opens_new_risk {
-            let access = self.current_circuit_breaker_access(order.instrument_id())?;
+            let access =
+                self.current_circuit_breaker_access(order.instrument_id(), market.view())?;
             let allowed = match order.order_type() {
                 OrderType::Market | OrderType::BasicStop => access.allow_market_open,
                 OrderType::Limit => access.allow_limit_open,
@@ -7973,7 +8005,7 @@ impl LiveCashStockRuntimeV1 {
             .is_some_and(|reservation| reservation.kind().is_short_open())
         {
             let mut candidate = self.clone();
-            let result = candidate.try_fill_short_open(order)?;
+            let result = candidate.try_fill_short_open(order, market)?;
             *self = candidate;
             return Ok(result);
         }
@@ -7982,7 +8014,7 @@ impl LiveCashStockRuntimeV1 {
             .is_some_and(|reservation| reservation.kind().is_short_close())
         {
             let mut candidate = self.clone();
-            let result = candidate.try_fill_short_cover(order)?;
+            let result = candidate.try_fill_short_cover(order, market)?;
             *self = candidate;
             return Ok(result);
         }
@@ -7993,23 +8025,15 @@ impl LiveCashStockRuntimeV1 {
             return Ok(None);
         }
         let base_fill_price = match order.order_type() {
-            OrderType::Market | OrderType::BasicStop => quote_side_price(quote, order.side()),
+            OrderType::Market | OrderType::BasicStop => quote_side_price(&quote, order.side()),
             OrderType::Limit => match (order.side(), order.limit_price()) {
                 (OrderSide::Buy, Some(limit)) if quote.ask() <= limit => quote.ask(),
                 (OrderSide::Sell, Some(limit)) if quote.bid() >= limit => quote.bid(),
                 _ => return Ok(None),
             },
         };
-        let tick_consumed = self
-            .tick_consumed
-            .get(order.instrument_id())
-            .copied()
-            .unwrap_or(0);
-        let day_consumed = self
-            .day_consumed
-            .get(order.instrument_id())
-            .copied()
-            .unwrap_or(0);
+        let tick_consumed = market.view().tick_consumed(order.instrument_id())?;
+        let day_consumed = market.view().day_consumed(order.instrument_id())?;
         let tick_remaining = quantity_remaining(
             quote.tick_budget().units(),
             tick_consumed,
@@ -8078,15 +8102,19 @@ impl LiveCashStockRuntimeV1 {
             .any(|fill| fill.command().order_id() == order.order_id());
         let mut quantity_value = Quantity::from_units(quantity)
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-        let mut impact_plan = self.plan_player_impact(
-            quote,
+        let mut impact_projection = market.project_fill_impact(
+            order.instrument_id(),
+            order.account_id(),
+            order.order_id(),
+            &fill_id,
             order.side(),
             quantity_value,
-            &fill_id,
-            global_sequence,
         )?;
-        let mut fill_price =
-            apply_impact_to_price(base_fill_price, order.side(), impact_plan.temporary_impact)?;
+        let mut fill_price = apply_impact_to_price(
+            base_fill_price,
+            order.side(),
+            impact_projection.execution_impact(),
+        )?;
         if order.side() == OrderSide::Buy && reservation.kind() != ReservationKind::OpenMarginLong {
             let affordable = affordable_units(
                 quantity,
@@ -8103,17 +8131,18 @@ impl LiveCashStockRuntimeV1 {
                 }
                 quantity_value = Quantity::from_units(quantity)
                     .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
-                impact_plan = self.plan_player_impact(
-                    quote,
+                impact_projection = market.project_fill_impact(
+                    order.instrument_id(),
+                    order.account_id(),
+                    order.order_id(),
+                    &fill_id,
                     order.side(),
                     quantity_value,
-                    &fill_id,
-                    global_sequence,
                 )?;
                 fill_price = apply_impact_to_price(
                     base_fill_price,
                     order.side(),
-                    impact_plan.temporary_impact,
+                    impact_projection.execution_impact(),
                 )?;
             }
         }
@@ -8132,9 +8161,9 @@ impl LiveCashStockRuntimeV1 {
         if order.side() == OrderSide::Sell && fee > notional {
             return Ok(None);
         }
-        let final_tick = u64::from(self.ticks_per_day)
+        let final_tick = u64::from(market.view().ticks_per_day())
             .checked_sub(1)
-            .zip(self.tick.checked_rem(u64::from(self.ticks_per_day)))
+            .zip(Some(market.view().local_tick()))
             .is_some_and(|(last, current)| last == current);
         let partial = quantity < order.remaining_quantity().units();
         let expire_remainder = partial
@@ -8173,11 +8202,11 @@ impl LiveCashStockRuntimeV1 {
             proposal_id,
             order.order_id().to_owned(),
             self.generation_id,
-            self.tick,
+            market.ledger_tick(),
             quantity_value,
             quote.clean_mark(),
             fill_price,
-            impact_plan.temporary_impact,
+            impact_projection.execution_impact(),
             RateBps::default(),
             RateBps::default(),
             remainder_id.clone(),
@@ -8240,7 +8269,7 @@ impl LiveCashStockRuntimeV1 {
             quantity_value,
             notional,
             fee,
-            self.tick,
+            market.ledger_tick(),
             &transaction_id,
             &transaction_idempotency_key,
             &fill_id,
@@ -8258,7 +8287,7 @@ impl LiveCashStockRuntimeV1 {
             order,
             fill_price,
             quantity_value.units(),
-            self.tick,
+            market.ledger_tick(),
             &fill_id,
         )?;
         let command = CashFillExecutionCommandV1::new(
@@ -8268,7 +8297,7 @@ impl LiveCashStockRuntimeV1 {
             self.generation_id,
             expected_ledger_version,
             proposal,
-            self.tick,
+            market.ledger_tick(),
             transaction_id.clone(),
             transaction_idempotency_key,
             fill_id.clone(),
@@ -8286,8 +8315,8 @@ impl LiveCashStockRuntimeV1 {
             order.version(),
             self.generation_id,
             expected_ledger_version,
-            self.day_id,
-            self.tick,
+            market.view().day_id(),
+            market.ledger_tick(),
             if final_tick {
                 ExecutionDayTickFenceV1::FinalTickOfDay
             } else {
@@ -8349,7 +8378,7 @@ impl LiveCashStockRuntimeV1 {
                 let settle = SettleCommandV1::new(
                     reservation.reservation_id().to_owned(),
                     consumed_margin,
-                    i64::try_from(self.tick).map_err(|_| {
+                    i64::try_from(market.ledger_tick()).map_err(|_| {
                         failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long")
                     })?,
                     format!("margin-fill-settle-{fill_id}"),
@@ -8375,31 +8404,15 @@ impl LiveCashStockRuntimeV1 {
                 )
             })?;
         self.margin_capacity = margin_candidate;
-        self.apply_player_impact(order.instrument_id(), impact_plan)?;
-        self.tick_consumed.insert(
-            order.instrument_id().to_owned(),
-            tick_consumed
-                .checked_add(u64::try_from(quantity).map_err(|_| {
-                    failure(LiveRuntimeErrorCode::Overflow, "fill quantity exceeds u64")
-                })?)
-                .ok_or_else(|| {
-                    failure(LiveRuntimeErrorCode::Overflow, "tick consumption overflow")
-                })?,
-        );
-        self.day_consumed.insert(
-            order.instrument_id().to_owned(),
-            day_consumed
-                .checked_add(u64::try_from(quantity).map_err(|_| {
-                    failure(LiveRuntimeErrorCode::Overflow, "fill quantity exceeds u64")
-                })?)
-                .ok_or_else(|| {
-                    failure(LiveRuntimeErrorCode::Overflow, "day consumption overflow")
-                })?,
-        );
+        market.apply_fill_impact(impact_projection.input().clone())?;
         Ok(Some(fill_id))
     }
 
-    fn try_fill_short_open(&mut self, order: &OrderV2) -> Result<Option<String>, LiveRuntimeError> {
+    fn try_fill_short_open(
+        &mut self,
+        order: &OrderV2,
+        market: &mut crate::LiveMarketStateV1,
+    ) -> Result<Option<String>, LiveRuntimeError> {
         if order.side() != OrderSide::Sell
             || !matches!(
                 order.order_type(),
@@ -8409,7 +8422,16 @@ impl LiveCashStockRuntimeV1 {
         {
             return Ok(None);
         }
-        let quote = self.require_current_instrument(order.instrument_id())?;
+        let quote = market
+            .view()
+            .quote(order.instrument_id())
+            .cloned()
+            .ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::UnknownInstrument,
+                    order.instrument_id(),
+                )
+            })?;
         let base_fill_price = match order.order_type() {
             OrderType::Market | OrderType::BasicStop => quote.bid(),
             OrderType::Limit => match order.limit_price() {
@@ -8417,16 +8439,8 @@ impl LiveCashStockRuntimeV1 {
                 _ => return Ok(None),
             },
         };
-        let tick_consumed = self
-            .tick_consumed
-            .get(order.instrument_id())
-            .copied()
-            .unwrap_or(0);
-        let day_consumed = self
-            .day_consumed
-            .get(order.instrument_id())
-            .copied()
-            .unwrap_or(0);
+        let tick_consumed = market.view().tick_consumed(order.instrument_id())?;
+        let day_consumed = market.view().day_consumed(order.instrument_id())?;
         let tick_remaining = quantity_remaining(
             quote.tick_budget().units(),
             tick_consumed,
@@ -8447,10 +8461,19 @@ impl LiveCashStockRuntimeV1 {
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let global_sequence = self.accounts.orders().snapshot().next_global_sequence();
         let fill_id = format!("fill-{global_sequence}");
-        let impact_plan =
-            self.plan_player_impact(quote, order.side(), quantity, &fill_id, global_sequence)?;
-        let fill_price =
-            apply_impact_to_price(base_fill_price, order.side(), impact_plan.temporary_impact)?;
+        let impact_projection = market.project_fill_impact(
+            order.instrument_id(),
+            order.account_id(),
+            order.order_id(),
+            &fill_id,
+            order.side(),
+            quantity,
+        )?;
+        let fill_price = apply_impact_to_price(
+            base_fill_price,
+            order.side(),
+            impact_projection.execution_impact(),
+        )?;
         if order.order_type() == OrderType::Limit
             && order.limit_price().is_some_and(|limit| fill_price < limit)
         {
@@ -8489,7 +8512,7 @@ impl LiveCashStockRuntimeV1 {
         );
         let borrow_id = stable_id("borrow", &[order.account_id(), &fill_id]);
         let lot_id = stable_id("short-lot", &[&fill_id]);
-        let tick = i64::try_from(self.tick)
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let pool_id = self
             .stock_borrow_pools
@@ -8529,7 +8552,7 @@ impl LiveCashStockRuntimeV1 {
             contract.borrow_id().to_owned(),
             fill_id.clone(),
             lot_id,
-            self.tick,
+            market.ledger_tick(),
             quantity,
             fill_price,
             fee,
@@ -8577,11 +8600,11 @@ impl LiveCashStockRuntimeV1 {
             format!("proposal-{global_sequence}"),
             order.order_id().to_owned(),
             self.generation_id,
-            self.tick,
+            market.ledger_tick(),
             quantity,
             quote.clean_mark(),
             fill_price,
-            impact_plan.temporary_impact,
+            impact_projection.execution_impact(),
             RateBps::default(),
             RateBps::default(),
             None,
@@ -8596,7 +8619,7 @@ impl LiveCashStockRuntimeV1 {
             self.generation_id,
             expected_ledger_version,
             proposal,
-            self.tick,
+            market.ledger_tick(),
             transaction_id,
             transaction_idempotency_key,
             fill_id.clone(),
@@ -8608,9 +8631,9 @@ impl LiveCashStockRuntimeV1 {
             global_sequence,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let final_tick = u64::from(self.ticks_per_day)
+        let final_tick = u64::from(market.view().ticks_per_day())
             .checked_sub(1)
-            .zip(self.tick.checked_rem(u64::from(self.ticks_per_day)))
+            .zip(Some(market.view().local_tick()))
             .is_some_and(|(last, current)| last == current);
         let tick_command = CashTradingTickCommandV1::new(
             order.account_id().to_owned(),
@@ -8618,8 +8641,8 @@ impl LiveCashStockRuntimeV1 {
             order.version(),
             self.generation_id,
             expected_ledger_version,
-            self.day_id,
-            self.tick,
+            market.view().day_id(),
+            market.ledger_tick(),
             if final_tick {
                 ExecutionDayTickFenceV1::FinalTickOfDay
             } else {
@@ -8653,34 +8676,19 @@ impl LiveCashStockRuntimeV1 {
                     format!("short fill cross-owner publication failed: {error}"),
                 )
             })?;
-        let next_tick_consumed = tick_consumed
-            .checked_add(
-                u64::try_from(requested)
-                    .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "short fill quantity"))?,
-            )
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "tick consumption overflow"))?;
-        let next_day_consumed = day_consumed
-            .checked_add(
-                u64::try_from(requested)
-                    .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "short fill quantity"))?,
-            )
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "day consumption overflow"))?;
         self.accounts = accounts_candidate;
         self.margin_capacity = margin_candidate;
         self.stock_borrow_pools = borrow_candidate;
         self.short_position_books
             .insert(order.account_id().to_owned(), short_book);
-        self.apply_player_impact(order.instrument_id(), impact_plan)?;
-        self.tick_consumed
-            .insert(order.instrument_id().to_owned(), next_tick_consumed);
-        self.day_consumed
-            .insert(order.instrument_id().to_owned(), next_day_consumed);
+        market.apply_fill_impact(impact_projection.input().clone())?;
         Ok(Some(fill_id))
     }
 
     fn try_fill_short_cover(
         &mut self,
         order: &OrderV2,
+        market: &mut crate::LiveMarketStateV1,
     ) -> Result<Option<String>, LiveRuntimeError> {
         if order.side() != OrderSide::Buy
             || !matches!(
@@ -8691,7 +8699,16 @@ impl LiveCashStockRuntimeV1 {
         {
             return Ok(None);
         }
-        let quote = self.require_current_instrument(order.instrument_id())?;
+        let quote = market
+            .view()
+            .quote(order.instrument_id())
+            .cloned()
+            .ok_or_else(|| {
+                failure(
+                    LiveRuntimeErrorCode::UnknownInstrument,
+                    order.instrument_id(),
+                )
+            })?;
         let base_fill_price = match order.order_type() {
             OrderType::Market | OrderType::BasicStop => quote.ask(),
             OrderType::Limit => match order.limit_price() {
@@ -8699,16 +8716,8 @@ impl LiveCashStockRuntimeV1 {
                 _ => return Ok(None),
             },
         };
-        let tick_consumed = self
-            .tick_consumed
-            .get(order.instrument_id())
-            .copied()
-            .unwrap_or(0);
-        let day_consumed = self
-            .day_consumed
-            .get(order.instrument_id())
-            .copied()
-            .unwrap_or(0);
+        let tick_consumed = market.view().tick_consumed(order.instrument_id())?;
+        let day_consumed = market.view().day_consumed(order.instrument_id())?;
         let tick_remaining = quantity_remaining(
             quote.tick_budget().units(),
             tick_consumed,
@@ -8752,10 +8761,19 @@ impl LiveCashStockRuntimeV1 {
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
         let global_sequence = self.accounts.orders().snapshot().next_global_sequence();
         let fill_id = format!("fill-{global_sequence}");
-        let impact_plan =
-            self.plan_player_impact(quote, order.side(), quantity, &fill_id, global_sequence)?;
-        let fill_price =
-            apply_impact_to_price(base_fill_price, order.side(), impact_plan.temporary_impact)?;
+        let impact_projection = market.project_fill_impact(
+            order.instrument_id(),
+            order.account_id(),
+            order.order_id(),
+            &fill_id,
+            order.side(),
+            quantity,
+        )?;
+        let fill_price = apply_impact_to_price(
+            base_fill_price,
+            order.side(),
+            impact_projection.execution_impact(),
+        )?;
         if order.order_type() == OrderType::Limit
             && order.limit_price().is_some_and(|limit| fill_price > limit)
         {
@@ -8780,7 +8798,7 @@ impl LiveCashStockRuntimeV1 {
         let reserved_cash = reservation
             .total_cash_reservation()
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let tick = i64::try_from(self.tick)
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         let transaction_id = format!("tx-{fill_id}");
         let transaction_idempotency_key = stable_token(
@@ -8791,7 +8809,7 @@ impl LiveCashStockRuntimeV1 {
             transaction_id.clone(),
             transaction_idempotency_key.clone(),
             fill_id.clone(),
-            self.tick,
+            market.ledger_tick(),
             quantity,
             fill_price,
             fee,
@@ -8856,11 +8874,11 @@ impl LiveCashStockRuntimeV1 {
             format!("proposal-{global_sequence}"),
             order.order_id().to_owned(),
             self.generation_id,
-            self.tick,
+            market.ledger_tick(),
             quantity,
             quote.clean_mark(),
             fill_price,
-            impact_plan.temporary_impact,
+            impact_projection.execution_impact(),
             RateBps::default(),
             RateBps::default(),
             None,
@@ -8875,7 +8893,7 @@ impl LiveCashStockRuntimeV1 {
             self.generation_id,
             expected_ledger_version,
             proposal,
-            self.tick,
+            market.ledger_tick(),
             transaction_id,
             transaction_idempotency_key,
             fill_id.clone(),
@@ -8887,9 +8905,9 @@ impl LiveCashStockRuntimeV1 {
             global_sequence,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        let final_tick = u64::from(self.ticks_per_day)
+        let final_tick = u64::from(market.view().ticks_per_day())
             .checked_sub(1)
-            .zip(self.tick.checked_rem(u64::from(self.ticks_per_day)))
+            .zip(Some(market.view().local_tick()))
             .is_some_and(|(last, current)| last == current);
         let tick_command = CashTradingTickCommandV1::new(
             order.account_id().to_owned(),
@@ -8897,8 +8915,8 @@ impl LiveCashStockRuntimeV1 {
             order.version(),
             self.generation_id,
             expected_ledger_version,
-            self.day_id,
-            self.tick,
+            market.view().day_id(),
+            market.ledger_tick(),
             if final_tick {
                 ExecutionDayTickFenceV1::FinalTickOfDay
             } else {
@@ -8932,31 +8950,18 @@ impl LiveCashStockRuntimeV1 {
                     format!("short-cover cross-owner fill failed: {error}"),
                 )
             })?;
-        let next_tick_consumed = tick_consumed
-            .checked_add(
-                u64::try_from(requested)
-                    .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "short cover quantity"))?,
-            )
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "tick consumption overflow"))?;
-        let next_day_consumed = day_consumed
-            .checked_add(
-                u64::try_from(requested)
-                    .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "short cover quantity"))?,
-            )
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "day consumption overflow"))?;
         self.accounts = accounts_candidate;
         self.stock_borrow_pools = borrow_candidate;
         self.short_position_books
             .insert(order.account_id().to_owned(), short_book);
-        self.apply_player_impact(order.instrument_id(), impact_plan)?;
-        self.tick_consumed
-            .insert(order.instrument_id().to_owned(), next_tick_consumed);
-        self.day_consumed
-            .insert(order.instrument_id().to_owned(), next_day_consumed);
+        market.apply_fill_impact(impact_projection.input().clone())?;
         Ok(Some(fill_id))
     }
 
-    fn expire_day_orders(&mut self) -> Result<Vec<String>, LiveRuntimeError> {
+    fn expire_day_orders(
+        &mut self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Vec<String>, LiveRuntimeError> {
         let mut orders: Vec<(String, String, u64)> = self
             .accounts
             .orders()
@@ -8979,7 +8984,7 @@ impl LiveCashStockRuntimeV1 {
         for (account_id, order_id, version) in orders {
             let idempotency = stable_token(
                 "live-day-expiry",
-                &[&account_id, &order_id, &self.day_id.to_string()],
+                &[&account_id, &order_id, &market.day_id().to_string()],
             );
             let command = OrderCancelCommandV1::new(
                 account_id,
@@ -8987,13 +8992,13 @@ impl LiveCashStockRuntimeV1 {
                 version,
                 OrderStatus::Expired,
                 OrderReasonCode::DayExpired,
-                self.tick,
+                market.ledger_tick(),
                 self.generation_id,
                 idempotency,
                 0,
             )
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-            let result = self.cancel(&command)?;
+            let result = self.cancel(&command, market)?;
             if result.status() == OrderCommandStatus::Expired {
                 expired.push(order_id);
             }
@@ -9002,109 +9007,44 @@ impl LiveCashStockRuntimeV1 {
         Ok(expired)
     }
 
-    fn mutation_candidate_without_tick_receipts(&self) -> Self {
-        Self {
-            generation_id: self.generation_id,
-            day_id: self.day_id,
-            tick: self.tick,
-            ticks_per_day: self.ticks_per_day,
-            max_active_orders: self.max_active_orders,
-            reservation_policy: self.reservation_policy.clone(),
-            quotes: self.quotes.clone(),
-            account_ids: self.account_ids.clone(),
-            accounts: self.accounts.clone(),
-            margin_capacity: self.margin_capacity.clone(),
-            stock_borrow_pools: self.stock_borrow_pools.clone(),
-            short_position_books: self.short_position_books.clone(),
-            risk_confirmation_states: self.risk_confirmation_states.clone(),
-            circuit_breaker_states: self.circuit_breaker_states.clone(),
-            liquidation_plans: self.liquidation_plans.clone(),
-            commodity_contract_policy: self.commodity_contract_policy.clone(),
-            commodity_margin_policy: self.commodity_margin_policy.clone(),
-            commodity_contract_book: self.commodity_contract_book.clone(),
-            official_close_history: self.official_close_history.clone(),
-            tick_consumed: self.tick_consumed.clone(),
-            day_consumed: self.day_consumed.clone(),
-            tick_receipts: BTreeMap::new(),
-            termination_receipts: self.termination_receipts.clone(),
-        }
-    }
-
-    fn observe_official_close_quotes(&mut self) -> Result<(), LiveRuntimeError> {
-        let mut candidate = self.official_close_history.clone();
-        candidate
-            .observe_committed_quotes(self.quotes.values())
-            .map_err(official_close_failure)?;
-        self.official_close_history = candidate;
-        Ok(())
-    }
-
-    fn validate_state(&self) -> Result<(), LiveRuntimeError> {
-        self.validate_quote_state(true)?;
-        self.validate_owner_state()?;
-        self.validate_margin_capacity()?;
-        self.validate_stock_borrow_pools()?;
-        self.validate_short_position_books()?;
-        self.validate_risk_confirmation_states()?;
-        self.validate_circuit_breaker_states()?;
-        self.validate_liquidation_plans()?;
-        self.validate_commodity_contract_state()?;
-        self.validate_official_close_history()?;
-        self.validate_tick_receipts()
-    }
-
-    fn validate_state_after_advance(
+    pub(crate) fn validate_state_with_market(
         &self,
-        receipt: &LiveTickReceiptV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
-        self.validate_quote_state(false)?;
-        self.validate_owner_state()?;
+        self.validate_quote_state(true, market)?;
+        self.validate_owner_state(market)?;
         self.validate_margin_capacity()?;
-        self.validate_stock_borrow_pools()?;
-        self.validate_short_position_books()?;
-        self.validate_risk_confirmation_states()?;
-        self.validate_circuit_breaker_states()?;
-        self.validate_liquidation_plans()?;
-        self.validate_commodity_contract_state()?;
-        self.validate_official_close_history()?;
-        self.validate_latest_tick_receipt(receipt)
+        self.validate_stock_borrow_pools(market)?;
+        self.validate_short_position_books(market)?;
+        self.validate_risk_confirmation_states(market)?;
+        self.validate_circuit_breaker_states(market)?;
+        self.validate_liquidation_plans(market)?;
+        self.validate_commodity_contract_state(market)?;
+        self.validate_termination_receipts(market)
     }
 
-    fn validate_official_close_history(&self) -> Result<(), LiveRuntimeError> {
-        self.official_close_history
-            .validate_against_runtime(self.day_id, self.local_tick(), self.ticks_per_day)
-            .map_err(official_close_failure)?;
-        if !self
-            .official_close_history
-            .instrument_ids()
-            .iter()
-            .all(|instrument_id| self.quotes.contains_key(instrument_id))
-        {
-            return Err(failure(
-                LiveRuntimeErrorCode::SnapshotMismatch,
-                "official close history references an unknown quote instrument",
-            ));
-        }
-        Ok(())
-    }
-
-    fn validate_circuit_breaker_states(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_circuit_breaker_states(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let policy = CircuitBreakerPolicyV1::current_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?;
-        let tick = i64::try_from(self.tick)
+        let tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
-        if self.circuit_breaker_states.len() != self.quotes.len() {
+        if self.circuit_breaker_states.len() != market.clock().lanes().markets().len() {
             return Err(failure(
                 LiveRuntimeErrorCode::SnapshotMismatch,
                 "circuit breaker state set does not match quotes",
             ));
         }
         for (instrument_id, state) in &self.circuit_breaker_states {
-            if !self.quotes.contains_key(instrument_id)
+            if market.quote(instrument_id).is_none()
                 || state.instrument_id() != instrument_id
                 || state.policy() != policy
                 || state.last_tick().is_some_and(|value| value > tick)
-                || state.last_day().is_some_and(|value| value > self.day_id)
+                || state
+                    .last_day()
+                    .is_some_and(|value| value > market.day_id())
             {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
@@ -9117,12 +9057,15 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn validate_liquidation_plans(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_liquidation_plans(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let expected_policy_id = StockRiskPolicyV1::current_retail_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?
             .policy_id()
             .to_owned();
-        let current_tick = i64::try_from(self.tick)
+        let current_tick = i64::try_from(market.ledger_tick())
             .map_err(|_| failure(LiveRuntimeErrorCode::Overflow, "tick exceeds Java long"))?;
         for (account_id, plan) in &self.liquidation_plans {
             LiquidationPlanSnapshotV1::new(plan.clone()).map_err(|error| {
@@ -9143,7 +9086,7 @@ impl LiveCashStockRuntimeV1 {
                 ));
             }
             if let Some(batch) = plan.pending_batch() {
-                if !self.quotes.contains_key(batch.instrument_id()) {
+                if market.quote(batch.instrument_id()).is_none() {
                     return Err(failure(
                         LiveRuntimeErrorCode::SnapshotMismatch,
                         format!(
@@ -9157,10 +9100,13 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn validate_commodity_contract_state(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_commodity_contract_state(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let decoded = validate_commodity_contract_owner(
             &self.account_ids,
-            self.day_id,
+            market.day_id(),
             &self.commodity_contract_policy,
             &self.commodity_margin_policy,
             &self.commodity_contract_book,
@@ -9200,7 +9146,10 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn validate_stock_borrow_pools(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_stock_borrow_pools(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let policy = StockBorrowPoolPolicyV1::current_default().map_err(|error| {
             child(
                 LiveRuntimeErrorCode::InvalidConfig,
@@ -9212,7 +9161,7 @@ impl LiveCashStockRuntimeV1 {
             if pool_id != pool.pool_id()
                 || !instruments.insert(pool.instrument_id().to_owned())
                 || !is_equity_instrument(pool.instrument_id())
-                || !self.quotes.contains_key(pool.instrument_id())
+                || market.quote(pool.instrument_id()).is_none()
                 || pool.daily_fee_rate() != policy.daily_fee_rate()
             {
                 return Err(failure(
@@ -9324,7 +9273,10 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn validate_short_position_books(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_short_position_books(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let mut global_lot_ids = BTreeSet::new();
         for (account_id, book) in &self.short_position_books {
             if book.account_id() != account_id || !self.account_ids.contains(account_id) {
@@ -9342,7 +9294,7 @@ impl LiveCashStockRuntimeV1 {
             for lot in book.lots().values() {
                 if !global_lot_ids.insert(lot.lot_id().to_owned())
                     || lot.account_id() != account_id
-                    || !self.quotes.contains_key(lot.instrument_id())
+                    || market.quote(lot.instrument_id()).is_none()
                 {
                     return Err(failure(
                         LiveRuntimeErrorCode::SnapshotMismatch,
@@ -9381,7 +9333,10 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn validate_risk_confirmation_states(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_risk_confirmation_states(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let policy = StockRiskPolicyV1::current_retail_default()
             .map_err(|error| child(LiveRuntimeErrorCode::InvalidConfig, error))?;
         let policy_id = policy.policy_id();
@@ -9391,7 +9346,8 @@ impl LiveCashStockRuntimeV1 {
                 || state.risk_policy_id() != policy_id
                 || state.last_evidence().is_some_and(|evidence| {
                     evidence.as_of_tick() < 0
-                        || u64::try_from(evidence.as_of_tick()).unwrap_or(u64::MAX) > self.tick
+                        || u64::try_from(evidence.as_of_tick()).unwrap_or(u64::MAX)
+                            > market.ledger_tick()
                 })
             {
                 return Err(failure(
@@ -9403,72 +9359,40 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
-    fn validate_quote_state(&self, recompute_hashes: bool) -> Result<(), LiveRuntimeError> {
-        for (instrument_id, quote) in &self.quotes {
-            if quote.instrument_id() != instrument_id {
+    fn validate_quote_state(
+        &self,
+        recompute_hashes: bool,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
+        for (instrument_id, lane) in market.clock().lanes().markets() {
+            let quote = lane.snapshot();
+            if quote.instrument_id() != instrument_id
+                || quote.generation_id() != self.generation_id.to_string()
+            {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
-                    "quote map key differs from its instrument",
+                    "market lane key or generation differs from the runtime",
                 ));
             }
-            if quote.generation_id() != self.generation_id.to_string() {
-                return Err(failure(
-                    LiveRuntimeErrorCode::GenerationMismatch,
-                    "quote generation differs from the runtime",
-                ));
-            }
-            if (quote.day_id(), quote.tick()) > (self.day_id, self.local_tick()) {
-                return Err(failure(
-                    LiveRuntimeErrorCode::GenerationMismatch,
-                    format!(
-                        "quote is newer than the runtime day/tick: quote={}/{} runtime={}/{}",
-                        quote.day_id(),
-                        quote.tick(),
-                        self.day_id,
-                        self.local_tick()
-                    ),
-                ));
-            }
-            if recompute_hashes {
-                let recomputed = quote
+            if recompute_hashes
+                && quote
                     .recompute_hash()
-                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
-                if recomputed != quote.snapshot_hash() {
-                    return Err(failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        "quote hash does not re-derive",
-                    ));
-                }
-            }
-            if self.tick_consumed.get(instrument_id).copied().unwrap_or(0)
-                > u64::try_from(quote.tick_budget().units()).unwrap_or(0)
+                    .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?
+                    != quote.snapshot_hash()
             {
                 return Err(failure(
                     LiveRuntimeErrorCode::InvalidMarketState,
-                    "tick consumption exceeds the quote tick budget",
-                ));
-            }
-            if self.day_consumed.get(instrument_id).copied().unwrap_or(0)
-                > u64::try_from(quote.daily_player_budget().units()).unwrap_or(0)
-            {
-                return Err(failure(
-                    LiveRuntimeErrorCode::InvalidMarketState,
-                    "day consumption exceeds the quote daily budget",
-                ));
-            }
-        }
-        for instrument_id in self.tick_consumed.keys().chain(self.day_consumed.keys()) {
-            if !self.quotes.contains_key(instrument_id) {
-                return Err(failure(
-                    LiveRuntimeErrorCode::UnknownInstrument,
-                    instrument_id,
+                    "quote hash does not re-derive",
                 ));
             }
         }
         Ok(())
     }
 
-    fn validate_owner_state(&self) -> Result<(), LiveRuntimeError> {
+    fn validate_owner_state(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         let ledger_snapshot = self
             .accounts
             .ledger()
@@ -9479,26 +9403,70 @@ impl LiveCashStockRuntimeV1 {
             .positions()
             .capture_snapshot()
             .map_err(|error| child(LiveRuntimeErrorCode::PositionRejected, error))?;
-        self.validate_owner_accounts(&ledger_snapshot, &position_snapshot)?;
+        self.validate_owner_accounts(&ledger_snapshot, &position_snapshot, market)?;
         self.validate_order_closure()?;
         self.validate_cash_reservation_closure()?;
         self.validate_position_reservation_closure()?;
         self.validate_short_reservation_closure()?;
         self.validate_borrow_fee_closure(&ledger_snapshot)?;
         self.validate_position_ledger_closure(&ledger_snapshot, &position_snapshot)?;
-        self.termination_receipts
-            .validate_against_ledger(self.accounts.ledger())
-            .map_err(|error| {
-                failure(
+        self.validate_termination_ledger_closure(&ledger_snapshot)?;
+        Ok(())
+    }
+
+    fn validate_termination_ledger_closure(
+        &self,
+        ledger_snapshot: &LedgerSnapshot,
+    ) -> Result<(), LiveRuntimeError> {
+        if self.termination_receipts.records().next().is_some() {
+            for transactions in ledger_snapshot.transactions_by_account().values() {
+                if transactions.iter().any(is_workflow_termination_transaction) {
+                    return Err(failure(
+                        LiveRuntimeErrorCode::SnapshotMismatch,
+                        "legacy termination receipts and workflow termination transactions cannot coexist",
+                    ));
+                }
+            }
+            return self
+                .termination_receipts
+                .validate_against_ledger(self.accounts.ledger())
+                .map_err(|error| {
+                    failure(
+                        LiveRuntimeErrorCode::SnapshotMismatch,
+                        format!("termination receipt closure failed: {error}"),
+                    )
+                });
+        }
+        for (account_id, transactions) in ledger_snapshot.transactions_by_account() {
+            for transaction in transactions.iter().filter(|transaction| {
+                transaction.kind() == LedgerTransactionKind::TerminationSettlement
+            }) {
+                if is_workflow_termination_transaction(transaction)
+                    || is_abi6_legacy_termination_transaction(transaction)
+                {
+                    continue;
+                }
+                return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
-                    format!("termination receipt closure failed: {error}"),
-                )
-            })?;
+                    format!(
+                        "termination transaction {} in account {account_id} has no receipt",
+                        transaction.transaction_id()
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_termination_receipts(
+        &self,
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<(), LiveRuntimeError> {
         for record in self.termination_receipts.records() {
             let settlement = record.command().settlement();
             if settlement.expected_generation_id() != self.generation_id
                 || !self.account_ids.contains(settlement.account_id())
-                || !self.quotes.contains_key(settlement.instrument_id())
+                || market.quote(settlement.instrument_id()).is_none()
                 || self
                     .accounts
                     .positions()
@@ -9514,6 +9482,7 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
+    #[cfg(any())]
     fn validate_latest_tick_receipt(
         &self,
         receipt: &LiveTickReceiptV1,
@@ -9600,6 +9569,7 @@ impl LiveCashStockRuntimeV1 {
         Ok(())
     }
 
+    #[cfg(any())]
     fn validate_tick_receipts(&self) -> Result<(), LiveRuntimeError> {
         let mut receipts = self.tick_receipts.values().collect::<Vec<_>>();
         receipts.sort_by_key(|receipt| {
@@ -9749,6 +9719,7 @@ impl LiveCashStockRuntimeV1 {
         &self,
         ledger: &LedgerSnapshot,
         positions: &RuntimePositionSnapshotV1,
+        market: crate::LiveMarketViewV1<'_>,
     ) -> Result<(), LiveRuntimeError> {
         for account_id in ledger.transactions_by_account().keys() {
             if !self.account_ids.contains(account_id) {
@@ -9779,7 +9750,7 @@ impl LiveCashStockRuntimeV1 {
                     "order generation differs from the runtime",
                 ));
             }
-            if !self.quotes.contains_key(order.instrument_id()) {
+            if market.quote(order.instrument_id()).is_none() {
                 return Err(failure(
                     LiveRuntimeErrorCode::UnknownInstrument,
                     order.instrument_id(),
@@ -10328,53 +10299,6 @@ impl LiveCashStockRuntimeV1 {
                 format!("unknown account {account_id}"),
             ))
         }
-    }
-
-    fn require_instrument(
-        &self,
-        instrument_id: &str,
-    ) -> Result<&LiquiditySnapshot, LiveRuntimeError> {
-        self.quotes
-            .get(instrument_id)
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::UnknownInstrument, instrument_id))
-    }
-
-    fn require_current_instrument(
-        &self,
-        instrument_id: &str,
-    ) -> Result<&LiquiditySnapshot, LiveRuntimeError> {
-        let quote = self.require_instrument(instrument_id)?;
-        validate_quote_time_fence(
-            quote,
-            self.generation_id,
-            self.day_id,
-            self.local_tick(),
-            LiveRuntimeErrorCode::QuoteNotAdvanced,
-        )?;
-        Ok(quote)
-    }
-
-    fn ensure_quotes_current(&self) -> Result<(), LiveRuntimeError> {
-        for (instrument_id, quote) in &self.quotes {
-            validate_current_quote_shape(
-                quote,
-                self.generation_id,
-                self.day_id,
-                self.local_tick(),
-                self.day_consumed.get(instrument_id).copied().unwrap_or(0),
-            )
-            .map_err(|error| {
-                if error.code() == LiveRuntimeErrorCode::QuoteNotAdvanced {
-                    error
-                } else {
-                    failure(
-                        LiveRuntimeErrorCode::InvalidMarketState,
-                        format!("quote {instrument_id} is invalid: {error}"),
-                    )
-                }
-            })?;
-        }
-        Ok(())
     }
 }
 
@@ -10986,227 +10910,11 @@ fn carrying_of_consumed_lots(
     Ok(carrying)
 }
 
-fn validate_current_quote(
-    quote: &LiquiditySnapshot,
-    generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    expected_daily_consumed: u64,
-) -> Result<(), LiveRuntimeError> {
-    validate_quote_fence(
-        quote,
-        generation_id,
-        day_id,
-        tick,
-        LiveRuntimeErrorCode::QuoteNotAdvanced,
-    )?;
-    let consumed = u64::try_from(quote.daily_player_consumed().units()).map_err(|_| {
-        failure(
-            LiveRuntimeErrorCode::InvalidMarketState,
-            "quote daily consumption is negative",
-        )
-    })?;
-    if consumed != expected_daily_consumed {
-        return Err(failure(
-            LiveRuntimeErrorCode::InvalidMarketState,
-            format!(
-                "quote daily consumption {} differs from runtime consumption {}",
-                consumed, expected_daily_consumed
-            ),
-        ));
-    }
-    Ok(())
-}
-
-fn validate_current_quote_shape(
-    quote: &LiquiditySnapshot,
-    generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    expected_daily_consumed: u64,
-) -> Result<(), LiveRuntimeError> {
-    validate_quote_time_fence(
-        quote,
-        generation_id,
-        day_id,
-        tick,
-        LiveRuntimeErrorCode::QuoteNotAdvanced,
-    )?;
-    let consumed = u64::try_from(quote.daily_player_consumed().units()).map_err(|_| {
-        failure(
-            LiveRuntimeErrorCode::InvalidMarketState,
-            "quote daily consumption is negative",
-        )
-    })?;
-    if consumed != expected_daily_consumed {
-        return Err(failure(
-            LiveRuntimeErrorCode::InvalidMarketState,
-            "quote daily consumption differs from runtime consumption",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_quote_fence(
-    quote: &LiquiditySnapshot,
-    generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    mismatch_code: LiveRuntimeErrorCode,
-) -> Result<(), LiveRuntimeError> {
-    validate_quote_time_fence(quote, generation_id, day_id, tick, mismatch_code)?;
-    let recomputed = quote
-        .recompute_hash()
-        .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error))?;
-    if recomputed != quote.snapshot_hash() {
-        return Err(failure(
-            LiveRuntimeErrorCode::InvalidMarketState,
-            "market quote hash does not re-derive",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_quote_time_fence(
-    quote: &LiquiditySnapshot,
-    generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    mismatch_code: LiveRuntimeErrorCode,
-) -> Result<(), LiveRuntimeError> {
-    if quote.generation_id() != generation_id.to_string()
-        || quote.day_id() != day_id
-        || quote.tick() != tick
-    {
-        return Err(failure(
-            mismatch_code,
-            format!(
-                "quote {} is not fenced to generation {} day {} tick {}",
-                quote.instrument_id(),
-                generation_id,
-                day_id,
-                tick
-            ),
-        ));
-    }
-    Ok(())
-}
-
 fn quote_side_price(quote: &LiquiditySnapshot, side: OrderSide) -> Price {
     match side {
         OrderSide::Buy => quote.ask(),
         OrderSide::Sell => quote.bid(),
     }
-}
-
-fn liquidity_pressure_delta(
-    amplitude_bps: i64,
-    signed_quantity: i64,
-    base_volume: i64,
-    current_pressure_bps: i64,
-) -> Result<i64, LiveRuntimeError> {
-    if signed_quantity == 0 || base_volume <= 0 {
-        return Ok(0);
-    }
-    let amplitude = amplitude_bps.max(1);
-    let maximum_pressure = amplitude
-        .checked_sub(1)
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "pressure bound overflow"))?;
-    let minimum_pressure = maximum_pressure
-        .checked_neg()
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "pressure bound overflow"))?;
-    let bounded_current = current_pressure_bps.clamp(minimum_pressure, maximum_pressure);
-    let pressure_denominator = amplitude
-        .checked_sub(bounded_current.abs())
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "pressure ratio overflow"))?;
-    let current_ratio_ppm = i128::from(bounded_current)
-        .checked_mul(i128::from(RATE_PPM_UNIT_DENOMINATOR))
-        .and_then(|value| value.checked_div(i128::from(pressure_denominator)))
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact ratio overflow"))?;
-    let fill_ratio_ppm = i128::from(signed_quantity)
-        .checked_mul(i128::from(RATE_PPM_UNIT_DENOMINATOR))
-        .and_then(|value| value.checked_div(i128::from(base_volume)))
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "fill ratio overflow"))?;
-    let next_ratio_ppm = current_ratio_ppm
-        .checked_add(fill_ratio_ppm)
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact ratio overflow"))?;
-    let denominator = i128::from(RATE_PPM_UNIT_DENOMINATOR)
-        .checked_add(next_ratio_ppm.abs())
-        .ok_or_else(|| {
-            failure(
-                LiveRuntimeErrorCode::Overflow,
-                "impact denominator overflow",
-            )
-        })?;
-    let half_denominator = denominator.checked_div(2).ok_or_else(|| {
-        failure(
-            LiveRuntimeErrorCode::Overflow,
-            "impact denominator overflow",
-        )
-    })?;
-    let rounded_numerator = i128::from(amplitude)
-        .checked_mul(next_ratio_ppm.abs())
-        .and_then(|value| value.checked_add(half_denominator))
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact numerator overflow"))?;
-    let magnitude = rounded_numerator
-        .checked_div(denominator)
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact division overflow"))?;
-    let next_pressure = if next_ratio_ppm < 0 {
-        i64::try_from(magnitude)
-            .map_err(|_| {
-                failure(
-                    LiveRuntimeErrorCode::Overflow,
-                    "impact pressure exceeds i64",
-                )
-            })?
-            .checked_neg()
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact pressure overflow"))?
-    } else {
-        i64::try_from(magnitude).map_err(|_| {
-            failure(
-                LiveRuntimeErrorCode::Overflow,
-                "impact pressure exceeds i64",
-            )
-        })?
-    };
-    next_pressure
-        .checked_sub(current_pressure_bps)
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact delta overflow"))
-}
-
-fn execution_impact_bps(
-    quote: &LiquiditySnapshot,
-    quantity: i64,
-    side: OrderSide,
-) -> Result<RateBps, LiveRuntimeError> {
-    if quantity <= 0 || quote.base_volume_at_open().units() <= 0 {
-        return Ok(RateBps::default());
-    }
-    let signed_quantity = match side {
-        OrderSide::Buy => quantity,
-        OrderSide::Sell => quantity
-            .checked_neg()
-            .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact quantity overflow"))?,
-    };
-    let current = quote.inventory_pressure_bps().minor_units();
-    let amplitude = quote.inventory_pressure_cap_bps().minor_units();
-    let delta = liquidity_pressure_delta(
-        amplitude,
-        signed_quantity,
-        quote.base_volume_at_open().units(),
-        current,
-    )?;
-    let next = current
-        .checked_add(delta)
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact pressure overflow"))?;
-    let average = current
-        .abs()
-        .checked_add(next.abs())
-        .and_then(|value| value.checked_add(1))
-        .ok_or_else(|| failure(LiveRuntimeErrorCode::Overflow, "impact average overflow"))?
-        / 2;
-    RateBps::from_minor_units(average)
-        .map_err(|error| child(LiveRuntimeErrorCode::InvalidMarketState, error.to_string()))
 }
 
 fn apply_impact_to_price(
@@ -11471,6 +11179,87 @@ fn money_add(left: Money, right: Money) -> Result<Money, LiveRuntimeError> {
     })
 }
 
+fn liability_balance(
+    projection: &sxb_ledger::AccountProjection,
+    account_code: AccountCode,
+) -> Result<Money, LiveRuntimeError> {
+    let balance = projection.balance_of(account_code);
+    balance
+        .credit()
+        .checked_sub(balance.debit())
+        .map_err(|error| child(LiveRuntimeErrorCode::Overflow, error))
+}
+
+fn validate_wallet_short_transaction_shape(
+    transaction: &LedgerTransaction,
+) -> Result<(), LiveRuntimeError> {
+    let (expected_debit, expected_credit) = match transaction.kind() {
+        LedgerTransactionKind::Deposit => (AccountCode::CashFree, AccountCode::ExternalFleet),
+        LedgerTransactionKind::Withdrawal => (AccountCode::ExternalFleet, AccountCode::CashFree),
+        LedgerTransactionKind::DebtRepayment => (AccountCode::Debt, AccountCode::CashFree),
+        LedgerTransactionKind::LoanRepayment => (AccountCode::MarginLoan, AccountCode::CashFree),
+        _ => {
+            return Err(failure(
+                LiveRuntimeErrorCode::LedgerRejected,
+                "wallet short transaction kind is not supported",
+            ));
+        }
+    };
+    if transaction.postings().len() != 2 {
+        return Err(failure(
+            LiveRuntimeErrorCode::LedgerRejected,
+            "wallet short transaction must contain exactly two postings",
+        ));
+    }
+    let mut debit = None;
+    let mut credit = None;
+    for posting in transaction.postings() {
+        if posting.debit_amount().minor_units() > 0
+            && debit
+                .replace((posting.account_code(), posting.debit_amount()))
+                .is_some()
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::LedgerRejected,
+                "wallet short transaction contains multiple debit postings",
+            ));
+        }
+        if posting.credit_amount().minor_units() > 0
+            && credit
+                .replace((posting.account_code(), posting.credit_amount()))
+                .is_some()
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::LedgerRejected,
+                "wallet short transaction contains multiple credit postings",
+            ));
+        }
+    }
+    let (debit_account, debit_amount) = debit.ok_or_else(|| {
+        failure(
+            LiveRuntimeErrorCode::LedgerRejected,
+            "wallet short transaction is missing its debit posting",
+        )
+    })?;
+    let (credit_account, credit_amount) = credit.ok_or_else(|| {
+        failure(
+            LiveRuntimeErrorCode::LedgerRejected,
+            "wallet short transaction is missing its credit posting",
+        )
+    })?;
+    if debit_account != expected_debit
+        || credit_account != expected_credit
+        || debit_amount != credit_amount
+        || debit_amount.minor_units() <= 0
+    {
+        return Err(failure(
+            LiveRuntimeErrorCode::LedgerRejected,
+            "wallet short transaction postings do not close with its kind",
+        ));
+    }
+    Ok(())
+}
+
 fn total_position_units(
     lots: &[PositionLotV1],
     instrument_id: &str,
@@ -11651,29 +11440,41 @@ fn stock_borrow_pool_id(instrument_id: &str) -> String {
     stable_id("borrow-pool", &[instrument_id])
 }
 
-fn remap_consumption(
-    source: &BTreeMap<String, u64>,
-    rekey: &CompanyCatalogRustRekeyV1,
-) -> Result<BTreeMap<String, u64>, LiveRuntimeError> {
-    let mut mapped = BTreeMap::new();
-    for (legacy_instrument, consumed) in source {
-        let instrument = rekey.rekey_instrument_id(legacy_instrument)?;
-        if mapped.insert(instrument.clone(), *consumed).is_some() {
-            return Err(failure(
-                LiveRuntimeErrorCode::SnapshotMismatch,
-                format!("company migration collides consumption instrument {instrument}"),
-            ));
-        }
-    }
-    Ok(mapped)
-}
-
 fn automatic_buy_in_evidence(borrow_id: &str, deadline_tick: i64) -> String {
     stable_token("auto-buy-in", &[borrow_id, &deadline_tick.to_string()])
 }
 
 fn is_equity_instrument(instrument_id: &str) -> bool {
     instrument_id.starts_with("equity:") || instrument_id.starts_with("eq.")
+}
+
+fn is_workflow_termination_transaction(transaction: &LedgerTransaction) -> bool {
+    transaction.kind() == LedgerTransactionKind::TerminationSettlement
+        && transaction.status() == LedgerStatus::Committed
+        && transaction.idempotency_key() == transaction.transaction_id()
+        && transaction
+            .source_business_key()
+            .and_then(|value| value.strip_prefix(WORKFLOW_TERMINATION_BUSINESS_KEY_PREFIX))
+            .is_some_and(|suffix| !suffix.is_empty() && suffix.ends_with("/v1"))
+        && transaction
+            .termination_batch_identity_hash()
+            .is_some_and(is_lower_hex_64)
+        && transaction.settlement_cashflow_version() == Some(1)
+}
+
+fn is_abi6_legacy_termination_transaction(transaction: &LedgerTransaction) -> bool {
+    transaction.kind() == LedgerTransactionKind::TerminationSettlement
+        && transaction
+            .source_event_id()
+            .and_then(|value| value.strip_prefix(ABI6_LEGACY_TERMINATION_EVENT_PREFIX))
+            .is_some_and(is_lower_hex_64)
+}
+
+fn is_lower_hex_64(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn stable_token(prefix: &str, parts: &[&str]) -> String {
@@ -11693,14 +11494,6 @@ fn stable_token(prefix: &str, parts: &[&str]) -> String {
 
 fn child(code: LiveRuntimeErrorCode, error: impl Display) -> LiveRuntimeError {
     failure(code, error.to_string())
-}
-
-fn official_close_failure(error: OfficialCloseErrorV1) -> LiveRuntimeError {
-    failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
-}
-
-fn local_tick_for(tick: u64, ticks_per_day: u32) -> u64 {
-    tick.checked_rem(u64::from(ticks_per_day)).unwrap_or(0)
 }
 
 /// tick 回执的证据集合使用稳定字典序；fill-10 与 fill-9 不能按生成顺序直接写入。
@@ -11805,7 +11598,8 @@ fn failure(code: LiveRuntimeErrorCode, diagnostic: impl Into<String>) -> LiveRun
     LiveRuntimeError::new(code, diagnostic)
 }
 
-#[cfg(test)]
+// 旧双 owner 测试依赖已删除的 runtime quote/tick API，由 live_market_session_tests 替代。
+#[cfg(any())]
 mod tests {
     use super::*;
     use crate::{decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot};

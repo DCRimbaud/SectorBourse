@@ -864,7 +864,7 @@ fn encode_content_block(
     })
 }
 
-fn read_chunk<R>(reader: &mut R, buffer: &mut [u8]) -> Result<usize, SnapshotError>
+pub(crate) fn read_chunk<R>(reader: &mut R, buffer: &mut [u8]) -> Result<usize, SnapshotError>
 where
     R: Read + ?Sized,
 {
@@ -1496,7 +1496,7 @@ fn validate_core_build_id(
     Ok(())
 }
 
-fn lower_hex(bytes: &[u8]) -> String {
+pub(crate) fn lower_hex(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut output = String::new();
     for byte in bytes {

@@ -29,7 +29,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use sxb_application::{
-    LiveCashStockRuntimeV1, OfficialCloseSnapshotV1, MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT,
+    LiveMarketViewV1, OfficialCloseSnapshotV1, MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT,
     OFFICIAL_CLOSE_POLICY_ID, OFFICIAL_CLOSE_POLICY_VERSION,
 };
 
@@ -81,7 +81,7 @@ pub(super) fn read_official_close_history(handle_id: u64, source: &str) -> Strin
                 request.expected_sequence,
                 &observation,
             )?;
-            let result = build_result(&entry.committed.runtime, request, &observation)?;
+            let result = build_result(entry.committed.market.view(), request, &observation)?;
             let value = serde_json::to_value(&result).map_err(|error| {
                 let mut failure = LiveFailure::with_observation(
                     "SXB-LIVE-OFFICIAL-CLOSE-SERIALIZE",
@@ -105,7 +105,7 @@ pub(super) fn read_official_close_history(handle_id: u64, source: &str) -> Strin
 }
 
 fn build_result(
-    runtime: &LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     request: OfficialCloseHistoryReadRequest,
     observation: &Observation,
 ) -> Result<OfficialCloseHistoryReadResult, LiveFailure> {
@@ -122,7 +122,7 @@ fn build_result(
             "instrumentId must be bounded visible ASCII without spaces",
         ));
     }
-    if !runtime.quotes().contains_key(instrument_id) {
+    if !market.contains_instrument(instrument_id) {
         return Err(read_failure(
             "SXB-LIVE-OFFICIAL-CLOSE-INSTRUMENT",
             observation,
@@ -150,7 +150,7 @@ fn build_result(
             "targetWindowDays is outside the supported range",
         ));
     }
-    let snapshots = runtime
+    let snapshots = market
         .official_close_history()
         .history(instrument_id, request.through_game_day, target_window_days)
         .map_err(|error| {

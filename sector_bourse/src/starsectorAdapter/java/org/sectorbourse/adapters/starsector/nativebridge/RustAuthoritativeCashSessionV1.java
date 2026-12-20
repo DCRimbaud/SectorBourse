@@ -1,16 +1,20 @@
 /*
- * 文件职责：以 LiveRuntimeClientV1 为底座，提供 owner-thread 的 authoritative cash session 包装。
- * 关键输入输出：initialize/restore 输入；命令结果、账户/订单/风险/熔断证据/终止回执读视图、snapshot 和稳定错误输出。
+ * 文件职责：以 LiveRuntimeClientV1 为底座，提供 owner-thread 的 authoritative cash session 包装，
+ * 并在同一 Rust owner 会话边界内承载 ABI122 钱包短事务的薄客户端与执行器。
+ * 关键输入输出：ABI114/121 构造输入；命令结果、账户/订单/风险/熔断证据/终止回执读视图、snapshot/导出和稳定错误输出。
  * 生命周期：handle 必须在同一线程 init、command、read、snapshot、close；关闭后不得重用。
  * 边界：当前作为插件默认现金交易权威，Java 市场适配器不得写入第二份账户或订单。
  * 失败语义：fence 过期、字段未物化或 owner 结果不完整时 fail closed；不得伪造 ledger 或 lot 数据。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -52,6 +56,13 @@ import org.sectorbourse.contracts.settlement.TerminationAuthorityExecutorV1;
 import org.sectorbourse.contracts.settlement.TerminationAuthorityIntentV1;
 import org.sectorbourse.contracts.settlement.TerminationAuthorityReceiptV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementCommandV1;
+import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionStatusKindV1;
+import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
 
 /**
  * 基于一个 Rust live handle 的生产权威现金会话。
@@ -75,143 +86,35 @@ public final class RustAuthoritativeCashSessionV1
     this.ownerThread = Thread.currentThread();
   }
 
-  /**
-   * 初始化一个隔离的 Rust 权威现金会话。
-   *
-   * @param configJson canonical ABI13 live-runtime 配置
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 initialize(String configJson) {
-    return new RustAuthoritativeCashSessionV1(LiveRuntimeClientV1.initialize(configJson));
+  /** 包装调用方已经创建且绑定当前 owner 线程的同一 live client。 */
+  static RustAuthoritativeCashSessionV1 wrapLiveRuntimeClient(LiveRuntimeClientV1 client) {
+    Objects.requireNonNull(client, "client");
+    client.observation();
+    return new RustAuthoritativeCashSessionV1(client);
   }
 
-  /**
-   * 初始化会话并安装可选 canonical 产品目录。
-   *
-   * @param configJson canonical ABI22 live-runtime 配置
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 initialize(
-      String configJson, String productCatalogJson) {
-    return initialize(configJson, productCatalogJson, null);
-  }
-
-  /**
-   * 初始化会话并安装可选产品目录与商品报价快照。
-   *
-   * @param configJson canonical live-runtime 配置
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 initialize(
-      String configJson, String productCatalogJson, String productQuoteJson) {
-    LiveRuntimeClientV1 client = LiveRuntimeClientV1.initialize(configJson);
-    return withProductState(client, productCatalogJson, productQuoteJson);
-  }
-
-  static RustAuthoritativeCashSessionV1 initialize(
-      String configJson, LiveRuntimeClientV1.Transport transport) {
+  /** 使用 ABI114 host bootstrap 创建 owner-thread 现金会话。 */
+  public static RustAuthoritativeCashSessionV1 bootstrapHostRuntimeClient(String requestJson) {
     return new RustAuthoritativeCashSessionV1(
-        LiveRuntimeClientV1.initialize(configJson, transport));
+        LiveRuntimeClientV1.bootstrapHostRuntimeClient(requestJson));
   }
 
-  /**
-   * 恢复一个隔离的 Rust 权威现金会话。
-   *
-   * @param snapshotJson canonical ABI13 live-runtime 快照
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 restore(String snapshotJson) {
-    return restore(snapshotJson, null, null, null, null);
-  }
-
-  /**
-   * 恢复会话并安装可选 canonical 产品目录。
-   *
-   * @param snapshotJson canonical ABI22 live-runtime 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 restore(
-      String snapshotJson, String productCatalogJson) {
-    return restore(snapshotJson, productCatalogJson, null);
-  }
-
-  /**
-   * 恢复会话并安装可选产品目录与商品报价快照。
-   *
-   * @param snapshotJson canonical live-runtime 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 restore(
-      String snapshotJson, String productCatalogJson, String productQuoteJson) {
-    return restore(snapshotJson, productCatalogJson, productQuoteJson, null, null);
-  }
-
-  /**
-   * 在一次原生提交中恢复核心、产品、基金与分红状态。
-   *
-   * @param snapshotJson canonical live-runtime 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @param fundRuntimeJson 可选 canonical 基金 runtime
-   * @param dividendRuntimeJson 可选 canonical 分红 runtime
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 restore(
-      String snapshotJson,
-      String productCatalogJson,
-      String productQuoteJson,
-      String fundRuntimeJson,
-      String dividendRuntimeJson) {
-    return restore(
-        snapshotJson,
-        productCatalogJson,
-        productQuoteJson,
-        fundRuntimeJson,
-        dividendRuntimeJson,
-        null,
-        null);
-  }
-
-  /**
-   * 在一次原生提交中恢复核心、产品、基金、分红与公司生命周期状态。
-   *
-   * @param snapshotJson canonical live-runtime 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @param fundRuntimeJson 可选 canonical 基金 runtime
-   * @param dividendRuntimeJson 可选 canonical 分红 runtime
-   * @param companyLifecycleJson 可选 canonical 公司生命周期快照
-   * @param companyCatalogJson 可选 canonical 公司目录
-   * @return owner 线程会话
-   */
-  public static RustAuthoritativeCashSessionV1 restore(
-      String snapshotJson,
-      String productCatalogJson,
-      String productQuoteJson,
-      String fundRuntimeJson,
-      String dividendRuntimeJson,
-      String companyLifecycleJson,
-      String companyCatalogJson) {
+  static RustAuthoritativeCashSessionV1 bootstrapHostRuntimeClient(
+      String requestJson, LiveRuntimeClientV1.Transport transport) {
     return new RustAuthoritativeCashSessionV1(
-        LiveRuntimeClientV1.restoreCommitted(
-            snapshotJson,
-            productCatalogJson,
-            productQuoteJson,
-            fundRuntimeJson,
-            dividendRuntimeJson,
-            companyLifecycleJson,
-            companyCatalogJson));
+        LiveRuntimeClientV1.bootstrapHostRuntimeClient(requestJson, transport));
   }
 
-  static RustAuthoritativeCashSessionV1 restore(
-      String snapshotJson, LiveRuntimeClientV1.Transport transport) {
-    return new RustAuthoritativeCashSessionV1(LiveRuntimeClientV1.restore(snapshotJson, transport));
+  /** 使用 ABI121 单 key committed snapshot 恢复 owner-thread 现金会话。 */
+  public static RustAuthoritativeCashSessionV1 restoreCommittedSnapshot(String singleKeySnapshot) {
+    return new RustAuthoritativeCashSessionV1(
+        LiveRuntimeClientV1.restoreCommittedSnapshot(singleKeySnapshot));
+  }
+
+  static RustAuthoritativeCashSessionV1 restoreCommittedSnapshot(
+      String singleKeySnapshot, LiveRuntimeClientV1.Transport transport) {
+    return new RustAuthoritativeCashSessionV1(
+        LiveRuntimeClientV1.restoreCommittedSnapshot(singleKeySnapshot, transport));
   }
 
   /**
@@ -705,6 +608,27 @@ public final class RustAuthoritativeCashSessionV1
         result.circuitBreakers());
   }
 
+  /** 从同一 ABI115 committed host view 映射风险结果与熔断证据。 */
+  RiskWithCircuitBreakersV1 mapCommittedHostRisk(
+      String accountId,
+      String riskPolicyId,
+      LiveRuntimeClientV1.CommittedHostViewResultV1 hostView) {
+    requireOwnerThread();
+    requireOpen();
+    requireNonEmptyText(accountId, "accountId");
+    requireNonEmptyText(riskPolicyId, "riskPolicyId");
+    LiveRuntimeClientV1.CommittedHostViewResultV1 required =
+        Objects.requireNonNull(hostView, "hostView");
+    LiveRuntimeClientV1.RiskReadResultV1 result = required.risk();
+    if (!required.observation().equals(result.observation())) {
+      throw mappingFailure("host risk read differs from the committed host observation", null);
+    }
+    return new RiskWithCircuitBreakersV1(
+        mapObservation(required.observation()),
+        mapRiskResult(accountId, riskPolicyId, result, required.observation()),
+        result.circuitBreakers());
+  }
+
   /** 在 owner 线程读取风险结果并由 Rust 形成排序后的账户风险投影。 */
   @Override
   public Optional<RiskAccountProjectionReadViewV1> readRiskAccountProjection(
@@ -871,6 +795,20 @@ public final class RustAuthoritativeCashSessionV1
     requireOwnerThread();
     requireOpen();
     return client.snapshot();
+  }
+
+  /** 导出 ABI120 单 key committed snapshot，不推进 observation。 */
+  public LiveRuntimeClientV1.CommittedSnapshotExportResultV1 exportCommittedSnapshot() {
+    requireOwnerThread();
+    requireOpen();
+    return client.exportCommittedSnapshot();
+  }
+
+  /** 返回同一 owner-thread live client，供同包终止与插件适配器后续复用。 */
+  LiveRuntimeClientV1 liveRuntimeClient() {
+    requireOwnerThread();
+    requireOpen();
+    return client;
   }
 
   /**
@@ -1113,73 +1051,11 @@ public final class RustAuthoritativeCashSessionV1
     return client.hasCommittedTransaction(accountId, transactionId);
   }
 
-  /**
-   * 用严格报价数组替换当前 tick 的市场报价。
-   *
-   * <p>报价必须由同一代际、游戏日和 tick 的宿主市场投影映射器生成；原生层负责再次校验 snapshot hash、预算和策略闭包。
-   *
-   * @param quotesJson 严格 quotes JSON 数组
-   * @return 原生修改结果
-   */
-  public LiveRuntimeClientV1.SetQuotesResultV1 updateQuotes(String quotesJson) {
+  /** 在单一 live handle 中原子推进市场会话。 */
+  public LiveRuntimeClientV1.AdvanceMarketSessionResultV1 advanceMarketSession(String requestJson) {
     requireOwnerThread();
     requireOpen();
-    return client.updateQuotes(quotesJson);
-  }
-
-  /**
-   * 安装由 Rust 绑定日消耗的外部市场报价。
-   *
-   * @param quotesJson 不含权威日消耗与 snapshot hash 的严格 JSON 数组
-   * @return 修改结果
-   */
-  public LiveRuntimeClientV1.SetQuotesResultV1 updateExternalQuotes(String quotesJson) {
-    requireOwnerThread();
-    requireOpen();
-    return client.updateExternalQuotes(quotesJson);
-  }
-
-  /**
-   * 推进 Rust 当前 tick，并执行本 tick 已满足条件的订单。
-   *
-   * <p>调用方必须先提交对应的 Java 市场 tick，再使用稳定请求身份调用本方法；成功后再同步下一 tick 报价。任何 fence 或闭包失败都不会被转换为 UI 成功状态。
-   *
-   * @param requestId 稳定幂等身份
-   * @return 原生推进结果
-   */
-  public LiveRuntimeClientV1.AdvanceTickResultV1 advanceTick(String requestId) {
-    requireOwnerThread();
-    requireOpen();
-    return client.advanceTick(requestId);
-  }
-
-  /**
-   * 原子推进 tick 并安装新 tick 外部报价。
-   *
-   * @param requestId 稳定幂等身份
-   * @param quotesJson 不含权威日消耗与 snapshot hash 的严格报价数组
-   * @return 推进结果
-   */
-  public LiveRuntimeClientV1.AdvanceTickResultV1 advanceTickWithExternalQuotes(
-      String requestId, String quotesJson) {
-    return advanceTickWithExternalQuotes(requestId, quotesJson, null, null, null);
-  }
-
-  /**
-   * 原子推进市场 tick、外部报价以及可选基金/分红服务时钟。
-   *
-   * @return Rust typed 推进结果
-   */
-  public LiveRuntimeClientV1.AdvanceTickResultV1 advanceTickWithExternalQuotes(
-      String requestId,
-      String quotesJson,
-      Long fundServiceTick,
-      Long fundServiceDay,
-      Long dividendServiceDay) {
-    requireOwnerThread();
-    requireOpen();
-    return client.advanceTickWithExternalQuotes(
-        requestId, quotesJson, fundServiceTick, fundServiceDay, dividendServiceDay);
+    return client.advanceMarketSession(requestJson);
   }
 
   /** 在 owner 线程上且仅关闭一次原生 handle。 */
@@ -1428,29 +1304,6 @@ public final class RustAuthoritativeCashSessionV1
         afterPositionHash);
   }
 
-  private static RustAuthoritativeCashSessionV1 withProductState(
-      LiveRuntimeClientV1 client, String productCatalogJson, String productQuoteJson) {
-    if (productCatalogJson == null && productQuoteJson == null) {
-      return new RustAuthoritativeCashSessionV1(client);
-    }
-    if (productCatalogJson == null) {
-      client.close();
-      throw new IllegalArgumentException("product quote snapshot requires a product catalog");
-    }
-    try {
-      LiveRuntimeClientV1.ProductCatalogMutationResultV1 catalog =
-          client.installProductCatalog(productCatalogJson, client.observation().sequence());
-      if (productQuoteJson != null) {
-        client.installProductQuotes(
-            productQuoteJson, catalog.catalogStateHash(), client.observation().sequence());
-      }
-      return new RustAuthoritativeCashSessionV1(client);
-    } catch (RuntimeException | LinkageError failure) {
-      client.close();
-      throw failure;
-    }
-  }
-
   private static long requiredLong(Optional<Long> value, String label) {
     if (!value.isPresent()) {
       throw new IllegalArgumentException(label + " is missing from native termination receipt");
@@ -1514,6 +1367,1064 @@ public final class RustAuthoritativeCashSessionV1
           null,
           null,
           LiveRuntimeErrorContractV1.hostLifecycleFailure());
+    }
+  }
+
+  /** ABI122 钱包短事务的 Java 组合执行器，只串联 Rust 计划与一次宿主副作用。 */
+  public static final class RustWalletShortTransactionExecutorV1 {
+    private final String accountId;
+    private final WalletHostPortV1 walletPort;
+    private final RustWalletShortTransactionClientV1 client;
+
+    /** 从同一 owner-thread Rust 现金会话和主线程钱包适配器创建执行器。 */
+    public RustWalletShortTransactionExecutorV1(
+        RustAuthoritativeCashSessionV1 cashSession, WalletHostPortV1 walletPort, String accountId) {
+      Objects.requireNonNull(cashSession, "cashSession");
+      this.accountId = requireIdentifier(accountId, "accountId", 64);
+      this.walletPort = Objects.requireNonNull(walletPort, "walletPort");
+      this.client = new RustWalletShortTransactionClientV1(cashSession.liveRuntimeClient());
+    }
+
+    /**
+     * 执行一条钱包短事务；宿主动作至多调用一次，未知结果不自动重试。
+     *
+     * @param mode Rust 钱包模式
+     * @param requestedAmount 请求金额
+     * @param requestId 调用方稳定命令身份
+     * @return Rust 终态或 recovery-required 结果
+     */
+    public WalletShortTransactionResultV1 execute(
+        WalletShortTransactionModeV1 mode, Money requestedAmount, String requestId) {
+      Objects.requireNonNull(mode, "mode");
+      Objects.requireNonNull(requestedAmount, "requestedAmount");
+      Objects.requireNonNull(requestId, "requestId");
+
+      final Money observedWalletBalance;
+      try {
+        observedWalletBalance = walletPort.observeExactBalance();
+        if (observedWalletBalance == null || observedWalletBalance.isNegative()) {
+          return WalletShortTransactionResultV1.observationFailed(
+              requestedAmount, "wallet-observation-invalid");
+        }
+      } catch (WalletHostPortV1.ObservationException failure) {
+        return WalletShortTransactionResultV1.observationFailed(
+            requestedAmount, failure.diagnosticCode());
+      } catch (RuntimeException failure) {
+        return WalletShortTransactionResultV1.observationFailed(
+            requestedAmount, "wallet-observation-failed");
+      }
+
+      RustWalletShortTransactionClientV1.PreparationV1 preparation =
+          client.prepare(requestId, accountId, mode, requestedAmount, observedWalletBalance);
+      if (preparation.plan() == null) {
+        return preparation.result();
+      }
+      RustWalletShortTransactionClientV1.PlanV1 plan = preparation.plan();
+      WalletHostPortV1.ApplyResultV1 hostResult =
+          applyHostOnce(
+              plan.accountId,
+              plan.observedWalletBalance,
+              plan.expectedWalletBalanceAfter,
+              plan.walletDelta,
+              plan.idempotencyToken,
+              plan.attemptId);
+      final WalletShortTransactionResultV1 result;
+      switch (hostResult.status()) {
+        case APPLIED:
+          result = client.completeEffect(plan, "CONFIRMED", null);
+          break;
+        case NOT_APPLIED:
+          return client.completeEffect(plan, "FAILED", hostResult.diagnosticCode());
+        case UNKNOWN:
+          return client.completeEffect(plan, "UNKNOWN", hostResult.diagnosticCode());
+        default:
+          throw new IllegalStateException("unsupported wallet host status");
+      }
+      return settleCompensationOnce(plan, result);
+    }
+
+    /** 只读返回 Rust 当前 pending/recovery 状态。 */
+    public WalletRecoverySnapshotV1 recoverySnapshot() {
+      return client.recoverySnapshot();
+    }
+
+    private WalletShortTransactionResultV1 settleCompensationOnce(
+        RustWalletShortTransactionClientV1.PlanV1 plan, WalletShortTransactionResultV1 result) {
+      if (!result.recoveryRequired() || !result.compensationAllowed()) {
+        return result;
+      }
+      RustWalletShortTransactionClientV1.CompensationRequestOutcomeV1 compensationOutcome =
+          client.requestCompensation(plan);
+      RustWalletShortTransactionClientV1.CompensationV1 compensation =
+          compensationOutcome.compensation();
+      if (compensation == null) {
+        return compensationOutcome.result();
+      }
+      WalletHostPortV1.ApplyResultV1 compensationHostResult =
+          applyHostOnce(
+              compensation.accountId,
+              plan.expectedWalletBalanceAfter,
+              plan.observedWalletBalance,
+              compensation.reverseWalletDelta,
+              compensation.compensationToken,
+              compensation.compensationId);
+      switch (compensationHostResult.status()) {
+        case APPLIED:
+          return client.completeCompensation(plan, compensation, "COMPENSATED", null);
+        case NOT_APPLIED:
+          return client.completeCompensation(
+              plan, compensation, "FAILED", compensationHostResult.diagnosticCode());
+        case UNKNOWN:
+          return client.completeCompensation(
+              plan, compensation, "UNKNOWN", compensationHostResult.diagnosticCode());
+        default:
+          throw new IllegalStateException("unsupported wallet compensation status");
+      }
+    }
+
+    private WalletHostPortV1.ApplyResultV1 applyHostOnce(
+        String accountId,
+        Money expectedBalanceBefore,
+        Money expectedBalanceAfter,
+        Money walletDelta,
+        String idempotencyToken,
+        String attemptId) {
+      try {
+        WalletHostPortV1.ApplyResultV1 result =
+            walletPort.applyExactOnce(
+                accountId,
+                expectedBalanceBefore,
+                expectedBalanceAfter,
+                walletDelta,
+                idempotencyToken,
+                attemptId);
+        return result == null
+            ? WalletHostPortV1.ApplyResultV1.unknown("wallet-host-null-result")
+            : result;
+      } catch (RuntimeException failure) {
+        return WalletHostPortV1.ApplyResultV1.unknown("wallet-host-exception");
+      }
+    }
+
+    private static String requireIdentifier(String value, String label, int maximumLength) {
+      Objects.requireNonNull(value, label);
+      if (value.isEmpty() || value.length() > maximumLength) {
+        throw new IllegalArgumentException(
+            label + " must contain 1 to " + maximumLength + " chars");
+      }
+      for (int index = 0; index < value.length(); index++) {
+        char character = value.charAt(index);
+        if (character < 0x21 || character > 0x7e) {
+          throw new IllegalArgumentException(label + " must contain visible ASCII without spaces");
+        }
+      }
+      return value;
+    }
+  }
+
+  /** ABI122 钱包短事务严格客户端，只编码请求、解码闭合响应并同步 observation。 */
+  private static final class RustWalletShortTransactionClientV1 {
+    private static final Set<String> PLAN_FIELDS =
+        keys(
+            "baseGeneration",
+            "baseSequence",
+            "baseDayId",
+            "baseTick",
+            "baseLedgerTick",
+            "baseStateHash",
+            "requestId",
+            "accountId",
+            "mode",
+            "requestedAmountMinorUnits",
+            "plannedTransferMinorUnits",
+            "walletDeltaMinorUnits",
+            "observedWalletBalanceMinorUnits",
+            "expectedWalletBalanceAfterMinorUnits",
+            "mandatoryObligationMinorUnits",
+            "debtRepaidMinorUnits",
+            "marginLoanRepaidMinorUnits",
+            "operationId",
+            "attemptId",
+            "idempotencyToken",
+            "requestFingerprint");
+    private static final Set<String> RESULT_FIELDS =
+        keys(
+            "outcome",
+            "requestId",
+            "accountId",
+            "mode",
+            "requestedAmountMinorUnits",
+            "plannedTransferMinorUnits",
+            "walletDeltaMinorUnits",
+            "observedWalletBalanceMinorUnits",
+            "expectedWalletBalanceAfterMinorUnits",
+            "ledgerAppliedAmountMinorUnits",
+            "mandatoryObligationMinorUnits",
+            "debtRepaidMinorUnits",
+            "marginLoanRepaidMinorUnits",
+            "cashFreeAfterMinorUnits",
+            "debtAfterMinorUnits",
+            "marginLoanAfterMinorUnits",
+            "operationId",
+            "attemptId",
+            "idempotencyToken",
+            "requestFingerprint",
+            "replayed",
+            "recoveryRequired",
+            "compensationAllowed",
+            "compensationApplied",
+            "diagnosticCode");
+    private static final Set<String> COMPENSATION_FIELDS =
+        keys(
+            "accountId",
+            "reverseWalletDeltaMinorUnits",
+            "operationId",
+            "attemptId",
+            "idempotencyToken",
+            "requestFingerprint",
+            "compensationId",
+            "compensationToken");
+    private static final Set<String> STATUS_FIELDS =
+        keys(
+            "kind",
+            "requestId",
+            "accountId",
+            "mode",
+            "requestedAmountMinorUnits",
+            "plannedTransferMinorUnits",
+            "operationId",
+            "attemptId",
+            "idempotencyToken",
+            "requestFingerprint",
+            "diagnosticCode",
+            "compensationAllowed",
+            "compensationApplied");
+
+    private final LiveRuntimeClientV1 client;
+
+    RustWalletShortTransactionClientV1(LiveRuntimeClientV1 client) {
+      this.client = Objects.requireNonNull(client, "client");
+    }
+
+    PreparationV1 prepare(
+        String requestId,
+        String accountId,
+        WalletShortTransactionModeV1 mode,
+        Money requestedAmount,
+        Money observedWalletBalance) {
+      LiveRuntimeClientV1.ObservationV1 before = client.observation();
+      Map<String, Object> payload = new LinkedHashMap<String, Object>();
+      payload.put("expectedGeneration", before.generation().value());
+      payload.put("expectedSequence", Long.valueOf(before.sequence()));
+      payload.put("requestId", requestId);
+      payload.put("accountId", accountId);
+      payload.put("mode", mode.name());
+      payload.put("requestedMinorUnits", Long.valueOf(requestedAmount.minorUnits()));
+      payload.put(
+          "observedWalletBalanceMinorUnits", Long.valueOf(observedWalletBalance.minorUnits()));
+      LiveRuntimeEnvelopeV1 response = invoke("PREPARE", payload);
+      Map<String, Object> body = requireResult(response, "wallet prepare");
+      PreparationV1 result;
+      if (response.status == LiveRuntimeEnvelopeV1.StatusV1.PREVIEWED) {
+        PlanV1 plan =
+            parsePlan(
+                requirePhaseObject(body, "PLAN", "plan", "wallet prepare"),
+                requestId,
+                accountId,
+                mode,
+                requestedAmount,
+                observedWalletBalance,
+                before);
+        result = PreparationV1.plan(plan);
+      } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED
+          || response.status == LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
+        Map<String, Object> resultObject =
+            requirePhaseObject(body, "RESULT", "result", "wallet prepare");
+        WalletShortTransactionResultV1 terminal = parseResult(resultObject);
+        if (terminal.replayed() != (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED)) {
+          throw protocolFailure("wallet prepare replay status differs from result");
+        }
+        if (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
+          requireSuccessfulResult(terminal, "wallet prepare replay");
+        }
+        if (!terminal.recoveryRequired()) {
+          requireResultMatchesRequest(
+              resultObject, requestId, accountId, mode, requestedAmount, observedWalletBalance);
+        }
+        result = PreparationV1.result(terminal);
+      } else {
+        throw unexpectedStatus(response, "wallet prepare");
+      }
+      client.acceptWalletShortTransactionObservation(response.observation, false);
+      return result;
+    }
+
+    WalletShortTransactionResultV1 completeEffect(
+        PlanV1 plan, String outcome, String hostDiagnosticCode) {
+      Map<String, Object> payload = new LinkedHashMap<String, Object>();
+      payload.put("expectedGeneration", plan.baseGeneration);
+      payload.put("expectedSequence", Long.valueOf(plan.baseSequence));
+      payload.put("requestId", plan.requestId);
+      payload.put("accountId", plan.accountId);
+      payload.put("mode", plan.mode.name());
+      payload.put("requestedMinorUnits", Long.valueOf(plan.requestedAmount.minorUnits()));
+      payload.put(
+          "observedWalletBalanceMinorUnits", Long.valueOf(plan.observedWalletBalance.minorUnits()));
+      payload.put("operationId", plan.operationId);
+      payload.put("attemptId", plan.attemptId);
+      payload.put("idempotencyToken", plan.idempotencyToken);
+      payload.put("requestFingerprint", plan.requestFingerprint);
+      payload.put("outcome", outcome);
+      if (hostDiagnosticCode != null) {
+        payload.put("hostDiagnosticCode", hostDiagnosticCode);
+      }
+      LiveRuntimeEnvelopeV1 response = invoke("COMPLETE_EFFECT", payload);
+      if (response.status != LiveRuntimeEnvelopeV1.StatusV1.APPLIED
+          && response.status != LiveRuntimeEnvelopeV1.StatusV1.REPLAYED
+          && response.status != LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
+        throw unexpectedStatus(response, "wallet complete effect");
+      }
+      Map<String, Object> resultObject =
+          requirePhaseObject(
+              requireResult(response, "wallet complete effect"),
+              "RESULT",
+              "result",
+              "wallet complete effect");
+      WalletShortTransactionResultV1 result = parseResult(resultObject);
+      requireResultMatchesPlan(
+          resultObject, plan, response.status == LiveRuntimeEnvelopeV1.StatusV1.APPLIED);
+      boolean applied = response.status == LiveRuntimeEnvelopeV1.StatusV1.APPLIED;
+      if (result.replayed() != (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED)) {
+        throw protocolFailure("wallet complete effect replay flag differs from status");
+      }
+      if (applied) {
+        requireSuccessfulResult(result, "wallet complete effect APPLIED");
+      } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
+        requireSuccessfulResult(result, "wallet complete effect REPLAYED");
+      }
+      if (applied && result.recoveryRequired()) {
+        throw protocolFailure("wallet APPLIED response is recovery-required");
+      }
+      client.acceptWalletShortTransactionObservation(response.observation, applied);
+      return result;
+    }
+
+    CompensationRequestOutcomeV1 requestCompensation(PlanV1 plan) {
+      Map<String, Object> payload = identityPayload(plan);
+      LiveRuntimeEnvelopeV1 response = invoke("REQUEST_COMPENSATION", payload);
+      Map<String, Object> body = requireResult(response, "wallet request compensation");
+      CompensationRequestOutcomeV1 result;
+      if (response.status == LiveRuntimeEnvelopeV1.StatusV1.PREVIEWED) {
+        CompensationV1 compensation =
+            parseCompensation(
+                requirePhaseObject(
+                    body, "COMPENSATION", "compensation", "wallet request compensation"));
+        requireCompensationMatchesPlan(compensation, plan);
+        result = CompensationRequestOutcomeV1.dispatch(compensation);
+      } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
+        Map<String, Object> resultObject =
+            requirePhaseObject(body, "RESULT", "result", "wallet request compensation");
+        WalletShortTransactionResultV1 terminal = parseResult(resultObject);
+        if (!terminal.recoveryRequired()) {
+          throw protocolFailure("wallet compensation denial did not preserve recovery-required");
+        }
+        requireResultMatchesPlan(resultObject, plan, false);
+        result = CompensationRequestOutcomeV1.result(terminal);
+      } else {
+        throw unexpectedStatus(response, "wallet request compensation");
+      }
+      client.acceptWalletShortTransactionObservation(response.observation, false);
+      return result;
+    }
+
+    WalletShortTransactionResultV1 completeCompensation(
+        PlanV1 plan, CompensationV1 compensation, String outcome, String hostDiagnosticCode) {
+      Map<String, Object> payload = identityPayload(plan);
+      payload.put("compensationId", compensation.compensationId);
+      payload.put("compensationToken", compensation.compensationToken);
+      payload.put("outcome", outcome);
+      if (hostDiagnosticCode != null) {
+        payload.put("hostDiagnosticCode", hostDiagnosticCode);
+      }
+      LiveRuntimeEnvelopeV1 response = invoke("COMPLETE_COMPENSATION", payload);
+      if (response.status != LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
+        throw unexpectedStatus(response, "wallet complete compensation");
+      }
+      Map<String, Object> resultObject =
+          requirePhaseObject(
+              requireResult(response, "wallet complete compensation"),
+              "RESULT",
+              "result",
+              "wallet complete compensation");
+      WalletShortTransactionResultV1 result = parseResult(resultObject);
+      if (!result.recoveryRequired()
+          || result.replayed()
+          || result.compensationApplied() != "COMPENSATED".equals(outcome)) {
+        throw protocolFailure("wallet compensation completion did not preserve recovery-required");
+      }
+      requireResultMatchesPlan(resultObject, plan, false);
+      client.acceptWalletShortTransactionObservation(response.observation, false);
+      return result;
+    }
+
+    WalletRecoverySnapshotV1 recoverySnapshot() {
+      LiveRuntimeEnvelopeV1 response = invoke("STATUS", null);
+      if (response.status != LiveRuntimeEnvelopeV1.StatusV1.PREVIEWED) {
+        throw unexpectedStatus(response, "wallet status");
+      }
+      Map<String, Object> body = requireResult(response, "wallet status");
+      requireExactKeys(body, keys("phase", "statuses"), "wallet status");
+      if (!"STATUS".equals(requiredText(body, "phase"))) {
+        throw protocolFailure("wallet status phase mismatch");
+      }
+      List<Object> values = requiredArray(body, "statuses");
+      if (values.size() > 1) {
+        throw protocolFailure("wallet status returned multiple active transactions");
+      }
+      List<WalletRecoveryStatusV1> statuses = new ArrayList<WalletRecoveryStatusV1>(values.size());
+      for (Object value : values) {
+        statuses.add(parseStatus(requireObject(value, "wallet status item")));
+      }
+      client.acceptWalletShortTransactionObservation(response.observation, false);
+      return WalletRecoverySnapshotV1.available(statuses);
+    }
+
+    private Map<String, Object> identityPayload(PlanV1 plan) {
+      Map<String, Object> payload = new LinkedHashMap<String, Object>();
+      payload.put("expectedGeneration", plan.baseGeneration);
+      payload.put("operationId", plan.operationId);
+      payload.put("attemptId", plan.attemptId);
+      payload.put("idempotencyToken", plan.idempotencyToken);
+      payload.put("requestFingerprint", plan.requestFingerprint);
+      return payload;
+    }
+
+    private LiveRuntimeEnvelopeV1 invoke(String action, Map<String, Object> payload) {
+      Map<String, Object> envelope = new LinkedHashMap<String, Object>();
+      envelope.put("action", action);
+      if (payload != null) {
+        envelope.put("request", payload);
+      }
+      return client.invokeWalletShortTransaction(LiveRuntimeJsonWriteV1.write(envelope));
+    }
+
+    private static PlanV1 parsePlan(
+        Map<String, Object> value,
+        String requestId,
+        String accountId,
+        WalletShortTransactionModeV1 mode,
+        Money requestedAmount,
+        Money observedWalletBalance,
+        LiveRuntimeClientV1.ObservationV1 before) {
+      requireExactKeys(value, PLAN_FIELDS, "wallet plan");
+      String baseGeneration = requiredText(value, "baseGeneration");
+      long baseSequence = requiredNonNegativeLong(value, "baseSequence");
+      long baseDayId = requiredNonNegativeLong(value, "baseDayId");
+      long baseTick = requiredNonNegativeLong(value, "baseTick");
+      long baseLedgerTick = requiredNonNegativeLong(value, "baseLedgerTick");
+      String baseStateHash = requiredText(value, "baseStateHash");
+      if (!baseGeneration.equals(before.generation().value())
+          || baseSequence != before.sequence()
+          || baseDayId != before.dayId()
+          || baseTick != before.tick()
+          || baseLedgerTick != before.ledgerTick()
+          || !baseStateHash.equals(before.stateHash())) {
+        throw protocolFailure("wallet plan does not close with the request observation");
+      }
+      if (!requestId.equals(requiredText(value, "requestId"))
+          || !accountId.equals(requiredText(value, "accountId"))
+          || mode != parseMode(requiredText(value, "mode"))) {
+        throw protocolFailure("wallet plan request identity differs");
+      }
+      Money planRequested =
+          Money.ofMinorUnits(requiredPositiveLong(value, "requestedAmountMinorUnits"));
+      Money planned = Money.ofMinorUnits(requiredPositiveLong(value, "plannedTransferMinorUnits"));
+      Money delta = Money.ofMinorUnits(requiredLong(value, "walletDeltaMinorUnits"));
+      Money observed =
+          Money.ofMinorUnits(requiredNonNegativeLong(value, "observedWalletBalanceMinorUnits"));
+      Money expectedAfter =
+          Money.ofMinorUnits(
+              requiredNonNegativeLong(value, "expectedWalletBalanceAfterMinorUnits"));
+      long mandatory = requiredNonNegativeLong(value, "mandatoryObligationMinorUnits");
+      long debtRepaid = requiredNonNegativeLong(value, "debtRepaidMinorUnits");
+      long marginLoanRepaid = requiredNonNegativeLong(value, "marginLoanRepaidMinorUnits");
+      if (!planRequested.equals(requestedAmount) || !observed.equals(observedWalletBalance)) {
+        throw protocolFailure("wallet plan request amounts differ");
+      }
+      if (mode == WalletShortTransactionModeV1.WITHDRAWAL) {
+        if (!delta.equals(planned) || !safePlus(observed, delta).equals(expectedAfter)) {
+          throw protocolFailure("wallet withdrawal plan arithmetic is not closed");
+        }
+      } else {
+        if (!delta.isNegative() || !delta.negated().equals(planned)) {
+          throw protocolFailure("wallet debit plan delta is not negative planned transfer");
+        }
+        if (!safeMinus(observed, planned).equals(expectedAfter)) {
+          throw protocolFailure("wallet debit plan balance is not closed");
+        }
+      }
+      if (mode == WalletShortTransactionModeV1.WITHDRAWAL
+          && (debtRepaid != 0L || marginLoanRepaid != 0L)) {
+        throw protocolFailure("wallet withdrawal plan carries liability repayment");
+      }
+      if (mode == WalletShortTransactionModeV1.DEPOSIT
+          && (mandatory != 0L || debtRepaid != 0L || marginLoanRepaid != 0L)) {
+        throw protocolFailure("wallet deposit plan carries repayment fields");
+      }
+      if (sumExceeds(debtRepaid, marginLoanRepaid, planned.minorUnits())) {
+        throw protocolFailure("wallet repayment plan exceeds planned transfer");
+      }
+      return new PlanV1(
+          baseGeneration,
+          baseSequence,
+          requestId,
+          accountId,
+          mode,
+          planRequested,
+          planned,
+          delta,
+          observed,
+          expectedAfter,
+          Money.ofMinorUnits(mandatory),
+          Money.ofMinorUnits(debtRepaid),
+          Money.ofMinorUnits(marginLoanRepaid),
+          requiredText(value, "operationId"),
+          requiredText(value, "attemptId"),
+          requiredText(value, "idempotencyToken"),
+          requiredText(value, "requestFingerprint"));
+    }
+
+    private static WalletShortTransactionResultV1 parseResult(Map<String, Object> value) {
+      requireExactKeys(value, RESULT_FIELDS, "wallet result");
+      WalletSagaOutcome outcome = parseOutcome(requiredText(value, "outcome"));
+      WalletShortTransactionModeV1 mode = parseMode(requiredText(value, "mode"));
+      Money requested =
+          Money.ofMinorUnits(requiredPositiveLong(value, "requestedAmountMinorUnits"));
+      Money planned =
+          Money.ofMinorUnits(requiredNonNegativeLong(value, "plannedTransferMinorUnits"));
+      Money delta = Money.ofMinorUnits(requiredLong(value, "walletDeltaMinorUnits"));
+      long observed = requiredNonNegativeLong(value, "observedWalletBalanceMinorUnits");
+      long expectedAfter = requiredNonNegativeLong(value, "expectedWalletBalanceAfterMinorUnits");
+      long ledgerApplied = requiredNonNegativeLong(value, "ledgerAppliedAmountMinorUnits");
+      requiredNonNegativeLong(value, "mandatoryObligationMinorUnits");
+      long debtRepaid = requiredNonNegativeLong(value, "debtRepaidMinorUnits");
+      long marginLoanRepaid = requiredNonNegativeLong(value, "marginLoanRepaidMinorUnits");
+      requiredNonNegativeLong(value, "cashFreeAfterMinorUnits");
+      requiredNonNegativeLong(value, "debtAfterMinorUnits");
+      requiredNonNegativeLong(value, "marginLoanAfterMinorUnits");
+      optionalText(value, "operationId");
+      optionalText(value, "attemptId");
+      optionalText(value, "idempotencyToken");
+      optionalText(value, "requestFingerprint");
+      boolean replayed = requiredBoolean(value, "replayed");
+      boolean recoveryRequired = requiredBoolean(value, "recoveryRequired");
+      boolean compensationAllowed = requiredBoolean(value, "compensationAllowed");
+      boolean compensationApplied = requiredBoolean(value, "compensationApplied");
+      String diagnosticCode = optionalText(value, "diagnosticCode");
+      if (recoveryRequired != (outcome == WalletSagaOutcome.RECOVERY_REQUIRED)) {
+        throw protocolFailure("wallet result recoveryRequired differs from outcome");
+      }
+      if (compensationAllowed && !recoveryRequired) {
+        throw protocolFailure("wallet compensation is allowed outside recovery");
+      }
+      if (compensationApplied && (!recoveryRequired || compensationAllowed)) {
+        throw protocolFailure("wallet compensationApplied state is not closed");
+      }
+      boolean success =
+          outcome == WalletSagaOutcome.COMPLETED || outcome == WalletSagaOutcome.PARTIALLY_APPLIED;
+      if (success) {
+        if (ledgerApplied <= 0L || ledgerApplied != planned.minorUnits()) {
+          throw protocolFailure("wallet success result ledger application does not close");
+        }
+        if (outcome == WalletSagaOutcome.COMPLETED && !planned.equals(requested)) {
+          throw protocolFailure("wallet completed result was partially planned");
+        }
+        if (outcome == WalletSagaOutcome.PARTIALLY_APPLIED
+            && (planned.isZero() || planned.minorUnits() >= requested.minorUnits())) {
+          throw protocolFailure("wallet partial result does not reduce the request");
+        }
+      } else if (ledgerApplied != 0L || replayed) {
+        throw protocolFailure("wallet non-success result claims ledger application or replay");
+      }
+      if (ledgerApplied > planned.minorUnits()
+          || sumExceeds(debtRepaid, marginLoanRepaid, ledgerApplied)) {
+        throw protocolFailure("wallet result amounts do not close");
+      }
+      if (mode == WalletShortTransactionModeV1.WITHDRAWAL
+          && ledgerApplied > 0L
+          && !delta.equals(planned)) {
+        throw protocolFailure("wallet withdrawal result delta differs from planned transfer");
+      }
+      if (mode != WalletShortTransactionModeV1.WITHDRAWAL
+          && ledgerApplied > 0L
+          && (!delta.isNegative() || !delta.negated().equals(planned))) {
+        throw protocolFailure("wallet debit result delta differs from planned transfer");
+      }
+      if (success) {
+        Money expected =
+            mode == WalletShortTransactionModeV1.WITHDRAWAL
+                ? safePlus(Money.ofMinorUnits(observed), delta)
+                : safeMinus(Money.ofMinorUnits(observed), planned);
+        if (!expected.equals(Money.ofMinorUnits(expectedAfter))) {
+          throw protocolFailure("wallet success result balance boundary is not closed");
+        }
+      }
+      if (observed < 0L || expectedAfter < 0L) {
+        throw protocolFailure("wallet result wallet balances must be non-negative");
+      }
+      return new WalletShortTransactionResultV1(
+          outcome,
+          requested,
+          planned,
+          Money.ofMinorUnits(ledgerApplied),
+          replayed,
+          recoveryRequired,
+          compensationAllowed,
+          compensationApplied,
+          diagnosticCode);
+    }
+
+    private static void requireSuccessfulResult(
+        WalletShortTransactionResultV1 result, String label) {
+      if (result.outcome() != WalletSagaOutcome.COMPLETED
+          && result.outcome() != WalletSagaOutcome.PARTIALLY_APPLIED) {
+        throw protocolFailure(label + " has a non-success outcome");
+      }
+      if (result.recoveryRequired()
+          || result.compensationAllowed()
+          || result.compensationApplied()) {
+        throw protocolFailure(label + " carries recovery flags");
+      }
+    }
+
+    private static void requireResultMatchesRequest(
+        Map<String, Object> value,
+        String requestId,
+        String accountId,
+        WalletShortTransactionModeV1 mode,
+        Money requestedAmount,
+        Money observedWalletBalance) {
+      if (!requestId.equals(requiredText(value, "requestId"))
+          || !accountId.equals(requiredText(value, "accountId"))
+          || mode != parseMode(requiredText(value, "mode"))
+          || requiredPositiveLong(value, "requestedAmountMinorUnits")
+              != requestedAmount.minorUnits()
+          || requiredNonNegativeLong(value, "observedWalletBalanceMinorUnits")
+              != observedWalletBalance.minorUnits()) {
+        throw protocolFailure("wallet result request identity differs from its command");
+      }
+    }
+
+    private static void requireResultMatchesPlan(
+        Map<String, Object> value, PlanV1 plan, boolean requireSuccessfulAllocation) {
+      requireResultMatchesRequest(
+          value,
+          plan.requestId,
+          plan.accountId,
+          plan.mode,
+          plan.requestedAmount,
+          plan.observedWalletBalance);
+      long planned = requiredNonNegativeLong(value, "plannedTransferMinorUnits");
+      long walletDelta = requiredLong(value, "walletDeltaMinorUnits");
+      long expectedAfter = requiredNonNegativeLong(value, "expectedWalletBalanceAfterMinorUnits");
+      if (planned != plan.plannedTransfer.minorUnits()
+          || walletDelta != plan.walletDelta.minorUnits()
+          || expectedAfter != plan.expectedWalletBalanceAfter.minorUnits()) {
+        throw protocolFailure("wallet result plan fields differ from the frozen plan");
+      }
+      if (requireSuccessfulAllocation
+          && (requiredNonNegativeLong(value, "mandatoryObligationMinorUnits")
+                  != plan.mandatoryObligation.minorUnits()
+              || requiredNonNegativeLong(value, "debtRepaidMinorUnits")
+                  != plan.debtRepaid.minorUnits()
+              || requiredNonNegativeLong(value, "marginLoanRepaidMinorUnits")
+                  != plan.marginLoanRepaid.minorUnits())) {
+        throw protocolFailure("wallet result allocation differs from the frozen plan");
+      }
+      if (!plan.operationId.equals(requiredText(value, "operationId"))
+          || !plan.attemptId.equals(requiredText(value, "attemptId"))
+          || !plan.idempotencyToken.equals(requiredText(value, "idempotencyToken"))
+          || !plan.requestFingerprint.equals(requiredText(value, "requestFingerprint"))) {
+        throw protocolFailure("wallet result identity differs from the frozen plan");
+      }
+    }
+
+    private static void requireCompensationMatchesPlan(CompensationV1 value, PlanV1 plan) {
+      if (!plan.accountId.equals(value.accountId)
+          || !plan.walletDelta.negated().equals(value.reverseWalletDelta)
+          || !plan.operationId.equals(value.operationId)
+          || !plan.attemptId.equals(value.attemptId)
+          || !plan.idempotencyToken.equals(value.idempotencyToken)
+          || !plan.requestFingerprint.equals(value.requestFingerprint)) {
+        throw protocolFailure("wallet compensation dispatch differs from the frozen plan");
+      }
+    }
+
+    private static CompensationV1 parseCompensation(Map<String, Object> value) {
+      requireExactKeys(value, COMPENSATION_FIELDS, "wallet compensation");
+      long reverseDelta = requiredLong(value, "reverseWalletDeltaMinorUnits");
+      if (reverseDelta == 0L) {
+        throw protocolFailure("wallet compensation delta must be non-zero");
+      }
+      return new CompensationV1(
+          requiredText(value, "accountId"),
+          Money.ofMinorUnits(reverseDelta),
+          requiredText(value, "operationId"),
+          requiredText(value, "attemptId"),
+          requiredText(value, "idempotencyToken"),
+          requiredText(value, "requestFingerprint"),
+          requiredText(value, "compensationId"),
+          requiredText(value, "compensationToken"));
+    }
+
+    private static WalletRecoveryStatusV1 parseStatus(Map<String, Object> value) {
+      requireExactKeys(value, STATUS_FIELDS, "wallet status item");
+      WalletShortTransactionStatusKindV1 kind = parseStatusKind(requiredText(value, "kind"));
+      Money requested =
+          Money.ofMinorUnits(requiredPositiveLong(value, "requestedAmountMinorUnits"));
+      Money plannedTransfer =
+          Money.ofMinorUnits(requiredNonNegativeLong(value, "plannedTransferMinorUnits"));
+      boolean compensationAllowed = requiredBoolean(value, "compensationAllowed");
+      boolean compensationApplied = requiredBoolean(value, "compensationApplied");
+      if (kind == WalletShortTransactionStatusKindV1.HOST_EFFECT_PENDING
+          && (compensationAllowed || compensationApplied)) {
+        throw protocolFailure("pending wallet status carries compensation evidence");
+      }
+      if (compensationAllowed
+          && (kind != WalletShortTransactionStatusKindV1.RECOVERY_REQUIRED
+              || compensationApplied)) {
+        throw protocolFailure("wallet status compensation evidence is not closed");
+      }
+      WalletRecoveryStatusV1 status =
+          new WalletRecoveryStatusV1(
+              kind,
+              requiredText(value, "requestId"),
+              requiredText(value, "accountId"),
+              parseMode(requiredText(value, "mode")),
+              requested,
+              plannedTransfer,
+              requiredText(value, "operationId"),
+              requiredText(value, "attemptId"),
+              requiredText(value, "idempotencyToken"),
+              requiredText(value, "requestFingerprint"),
+              requiredText(value, "diagnosticCode"),
+              compensationAllowed,
+              compensationApplied);
+      return status;
+    }
+
+    private static Map<String, Object> requirePhaseObject(
+        Map<String, Object> body, String phase, String field, String label) {
+      requireExactKeys(body, keys("phase", field), label);
+      if (!phase.equals(requiredText(body, "phase"))) {
+        throw protocolFailure(label + " phase mismatch");
+      }
+      return requiredObject(body.get(field), label + " " + field);
+    }
+
+    private static Map<String, Object> requireResult(LiveRuntimeEnvelopeV1 response, String label) {
+      if (response.result == null) {
+        throw protocolFailure(label + " response has no result object");
+      }
+      return response.result;
+    }
+
+    private static LiveRuntimeClientException unexpectedStatus(
+        LiveRuntimeEnvelopeV1 response, String label) {
+      return new LiveRuntimeClientException(
+          LiveRuntimeClientV1.ENVELOPE_DIAGNOSTIC,
+          response.status.name(),
+          label + " received unexpected status " + response.status,
+          response.observation,
+          null,
+          LiveRuntimeErrorContractV1.hostProtocolFailure());
+    }
+
+    private static LiveRuntimeClientException protocolFailure(String diagnostic) {
+      return new LiveRuntimeClientException(
+          LiveRuntimeClientV1.ENVELOPE_DIAGNOSTIC,
+          "",
+          diagnostic,
+          null,
+          null,
+          LiveRuntimeErrorContractV1.hostProtocolFailure());
+    }
+
+    private static WalletShortTransactionModeV1 parseMode(String value) {
+      try {
+        return WalletShortTransactionModeV1.valueOf(value);
+      } catch (IllegalArgumentException failure) {
+        throw protocolFailure("unknown wallet transaction mode");
+      }
+    }
+
+    private static WalletSagaOutcome parseOutcome(String value) {
+      try {
+        return WalletSagaOutcome.valueOf(value);
+      } catch (IllegalArgumentException failure) {
+        throw protocolFailure("unknown wallet transaction outcome");
+      }
+    }
+
+    private static WalletShortTransactionStatusKindV1 parseStatusKind(String value) {
+      try {
+        return WalletShortTransactionStatusKindV1.valueOf(value);
+      } catch (IllegalArgumentException failure) {
+        throw protocolFailure("unknown wallet status kind");
+      }
+    }
+
+    private static Map<String, Object> requireObject(Object value, String label) {
+      if (!(value instanceof Map<?, ?>)) {
+        throw protocolFailure(label + " must be an object");
+      }
+      @SuppressWarnings("unchecked")
+      Map<String, Object> result = (Map<String, Object>) value;
+      return result;
+    }
+
+    private static Map<String, Object> requiredObject(Object value, String label) {
+      return requireObject(value, label);
+    }
+
+    private static List<Object> requiredArray(Map<String, Object> object, String field) {
+      Object value = object.get(field);
+      if (!(value instanceof List<?>)) {
+        throw protocolFailure("wallet field " + field + " must be an array");
+      }
+      @SuppressWarnings("unchecked")
+      List<Object> result = (List<Object>) value;
+      return result;
+    }
+
+    private static String requiredText(Map<String, Object> object, String field) {
+      Object value = object.get(field);
+      if (!(value instanceof String) || ((String) value).isEmpty()) {
+        throw protocolFailure("wallet field " + field + " must be non-empty text");
+      }
+      return (String) value;
+    }
+
+    private static String optionalText(Map<String, Object> object, String field) {
+      Object value = object.get(field);
+      if (value == null) {
+        return null;
+      }
+      if (!(value instanceof String) || ((String) value).isEmpty()) {
+        throw protocolFailure("wallet optional field " + field + " must be non-empty text or null");
+      }
+      return (String) value;
+    }
+
+    private static long requiredLong(Map<String, Object> object, String field) {
+      Object value = object.get(field);
+      if (!(value instanceof Long) && !(value instanceof Integer)) {
+        throw protocolFailure("wallet field " + field + " must be an integer");
+      }
+      return ((Number) value).longValue();
+    }
+
+    private static long requiredPositiveLong(Map<String, Object> object, String field) {
+      long value = requiredLong(object, field);
+      if (value <= 0L) {
+        throw protocolFailure("wallet field " + field + " must be positive");
+      }
+      return value;
+    }
+
+    private static long requiredNonNegativeLong(Map<String, Object> object, String field) {
+      long value = requiredLong(object, field);
+      if (value < 0L) {
+        throw protocolFailure("wallet field " + field + " must be non-negative");
+      }
+      return value;
+    }
+
+    private static boolean requiredBoolean(Map<String, Object> object, String field) {
+      Object value = object.get(field);
+      if (!(value instanceof Boolean)) {
+        throw protocolFailure("wallet field " + field + " must be boolean");
+      }
+      return ((Boolean) value).booleanValue();
+    }
+
+    private static Money safePlus(Money left, Money right) {
+      try {
+        return left.plus(right);
+      } catch (ArithmeticException failure) {
+        throw protocolFailure("wallet protocol arithmetic overflow");
+      }
+    }
+
+    private static Money safeMinus(Money left, Money right) {
+      try {
+        return left.minus(right);
+      } catch (ArithmeticException failure) {
+        throw protocolFailure("wallet protocol arithmetic overflow");
+      }
+    }
+
+    private static boolean sumExceeds(long left, long right, long limit) {
+      if (left < 0L || right < 0L || limit < 0L) {
+        return true;
+      }
+      return left > limit || right > limit - left;
+    }
+
+    private static void requireExactKeys(
+        Map<String, Object> object, Set<String> expected, String label) {
+      if (!object.keySet().equals(expected)) {
+        throw protocolFailure(label + " fields do not match the closed schema");
+      }
+    }
+
+    private static Set<String> keys(String... values) {
+      return Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(values)));
+    }
+
+    /** prepare 的可执行计划或无需宿主动作结果。 */
+    static final class PreparationV1 {
+      private final PlanV1 plan;
+      private final WalletShortTransactionResultV1 result;
+
+      private PreparationV1(PlanV1 plan, WalletShortTransactionResultV1 result) {
+        this.plan = plan;
+        this.result = result;
+      }
+
+      static PreparationV1 plan(PlanV1 plan) {
+        return new PreparationV1(Objects.requireNonNull(plan, "plan"), null);
+      }
+
+      static PreparationV1 result(WalletShortTransactionResultV1 result) {
+        return new PreparationV1(null, Objects.requireNonNull(result, "result"));
+      }
+
+      PlanV1 plan() {
+        return plan;
+      }
+
+      WalletShortTransactionResultV1 result() {
+        return result;
+      }
+    }
+
+    /** 显式反向补偿请求的两种输出。 */
+    static final class CompensationRequestOutcomeV1 {
+      private final CompensationV1 compensation;
+      private final WalletShortTransactionResultV1 result;
+
+      private CompensationRequestOutcomeV1(
+          CompensationV1 compensation, WalletShortTransactionResultV1 result) {
+        this.compensation = compensation;
+        this.result = result;
+      }
+
+      static CompensationRequestOutcomeV1 dispatch(CompensationV1 compensation) {
+        return new CompensationRequestOutcomeV1(
+            Objects.requireNonNull(compensation, "compensation"), null);
+      }
+
+      static CompensationRequestOutcomeV1 result(WalletShortTransactionResultV1 result) {
+        return new CompensationRequestOutcomeV1(null, Objects.requireNonNull(result, "result"));
+      }
+
+      CompensationV1 compensation() {
+        return compensation;
+      }
+
+      WalletShortTransactionResultV1 result() {
+        return result;
+      }
+    }
+
+    /** 已冻结的 Rust 钱包短事务计划。 */
+    static final class PlanV1 {
+      final String baseGeneration;
+      final long baseSequence;
+      final String requestId;
+      final String accountId;
+      final WalletShortTransactionModeV1 mode;
+      final Money requestedAmount;
+      final Money plannedTransfer;
+      final Money walletDelta;
+      final Money observedWalletBalance;
+      final Money expectedWalletBalanceAfter;
+      final Money mandatoryObligation;
+      final Money debtRepaid;
+      final Money marginLoanRepaid;
+      final String operationId;
+      final String attemptId;
+      final String idempotencyToken;
+      final String requestFingerprint;
+
+      private PlanV1(
+          String baseGeneration,
+          long baseSequence,
+          String requestId,
+          String accountId,
+          WalletShortTransactionModeV1 mode,
+          Money requestedAmount,
+          Money plannedTransfer,
+          Money walletDelta,
+          Money observedWalletBalance,
+          Money expectedWalletBalanceAfter,
+          Money mandatoryObligation,
+          Money debtRepaid,
+          Money marginLoanRepaid,
+          String operationId,
+          String attemptId,
+          String idempotencyToken,
+          String requestFingerprint) {
+        this.baseGeneration = baseGeneration;
+        this.baseSequence = baseSequence;
+        this.requestId = requestId;
+        this.accountId = accountId;
+        this.mode = mode;
+        this.requestedAmount = requestedAmount;
+        this.plannedTransfer = plannedTransfer;
+        this.walletDelta = walletDelta;
+        this.observedWalletBalance = observedWalletBalance;
+        this.expectedWalletBalanceAfter = expectedWalletBalanceAfter;
+        this.mandatoryObligation = mandatoryObligation;
+        this.debtRepaid = debtRepaid;
+        this.marginLoanRepaid = marginLoanRepaid;
+        this.operationId = operationId;
+        this.attemptId = attemptId;
+        this.idempotencyToken = idempotencyToken;
+        this.requestFingerprint = requestFingerprint;
+      }
+    }
+
+    /** 一次性显式反向补偿。 */
+    static final class CompensationV1 {
+      final String accountId;
+      final Money reverseWalletDelta;
+      final String operationId;
+      final String attemptId;
+      final String idempotencyToken;
+      final String requestFingerprint;
+      final String compensationId;
+      final String compensationToken;
+
+      private CompensationV1(
+          String accountId,
+          Money reverseWalletDelta,
+          String operationId,
+          String attemptId,
+          String idempotencyToken,
+          String requestFingerprint,
+          String compensationId,
+          String compensationToken) {
+        this.accountId = accountId;
+        this.reverseWalletDelta = reverseWalletDelta;
+        this.operationId = operationId;
+        this.attemptId = attemptId;
+        this.idempotencyToken = idempotencyToken;
+        this.requestFingerprint = requestFingerprint;
+        this.compensationId = compensationId;
+        this.compensationToken = compensationToken;
+      }
     }
   }
 }

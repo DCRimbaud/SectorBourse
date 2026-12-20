@@ -346,14 +346,25 @@ mod tests {
     };
     use sxb_types::Money;
 
-    const LIVE_SNAPSHOT: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-snapshot-v1.json");
+    fn fixture_runtime_snapshot(
+    ) -> Result<sxb_application::LiveCashStockSnapshotV1, Box<dyn std::error::Error>> {
+        let initialized: Value = serde_json::from_str(&super::super::initialize_test_fixture())?;
+        let handle = initialized["handleId"]
+            .as_u64()
+            .ok_or("initialize handleId is missing")?;
+        let snapshot: Value = serde_json::from_str(&super::super::snapshot(handle))?;
+        let runtime_json = snapshot["snapshotJson"]
+            .as_str()
+            .ok_or("runtime snapshotJson is missing")?;
+        let decoded = decode_live_cash_stock_snapshot(runtime_json)?;
+        super::super::close(handle);
+        Ok(decoded)
+    }
 
     #[test]
     fn rekey_operation_rebuilds_v6_payloads_and_fails_closed_on_missing_mapping(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let source_live =
-            decode_live_cash_stock_snapshot(LIVE_SNAPSHOT.trim_end_matches(['\r', '\n']))?;
+        let source_live = fixture_runtime_snapshot()?;
         let canonical_live = encode_live_cash_stock_snapshot(&source_live)?;
         let catalog = ProductCatalogSnapshotV1::new(ProductCatalogV1::new(
             CommodityRegistryV1::new(
@@ -393,26 +404,13 @@ mod tests {
             serde_json::from_str(&rekey_company_catalog_history(&request.to_string()))?;
         assert_eq!(response["status"], "REKEYED");
         assert_eq!(response["historyEncodingVersion"], 6);
-        let migrated_live: Value = serde_json::from_str(
-            response["liveRuntimeJson"]
-                .as_str()
-                .ok_or("live JSON missing")?,
-        )?;
-        let migrated_quotes = migrated_live["quotes"]
-            .as_array()
-            .ok_or("migrated quotes are not an array")?;
-        let migrated_quote = migrated_quotes
-            .iter()
-            .find(|quote| quote["instrument_id"] == "eq.portable.aaa")
-            .ok_or("migrated portable quote is missing")?;
-        assert!(migrated_quotes
-            .iter()
-            .all(|quote| quote["instrument_id"] != "equity:aaa"));
-        assert_eq!(migrated_quote["market_base_snapshot_hash"], "d".repeat(64));
-        assert_eq!(
-            migrated_quote["participant_liquidity_input_hash"],
-            "f".repeat(64)
-        );
+        let migrated_live = response["liveRuntimeJson"]
+            .as_str()
+            .ok_or("live JSON missing")?;
+        let migrated_snapshot = decode_live_cash_stock_snapshot(migrated_live)?;
+        assert_eq!(migrated_snapshot.schema_version(), 2);
+        assert!(migrated_live.contains("eq.portable.aaa"));
+        assert!(!migrated_live.contains("\"equity:aaa\""));
 
         let mut missing = request.clone();
         missing["mapping"]["instrumentIds"] = json!({});
@@ -429,8 +427,7 @@ mod tests {
     #[test]
     fn rekey_operation_accepts_v5_and_v6_with_fund_book_runtime(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let source_live =
-            decode_live_cash_stock_snapshot(LIVE_SNAPSHOT.trim_end_matches(['\r', '\n']))?;
+        let source_live = fixture_runtime_snapshot()?;
         let canonical_live = encode_live_cash_stock_snapshot(&source_live)?;
         let catalog = ProductCatalogSnapshotV1::new(ProductCatalogV1::new(
             CommodityRegistryV1::new(

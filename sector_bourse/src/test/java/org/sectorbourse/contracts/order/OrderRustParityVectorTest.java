@@ -1,6 +1,6 @@
 // 用 Rust 侧共享夹具驱动订单、预留、提交命令与运行时快照的跨语言一致性校验。
-// 不变量：策略哈希、快照状态哈希、JSON 编码结果必须与夹具期望值逐字节相等，编解码往返必须还原原快照。
-// 夹具缺失或哈希不匹配即失败，失败时优先核对 rust/fixtures/order 下的属性与 JSON 是否与 Rust 实现同步。
+// 不变量：策略哈希与快照状态哈希必须与夹具期望值相等。
+// 夹具缺失或哈希不匹配即失败，失败时优先核对 rust/fixtures/order 下的属性是否与 Rust 实现同步。
 
 package org.sectorbourse.contracts.order;
 
@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -17,7 +16,6 @@ import java.util.Properties;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.RuntimeOrderSnapshotCodec;
 import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.execution.ExecutionDayTickFenceV1;
 import org.sectorbourse.contracts.execution.FillProposalV1;
@@ -174,14 +172,8 @@ class OrderRustParityVectorTest {
                     Long.valueOf(Long.parseLong(fixture.getProperty("nextCounter"))))),
             Long.parseLong(fixture.getProperty("nextGlobalSequence")));
     assertEquals(fixture.getProperty("expectedSnapshotHash"), snapshot.stateHash());
-    String snapshotJson = loadTextFixture("rust/fixtures/order/order-snapshot-v1.json");
-    assertEquals(snapshotJson, RuntimeOrderSnapshotCodec.encode(snapshot));
-    assertEquals(snapshot, RuntimeOrderSnapshotCodec.decode(snapshotJson));
     RuntimeCashOrderSnapshotV1 filled = filledSnapshot(fixture, generation, policy);
     assertEquals(fixture.getProperty("expectedFillSnapshotHash"), filled.stateHash());
-    String filledSnapshotJson = loadTextFixture("rust/fixtures/order/order-fill-snapshot-v1.json");
-    assertEquals(filledSnapshotJson, RuntimeOrderSnapshotCodec.encode(filled));
-    assertEquals(filled, RuntimeOrderSnapshotCodec.decode(filledSnapshotJson));
   }
 
   private static RuntimeCashOrderSnapshotV1 filledSnapshot(
@@ -388,11 +380,6 @@ class OrderRustParityVectorTest {
       properties.load(input);
     }
     return properties;
-  }
-
-  private static String loadTextFixture(String path) throws IOException {
-    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8)
-        .replaceFirst("(?:\\r?\\n)+\\z", "");
   }
 
   private static String repeat(char value) {

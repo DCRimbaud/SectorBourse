@@ -198,14 +198,12 @@ import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementStatusV1;
-import org.sectorbourse.contracts.wallet.RecoveryDecision;
-import org.sectorbourse.contracts.wallet.SagaState;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1;
-import org.sectorbourse.contracts.wallet.WalletSagaCommand;
-import org.sectorbourse.contracts.wallet.WalletSagaMode;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionStatusKindV1;
 import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
-import org.sectorbourse.contracts.wallet.WalletSagaResult;
 import org.sectorbourse.ui.CampaignPauseIntentV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
@@ -332,7 +330,6 @@ public final class TradingTerminalDialogPlugin
   private static final String OPTION_CUSTOM_WITHDRAW = "sxb.wallet.withdraw.custom";
   private static final String OPTION_INLINE_DEPOSIT = "sxb.wallet.deposit.inline";
   private static final String OPTION_INLINE_WITHDRAW = "sxb.wallet.withdraw.inline";
-  private static final String OPTION_WALLET_RECOVERY_PREFIX = "sxb.wallet.recovery.";
   private static final String OPTION_TOGGLE_TIME_IN_FORCE = "sxb.order.time_in_force.toggle";
   private static final String OPTION_SELL_ALL_MARKET = "sxb.sell_all.market";
   private static final String OPTION_SELL_ALL_LIMIT = "sxb.sell_all.limit";
@@ -4164,11 +4161,6 @@ public final class TradingTerminalDialogPlugin
     }
     if (OPTION_INLINE_WITHDRAW.equals(optionData)) {
       submitInlineWalletTransfer(false);
-      return;
-    }
-    if (optionData instanceof String
-        && ((String) optionData).startsWith(OPTION_WALLET_RECOVERY_PREFIX)) {
-      recoverWallet(((String) optionData).substring(OPTION_WALLET_RECOVERY_PREFIX.length()));
       return;
     }
     if (OPTION_TOGGLE_TIME_IN_FORCE.equals(optionData)) {
@@ -18751,18 +18743,22 @@ public final class TradingTerminalDialogPlugin
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
-              recovery.automaticRecoveryAllowed()
-                  ? TradingFormContentV1.ToneV1.INFO
-                  : TradingFormContentV1.ToneV1.WARNING,
+              TradingFormContentV1.ToneV1.WARNING,
               label("sxb.ui.wallet.recovery_section", "WALLET RECOVERY")
                   + ": "
                   + walletModeText(recovery.mode())
                   + " "
                   + money(recovery.requestedAmount().minorUnits())
                   + "\n"
-                  + walletStateText(recovery.state())
-                  + " / "
-                  + walletRecoveryDecisionText(recovery.recoveryDecision())));
+                  + (recovery.kind() == WalletShortTransactionStatusKindV1.HOST_EFFECT_PENDING
+                      ? label("sxb.ui.wallet.state.prepared", "Wallet effect pending")
+                      : label("sxb.ui.wallet.state.recovery_required", "Recovery required"))
+                  + (recovery.compensationApplied()
+                      ? " / "
+                          + label(
+                              "sxb.ui.wallet.recovery.compensated",
+                              "Reverse compensation confirmed; save and reload")
+                      : "")));
     }
     return new TradingFormContentV1(blocks);
   }
@@ -23154,62 +23150,16 @@ public final class TradingTerminalDialogPlugin
     return PlayerFacingCopyV1.availability(availability, this::productLabel);
   }
 
-  private String walletModeText(WalletSagaMode mode) {
+  private String walletModeText(WalletShortTransactionModeV1 mode) {
     switch (mode) {
       case DEPOSIT:
         return label("sxb.ui.wallet.mode.deposit", "存入");
-      case WITHDRAW:
+      case WITHDRAWAL:
         return label("sxb.ui.wallet.mode.withdraw", "提取");
-      case REPAY_LIABILITIES:
+      case REPAYMENT:
         return label("sxb.ui.wallet.mode.repay", "偿还负债");
       default:
         throw new AssertionError("unreachable wallet mode");
-    }
-  }
-
-  private String walletStateText(SagaState state) {
-    switch (state) {
-      case PREPARED:
-        return label("sxb.ui.wallet.state.prepared", "已准备");
-      case WITHDRAWAL_DEBITED:
-        return label("sxb.ui.wallet.state.withdrawal_debited", "已借记交易所账户");
-      case WALLET_APPLIED:
-        return label("sxb.ui.wallet.state.wallet_applied", "钱包已变动");
-      case DEPOSIT_COMMITTED:
-        return label("sxb.ui.wallet.state.deposit_committed", "存入已入账");
-      case WITHDRAWAL_COMMITTED:
-        return label("sxb.ui.wallet.state.withdrawal_committed", "提取已入账");
-      case REPAYMENT_COMMITTED:
-        return label("sxb.ui.wallet.state.repayment_committed", "还款已入账");
-      case COMPLETED:
-        return label("sxb.ui.wallet.state.completed", "已完成");
-      case PARTIALLY_APPLIED:
-        return label("sxb.ui.wallet.state.partial", "部分完成");
-      case FAILED_NO_SIDE_EFFECT:
-        return label("sxb.ui.wallet.state.failed_safe", "失败且无资金变动");
-      case RECOVERY_REQUIRED:
-        return label("sxb.ui.wallet.state.recovery_required", "需要恢复");
-      default:
-        throw new AssertionError("unreachable wallet state");
-    }
-  }
-
-  private String walletRecoveryDecisionText(RecoveryDecision decision) {
-    switch (decision) {
-      case NOT_APPLIED:
-        return label("sxb.ui.wallet.recovery.not_applied", "钱包未发生变动");
-      case FINALIZE_WITHOUT_WALLET_CALL:
-        return label("sxb.ui.wallet.recovery.finalize_without_wallet", "证据已匹配，可安全完成");
-      case RECOVERY_BLOCKED:
-        return label("sxb.ui.wallet.recovery.blocked", "证据不匹配，已阻止继续");
-      case PENDING_LEDGER_CONTINUATION:
-        return label("sxb.ui.wallet.recovery.ledger_continuation", "等待完成账本");
-      case PENDING_WALLET_CONTINUATION:
-        return label("sxb.ui.wallet.recovery.wallet_continuation", "等待完成钱包操作");
-      case ALREADY_FINALIZED:
-        return label("sxb.ui.wallet.recovery.finalized", "已经完成");
-      default:
-        throw new AssertionError("unreachable wallet recovery decision");
     }
   }
 
@@ -25138,42 +25088,18 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void depositCredits(long credits) {
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
-    if (!current.isPresent()) {
-      setFeedback(
-          label("sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable."),
-          true);
-      render();
-      return;
-    }
     WalletRecoverySnapshotV1 recovery = walletRecoverySnapshot();
     if (!recovery.normalWalletOperationsAllowed()) {
       setFeedback(walletRecoveryBlockedText(), true);
       render();
       return;
     }
-
-    OptionalLong ledgerTick = walletLedgerTick(current);
-    if (!ledgerTick.isPresent()) {
-      setFeedback(
-          label(
-              "sxb.ui.wallet.clock_unavailable",
-              "The current market point is not ready; no wallet command was submitted."),
-          true);
-      render();
-      return;
-    }
-    long tick = ledgerTick.getAsLong();
     String suffix = nextCommandSuffix("wallet-deposit-" + credits);
-    logUiSummary("walletDeposit requestCredits=" + credits + " tick=" + tick);
+    logUiSummary("walletDeposit requestCredits=" + credits);
     logUiDetailed("walletDeposit commandId=" + "sxb-wallet-deposit-" + suffix);
-    WalletSagaCommand command =
-        WalletSagaCommand.deposit(
-            "sxb-wallet-deposit-" + suffix,
-            StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-            Money.ofCredits(credits),
-            tick);
-    Optional<WalletSagaResult> result = commandProvider.executeWalletSaga(command);
+    Optional<WalletShortTransactionResultV1> result =
+        commandProvider.executeWalletTransaction(
+            WalletShortTransactionModeV1.DEPOSIT, Money.ofCredits(credits), "sxb-" + suffix);
     if (!result.isPresent()) {
       logUiSummary("walletDeposit outcome=UNAVAILABLE");
       setFeedback(
@@ -25188,48 +25114,24 @@ public final class TradingTerminalDialogPlugin
         "walletDeposit outcome="
             + result.get().outcome().name()
             + " diagnostic="
-            + result.get().diagnosticCode().orElse("none"));
+            + (result.get().diagnosticCode() == null ? "none" : result.get().diagnosticCode()));
     setFeedback(walletResultText(result.get()), walletNeedsAttention(result.get()));
     render();
   }
 
   private void withdrawCredits(long credits) {
-    Optional<CoreSessionRuntimeReadSnapshotV1> current = runtimeSnapshot;
-    if (!current.isPresent()) {
-      setFeedback(
-          label("sxb.ui.runtime.unavailable", "The trading service is temporarily unavailable."),
-          true);
-      render();
-      return;
-    }
     WalletRecoverySnapshotV1 recovery = walletRecoverySnapshot();
     if (!recovery.normalWalletOperationsAllowed()) {
       setFeedback(walletRecoveryBlockedText(), true);
       render();
       return;
     }
-
-    OptionalLong ledgerTick = walletLedgerTick(current);
-    if (!ledgerTick.isPresent()) {
-      setFeedback(
-          label(
-              "sxb.ui.wallet.clock_unavailable",
-              "The current market point is not ready; no wallet command was submitted."),
-          true);
-      render();
-      return;
-    }
-    long tick = ledgerTick.getAsLong();
     String suffix = nextCommandSuffix("wallet-withdraw-" + credits);
-    logUiSummary("walletWithdraw requestCredits=" + credits + " tick=" + tick);
+    logUiSummary("walletWithdraw requestCredits=" + credits);
     logUiDetailed("walletWithdraw commandId=" + "sxb-wallet-withdraw-" + suffix);
-    WalletSagaCommand command =
-        WalletSagaCommand.withdraw(
-            "sxb-wallet-withdraw-" + suffix,
-            StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
-            Money.ofCredits(credits),
-            tick);
-    Optional<WalletSagaResult> result = commandProvider.executeWalletSaga(command);
+    Optional<WalletShortTransactionResultV1> result =
+        commandProvider.executeWalletTransaction(
+            WalletShortTransactionModeV1.WITHDRAWAL, Money.ofCredits(credits), "sxb-" + suffix);
     if (!result.isPresent()) {
       logUiSummary("walletWithdraw outcome=UNAVAILABLE");
       setFeedback(
@@ -25244,7 +25146,7 @@ public final class TradingTerminalDialogPlugin
         "walletWithdraw outcome="
             + result.get().outcome().name()
             + " diagnostic="
-            + result.get().diagnosticCode().orElse("none"));
+            + (result.get().diagnosticCode() == null ? "none" : result.get().diagnosticCode()));
     setFeedback(walletResultText(result.get()), walletNeedsAttention(result.get()));
     render();
   }
@@ -25377,31 +25279,10 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  private OptionalLong walletLedgerTick(Optional<CoreSessionRuntimeReadSnapshotV1> current) {
-    if (!current.isPresent()) {
-      return OptionalLong.empty();
-    }
-    return current.get().cashTradingLedgerTick();
-  }
-
   private String walletRecoveryBlockedText() {
     return label(
         "sxb.ui.wallet.operations_blocked",
         "Wallet operations are safety-locked. Save and fully reload the campaign before retrying.");
-  }
-
-  private void recoverWallet(String walletIntentId) {
-    Optional<WalletSagaResult> result = commandProvider.recoverWalletSaga(walletIntentId);
-    if (!result.isPresent()) {
-      setFeedback(
-          label(
-              "sxb.ui.wallet.runtime_unavailable",
-              "The wallet recovery service is temporarily unavailable."),
-          true);
-    } else {
-      setFeedback(walletResultText(result.get()), walletNeedsAttention(result.get()));
-    }
-    render();
   }
 
   private String resultText(OrderResultV1 result) {
@@ -25435,19 +25316,17 @@ public final class TradingTerminalDialogPlugin
     return text.toString();
   }
 
-  private String walletResultText(WalletSagaResult result) {
+  private String walletResultText(WalletShortTransactionResultV1 result) {
     StringBuilder text =
         new StringBuilder(label("sxb.ui.wallet.result", "Wallet result"))
             .append(": ")
             .append(walletOutcomeText(result.outcome()));
-    result
-        .intent()
-        .ifPresent(
-            intent ->
-                text.append(" | ")
-                    .append(label("sxb.ui.wallet.amount", "Applied"))
-                    .append(": ")
-                    .append(money(intent.expectedTransfer().minorUnits())));
+    if (result.ledgerAppliedAmount().minorUnits() > 0L) {
+      text.append(" | ")
+          .append(label("sxb.ui.wallet.amount", "Applied"))
+          .append(": ")
+          .append(money(result.ledgerAppliedAmount().minorUnits()));
+    }
     if (walletNeedsAttention(result)) {
       text.append(" | ")
           .append(
@@ -25463,7 +25342,7 @@ public final class TradingTerminalDialogPlugin
         || result.status() == OrderCommandStatusV1.RECOVERY_REQUIRED;
   }
 
-  private static boolean walletNeedsAttention(WalletSagaResult result) {
+  private static boolean walletNeedsAttention(WalletShortTransactionResultV1 result) {
     return result.outcome() != WalletSagaOutcome.COMPLETED;
   }
 
@@ -25678,18 +25557,6 @@ public final class TradingTerminalDialogPlugin
             label("sxb.ui.wallet.custom_deposit", "Custom deposit"), OPTION_CUSTOM_DEPOSIT);
         options.addOption(
             label("sxb.ui.wallet.custom_withdraw", "Custom withdrawal"), OPTION_CUSTOM_WITHDRAW);
-      } else if (recoverySnapshot.available()) {
-        for (WalletRecoveryStatusV1 recovery : recoverySnapshot.statuses()) {
-          if (recovery.automaticRecoveryAllowed()) {
-            options.addOption(
-                String.format(
-                    Locale.ROOT,
-                    label("sxb.ui.wallet.recovery_retry", "Retry wallet %s %s"),
-                    walletModeText(recovery.mode()),
-                    money(recovery.requestedAmount().minorUnits())),
-                OPTION_WALLET_RECOVERY_PREFIX + recovery.walletIntentId());
-          }
-        }
       }
     }
     if (current.isPresent() && navigation.current() == WorkspaceId.ORDERS) {

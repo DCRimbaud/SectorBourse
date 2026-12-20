@@ -791,6 +791,53 @@ impl OfficialCloseHistoryV1 {
         Ok(())
     }
 
+    /// 校验历史与唯一市场时钟一致；当前日认证仅允许在闭市游标上存在。
+    pub fn validate_against_market_clock(
+        &self,
+        current_day: u64,
+        current_local_tick: u64,
+        ticks_per_day: u32,
+        closed: bool,
+    ) -> Result<(), OfficialCloseErrorV1> {
+        if ticks_per_day == 0 || ticks_per_day as usize > MAX_OFFICIAL_CLOSE_TICKS_PER_DAY {
+            return Err(OfficialCloseErrorV1::new(
+                "market clock ticksPerDay is outside the official close range",
+            ));
+        }
+        self.validate_shape()?;
+        for (instrument_id, days) in self.observations.iter() {
+            for (day, ticks) in days {
+                if *day > current_day {
+                    return Err(OfficialCloseErrorV1::new(format!(
+                        "official close observation {instrument_id} is in a future day"
+                    )));
+                }
+                if *day == current_day {
+                    for tick in ticks.keys() {
+                        if *tick > current_local_tick {
+                            return Err(OfficialCloseErrorV1::new(format!(
+                                "official close observation {instrument_id} is in a future tick"
+                            )));
+                        }
+                    }
+                }
+            }
+        }
+        for (instrument_id, days) in self.snapshots.iter() {
+            for (day, snapshot) in days {
+                if *day > current_day
+                    || (*day == current_day && !closed)
+                    || snapshot.captured_tick() != u64::from(ticks_per_day.saturating_sub(1))
+                {
+                    return Err(OfficialCloseErrorV1::new(format!(
+                        "official close snapshot {instrument_id} is ahead of the committed market clock"
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// 编码为严格 canonical JSON。
     pub fn encode_canonical(&self) -> Result<String, OfficialCloseErrorV1> {
         self.validate()?;

@@ -34,6 +34,7 @@ mod termination_liquidity_quote;
 mod termination_liquidity_quote_codec;
 mod termination_price_record;
 mod termination_price_record_codec;
+mod termination_pricing;
 mod termination_settlement_cashflow;
 mod termination_settlement_cashflow_codec;
 mod termination_settlement_command;
@@ -42,6 +43,7 @@ mod termination_settlement_result;
 mod termination_settlement_result_codec;
 mod termination_store_snapshot;
 mod termination_store_snapshot_codec;
+mod termination_workflow;
 
 pub use termination_batch_cashflow_binding::validate_termination_batch_cashflow_closure;
 pub use termination_execution_batch::{
@@ -76,6 +78,11 @@ pub use termination_price_record::{
 pub use termination_price_record_codec::{
     decode_termination_price_record, encode_termination_price_record,
 };
+pub use termination_pricing::{
+    TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
+    TerminationClosingPriceSnapshotV1, TerminationPriceFallbackV1, TerminationPriceRecordOutcomeV1,
+    TerminationPriceRecordResultV1, TerminationPriceRequestV1, TerminationReferencePricePolicyV1,
+};
 pub use termination_settlement_cashflow::{
     SettlementCashflowStatusV1, TerminationCashflowQuoteRefV1, TerminationCashflowQuoteStatusV1,
     TerminationSettlementCashflowV1,
@@ -98,6 +105,16 @@ pub use termination_store_snapshot::{
 };
 pub use termination_store_snapshot_codec::{
     decode_termination_store_snapshot, encode_termination_store_snapshot,
+};
+pub use termination_workflow::{
+    termination_market_evidence_hash, termination_position_payload_hash, NpcTerminationWorkflowV1,
+    TerminationCashAccountEvidenceV1, TerminationCashEvidenceStatusV1,
+    TerminationCompanySettlementV1, TerminationCompanyStateV1, TerminationExecutionPlanOutcomeV1,
+    TerminationExecutionPlanRequestV1, TerminationExecutionPlanResultV1,
+    TerminationInstrumentLifecycleV1, TerminationMarketClockV1, TerminationMarketMarkV1,
+    TerminationPositionAccountV1, TerminationPositionLotV1, TerminationQuoteRegistrationOutcomeV1,
+    TerminationSettlementHostEffectsV1, TerminationSettlementInputV1,
+    TerminationSettlementProposalV1,
 };
 
 /// 稳定 MVP 公司终止种类。
@@ -356,7 +373,8 @@ pub struct SettlementError {
 }
 
 impl SettlementError {
-    fn new(message: impl Into<String>) -> Self {
+    /// 创建一个带稳定诊断文本的结算域错误。
+    pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
         }

@@ -1165,9 +1165,9 @@ impl<C> WalletEffectSpineV1<C> {
                 self.state = WalletEffectStateV1::RecoveryRequired;
             }
             WalletEffectCallbackOutcomeV1::Compensated => {
-                self.compensation_requested = true;
-                self.candidate = None;
-                self.state = WalletEffectStateV1::Compensated;
+                // 未显式请求补偿前，宿主直接回报 COMPENSATED 属于矛盾结果；只锁定恢复，
+                // 保留候选并等待调用方通过 begin_compensation_once 发出唯一补偿请求。
+                self.state = WalletEffectStateV1::RecoveryRequired;
             }
         }
         Ok(WalletEffectCallbackDispositionV1::Applied)
@@ -1185,14 +1185,9 @@ impl<C> WalletEffectSpineV1<C> {
                 self.state = WalletEffectStateV1::RecoveryRequired;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
-            WalletEffectCallbackOutcomeV1::Compensated if self.capacity_committed => {
-                self.state = WalletEffectStateV1::RecoveryRequired;
-                Ok(WalletEffectCallbackDispositionV1::Applied)
-            }
             WalletEffectCallbackOutcomeV1::Compensated => {
-                self.compensation_requested = true;
-                self.candidate = None;
-                self.state = WalletEffectStateV1::Compensated;
+                // 补偿必须由 begin_compensation_once 显式发起；收到未请求的终态只锁恢复。
+                self.state = WalletEffectStateV1::RecoveryRequired;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
         }
@@ -1229,9 +1224,6 @@ impl<C> WalletEffectSpineV1<C> {
             WalletEffectCallbackOutcomeV1::Confirmed
             | WalletEffectCallbackOutcomeV1::Unknown
             | WalletEffectCallbackOutcomeV1::Compensated => {
-                if outcome == WalletEffectCallbackOutcomeV1::Compensated {
-                    self.compensation_requested = true;
-                }
                 self.state = WalletEffectStateV1::RecoveryRequired;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
@@ -1242,21 +1234,21 @@ impl<C> WalletEffectSpineV1<C> {
         &mut self,
         outcome: WalletEffectCallbackOutcomeV1,
     ) -> Result<WalletEffectCallbackDispositionV1, WalletEffectErrorV1> {
-        if self.capacity_commit_attempted {
-            if outcome == WalletEffectCallbackOutcomeV1::Compensated && !self.capacity_committed {
-                self.compensation_requested = true;
-                self.candidate = None;
-                self.state = WalletEffectStateV1::Compensated;
-                return Ok(WalletEffectCallbackDispositionV1::Applied);
+        if outcome == WalletEffectCallbackOutcomeV1::Compensated {
+            if !self.compensation_requested {
+                return Err(WalletEffectErrorV1::new(
+                    WalletEffectErrorCodeV1::ContradictoryCallback,
+                    "compensated callback requires an explicit compensation request",
+                ));
             }
+            self.candidate = None;
+            self.state = WalletEffectStateV1::Compensated;
+            return Ok(WalletEffectCallbackDispositionV1::Applied);
+        }
+        if self.capacity_commit_attempted {
             return Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored);
         }
         if self.compensation_requested {
-            if outcome == WalletEffectCallbackOutcomeV1::Compensated {
-                self.candidate = None;
-                self.state = WalletEffectStateV1::Compensated;
-                return Ok(WalletEffectCallbackDispositionV1::Applied);
-            }
             return Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored);
         }
         match outcome {
@@ -1268,15 +1260,10 @@ impl<C> WalletEffectSpineV1<C> {
                 self.state = WalletEffectStateV1::Failed;
                 Ok(WalletEffectCallbackDispositionV1::Applied)
             }
-            WalletEffectCallbackOutcomeV1::Compensated => {
-                self.compensation_requested = true;
-                self.candidate = None;
-                self.state = WalletEffectStateV1::Compensated;
-                Ok(WalletEffectCallbackDispositionV1::Applied)
-            }
             WalletEffectCallbackOutcomeV1::Unknown => {
                 Ok(WalletEffectCallbackDispositionV1::DuplicateIgnored)
             }
+            WalletEffectCallbackOutcomeV1::Compensated => unreachable!("handled above"),
         }
     }
 }

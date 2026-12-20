@@ -213,16 +213,6 @@ class LiveRuntimeClientV1ValuationTest {
     }
 
     @Override
-    public String setQuotes(long handleId, String requestJson) {
-      throw new UnsupportedOperationException("quotes are not used");
-    }
-
-    @Override
-    public String advanceTick(long handleId, String requestJson) {
-      throw new UnsupportedOperationException("tick is not used");
-    }
-
-    @Override
     public String readView(long handleId, String requestJson) {
       throw new UnsupportedOperationException("readView is not used");
     }

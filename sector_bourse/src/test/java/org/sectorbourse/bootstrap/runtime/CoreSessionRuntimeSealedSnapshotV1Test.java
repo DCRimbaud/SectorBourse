@@ -1,6 +1,6 @@
 /*
  * 测试职责：覆盖 sealed runtime 的真实 committed fill 恢复、归档保留、后续交易和跨 owner 拒绝。
- * 边界：只使用丢弃式内存夹具，不读取正式存档、不启动游戏；同时验证生产默认 v5 编解码路径。
+ * 边界：只使用丢弃式内存夹具，不读取正式存档、不启动游戏。
  */
 package org.sectorbourse.bootstrap.runtime;
 
@@ -11,10 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.CoreSessionRuntimeStateStoreMapper;
-import org.sectorbourse.adapters.persistence.memory.StateStoreTestFixtures;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
@@ -37,7 +34,6 @@ import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
-import org.sectorbourse.contracts.persistence.GenerationDomain;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSealedSnapshotV1;
 import org.sectorbourse.contracts.runtime.CoreSessionRuntimeSnapshotV1;
@@ -160,59 +156,6 @@ class CoreSessionRuntimeSealedSnapshotV1Test {
           archivedReplay.recoveryEvidence().orElse("").contains("fill=journal-record-missing"));
     } finally {
       restored.close();
-    }
-  }
-
-  @Test
-  void mapperEncodesAndDecodesOnlyExplicitSealedRuntimeParts() {
-    CoreSessionRuntime source = newRuntime("sealed-mapper-source");
-    try {
-      for (int index = 0; index < FILL_COUNT; index++) {
-        fillBuy(source, "sealed-mapper-fill-" + index);
-      }
-      CoreSessionRuntimeSealedSnapshotV1 sealed =
-          CoreSessionRuntimeSealedSnapshotV1.fromFull(
-              source.captureStateSnapshot(), RETAINED_STATES);
-      Map<GenerationDomain, String> parts =
-          CoreSessionRuntimeStateStoreMapper.encodeSealed(
-              sealed, StateStoreTestFixtures.emptyJournalText());
-
-      assertEquals(sealed, CoreSessionRuntimeStateStoreMapper.decodeSealed(parts));
-      assertThrows(
-          IllegalArgumentException.class, () -> CoreSessionRuntimeStateStoreMapper.decode(parts));
-      Map<GenerationDomain, String> carried =
-          CoreSessionRuntimeStateStoreMapper.encodeSealed(
-              sealed,
-              StateStoreTestFixtures.emptyJournalText(),
-              "{\"schema_version\":1,\"state_hash\":\"rust-live\"}",
-              "{\"schemaVersion\":1,\"stateHash\":\"product-catalog\"}",
-              "{\"schemaVersion\":1,\"stateHash\":\"product-quotes\"}",
-              null,
-              null,
-              null);
-      CoreSessionRuntimeStateStoreMapper.DecodedStoredRuntimeParts stored =
-          CoreSessionRuntimeStateStoreMapper.decodeStoredWithHistory(carried);
-      assertEquals(5, stored.marketEncodingVersion());
-      assertEquals(sealed, stored.snapshot());
-      assertEquals(
-          "{\"schema_version\":1,\"state_hash\":\"rust-live\"}", stored.rustLiveSnapshotText());
-      assertEquals(
-          "{\"schemaVersion\":1,\"stateHash\":\"product-catalog\"}",
-          stored.rustProductCatalogText());
-      assertThrows(
-          IllegalArgumentException.class,
-          () ->
-              CoreSessionRuntimeStateStoreMapper.encodeSealed(
-                  sealed,
-                  StateStoreTestFixtures.emptyJournalText(),
-                  null,
-                  null,
-                  "{\"schemaVersion\":1}",
-                  null,
-                  null,
-                  null));
-    } finally {
-      source.close();
     }
   }
 

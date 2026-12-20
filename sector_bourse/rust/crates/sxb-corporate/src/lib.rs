@@ -19,13 +19,21 @@ use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
 use sxb_types::{DomainError, RatePpm};
 
+mod company_day;
 mod company_lifecycle_engine;
 mod dividend;
 mod dividend_runtime;
 mod dividend_runtime_codec;
 mod ipo;
+mod shutdown_baseline;
 mod state_parts;
 
+pub use company_day::{
+    decode_company_day_snapshot, encode_company_day_snapshot, CompanyDayCandidateV1,
+    CompanyDayDomainV1, CompanyDayError, CompanyDayErrorCodeV1, CompanyDayMutationResultV1,
+    CompanyDayMutationStatusV1, CompanyDayObservationV1, CompanyDayReasonCodeV1,
+    CompanyDaySnapshotV1, ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
+};
 pub use company_lifecycle_engine::{
     company_lifecycle_event_id, company_lifecycle_event_key, company_market_fingerprint_set_hash,
     company_ownership_evidence_hash, decode_company_catalog, encode_company_catalog,
@@ -64,6 +72,11 @@ pub use ipo::{
     IpoReleaseAcknowledgementResultV1, IpoReleaseRequestResultV1, IpoRoadshowResultV1,
     IpoRoadshowV1, IpoSubmissionResultV1, IpoTrancheKindV1, IpoTrancheStatusV1,
     IpoTransitionStatusV1, IpoUnlockBlockerV1, IpoUnlockEvidenceV1, PlayerIpoApplicationV1,
+};
+pub use shutdown_baseline::{
+    decode_industry_disruption_ledger, encode_industry_disruption_ledger,
+    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
+    EMPTY_INDUSTRY_DISRUPTION_GAME_DAY_V1,
 };
 pub use state_parts::{
     CompaniesStatePartV1, CorporateOwnerPartSetV1, CorporateStateDomainV1, CorporateStatePartKeyV1,

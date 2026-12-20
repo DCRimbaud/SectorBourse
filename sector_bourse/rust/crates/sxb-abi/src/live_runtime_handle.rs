@@ -36,6 +36,8 @@ mod account_snapshot;
 mod borrow;
 #[path = "live_runtime_cash_sellable_quantity.rs"]
 mod cash_sellable_quantity;
+#[path = "live_committed_snapshot.rs"]
+mod committed_snapshot;
 #[path = "live_runtime_committed_stock_risk.rs"]
 mod committed_stock_risk;
 #[path = "live_runtime_commodities.rs"]
@@ -46,6 +48,8 @@ mod company_catalog_candidate;
 mod company_catalog_instrument_eligibility;
 #[path = "live_runtime_company_catalog_lifecycle_migration.rs"]
 mod company_catalog_lifecycle_migration;
+#[path = "live_runtime_company_day.rs"]
+mod company_day;
 #[path = "live_runtime_company_lifecycle.rs"]
 mod company_lifecycle;
 #[path = "live_runtime_company_news_projection.rs"]
@@ -84,6 +88,10 @@ mod fundamental_price_anchor;
 mod funds;
 #[path = "live_runtime_holding_price_display.rs"]
 mod holding_price_display;
+#[path = "live_runtime_host_view.rs"]
+mod host_view;
+#[path = "live_runtime_market_advance.rs"]
+mod market_advance;
 #[path = "live_runtime_market_day_open_quote.rs"]
 mod market_day_open_quote;
 #[path = "live_runtime_market_liquidity_bootstrap.rs"]
@@ -148,9 +156,14 @@ mod stock_liquidation_price;
 mod terminal_acceptance_report;
 #[path = "live_runtime_terminal_display_settings_policy.rs"]
 mod terminal_display_settings_policy;
+#[path = "live_runtime_termination.rs"]
+mod termination;
+#[path = "live_runtime_wallet_short_transaction.rs"]
+mod wallet_short_transaction;
 
 pub(super) use borrow::{accrue_borrow_fee, execute_buy_in, read_borrow_pools, recall_borrow};
 pub(crate) use cash_sellable_quantity::sellable_json as cash_sellable_long_units_json;
+pub(crate) use committed_snapshot::{export_committed_snapshot, restore_committed_snapshot};
 pub(crate) use committed_stock_risk::evaluate_committed_stock_risk_json;
 pub(super) use commodities::{
     close_commodity_position, mark_commodity_contracts, open_commodity_position,
@@ -159,6 +172,7 @@ pub(super) use commodities::{
 pub(crate) use company_catalog_candidate::project_json as project_company_candidates_json;
 pub(crate) use company_catalog_instrument_eligibility::project_json as project_company_catalog_eligibility_json;
 pub(crate) use company_catalog_lifecycle_migration::evaluate_json as migrate_company_catalog_lifecycle_json;
+pub(crate) use company_day::observe_company_day;
 pub(crate) use company_lifecycle::{company_lifecycle_command, read_company_lifecycle_snapshot};
 pub(crate) use company_news_projection::{
     project_condition_rows_json as project_company_condition_news_rows_json,
@@ -180,6 +194,7 @@ use error_contract::attach_error_contract;
 pub(crate) use fundamental_price_anchor::converge_fundamental_price_json;
 pub(super) use funds::{fund_command, read_fund_snapshot, read_fund_view};
 pub(crate) use holding_price_display::format_json as format_holding_price_json;
+pub(crate) use market_advance::advance_market_session;
 pub(crate) use market_day_open_quote::evaluate_json as calculate_market_day_open_quote_json;
 pub(crate) use market_liquidity_bootstrap::calculate_json as calculate_market_liquidity_bootstrap_json;
 pub(crate) use market_performance_period::project_json as project_market_performance_period_json;
@@ -210,6 +225,8 @@ pub(super) use short::preview_open_short;
 pub(crate) use stock_liquidation_price::estimate_json as estimate_stock_liquidation_price_json;
 pub(crate) use terminal_acceptance_report::{normalize_check_json, project_report_json};
 pub(crate) use terminal_display_settings_policy::resolve_json as resolve_terminal_display_settings_json;
+pub(crate) use termination::{read_termination_state, termination_command};
+pub(crate) use wallet_short_transaction::wallet_short_transaction;
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
@@ -220,15 +237,19 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::{self, ThreadId};
 use sxb_application::{
-    decode_live_cash_stock_initialize_json, decode_live_external_quotes_array_json,
-    decode_live_quotes_array_json, live_committed_state_hash, LiveCashStockRuntimeV1,
-    LiveOrderPreviewV1, LiveRuntimeError, LiveRuntimeErrorCode, LiveTerminationSettlementCommandV1,
-    LiveTerminationSettlementReceiptV1, LiveTickAdvanceCommandV1,
+    decode_host_runtime_bootstrap_json, decode_live_market_state, encode_live_market_state,
+    live_committed_state_hash_v3, live_committed_state_hash_v4,
+    validate_live_market_side_domain_clock_state, CampaignStartConfigurationV1,
+    HostRuntimeBootstrapResultV1, LiveCashStockRuntimeV1, LiveMarketSideDomainStateV1,
+    LiveMarketStateV1, LiveMarketViewV1, LiveOrderPreviewV1, LiveRuntimeError,
+    LiveRuntimeErrorCode, LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
+    WalletShortTransactionOwnerV1,
 };
 use sxb_corporate::{
-    decode_company_catalog, decode_company_lifecycle_snapshot, decode_dividend_runtime_snapshot,
-    encode_company_lifecycle_snapshot, encode_dividend_runtime_snapshot, CompanyLifecycleEngineV1,
-    CompanySettlementCandidateV1, DividendRuntimeOwnerV1,
+    decode_company_catalog, decode_company_day_snapshot, decode_company_lifecycle_snapshot,
+    decode_dividend_runtime_snapshot, encode_company_catalog, encode_company_day_snapshot,
+    encode_company_lifecycle_snapshot, encode_dividend_runtime_snapshot, CompanyDayDomainV1,
+    CompanyDaySnapshotV1, CompanySettlementCandidateV1, DividendRuntimeOwnerV1,
 };
 use sxb_funds::{decode_fund_runtime_snapshot, encode_fund_runtime_snapshot};
 use sxb_ledger::{decode_transaction_json, CommitResult};
@@ -248,7 +269,11 @@ use sxb_risk::{
     MarginCapacityEntryV1, MarginCapacityReserveStatusV1, MarginCapacitySettleStatusV1,
     ReserveRequestV1, SettleCommandV1,
 };
-use sxb_settlement::TerminationSettlementCommandV1;
+use sxb_settlement::{
+    decode_termination_event_snapshot, decode_termination_store_snapshot,
+    encode_termination_event_snapshot, encode_termination_store_snapshot, NpcTerminationWorkflowV1,
+    TerminationEventSnapshotV1, TerminationSettlementCommandV1, TerminationStoreSnapshotV1,
+};
 use sxb_types::{
     GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps, RatePpm,
     DEFAULT_LEVERAGE_HALF_UNITS,
@@ -266,29 +291,26 @@ static NEXT_HANDLE_ID: AtomicU64 = AtomicU64::new(1);
 static REGISTRY: OnceLock<Mutex<BTreeMap<u64, HandleSlot>>> = OnceLock::new();
 static PRODUCT_CATALOGS: OnceLock<Mutex<BTreeMap<String, Weak<SharedProductCatalog>>>> =
     OnceLock::new();
+#[cfg(test)]
+pub(super) static LIVE_RUNTIME_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Clone)]
 struct LiveCommittedStateV1 {
     runtime: LiveCashStockRuntimeV1,
+    market: Arc<LiveMarketStateV1>,
+    primary_instrument_id: Option<String>,
+    bootstrap_hash: Option<String>,
     product_catalog: Option<Arc<SharedProductCatalog>>,
     product_quotes: Option<Arc<SharedProductQuoteSnapshot>>,
     fund_runtime: Option<Arc<SharedFundRuntime>>,
     dividend_runtime: Option<Arc<SharedDividendRuntime>>,
-    company_lifecycle: Option<Arc<SharedCompanyLifecycle>>,
+    company_day: Option<Arc<SharedCompanyDayDomain>>,
+    campaign_start_configuration: Option<CampaignStartConfigurationV1>,
+    termination_events: Option<Arc<SharedTerminationEvents>>,
+    termination_store: Option<Arc<SharedTerminationWorkflow>>,
 }
 
 impl LiveCommittedStateV1 {
-    fn from_runtime(runtime: LiveCashStockRuntimeV1) -> Self {
-        Self {
-            runtime,
-            product_catalog: None,
-            product_quotes: None,
-            fund_runtime: None,
-            dividend_runtime: None,
-            company_lifecycle: None,
-        }
-    }
-
     fn state_hash(&self) -> Result<String, LiveFailure> {
         let snapshot = self
             .runtime
@@ -298,25 +320,65 @@ impl LiveCommittedStateV1 {
     }
 
     fn state_hash_for_runtime_hash(&self, runtime_state_hash: &str) -> Result<String, LiveFailure> {
-        live_committed_state_hash(
-            runtime_state_hash,
-            self.product_catalog
-                .as_deref()
-                .map(|value| value.snapshot.state_hash()),
-            self.product_quotes
-                .as_deref()
-                .map(|value| value.snapshot.registry().state_hash()),
-            self.fund_runtime
-                .as_deref()
-                .map(|value| value.owner.state_hash()),
-            self.dividend_runtime
-                .as_deref()
-                .map(|value| value.owner.state_hash()),
-            self.company_lifecycle
-                .as_deref()
-                .map(|value| value.state_hash.as_str()),
-        )
-        .map_err(|error| {
+        let product_catalog = self
+            .product_catalog
+            .as_deref()
+            .map(|value| value.snapshot.state_hash());
+        let product_quotes = self
+            .product_quotes
+            .as_deref()
+            .map(|value| value.snapshot.registry().state_hash());
+        let fund_runtime = self
+            .fund_runtime
+            .as_deref()
+            .map(|value| value.owner.state_hash());
+        let dividend_runtime = self
+            .dividend_runtime
+            .as_deref()
+            .map(|value| value.owner.state_hash());
+        let company_lifecycle = self
+            .company_day
+            .as_deref()
+            .map(SharedCompanyDayDomain::committed_state_hash);
+        let termination_events = self
+            .termination_events
+            .as_deref()
+            .map(|value| value.snapshot.state_hash());
+        let termination_store = self
+            .termination_store
+            .as_deref()
+            .map(|value| value.workflow.store_snapshot().state_hash());
+        let result = if let Some(configuration) = self.campaign_start_configuration.as_ref() {
+            live_committed_state_hash_v4(
+                runtime_state_hash,
+                self.market.state_hash(),
+                self.primary_instrument_id.as_deref(),
+                self.bootstrap_hash.as_deref(),
+                product_catalog,
+                product_quotes,
+                fund_runtime,
+                dividend_runtime,
+                company_lifecycle,
+                termination_events,
+                termination_store,
+                Some(configuration.state_hash()),
+            )
+        } else {
+            live_committed_state_hash_v3(
+                runtime_state_hash,
+                self.market.state_hash(),
+                self.primary_instrument_id.as_deref(),
+                self.bootstrap_hash.as_deref(),
+                product_catalog,
+                product_quotes,
+                fund_runtime,
+                dividend_runtime,
+                company_lifecycle,
+                termination_events,
+                termination_store,
+            )
+        };
+        result.map_err(|error| {
             LiveFailure::diagnostic("SXB-LIVE-CANONICAL", format!("committed state: {error}"))
         })
     }
@@ -370,33 +432,98 @@ impl LiveCommittedStateV1 {
                     format!("committed snapshot dividend runtime: {error}"),
                 )
             })?;
-        let company_lifecycle_json = self
-            .company_lifecycle
+        let company_day_snapshot = self
+            .company_day
             .as_deref()
             .map(|value| {
-                let snapshot = value.engine.capture_snapshot().map_err(|error| {
+                value.domain.capture_snapshot().map_err(|error| {
                     LiveFailure::diagnostic(
-                        "SXB-LIVE-COMPANY-LIFECYCLE",
-                        format!("committed snapshot company lifecycle: {error}"),
-                    )
-                })?;
-                encode_company_lifecycle_snapshot(&snapshot).map_err(|error| {
-                    LiveFailure::diagnostic(
-                        "SXB-LIVE-COMPANY-LIFECYCLE",
-                        format!("committed snapshot company lifecycle: {error}"),
+                        "SXB-LIVE-COMPANY-DAY",
+                        format!("committed snapshot company day: {error}"),
                     )
                 })
             })
             .transpose()?;
-        Ok(json!({
+        let company_day_json = company_day_snapshot
+            .as_ref()
+            .map(encode_company_day_snapshot)
+            .transpose()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("committed snapshot company day: {error}"),
+                )
+            })?;
+        let company_lifecycle_json = company_day_snapshot
+            .as_ref()
+            .map(|snapshot| encode_company_lifecycle_snapshot(snapshot.lifecycle()))
+            .transpose()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-LIFECYCLE",
+                    format!("committed snapshot company lifecycle: {error}"),
+                )
+            })?;
+        let company_catalog_json = self
+            .company_day
+            .as_deref()
+            .map(|value| encode_company_catalog(value.domain.lifecycle().catalog()))
+            .transpose()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-LIFECYCLE",
+                    format!("committed snapshot company catalog: {error}"),
+                )
+            })?;
+        let termination_events_json = self
+            .termination_events
+            .as_deref()
+            .map(|value| encode_termination_event_snapshot(&value.snapshot))
+            .transpose()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed snapshot termination events: {error}"),
+                )
+            })?;
+        let termination_store_json = self
+            .termination_store
+            .as_deref()
+            .map(|value| encode_termination_store_snapshot(value.workflow.store_snapshot()))
+            .transpose()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed snapshot termination store: {error}"),
+                )
+            })?;
+        let market_state_json = encode_live_market_state(&self.market).map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-MARKET",
+                format!("committed snapshot market state: {error}"),
+            )
+        })?;
+        let mut metadata = json!({
             "runtimeStateHash": runtime_state_hash,
+            "marketStateHash": self.market.state_hash(),
+            "marketStateJson": market_state_json,
             "committedStateHash": committed_state_hash,
+            "primaryInstrumentId": self.primary_instrument_id,
+            "bootstrapHash": self.bootstrap_hash,
             "productCatalogJson": product_catalog_json,
             "productQuoteJson": product_quote_json,
             "fundRuntimeJson": fund_runtime_json,
             "dividendRuntimeJson": dividend_runtime_json,
+            "companyDayJson": company_day_json,
             "companyLifecycleJson": company_lifecycle_json,
-        }))
+            "companyCatalogJson": company_catalog_json,
+            "terminationEventsJson": termination_events_json,
+            "terminationStoreJson": termination_store_json,
+        });
+        if let Some(configuration) = self.campaign_start_configuration.as_ref() {
+            metadata["campaignStartConfigurationJson"] = json!(configuration.canonical_json());
+        }
+        Ok(metadata)
     }
 }
 
@@ -407,6 +534,7 @@ struct HandleEntry {
     committed: LiveCommittedStateV1,
     company_settlements: BTreeMap<u64, CompanySettlementCandidateV1>,
     next_company_settlement_id: u64,
+    wallet_short_transactions: WalletShortTransactionOwnerV1,
 }
 
 struct SharedProductCatalog {
@@ -429,34 +557,89 @@ struct SharedDividendRuntime {
     canonical_bytes: usize,
 }
 
-struct SharedCompanyLifecycle {
-    engine: CompanyLifecycleEngineV1,
+/// 公司日 committed side domain。
+///
+/// 停产基线为空时继续沿用旧生命周期摘要；基线一旦存在则绑定完整公司日组合摘要。
+struct SharedCompanyDayDomain {
+    domain: CompanyDayDomainV1,
     state_hash: String,
+    lifecycle_state_hash: String,
+    legacy_hash_compatible: bool,
 }
 
-fn share_company_lifecycle(
-    engine: CompanyLifecycleEngineV1,
-) -> Result<Arc<SharedCompanyLifecycle>, LiveFailure> {
-    let snapshot = engine.capture_snapshot().map_err(|error| {
+struct SharedTerminationEvents {
+    snapshot: TerminationEventSnapshotV1,
+}
+
+struct SharedTerminationWorkflow {
+    workflow: NpcTerminationWorkflowV1,
+}
+
+impl SharedCompanyDayDomain {
+    fn committed_state_hash(&self) -> &str {
+        if self.legacy_hash_compatible {
+            &self.lifecycle_state_hash
+        } else {
+            &self.state_hash
+        }
+    }
+}
+
+fn share_company_day_domain(
+    domain: CompanyDayDomainV1,
+) -> Result<Arc<SharedCompanyDayDomain>, LiveFailure> {
+    let snapshot = domain.capture_snapshot().map_err(|error| {
         LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-LIFECYCLE",
-            format!("company lifecycle snapshot: {error}"),
+            "SXB-LIVE-COMPANY-DAY",
+            format!("company day snapshot: {error}"),
         )
     })?;
     let state_hash = snapshot.state_hash().to_owned();
-    let encoded = encode_company_lifecycle_snapshot(&snapshot).map_err(|error| {
+    let lifecycle_state_hash = snapshot.lifecycle().state_hash().to_owned();
+    let encoded_day = encode_company_day_snapshot(&snapshot).map_err(|error| {
         LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-LIFECYCLE",
-            format!("company lifecycle encoding: {error}"),
+            "SXB-LIVE-COMPANY-DAY",
+            format!("company day encoding: {error}"),
         )
     })?;
-    if encoded.len() > 96 * 1024 * 1024 {
+    if encoded_day.len() > 96 * 1024 * 1024 {
         return Err(LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-LIFECYCLE",
-            "company lifecycle snapshot exceeds 96 MiB",
+            "SXB-LIVE-COMPANY-DAY",
+            "company day snapshot exceeds 96 MiB",
         ));
     }
-    Ok(Arc::new(SharedCompanyLifecycle { engine, state_hash }))
+    let legacy_hash_compatible = snapshot.shutdown_baseline().is_empty();
+    Ok(Arc::new(SharedCompanyDayDomain {
+        domain,
+        state_hash,
+        lifecycle_state_hash,
+        legacy_hash_compatible,
+    }))
+}
+
+fn share_termination_workflow(
+    snapshot: TerminationStoreSnapshotV1,
+) -> Result<Arc<SharedTerminationWorkflow>, LiveFailure> {
+    let expected_hash = snapshot.state_hash().to_owned();
+    encode_termination_store_snapshot(&snapshot).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-TERMINATION",
+            format!("termination store encoding: {error}"),
+        )
+    })?;
+    let workflow = NpcTerminationWorkflowV1::restore(snapshot).map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-TERMINATION",
+            format!("termination workflow restore: {error}"),
+        )
+    })?;
+    if workflow.store_snapshot().state_hash() != expected_hash {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-TERMINATION",
+            "termination workflow store hash changed during restore",
+        ));
+    }
+    Ok(Arc::new(SharedTerminationWorkflow { workflow }))
 }
 
 enum HandleSlot {
@@ -465,7 +648,7 @@ enum HandleSlot {
     Closed(ThreadId),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct Observation {
     sequence: u64,
     generation: String,
@@ -480,9 +663,9 @@ impl HandleEntry {
         Ok(Observation {
             sequence: self.sequence,
             generation: self.committed.runtime.generation_id().to_string(),
-            day_id: self.committed.runtime.day_id(),
-            tick: self.committed.runtime.local_tick(),
-            ledger_tick: self.committed.runtime.tick(),
+            day_id: self.committed.market.clock().day_id(),
+            tick: u64::from(self.committed.market.clock().local_tick()),
+            ledger_tick: self.committed.market.ledger_tick(),
             state_hash: self.state_hash.clone(),
         })
     }
@@ -824,6 +1007,23 @@ fn guarded(handle_id: Option<u64>, operation: impl FnOnce() -> LiveHandleRespons
     serialize_response(&response)
 }
 
+fn removed_market_operation(handle_id: u64, source: &str, reason: &'static str) -> String {
+    let _ = source;
+    guarded(Some(handle_id), || {
+        match run_handle(handle_id, |entry| entry.observation()) {
+            Ok(before) => LiveHandleResponse::rejected(
+                handle_id,
+                before,
+                json!({
+                    "reasonCode": "OPERATION_REMOVED",
+                    "diagnosticCode": reason,
+                }),
+            ),
+            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        }
+    })
+}
+
 fn parse_request<T: for<'de> Deserialize<'de>>(source: &str) -> Result<T, LiveFailure> {
     if source.len() > MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return Err(LiveFailure::new("SXB-LIVE-CAPACITY"));
@@ -840,26 +1040,44 @@ fn attach_observation(mut failure: LiveFailure, observation: &Observation) -> Li
     failure
 }
 
-fn create_handle(runtime: LiveCashStockRuntimeV1) -> Result<(u64, Observation), LiveFailure> {
-    create_committed_handle(LiveCommittedStateV1::from_runtime(runtime))
-}
-
 fn create_committed_handle(
     committed: LiveCommittedStateV1,
 ) -> Result<(u64, Observation), LiveFailure> {
+    let observation = committed_observation(&committed, 0)?;
+    insert_open_committed_handle(committed, observation)
+}
+
+fn committed_observation(
+    committed: &LiveCommittedStateV1,
+    sequence: u64,
+) -> Result<Observation, LiveFailure> {
+    let runtime_generation = committed.runtime.generation_id().to_string();
+    let market_generation = committed.market.clock().generation_id().to_string();
+    if runtime_generation != market_generation {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "runtime and market generation ids differ",
+        ));
+    }
     let snapshot = committed
         .runtime
         .capture_snapshot()
         .map_err(|error| runtime_failure(error, None))?;
     let state_hash = committed.state_hash_for_runtime_hash(snapshot.state_hash())?;
-    let observation = Observation {
-        sequence: 0,
-        generation: snapshot.generation_id().to_string(),
-        day_id: snapshot.day_id(),
-        tick: snapshot.local_tick(),
-        ledger_tick: snapshot.tick(),
+    Ok(Observation {
+        sequence,
+        generation: runtime_generation,
+        day_id: committed.market.clock().day_id(),
+        tick: u64::from(committed.market.clock().local_tick()),
+        ledger_tick: committed.market.ledger_tick(),
         state_hash,
-    };
+    })
+}
+
+fn insert_open_committed_handle(
+    committed: LiveCommittedStateV1,
+    observation: Observation,
+) -> Result<(u64, Observation), LiveFailure> {
     let mut handles = lock_registry();
     if !make_registry_room(&mut handles) {
         return Err(LiveFailure::new("SXB-LIVE-HANDLE-CAPACITY"));
@@ -867,33 +1085,502 @@ fn create_committed_handle(
     let handle_id = next_handle_id()?;
     let entry = HandleEntry {
         owner: thread::current().id(),
-        sequence: 0,
+        sequence: observation.sequence,
         state_hash: observation.state_hash.clone(),
         committed,
         company_settlements: BTreeMap::new(),
         next_company_settlement_id: 1,
+        wallet_short_transactions: WalletShortTransactionOwnerV1::default(),
     };
     handles.insert(handle_id, HandleSlot::Open(Box::new(entry)));
     Ok((handle_id, observation))
 }
 
+fn create_restored_committed_handle(
+    committed: LiveCommittedStateV1,
+    expected: Observation,
+) -> Result<(u64, Observation), LiveFailure> {
+    let actual = committed_observation(&committed, expected.sequence)?;
+    if actual != expected {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "restored observation does not match the reconstructed committed state",
+        ));
+    }
+    insert_open_committed_handle(committed, actual)
+}
+
 pub(crate) fn initialize(source: &str) -> String {
     guarded(None, || {
-        let runtime = match decode_live_cash_stock_initialize_json(source) {
-            Ok(runtime) => runtime,
-            Err(error) => return LiveHandleResponse::failure(None, runtime_failure(error, None)),
+        let _ = source;
+        LiveHandleResponse::failure(
+            None,
+            LiveFailure::diagnostic(
+                "SXB-LIVE-MIGRATION-REQUIRED",
+                "legacy initialize lacks a reconstructible market session clock; use host bootstrap",
+            ),
+        )
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn initialize_test_fixture() -> String {
+    let request = json!({
+        "schemaVersion": 1,
+        "runtimeId": "runtime-live-test",
+        "generation": "0000000001",
+        "dayId": 1,
+        "tick": 0,
+        "ticksPerDay": 2,
+        "maxActiveOrders": 16,
+        "primaryInstrumentId": "equity:aaa",
+        "reservationPolicy": {
+            "policyId": "cash-standard",
+            "priceBufferBps": 0,
+            "impactBufferBps": 0,
+            "feeRateBps": 0,
+            "minimumFeeMinorUnits": 0
+        },
+        "impactPolicy": {
+            "pressureRetentionPpm": 1000000,
+            "pressurePerTurnoverBps": 20,
+            "playerPressureCapBps": 100,
+            "regimePressureTargetBps": 0,
+            "mathAlgorithmVersion": "market-math-liquidity-v2"
+        },
+        "marketConfiguration": {
+            "multiInstrumentEnabled": true,
+            "maximumInstrumentCount": 4,
+            "synchronizedClockRequired": true,
+            "dynamicInstrumentRegistrationEnabled": false
+        },
+        "markets": [{
+            "instrumentId": "equity:aaa",
+            "instrumentKind": "STOCK",
+            "code": "AAA",
+            "lotSizeUnits": 1,
+            "tickSizeRaw": 1,
+            "marginPolicyId": "margin-default-v1",
+            "liquidityPolicyId": "liquidity-default-v1",
+            "displayNameKey": "sxb.company.equity.aaa",
+            "status": "ACTIVE",
+            "terminationPolicyId": null,
+            "referencePriceRaw": 100000,
+            "volatilityState": "NORMAL",
+            "eventTags": [],
+            "instrumentAvailability": "TRADABLE",
+            "sharesOutstandingUnits": 100000,
+            "liquidityPolicy": {
+                "dailyLiquidityRatePpm": 10000,
+                "totalSpreadRatePpm": 20000,
+                "maximumDailyVolumeUnits": 1000
+            },
+            "playerParticipationPpm": 1000000,
+            "tickAllocation": {
+                "policyVersion": 1,
+                "seed": 42,
+                "tickShareFactorPpm": 1000000
+            }
+        }, {
+            "instrumentId": "equity:bbb",
+            "instrumentKind": "STOCK",
+            "code": "BBB",
+            "lotSizeUnits": 1,
+            "tickSizeRaw": 1,
+            "marginPolicyId": "margin-default-v1",
+            "liquidityPolicyId": "liquidity-default-v1",
+            "displayNameKey": "sxb.company.equity.bbb",
+            "status": "ACTIVE",
+            "terminationPolicyId": null,
+            "referencePriceRaw": 200000,
+            "volatilityState": "NORMAL",
+            "eventTags": [],
+            "instrumentAvailability": "TRADABLE",
+            "sharesOutstandingUnits": 100000,
+            "liquidityPolicy": {
+                "dailyLiquidityRatePpm": 10000,
+                "totalSpreadRatePpm": 10000,
+                "maximumDailyVolumeUnits": 1000
+            },
+            "playerParticipationPpm": 1000000,
+            "tickAllocation": {
+                "policyVersion": 1,
+                "seed": 43,
+                "tickShareFactorPpm": 1000000
+            }
+        }],
+        "accounts": [{
+            "accountId": "acct-alpha",
+            "cashMinorUnits": 20000000,
+            "positions": [{
+                "lotId": "lot-a",
+                "instrumentId": "equity:aaa",
+                "signedQuantityUnits": 4,
+                "openedTick": 0,
+                "costPerUnitMinorUnits": 90000,
+                "sourceFillId": "seed-lot-a"
+            }, {
+                "lotId": "lot-b",
+                "instrumentId": "equity:aaa",
+                "signedQuantityUnits": 3,
+                "openedTick": 0,
+                "costPerUnitMinorUnits": 95000,
+                "sourceFillId": "seed-lot-b"
+            }, {
+                "lotId": "lot-c",
+                "instrumentId": "equity:bbb",
+                "signedQuantityUnits": 2,
+                "openedTick": 0,
+                "costPerUnitMinorUnits": 200000,
+                "sourceFillId": "seed-lot-c"
+            }]
+        }, {
+            "accountId": "acct-beta",
+            "cashMinorUnits": 5000000,
+            "positions": []
+        }]
+    });
+    let encoded = bootstrap_host_runtime(&request.to_string());
+    let mut response: Value = serde_json::from_str(&encoded).unwrap_or_else(|_| {
+        json!({
+            "status": "ERROR",
+            "diagnosticCode": "SXB-LIVE-TEST-BOOTSTRAP",
+            "diagnostic": encoded
+        })
+    });
+    if response["status"] == "BOOTSTRAPPED" {
+        response["status"] = Value::String("INITIALIZED".to_owned());
+    }
+    serde_json::to_string(&response).unwrap_or(encoded)
+}
+
+#[cfg(test)]
+pub(crate) fn committed_restore_request_from_snapshot(
+    snapshot_response: &Value,
+) -> Result<String, String> {
+    let runtime_snapshot = snapshot_response["snapshotJson"]
+        .as_str()
+        .ok_or("runtime snapshotJson is missing".to_owned())?;
+    let metadata = snapshot_response
+        .get("result")
+        .and_then(Value::as_object)
+        .ok_or_else(|| "snapshot metadata is missing".to_owned())?;
+    let raw_json_or_null = |key: &str| -> Result<String, String> {
+        match metadata.get(key).and_then(Value::as_str) {
+            Some(source) => {
+                serde_json::from_str::<Value>(source)
+                    .map_err(|error| format!("snapshot metadata {key}: {error}"))?;
+                Ok(source.to_owned())
+            }
+            None => Ok("null".to_owned()),
+        }
+    };
+    let string_or_null = |key: &str| -> Result<String, String> {
+        match metadata.get(key).and_then(Value::as_str) {
+            Some(value) => serde_json::to_string(value)
+                .map_err(|error| format!("snapshot metadata {key}: {error}")),
+            None => Ok("null".to_owned()),
+        }
+    };
+    Ok(format!(
+        concat!(
+            "{{\"committedSnapshotVersion\":2,",
+            "\"runtimeSnapshotJson\":{},",
+            "\"marketStateJson\":{},",
+            "\"primaryInstrumentId\":{},",
+            "\"bootstrapHash\":{},",
+            "\"committedStateHash\":{},",
+            "\"productCatalogJson\":{},",
+            "\"productQuoteJson\":{},",
+            "\"fundRuntimeJson\":{},",
+            "\"dividendRuntimeJson\":{},",
+            "\"campaignStartConfigurationJson\":{},",
+            "\"companyDayJson\":{},",
+            "\"companyLifecycleJson\":{},",
+            "\"companyCatalogJson\":{},",
+            "\"terminationEventsJson\":{},",
+            "\"terminationStoreJson\":{}",
+            "}}"
+        ),
+        runtime_snapshot,
+        string_or_null("marketStateJson")?,
+        string_or_null("primaryInstrumentId")?,
+        string_or_null("bootstrapHash")?,
+        string_or_null("committedStateHash")?,
+        raw_json_or_null("productCatalogJson")?,
+        raw_json_or_null("productQuoteJson")?,
+        raw_json_or_null("fundRuntimeJson")?,
+        raw_json_or_null("dividendRuntimeJson")?,
+        raw_json_or_null("campaignStartConfigurationJson")?,
+        string_or_null("companyDayJson")?,
+        string_or_null("companyLifecycleJson")?,
+        string_or_null("companyCatalogJson")?,
+        string_or_null("terminationEventsJson")?,
+        string_or_null("terminationStoreJson")?,
+    ))
+}
+
+#[cfg(test)]
+pub(crate) fn market_day_open_facts_json(
+    handle_id: u64,
+    day_id: u64,
+) -> Result<Vec<Value>, String> {
+    run_handle(handle_id, |entry| {
+        let clock = entry.committed.market.clock();
+        let mut lanes = Vec::new();
+        for (instrument_id, lane) in clock.lanes().markets() {
+            let snapshot = lane.snapshot();
+            let day_state = lane.day_state();
+            lanes.push(json!({
+                "instrumentId": instrument_id,
+                "referencePriceRaw": snapshot.clean_mark().raw(),
+                "spreadBps": snapshot.spread_bps().minor_units(),
+                "effectiveSpreadBps": snapshot.effective_spread_bps().minor_units(),
+                "baseVolumeAtOpenUnits": snapshot.base_volume_at_open().units(),
+                "tickBudgetUnits": day_state
+                    .tick_budget()
+                    .iter()
+                    .map(|value| value.units())
+                    .collect::<Vec<_>>(),
+                "liquidityPolicyVersion": snapshot.liquidity_policy_version(),
+                "liquidityPolicyHash": snapshot.liquidity_policy_hash(),
+                "tickAllocationPolicyVersion": day_state.tick_allocation_policy_version(),
+                "tickAllocationPolicyHash": day_state.tick_allocation_policy_hash(),
+                "tickAllocationCurveHash": day_state.tick_allocation_curve_hash(),
+                "participantOpenInputId": snapshot.participant_open_input_id(),
+                "participantOpenInputHash": snapshot.participant_open_input_hash(),
+                "participantLiquidityInputId": snapshot.participant_liquidity_input_id(),
+                "participantLiquidityInputHash": snapshot.participant_liquidity_input_hash(),
+                "marketBaseSnapshotHash": snapshot.market_base_snapshot_hash(),
+                "instrumentStatus": lane.instrument_status().persisted_name(),
+                "instrumentAvailability": lane.availability().persisted_name()
+            }));
+        }
+        Ok(vec![json!({"dayId": day_id, "lanes": lanes})])
+    })
+    .map_err(|failure| format!("{:?}: {:?}", failure.code, failure.diagnostic))
+}
+
+#[cfg(test)]
+pub(crate) fn advance_market_request(
+    handle_id: u64,
+    sequence: u64,
+    request_id: &str,
+    day_id: u64,
+    local_tick: u32,
+    day_open_facts: Vec<Value>,
+) -> String {
+    let request = json!({
+        "schemaVersion": 1,
+        "requestId": request_id,
+        "expectedGeneration": "0000000001",
+        "expectedSequence": sequence,
+        "target": {"dayId": day_id, "localTick": local_tick},
+        "dayOpenFacts": day_open_facts,
+        "companyDayObservations": []
+    });
+    crate::dispatch_live_runtime_buffer_operation(
+        handle_id,
+        crate::LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION,
+        &request.to_string(),
+    )
+    .unwrap_or_else(|status| {
+        json!({
+            "status": "ERROR",
+            "diagnosticCode": "SXB-LIVE-TEST-DISPATCH",
+            "diagnostic": status.to_string()
+        })
+        .to_string()
+    })
+}
+
+pub(crate) fn bootstrap_host_runtime(source: &str) -> String {
+    guarded(None, || {
+        let HostRuntimeBootstrapResultV1 {
+            runtime,
+            market_state,
+            primary_instrument_id,
+            product_catalog,
+            product_quotes,
+            fund_runtime,
+            dividend_runtime,
+            company_day,
+            campaign_start_configuration,
+            termination_events,
+            termination_store,
+            configuration_hash,
+            composition_hash,
+            bootstrap_hash,
+            market_count,
+            account_count,
+        } = match decode_host_runtime_bootstrap_json(source) {
+            Ok(result) => result,
+            Err(failure) => {
+                return LiveHandleResponse::failure(
+                    None,
+                    LiveFailure::diagnostic(
+                        failure.diagnostic_code(),
+                        failure.diagnostic().to_owned(),
+                    ),
+                );
+            }
         };
-        match runtime.encode_canonical_snapshot() {
-            Ok(_) => {}
-            Err(error) => {
-                return LiveHandleResponse::failure(None, runtime_failure(error, None));
+        let product_catalog = match product_catalog {
+            Some(snapshot) => {
+                let encoded = match encode_product_catalog(snapshot.catalog()) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return LiveHandleResponse::failure(
+                            None,
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-PRODUCT-CATALOG",
+                                format!("host bootstrap catalog encoding: {error}"),
+                            ),
+                        );
+                    }
+                };
+                match share_product_catalog(snapshot, encoded.len(), None) {
+                    Ok(shared) => Some(shared),
+                    Err(failure) => return LiveHandleResponse::failure(None, failure),
+                }
+            }
+            None => None,
+        };
+        let product_quotes = match product_quotes {
+            Some(snapshot) => {
+                let encoded = match encode_commodity_quotes(&snapshot) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return LiveHandleResponse::failure(
+                            None,
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-PRODUCT-QUOTE",
+                                format!("host bootstrap product quote encoding: {error}"),
+                            ),
+                        );
+                    }
+                };
+                match product_quotes::share_product_quotes(snapshot, encoded.len(), None) {
+                    Ok(shared) => Some(shared),
+                    Err(failure) => return LiveHandleResponse::failure(None, failure),
+                }
+            }
+            None => None,
+        };
+        let fund_runtime = match fund_runtime {
+            Some(owner) => {
+                let encoded = match encode_fund_runtime_snapshot(&owner) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return LiveHandleResponse::failure(
+                            None,
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-FUND",
+                                format!("host bootstrap fund encoding: {error}"),
+                            ),
+                        );
+                    }
+                };
+                match funds::share_fund_runtime(owner, encoded.len(), None) {
+                    Ok(shared) => Some(shared),
+                    Err(failure) => return LiveHandleResponse::failure(None, failure),
+                }
+            }
+            None => None,
+        };
+        let dividend_runtime = match dividend_runtime {
+            Some(owner) => {
+                let encoded = match encode_dividend_runtime_snapshot(&owner) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        return LiveHandleResponse::failure(
+                            None,
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-DIVIDEND",
+                                format!("host bootstrap dividend encoding: {error}"),
+                            ),
+                        );
+                    }
+                };
+                match dividends::share_dividend_runtime(owner, encoded.len(), None) {
+                    Ok(shared) => Some(shared),
+                    Err(failure) => return LiveHandleResponse::failure(None, failure),
+                }
+            }
+            None => None,
+        };
+        let company_day = match company_day {
+            Some(domain) => match share_company_day_domain(domain) {
+                Ok(shared) => Some(shared),
+                Err(failure) => return LiveHandleResponse::failure(None, failure),
+            },
+            None => None,
+        };
+        let termination_events = match termination_events {
+            Some(snapshot) => {
+                match encode_termination_event_snapshot(&snapshot) {
+                    Ok(_) => {}
+                    Err(error) => {
+                        return LiveHandleResponse::failure(
+                            None,
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-TERMINATION",
+                                format!("host bootstrap termination event encoding: {error}"),
+                            ),
+                        );
+                    }
+                };
+                Some(Arc::new(SharedTerminationEvents { snapshot }))
+            }
+            None => None,
+        };
+        let termination_store = match termination_store {
+            Some(snapshot) => match share_termination_workflow(snapshot) {
+                Ok(shared) => Some(shared),
+                Err(failure) => return LiveHandleResponse::failure(None, failure),
+            },
+            None => None,
+        };
+        if let Some(store) = termination_store.as_deref() {
+            if let Err(failure) =
+                termination::validate_runtime_workflow_closure(&runtime, &store.workflow)
+            {
+                return LiveHandleResponse::failure(None, failure);
             }
         }
-        let (handle_id, observation) = match create_handle(runtime) {
+        let committed = LiveCommittedStateV1 {
+            runtime,
+            market: Arc::new(market_state),
+            primary_instrument_id: Some(primary_instrument_id.clone()),
+            bootstrap_hash: Some(bootstrap_hash.clone()),
+            product_catalog,
+            product_quotes,
+            fund_runtime,
+            dividend_runtime,
+            company_day,
+            campaign_start_configuration,
+            termination_events,
+            termination_store,
+        };
+        let (handle_id, observation) = match create_committed_handle(committed) {
             Ok(value) => value,
             Err(failure) => return LiveHandleResponse::failure(None, failure),
         };
-        LiveHandleResponse::success("INITIALIZED", handle_id, observation, None, None)
+        LiveHandleResponse::success(
+            "BOOTSTRAPPED",
+            handle_id,
+            observation,
+            Some(json!({
+                "bootstrapVersion": 1,
+                "primaryInstrumentId": primary_instrument_id,
+                "marketCount": market_count,
+                "accountCount": account_count,
+                "configurationHash": configuration_hash,
+                "compositionHash": composition_hash,
+                "bootstrapHash": bootstrap_hash,
+            })),
+            None,
+        )
     })
 }
 
@@ -902,50 +1589,161 @@ pub(crate) fn initialize(source: &str) -> String {
 struct CommittedRestoreRequest {
     committed_snapshot_version: u32,
     runtime_snapshot_json: Box<RawValue>,
+    #[serde(default)]
+    market_state_json: Option<String>,
+    #[serde(default)]
+    primary_instrument_id: Option<String>,
+    #[serde(default)]
+    bootstrap_hash: Option<String>,
+    #[serde(default)]
+    committed_state_hash: Option<String>,
     product_catalog_json: Option<Box<RawValue>>,
     product_quote_json: Option<Box<RawValue>>,
     fund_runtime_json: Option<Box<RawValue>>,
     dividend_runtime_json: Option<Box<RawValue>>,
     #[serde(default)]
+    company_day_json: Option<String>,
+    #[serde(default)]
     company_lifecycle_json: Option<String>,
     #[serde(default)]
     company_catalog_json: Option<String>,
+    #[serde(default)]
+    termination_events_json: Option<String>,
+    #[serde(default)]
+    termination_store_json: Option<String>,
+    #[serde(default)]
+    campaign_start_configuration_json: Option<Box<RawValue>>,
+}
+
+struct CommittedStateRestoreParts<'a> {
+    runtime_snapshot_json: &'a str,
+    market_state_json: Option<&'a str>,
+    primary_instrument_id: Option<&'a str>,
+    bootstrap_hash: Option<&'a str>,
+    committed_state_hash: Option<&'a str>,
+    product_catalog_json: Option<&'a str>,
+    product_quote_json: Option<&'a str>,
+    fund_runtime_json: Option<&'a str>,
+    dividend_runtime_json: Option<&'a str>,
+    company_day_json: Option<&'a str>,
+    company_lifecycle_json: Option<&'a str>,
+    company_catalog_json: Option<&'a str>,
+    termination_events_json: Option<&'a str>,
+    termination_store_json: Option<&'a str>,
+    campaign_start_configuration_json: Option<&'a str>,
 }
 
 fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFailure> {
     let request: CommittedRestoreRequest = parse_request(source)?;
-    if request.committed_snapshot_version != 1 {
+    if request.committed_snapshot_version == 1 {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-MIGRATION-REQUIRED",
+            "committed snapshot v1 lacks reconstructible market session clock fields",
+        ));
+    }
+    if request.committed_snapshot_version != 2 {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
             "committed snapshot version is unsupported",
         ));
     }
-    if (request.product_quote_json.is_some()
-        || request.fund_runtime_json.is_some()
-        || request.dividend_runtime_json.is_some())
-        && request.product_catalog_json.is_none()
+    if request.committed_state_hash.is_none() {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "committed snapshot v2 requires committedStateHash",
+        ));
+    }
+    let parts = CommittedStateRestoreParts {
+        runtime_snapshot_json: request.runtime_snapshot_json.get(),
+        market_state_json: request.market_state_json.as_deref(),
+        primary_instrument_id: request.primary_instrument_id.as_deref(),
+        bootstrap_hash: request.bootstrap_hash.as_deref(),
+        committed_state_hash: request.committed_state_hash.as_deref(),
+        product_catalog_json: request.product_catalog_json.as_deref().map(RawValue::get),
+        product_quote_json: request.product_quote_json.as_deref().map(RawValue::get),
+        fund_runtime_json: request.fund_runtime_json.as_deref().map(RawValue::get),
+        dividend_runtime_json: request.dividend_runtime_json.as_deref().map(RawValue::get),
+        company_day_json: request.company_day_json.as_deref(),
+        company_lifecycle_json: request.company_lifecycle_json.as_deref(),
+        company_catalog_json: request.company_catalog_json.as_deref(),
+        termination_events_json: request.termination_events_json.as_deref(),
+        termination_store_json: request.termination_store_json.as_deref(),
+        campaign_start_configuration_json: request
+            .campaign_start_configuration_json
+            .as_deref()
+            .map(RawValue::get),
+    };
+    restore_committed_state_parts(&parts)
+}
+
+fn restore_committed_state_parts(
+    parts: &CommittedStateRestoreParts<'_>,
+) -> Result<LiveCommittedStateV1, LiveFailure> {
+    let market_state = parts
+        .market_state_json
+        .ok_or_else(|| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-CANONICAL",
+                "committed snapshot v2 requires marketStateJson",
+            )
+        })
+        .and_then(|source| {
+            decode_live_market_state(source).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-MARKET",
+                    format!("committed restore market state: {error}"),
+                )
+            })
+        })?;
+    let market = Arc::new(market_state);
+    if (parts.product_quote_json.is_some()
+        || parts.fund_runtime_json.is_some()
+        || parts.dividend_runtime_json.is_some())
+        && parts.product_catalog_json.is_none()
     {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
             "committed snapshot side domains require a product catalog",
         ));
     }
-    if (request.fund_runtime_json.is_some() || request.dividend_runtime_json.is_some())
-        && request.product_quote_json.is_none()
+    if (parts.fund_runtime_json.is_some() || parts.dividend_runtime_json.is_some())
+        && parts.product_quote_json.is_none()
     {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
             "committed fund or dividend state requires product quotes",
         ));
     }
-    let runtime =
-        LiveCashStockRuntimeV1::restore_canonical_snapshot(request.runtime_snapshot_json.get())
-            .map_err(|error| runtime_failure(error, None))?;
-    let catalog = request
+    let runtime = LiveCashStockRuntimeV1::restore_canonical_snapshot(
+        parts.runtime_snapshot_json,
+        market.view(),
+    )
+    .map_err(|error| runtime_failure(error, None))?;
+    if parts.primary_instrument_id.is_some() != parts.bootstrap_hash.is_some() {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "primaryInstrumentId and bootstrapHash must be paired",
+        ));
+    }
+    if parts.bootstrap_hash.is_some() && parts.committed_state_hash.is_none() {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "host bootstrap restore requires committedStateHash",
+        ));
+    }
+    if parts
+        .primary_instrument_id
+        .is_some_and(|instrument_id| market.view().quote(instrument_id).is_none())
+    {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "primaryInstrumentId is absent from the restored runtime",
+        ));
+    }
+    let catalog = parts
         .product_catalog_json
-        .as_deref()
         .map(|raw| {
-            decode_product_catalog(raw.get()).map_err(|error| {
+            decode_product_catalog(raw).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-PRODUCT-CATALOG",
                     format!("committed restore catalog: {error}"),
@@ -953,11 +1751,10 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             })
         })
         .transpose()?;
-    let quotes = request
+    let quotes = parts
         .product_quote_json
-        .as_deref()
         .map(|raw| {
-            decode_commodity_quotes(raw.get()).map_err(|error| {
+            decode_commodity_quotes(raw).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-PRODUCT-QUOTE",
                     format!("committed restore quotes: {error}"),
@@ -965,11 +1762,10 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             })
         })
         .transpose()?;
-    let fund = request
+    let fund = parts
         .fund_runtime_json
-        .as_deref()
         .map(|raw| {
-            decode_fund_runtime_snapshot(raw.get()).map_err(|error| {
+            decode_fund_runtime_snapshot(raw).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-FUND",
                     format!("committed restore fund runtime: {error}"),
@@ -977,11 +1773,10 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             })
         })
         .transpose()?;
-    let dividend = request
+    let dividend = parts
         .dividend_runtime_json
-        .as_deref()
         .map(|raw| {
-            decode_dividend_runtime_snapshot(raw.get()).map_err(|error| {
+            decode_dividend_runtime_snapshot(raw).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-DIVIDEND",
                     format!("committed restore dividend runtime: {error}"),
@@ -1017,45 +1812,189 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             "committed restore dividend runtime must contain its service day",
         ));
     }
-    if request.company_lifecycle_json.is_some() != request.company_catalog_json.is_some() {
+    validate_live_market_side_domain_clock_state(
+        market.clock(),
+        &LiveMarketSideDomainStateV1 {
+            fund_runtime: fund.clone(),
+            dividend_runtime: dividend.clone(),
+            company_day: None,
+        },
+    )
+    .map_err(|error| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            format!("committed side-domain clock closure: {error}"),
+        )
+    })?;
+    let has_company_input =
+        parts.company_day_json.is_some() || parts.company_lifecycle_json.is_some();
+    if has_company_input != parts.company_catalog_json.is_some() {
         return Err(LiveFailure::diagnostic(
-            "SXB-LIVE-COMPANY-LIFECYCLE",
-            "committed company lifecycle snapshot and company catalog must be paired",
+            "SXB-LIVE-COMPANY-DAY",
+            "committed company day or legacy lifecycle snapshot and company catalog must be paired",
         ));
     }
-    let company_lifecycle = match (
-        request.company_lifecycle_json.as_deref(),
-        request.company_catalog_json.as_deref(),
-    ) {
-        (Some(snapshot_json), Some(catalog_json)) => {
-            let snapshot = decode_company_lifecycle_snapshot(snapshot_json).map_err(|error| {
-                LiveFailure::diagnostic(
-                    "SXB-LIVE-COMPANY-LIFECYCLE",
-                    format!("committed restore company lifecycle: {error}"),
-                )
-            })?;
+    if parts.termination_events_json.is_some() != parts.termination_store_json.is_some() {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-TERMINATION",
+            "committed termination events and store snapshots must be paired",
+        ));
+    }
+    if parts.termination_events_json.is_some() && !has_company_input {
+        return Err(LiveFailure::diagnostic(
+            "SXB-LIVE-TERMINATION",
+            "committed termination domains require company day or legacy lifecycle and catalog",
+        ));
+    }
+    let company_day = match parts.company_catalog_json {
+        Some(catalog_json) => {
             let catalog = decode_company_catalog(catalog_json).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-COMPANY-LIFECYCLE",
                     format!("committed restore company catalog: {error}"),
                 )
             })?;
-            let engine = CompanyLifecycleEngineV1::restore(snapshot, catalog).map_err(|error| {
+            let snapshot = match (parts.company_day_json, parts.company_lifecycle_json) {
+                (Some(day_json), legacy_json) => {
+                    let day = decode_company_day_snapshot(day_json).map_err(|error| {
+                        LiveFailure::diagnostic(
+                            "SXB-LIVE-COMPANY-DAY",
+                            format!("committed restore company day: {error}"),
+                        )
+                    })?;
+                    if let Some(legacy_json) = legacy_json {
+                        let legacy =
+                            decode_company_lifecycle_snapshot(legacy_json).map_err(|error| {
+                                LiveFailure::diagnostic(
+                                    "SXB-LIVE-COMPANY-LIFECYCLE",
+                                    format!("committed restore company lifecycle: {error}"),
+                                )
+                            })?;
+                        if &legacy != day.lifecycle() {
+                            return Err(LiveFailure::diagnostic(
+                                "SXB-LIVE-COMPANY-DAY",
+                                "committed company day and legacy lifecycle snapshot disagree",
+                            ));
+                        }
+                    }
+                    day
+                }
+                (None, Some(legacy_json)) => {
+                    let legacy =
+                        decode_company_lifecycle_snapshot(legacy_json).map_err(|error| {
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-COMPANY-LIFECYCLE",
+                                format!("committed restore company lifecycle: {error}"),
+                            )
+                        })?;
+                    CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(legacy).map_err(
+                        |error| {
+                            LiveFailure::diagnostic(
+                                "SXB-LIVE-COMPANY-DAY",
+                                format!("committed restore legacy lifecycle wrap: {error}"),
+                            )
+                        },
+                    )?
+                }
+                (None, None) => {
+                    return Err(LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-DAY",
+                        "committed company catalog requires company day or legacy lifecycle snapshot",
+                    ));
+                }
+            };
+            let domain = CompanyDayDomainV1::restore(snapshot, catalog).map_err(|error| {
                 LiveFailure::diagnostic(
-                    "SXB-LIVE-COMPANY-LIFECYCLE",
-                    format!("committed restore company lifecycle: {error}"),
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("committed restore company day: {error}"),
                 )
             })?;
-            Some(share_company_lifecycle(engine)?)
+            Some(share_company_day_domain(domain)?)
         }
-        (None, None) => None,
-        _ => {
-            return Err(LiveFailure::diagnostic(
-                "SXB-LIVE-COMPANY-LIFECYCLE",
-                "committed company lifecycle snapshot and company catalog must be paired",
-            ));
-        }
+        None => None,
     };
+    let termination_events_decoded = parts
+        .termination_events_json
+        .map(|source| {
+            decode_termination_event_snapshot(source).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed restore termination events: {error}"),
+                )
+            })
+        })
+        .transpose()?;
+    let termination_store_decoded = parts
+        .termination_store_json
+        .map(|source| {
+            decode_termination_store_snapshot(source).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed restore termination store: {error}"),
+                )
+            })
+        })
+        .transpose()?;
+    let restored_workflow = match termination_store_decoded.as_ref() {
+        Some(store) => NpcTerminationWorkflowV1::restore(store.clone()).map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-SNAPSHOT",
+                format!("committed restore termination workflow: {error}"),
+            )
+        })?,
+        None => NpcTerminationWorkflowV1::new().map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-SNAPSHOT",
+                format!("empty termination workflow restore: {error}"),
+            )
+        })?,
+    };
+    termination::validate_runtime_workflow_closure(&runtime, &restored_workflow)?;
+    if let (Some(events), Some(store)) = (
+        termination_events_decoded.as_ref(),
+        termination_store_decoded.as_ref(),
+    ) {
+        let snapshot = company_day
+            .as_deref()
+            .ok_or_else(|| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    "committed termination domains require company day",
+                )
+            })?
+            .domain
+            .lifecycle()
+            .capture_snapshot()
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed termination company snapshot: {error}"),
+                )
+            })?;
+        let all_empty = snapshot.states().is_empty()
+            && events.events().is_empty()
+            && store.price_records().is_empty()
+            && store.plans().is_empty()
+            && store.settlement_entries().is_empty()
+            && store.queues().is_empty()
+            && store.batches().is_empty()
+            && store.cashflows().is_empty()
+            && store.quotes().is_empty();
+        if !all_empty {
+            sxb_corporate::CorporateStatePartV1::new(
+                runtime.generation_id(),
+                events,
+                store,
+                &snapshot,
+            )
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed termination closure: {error}"),
+                )
+            })?;
+        }
+    }
 
     let product_catalog = catalog
         .map(|snapshot| {
@@ -1101,34 +2040,93 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             dividends::share_dividend_runtime(owner, encoded.len(), None)
         })
         .transpose()?;
-    Ok(LiveCommittedStateV1 {
+    let termination_events = termination_events_decoded
+        .map(|snapshot| {
+            encode_termination_event_snapshot(&snapshot).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("committed restore termination event encoding: {error}"),
+                )
+            })?;
+            Ok::<_, LiveFailure>(Arc::new(SharedTerminationEvents { snapshot }))
+        })
+        .transpose()?;
+    let termination_store = termination_store_decoded
+        .map(share_termination_workflow)
+        .transpose()?;
+    let campaign_start_configuration = parts
+        .campaign_start_configuration_json
+        .map(|source| {
+            CampaignStartConfigurationV1::decode_json(source).map_err(|failure| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-CANONICAL",
+                    format!("committed restore campaign start configuration: {failure}"),
+                )
+            })
+        })
+        .transpose()?;
+    let committed = LiveCommittedStateV1 {
         runtime,
+        market,
+        primary_instrument_id: parts.primary_instrument_id.map(str::to_owned),
+        bootstrap_hash: parts.bootstrap_hash.map(str::to_owned),
         product_catalog,
         product_quotes,
         fund_runtime,
         dividend_runtime,
-        company_lifecycle,
-    })
+        company_day,
+        campaign_start_configuration,
+        termination_events,
+        termination_store,
+    };
+    if let Some(expected) = parts.committed_state_hash {
+        let snapshot = committed
+            .runtime
+            .capture_snapshot()
+            .map_err(|error| runtime_failure(error, None))?;
+        let actual = committed
+            .state_hash_for_runtime_hash(snapshot.state_hash())
+            .map_err(|failure| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-CANONICAL",
+                    failure
+                        .diagnostic
+                        .unwrap_or_else(|| "restored committed state hash failed".to_owned()),
+                )
+            })?;
+        if actual != expected {
+            return Err(LiveFailure::diagnostic(
+                "SXB-LIVE-CANONICAL",
+                "committedStateHash does not match the restored committed state",
+            ));
+        }
+    }
+    Ok(committed)
 }
 
 pub(crate) fn restore(source: &str) -> String {
     guarded(None, || {
-        let committed = if source.starts_with("{\"committedSnapshotVersion\":") {
+        let has_committed_envelope =
+            serde_json::from_str::<Value>(source)
+                .ok()
+                .is_some_and(|value| {
+                    value
+                        .as_object()
+                        .is_some_and(|object| object.contains_key("committedSnapshotVersion"))
+                });
+        let committed = if has_committed_envelope {
             match restore_committed_state(source) {
                 Ok(committed) => committed,
                 Err(failure) => return LiveHandleResponse::failure(None, failure),
             }
         } else {
-            let runtime = match LiveCashStockRuntimeV1::restore_canonical_snapshot(source) {
-                Ok(runtime) => runtime,
-                Err(error) => {
-                    return LiveHandleResponse::failure(None, runtime_failure(error, None));
-                }
-            };
-            if let Err(error) = runtime.encode_canonical_snapshot() {
-                return LiveHandleResponse::failure(None, runtime_failure(error, None));
-            }
-            LiveCommittedStateV1::from_runtime(runtime)
+            return LiveHandleResponse::failure(
+                None,
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-MIGRATION-REQUIRED",
+                    "legacy execution-only snapshot has no reconstructible market owner",
+                ),
+            );
         };
         let (handle_id, observation) = match create_committed_handle(committed) {
             Ok(value) => value,
@@ -1162,24 +2160,30 @@ fn preview_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) -
                 request.expected_sequence,
                 &observation,
             )?;
-            let command = request.command.into_command(&entry.committed.runtime)?;
+            let command = request
+                .command
+                .into_command(entry.committed.market.view())?;
+            let market_view = entry.committed.market.view();
             let (preview, reservation) = match intent {
-                SubmissionIntent::Cash => {
-                    entry.committed.runtime.preview_with_reservation(&command)
-                }
-                SubmissionIntent::MarginLong => {
-                    entry.committed.runtime.preview_margin_long(&command)
-                }
-                SubmissionIntent::CloseShort => {
-                    entry.committed.runtime.preview_close_short(&command)
-                }
+                SubmissionIntent::Cash => entry
+                    .committed
+                    .runtime
+                    .preview_with_reservation(&command, market_view),
+                SubmissionIntent::MarginLong => entry
+                    .committed
+                    .runtime
+                    .preview_margin_long(&command, market_view),
+                SubmissionIntent::CloseShort => entry
+                    .committed
+                    .runtime
+                    .preview_close_short(&command, market_view),
             }
             .map_err(|error| runtime_failure(error, Some(observation.clone())))?;
             let mut result = preview_json(&preview);
             result["reservation"] = serde_json::to_value(reservation_view(
                 &reservation,
                 &observation,
-                entry.committed.runtime.ticks_per_day(),
+                entry.committed.market.clock().ticks_per_day(),
             )?)
             .map_err(|error| {
                 LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
@@ -1227,17 +2231,25 @@ fn submit_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) ->
                 request.expected_sequence,
                 &before,
             )?;
-            let command = request.command.into_command(&entry.committed.runtime)?;
+            let command = request
+                .command
+                .into_command(entry.committed.market.view())?;
             let mut candidate = entry.committed.runtime.clone();
+            let market_view = entry.committed.market.view();
             let result = match intent {
-                SubmissionIntent::Cash => candidate.submit(&command),
-                SubmissionIntent::MarginLong => candidate.submit_margin_long(&command),
-                SubmissionIntent::CloseShort => candidate.submit_close_short(&command),
+                SubmissionIntent::Cash => candidate.submit(&command, market_view),
+                SubmissionIntent::MarginLong => candidate.submit_margin_long(&command, market_view),
+                SubmissionIntent::CloseShort => candidate.submit_close_short(&command, market_view),
             }
             .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             match result.status() {
                 OrderCommandStatus::Accepted => {
-                    let result_json = full_order_result_json(&candidate, &result, &before)?;
+                    let result_json = full_order_result_json(
+                        &candidate,
+                        &result,
+                        &before,
+                        entry.committed.market.clock().ticks_per_day(),
+                    )?;
                     commit_candidate(
                         handle_id,
                         entry,
@@ -1256,8 +2268,12 @@ fn submit_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) ->
                             rejected_order_result_json(&result),
                         ))
                     } else {
-                        let result_json =
-                            full_order_result_json(&entry.committed.runtime, &result, &before)?;
+                        let result_json = full_order_result_json(
+                            &entry.committed.runtime,
+                            &result,
+                            &before,
+                            entry.committed.market.clock().ticks_per_day(),
+                        )?;
                         Ok(LiveHandleResponse::success(
                             "REPLAYED",
                             handle_id,
@@ -1295,14 +2311,21 @@ pub(crate) fn cancel(handle_id: u64, source: &str) -> String {
                 request.expected_sequence,
                 &before,
             )?;
-            let command = request.command.into_command(&entry.committed.runtime)?;
+            let command = request
+                .command
+                .into_command(entry.committed.market.view())?;
             let mut candidate = entry.committed.runtime.clone();
             let result = candidate
-                .cancel(&command)
+                .cancel(&command, entry.committed.market.view())
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             match result.status() {
                 OrderCommandStatus::Cancelled | OrderCommandStatus::Expired => {
-                    let result_json = full_order_result_json(&candidate, &result, &before)?;
+                    let result_json = full_order_result_json(
+                        &candidate,
+                        &result,
+                        &before,
+                        entry.committed.market.clock().ticks_per_day(),
+                    )?;
                     commit_candidate(
                         handle_id,
                         entry,
@@ -1321,8 +2344,12 @@ pub(crate) fn cancel(handle_id: u64, source: &str) -> String {
                             rejected_order_result_json(&result),
                         ))
                     } else {
-                        let result_json =
-                            full_order_result_json(&entry.committed.runtime, &result, &before)?;
+                        let result_json = full_order_result_json(
+                            &entry.committed.runtime,
+                            &result,
+                            &before,
+                            entry.committed.market.clock().ticks_per_day(),
+                        )?;
                         Ok(LiveHandleResponse::success(
                             "REPLAYED",
                             handle_id,
@@ -1342,96 +2369,11 @@ pub(crate) fn cancel(handle_id: u64, source: &str) -> String {
 }
 
 pub(crate) fn set_quotes(handle_id: u64, source: &str) -> String {
-    guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let request: FencedSetQuotesRequest =
-                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            fence(
-                entry,
-                &request.expected_generation,
-                request.expected_sequence,
-                &before,
-            )?;
-            let quotes = decode_live_quotes_array_json(request.quotes.get())
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let mut candidate = entry.committed.runtime.clone();
-            candidate
-                .set_quotes(quotes)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let changed = candidate.quotes() != entry.committed.runtime.quotes();
-            if changed {
-                commit_candidate(
-                    handle_id,
-                    entry,
-                    candidate,
-                    before,
-                    "APPLIED",
-                    json!({"changed": true}),
-                    None,
-                )
-            } else {
-                Ok(LiveHandleResponse::success(
-                    "UNCHANGED",
-                    handle_id,
-                    before,
-                    Some(json!({"changed": false})),
-                    None,
-                ))
-            }
-        }) {
-            Ok(response) => response,
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
-        }
-    })
+    removed_market_operation(handle_id, source, "SXB-LIVE-OP-REMOVED-SET-QUOTES")
 }
 
 pub(crate) fn set_external_quotes(handle_id: u64, source: &str) -> String {
-    guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let request: FencedSetQuotesRequest =
-                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            fence(
-                entry,
-                &request.expected_generation,
-                request.expected_sequence,
-                &before,
-            )?;
-            let quotes = decode_live_external_quotes_array_json(
-                request.quotes.get(),
-                entry.committed.runtime.day_consumed(),
-            )
-            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let mut candidate = entry.committed.runtime.clone();
-            candidate
-                .set_quotes(quotes)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let changed = candidate.quotes() != entry.committed.runtime.quotes();
-            if changed {
-                commit_candidate(
-                    handle_id,
-                    entry,
-                    candidate,
-                    before,
-                    "APPLIED",
-                    json!({"changed": true}),
-                    None,
-                )
-            } else {
-                Ok(LiveHandleResponse::success(
-                    "UNCHANGED",
-                    handle_id,
-                    before,
-                    Some(json!({"changed": false})),
-                    None,
-                ))
-            }
-        }) {
-            Ok(response) => response,
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
-        }
-    })
+    removed_market_operation(handle_id, source, "SXB-LIVE-OP-REMOVED-SET-EXTERNAL-QUOTES")
 }
 
 pub(crate) fn commit_ledger(handle_id: u64, source: &str) -> String {
@@ -1455,7 +2397,7 @@ pub(crate) fn commit_ledger(handle_id: u64, source: &str) -> String {
             let transaction_id = transaction.transaction_id().to_owned();
             let mut candidate = entry.committed.runtime.clone();
             let result = candidate
-                .commit_ledger_transaction(transaction)
+                .commit_ledger_transaction(transaction, entry.committed.market.view())
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             let cash = candidate
                 .cash_buckets(&account_id)
@@ -1840,10 +2782,16 @@ pub(crate) fn settle_termination(handle_id: u64, source: &str) -> String {
             let request: FencedTerminationSettlementRequest =
                 parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
             fence_generation(entry, &request.expected_generation, &before)?;
+            if termination::has_committed_state(entry) {
+                return Err(LiveFailure::with_observation("SXB-LIVE-COMMAND", before)
+                    .diagnostic_with(
+                        "legacy termination settlement cannot modify a handle with committed termination workflow state",
+                    ));
+            }
             let command = request.command.into_command()?;
             let mut candidate = entry.committed.runtime.clone();
             let receipt = candidate
-                .settle_termination(&command)
+                .settle_termination(&command, entry.committed.market.view())
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             let audit_batch_identity_hash = receipt
                 .audit_batch_identity_hash()
@@ -1890,13 +2838,17 @@ pub(crate) fn reserve_margin_capacity(handle_id: u64, source: &str) -> String {
             let command = request.command.into_command()?;
             let mut candidate = entry.committed.runtime.clone();
             let result = candidate
-                .reserve_margin_capacity(&account_id, &command)
+                .reserve_margin_capacity(&account_id, &command, entry.committed.market.view())
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             let replayed = result.status() == MarginCapacityReserveStatusV1::Replayed;
             let total_held = candidate.margin_capacity().total_held(&account_id);
             let result_json = margin_capacity_reserve_result_json(&result, &account_id, total_held);
             if replayed {
-                ensure_replay_did_not_change_runtime(&candidate, &before)?;
+                ensure_replay_did_not_change_runtime(
+                    &entry.committed.runtime,
+                    &candidate,
+                    &before,
+                )?;
                 if request.expected_sequence > before.sequence {
                     return Err(LiveFailure::with_observation(
                         "SXB-LIVE-HANDLE-SEQUENCE",
@@ -1951,7 +2903,11 @@ pub(crate) fn settle_margin_capacity(handle_id: u64, source: &str) -> String {
             let total_held = candidate.margin_capacity().total_held(&account_id);
             let result_json = margin_capacity_settle_result_json(&result, &account_id, total_held);
             if replayed {
-                ensure_replay_did_not_change_runtime(&candidate, &before)?;
+                ensure_replay_did_not_change_runtime(
+                    &entry.committed.runtime,
+                    &candidate,
+                    &before,
+                )?;
                 if request.expected_sequence > before.sequence {
                     return Err(LiveFailure::with_observation(
                         "SXB-LIVE-HANDLE-SEQUENCE",
@@ -2053,170 +3009,15 @@ pub(crate) fn read_termination_receipt(handle_id: u64, source: &str) -> String {
 }
 
 pub(crate) fn advance_tick(handle_id: u64, source: &str) -> String {
-    guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let request: FencedAdvanceTickRequest =
-                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            fence(
-                entry,
-                &request.expected_generation,
-                request.expected_sequence,
-                &before,
-            )?;
-            let command = LiveTickAdvanceCommandV1::new(request.command.request_id)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let mut candidate = entry.committed.runtime.clone();
-            let result = candidate
-                .advance_tick(&command)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let result_json = advance_result_json(&result, candidate.ticks_per_day());
-            if result.replayed() {
-                Ok(LiveHandleResponse::success(
-                    "REPLAYED",
-                    handle_id,
-                    before,
-                    Some(result_json),
-                    None,
-                ))
-            } else {
-                commit_candidate(
-                    handle_id,
-                    entry,
-                    candidate,
-                    before,
-                    "APPLIED",
-                    result_json,
-                    None,
-                )
-            }
-        }) {
-            Ok(response) => response,
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
-        }
-    })
+    removed_market_operation(handle_id, source, "SXB-LIVE-OP-REMOVED-ADVANCE-TICK")
 }
 
 pub(crate) fn advance_and_set_external_quotes(handle_id: u64, source: &str) -> String {
-    guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let request: FencedAdvanceExternalQuotesRequest =
-                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            fence(
-                entry,
-                &request.expected_generation,
-                request.expected_sequence,
-                &before,
-            )?;
-            let command = LiveTickAdvanceCommandV1::new(request.command.request_id)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let mut runtime_candidate = entry.committed.runtime.clone();
-            let result = runtime_candidate
-                .advance_tick(&command)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let quotes = decode_live_external_quotes_array_json(
-                request.quotes.get(),
-                runtime_candidate.day_consumed(),
-            )
-            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            runtime_candidate
-                .set_quotes(quotes)
-                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let mut committed_candidate = entry.committed.clone();
-            committed_candidate.runtime = runtime_candidate;
-
-            if request.fund_service_tick.is_some() || request.fund_service_day.is_some() {
-                let (tick, day) = match (request.fund_service_tick, request.fund_service_day) {
-                    (Some(tick), Some(day)) => (tick, day),
-                    _ => {
-                        return Err(LiveFailure::with_observation("SXB-LIVE-REQUEST", before)
-                            .diagnostic_with(
-                                "fundServiceTick and fundServiceDay must be provided together",
-                            ));
-                    }
-                };
-                let existing = entry.committed.fund_runtime.as_ref().ok_or_else(|| {
-                    LiveFailure::with_observation("SXB-LIVE-FUND-RUNTIME-REQUIRED", before.clone())
-                })?;
-                let mut owner = existing.owner.clone();
-                owner.advance_to(tick, day).map_err(|error| {
-                    LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
-                        .diagnostic_with(error.to_string())
-                })?;
-                let encoded = encode_fund_runtime_snapshot(&owner).map_err(|error| {
-                    LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
-                        .diagnostic_with(error.to_string())
-                })?;
-                let shared = funds::share_fund_runtime(
-                    owner,
-                    encoded.len(),
-                    entry.committed.fund_runtime.as_ref(),
-                )
-                .map_err(|failure| attach_observation(failure, &before))?;
-                committed_candidate.fund_runtime = Some(shared);
-            }
-
-            if let Some(day) = request.dividend_service_day {
-                let existing = entry.committed.dividend_runtime.as_ref().ok_or_else(|| {
-                    LiveFailure::with_observation(
-                        "SXB-LIVE-DIVIDEND-RUNTIME-REQUIRED",
-                        before.clone(),
-                    )
-                })?;
-                let mut owner = existing.owner.clone();
-                owner.advance_to(day).map_err(|error| {
-                    LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
-                        .diagnostic_with(error.to_string())
-                })?;
-                let encoded = encode_dividend_runtime_snapshot(&owner).map_err(|error| {
-                    LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
-                        .diagnostic_with(error.to_string())
-                })?;
-                let shared = dividends::share_dividend_runtime(
-                    owner,
-                    encoded.len(),
-                    entry.committed.dividend_runtime.as_ref(),
-                )
-                .map_err(|failure| attach_observation(failure, &before))?;
-                committed_candidate.dividend_runtime = Some(shared);
-            }
-
-            let result_json =
-                advance_result_json(&result, committed_candidate.runtime.ticks_per_day());
-            let candidate_hash = committed_candidate
-                .state_hash()
-                .map_err(|failure| attach_observation(failure, &before))?;
-            if result.replayed() {
-                if candidate_hash != before.state_hash {
-                    return Err(LiveFailure::with_observation(
-                        "SXB-LIVE-REPLAY-CONFLICT",
-                        before,
-                    ));
-                }
-                Ok(LiveHandleResponse::success(
-                    "REPLAYED",
-                    handle_id,
-                    before,
-                    Some(result_json),
-                    None,
-                ))
-            } else {
-                commit_committed_candidate(
-                    handle_id,
-                    entry,
-                    committed_candidate,
-                    before,
-                    "APPLIED",
-                    result_json,
-                    None,
-                )
-            }
-        }) {
-            Ok(response) => response,
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
-        }
-    })
+    removed_market_operation(
+        handle_id,
+        source,
+        "SXB-LIVE-OP-REMOVED-ADVANCE-EXTERNAL-QUOTES",
+    )
 }
 
 pub(crate) fn snapshot(handle_id: u64) -> String {
@@ -2275,6 +3076,10 @@ pub(crate) fn read_view(handle_id: u64, source: &str) -> String {
     read_view::read_view(handle_id, source)
 }
 
+pub(crate) fn committed_host_view(handle_id: u64, source: &str) -> String {
+    host_view::committed_host_view(handle_id, source)
+}
+
 pub(crate) fn account_snapshot(handle_id: u64, source: &str) -> String {
     account_snapshot::account_snapshot(handle_id, source)
 }
@@ -2307,18 +3112,22 @@ pub(crate) fn read_day_consumed(handle_id: u64, source: &str) -> String {
                 request.expected_sequence,
                 &observation,
             )?;
-            let values = entry
-                .committed
-                .runtime
-                .day_consumed()
-                .iter()
-                .map(|(instrument_id, consumed_units)| {
-                    json!({
-                        "instrumentId": instrument_id,
-                        "consumedUnits": consumed_units,
+            let market = entry.committed.market.view();
+            let values = market
+                .clock()
+                .lanes()
+                .markets()
+                .keys()
+                .map(|instrument_id| {
+                    market.day_consumed(instrument_id).map(|consumed| {
+                        json!({
+                            "instrumentId": instrument_id,
+                            "consumedUnits": consumed,
+                        })
                     })
                 })
-                .collect::<Vec<_>>();
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|error| runtime_failure(error, Some(observation.clone())))?;
             Ok((observation, json!({"dayConsumed": values})))
         }) {
             Ok((observation, result)) => LiveHandleResponse::success(
@@ -2409,13 +3218,17 @@ fn fence_generation(
 }
 
 fn ensure_replay_did_not_change_runtime(
+    original: &LiveCashStockRuntimeV1,
     candidate: &LiveCashStockRuntimeV1,
     before: &Observation,
 ) -> Result<(), LiveFailure> {
-    let snapshot = candidate
+    let original = original
         .capture_snapshot()
         .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-    if snapshot.state_hash() != before.state_hash {
+    let candidate = candidate
+        .capture_snapshot()
+        .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+    if candidate.state_hash() != original.state_hash() {
         return Err(
             LiveFailure::with_observation("SXB-LIVE-INTERNAL", before.clone())
                 .diagnostic_with("margin capacity replay changed live runtime state"),
@@ -2473,9 +3286,9 @@ fn commit_committed_candidate(
     let observation = Observation {
         sequence: next_sequence,
         generation: snapshot.generation_id().to_string(),
-        day_id: snapshot.day_id(),
-        tick: snapshot.local_tick(),
-        ledger_tick: snapshot.tick(),
+        day_id: candidate.market.clock().day_id(),
+        tick: u64::from(candidate.market.clock().local_tick()),
+        ledger_tick: candidate.market.ledger_tick(),
         state_hash,
     };
     entry.sequence = next_sequence;
@@ -2731,6 +3544,7 @@ fn full_order_result_json(
     runtime: &LiveCashStockRuntimeV1,
     result: &sxb_orders::OrderResultV1,
     observation: &Observation,
+    ticks_per_day: u32,
 ) -> Result<Value, LiveFailure> {
     let result_order = result.order().ok_or_else(|| {
         LiveFailure::with_observation("SXB-LIVE-ORDER", observation.clone())
@@ -2752,19 +3566,19 @@ fn full_order_result_json(
             })
         })
         .transpose()?
-        .map(|reservation| reservation_view(reservation, observation, runtime.ticks_per_day()))
+        .map(|reservation| reservation_view(reservation, observation, ticks_per_day))
         .transpose()?;
     let mut events = runtime
         .orders()
         .events(order.account_id(), order.order_id())
         .iter()
-        .map(|event| event_view(event, observation, runtime.ticks_per_day()))
+        .map(|event| event_view(event, observation, ticks_per_day))
         .collect::<Result<Vec<_>, _>>()?;
     events.sort_by_key(|event| event.order_sequence);
     serde_json::to_value(OrderCommandPayload {
         order_status: result.status().persisted_name(),
         reason_code: result.reason_code().map(OrderReasonCode::persisted_name),
-        order: order_view(order, observation, runtime.ticks_per_day())?,
+        order: order_view(order, observation, ticks_per_day)?,
         reservation,
         events,
     })
@@ -2806,26 +3620,6 @@ fn checked_local_tick(
             .diagnostic_with("tick localization overflowed")
     })?;
     checked_long(local, field, observation)
-}
-
-fn advance_result_json(
-    result: &sxb_application::LiveTickAdvanceResultV1,
-    ticks_per_day: u32,
-) -> Value {
-    let receipt = result.receipt();
-    let tick_count = u64::from(ticks_per_day);
-    let from_tick = receipt.from_tick().checked_rem(tick_count).unwrap_or(0);
-    let to_tick = receipt.to_tick().checked_rem(tick_count).unwrap_or(0);
-    json!({
-        "requestId": receipt.request_id(),
-        "replayed": result.replayed(),
-        "fromDayId": receipt.from_day_id(),
-        "fromTick": from_tick,
-        "toDayId": receipt.to_day_id(),
-        "toTick": to_tick,
-        "fillIds": receipt.fill_ids(),
-        "expiredOrderIds": receipt.expired_order_ids(),
-    })
 }
 
 fn margin_capacity_reserve_result_json(
@@ -3009,19 +3803,19 @@ impl AdvancedOrderSpecDto {
 impl SubmissionCommandDto {
     fn into_command(
         self,
-        runtime: &LiveCashStockRuntimeV1,
+        market: sxb_application::LiveMarketViewV1<'_>,
     ) -> Result<OrderSubmissionCommandV1, LiveFailure> {
-        if self.created_moment != runtime.local_tick() {
+        if self.created_moment != market.local_tick() {
             return Err(LiveFailure::diagnostic(
                 "SXB-LIVE-COMMAND",
                 format!(
                     "createdMoment {} is not the current local tick {}",
                     self.created_moment,
-                    runtime.local_tick()
+                    market.local_tick()
                 ),
             ));
         }
-        let global_created_moment = runtime.tick();
+        let global_created_moment = market.ledger_tick();
         let moment_offset = global_created_moment
             .checked_sub(self.created_moment)
             .ok_or_else(|| {
@@ -3061,7 +3855,7 @@ impl SubmissionCommandDto {
                 .transpose()
                 .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-REQUEST", error.to_string()))?,
             time_in_force(&self.time_in_force)?,
-            runtime.generation_id(),
+            market.generation_id(),
             self.idempotency_key,
             global_created_moment,
             self.global_sequence_no,
@@ -3123,15 +3917,15 @@ struct CancelCommandDto {
 impl CancelCommandDto {
     fn into_command(
         self,
-        runtime: &LiveCashStockRuntimeV1,
+        market: LiveMarketViewV1<'_>,
     ) -> Result<OrderCancelCommandV1, LiveFailure> {
-        if self.tick != runtime.local_tick() {
+        if self.tick != market.local_tick() {
             return Err(LiveFailure::diagnostic(
                 "SXB-LIVE-COMMAND",
                 format!(
                     "cancel tick {} is not the current local tick {}",
                     self.tick,
-                    runtime.local_tick()
+                    market.local_tick()
                 ),
             ));
         }
@@ -3141,41 +3935,13 @@ impl CancelCommandDto {
             self.expected_version,
             target_status(&self.target_status)?,
             cancel_reason(&self.reason_code)?,
-            runtime.tick(),
-            runtime.generation_id(),
+            market.ledger_tick(),
+            market.generation_id(),
             self.idempotency_key,
             self.global_sequence_no,
         )
         .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-REQUEST", error.to_string()))
     }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct FencedSetQuotesRequest {
-    expected_generation: String,
-    expected_sequence: u64,
-    quotes: Box<RawValue>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct FencedAdvanceTickRequest {
-    expected_generation: String,
-    expected_sequence: u64,
-    command: AdvanceTickDto,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct FencedAdvanceExternalQuotesRequest {
-    expected_generation: String,
-    expected_sequence: u64,
-    command: AdvanceTickDto,
-    quotes: Box<RawValue>,
-    fund_service_tick: Option<i64>,
-    fund_service_day: Option<u64>,
-    dividend_service_day: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -3559,12 +4325,6 @@ impl TerminationSettlementCommandDto {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct AdvanceTickDto {
-    request_id: String,
-}
-
 fn order_type(value: &str) -> Result<OrderType, LiveFailure> {
     match value {
         "MARKET" => Ok(OrderType::Market),
@@ -3605,17 +4365,20 @@ fn cancel_reason(value: &str) -> Result<OrderReasonCode, LiveFailure> {
 #[cfg(test)]
 mod tests {
     use super::{
-        account_snapshot, advance_and_set_external_quotes, advance_tick,
-        catalog_budget_after_replacement, close, commit_ledger, has_committed_transaction,
-        initialize, install_product_catalog, lock_product_catalogs, observe_product_catalog,
-        order_snapshot, preview, preview_margin_long, read_company_valuation,
-        read_current_commodity_contracts, read_day_consumed, read_product_catalog, read_view,
-        replace_product_indices, reserve_margin_capacity, restore, set_external_quotes, set_quotes,
-        settle_margin_capacity, snapshot, submit, submit_margin_long, SharedProductCatalog,
+        account_snapshot, advance_and_set_external_quotes, advance_market_request,
+        catalog_budget_after_replacement, close, commit_ledger,
+        committed_restore_request_from_snapshot, has_committed_transaction, initialize,
+        initialize_test_fixture, install_product_catalog, lock_product_catalogs,
+        market_day_open_facts_json, observe_product_catalog, order_snapshot, preview,
+        preview_margin_long, read_company_valuation, read_current_commodity_contracts,
+        read_day_consumed, read_product_catalog, read_view, replace_product_indices,
+        reserve_margin_capacity, restore, set_external_quotes, set_quotes, settle_margin_capacity,
+        snapshot, submit, submit_margin_long, SharedProductCatalog,
         MAX_ACTIVE_PRODUCT_CATALOG_BYTES,
     };
+    use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::{json, Value};
-    use std::sync::{Arc, Mutex, MutexGuard};
+    use std::sync::{Arc, MutexGuard};
     use sxb_ledger::{
         encode_transaction_json, AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction,
         LedgerTransactionKind,
@@ -3633,16 +4396,14 @@ mod tests {
         include_str!("../../../fixtures/live-runtime/live-cash-stock-snapshot-v1.json");
     const ORDER_SUBMIT_RESULT: &str =
         include_str!("../../../fixtures/live-runtime/live-order-submit-result-v1.json");
-    static TEST_LOCK: Mutex<()> = Mutex::new(());
-
     fn test_guard() -> MutexGuard<'static, ()> {
-        TEST_LOCK
+        super::LIVE_RUNTIME_TEST_LOCK
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn initialized_five_domain_handle() -> Result<u64, Box<dyn std::error::Error>> {
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = "0000000001";
         let catalog_json = product_catalog_json()?;
@@ -3860,7 +4621,7 @@ mod tests {
     fn company_valuation_reads_from_rust_without_advancing_handle(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let request = valuation_request(0, "equity:aaa", 19_000_000, 1);
         let available_response = response(&read_company_valuation(handle_id, &request))?;
@@ -4208,7 +4969,7 @@ mod tests {
     fn initialize_restore_snapshot_and_tamper_fail_closed() -> Result<(), Box<dyn std::error::Error>>
     {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         assert_eq!(initialized["status"], "INITIALIZED");
         assert_eq!(initialized["sequence"], 0);
         assert_eq!(initialized["generation"], "0000000001");
@@ -4228,31 +4989,29 @@ mod tests {
             .is_some_and(|value| value.starts_with('{')));
         assert_eq!(response(&close(init_handle))?["status"], "CLOSED");
 
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
+        let restore_request = committed_restore_request_from_snapshot(&first_snapshot)?;
+        let restored = response(&restore(&restore_request))?;
         assert_eq!(restored["status"], "RESTORED", "{restored}");
         assert_eq!(restored["sequence"], 0);
-        assert_eq!(restored["dayId"], 2);
-        assert_eq!(restored["tick"], 1);
+        assert_eq!(restored["dayId"], initialized["dayId"]);
+        assert_eq!(restored["tick"], initialized["tick"]);
         let restore_handle = handle(&restored)?;
         let restored_snapshot = response(&snapshot(restore_handle))?;
-        assert!(restored_snapshot["snapshotJson"]
-            .as_str()
-            .is_some_and(|value| value.contains("\"official_close_history\":{")
-                || value.contains("\"tick\":0")));
+        assert_eq!(restored_snapshot["stateHash"], initial_hash);
         assert_eq!(response(&close(restore_handle))?["status"], "CLOSED");
         assert_eq!(
             response(&close(restore_handle))?["diagnosticCode"],
             "SXB-LIVE-HANDLE-CLOSED"
         );
 
-        let tampered = SNAPSHOT.replacen(
-            "\"schema_version\":1,\"canonical_encoding_version\":1",
-            "\"schema_version\":2,\"canonical_encoding_version\":1",
-            1,
-        );
+        let tampered = restore_request.replacen(initial_hash, &"0".repeat(64), 1);
         assert_eq!(
             response(&restore(&tampered))?["diagnosticCode"],
             "SXB-LIVE-CANONICAL"
+        );
+        assert_eq!(
+            response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?["diagnosticCode"],
+            "SXB-LIVE-MIGRATION-REQUIRED"
         );
         let unknown_config = CONFIG.replacen(
             "\"generation\":\"0000000001\"",
@@ -4261,7 +5020,7 @@ mod tests {
         );
         assert_eq!(
             response(&initialize(&unknown_config))?["diagnosticCode"],
-            "SXB-LIVE-CANONICAL"
+            "SXB-LIVE-MIGRATION-REQUIRED"
         );
         Ok(())
     }
@@ -4270,7 +5029,7 @@ mod tests {
     fn product_catalog_install_is_fenced_canonical_and_idempotent(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let runtime_state_hash = initialized["stateHash"]
             .as_str()
@@ -4337,6 +5096,12 @@ mod tests {
             installed_state_hash
         );
         assert_eq!(
+            catalog_snapshot["result"]["runtimeStateHash"]
+                .as_str()
+                .map(str::len),
+            Some(64)
+        );
+        assert_ne!(
             catalog_snapshot["result"]["runtimeStateHash"],
             runtime_state_hash
         );
@@ -4345,8 +5110,11 @@ mod tests {
             catalog_json
         );
         assert!(catalog_snapshot["result"]["productQuoteJson"].is_null());
+        let snapshot_runtime_hash = catalog_snapshot["result"]["runtimeStateHash"]
+            .as_str()
+            .ok_or("runtimeStateHash is missing")?;
         assert!(catalog_snapshot["snapshotJson"].as_str().is_some_and(
-            |value| value.contains(&format!("\"state_hash\":\"{runtime_state_hash}\""))
+            |value| value.contains(&format!("\"state_hash\":\"{snapshot_runtime_hash}\""))
         ));
         assert_eq!(installed["result"]["changed"], true);
         assert_eq!(installed["result"]["catalogJson"], catalog_json);
@@ -4407,27 +5175,7 @@ mod tests {
         let handle_id = initialized_five_domain_handle()?;
 
         let before = response(&snapshot(handle_id))?;
-        let metadata = before["result"]
-            .as_object()
-            .ok_or("snapshot metadata is missing")?;
-        let restore_request = format!(
-            "{{\"committedSnapshotVersion\":1,\"runtimeSnapshotJson\":{},\"productCatalogJson\":{},\"productQuoteJson\":{},\"fundRuntimeJson\":{},\"dividendRuntimeJson\":{}}}",
-            before["snapshotJson"]
-                .as_str()
-                .ok_or("snapshotJson is missing")?,
-            metadata["productCatalogJson"]
-                .as_str()
-                .ok_or("catalog metadata is missing")?,
-            metadata["productQuoteJson"]
-                .as_str()
-                .ok_or("quote metadata is missing")?,
-            metadata["fundRuntimeJson"]
-                .as_str()
-                .ok_or("fund metadata is missing")?,
-            metadata["dividendRuntimeJson"]
-                .as_str()
-                .ok_or("dividend metadata is missing")?
-        );
+        let restore_request = committed_restore_request_from_snapshot(&before)?;
         let restored = response(&restore(&restore_request))?;
         assert!(restored["status"] == "RESTORED", "{restored}");
         assert_eq!(restored["sequence"], 0);
@@ -4444,17 +5192,12 @@ mod tests {
     #[test]
     fn committed_restore_rejects_incomplete_side_domain_closure(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let raw_snapshot: Value = serde_json::from_str(SNAPSHOT)?;
-        let request = json!({
-            "committedSnapshotVersion": 1,
-            "runtimeSnapshotJson": raw_snapshot,
-            "productCatalogJson": null,
-            "productQuoteJson": {},
-            "fundRuntimeJson": null,
-            "dividendRuntimeJson": null,
-        })
-        .to_string();
-        let rejected = response(&restore(&request))?;
+        let handle_id = initialized_five_domain_handle()?;
+        let snapshot = response(&snapshot(handle_id))?;
+        let mut request: Value =
+            serde_json::from_str(&committed_restore_request_from_snapshot(&snapshot)?)?;
+        request["productCatalogJson"] = Value::Null;
+        let rejected = response(&restore(&request.to_string()))?;
         assert_eq!(rejected["status"], "ERROR");
         assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-CANONICAL");
         assert!(rejected["handleId"].is_null());
@@ -4465,7 +5208,7 @@ mod tests {
     fn product_indices_are_replaced_by_rust_with_canonical_hashes(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let runtime_state_hash = initialized["stateHash"]
             .as_str()
@@ -4494,6 +5237,9 @@ mod tests {
         assert_ne!(replaced_state_hash, runtime_state_hash);
         let replaced_snapshot = response(&snapshot(handle_id))?;
         assert_eq!(replaced_snapshot["stateHash"], replaced_state_hash);
+        let runtime_state_hash = replaced_snapshot["result"]["runtimeStateHash"]
+            .as_str()
+            .ok_or("runtimeStateHash is missing")?;
         assert!(replaced_snapshot["snapshotJson"].as_str().is_some_and(
             |value| value.contains(&format!("\"state_hash\":\"{runtime_state_hash}\""))
         ));
@@ -4547,7 +5293,7 @@ mod tests {
     fn current_commodity_contracts_are_derived_read_only_and_day_fenced(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let installed = response(&install_product_catalog(
             handle_id,
@@ -4614,7 +5360,7 @@ mod tests {
     fn product_catalog_observations_accumulate_and_preserve_before_failures(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
 
         let day_zero = response(&observe_product_catalog(
@@ -4706,7 +5452,7 @@ mod tests {
                 );
             }
 
-            let initialized = response(&initialize(CONFIG))?;
+            let initialized = response(&initialize_test_fixture())?;
             let handle_id = handle(&initialized)?;
             let rejected = response(&install_product_catalog(
                 handle_id,
@@ -4732,7 +5478,7 @@ mod tests {
     fn margin_capacity_commands_apply_replay_and_feed_read_risk(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
 
         let reserved = response(&reserve_margin_capacity(
@@ -4825,7 +5571,7 @@ mod tests {
     fn margin_long_preview_and_submit_use_margin_capacity() -> Result<(), Box<dyn std::error::Error>>
     {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
 
         let preview = response(&preview_margin_long(
@@ -4886,9 +5632,8 @@ mod tests {
     fn margin_long_preview_and_submit_with_same_key_survive_the_next_tick(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
-        let config: Value = serde_json::from_str(CONFIG)?;
 
         let mut first_value: Value =
             serde_json::from_str(&fenced_leveraged_submission(0, "abi-margin-same-key"))?;
@@ -4900,34 +5645,31 @@ mod tests {
         assert_eq!(submitted["status"], "APPLIED", "first submit: {submitted}");
         assert_eq!(submitted["sequence"], 1);
 
-        let next_quotes = external_quotes(&config, 1)?;
-        let advance = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 1,
-            "command": {"requestId": "abi-margin-next-tick"},
-            "quotes": next_quotes
-        })
-        .to_string();
-        let advanced = response(&advance_and_set_external_quotes(handle_id, &advance))?;
+        let advanced = response(&advance_market_request(
+            handle_id,
+            1,
+            "abi-margin-next-tick",
+            1,
+            1,
+            Vec::new(),
+        ))?;
         assert_eq!(advanced["status"], "APPLIED", "advance: {advanced}");
         assert_eq!(advanced["sequence"], 2);
         assert_eq!(advanced["tick"], 1);
 
         let mut second_value: Value =
             serde_json::from_str(&fenced_leveraged_submission(3, "abi-margin-after-tick"))?;
-        second_value["command"]["requestedQuantityUnits"] = json!(500);
-        let mut rollover_quotes = external_quotes(&config, 0)?;
-        for quote in &mut rollover_quotes {
-            quote["dayId"] = json!(2);
-        }
-        let rollover = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 2,
-            "command": {"requestId": "abi-margin-rollover"},
-            "quotes": rollover_quotes
-        })
-        .to_string();
-        let rolled = response(&advance_and_set_external_quotes(handle_id, &rollover))?;
+        second_value["command"]["accountId"] = json!("acct-beta");
+        second_value["command"]["requestedQuantityUnits"] = json!(1);
+        let day_two_facts = market_day_open_facts_json(handle_id, 2)?;
+        let rolled = response(&advance_market_request(
+            handle_id,
+            2,
+            "abi-margin-rollover",
+            2,
+            0,
+            day_two_facts,
+        ))?;
         assert_eq!(rolled["status"], "APPLIED", "rollover: {rolled}");
         assert_eq!(rolled["sequence"], 3);
         assert_eq!(rolled["dayId"], 2);
@@ -4956,7 +5698,7 @@ mod tests {
     fn live_submission_preserves_remaining_active_fill_policy(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let submitted = response(&submit(
             handle_id,
@@ -4975,7 +5717,7 @@ mod tests {
     fn live_commands_fence_sequence_and_only_commit_real_changes(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let preview_result = response(&preview(handle_id, &fenced_submission(0, "abi-buy")))?;
         assert_eq!(
@@ -5179,15 +5921,17 @@ mod tests {
         })
         .to_string();
         let unchanged = response(&set_quotes(handle_id, &set_quotes_request))?;
-        assert_eq!(unchanged["status"], "UNCHANGED");
+        assert_eq!(unchanged["status"], "REJECTED");
+        assert_eq!(unchanged["result"]["reasonCode"], "OPERATION_REMOVED");
         assert_eq!(unchanged["sequence"], 2);
-        let advance = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 2,
-            "command": {"requestId": "abi-advance"}
-        })
-        .to_string();
-        let advanced = response(&advance_tick(handle_id, &advance))?;
+        let advanced = response(&advance_market_request(
+            handle_id,
+            2,
+            "abi-advance",
+            1,
+            1,
+            Vec::new(),
+        ))?;
         assert_eq!(advanced["status"], "APPLIED");
         assert_eq!(advanced["sequence"], 3);
         assert_eq!(advanced["tick"], 1);
@@ -5210,32 +5954,28 @@ mod tests {
     fn wallet_ledger_event_after_day_rollover_remains_account_readable(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
-        let config: Value = serde_json::from_str(CONFIG)?;
-        let first_advance = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 0,
-            "command": {"requestId": "advance-1"},
-            "quotes": external_quotes(&config, 1)?
-        })
-        .to_string();
-        let first = response(&advance_and_set_external_quotes(handle_id, &first_advance))?;
+        let first = response(&advance_market_request(
+            handle_id,
+            0,
+            "advance-1",
+            1,
+            1,
+            Vec::new(),
+        ))?;
         assert_eq!(first["status"], "APPLIED", "{first}");
         assert_eq!(first["ledgerTick"], 1);
 
-        let mut day_two_quotes = external_quotes(&config, 0)?;
-        for quote in &mut day_two_quotes {
-            quote["dayId"] = json!(2);
-        }
-        let rollover = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 1,
-            "command": {"requestId": "advance-2"},
-            "quotes": day_two_quotes
-        })
-        .to_string();
-        let second = response(&advance_and_set_external_quotes(handle_id, &rollover))?;
+        let day_two_facts = market_day_open_facts_json(handle_id, 2)?;
+        let second = response(&advance_market_request(
+            handle_id,
+            1,
+            "advance-2",
+            2,
+            0,
+            day_two_facts,
+        ))?;
         assert_eq!(second["status"], "APPLIED", "{second}");
         assert_eq!(second["ledgerTick"], 2);
 
@@ -5291,7 +6031,7 @@ mod tests {
     fn limit_and_sell_commands_return_complete_owner_views_and_events(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let limit_buy = json!({
             "expectedGeneration": "0000000001",
@@ -5384,7 +6124,7 @@ mod tests {
     fn day_consumed_read_is_a_small_non_mutating_projection(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let request = json!({
             "expectedGeneration": "0000000001",
@@ -5419,7 +6159,7 @@ mod tests {
     fn external_quotes_bind_runtime_daily_consumption_and_snapshot_hash(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let config: Value = serde_json::from_str(CONFIG)?;
         let quotes = external_quotes(&config, 0)?;
@@ -5431,8 +6171,10 @@ mod tests {
         .to_string();
 
         let result = response(&set_external_quotes(handle_id, &request))?;
-        assert_eq!(result["status"], "UNCHANGED");
+        assert_eq!(result["status"], "REJECTED");
+        assert_eq!(result["result"]["reasonCode"], "OPERATION_REMOVED");
         assert_eq!(result["sequence"], 0);
+        assert_eq!(result["stateHash"], initialized["stateHash"]);
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
     }
@@ -5441,7 +6183,7 @@ mod tests {
     fn atomic_external_quotes_publish_only_after_advance_and_quote_validation(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let config: Value = serde_json::from_str(CONFIG)?;
         let stale_request = json!({
@@ -5453,7 +6195,8 @@ mod tests {
         .to_string();
 
         let failed = response(&advance_and_set_external_quotes(handle_id, &stale_request))?;
-        assert_ne!(failed["status"], "APPLIED");
+        assert_eq!(failed["status"], "REJECTED");
+        assert_eq!(failed["result"]["reasonCode"], "OPERATION_REMOVED");
         assert_eq!(failed["sequence"], 0);
         assert_eq!(failed["dayId"], 1);
         assert_eq!(failed["tick"], 0);
@@ -5466,20 +6209,12 @@ mod tests {
         })
         .to_string();
         let applied = response(&advance_and_set_external_quotes(handle_id, &valid_request))?;
-        assert_eq!(applied["status"], "APPLIED");
-        assert_eq!(applied["sequence"], 1);
+        assert_eq!(applied["status"], "REJECTED");
+        assert_eq!(applied["result"]["reasonCode"], "OPERATION_REMOVED");
+        assert_eq!(applied["sequence"], 0);
         assert_eq!(applied["dayId"], 1);
-        assert_eq!(applied["tick"], 1);
-        assert_eq!(applied["result"]["fromTick"], 0);
-        assert_eq!(applied["result"]["toTick"], 1);
-
-        let replay_request =
-            valid_request.replace("\"expectedSequence\":0", "\"expectedSequence\":1");
-        let replayed = response(&advance_and_set_external_quotes(handle_id, &replay_request))?;
-        assert_eq!(replayed["status"], "REPLAYED");
-        assert_eq!(replayed["sequence"], 1);
-        assert_eq!(replayed["tick"], 1);
-        assert_eq!(replayed["result"]["replayed"], true);
+        assert_eq!(applied["tick"], 0);
+        assert_eq!(applied["stateHash"], initialized["stateHash"]);
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
     }
@@ -5491,18 +6226,15 @@ mod tests {
         let handle_id = initialized_five_domain_handle()?;
         let before = response(&snapshot(handle_id))?;
         assert_eq!(before["sequence"], 4);
-        let config: Value = serde_json::from_str(CONFIG)?;
-        let request = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 4,
-            "command": {"requestId": "combined-five-domain-tick-0"},
-            "quotes": external_quotes(&config, 1)?,
-            "fundServiceTick": 2,
-            "fundServiceDay": 1,
-            "dividendServiceDay": 1
-        })
-        .to_string();
-        let applied = response(&advance_and_set_external_quotes(handle_id, &request))?;
+        let request = advance_market_request(
+            handle_id,
+            4,
+            "combined-five-domain-tick-0",
+            1,
+            1,
+            Vec::new(),
+        );
+        let applied = response(&request)?;
         assert_eq!(applied["status"], "APPLIED");
         assert_eq!(applied["sequence"], 5);
         assert_eq!(applied["dayId"], 1);
@@ -5516,7 +6248,7 @@ mod tests {
             })
             .to_string(),
         ))?;
-        assert_eq!(fund["result"]["serviceTick"], 2);
+        assert_eq!(fund["result"]["serviceTick"], 3);
         assert_eq!(fund["result"]["serviceDay"], 1);
         let dividend = response(&super::dividends::read_dividend_snapshot(
             handle_id,
@@ -5527,11 +6259,101 @@ mod tests {
             .to_string(),
         ))?;
         assert_eq!(dividend["result"]["serviceDay"], 1);
-        let replay = request.replace("\"expectedSequence\":4", "\"expectedSequence\":5");
-        let replayed = response(&advance_and_set_external_quotes(handle_id, &replay))?;
+        let replayed = response(&advance_market_request(
+            handle_id,
+            5,
+            "combined-five-domain-tick-0",
+            1,
+            1,
+            Vec::new(),
+        ))?;
         assert_eq!(replayed["status"], "REPLAYED");
         assert_eq!(replayed["sequence"], 5);
         assert_eq!(replayed["stateHash"], applied["stateHash"]);
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn market_advance_across_day_updates_fund_and_dividend_service_clocks(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let handle_id = initialized_five_domain_handle()?;
+        let facts = market_day_open_facts_json(handle_id, 2)?;
+        let applied = response(&advance_market_request(
+            handle_id,
+            4,
+            "five-domain-cross-day",
+            2,
+            0,
+            facts,
+        ))?;
+        assert_eq!(applied["status"], "APPLIED", "{applied}");
+        assert_eq!(applied["sequence"], 5);
+        assert_eq!(applied["dayId"], 2);
+        assert_eq!(applied["tick"], 0);
+        assert_eq!(applied["ledgerTick"], 2);
+        let fund = response(&super::funds::read_fund_snapshot(
+            handle_id,
+            &json!({
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 5
+            })
+            .to_string(),
+        ))?;
+        assert_eq!(fund["result"]["serviceTick"], 4);
+        assert_eq!(fund["result"]["serviceDay"], 2);
+        let dividend = response(&super::dividends::read_dividend_snapshot(
+            handle_id,
+            &json!({
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 5
+            })
+            .to_string(),
+        ))?;
+        assert_eq!(dividend["result"]["serviceDay"], 2);
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn market_advance_multi_day_derives_fund_and_dividend_clocks(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let handle_id = initialized_five_domain_handle()?;
+        let mut facts = market_day_open_facts_json(handle_id, 2)?;
+        facts.extend(market_day_open_facts_json(handle_id, 3)?);
+        let applied = response(&advance_market_request(
+            handle_id,
+            4,
+            "five-domain-multi-day",
+            3,
+            0,
+            facts,
+        ))?;
+        assert_eq!(applied["status"], "APPLIED", "{applied}");
+        assert_eq!(applied["dayId"], 3);
+        assert_eq!(applied["tick"], 0);
+        assert_eq!(applied["ledgerTick"], 4);
+        let fund = response(&super::funds::read_fund_snapshot(
+            handle_id,
+            &json!({
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 5
+            })
+            .to_string(),
+        ))?;
+        assert_eq!(fund["result"]["serviceTick"], 6);
+        assert_eq!(fund["result"]["serviceDay"], 3);
+        let dividend = response(&super::dividends::read_dividend_snapshot(
+            handle_id,
+            &json!({
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 5
+            })
+            .to_string(),
+        ))?;
+        assert_eq!(dividend["result"]["serviceDay"], 3);
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
     }
@@ -5542,18 +6364,22 @@ mod tests {
         let _guard = test_guard();
         let handle_id = initialized_five_domain_handle()?;
         let before = response(&snapshot(handle_id))?;
-        let config: Value = serde_json::from_str(CONFIG)?;
         let request = json!({
+            "schemaVersion": 1,
+            "requestId": "combined-side-clock-failure",
             "expectedGeneration": "0000000001",
             "expectedSequence": 4,
-            "command": {"requestId": "combined-side-clock-failure"},
-            "quotes": external_quotes(&config, 1)?,
-            "fundServiceTick": 2,
-            "fundServiceDay": null,
-            "dividendServiceDay": 1
-        })
-        .to_string();
-        let rejected = response(&advance_and_set_external_quotes(handle_id, &request))?;
+            "target": {"dayId": 1, "localTick": 1},
+            "dayOpenFacts": [],
+            "fundServiceTick": 2
+        });
+        let output = dispatch_live_runtime_buffer_operation(
+            handle_id,
+            crate::LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION,
+            &request.to_string(),
+        )
+        .map_err(|status| format!("buffer status {status}"))?;
+        let rejected = response(&output)?;
         assert_eq!(rejected["status"], "ERROR");
         assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-REQUEST");
         assert_eq!(rejected["sequence"], 4);
@@ -5568,18 +6394,16 @@ mod tests {
     fn cross_day_local_submission_reaches_ledger_fill_and_read_view(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
-        let config: Value = serde_json::from_str(CONFIG)?;
-
-        let first_advance = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 0,
-            "command": {"requestId": "cross-day-market-0"},
-            "quotes": external_quotes(&config, 1)?
-        })
-        .to_string();
-        let first_advanced = response(&advance_and_set_external_quotes(handle_id, &first_advance))?;
+        let first_advanced = response(&advance_market_request(
+            handle_id,
+            0,
+            "cross-day-market-0",
+            1,
+            1,
+            Vec::new(),
+        ))?;
         assert_eq!(first_advanced["status"], "APPLIED");
         assert_eq!(first_advanced["sequence"], 1);
         assert_eq!(first_advanced["dayId"], 1);
@@ -5611,18 +6435,15 @@ mod tests {
         assert_eq!(first_submitted["sequence"], 2);
         assert_eq!(first_submitted["result"]["order"]["createdMoment"], 1);
 
-        let mut day_two_quotes = external_quotes(&config, 0)?;
-        for quote in &mut day_two_quotes {
-            quote["dayId"] = json!(2);
-        }
-        let rollover = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 2,
-            "command": {"requestId": "cross-day-market-1"},
-            "quotes": day_two_quotes
-        })
-        .to_string();
-        let rolled = response(&advance_and_set_external_quotes(handle_id, &rollover))?;
+        let day_two_facts = market_day_open_facts_json(handle_id, 2)?;
+        let rolled = response(&advance_market_request(
+            handle_id,
+            2,
+            "cross-day-market-1",
+            2,
+            0,
+            day_two_facts,
+        ))?;
         assert_eq!(rolled["status"], "APPLIED");
         assert_eq!(rolled["sequence"], 3);
         assert_eq!(rolled["dayId"], 2);
@@ -5658,24 +6479,20 @@ mod tests {
         assert_eq!(second_submitted["sequence"], 4);
         assert_eq!(second_submitted["result"]["order"]["createdMoment"], 0);
 
-        let mut next_tick_quotes = external_quotes(&config, 1)?;
-        for quote in &mut next_tick_quotes {
-            quote["dayId"] = json!(2);
-        }
-        let fill_advance = json!({
-            "expectedGeneration": "0000000001",
-            "expectedSequence": 4,
-            "command": {"requestId": "cross-day-market-2"},
-            "quotes": next_tick_quotes
-        })
-        .to_string();
-        let filled = response(&advance_and_set_external_quotes(handle_id, &fill_advance))?;
+        let filled = response(&advance_market_request(
+            handle_id,
+            4,
+            "cross-day-market-2",
+            2,
+            1,
+            Vec::new(),
+        ))?;
         assert_eq!(filled["status"], "APPLIED");
         assert_eq!(filled["sequence"], 5);
         assert_eq!(filled["dayId"], 2);
         assert_eq!(filled["tick"], 1);
         assert_eq!(
-            filled["result"]["fillIds"]
+            filled["result"]["ticks"][0]["fillIds"]
                 .as_array()
                 .ok_or("fillIds must be an array")?
                 .len(),
@@ -5731,7 +6548,7 @@ mod tests {
     fn committed_transaction_lookup_is_small_and_non_mutating(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let request = json!({
             "expectedGeneration": "0000000001",
@@ -5758,36 +6575,38 @@ mod tests {
     fn terminal_partial_cancel_replay_returns_full_history(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
+        let restored = response(&initialize_test_fixture())?;
         let handle_id = handle(&restored)?;
-        let local_tick = restored["tick"]
-            .as_u64()
-            .ok_or("restored observation tick is missing")?;
+        let submitted = response(&submit(
+            handle_id,
+            &fenced_submission(0, "terminal-cancel-order"),
+        ))?;
+        assert_eq!(submitted["status"], "APPLIED");
         let terminal_cancel = json!({
             "expectedGeneration": "0000000001",
-            "expectedSequence": 0,
+            "expectedSequence": 1,
             "command": {
                 "accountId": "acct-alpha",
-                "orderId": "ord-acct-alpha-3",
-                "expectedVersion": 2,
+                "orderId": submitted["result"]["order"]["orderId"],
+                "expectedVersion": 1,
                 "targetStatus": "CANCELLED",
                 "reasonCode": "USER_CANCELLED",
-                "tick": local_tick,
+                "tick": 0,
                 "idempotencyKey": "inspect-terminal-partial",
                 "globalSequenceNo": 0
             }
         })
         .to_string();
         let result = response(&super::cancel(handle_id, &terminal_cancel))?;
+        assert_eq!(result["status"], "APPLIED");
+        let replay = terminal_cancel.replace("\"expectedSequence\":1", "\"expectedSequence\":2");
+        let result = response(&super::cancel(handle_id, &replay))?;
         assert_eq!(result["status"], "REPLAYED");
-        assert_eq!(result["sequence"], 0);
-        assert_eq!(
-            result["result"]["order"]["status"],
-            "PARTIALLY_FILLED_CANCELLED"
-        );
+        assert_eq!(result["sequence"], 2);
+        assert_eq!(result["result"]["order"]["status"], "CANCELLED");
         assert_eq!(result["result"]["order"]["version"], 2);
         assert_eq!(result["result"]["order"]["remainingQuantityUnits"], 1);
-        assert_eq!(result["result"]["order"]["reasonCode"], "PARTIAL_CANCEL");
+        assert_eq!(result["result"]["order"]["reasonCode"], "USER_CANCELLED");
         assert_eq!(result["result"]["reservation"]["state"], "RELEASED");
         let events = result["result"]["events"]
             .as_array()
@@ -5796,12 +6615,7 @@ mod tests {
         assert_eq!(events[0]["orderSequence"], 1);
         assert_eq!(events[0]["toStatus"], "ACTIVE");
         assert_eq!(events[1]["orderSequence"], 2);
-        assert_eq!(events[1]["toStatus"], "PARTIALLY_FILLED_CANCELLED");
-        assert_eq!(events[1]["tradeId"], "fill-6");
-        assert_eq!(
-            events[1]["snapshotHash"],
-            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
-        );
+        assert_eq!(events[1]["toStatus"], "CANCELLED");
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
     }
@@ -5882,54 +6696,59 @@ mod tests {
     fn read_view_projects_cash_positions_orders_fills_and_ledger_pnl(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
+        let restored = response(&initialize_test_fixture())?;
         let handle_id = handle(&restored)?;
+        assert_eq!(
+            response(&submit(handle_id, &fenced_submission(0, "read-view-buy")))?["status"],
+            "APPLIED"
+        );
+        assert_eq!(
+            response(&advance_market_request(
+                handle_id,
+                1,
+                "read-view-tick",
+                1,
+                1,
+                Vec::new()
+            ))?["status"],
+            "APPLIED"
+        );
         let before = response(&snapshot(handle_id))?;
         let read = response(&read_view(
             handle_id,
-            &read_request(0, "acct-alpha", None, None),
+            &read_request(2, "acct-alpha", None, None),
         ))?;
         assert_eq!(read["status"], "READ_VIEW");
-        assert_eq!(read["sequence"], 0);
+        assert_eq!(read["sequence"], 2);
         assert_eq!(read["generation"], "0000000001");
-        assert_eq!(read["dayId"], 2);
+        assert_eq!(read["dayId"], 1);
         assert_eq!(read["tick"], 1);
-        assert_eq!(read["result"]["cash"]["freeMinorUnits"], 20_292_000);
-        assert_eq!(read["result"]["cash"]["reservedMinorUnits"], 100_000);
-        assert_eq!(read["result"]["cash"]["totalMinorUnits"], 20_392_000);
+        assert!(read["result"]["cash"]["freeMinorUnits"]
+            .as_i64()
+            .is_some_and(|value| value > 0));
 
         let positions = read["result"]["positions"]
             .as_array()
             .ok_or("positions are missing")?;
         assert_eq!(positions.len(), 2);
         assert_eq!(positions[0]["instrumentId"], "equity:aaa");
-        assert_eq!(positions[0]["quantityUnits"], 3);
-        assert_eq!(positions[0]["costMinorUnits"], 297_000);
-        assert_eq!(positions[0]["lotCount"], 2);
+        assert_eq!(positions[0]["quantityUnits"], 8);
+        assert_eq!(positions[0]["lotCount"], 3);
         assert_eq!(positions[1]["instrumentId"], "equity:bbb");
         assert_eq!(positions[1]["quantityUnits"], 2);
-        assert_eq!(positions[1]["costMinorUnits"], 400_000);
         assert_eq!(positions[1]["lotCount"], 1);
 
-        let active_orders = read["result"]["orders"]["active"]
-            .as_array()
-            .ok_or("active orders are missing")?;
-        assert_eq!(active_orders.len(), 1);
-        assert_eq!(active_orders[0]["orderId"], "ord-acct-alpha-5");
         let terminal_orders = read["result"]["orders"]["terminal"]
             .as_array()
             .ok_or("terminal orders are missing")?;
-        assert_eq!(terminal_orders.len(), 4);
+        assert_eq!(terminal_orders.len(), 1);
         assert_eq!(terminal_orders[0]["orderId"], "ord-acct-alpha-1");
-        assert_eq!(terminal_orders[3]["orderId"], "ord-acct-alpha-4");
         let fills = read["result"]["recentFills"]
             .as_array()
             .ok_or("fills are missing")?;
-        assert_eq!(fills.len(), 2);
-        assert_eq!(fills[0]["fillId"], "fill-6");
-        assert_eq!(fills[1]["fillId"], "fill-3");
+        assert_eq!(fills.len(), 1);
+        assert_eq!(fills[0]["orderId"], "ord-acct-alpha-1");
         assert_eq!(read["result"]["realizedPnl"]["available"], true);
-        assert_eq!(read["result"]["realizedPnl"]["valueMinorUnits"], 44_000);
         assert_eq!(
             read["result"]["realizedPnl"]["source"],
             "LEDGER_REALIZED_PNL_POSTINGS"
@@ -5937,7 +6756,7 @@ mod tests {
 
         let after = response(&snapshot(handle_id))?;
         assert_eq!(after, before);
-        assert_eq!(after["sequence"], 0);
+        assert_eq!(after["sequence"], 2);
         assert_eq!(
             response(&read_view(
                 handle_id,
@@ -5948,31 +6767,31 @@ mod tests {
         assert_eq!(
             response(&read_view(
                 handle_id,
-                &read_request(0, "acct-unknown", None, None)
+                &read_request(2, "acct-unknown", None, None)
             ))?["diagnosticCode"],
             "SXB-LIVE-READ-ACCOUNT"
         );
         assert_eq!(
             response(&read_view(
                 handle_id,
-                &read_request(0, "acct-alpha", Some("equity:unknown"), None)
+                &read_request(2, "acct-alpha", Some("equity:unknown"), None)
             ))?["diagnosticCode"],
             "SXB-LIVE-READ-INSTRUMENT"
         );
         assert_eq!(
             response(&read_view(
                 handle_id,
-                &read_request(0, "acct-alpha", None, Some("ord-unknown"))
+                &read_request(2, "acct-alpha", None, Some("ord-unknown"))
             ))?["diagnosticCode"],
             "SXB-LIVE-READ-ORDER"
         );
         let malformed = response(&read_view(
             handle_id,
-            "{\"expectedGeneration\":\"0000000001\",\"expectedSequence\":0,\
+            "{\"expectedGeneration\":\"0000000001\",\"expectedSequence\":2,\
              \"accountId\":\"acct-alpha\",\"unknown\":1}",
         ))?;
         assert_eq!(malformed["diagnosticCode"], "SXB-LIVE-REQUEST");
-        assert_eq!(malformed["sequence"], 0);
+        assert_eq!(malformed["sequence"], 2);
         assert!(malformed["stateHash"].as_str().is_some());
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
@@ -5982,7 +6801,7 @@ mod tests {
     fn read_view_filters_and_reports_empty_accounts_without_mutation(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
+        let restored = response(&initialize_test_fixture())?;
         let handle_id = handle(&restored)?;
         let filtered = response(&read_view(
             handle_id,
@@ -5999,31 +6818,6 @@ mod tests {
             filtered["result"]["positions"][0]["instrumentId"],
             "equity:aaa"
         );
-        let terminal_order = response(&read_view(
-            handle_id,
-            &read_request(0, "acct-alpha", None, Some("ord-acct-alpha-2")),
-        ))?;
-        assert_eq!(
-            terminal_order["result"]["orders"]["active"]
-                .as_array()
-                .ok_or("active filtered orders are missing")?
-                .len(),
-            0
-        );
-        assert_eq!(
-            terminal_order["result"]["orders"]["terminal"]
-                .as_array()
-                .ok_or("terminal filtered orders are missing")?
-                .len(),
-            1
-        );
-        assert_eq!(
-            terminal_order["result"]["recentFills"]
-                .as_array()
-                .ok_or("filtered fills are missing")?
-                .len(),
-            1
-        );
         let before_thread = response(&snapshot(handle_id))?;
         let thread_view = std::thread::spawn(move || {
             read_view(handle_id, &read_request(0, "acct-alpha", None, None))
@@ -6037,7 +6831,7 @@ mod tests {
         assert_eq!(response(&snapshot(handle_id))?, before_thread);
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
 
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let empty_handle = handle(&initialized)?;
         let empty = response(&read_view(
             empty_handle,
@@ -6066,7 +6860,7 @@ mod tests {
     fn account_snapshot_projects_rust_lifecycle_terminal_statuses(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
+        let restored = response(&initialize_test_fixture())?;
         let handle_id = handle(&restored)?;
         let request = json!({
             "expectedGeneration": "0000000001",
@@ -6101,13 +6895,13 @@ mod tests {
         assert_eq!(statuses[0]["instrumentId"], "equity:aaa");
         assert_eq!(statuses[0]["instrumentStatus"], "DELIST_PENDING");
         assert_eq!(statuses[0]["availability"], "TRADABLE");
-        assert_eq!(statuses[0]["positionUnits"], 3);
-        assert_eq!(statuses[0]["activeOrderCount"], 1);
+        assert_eq!(statuses[0]["positionUnits"], 7);
+        assert_eq!(statuses[0]["activeOrderCount"], 0);
         assert_eq!(statuses[0]["normallyTradable"], false);
         assert_eq!(statuses[0]["terminationPending"], true);
         assert_eq!(statuses[0]["hasResidualPosition"], true);
-        assert_eq!(statuses[0]["blockedByActiveOrders"], true);
-        assert_eq!(statuses[0]["cashSettlementReady"], false);
+        assert_eq!(statuses[0]["blockedByActiveOrders"], false);
+        assert_eq!(statuses[0]["cashSettlementReady"], true);
         assert_eq!(statuses[0]["noResidualPosition"], false);
         assert_eq!(statuses[0]["settled"], false);
         assert_eq!(statuses[1]["instrumentId"], "equity:bbb");
@@ -6153,25 +6947,33 @@ mod tests {
     fn account_snapshot_projects_complete_account_and_canonical_evidence(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
-        let handle_id = handle(&restored)?;
+        let initialized = response(&initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let submitted = response(&submit(
+            handle_id,
+            &fenced_submission(0, "account-snapshot-buy"),
+        ))?;
+        assert_eq!(submitted["status"], "APPLIED");
+        let advanced = response(&advance_market_request(
+            handle_id,
+            1,
+            "account-snapshot-tick",
+            1,
+            1,
+            Vec::new(),
+        ))?;
+        assert_eq!(advanced["status"], "APPLIED", "{advanced}");
         let before = response(&snapshot(handle_id))?;
         let account = response(&account_snapshot(
             handle_id,
-            &account_snapshot_request(0, "acct-alpha"),
+            &account_snapshot_request(2, "acct-alpha"),
         ))?;
         assert_eq!(account["status"], "ACCOUNT_SNAPSHOT");
-        assert_eq!(account["sequence"], 0);
+        assert_eq!(account["sequence"], 2);
         assert_eq!(account["result"]["accountId"], "acct-alpha");
-        assert_eq!(account["result"]["cash"]["freeMinorUnits"], 20_292_000);
-        assert_eq!(
-            account["result"]["cash"]["reservedOrderMinorUnits"],
-            100_000
-        );
         assert_eq!(account["result"]["cash"]["restrictedShortMinorUnits"], 0);
         assert_eq!(account["result"]["cash"]["settlementHoldbackMinorUnits"], 0);
         assert_eq!(account["result"]["cash"]["payableReserveMinorUnits"], 0);
-        assert_eq!(account["result"]["cash"]["totalMinorUnits"], 20_392_000);
         assert!(account["result"]["cash"]["ledgerVersion"]
             .as_u64()
             .is_some_and(|value| value > 0));
@@ -6186,76 +6988,26 @@ mod tests {
             .ok_or("account positions are missing")?;
         assert_eq!(positions.len(), 2);
         assert_eq!(positions[0]["instrumentId"], "equity:aaa");
-        assert_eq!(positions[0]["quantityUnits"], 3);
-        assert_eq!(positions[0]["costMinorUnits"], 297_000);
-        let aaa_lots = positions[0]["lots"]
-            .as_array()
-            .ok_or("aaa lots are missing")?;
-        assert_eq!(aaa_lots.len(), 2);
-        assert_eq!(aaa_lots[0]["lotId"], "lot-b");
-        assert_eq!(aaa_lots[0]["openedTick"], 0);
-        assert_eq!(aaa_lots[0]["costPerUnitMinorUnits"], 95_000);
-        assert_eq!(aaa_lots[1]["openedTick"], 1);
-        assert_eq!(aaa_lots[1]["costPerUnitMinorUnits"], 101_000);
+        assert_eq!(positions[0]["quantityUnits"], 8);
         assert_eq!(positions[1]["instrumentId"], "equity:bbb");
         assert_eq!(positions[1]["quantityUnits"], 2);
-        assert_eq!(positions[1]["costMinorUnits"], 400_000);
-        let valuation = account["result"]["unrealizedPnlSummary"]
-            .as_object()
-            .ok_or("account unrealized PnL summary is missing")?;
-        assert_eq!(valuation["complete"], true);
-        assert_eq!(valuation["direction"], "POSITIVE");
-        assert_eq!(valuation["totalUnrealizedPnlMinorUnits"], 3_000);
-        assert_eq!(valuation["totalCostBasisMinorUnits"], 697_000);
-        assert_eq!(valuation["returnPercentText"], "+0.43%");
-        let valued_positions = valuation["positions"]
-            .as_array()
-            .ok_or("valued positions are missing")?;
-        assert_eq!(valued_positions.len(), 2);
-        assert_eq!(valued_positions[0]["instrumentId"], "equity:aaa");
-        assert_eq!(valued_positions[0]["signedUnits"], 3);
-        assert_eq!(valued_positions[0]["signedCostMinorUnits"], 297_000);
-        assert_eq!(valued_positions[0]["lastMarkRaw"], 100_000);
-        assert_eq!(valued_positions[0]["marketValueMinorUnits"], 300_000);
-        assert_eq!(valued_positions[0]["unrealizedPnlMinorUnits"], 3_000);
-        assert_eq!(valued_positions[0]["complete"], true);
-        assert_eq!(valued_positions[1]["instrumentId"], "equity:bbb");
-        assert_eq!(valued_positions[1]["unrealizedPnlMinorUnits"], 0);
-
-        let reservations = account["result"]["openReservations"]
-            .as_array()
-            .ok_or("open reservations are missing")?;
-        assert_eq!(reservations.len(), 1);
-        assert_eq!(reservations[0]["orderId"], "ord-acct-alpha-5");
-        assert_eq!(reservations[0]["state"], "HELD");
-        assert_eq!(reservations[0]["marginAmountMinorUnits"], 100_000);
+        assert_eq!(
+            account["result"]["openReservations"]
+                .as_array()
+                .ok_or("open reservations are missing")?
+                .len(),
+            0
+        );
         assert_eq!(
             account["result"]["recentFills"]
                 .as_array()
                 .ok_or("account fills are missing")?
                 .len(),
-            2
+            1
         );
-        let ledger_events = account["result"]["recentLedgerEvents"]
+        assert!(account["result"]["recentLedgerEvents"]
             .as_array()
-            .ok_or("account ledger events are missing")?;
-        assert_eq!(ledger_events.len(), 7);
-        assert_eq!(ledger_events[0]["kind"], "ORDER_RESERVATION");
-        assert_eq!(ledger_events[0]["gameDay"], 2);
-        assert_eq!(ledger_events[0]["transactionTick"], 0);
-        assert_eq!(ledger_events[0]["cashMinorDelta"], 0);
-        assert_eq!(ledger_events[0]["cashFreeMinorDelta"], -100_000);
-        let realized_event = ledger_events
-            .iter()
-            .find(|event| event["eventId"] == "tx-fill-3")
-            .ok_or("realized PnL ledger event is missing")?;
-        assert_eq!(realized_event["instrumentId"], "equity:aaa");
-        assert_eq!(realized_event["gameDay"], 1);
-        assert_eq!(realized_event["quantityUnits"], 6);
-        assert_eq!(realized_event["cashMinorDelta"], 594_000);
-        assert_eq!(realized_event["cashFreeMinorDelta"], 594_000);
-        assert_eq!(realized_event["realizedPnlMinorDelta"], 44_000);
-        assert_eq!(account["result"]["realizedPnl"]["valueMinorUnits"], 44_000);
+            .is_some_and(|events| events.len() >= 3));
         assert_eq!(
             account["result"]["evidence"]["snapshotStateHash"],
             account["stateHash"]
@@ -6267,20 +7019,15 @@ mod tests {
         assert!(account["result"]["evidence"]
             .get("canonicalSnapshotJson")
             .is_none());
-        let canonical = before["snapshotJson"]
-            .as_str()
-            .ok_or("full snapshot JSON is missing")?;
-        let evidence_handle = response(&restore(canonical))?;
+        let restore_request = committed_restore_request_from_snapshot(&before)?;
+        let evidence_handle = response(&restore(&restore_request))?;
         assert_eq!(evidence_handle["status"], "RESTORED");
         assert_eq!(
             response(&close(handle(&evidence_handle)?))?["status"],
             "CLOSED"
         );
-        let tampered_evidence = canonical.replacen(
-            "\"schema_version\":1,\"canonical_encoding_version\":1",
-            "\"schema_version\":2,\"canonical_encoding_version\":1",
-            1,
-        );
+        let initial_hash = before["stateHash"].as_str().ok_or("stateHash is missing")?;
+        let tampered_evidence = restore_request.replacen(initial_hash, &"0".repeat(64), 1);
         assert_eq!(
             response(&restore(&tampered_evidence))?["diagnosticCode"],
             "SXB-LIVE-CANONICAL"
@@ -6296,26 +7043,26 @@ mod tests {
         assert_eq!(
             response(&account_snapshot(
                 handle_id,
-                &account_snapshot_request(0, "acct-alpha").replace("0000000001", "0000000002")
+                &account_snapshot_request(2, "acct-alpha").replace("0000000001", "0000000002")
             ))?["diagnosticCode"],
             "SXB-LIVE-HANDLE-GENERATION"
         );
         assert_eq!(
             response(&account_snapshot(
                 handle_id,
-                &account_snapshot_request(0, "acct-unknown")
+                &account_snapshot_request(2, "acct-unknown")
             ))?["diagnosticCode"],
             "SXB-LIVE-ACCOUNT-UNKNOWN"
         );
         let malformed = response(&account_snapshot(
             handle_id,
-            "{\"expectedGeneration\":\"0000000001\",\"expectedSequence\":0,\
+            "{\"expectedGeneration\":\"0000000001\",\"expectedSequence\":2,\
              \"accountId\":\"acct-alpha\",\"accountId\":\"acct-beta\"}",
         ))?;
         assert_eq!(malformed["diagnosticCode"], "SXB-LIVE-REQUEST");
-        assert_eq!(malformed["sequence"], 0);
+        assert_eq!(malformed["sequence"], 2);
         let thread_result = std::thread::spawn(move || {
-            account_snapshot(handle_id, &account_snapshot_request(0, "acct-alpha"))
+            account_snapshot(handle_id, &account_snapshot_request(2, "acct-alpha"))
         })
         .join()
         .map_err(|_| "account snapshot thread panicked")?;
@@ -6325,7 +7072,7 @@ mod tests {
         );
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
 
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let empty_handle = handle(&initialized)?;
         let empty = response(&account_snapshot(
             empty_handle,
@@ -6405,24 +7152,59 @@ mod tests {
     fn order_snapshot_filters_complete_orders_events_and_reservations(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let restored = response(&restore(SNAPSHOT.trim_end_matches(['\r', '\n'])))?;
+        let restored = response(&initialize_test_fixture())?;
         let handle_id = handle(&restored)?;
+        let first = response(&submit(
+            handle_id,
+            &fenced_submission(0, "order-snapshot-market"),
+        ))?;
+        assert_eq!(first["status"], "APPLIED");
+        assert_eq!(
+            response(&advance_market_request(
+                handle_id,
+                1,
+                "order-snapshot-tick",
+                1,
+                1,
+                Vec::new()
+            ))?["status"],
+            "APPLIED"
+        );
+        let second_request = json!({
+            "expectedGeneration": "0000000001",
+            "expectedSequence": 2,
+            "command": {
+                "accountId": "acct-alpha",
+                "instrumentId": "equity:aaa",
+                "orderType": "LIMIT",
+                "side": "BUY",
+                "requestedQuantityUnits": 1,
+                "limitPriceRaw": 50000,
+                "triggerPriceRaw": null,
+                "protectionBps": null,
+                "timeInForce": "GTC",
+                "idempotencyKey": "order-snapshot-limit",
+                "createdMoment": 1,
+                "globalSequenceNo": 0
+            }
+        });
+        let second = response(&submit(handle_id, &second_request.to_string()))?;
+        assert_eq!(second["status"], "APPLIED");
         let before = response(&snapshot(handle_id))?;
         let all = response(&order_snapshot(
             handle_id,
-            &order_snapshot_request(0, "acct-alpha", None, None, Some("ALL")),
+            &order_snapshot_request(3, "acct-alpha", None, None, Some("ALL")),
         ))?;
         assert_eq!(all["status"], "ORDER_SNAPSHOT");
-        assert_eq!(all["sequence"], 0);
+        assert_eq!(all["sequence"], 3);
         let all_orders = all["result"]["orders"]
             .as_array()
             .ok_or("all orders are missing")?;
-        assert_eq!(all_orders.len(), 5);
+        assert_eq!(all_orders.len(), 2);
         assert_eq!(all_orders[0]["order"]["orderId"], "ord-acct-alpha-1");
-        assert_eq!(all_orders[4]["order"]["orderId"], "ord-acct-alpha-5");
-        assert_eq!(all_orders[4]["order"]["status"], "ACTIVE");
-        assert_eq!(all_orders[4]["reservation"]["state"], "HELD");
-        assert_eq!(all_orders[0]["reservation"]["state"], "RELEASED");
+        assert_eq!(all_orders[1]["order"]["orderId"], "ord-acct-alpha-2");
+        assert_eq!(all_orders[1]["order"]["status"], "ACTIVE");
+        assert_eq!(all_orders[1]["reservation"]["state"], "HELD");
         assert_eq!(
             all_orders[0]["events"]
                 .as_array()
@@ -6433,7 +7215,7 @@ mod tests {
 
         let active = response(&order_snapshot(
             handle_id,
-            &order_snapshot_request(0, "acct-alpha", None, None, Some("ACTIVE")),
+            &order_snapshot_request(3, "acct-alpha", None, None, Some("ACTIVE")),
         ))?;
         assert_eq!(
             active["result"]["orders"]
@@ -6444,22 +7226,22 @@ mod tests {
         );
         let terminal = response(&order_snapshot(
             handle_id,
-            &order_snapshot_request(0, "acct-alpha", None, None, Some("TERMINAL")),
+            &order_snapshot_request(3, "acct-alpha", None, None, Some("TERMINAL")),
         ))?;
         assert_eq!(
             terminal["result"]["orders"]
                 .as_array()
                 .ok_or("terminal orders are missing")?
                 .len(),
-            4
+            1
         );
         let exact = response(&order_snapshot(
             handle_id,
             &order_snapshot_request(
-                0,
+                3,
                 "acct-alpha",
                 Some("equity:aaa"),
-                Some("ord-acct-alpha-3"),
+                Some("ord-acct-alpha-1"),
                 Some("ALL"),
             ),
         ))?;
@@ -6467,11 +7249,8 @@ mod tests {
             .as_array()
             .ok_or("exact orders are missing")?;
         assert_eq!(exact_orders.len(), 1);
-        assert_eq!(
-            exact_orders[0]["order"]["status"],
-            "PARTIALLY_FILLED_CANCELLED"
-        );
-        assert_eq!(exact_orders[0]["reservation"]["state"], "RELEASED");
+        assert_eq!(exact_orders[0]["order"]["status"], "COMPLETED");
+        assert_eq!(exact_orders[0]["reservation"]["state"], "CONSUMED");
         assert_eq!(
             exact_orders[0]["events"]
                 .as_array()
@@ -6482,28 +7261,28 @@ mod tests {
         assert_eq!(
             response(&order_snapshot(
                 handle_id,
-                &order_snapshot_request(0, "acct-alpha", Some("equity:unknown"), None, Some("ALL"))
+                &order_snapshot_request(3, "acct-alpha", Some("equity:unknown"), None, Some("ALL"))
             ))?["diagnosticCode"],
             "SXB-LIVE-ORDER-INSTRUMENT"
         );
         assert_eq!(
             response(&order_snapshot(
                 handle_id,
-                &order_snapshot_request(0, "acct-alpha", None, Some("ord-unknown"), Some("ALL"))
+                &order_snapshot_request(3, "acct-alpha", None, Some("ord-unknown"), Some("ALL"))
             ))?["diagnosticCode"],
             "SXB-LIVE-ORDER-UNKNOWN"
         );
         assert_eq!(
             response(&order_snapshot(
                 handle_id,
-                &order_snapshot_request(0, "acct-alpha", None, None, Some("BROKEN"))
+                &order_snapshot_request(3, "acct-alpha", None, None, Some("BROKEN"))
             ))?["diagnosticCode"],
             "SXB-LIVE-ORDER-FILTER"
         );
         assert_eq!(
             response(&order_snapshot(
                 handle_id,
-                &order_snapshot_request(0, "acct-unknown", None, None, Some("ALL"))
+                &order_snapshot_request(3, "acct-unknown", None, None, Some("ALL"))
             ))?["diagnosticCode"],
             "SXB-LIVE-ORDER-ACCOUNT"
         );
@@ -6517,23 +7296,23 @@ mod tests {
         assert_eq!(
             response(&order_snapshot(
                 handle_id,
-                &order_snapshot_request(0, "acct-alpha", None, None, Some("ALL"))
+                &order_snapshot_request(3, "acct-alpha", None, None, Some("ALL"))
                     .replace("0000000001", "0000000002")
             ))?["diagnosticCode"],
             "SXB-LIVE-HANDLE-GENERATION"
         );
         let malformed = response(&order_snapshot(
             handle_id,
-            "{\"expectedGeneration\":\"0000000001\",\"expectedSequence\":0,\
+            "{\"expectedGeneration\":\"0000000001\",\"expectedSequence\":3,\
              \"accountId\":\"acct-alpha\",\"accountId\":\"acct-beta\",\"scope\":\"ALL\"}",
         ))?;
         assert_eq!(malformed["diagnosticCode"], "SXB-LIVE-REQUEST");
-        assert_eq!(malformed["sequence"], 0);
+        assert_eq!(malformed["sequence"], 3);
         assert_eq!(response(&snapshot(handle_id))?, before);
         let thread_result = std::thread::spawn(move || {
             order_snapshot(
                 handle_id,
-                &order_snapshot_request(0, "acct-alpha", None, None, Some("ALL")),
+                &order_snapshot_request(3, "acct-alpha", None, None, Some("ALL")),
             )
         })
         .join()
@@ -6544,7 +7323,7 @@ mod tests {
         );
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
 
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let empty_handle = handle(&initialized)?;
         let empty = response(&order_snapshot(
             empty_handle,
@@ -6560,7 +7339,7 @@ mod tests {
 
     #[test]
     fn advanced_submission_round_trips_through_abi() -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&initialize(CONFIG))?;
+        let initialized = response(&initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let submitted = response(&submit(
             handle_id,

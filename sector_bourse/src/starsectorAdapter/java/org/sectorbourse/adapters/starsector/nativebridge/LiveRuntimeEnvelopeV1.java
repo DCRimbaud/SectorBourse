@@ -3,7 +3,7 @@
  * 输入输出：LiveRuntimeClientV1 解析原生 JSON 后构造；后续解析器只读取本对象。
  * 边界：不解析 JSON、不做 sequence fence、不读取业务状态，也不改变 result 的共享值树。
  * 失败语义：字段合法性由构造前解析器负责；本类只承载已验证值，不自行降级。
- * 最近修改：2026-12-13。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -18,9 +18,11 @@ final class LiveRuntimeEnvelopeV1 {
     PREVIEWED,
     APPLIED,
     REPLAYED,
+    DEFERRED,
     REJECTED,
     UNCHANGED,
     SNAPSHOT,
+    COMMITTED_SNAPSHOT,
     CLOSED,
     READ_VIEW,
     ACCOUNT_SNAPSHOT,
@@ -67,6 +69,7 @@ final class LiveRuntimeEnvelopeV1 {
     NO_PRODUCT_CATALOG,
     SHORT_PREVIEWED,
     TERMINATION_RECEIPT,
+    TERMINATION_STATE,
     NOT_FOUND,
     ERROR
   }

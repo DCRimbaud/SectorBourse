@@ -1,7 +1,7 @@
-//! 期初余额账本与钱包 saga 账本的 generation 级组合载荷。
+//! 期初余额账本与旧钱包账本兼容格式的 generation 级组合载荷。
 //!
-//! 构造时验证两个子账本，按固定字段顺序生成规范复合快照和领域分离哈希；解码要求精确
-//! 规范 JSON、匹配的子载荷和可重新推导的复合哈希。任一子 owner 校验失败都不得形成组合值。
+//! 新 authority journal owner 只使用 `new_without_wallet`；本模块同时保留旧钱包字段的
+//! 只读兼容解码，供隔离旧档导入器使用，不接入钱包短事务或新的持久化写入路径。
 //!
 //! 本模块不写 StateStore、不触碰存档、不读取钱包，也不提交账本。物理 generation 发布和存档
 //! 恢复仍由外层组合根负责，子账本编解码器继续独占各自的字段契约。
@@ -102,6 +102,26 @@ impl SectorBourseJournalSnapshotV1 {
         Ok(value)
     }
 
+    /// 创建不含钱包 intent/journal 的新代次 journal。
+    ///
+    /// 该入口供 authority owner 使用；钱包短事务只存在于 Rust owner 线程内存状态机，
+    /// 不进入持久化快照。旧 `new`/`with_bindings` 入口仅为隔离旧档只读导入保留。
+    pub fn new_without_wallet(
+        opening_balance: OpeningBalanceIntentJournalSnapshotV1,
+    ) -> Result<Self, ApplicationError> {
+        let empty_wallet = WalletSagaJournalSnapshotV1::new(Vec::new())?;
+        Self::new(opening_balance, empty_wallet)
+    }
+
+    /// 创建带公司目录绑定且不含钱包 intent/journal 的新代次 journal。
+    pub fn with_bindings_without_wallet(
+        opening_balance: OpeningBalanceIntentJournalSnapshotV1,
+        bindings: Vec<CompanyCatalogBindingV1>,
+    ) -> Result<Self, ApplicationError> {
+        let empty_wallet = WalletSagaJournalSnapshotV1::new(Vec::new())?;
+        Self::with_bindings(opening_balance, empty_wallet, bindings)
+    }
+
     /// 创建带公司目录兼容绑定的 journal，并按旧公司键稳定排序。
     pub fn with_bindings(
         opening_balance: OpeningBalanceIntentJournalSnapshotV1,
@@ -137,6 +157,10 @@ impl SectorBourseJournalSnapshotV1 {
     #[must_use]
     pub const fn wallet_journal(&self) -> &WalletSagaJournalSnapshotV1 {
         &self.wallet_journal
+    }
+
+    pub(crate) fn has_empty_legacy_wallet_journal(&self) -> bool {
+        self.wallet_journal.intents().is_empty()
     }
 
     /// 返回旧公司键到 portable 目录编号的兼容绑定。

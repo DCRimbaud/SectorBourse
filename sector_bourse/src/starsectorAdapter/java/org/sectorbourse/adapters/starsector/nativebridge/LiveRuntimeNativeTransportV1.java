@@ -3,7 +3,7 @@
  * 输入输出：handleId 与严格 JSON 请求进入 SectorBourseNativeBridge，返回原生 UTF-16 响应。
  * 边界：不解析响应、不拥有 observation 或业务状态；只负责 JNI 直通和调用顺序。
  * 失败语义：底层 bridge 异常原样交给客户端统一恢复边界，本类不吞错或降级。
- * 最近修改：2026-12-13。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -221,26 +221,6 @@ final class LiveRuntimeNativeTransportV1 implements LiveRuntimeClientV1.Transpor
   }
 
   @Override
-  public String setQuotes(long handleId, String requestJson) {
-    return SectorBourseNativeBridge.setLiveCashStockQuotes(handleId, requestJson);
-  }
-
-  @Override
-  public String setExternalQuotes(long handleId, String requestJson) {
-    return SectorBourseNativeBridge.setExternalQuotesLiveCashStock(handleId, requestJson);
-  }
-
-  @Override
-  public String advanceTick(long handleId, String requestJson) {
-    return SectorBourseNativeBridge.advanceLiveCashStockTick(handleId, requestJson);
-  }
-
-  @Override
-  public String advanceTickWithExternalQuotes(long handleId, String requestJson) {
-    return SectorBourseNativeBridge.advanceAndSetExternalQuotesLiveCashStock(handleId, requestJson);
-  }
-
-  @Override
   public String commitLedger(long handleId, String requestJson) {
     return SectorBourseNativeBridge.commitLedgerLiveCashStock(handleId, requestJson);
   }
@@ -253,6 +233,29 @@ final class LiveRuntimeNativeTransportV1 implements LiveRuntimeClientV1.Transpor
   @Override
   public String readTerminationReceipt(long handleId, String requestJson) {
     return SectorBourseNativeBridge.readTerminationReceiptLiveCashStock(handleId, requestJson);
+  }
+
+  @Override
+  public String terminationCommand(long handleId, String requestJson) {
+    return SectorBourseNativeBridge.terminationCommandLiveCashStock(handleId, requestJson);
+  }
+
+  @Override
+  public String readTerminationState(long handleId, String requestJson) {
+    return SectorBourseNativeBridge.readTerminationStateLiveCashStock(handleId, requestJson);
+  }
+
+  @Override
+  public String exportCommittedSnapshot(long handleId) {
+    return SectorBourseNativeBridge.exportCommittedSnapshotLiveCashStock(handleId);
+  }
+
+  @Override
+  public String restoreCommittedSnapshot(long handleId, String singleKeySnapshot) {
+    if (handleId != 0L) {
+      throw new IllegalArgumentException("ABI121 restore requires handleId 0");
+    }
+    return SectorBourseNativeBridge.restoreCommittedSnapshotLiveCashStock(singleKeySnapshot);
   }
 
   @Override

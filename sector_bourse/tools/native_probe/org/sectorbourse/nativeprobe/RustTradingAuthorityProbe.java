@@ -6,8 +6,8 @@
 package org.sectorbourse.nativeprobe;
 
 import java.util.Objects;
-import org.sectorbourse.adapters.starsector.nativebridge.RustWalletLedgerPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
+import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1.RustWalletShortTransactionExecutorV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.persistence.memory.RustLiveHistoryPartCodec;
 import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
@@ -21,13 +21,10 @@ import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
-import org.sectorbourse.contracts.wallet.WalletSagaPortException;
-import org.sectorbourse.contracts.wallet.WalletSagaCommand;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
-import org.sectorbourse.contracts.wallet.WalletSagaResult;
-import org.sectorbourse.modules.accounting.wallet.InMemoryWalletPort;
-import org.sectorbourse.modules.accounting.wallet.InMemoryWalletSagaJournal;
-import org.sectorbourse.modules.accounting.wallet.WalletSagaService;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementCommandV1;
@@ -95,67 +92,45 @@ public final class RustTradingAuthorityProbe {
       if (restoredAccount.positions().size() != account.positions().size()) {
         throw new IllegalStateException("Rust authority restore lost a filled position");
       }
-      CashTradingAccountReadViewV1 deposited;
-      try {
-        InMemoryWalletPort externalWallet =
-            new InMemoryWalletPort(
-                java.util.Collections.singletonMap(ACCOUNT_ID, Money.ofCredits(1_000L)));
-        InMemoryWalletSagaJournal walletJournal = new InMemoryWalletSagaJournal();
-        WalletSagaService walletSaga =
-            new WalletSagaService(
-                externalWallet,
-                walletJournal,
-                new RustWalletLedgerPortV1(authority.cashSession()),
-                ignored -> Money.zero(),
-                ACCOUNT_ID);
-        WalletSagaResult walletResult =
-            walletSaga.execute(
-                WalletSagaCommand.deposit(
-                    "production-wallet-deposit",
-                    ACCOUNT_ID,
-                    Money.ofCredits(25L),
-                    1L));
-        if (walletResult.outcome() != WalletSagaOutcome.COMPLETED) {
-          throw new IllegalStateException(
-              "Rust wallet saga did not complete: "
-                  + walletResult.diagnosticCode().orElse("no diagnostic"));
-        }
-        String transactionId =
-            walletResult
-                .intent()
-                .orElseThrow(() -> new IllegalStateException("wallet intent is missing"))
-                .depositTransactionId();
-        if (!new RustWalletLedgerPortV1(authority.cashSession())
-            .hasCommittedTransaction(ACCOUNT_ID, transactionId)) {
-          throw new IllegalStateException(
-              "Rust wallet ledger did not expose committed transaction");
-        }
-        deposited = authority.cashSession().readAccount(ACCOUNT_ID);
-        long expectedCash =
-            restoredAccount.cashFree().minorUnits() + Money.ofCredits(25L).minorUnits();
-        if (deposited.cashFree().minorUnits() != expectedCash) {
-          throw new IllegalStateException("Rust wallet deposit did not update cash");
-        }
-        WalletSagaResult withdrawal =
-            walletSaga.execute(
-                WalletSagaCommand.withdraw(
-                    "production-wallet-withdraw",
-                    ACCOUNT_ID,
-                    Money.ofCredits(5L),
-                    1L));
-        if (withdrawal.outcome() != WalletSagaOutcome.COMPLETED) {
-          throw new IllegalStateException(
-              "Rust wallet withdrawal did not complete: "
-                  + withdrawal.diagnosticCode().orElse("no diagnostic"));
-        }
-        deposited = authority.cashSession().readAccount(ACCOUNT_ID);
-        long finalCash =
-            restoredAccount.cashFree().minorUnits() + Money.ofCredits(20L).minorUnits();
-        if (deposited.cashFree().minorUnits() != finalCash) {
-          throw new IllegalStateException("Rust wallet withdrawal did not update cash");
-        }
-      } catch (WalletSagaPortException failure) {
-        throw new IllegalStateException("Rust wallet ledger probe failed", failure);
+      ProbeWalletHostPort externalWallet =
+          new ProbeWalletHostPort(Money.ofCredits(1_000L));
+      RustWalletShortTransactionExecutorV1 walletTransactions =
+          new RustWalletShortTransactionExecutorV1(
+              authority.cashSession(), externalWallet, ACCOUNT_ID);
+      WalletShortTransactionResultV1 walletResult =
+          walletTransactions.execute(
+              WalletShortTransactionModeV1.DEPOSIT,
+              Money.ofCredits(25L),
+              "production-wallet-deposit");
+      if (walletResult.outcome() != WalletSagaOutcome.COMPLETED
+          || externalWallet.balance().minorUnits() != Money.ofCredits(975L).minorUnits()) {
+        throw new IllegalStateException(
+            "Rust ABI122 wallet deposit did not complete: "
+                + walletResult.diagnosticCode());
+      }
+      CashTradingAccountReadViewV1 deposited =
+          authority.cashSession().readAccount(ACCOUNT_ID);
+      long expectedCash =
+          restoredAccount.cashFree().minorUnits() + Money.ofCredits(25L).minorUnits();
+      if (deposited.cashFree().minorUnits() != expectedCash) {
+        throw new IllegalStateException("Rust ABI122 wallet deposit did not update cash");
+      }
+      WalletShortTransactionResultV1 withdrawal =
+          walletTransactions.execute(
+              WalletShortTransactionModeV1.WITHDRAWAL,
+              Money.ofCredits(5L),
+              "production-wallet-withdraw");
+      if (withdrawal.outcome() != WalletSagaOutcome.COMPLETED
+          || externalWallet.balance().minorUnits() != Money.ofCredits(980L).minorUnits()) {
+        throw new IllegalStateException(
+            "Rust ABI122 wallet withdrawal did not complete: "
+                + withdrawal.diagnosticCode());
+      }
+      deposited = authority.cashSession().readAccount(ACCOUNT_ID);
+      long finalCash =
+          restoredAccount.cashFree().minorUnits() + Money.ofCredits(20L).minorUnits();
+      if (deposited.cashFree().minorUnits() != finalCash) {
+        throw new IllegalStateException("Rust ABI122 wallet withdrawal did not update cash");
       }
       Price terminationPrice =
           marketSource
@@ -321,24 +296,55 @@ public final class RustTradingAuthorityProbe {
 
   private static void executeDeposit(
       RustTradingAuthorityV1 authority, Money amount, String commandId) {
-    InMemoryWalletPort externalWallet =
-        new InMemoryWalletPort(
-            java.util.Collections.singletonMap(ACCOUNT_ID, Money.ofCredits(1_000L)));
-    WalletSagaService walletSaga =
-        new WalletSagaService(
-            externalWallet,
-            new InMemoryWalletSagaJournal(),
-            new RustWalletLedgerPortV1(authority.cashSession()),
-            ignored -> Money.zero(),
-            ACCOUNT_ID);
-    WalletSagaResult result =
-        walletSaga.execute(
-            WalletSagaCommand.deposit(
-                commandId, ACCOUNT_ID, amount, authority.observation().tick()));
+    ProbeWalletHostPort externalWallet =
+        new ProbeWalletHostPort(Money.ofCredits(1_000L));
+    WalletShortTransactionResultV1 result =
+        new RustWalletShortTransactionExecutorV1(
+                authority.cashSession(), externalWallet, ACCOUNT_ID)
+            .execute(WalletShortTransactionModeV1.DEPOSIT, amount, commandId);
     if (result.outcome() != WalletSagaOutcome.COMPLETED) {
       throw new IllegalStateException(
           "Rust sequence-advancing deposit failed: "
-              + result.diagnosticCode().orElse("no diagnostic"));
+              + result.diagnosticCode());
+    }
+  }
+
+  /** 原生探针的确定性外部钱包，只验证 ABI122 宿主调用连通性。 */
+  private static final class ProbeWalletHostPort implements WalletHostPortV1 {
+    private Money balance;
+
+    private ProbeWalletHostPort(Money balance) {
+      this.balance = Objects.requireNonNull(balance, "balance");
+    }
+
+    private Money balance() {
+      return balance;
+    }
+
+    @Override
+    public Money observeExactBalance() {
+      return balance;
+    }
+
+    @Override
+    public ApplyResultV1 applyExactOnce(
+        String accountId,
+        Money expectedBalanceBefore,
+        Money expectedBalanceAfter,
+        Money expectedWalletDelta,
+        String idempotencyToken,
+        String attemptId) {
+      if (!ACCOUNT_ID.equals(accountId)) {
+        return ApplyResultV1.unknown("probe-account-mismatch");
+      }
+      if (balance.equals(expectedBalanceAfter)) {
+        return ApplyResultV1.applied(true);
+      }
+      if (!balance.equals(expectedBalanceBefore)) {
+        return ApplyResultV1.unknown("probe-balance-conflict");
+      }
+      balance = expectedBalanceAfter;
+      return ApplyResultV1.applied(false);
     }
   }
 

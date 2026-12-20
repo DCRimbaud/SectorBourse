@@ -31,6 +31,7 @@ use sxb_statestore::AccountsPartV1;
 use sxb_types::GenerationId;
 
 mod account_valuation;
+mod campaign_start_configuration;
 mod cash_sellable_quantity;
 mod committed_stock_risk_projection;
 mod commodity_cashflow_ledger;
@@ -65,16 +66,24 @@ mod fund_ledger;
 mod fundamental_price_anchor;
 mod generation_assembly;
 mod holding_price_display;
+mod host_runtime_bootstrap;
 mod industry_disruption_valuation;
 mod ledger_tick;
 mod live_committed_transaction;
+mod live_market_advance;
+#[cfg(test)]
+mod live_market_session_tests;
+mod live_market_state;
 mod live_runtime;
+#[path = "live_runtime_codec_v2.rs"]
 mod live_runtime_codec;
 mod live_runtime_risk;
 mod live_termination;
+mod market_day_open_derivation;
 mod market_performance_period;
 mod market_period_return;
 mod market_return_presentation;
+mod market_session_codec;
 mod monthly_dividend_income_projection;
 mod monthly_dividend_wallet_candidates;
 mod npc_equity_bootstrap_valuation;
@@ -112,10 +121,14 @@ mod terminal_display_settings_policy;
 mod ui_data_chain_validator;
 mod wallet_effect_spine;
 mod wallet_journal;
+mod wallet_short_transaction;
 
 pub use account_valuation::{
     account_unrealized_pnl_summary, AccountPnlPositionV1, AccountPnlSummaryV1,
     UnrealizedPnlDirectionV1,
+};
+pub use campaign_start_configuration::{
+    CampaignStartConfigurationErrorV1, CampaignStartConfigurationV1,
 };
 pub use cash_sellable_quantity::{cash_sellable_long_units, CashSellableQuantityErrorV1};
 pub use committed_stock_risk_projection::{
@@ -247,6 +260,10 @@ pub use generation_assembly::{
     GenerationPublicationAssemblyV1, HistoryPartV1, LegacyHistoryPartV1,
 };
 pub use holding_price_display::holding_average_cost_price_text;
+pub use host_runtime_bootstrap::{
+    decode_host_runtime_bootstrap_json, HostRuntimeBootstrapErrorCodeV1,
+    HostRuntimeBootstrapErrorV1, HostRuntimeBootstrapResultV1,
+};
 pub use industry_disruption_valuation::{
     lost_income_minor_units_v1, project_industry_disruption_for_companies_v1,
     project_industry_disruption_for_company_v1, project_industry_disruption_from_observations_v1,
@@ -260,7 +277,18 @@ pub use industry_disruption_valuation::{
     MILLI_DAYS_PER_DAY_V1, ONE_DAY_MILLI_V1, ONE_HUNDRED_TWENTY_DAY_MILLI_V1, SIXTY_DAY_MILLI_V1,
 };
 pub use ledger_tick::{market_ledger_tick, LedgerTickError};
-pub use live_committed_transaction::live_committed_state_hash;
+pub use live_committed_transaction::{
+    live_committed_state_hash, live_committed_state_hash_v2, live_committed_state_hash_v3,
+    live_committed_state_hash_v4,
+};
+pub use live_market_advance::{
+    advance_live_market_session, validate_live_market_side_domain_clock_state,
+    LiveCompanyDayObservationV1, LiveMarketAdvanceOutcomeV1, LiveMarketAdvancePlanV1,
+    LiveMarketSideDomainStateV1,
+};
+pub use live_market_state::{
+    LiveFillImpactProjectionV1, LiveMarketAdvanceReceiptV1, LiveMarketStateV1, LiveMarketViewV1,
+};
 pub use live_runtime::{
     CommodityMarketEvidenceV1, CommodityTradePreviewV1, DebtRepaymentResultV1,
     DebtRepaymentStatusV1, LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1,
@@ -282,6 +310,11 @@ pub use market_period_return::{
 };
 pub use market_return_presentation::{
     project_market_return_presentation, MarketReturnPresentationV1, MarketReturnStatusV1,
+};
+pub use market_session_codec::{
+    decode_live_market_state, decode_market_impact_policy, decode_market_session_clock,
+    encode_live_market_state, encode_market_impact_policy, encode_market_session_clock,
+    market_advance_request_hash,
 };
 pub use monthly_dividend_income_projection::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,
@@ -437,6 +470,16 @@ pub use wallet_effect_spine::{
 pub use wallet_journal::{
     decode_wallet_journal, encode_wallet_journal, SagaState, WalletIntent,
     WalletSagaJournalSnapshotV1, WalletSagaMode, WalletSnapshot,
+};
+pub use wallet_short_transaction::{
+    WalletShortTransactionCandidateV1, WalletShortTransactionCommitErrorV1,
+    WalletShortTransactionCompensationOutcomeV1, WalletShortTransactionCompensationV1,
+    WalletShortTransactionCompleteOutcomeV1, WalletShortTransactionErrorV1,
+    WalletShortTransactionFenceV1, WalletShortTransactionModeV1, WalletShortTransactionOutcomeV1,
+    WalletShortTransactionOwnerV1, WalletShortTransactionPlanViewV1,
+    WalletShortTransactionPreparationV1, WalletShortTransactionRequestV1,
+    WalletShortTransactionResultV1, WalletShortTransactionStatusKindV1,
+    WalletShortTransactionStatusV1,
 };
 
 /// 应用协调层的稳定错误。
