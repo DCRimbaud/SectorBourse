@@ -29,7 +29,8 @@ import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
 
 /** 停产现金流暴露与差分重估的测试专用确定性端口夹具。 */
 public final class TestIndustryDisruptionValuationPortV1
-    implements CoreSessionRuntime.IndustryDisruptionValuationPortV1 {
+    implements org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1
+        .IndustryDisruptionValuationPortV1 {
   /** 共享无状态夹具。 */
   public static final TestIndustryDisruptionValuationPortV1 INSTANCE =
       new TestIndustryDisruptionValuationPortV1();

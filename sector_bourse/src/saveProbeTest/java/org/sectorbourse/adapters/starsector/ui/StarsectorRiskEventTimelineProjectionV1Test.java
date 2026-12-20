@@ -11,18 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
 import org.sectorbourse.adapters.starsector.ui.RiskEventTimelineViewV1.EventKindV1;
 import org.sectorbourse.adapters.starsector.ui.RiskEventTimelineViewV1.SeverityV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
-import org.sectorbourse.bootstrap.runtime.RuntimeIdentityTestFactory;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
-import org.sectorbourse.contracts.ledger.LedgerPartitionVersion;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.order.OrderEventV1;
@@ -33,12 +31,15 @@ import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.StockRiskReasonCodeV1;
 import org.sectorbourse.contracts.risk.StockRiskResultV1;
+import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
+import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
+import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
+import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
 
 class StarsectorRiskEventTimelineProjectionV1Test {
   private static final String ACCOUNT_ID = "account-a";
   private static final String GENERATION = "0000000001";
   private static final String HASH_A = repeat('a');
-  private static final String HASH_B = repeat('b');
 
   @Test
   void serializesEmptySnapshotAndAcceptsEmptyProjection() {
@@ -136,34 +137,35 @@ class StarsectorRiskEventTimelineProjectionV1Test {
                     + "\"diagnosticCode\":null}"));
   }
 
-  private static CoreSessionRuntimeReadSnapshotV1 snapshot(
+  private static TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot(
       List<OrderReadViewV1> orders, StockRiskResultV1 riskResult) {
-    return new CoreSessionRuntimeReadSnapshotV1(
-        RuntimeIdentityTestFactory.create(new GenerationId(GENERATION), HASH_A),
-        account(),
-        Collections.emptyList(),
-        orders,
-        Collections.emptyList(),
+    CashTradingObservationV1 observation =
+        new CashTradingObservationV1(new GenerationId(GENERATION), 0L, 1L, 0L, HASH_A);
+    CashTradingAccountReadViewV1 account =
+        new CashTradingAccountReadViewV1(
+            observation,
+            ACCOUNT_ID,
+            Money.ofMinorUnits(1_000L),
+            Money.ofMinorUnits(1_000L),
+            Money.zero(),
+            Collections.<CashTradingAccountReadViewV1.PositionV1>emptyList(),
+            CashTradingAccountReadViewV1.RealizedPnlV1.unavailable("TEST", "UNAVAILABLE"));
+    CashTradingOrderReadViewV1 orderView =
+        new CashTradingOrderReadViewV1(
+            observation, ACCOUNT_ID, null, null, CashTradingOrderScopeV1.ALL, orders);
+    return new TradingRuntimeSessionV1.CommittedSnapshotV1(
+        observation,
+        "rev-test",
+        account,
+        orderView,
+        Collections.emptyMap(),
         null,
         Collections.emptyMap(),
         Collections.emptyMap(),
-        riskResult,
-        Collections.emptyMap(),
-        Collections.emptyMap(),
-        Collections.emptyList());
-  }
-
-  private static CashAccountSnapshotV1 account() {
-    Money cash = Money.ofMinorUnits(1_000L);
-    return new CashAccountSnapshotV1(
-        ACCOUNT_ID,
-        LedgerPartitionVersion.of(1L),
-        HASH_B,
-        cash,
-        cash,
-        Money.zero(),
-        Money.zero(),
-        cash);
+        Optional.ofNullable(riskResult),
+        Collections.emptyList(),
+        0L,
+        0L);
   }
 
   private static OrderReadViewV1 orderWithEvents() {

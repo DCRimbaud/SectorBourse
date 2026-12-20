@@ -26,9 +26,7 @@ import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBo
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.CompanyDisplayNameSettings;
 import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
-import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyDisplayNameOverridesV1;
@@ -39,6 +37,7 @@ import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.risk.StockRiskPositionValuationV1;
 import org.sectorbourse.contracts.risk.StockRiskResultV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
+import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 
 /** 把月度模拟股息写入原版月报的 EconomyTickListener。 */
 public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyTickListener {
@@ -62,7 +61,7 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
         return;
       }
       TradingRuntimeSessionV1 runtime = runtimeOptional.get();
-      CoreSessionRuntimeReadSnapshotV1 snapshot =
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot =
           runtime.readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       Map<String, Long> signedPositions = signedPositions(snapshot);
       if (signedPositions.isEmpty()) {
@@ -106,7 +105,8 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
     return iterationsPerMonth > 0 && iterIndex == iterationsPerMonth - 1;
   }
 
-  private static Map<String, Long> signedPositions(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static Map<String, Long> signedPositions(
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot) {
     Map<String, Long> result = new TreeMap<String, Long>();
     Optional<StockRiskResultV1> riskResult = snapshot.riskResult();
     if (riskResult.isPresent() && riskResult.get().snapshot().isPresent()) {
@@ -116,8 +116,8 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
       }
       return result;
     }
-    for (PositionLotV1 lot : snapshot.positions()) {
-      addSignedUnits(result, lot.instrumentId(), lot.signedQuantity());
+    for (CashTradingAccountReadViewV1.LotV1 lot : snapshot.positionLots()) {
+      addSignedUnits(result, lot.instrumentId(), lot.signedQuantityUnits());
     }
     return result;
   }
@@ -133,10 +133,10 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
     }
   }
 
-  private static Map<String, Price> cleanMarks(CoreSessionRuntimeReadSnapshotV1 snapshot) {
+  private static Map<String, Price> cleanMarks(
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot) {
     Map<String, Price> result = new TreeMap<String, Price>();
-    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry :
-        snapshot.marketStates().entrySet()) {
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : snapshot.markets().entrySet()) {
       result.put(entry.getKey(), entry.getValue().snapshot().cleanMark());
     }
     return result;

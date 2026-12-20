@@ -4468,6 +4468,10 @@
       "text": "Save and fully reload the campaign before trying again.",
       "maxLength": 64
     },
+    "sxb.ui.wallet.recovery.compensated": {
+      "text": "Compensation confirmed; save and reload",
+      "maxLength": 40
+    },
     "sxb.ui.wallet.recovery.not_applied": {
       "text": "Wallet not applied",
       "maxLength": 24

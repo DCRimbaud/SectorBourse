@@ -67,7 +67,7 @@ import org.sectorbourse.adapters.persistence.memory.MarginCapacitySnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.RuntimeLedgerSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StockBorrowPoolSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
@@ -8996,7 +8996,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     requireOpen();
     String requiredInstrument = requireText(instrumentId, "instrumentId");
     if (maximumSamples <= 0
-        || maximumSamples > CoreSessionRuntimeReadSnapshotV1.MAX_RECENT_PRICE_SAMPLES) {
+        || maximumSamples > TradingRuntimeSessionV1.MAX_PRICE_HISTORY_PAGE_SAMPLES) {
       throw new IllegalArgumentException("maximumSamples is outside the read page range");
     }
     if ((beforeDayId == null) != (beforeTick == null)) {
