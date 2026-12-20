@@ -75,7 +75,7 @@ fn day_command(
             0,
             0,
             None,
-            MarginLeverageV1::cash(),
+            MarginLeverageV1::defaults(),
             fill_policy,
         )?,
     )
