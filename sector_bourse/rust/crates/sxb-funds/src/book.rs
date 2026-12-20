@@ -4,7 +4,7 @@
 //! 额度、订单状态、NAV 或事件记录。订单确认只固化外部发布的 NAV，结算只产生账本意图，
 //! 账本交易身份必须由外部在真实提交后回报。
 //!
-//! 最近修改：2026-12-08 23:55:00 +08:00
+//! 最近修改：2026-12-20
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -1855,11 +1855,62 @@ impl FundBookV1 {
                 ));
             }
             order.validate()?;
+            // 订单身份、窗口日程与日额度由创建路径冻结，恢复时必须与定义和当前状态闭合。
+            if order_id
+                != &derive_order_id(
+                    order.account_id(),
+                    order.fund_id(),
+                    order.client_request_id(),
+                )?
+            {
+                return Err(FundError::new(
+                    FundErrorCodeV1::InvalidState,
+                    "fundOrder.orderId",
+                    "fund order identity does not match its account, fund and client request",
+                ));
+            }
+            let definition = self
+                .definitions
+                .get(order.fund_id())
+                .ok_or_else(|| invalid_state("fund order references an unknown fund"))?;
+            let schedule = definition
+                .calendar_policy()
+                .schedule_for_cutoff(order.nav_cutoff_tick())?;
+            if order.confirmation_tick() != schedule.confirmation_tick()
+                || order.settlement_tick() != schedule.settlement_tick()
+                || order.quota_day() != schedule.quota_day()
+            {
+                return Err(FundError::new(
+                    FundErrorCodeV1::InvalidState,
+                    "fundOrder.schedule",
+                    "fund order timing does not match its fund calendar policy",
+                ));
+            }
         }
         if build_client_index(&self.orders)? != self.client_requests {
             return Err(invalid_state(
                 "client request index does not match fund orders",
             ));
+        }
+        // 日额度只由仍保留 accepted 字段的订单占用，取消或拒绝后逐日汇总必须归零。
+        let mut expected_quota_usage = BTreeMap::new();
+        for order in self.orders.values() {
+            let amount = order.accepted_amount().map_or(0, Money::minor_units);
+            let units = order.accepted_units().map_or(0, Quantity::units);
+            if amount == 0 && units == 0 {
+                continue;
+            }
+            let entry = expected_quota_usage
+                .entry((order.fund_id().to_owned(), order.quota_day()))
+                .or_insert((0_i64, 0_i64));
+            entry.0 = entry
+                .0
+                .checked_add(amount)
+                .ok_or_else(|| arithmetic("fundQuotaUsage.usedSubscriptionAmount"))?;
+            entry.1 = entry
+                .1
+                .checked_add(units)
+                .ok_or_else(|| arithmetic("fundQuotaUsage.usedRedemptionUnits"))?;
         }
         for (fund_id, history) in &self.quota_usage {
             let definition = self
@@ -1880,6 +1931,33 @@ impl FundBookV1 {
                         "quota usage exceeds the configured daily limit",
                     ));
                 }
+                let expected = expected_quota_usage
+                    .get(&(fund_id.clone(), *day))
+                    .copied()
+                    .unwrap_or((0, 0));
+                if usage.used_subscription_amount().minor_units() != expected.0
+                    || usage.used_redemption_units() != expected.1
+                {
+                    return Err(FundError::new(
+                        FundErrorCodeV1::InvalidState,
+                        "fundQuotaUsage",
+                        "quota usage does not close with accepted fund orders",
+                    ));
+                }
+            }
+        }
+        for (fund_id, day) in expected_quota_usage.keys() {
+            if self
+                .quota_usage
+                .get(fund_id)
+                .and_then(|history| history.get(day))
+                .is_none()
+            {
+                return Err(FundError::new(
+                    FundErrorCodeV1::InvalidState,
+                    "fundQuotaUsage",
+                    "accepted fund order has no matching quota usage record",
+                ));
             }
         }
         for (termination_id, record) in &self.termination_records {
@@ -1888,14 +1966,32 @@ impl FundBookV1 {
                 .get(record.fund_id())
                 .ok_or_else(|| invalid_state("termination record references an unknown fund"))?;
             record.validate()?;
+            // 终止记录必须与 runtime 及历史中的最终 NAV 快照三方一致，不能只校验各自哈希。
+            let snapshot = self
+                .snapshots
+                .get(record.fund_id())
+                .and_then(|history| {
+                    history
+                        .values()
+                        .find(|value| value.snapshot_id() == record.final_nav_snapshot_id())
+                })
+                .ok_or_else(|| invalid_state("termination record final NAV snapshot is missing"))?;
             if termination_id != record.termination_id()
                 || runtime.status() != FundTerminationStatusV1::Terminated
                 || runtime.termination_id() != Some(termination_id)
+                || runtime.termination_started_tick() != Some(record.started_tick())
+                || runtime.termination_completed_tick() != Some(record.completed_tick())
                 || runtime.final_nav_snapshot_id() != Some(record.final_nav_snapshot_id())
                 || runtime.final_nav() != Some(record.final_nav())
+                || snapshot.nav() != record.final_nav()
+                || snapshot.game_day() != record.certified_game_day()
+                || snapshot.source_version() != record.source_version()
+                || snapshot.published_tick() > record.completed_tick()
             {
-                return Err(invalid_state(
-                    "termination record does not close with fund runtime",
+                return Err(FundError::new(
+                    FundErrorCodeV1::InvalidState,
+                    "terminationRecord",
+                    "termination record does not close with fund runtime and final NAV snapshot",
                 ));
             }
         }

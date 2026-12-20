@@ -11,10 +11,12 @@
 //! 已知风险：
 //!   未知或缺失字段、重复键、范围错误、哈希不符、非规范 round-trip 和超限输入都必须失败。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 use crate::contracts::{AccountCode, LedgerStatus, LedgerTransactionKind};
-use crate::{LedgerError, LedgerErrorCode, LedgerPosting, LedgerSnapshot, LedgerTransaction};
+use crate::{
+    InMemoryLedger, LedgerError, LedgerErrorCode, LedgerPosting, LedgerSnapshot, LedgerTransaction,
+};
 use serde::de::Deserializer;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -85,6 +87,8 @@ pub fn decode_snapshot(source: &str) -> Result<LedgerSnapshot, LedgerError> {
     if snapshot.state_hash() != document.state_hash {
         return Err(codec_error("ledger snapshot hash mismatch"));
     }
+    // 快照是已提交账本的状态载体，必须同时满足恢复入口的全部闭合条件。
+    InMemoryLedger::restore_snapshot(&snapshot)?;
     if encode_snapshot(&snapshot)? != source {
         return Err(codec_error("ledger snapshot is not canonical"));
     }

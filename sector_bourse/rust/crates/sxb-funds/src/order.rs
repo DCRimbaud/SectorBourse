@@ -4,7 +4,7 @@
 //! 排队位置和待确认数量；确认后固化 NAV、费用和现金/份额换算。真正现金与份额变化由外部
 //! 账本提交，本模块只发出可幂等的结算意图并在账本回报后记录交易身份。
 //!
-//! 最近修改：2026-12-08 23:55:00 +08:00
+//! 最近修改：2026-12-20
 
 use serde::{Deserialize, Serialize};
 use sxb_types::{Money, Price, Quantity};
@@ -627,6 +627,13 @@ impl FundOrderV1 {
         require_non_negative_tick(self.nav_cutoff_tick, "fundOrder.navCutoffTick")?;
         require_non_negative_tick(self.confirmation_tick, "fundOrder.confirmationTick")?;
         require_non_negative_tick(self.settlement_tick, "fundOrder.settlementTick")?;
+        if self.submitted_tick > self.nav_cutoff_tick {
+            return Err(FundError::new(
+                FundErrorCodeV1::InvalidTime,
+                "fundOrder.submittedTick",
+                "fund order was submitted after its selected NAV cutoff",
+            ));
+        }
         if self.confirmation_tick < self.nav_cutoff_tick
             || self.settlement_tick < self.confirmation_tick
             || self.submission_sequence == 0
@@ -1192,7 +1199,9 @@ fn validate_request_fields(order: &FundOrderV1) -> Result<(), FundError> {
         FundOrderSideV1::Redeem => {
             if order.requested_units.is_none()
                 || order.requested_amount.is_some()
-                || order.requested_units.is_some_and(|value| value <= 0)
+                || order
+                    .requested_units
+                    .is_some_and(|value| !valid_positive_quantity(value))
             {
                 return Err(FundError::new(
                     FundErrorCodeV1::InvalidState,
@@ -1270,10 +1279,11 @@ fn validate_status_fields(order: &FundOrderV1) -> Result<(), FundError> {
         }
         FundOrderStatusV1::Queued => no_confirmation && no_ledger && queued_full,
         FundOrderStatusV1::Confirmed => {
-            has_confirmation && no_ledger && order.queue_position.is_none()
+            has_confirmation && no_ledger && accepted_full && order.queue_position.is_none()
         }
         FundOrderStatusV1::SettlementPending => {
             has_confirmation
+                && accepted_full
                 && order.settlement_prepared_tick.is_some()
                 && order.settled_tick.is_none()
                 && order.ledger_transaction_id.is_none()
@@ -1281,6 +1291,7 @@ fn validate_status_fields(order: &FundOrderV1) -> Result<(), FundError> {
         }
         FundOrderStatusV1::Settled => {
             has_confirmation
+                && accepted_full
                 && order.settlement_prepared_tick.is_some()
                 && order.settled_tick.is_some()
                 && order.ledger_transaction_id.is_some()
@@ -1355,8 +1366,14 @@ fn validate_status_fields(order: &FundOrderV1) -> Result<(), FundError> {
                     "confirmed fee is missing",
                 )
             })?;
-        if units <= 0
-            || gross.minor_units() <= 0
+        if !valid_positive_quantity(units) {
+            return Err(FundError::new(
+                FundErrorCodeV1::InvalidState,
+                "fundOrder.confirmedUnits",
+                "confirmed units must be positive and within the quantity limit",
+            ));
+        }
+        if gross.minor_units() <= 0
             || fee.minor_units() < 0
             || net.minor_units() < 0
             || gross.checked_sub(fee)? != net
@@ -1410,6 +1427,10 @@ fn validate_status_fields(order: &FundOrderV1) -> Result<(), FundError> {
         require_identifier(value.clone(), "fundOrder.reasonCode", 96)?;
     }
     Ok(())
+}
+
+fn valid_positive_quantity(units: i64) -> bool {
+    units > 0 && Quantity::from_units(units).is_ok()
 }
 
 fn settlement_intent_hash(
