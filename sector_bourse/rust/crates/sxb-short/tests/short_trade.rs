@@ -189,6 +189,67 @@ fn open_short_keeps_gross_proceeds_restricted_and_charges_fee_from_cash_free(
 }
 
 #[test]
+fn reserved_open_uses_free_cash_for_fee_shortfall_and_rejects_insufficient_top_up(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let borrow = borrow(10, StockBorrowContractStatusV1::Active)?;
+    let input = open_input("tx-open-topup", "fill-open-topup", 10, 10, 10, 1)?
+        .with_order_reservation(credits(9)?);
+    let plan = ShortOpenFillPlanV1::create(input, &borrow)?;
+    let mut ledger = InMemoryLedger::new();
+    fund_cash_free(&mut ledger, 10)?;
+    ledger.commit(LedgerTransaction::new(
+        "tx-reserve".to_owned(),
+        ACCOUNT.to_owned(),
+        "idem-reserve".to_owned(),
+        0,
+        LedgerTransactionKind::TradeSettlement,
+        LedgerStatus::Committed,
+        None,
+        None,
+        None,
+        None,
+        vec![
+            LedgerPosting::debit_posting(AccountCode::CashReservedOrder, credits(9)?)?,
+            LedgerPosting::credit_posting(AccountCode::CashFree, credits(9)?)?,
+        ],
+    )?)?;
+    assert_eq!(
+        ledger.commit(plan.transaction().clone())?,
+        CommitResult::Committed
+    );
+    let projection = ledger.account_projection(ACCOUNT);
+    assert_eq!(
+        projection
+            .balance_of(AccountCode::CashReservedOrder)
+            .net_debit()?,
+        Money::zero()
+    );
+    assert_eq!(
+        projection.balance_of(AccountCode::CashFree).net_debit()?,
+        Money::zero()
+    );
+    assert_eq!(
+        projection
+            .balance_of(AccountCode::CashRestrictedShort)
+            .net_debit()?,
+        credits(100)?
+    );
+    assert_eq!(
+        projection.balance_of(AccountCode::FeeExpense).debit(),
+        credits(10)?
+    );
+
+    let insufficient = open_input("tx-open-topup-fail", "fill-open-topup-fail", 10, 10, 10, 0)?
+        .with_order_reservation(credits(9)?);
+    let error = match ShortOpenFillPlanV1::create(insufficient, &borrow) {
+        Ok(_) => return Err("fee shortfall without free cash must be rejected".into()),
+        Err(error) => error,
+    };
+    assert_eq!(error.code(), ShortTradeErrorCode::InsufficientCash);
+    Ok(())
+}
+
+#[test]
 fn reserved_cover_plan_accepts_loss_with_released_order_cash(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let borrow = borrow(10, StockBorrowContractStatusV1::Active)?;

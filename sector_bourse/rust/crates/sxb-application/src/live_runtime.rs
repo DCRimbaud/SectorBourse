@@ -8499,12 +8499,7 @@ impl LiveCashStockRuntimeV1 {
         let reserved_cash = reservation
             .total_cash_reservation()
             .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-        if fee > reserved_cash {
-            return Err(failure(
-                LiveRuntimeErrorCode::InsufficientCash,
-                "short fill fee exceeds its order reservation",
-            ));
-        }
+        let available_cash_free = self.cash_balance(order.account_id())?;
         let transaction_id = format!("tx-{fill_id}");
         let transaction_idempotency_key = stable_token(
             "live-short-open-fill-transaction",
@@ -8556,12 +8551,18 @@ impl LiveCashStockRuntimeV1 {
             quantity,
             fill_price,
             fee,
-            fee,
+            available_cash_free,
         )
         .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?
         .with_order_reservation(reserved_cash);
-        let plan = ShortOpenFillPlanV1::create(input, &contract)
-            .map_err(|error| child(LiveRuntimeErrorCode::InvalidCommand, error))?;
+        let plan = ShortOpenFillPlanV1::create(input, &contract).map_err(|error| {
+            let code = if error.code() == ShortTradeErrorCode::InsufficientCash {
+                LiveRuntimeErrorCode::InsufficientCash
+            } else {
+                LiveRuntimeErrorCode::InvalidCommand
+            };
+            child(code, error)
+        })?;
         let mut short_book = if let Some(book) = self.short_position_books.get(order.account_id()) {
             book.clone()
         } else {
