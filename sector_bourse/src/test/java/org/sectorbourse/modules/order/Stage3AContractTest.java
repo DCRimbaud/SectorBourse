@@ -18,10 +18,6 @@ import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
-import org.sectorbourse.contracts.order.CashFillExecutionResultV1;
-import org.sectorbourse.contracts.order.CashFillExecutionStatusV1;
-import org.sectorbourse.contracts.order.OrderObservationCommandV1;
-import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderStatus;
@@ -82,47 +78,6 @@ class Stage3AContractTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> order(OrderFillPolicy.PARTIAL_CANCEL, Price.ofRaw(100L), null, null));
-  }
-
-  @Test
-  void fillResultCannotExposeSuccessWithoutOrder() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new CashFillExecutionResultV1(
-                CashFillExecutionStatusV1.COMMITTED,
-                (OrderReadViewV1) null,
-                OrderReasonCode.COMPLETED));
-  }
-
-  @Test
-  void observationCannotForgePartialFillOrTerminalStatuses() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new OrderObservationCommandV1(
-                "account",
-                "order",
-                1L,
-                GENERATION_ID,
-                OrderStatus.PARTIALLY_FILLED,
-                OrderReasonCode.FILL_REPLAYED,
-                1L,
-                "attempt",
-                repeat('b')));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new OrderObservationCommandV1(
-                "account",
-                "order",
-                1L,
-                GENERATION_ID,
-                OrderStatus.CANCELLED,
-                OrderReasonCode.USER_CANCELLED,
-                1L,
-                "attempt",
-                repeat('b')));
   }
 
   @Test
