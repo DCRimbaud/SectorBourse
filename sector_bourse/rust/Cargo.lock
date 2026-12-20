@@ -434,6 +434,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sxb-flight-recorder"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "sxb-funds"
 version = "0.1.0"
 dependencies = [
@@ -442,6 +449,21 @@ dependencies = [
  "sxb-canonical",
  "sxb-math",
  "sxb-types",
+]
+
+[[package]]
+name = "sxb-incident"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
+name = "sxb-incident-store"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+ "sxb-incident",
 ]
 
 [[package]]
@@ -496,6 +518,13 @@ dependencies = [
 [[package]]
 name = "sxb-math"
 version = "0.1.0"
+
+[[package]]
+name = "sxb-operation-context"
+version = "0.1.0"
+dependencies = [
+ "sxb-canonical",
+]
 
 [[package]]
 name = "sxb-orders"
@@ -571,6 +600,13 @@ dependencies = [
  "sxb-ledger",
  "sxb-risk",
  "sxb-types",
+]
+
+[[package]]
+name = "sxb-sim"
+version = "0.1.0"
+dependencies = [
+ "sha2",
 ]
 
 [[package]]

@@ -25,6 +25,11 @@ members = [
   "crates/sxb-legacy-snapshot-import",
   "crates/sxb-application",
   "crates/sxb-protocol",
+  "crates/sxb-operation-context",
+  "crates/sxb-flight-recorder",
+  "crates/sxb-incident",
+  "crates/sxb-incident-store",
+  "crates/sxb-sim",
 ]
 resolver = "2"
 

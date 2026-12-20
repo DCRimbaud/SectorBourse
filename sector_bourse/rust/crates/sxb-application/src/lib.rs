@@ -108,6 +108,7 @@ mod sector_bourse_journal;
 mod source_pressure;
 mod terminal_acceptance_report_projection;
 mod terminal_display_settings_policy;
+mod ui_data_chain_validator;
 mod wallet_effect_spine;
 mod wallet_journal;
 
@@ -412,6 +413,15 @@ pub use terminal_display_settings_policy::{
     resolve_terminal_display_settings, TerminalDisplaySettingsInputV1,
     TerminalDisplaySettingsResolutionV1, TerminalDisplaySettingsV1,
     TerminalDisplaySettingsWarningV1, TerminalWorkspaceV1,
+};
+pub use ui_data_chain_validator::{
+    parse_ui_data_chain_manifest_json, validate_ui_data_chain, validate_ui_data_chain_json,
+    UiActionContractV1, UiActionPostconditionV1, UiDataChainEntryKindV1, UiDataChainEntryV1,
+    UiDataChainErrorCodeV1, UiDataChainHandlersV1, UiDataChainInventoryItemV1,
+    UiDataChainInventoryV1, UiDataChainManifestV1, UiDataChainSourceOwnerV1, UiDataChainSourceV1,
+    UiDataChainStateV1, UiDataChainValidationReportV1, UiDataChainValidationSummaryV1,
+    UiDataChainViolationV1, UiDecorationConstantV1, UiReadOnlyViewModelV1, UiStrictParserV1,
+    UiViewportContractV1, UiViewportOverflowPolicyV1, UI_DATA_CHAIN_MANIFEST_SCHEMA_VERSION_V1,
 };
 pub use wallet_effect_spine::{
     WalletEffectCallbackDispositionV1, WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1,
