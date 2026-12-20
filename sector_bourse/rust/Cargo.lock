@@ -500,9 +500,13 @@ dependencies = [
  "sxb-corporate",
  "sxb-funds",
  "sxb-ledger",
+ "sxb-market",
  "sxb-orders",
+ "sxb-positions",
  "sxb-products",
+ "sxb-risk",
  "sxb-settlement",
+ "sxb-short",
  "sxb-statestore",
  "sxb-types",
 ]

@@ -25,6 +25,7 @@ mod json;
 mod legacy_accounts_codec;
 mod legacy_journal_codec;
 mod legacy_json;
+mod legacy_live_runtime;
 mod legacy_market_codec;
 mod legacy_sealed_market_codec;
 mod model;

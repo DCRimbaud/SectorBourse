@@ -15,9 +15,13 @@ sxb-canonical.workspace = true
 sxb-corporate.workspace = true
 sxb-funds.workspace = true
 sxb-ledger.workspace = true
+sxb-market.workspace = true
 sxb-orders.workspace = true
+sxb-positions.workspace = true
 sxb-products.workspace = true
+sxb-risk.workspace = true
 sxb-settlement.workspace = true
+sxb-short.workspace = true
 sxb-statestore.workspace = true
 sxb-types.workspace = true
 
