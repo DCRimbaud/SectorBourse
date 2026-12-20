@@ -43,7 +43,8 @@ const SCHEMA_VERSION: u32 = 1;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AdvanceMarketSessionRequest {
     schema_version: u32,
-    request_id: String,
+    #[serde(default)]
+    request_id: Option<String>,
     expected_generation: String,
     expected_sequence: u64,
     target: MarketTargetDto,
@@ -247,16 +248,28 @@ fn advance_market_session_inner(
     if let Some(object) = request_value.as_object_mut() {
         object.remove("expectedGeneration");
         object.remove("expectedSequence");
+        if object.get("requestId").is_some_and(Value::is_null) {
+            object.remove("requestId");
+        }
     }
     let request_hash = market_advance_request_hash(&request_value).map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-MARKET-ADVANCE-REQUEST", before.clone())
             .diagnostic_with(error.to_string())
     })?;
-    if let Some(existing) = entry.committed.market.receipt(&request.request_id) {
+    let request_id = match request.request_id.as_deref() {
+        Some("") => {
+            return Err(LiveFailure::with_observation("SXB-LIVE-REQUEST", before)
+                .diagnostic_with("market advance requestId must not be empty"));
+        }
+        Some(value) => value.to_owned(),
+        None => format!("sxb-market-{request_hash}"),
+    };
+    if let Some(existing) = entry.committed.market.receipt(&request_id) {
         if existing.request_hash() != request_hash {
             return Ok(rejected_response(
                 handle_id,
                 before,
+                &request_id,
                 "IDEMPOTENCY_CONFLICT",
                 "SXB-LIVE-MARKET-ADVANCE-IDEMPOTENCY",
                 "market advance requestId was reused with another payload",
@@ -318,7 +331,7 @@ fn advance_market_session_inner(
             entry.committed.runtime.clone(),
             (*entry.committed.market).clone(),
             side_domains,
-            request.request_id.clone(),
+            request_id.clone(),
             request_hash,
             target,
             observations,
@@ -327,7 +340,7 @@ fn advance_market_session_inner(
         #[cfg(test)]
         DecodedDayOpenInputsV1::Legacy(day_open_facts) => {
             let plan = LiveMarketAdvancePlanV1 {
-                request_id: request.request_id.clone(),
+                request_id: request_id.clone(),
                 request_hash,
                 target,
                 day_open_facts,
@@ -345,7 +358,12 @@ fn advance_market_session_inner(
         Ok(value) => value,
         Err(error) => {
             if is_rejected_domain_error(error.code()) {
-                return Ok(rejected_domain_response(handle_id, before, error));
+                return Ok(rejected_domain_response(
+                    handle_id,
+                    before,
+                    &request_id,
+                    error,
+                ));
             }
             return Err(runtime_failure(error, Some(before)));
         }
@@ -826,6 +844,7 @@ fn is_rejected_domain_error(code: LiveRuntimeErrorCode) -> bool {
 fn rejected_domain_response(
     handle_id: u64,
     before: Observation,
+    request_id: &str,
     error: LiveRuntimeError,
 ) -> LiveHandleResponse {
     let (reason_code, diagnostic_code) = match error.code() {
@@ -849,6 +868,7 @@ fn rejected_domain_response(
     rejected_response(
         handle_id,
         before,
+        request_id,
         reason_code,
         diagnostic_code,
         error
@@ -860,6 +880,7 @@ fn rejected_domain_response(
 fn rejected_response(
     handle_id: u64,
     before: Observation,
+    request_id: &str,
     reason_code: &'static str,
     diagnostic_code: &'static str,
     diagnostic: impl Into<String>,
@@ -869,6 +890,7 @@ fn rejected_response(
         before,
         json!({
             "status": "REJECTED",
+            "requestId": request_id,
             "reasonCode": reason_code,
             "diagnosticCode": diagnostic_code,
             "diagnostic": diagnostic.into(),
@@ -1297,6 +1319,33 @@ mod tests {
         assert_eq!(restored_replay["sequence"], 0);
         assert_eq!(restored_replay["stateHash"], first_hash);
         response(&super::super::close(restored_handle))?;
+        Ok(())
+    }
+
+    #[test]
+    fn market_advance_derives_request_id_when_omitted_and_replays_same_payload(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let initialized = response(&super::super::initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let submitted = submit_buy(handle_id, 0)?;
+        assert_eq!(submitted["status"], "APPLIED");
+        let request = json!({
+            "schemaVersion": 1,
+            "expectedGeneration": "0000000001",
+            "expectedSequence": submitted["sequence"],
+            "target": {"dayId": 1, "localTick": 1},
+            "dayOpenFacts": [],
+            "companyDayObservations": []
+        });
+
+        let applied = dispatch_advance(handle_id, &request)?;
+        assert_eq!(applied["status"], "APPLIED", "{applied}");
+        let committed_sequence = applied["sequence"].clone();
+        let replayed = dispatch_advance(handle_id, &request)?;
+        assert_eq!(replayed["status"], "REPLAYED", "{replayed}");
+        assert_eq!(replayed["sequence"], committed_sequence);
+        assert_eq!(replayed["stateHash"], applied["stateHash"]);
+        response(&super::super::close(handle_id))?;
         Ok(())
     }
 

@@ -79,7 +79,7 @@ pub use termination_price_record_codec::{
     decode_termination_price_record, encode_termination_price_record,
 };
 pub use termination_pricing::{
-    TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
+    derived_id, TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
     TerminationClosingPriceSnapshotV1, TerminationPriceFallbackV1, TerminationPriceRecordOutcomeV1,
     TerminationPriceRecordResultV1, TerminationPriceRequestV1, TerminationReferencePricePolicyV1,
 };

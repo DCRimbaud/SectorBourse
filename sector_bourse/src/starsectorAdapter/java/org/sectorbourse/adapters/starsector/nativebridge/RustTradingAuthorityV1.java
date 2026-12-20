@@ -8,9 +8,6 @@ package org.sectorbourse.adapters.starsector.nativebridge;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -83,14 +80,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /** Rust 权威现金会话。 */
   private final RustAuthoritativeCashSessionV1 cashSession;
 
-  /** 复用同一 live handle 的唯一 NPC 终止宿主适配器。 */
-  private final RustNpcTerminationHostV1 npcTerminationHost;
-
   /** 供 UI 只读的 Rust committed 市场与执行组合会话。 */
   private final RustTradingRuntimeSessionV1 tradingSession;
-
-  /** 从 Rust committed market owner 解码的只读市场投影。 */
-  private final RustCommittedMarketProjectionV1 marketProjection;
 
   /** 只产生原始日开事实的外部规划器；不修改任何已提交市场状态。 */
   private final MarketDayOpenSourceV1 dayOpenSource;
@@ -123,13 +114,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     this.accountId = requireText(accountId, "accountId");
     this.riskPolicyId = requireText(riskPolicyId, "riskPolicyId");
     this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
-    this.npcTerminationHost =
-        new RustNpcTerminationHostV1(cashSession.liveRuntimeClient(), this.accountId);
     this.dayOpenSource = dayOpenSource;
-    this.marketProjection =
-        new RustCommittedMarketProjectionV1(cashSession, this.accountId, identity);
     this.tradingSession =
-        new RustTradingRuntimeSessionV1(cashSession, marketProjection, riskPolicyId);
+        new RustTradingRuntimeSessionV1(cashSession, this.accountId, identity, riskPolicyId);
     this.ownerThread = Thread.currentThread();
   }
 
@@ -231,7 +218,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       authority =
           new RustTradingAuthorityV1(identity, accountId, riskPolicyId, cashSession, dayOpenSource);
       authority.requireCurrentFence();
-      authority.marketProjection.readHostSnapshot();
       return authority;
     } catch (RuntimeException | LinkageError failure) {
       if (authority == null) {
@@ -436,35 +422,18 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     }
     try {
       TerminationSettlementResultV1 result =
-          npcTerminationHost.settle(
-              Objects.requireNonNull(instrumentId, "instrumentId"),
-              Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
+          cashSession
+              .liveRuntimeClient()
+              .executeNpcTermination(
+                  accountId,
+                  Objects.requireNonNull(instrumentId, "instrumentId"),
+                  Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
       terminationAuditPending = result.status() == TerminationSettlementStatusV1.RECOVERY_REQUIRED;
       return result;
     } catch (RuntimeException | LinkageError failure) {
       markFailed("Rust NPC termination failed");
       throw failure;
     }
-  }
-
-  /**
-   * 在当前有界步骤内把单一市场 owner 推进到目标游戏日和 tick。
-   *
-   * <p>跨日时原始日开事实与公司日观察和成交、日切在同一 ABI117 候选中提交；失败不会发布任何部分状态。
-   *
-   * @return 本次是否提交了新的市场位置
-   */
-  public boolean advanceMarketClockTo(
-      long requestedDay,
-      int requestedTick,
-      int maximumSteps,
-      RustCompanyDayObservationSourceV1 companyDaySource) {
-    Objects.requireNonNull(companyDaySource, "companyDaySource");
-    return advanceMarketClockTo(
-        requestedDay,
-        requestedTick,
-        maximumSteps,
-        closedDay -> companyDaySource.observationJson(this, closedDay));
   }
 
   /** 使用轻量日观察回调推进单一 Rust 市场 owner。 */
@@ -481,7 +450,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     CashTradingObservationV1 observation = cashSession.observation();
     long currentDay = observation.dayId();
     int currentTick = Math.toIntExact(observation.tick());
-    int ticksPerDay = marketProjection.readMarketView().primary().dayState().ticksPerDay();
+    int ticksPerDay = tradingSession.ticksPerDay();
     if (requestedDay < currentDay) {
       throw new IllegalArgumentException("market day regression is not permitted");
     }
@@ -507,14 +476,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return executeMarketAdvance(
             observation, Math.addExact(currentDay, 1L), 0, ticksPerDay, companyDaySource)
         .applied();
-  }
-
-  /** 在当前有界步骤内向目标 campaign day 追赶；跨日时每次最多打开下一市场日。 */
-  public boolean advanceToCampaignDay(
-      long campaignDay, int maximumSteps, RustCompanyDayObservationSourceV1 companyDaySource) {
-    Objects.requireNonNull(companyDaySource, "companyDaySource");
-    return advanceToCampaignDay(
-        campaignDay, maximumSteps, closedDay -> companyDaySource.observationJson(this, closedDay));
   }
 
   /** 使用轻量日观察回调追赶 campaign day。 */
@@ -556,38 +517,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
         }
       }
       String companyJson = "[" + String.join(",", companyObservations) + "]";
-      String payload =
-          observation.generationId().value()
-              + "|"
-              + observation.dayId()
-              + ":"
-              + observation.tick()
-              + "|"
-              + targetDay
-              + ":"
-              + targetTick
-              + "|"
-              + factsJson
-              + "|"
-              + companyJson;
-      String requestId =
-          "sxb-market-"
-              + observation.generationId().value()
-              + "-"
-              + observation.dayId()
-              + "-"
-              + observation.tick()
-              + "-"
-              + targetDay
-              + "-"
-              + targetTick
-              + "-"
-              + sha256Hex(payload).substring(0, 16);
       StringBuilder request =
-          new StringBuilder(payload.length() + 384)
-              .append("{\"schemaVersion\":1,\"requestId\":")
-              .append(LiveRuntimeClientV1.JsonWrite.write(requestId))
-              .append(",\"expectedGeneration\":")
+          new StringBuilder(factsJson.length() + companyJson.length() + 384)
+              .append("{\"schemaVersion\":1,\"expectedGeneration\":")
               .append(LiveRuntimeClientV1.JsonWrite.write(observation.generationId().value()))
               .append(",\"expectedSequence\":")
               .append(observation.sequence())
@@ -641,7 +573,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     if (targetDay != Math.addExact(currentDay, 1L)) {
       throw new IllegalStateException("raw day-open planning supports exactly the next market day");
     }
-    Map<String, FillStagedCommitMarketStateV1> carry = marketProjection.readMarketView().markets();
+    Map<String, FillStagedCommitMarketStateV1> carry =
+        tradingSession.readSnapshot(accountId).marketStates();
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planned =
         ((StarsectorMarketDayOpenSource) dayOpenSource).observeRawNextDay(currentDay, carry);
     if (planned.dayId() != targetDay
@@ -658,21 +591,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       throw new IllegalArgumentException(label + " must be one JSON object");
     }
     return checked;
-  }
-
-  private static String sha256Hex(String source) {
-    try {
-      byte[] digest =
-          MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8));
-      StringBuilder out = new StringBuilder(64);
-      for (byte value : digest) {
-        out.append(Character.forDigit((value >>> 4) & 0x0f, 16));
-        out.append(Character.forDigit(value & 0x0f, 16));
-      }
-      return out.toString();
-    } catch (NoSuchAlgorithmException failure) {
-      throw new IllegalStateException("SHA-256 is unavailable", failure);
-    }
   }
 
   /** 在 ABI117 跨日提交后执行商品 mark 和到期结算。 */
@@ -862,7 +780,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public int ticksPerDay() {
     requireOpen();
     requireOwnerThread();
-    return marketProjection.readMarketView().primary().dayState().ticksPerDay();
+    return tradingSession.ticksPerDay();
   }
 
   /** 返回与当前 live handle 同一权威的公司生命周期端口。 */
@@ -1519,12 +1437,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private void requireCurrentFence() {
     requireOpen();
     requireOwnerThread();
-    CashTradingObservationV1 observation = cashSession.observation();
-    if (!marketProjection
-        .identity()
-        .generationId()
-        .value()
-        .equals(observation.generationId().value())) {
+    tradingSession.readSnapshot(accountId);
+    if (!identity.generationId().equals(cashSession.observation().generationId())) {
       throw new IllegalStateException("live market owner generation differs from host identity");
     }
   }

@@ -127,12 +127,12 @@ impl From<&LiquiditySnapshot> for HostQuoteView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SideDomainView {
-    status: &'static str,
-    state_hash: Option<String>,
-    snapshot_json: Option<String>,
-    item_count: Option<usize>,
-    reason_code: Option<&'static str>,
+pub(super) struct SideDomainView {
+    pub(super) status: &'static str,
+    pub(super) state_hash: Option<String>,
+    pub(super) snapshot_json: Option<String>,
+    pub(super) item_count: Option<usize>,
+    pub(super) reason_code: Option<&'static str>,
 }
 
 impl SideDomainView {
@@ -358,14 +358,14 @@ fn build_result(
     }))
 }
 
-struct CompanyDomainViews {
-    company_lifecycle: SideDomainView,
-    company_day: SideDomainView,
-    industry_disruption: SideDomainView,
-    lifecycle_markets: Vec<LifecycleMarketRequest>,
+pub(super) struct CompanyDomainViews {
+    pub(super) company_lifecycle: SideDomainView,
+    pub(super) company_day: SideDomainView,
+    pub(super) industry_disruption: SideDomainView,
+    pub(super) lifecycle_markets: Vec<LifecycleMarketRequest>,
 }
 
-fn company_domain_views(
+pub(super) fn company_domain_views(
     entry: &HandleEntry,
     market: sxb_application::LiveMarketViewV1<'_>,
     observation: &Observation,
@@ -770,7 +770,7 @@ fn termination_store_view(entry: &HandleEntry) -> SideDomainView {
     )
 }
 
-fn company_instrument_id(company_id: &str) -> String {
+pub(super) fn company_instrument_id(company_id: &str) -> String {
     let end = company_id.len().min(61);
     format!("eq.{}", &company_id[..end])
 }

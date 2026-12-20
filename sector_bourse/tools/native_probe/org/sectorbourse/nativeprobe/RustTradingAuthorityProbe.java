@@ -105,7 +105,7 @@ public final class RustTradingAuthorityProbe {
       if (walletResult.outcome() != WalletSagaOutcome.COMPLETED
           || externalWallet.balance().minorUnits() != Money.ofCredits(975L).minorUnits()) {
         throw new IllegalStateException(
-            "Rust ABI122 wallet deposit did not complete: "
+            "Rust ABI125 wallet deposit did not complete: "
                 + walletResult.diagnosticCode());
       }
       CashTradingAccountReadViewV1 deposited =
@@ -113,7 +113,7 @@ public final class RustTradingAuthorityProbe {
       long expectedCash =
           restoredAccount.cashFree().minorUnits() + Money.ofCredits(25L).minorUnits();
       if (deposited.cashFree().minorUnits() != expectedCash) {
-        throw new IllegalStateException("Rust ABI122 wallet deposit did not update cash");
+        throw new IllegalStateException("Rust ABI125 wallet deposit did not update cash");
       }
       WalletShortTransactionResultV1 withdrawal =
           walletTransactions.execute(
@@ -123,14 +123,14 @@ public final class RustTradingAuthorityProbe {
       if (withdrawal.outcome() != WalletSagaOutcome.COMPLETED
           || externalWallet.balance().minorUnits() != Money.ofCredits(980L).minorUnits()) {
         throw new IllegalStateException(
-            "Rust ABI122 wallet withdrawal did not complete: "
+            "Rust ABI125 wallet withdrawal did not complete: "
                 + withdrawal.diagnosticCode());
       }
       deposited = authority.cashSession().readAccount(ACCOUNT_ID);
       long finalCash =
           restoredAccount.cashFree().minorUnits() + Money.ofCredits(20L).minorUnits();
       if (deposited.cashFree().minorUnits() != finalCash) {
-        throw new IllegalStateException("Rust ABI122 wallet withdrawal did not update cash");
+        throw new IllegalStateException("Rust ABI125 wallet withdrawal did not update cash");
       }
       Price terminationPrice =
           marketSource
@@ -309,7 +309,7 @@ public final class RustTradingAuthorityProbe {
     }
   }
 
-  /** 原生探针的确定性外部钱包，只验证 ABI122 宿主调用连通性。 */
+  /** 原生探针的确定性外部钱包，只验证 ABI125 宿主调用连通性。 */
   private static final class ProbeWalletHostPort implements WalletHostPortV1 {
     private Money balance;
 

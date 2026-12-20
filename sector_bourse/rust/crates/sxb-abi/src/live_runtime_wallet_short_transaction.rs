@@ -1,4 +1,4 @@
-//! ABI122 钱包 owner 线程短事务。
+//! ABI125 钱包 owner 线程短事务。
 //!
 //! `PREPARE` 只冻结 Rust 计划与身份，不推进 sequence；`COMPLETE_EFFECT` 只在显式
 //! `CONFIRMED` 回调并成功准备候选时以 `APPLIED` 原子推进 sequence。显式失败、未知

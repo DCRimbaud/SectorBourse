@@ -1,6 +1,6 @@
 /*
  * 文件职责：以 LiveRuntimeClientV1 为底座，提供 owner-thread 的 authoritative cash session 包装，
- * 并在同一 Rust owner 会话边界内承载 ABI122 钱包短事务的薄客户端与执行器。
+ * 并在同一 Rust owner 会话边界内承载 ABI125 钱包短事务的薄客户端与执行器。
  * 关键输入输出：ABI114/121 构造输入；命令结果、账户/订单/风险/熔断证据/终止回执读视图、snapshot/导出和稳定错误输出。
  * 生命周期：handle 必须在同一线程 init、command、read、snapshot、close；关闭后不得重用。
  * 边界：当前作为插件默认现金交易权威，Java 市场适配器不得写入第二份账户或订单。
@@ -608,20 +608,20 @@ public final class RustAuthoritativeCashSessionV1
         result.circuitBreakers());
   }
 
-  /** 从同一 ABI115 committed host view 映射风险结果与熔断证据。 */
-  RiskWithCircuitBreakersV1 mapCommittedHostRisk(
+  /** 从同一 ABI122 committed host 快照映射风险结果与熔断证据。 */
+  RiskWithCircuitBreakersV1 mapHostRuntimeRisk(
       String accountId,
       String riskPolicyId,
-      LiveRuntimeClientV1.CommittedHostViewResultV1 hostView) {
+      LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 hostSnapshot) {
     requireOwnerThread();
     requireOpen();
     requireNonEmptyText(accountId, "accountId");
     requireNonEmptyText(riskPolicyId, "riskPolicyId");
-    LiveRuntimeClientV1.CommittedHostViewResultV1 required =
-        Objects.requireNonNull(hostView, "hostView");
+    LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 required =
+        Objects.requireNonNull(hostSnapshot, "hostSnapshot");
     LiveRuntimeClientV1.RiskReadResultV1 result = required.risk();
     if (!required.observation().equals(result.observation())) {
-      throw mappingFailure("host risk read differs from the committed host observation", null);
+      throw mappingFailure("host risk differs from the committed host observation", null);
     }
     return new RiskWithCircuitBreakersV1(
         mapObservation(required.observation()),
@@ -1370,7 +1370,7 @@ public final class RustAuthoritativeCashSessionV1
     }
   }
 
-  /** ABI122 钱包短事务的 Java 组合执行器，只串联 Rust 计划与一次宿主副作用。 */
+  /** ABI125 钱包短事务的 Java 组合执行器，只串联 Rust 计划与一次宿主副作用。 */
   public static final class RustWalletShortTransactionExecutorV1 {
     private final String accountId;
     private final WalletHostPortV1 walletPort;
@@ -1522,7 +1522,7 @@ public final class RustAuthoritativeCashSessionV1
     }
   }
 
-  /** ABI122 钱包短事务严格客户端，只编码请求、解码闭合响应并同步 observation。 */
+  /** ABI125 钱包短事务严格客户端，只编码请求、解码闭合响应并同步 observation。 */
   private static final class RustWalletShortTransactionClientV1 {
     private static final Set<String> PLAN_FIELDS =
         keys(

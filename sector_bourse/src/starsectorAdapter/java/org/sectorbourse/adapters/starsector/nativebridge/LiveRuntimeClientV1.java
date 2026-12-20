@@ -67,15 +67,38 @@ import org.sectorbourse.adapters.persistence.memory.MarginCapacitySnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.RuntimeLedgerSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StockBorrowPoolSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
+import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
+import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
+import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
+import org.sectorbourse.contracts.company.CompanyIdentityV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
+import org.sectorbourse.contracts.company.CompanyMarketOwnership;
+import org.sectorbourse.contracts.company.CompanyMarketVisibility;
+import org.sectorbourse.contracts.company.HistoryMaturity;
+import org.sectorbourse.contracts.company.InstrumentLifecycle;
+import org.sectorbourse.contracts.company.MarketExistence;
+import org.sectorbourse.contracts.company.ObservationQuality;
+import org.sectorbourse.contracts.company.OwnershipReview;
+import org.sectorbourse.contracts.economy.IndustryDisruptionFacilityEvidenceV1;
+import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
+import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
+import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
+import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.LedgerStatus;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.market.ImpactState;
 import org.sectorbourse.contracts.market.InstrumentAvailability;
 import org.sectorbourse.contracts.market.InstrumentStatus;
+import org.sectorbourse.contracts.market.LiquidityDayState;
+import org.sectorbourse.contracts.market.LiquiditySnapshot;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
@@ -96,6 +119,7 @@ import org.sectorbourse.contracts.order.ReservationKind;
 import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
 import org.sectorbourse.contracts.order.TimeInForce;
+import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.CircuitBreakerEvidenceV1;
 import org.sectorbourse.contracts.risk.CircuitBreakerModeV1;
@@ -115,13 +139,23 @@ import org.sectorbourse.contracts.runtime.CashTradingKernelCommandPortV1;
 import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
+import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.FillPositionEffectV1;
+import org.sectorbourse.contracts.settlement.SettlementCashflowV1;
+import org.sectorbourse.contracts.settlement.TerminationExecutionBatchV1;
+import org.sectorbourse.contracts.settlement.TerminationExecutionPlanV1;
+import org.sectorbourse.contracts.settlement.TerminationExecutionQueueV1;
+import org.sectorbourse.contracts.settlement.TerminationFeePolicyV1;
+import org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteV1;
+import org.sectorbourse.contracts.settlement.TerminationPriceRecordV1;
+import org.sectorbourse.contracts.settlement.TerminationPriceSampleV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementCommandV1;
+import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 
 /**
  * 面向一个 ABI40 live cash-stock handle 的 owner 线程强类型客户端。
@@ -300,13 +334,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       keys("orderStatus", "reasonCode", "recoveryEvidence");
 
   private static final Set<String> MARKET_ADVANCE_REQUEST_REQUIRED_FIELDS =
-      keys(
-          "schemaVersion",
-          "requestId",
-          "expectedGeneration",
-          "expectedSequence",
-          "target",
-          "dayOpenFacts");
+      keys("schemaVersion", "expectedGeneration", "expectedSequence", "target", "dayOpenFacts");
 
   private static final Set<String> MARKET_ADVANCE_REQUEST_ALLOWED_FIELDS =
       keys(
@@ -332,7 +360,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "dividendService");
 
   private static final Set<String> MARKET_ADVANCE_REJECTION_FIELDS =
-      keys("status", "reasonCode", "diagnosticCode", "diagnostic");
+      keys("status", "requestId", "reasonCode", "diagnosticCode", "diagnostic");
 
   private static final Set<String> MARKET_ADVANCE_POSITION_FIELDS =
       keys("dayId", "localTick", "ledgerTick", "closed");
@@ -1649,6 +1677,17 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "officialCloseHistoryJson",
           "stateHash");
 
+  private static final Set<String> MARKET_STATE_DOCUMENT_FIELDS_V2 =
+      keys(
+          "codecVersion",
+          "clockJson",
+          "impactPolicyJson",
+          "ledgerTick",
+          "receipts",
+          "officialCloseHistoryJson",
+          "priceHistoryJson",
+          "stateHash");
+
   private static final Set<String> BOOTSTRAP_HOST_RUNTIME_RESULT_FIELDS =
       keys(
           "bootstrapVersion",
@@ -2449,7 +2488,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   /**
-   * 在 owner 线程上调用 ABI122 钱包短事务，不在此层解释阶段载荷。
+   * 在 owner 线程上调用 ABI125 钱包短事务，不在此层解释阶段载荷。
    *
    * @param requestJson 严格规范化阶段请求
    * @return 已通过 wire envelope 校验的响应
@@ -5826,7 +5865,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         applied
             ? AdvanceMarketSessionResultV1.StatusV1.APPLIED.name()
             : AdvanceMarketSessionResultV1.StatusV1.REPLAYED.name();
-    if (!expectedRequestId.equals(resultRequestId) || !expectedStatus.equals(status)) {
+    if ((expectedRequestId != null && !expectedRequestId.equals(resultRequestId))
+        || !expectedStatus.equals(status)) {
       throw envelopeFailure("market advance result identity or status differs from its envelope");
     }
     AdvanceMarketSessionResultV1.PositionV1 from =
@@ -8790,7 +8830,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     if (requiredPositiveU32(fields, "schemaVersion") != 1L) {
       throw formatFailure("advanceMarketSession schemaVersion must be 1");
     }
-    String requestId = requireText(requiredText(fields, "requestId"), "requestId");
+    String requestId = nullableNonBlankText(fields, "requestId");
     String generation =
         requireText(requiredText(fields, "expectedGeneration"), "expectedGeneration");
     long expectedSequence = requiredNonNegativeLong(fields, "expectedSequence");
@@ -8806,6 +8846,10 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       if (!"REJECTED".equals(requiredText(result, "status"))) {
         throw envelopeFailure("market advance rejected result status is invalid");
       }
+      String resultRequestId = requireText(requiredText(result, "requestId"), "requestId");
+      if (requestId != null && !requestId.equals(resultRequestId)) {
+        throw envelopeFailure("market advance rejection requestId differs from the request");
+      }
       String reasonCode = requireVisibleText(requiredText(result, "reasonCode"), "reasonCode", 96);
       String resultDiagnosticCode =
           requireVisibleText(requiredText(result, "diagnosticCode"), "diagnosticCode", 128);
@@ -8818,7 +8862,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       requireUnchangedObservation(response.observation);
       observation = response.observation;
       return AdvanceMarketSessionResultV1.rejected(
-          response.observation, requestId, reasonCode, resultDiagnosticCode, diagnostic);
+          response.observation, resultRequestId, reasonCode, resultDiagnosticCode, diagnostic);
     }
     if (response.status != LiveRuntimeEnvelopeV1.StatusV1.APPLIED
         && response.status != LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
@@ -8904,6 +8948,147 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     requireUnchangedObservation(response.observation);
     return parseTerminationStateResult(
         requireResult(response), response.observation, requestContext);
+  }
+
+  /**
+   * 在同一 committed observation 下读取闭合宿主运行时快照。
+   *
+   * @param accountId 目标账户身份
+   * @param riskPolicyId 风险策略身份
+   * @return 只读市场、账户、订单、风险与公司投影
+   */
+  public HostRuntimeSnapshotResultV1 readHostRuntimeSnapshot(
+      String accountId, String riskPolicyId) {
+    requireOwnerThread();
+    requireOpen();
+    String requiredAccountId = requireText(accountId, "accountId");
+    String requiredRiskPolicy = requireText(riskPolicyId, "riskPolicyId");
+    Map<String, Object> request = new LinkedHashMap<String, Object>();
+    request.put("schemaVersion", Long.valueOf(1L));
+    request.put("accountId", requiredAccountId);
+    request.put("riskPolicyId", requiredRiskPolicy);
+    request.put("expectedGeneration", observation.generation.value());
+    request.put("expectedSequence", Long.valueOf(observation.sequence));
+    LiveRuntimeEnvelopeV1 response =
+        invoke(
+            () -> transport.readHostRuntimeSnapshot(handleId, JsonWrite.write(request)),
+            "readHostRuntimeSnapshot");
+    requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.HOST_RUNTIME_SNAPSHOT);
+    if (response.snapshotJson != null) {
+      throw envelopeFailure("host runtime snapshot must not carry snapshotJson");
+    }
+    requireUnchangedObservation(response.observation);
+    return parseHostRuntimeSnapshotResult(response, requiredAccountId, requiredRiskPolicy);
+  }
+
+  /**
+   * 分页读取 Rust 已提交价格历史。
+   *
+   * @param instrumentId 标的身份
+   * @param maximumSamples 单页样本数
+   * @param beforeDayId 可选排他游标市场日
+   * @param beforeTick 可选排他游标 tick
+   * @return 单页价格样本
+   */
+  public HostRuntimePriceHistoryResultV1 readHostRuntimePriceHistory(
+      String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
+    requireOwnerThread();
+    requireOpen();
+    String requiredInstrument = requireText(instrumentId, "instrumentId");
+    if (maximumSamples <= 0
+        || maximumSamples > CoreSessionRuntimeReadSnapshotV1.MAX_RECENT_PRICE_SAMPLES) {
+      throw new IllegalArgumentException("maximumSamples is outside the read page range");
+    }
+    if ((beforeDayId == null) != (beforeTick == null)) {
+      throw new IllegalArgumentException("beforeDayId and beforeTick must be paired");
+    }
+    if (beforeDayId != null && (beforeDayId.longValue() < 0L || beforeTick.longValue() < 0L)) {
+      throw new IllegalArgumentException("before cursor must be non-negative");
+    }
+    Map<String, Object> request = new LinkedHashMap<String, Object>();
+    request.put("schemaVersion", Long.valueOf(1L));
+    request.put("expectedGeneration", observation.generation.value());
+    request.put("expectedSequence", Long.valueOf(observation.sequence));
+    request.put("instrumentId", requiredInstrument);
+    request.put("maximumSamples", Integer.valueOf(maximumSamples));
+    if (beforeDayId != null) {
+      request.put("beforeDayId", beforeDayId);
+      request.put("beforeTick", beforeTick);
+    }
+    LiveRuntimeEnvelopeV1 response =
+        invoke(
+            () -> transport.readHostRuntimePriceHistory(handleId, JsonWrite.write(request)),
+            "readHostRuntimePriceHistory");
+    requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.HOST_RUNTIME_PRICE_HISTORY);
+    if (response.snapshotJson != null) {
+      throw envelopeFailure("host runtime price history must not carry snapshotJson");
+    }
+    requireUnchangedObservation(response.observation);
+    return parseHostRuntimePriceHistoryResult(response, requiredInstrument, maximumSamples);
+  }
+
+  /**
+   * 读取最新一页 Rust 已提交价格历史。
+   *
+   * @param instrumentId 标的身份
+   * @param maximumSamples 单页样本数
+   * @return 最新价格样本
+   */
+  public List<CommittedPriceSampleV1> readHostRuntimePriceHistory(
+      String instrumentId, int maximumSamples) {
+    return readHostRuntimePriceHistory(instrumentId, maximumSamples, null, null).samples();
+  }
+
+  /**
+   * 以单条 ABI123 命令执行 NPC 终止并映射回既有结算结果 DTO。
+   *
+   * @param accountId 玩家账户身份
+   * @param instrumentId 已退市待结算股票身份
+   * @param idempotencyKey 稳定 UI 幂等键
+   * @return 已应用、重放、延迟、拒绝、冲突或需要恢复的结算结果
+   */
+  public TerminationSettlementResultV1 executeNpcTermination(
+      String accountId, String instrumentId, String idempotencyKey) {
+    requireOwnerThread();
+    requireOpen();
+    String requiredAccount = requireText(accountId, "accountId");
+    String requiredInstrument = requireText(instrumentId, "instrumentId");
+    String requiredKey = requireText(idempotencyKey, "idempotencyKey");
+    Map<String, Object> request = new LinkedHashMap<String, Object>();
+    request.put("schemaVersion", Long.valueOf(1L));
+    request.put("expectedGeneration", observation.generation.value());
+    request.put("expectedSequence", Long.valueOf(observation.sequence));
+    request.put("accountId", requiredAccount);
+    request.put("instrumentId", requiredInstrument);
+    request.put("idempotencyKey", requiredKey);
+    LiveRuntimeEnvelopeV1 response =
+        invoke(
+            () -> transport.executeNpcTermination(handleId, JsonWrite.write(request)),
+            "executeNpcTermination");
+    if (response.snapshotJson != null) {
+      throw envelopeFailure("NPC termination response must not carry snapshotJson");
+    }
+    LiveRuntimeEnvelopeV1.StatusV1 status = response.status;
+    if (status != LiveRuntimeEnvelopeV1.StatusV1.APPLIED
+        && status != LiveRuntimeEnvelopeV1.StatusV1.REPLAYED
+        && status != LiveRuntimeEnvelopeV1.StatusV1.DEFERRED
+        && status != LiveRuntimeEnvelopeV1.StatusV1.REJECTED
+        && status != LiveRuntimeEnvelopeV1.StatusV1.CONFLICT
+        && status != LiveRuntimeEnvelopeV1.StatusV1.RECOVERY_REQUIRED) {
+      throw unexpectedStatus(
+          response, "APPLIED, REPLAYED, DEFERRED, REJECTED, CONFLICT, or RECOVERY_REQUIRED");
+    }
+    if (status == LiveRuntimeEnvelopeV1.StatusV1.REJECTED
+        && !"SXB-LIVE-COMMAND-REJECTED".equals(response.diagnosticCode)) {
+      throw envelopeFailure("NPC termination rejection diagnosticCode is invalid");
+    }
+    TerminationSettlementResultV1 result =
+        parseNpcTerminationReceipt(
+            response, status, requiredAccount, requiredInstrument, requiredKey);
+    requireMutationObservation(
+        response.observation, status == LiveRuntimeEnvelopeV1.StatusV1.APPLIED, false);
+    observation = response.observation;
+    return result;
   }
 
   /**
@@ -10907,14 +11092,21 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   private static void validateMarketStateDocument(
       String source, String expectedMarketStateHash, ObservationV1 observation) {
     Map<String, Object> document = strictObject(source, "market state document");
-    requireExactKeys(document, MARKET_STATE_DOCUMENT_FIELDS, "market state document");
-    if (requiredNonNegativeLong(document, "codecVersion") != 1L) {
+    long codecVersion = requiredNonNegativeLong(document, "codecVersion");
+    if (codecVersion != 1L && codecVersion != 2L) {
       throw envelopeFailure("market state codecVersion is unsupported");
     }
+    requireExactKeys(
+        document,
+        codecVersion == 2L ? MARKET_STATE_DOCUMENT_FIELDS_V2 : MARKET_STATE_DOCUMENT_FIELDS,
+        "market state document");
     long ledgerTick = requiredNonNegativeLong(document, "ledgerTick");
     Map<String, Object> clock = canonicalObjectText(document, "clockJson", "market clock");
     canonicalObjectText(document, "impactPolicyJson", "fill impact policy");
     canonicalObjectText(document, "officialCloseHistoryJson", "official close history");
+    if (codecVersion == 2L) {
+      canonicalObjectText(document, "priceHistoryJson", "market price history");
+    }
     if (!requiredText(clock, "generationId").equals(observation.generation.value())
         || requiredNonNegativeLong(clock, "dayId") != observation.dayId
         || requiredNonNegativeLong(clock, "localTick") != observation.tick
@@ -12682,6 +12874,1310 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         JsonWrite.write(orderObject),
         JsonWrite.write(riskWrapper),
         JsonWrite.write(sideDomainsObject));
+  }
+
+  private static HostRuntimeSnapshotResultV1 parseHostRuntimeSnapshotResult(
+      LiveRuntimeEnvelopeV1 response, String accountId, String riskPolicyId) {
+    Map<String, Object> result = requireResult(response);
+    requireExactKeys(
+        result,
+        keys(
+            "schemaVersion",
+            "revisionKey",
+            "campaignStartConfigurationJson",
+            "market",
+            "previousCleanMarks",
+            "recentCleanMarks",
+            "account",
+            "orders",
+            "risk",
+            "accountSummary",
+            "companies"),
+        "host runtime snapshot result");
+    if (requiredPositiveU32(result, "schemaVersion") != 1L) {
+      throw envelopeFailure("host runtime snapshot schemaVersion must be 1");
+    }
+    String revisionKey = requiredText(result, "revisionKey");
+    Object campaignStartConfigurationRaw = result.get("campaignStartConfigurationJson");
+    String campaignStartConfigurationJson =
+        campaignStartConfigurationRaw == null
+            ? null
+            : requireBoundedCanonicalJson(
+                campaignStartConfigurationRaw,
+                "host runtime campaignStartConfigurationJson",
+                SectorBourseNativeBridge.MAX_LIVE_RUNTIME_JSON_UTF8_BYTES);
+    Map<String, Object> marketObject = requiredObject(result, "market", "host runtime market");
+    requireExactKeys(
+        marketObject, keys("stateHash", "primaryInstrumentId", "lanes"), "host runtime market");
+    String marketStateHash = requiredSha256(marketObject, "stateHash");
+    String primaryInstrumentId = requiredText(marketObject, "primaryInstrumentId");
+    TreeMap<String, FillStagedCommitMarketStateV1> markets =
+        new TreeMap<String, FillStagedCommitMarketStateV1>();
+    for (Map<String, Object> lane :
+        requiredObjectList(marketObject, "lanes", "host runtime market lanes")) {
+      HostMarketLaneV1 parsed = parseHostMarketLane(lane);
+      if (markets.put(parsed.instrumentId(), parsed.state()) != null) {
+        throw envelopeFailure("host runtime market contains a duplicate lane");
+      }
+    }
+    FillStagedCommitMarketStateV1 primary = markets.get(primaryInstrumentId);
+    if (primary == null) {
+      throw envelopeFailure("host runtime primary instrument is absent from markets");
+    }
+    Map<String, Price> previousMarks =
+        parsePriceMap(requiredObject(result, "previousCleanMarks", "previous clean marks"));
+    Map<String, List<Price>> recentMarks =
+        parsePriceListMap(requiredObject(result, "recentCleanMarks", "recent clean marks"));
+    CashTradingAccountReadViewV1 account =
+        parseAccountSnapshot(
+            requiredObject(result, "account", "host runtime account"),
+            response.observation,
+            accountId);
+    CashTradingOrderReadViewV1 orders =
+        parseOrderSnapshot(
+            requiredObject(result, "orders", "host runtime orders"),
+            response.observation,
+            accountId,
+            null,
+            null,
+            CashTradingOrderScopeV1.ALL);
+    Map<String, Object> riskObject = requiredObject(result, "risk", "host runtime risk");
+    requireExactKeys(riskObject, keys("available", "view"), "host runtime risk");
+    boolean riskAvailable = requiredBoolean(riskObject, "available");
+    RiskReadResultV1 risk =
+        parseRiskRead(
+            riskAvailable
+                ? LiveRuntimeEnvelopeV1.StatusV1.RISK_AVAILABLE
+                : LiveRuntimeEnvelopeV1.StatusV1.RISK_UNAVAILABLE,
+            requiredObject(riskObject, "view", "host runtime risk payload"),
+            response.observation,
+            accountId,
+            riskPolicyId,
+            true,
+            null);
+    Map<String, Object> summary =
+        requiredObject(result, "accountSummary", "host runtime account summary");
+    requireExactKeys(
+        summary,
+        keys("positionValueMinorUnits", "availableToWithdrawMinorUnits"),
+        "host runtime account summary");
+    long positionValueMinorUnits = requiredNonNegativeLong(summary, "positionValueMinorUnits");
+    long availableToWithdrawMinorUnits =
+        requiredNonNegativeLong(summary, "availableToWithdrawMinorUnits");
+    ParsedCompanyProjection companies =
+        parseCompanyProjection(requiredObject(result, "companies", "host runtime companies"));
+    return new HostRuntimeSnapshotResultV1(
+        response.observation,
+        revisionKey,
+        campaignStartConfigurationJson,
+        marketStateHash,
+        markets,
+        primary,
+        previousMarks,
+        recentMarks,
+        account,
+        orders,
+        risk,
+        positionValueMinorUnits,
+        availableToWithdrawMinorUnits,
+        companies.states(),
+        companies.byInstrument(),
+        companies.newsArchive(),
+        companies.industryLedger());
+  }
+
+  private static HostRuntimePriceHistoryResultV1 parseHostRuntimePriceHistoryResult(
+      LiveRuntimeEnvelopeV1 response, String instrumentId, int maximumSamples) {
+    Map<String, Object> result = requireResult(response);
+    requireExactKeys(
+        result,
+        keys("schemaVersion", "instrumentId", "samples"),
+        "host runtime price history result");
+    if (requiredPositiveU32(result, "schemaVersion") != 1L) {
+      throw envelopeFailure("host runtime price history schemaVersion must be 1");
+    }
+    if (!instrumentId.equals(requiredText(result, "instrumentId"))) {
+      throw envelopeFailure("host runtime price history instrument differs from request");
+    }
+    List<CommittedPriceSampleV1> samples = new ArrayList<CommittedPriceSampleV1>();
+    for (Map<String, Object> value :
+        requiredObjectList(result, "samples", "host runtime price history samples")) {
+      requireExactKeys(
+          value,
+          keys("dayId", "tick", "priceRaw", "marketActivityVolumeUnits"),
+          "host runtime price sample");
+      samples.add(
+          new CommittedPriceSampleV1(
+              requiredNonNegativeLong(value, "dayId"),
+              requiredNonNegativeLong(value, "tick"),
+              Price.ofRaw(requiredPositiveLong(value, "priceRaw")),
+              requiredNonNegativeLong(value, "marketActivityVolumeUnits")));
+    }
+    if (samples.size() > maximumSamples) {
+      throw envelopeFailure("host runtime price history returned more than requested");
+    }
+    return new HostRuntimePriceHistoryResultV1(
+        response.observation, Collections.unmodifiableList(samples));
+  }
+
+  private static ParsedCompanyProjection parseCompanyProjection(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys("bound", "states", "newsEntries", "industryDisruption"),
+        "host runtime companies");
+    boolean bound = requiredBoolean(value, "bound");
+    List<CompanyLifecycleStateV1> states = new ArrayList<CompanyLifecycleStateV1>();
+    TreeMap<String, CompanyLifecycleStateV1> byInstrument =
+        new TreeMap<String, CompanyLifecycleStateV1>();
+    for (Map<String, Object> item :
+        requiredObjectList(value, "states", "host runtime company states")) {
+      ParsedCompanyState parsed = parseCompanyLifecycleState(item);
+      states.add(parsed.state());
+      byInstrument.put(parsed.instrumentId(), parsed.state());
+    }
+    List<CompanyNewsArchiveEntryV1> news = new ArrayList<CompanyNewsArchiveEntryV1>();
+    for (Map<String, Object> item :
+        requiredObjectList(value, "newsEntries", "host runtime company news")) {
+      news.add(parseCompanyNewsEntry(item));
+    }
+    Map<String, Object> ledgerObject =
+        nullableObject(value, "industryDisruption", "host runtime industry disruption");
+    Optional<IndustryDisruptionLedgerSnapshotV1> ledger =
+        ledgerObject == null
+            ? Optional.<IndustryDisruptionLedgerSnapshotV1>empty()
+            : Optional.of(parseIndustryDisruptionLedger(ledgerObject));
+    return new ParsedCompanyProjection(
+        Collections.unmodifiableList(states),
+        Collections.unmodifiableMap(byInstrument),
+        bound
+            ? Optional.of(new CompanyNewsArchiveSnapshotV1(news))
+            : Optional.<CompanyNewsArchiveSnapshotV1>empty(),
+        ledger);
+  }
+
+  private static ParsedCompanyState parseCompanyLifecycleState(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys(
+            "instrumentId",
+            "identity",
+            "marketExistence",
+            "observationQuality",
+            "historyMaturity",
+            "ownershipReview",
+            "instrumentLifecycle",
+            "listed",
+            "lifecycleVersion",
+            "validObservationWindows",
+            "consecutiveCompletePresentScans",
+            "consecutiveCompleteMissingScans",
+            "consecutiveRebirthScans",
+            "consecutiveOwnershipStableScans",
+            "consecutiveBelowDelistScans",
+            "lastValidObservationGameDay",
+            "lastSourceObservationHash",
+            "marketFingerprintSetHash",
+            "ownershipEvidenceHash",
+            "coveragePpm",
+            "economicFlowProxy",
+            "assetProxy",
+            "coveredMarketIds",
+            "marketObservations",
+            "missingMarketIds",
+            "blockers",
+            "policyHash"),
+        "host runtime company lifecycle state");
+    String instrumentId = requiredText(value, "instrumentId");
+    Map<String, Object> identityObject =
+        requiredObject(value, "identity", "host runtime company identity");
+    requireExactKeys(
+        identityObject,
+        keys(
+            "companyId",
+            "aggregationKind",
+            "factionId",
+            "normalizedSector",
+            "independentMarketId",
+            "generation",
+            "displayNameKey",
+            "catalogOrigin"),
+        "host runtime company identity");
+    Map<String, Object> originObject =
+        nullableObject(identityObject, "catalogOrigin", "host runtime company catalog origin");
+    Optional<CompanyCatalogOriginV1> origin =
+        originObject == null
+            ? Optional.<CompanyCatalogOriginV1>empty()
+            : Optional.of(
+                new CompanyCatalogOriginV1(
+                    requiredText(originObject, "sourceModId"),
+                    requiredText(originObject, "factionId"),
+                    requiredText(originObject, "categoryId"),
+                    requiredText(originObject, "profileId")));
+    CompanyIdentityV1 identity =
+        CompanyIdentityV1.fromCanonicalFields(
+            requiredText(identityObject, "companyId"),
+            enumValue(
+                CompanyAggregationKindV1.class,
+                requiredText(identityObject, "aggregationKind"),
+                "host runtime company aggregation kind"),
+            requiredText(identityObject, "factionId"),
+            requiredText(identityObject, "normalizedSector"),
+            Optional.ofNullable(nullableNonBlankText(identityObject, "independentMarketId")),
+            requiredNonNegativeLong(identityObject, "generation"),
+            requiredText(identityObject, "displayNameKey"),
+            origin);
+    List<String> coveredMarketIds = requiredStringList(value, "coveredMarketIds");
+    List<String> missingMarketIds = requiredStringList(value, "missingMarketIds");
+    List<CompanyMarketObservationV1> observations = new ArrayList<CompanyMarketObservationV1>();
+    for (Map<String, Object> item :
+        requiredObjectList(value, "marketObservations", "host runtime company observations")) {
+      requireExactKeys(
+          item,
+          keys(
+              "marketId",
+              "marketInstanceId",
+              "marketFingerprintHash",
+              "ownerFactionId",
+              "ownership",
+              "visibility",
+              "normalizedSector",
+              "sectorClassified",
+              "coveragePpm",
+              "economicFlowProxy",
+              "assetProxy",
+              "readable",
+              "activeEconomy",
+              "marketGeneration",
+              "replacementEvidence"),
+          "host runtime company market observation");
+      observations.add(
+          new CompanyMarketObservationV1(
+              requiredText(item, "marketId"),
+              requiredText(item, "marketInstanceId"),
+              requiredText(item, "marketFingerprintHash"),
+              Optional.ofNullable(nullableNonBlankText(item, "ownerFactionId")),
+              enumValue(
+                  CompanyMarketOwnership.class,
+                  requiredText(item, "ownership"),
+                  "company market ownership"),
+              enumValue(
+                  CompanyMarketVisibility.class,
+                  requiredText(item, "visibility"),
+                  "company market visibility"),
+              requiredText(item, "normalizedSector"),
+              requiredBoolean(item, "sectorClassified"),
+              RatePpm.ofUnitInterval(requiredNonNegativeLong(item, "coveragePpm")),
+              requiredNonNegativeLong(item, "economicFlowProxy"),
+              requiredNonNegativeLong(item, "assetProxy"),
+              requiredBoolean(item, "readable"),
+              requiredBoolean(item, "activeEconomy"),
+              requiredNonNegativeLong(item, "marketGeneration"),
+              requiredBoolean(item, "replacementEvidence")));
+    }
+    Set<CompanyLifecycleBlockerV1> blockers = new LinkedHashSet<CompanyLifecycleBlockerV1>();
+    for (String blocker : requiredStringList(value, "blockers")) {
+      blockers.add(
+          enumValue(CompanyLifecycleBlockerV1.class, blocker, "company lifecycle blocker"));
+    }
+    CompanyLifecycleStateV1 state =
+        new CompanyLifecycleStateV1(
+            identity,
+            enumValue(
+                MarketExistence.class,
+                requiredText(value, "marketExistence"),
+                "company market existence"),
+            enumValue(
+                ObservationQuality.class,
+                requiredText(value, "observationQuality"),
+                "company observation quality"),
+            enumValue(
+                HistoryMaturity.class,
+                requiredText(value, "historyMaturity"),
+                "company history maturity"),
+            enumValue(
+                OwnershipReview.class,
+                requiredText(value, "ownershipReview"),
+                "company ownership review"),
+            enumValue(
+                InstrumentLifecycle.class,
+                requiredText(value, "instrumentLifecycle"),
+                "company instrument lifecycle"),
+            requiredBoolean(value, "listed"),
+            requiredNonNegativeLong(value, "lifecycleVersion"),
+            preciseInt(
+                requiredNonNegativeU32(value, "validObservationWindows"),
+                "validObservationWindows"),
+            preciseInt(
+                requiredNonNegativeU32(value, "consecutiveCompletePresentScans"),
+                "consecutiveCompletePresentScans"),
+            preciseInt(
+                requiredNonNegativeU32(value, "consecutiveCompleteMissingScans"),
+                "consecutiveCompleteMissingScans"),
+            preciseInt(
+                requiredNonNegativeU32(value, "consecutiveRebirthScans"),
+                "consecutiveRebirthScans"),
+            preciseInt(
+                requiredNonNegativeU32(value, "consecutiveOwnershipStableScans"),
+                "consecutiveOwnershipStableScans"),
+            preciseInt(
+                requiredNonNegativeU32(value, "consecutiveBelowDelistScans"),
+                "consecutiveBelowDelistScans"),
+            requiredLong(value, "lastValidObservationGameDay"),
+            Optional.ofNullable(nullableNonBlankText(value, "lastSourceObservationHash")),
+            requiredText(value, "marketFingerprintSetHash"),
+            requiredText(value, "ownershipEvidenceHash"),
+            RatePpm.ofUnitInterval(requiredNonNegativeLong(value, "coveragePpm")),
+            requiredNonNegativeLong(value, "economicFlowProxy"),
+            requiredNonNegativeLong(value, "assetProxy"),
+            coveredMarketIds,
+            observations,
+            new java.util.TreeSet<String>(missingMarketIds),
+            blockers,
+            requiredText(value, "policyHash"));
+    return new ParsedCompanyState(instrumentId, state);
+  }
+
+  private static CompanyNewsArchiveEntryV1 parseCompanyNewsEntry(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys(
+            "companyId",
+            "marketId",
+            "gameDay",
+            "tick",
+            "kind",
+            "sourceId",
+            "sourceHash",
+            "signalKind",
+            "effectivePressureDeltaBps",
+            "lifecycleReason"),
+        "host runtime company news entry");
+    String signalKind = nullableNonBlankText(value, "signalKind");
+    Long pressure = nullableLong(value, "effectivePressureDeltaBps");
+    String lifecycleReason = nullableNonBlankText(value, "lifecycleReason");
+    return CompanyNewsArchiveEntryV1.restore(
+        requiredText(value, "companyId"),
+        Optional.ofNullable(nullableNonBlankText(value, "marketId")),
+        requiredNonNegativeLong(value, "gameDay"),
+        requiredNonNegativeLong(value, "tick"),
+        enumValue(
+            CompanyNewsArchiveEntryV1.KindV1.class,
+            requiredText(value, "kind"),
+            "company news kind"),
+        requiredText(value, "sourceId"),
+        requiredText(value, "sourceHash"),
+        signalKind == null
+            ? Optional.<PublicMarketSignalKindV1>empty()
+            : Optional.of(
+                enumValue(PublicMarketSignalKindV1.class, signalKind, "company news signal kind")),
+        pressure == null ? OptionalLong.empty() : OptionalLong.of(pressure.longValue()),
+        lifecycleReason == null
+            ? Optional.<org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1>empty()
+            : Optional.of(
+                enumValue(
+                    org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1.class,
+                    lifecycleReason,
+                    "company news lifecycle reason")));
+  }
+
+  private static IndustryDisruptionLedgerSnapshotV1 parseIndustryDisruptionLedger(
+      Map<String, Object> value) {
+    requireExactKeys(
+        value, keys("lastGameDay", "facilities"), "host runtime industry disruption ledger");
+    long lastGameDay = requiredLong(value, "lastGameDay");
+    List<IndustryDisruptionFacilityEvidenceV1> facilities =
+        new ArrayList<IndustryDisruptionFacilityEvidenceV1>();
+    for (Map<String, Object> item :
+        requiredObjectList(value, "facilities", "host runtime disruption facilities")) {
+      requireExactKeys(
+          item,
+          keys(
+              "facilityId",
+              "monthlyIncomeMinorUnits",
+              "remainingDisruptedDaysMilli",
+              "permanentDamageMinorUnits",
+              "restartCostMinorUnits",
+              "functional",
+              "disrupted"),
+          "host runtime disruption facility");
+      facilities.add(
+          IndustryDisruptionFacilityEvidenceV1.of(
+              requiredText(item, "facilityId"),
+              optionalLong(item, "monthlyIncomeMinorUnits"),
+              optionalLong(item, "remainingDisruptedDaysMilli"),
+              optionalLong(item, "permanentDamageMinorUnits"),
+              optionalLong(item, "restartCostMinorUnits"),
+              requiredBoolean(item, "functional"),
+              requiredBoolean(item, "disrupted")));
+    }
+    return new IndustryDisruptionLedgerSnapshotV1(lastGameDay, facilities);
+  }
+
+  private static OptionalLong optionalLong(Map<String, Object> value, String field) {
+    Long parsed = nullableLong(value, field);
+    return parsed == null ? OptionalLong.empty() : OptionalLong.of(parsed.longValue());
+  }
+
+  private static TerminationPriceSampleWireV1 decodeNpcTerminationPriceSample(
+      Map<String, Object> value) {
+    requireExactKeys(value, TERMINATION_PRICE_SAMPLE_FIELDS, "NPC termination price sample");
+    return new TerminationPriceSampleWireV1(
+        requiredText(value, "snapshot_id"),
+        requiredLong(value, "game_day"),
+        requiredLong(value, "raw_value"),
+        requiredLong(value, "adjusted_value"),
+        requiredLong(value, "effective_weight_ppm"),
+        requiredSha256(value, "source_hash"),
+        enumValue(
+            TerminationPriceSampleStatusV1.class,
+            requiredText(value, "certification_status"),
+            "NPC termination price sample status"));
+  }
+
+  private static TerminationPriceRecordWireV1 decodeNpcTerminationPriceRecord(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_PRICE_RECORD_FIELDS, label);
+    List<TerminationPriceSampleWireV1> samples = new ArrayList<TerminationPriceSampleWireV1>();
+    for (Map<String, Object> sample : requiredObjectList(value, "samples", label + " samples")) {
+      samples.add(decodeNpcTerminationPriceSample(sample));
+    }
+    return new TerminationPriceRecordWireV1(
+        source,
+        requiredLong(value, "record_version"),
+        requiredText(value, "record_series_id"),
+        requiredText(value, "record_id"),
+        requiredText(value, "idempotency_key"),
+        requiredText(value, "instrument_id"),
+        requiredText(value, "termination_event_id"),
+        enumValue(
+            TerminationKindV1.class,
+            requiredText(value, "termination_kind"),
+            "NPC termination kind"),
+        enumValue(
+            TerminationValueKindV1.class,
+            requiredText(value, "value_kind"),
+            "NPC termination value kind"),
+        requiredLong(value, "game_day"),
+        requiredLong(value, "collection_end_game_day"),
+        requiredLong(value, "target_window_days"),
+        requiredLong(value, "minimum_certified_days"),
+        requiredLong(value, "max_latest_snapshot_age_days"),
+        requiredLong(value, "max_deferred_collection_days"),
+        requiredLong(value, "price_quantum_raw"),
+        requiredText(value, "policy_id"),
+        requiredLong(value, "policy_version"),
+        requiredSha256(value, "policy_hash"),
+        requiredText(value, "algorithm_version"),
+        enumValue(
+            TerminationMedianRuleV1.class,
+            requiredText(value, "median_rule"),
+            "NPC termination median rule"),
+        samples,
+        requiredSha256(value, "sample_window_hash"),
+        nullableLong(value, "certified_median_raw"),
+        nullableEnumValue(
+            TerminationReferenceBasisV1.class,
+            value,
+            "reference_basis",
+            "NPC termination reference basis"),
+        requiredLong(value, "state_generation"),
+        enumValue(
+            TerminationPriceStatusV1.class,
+            requiredText(value, "status"),
+            "NPC termination price status"),
+        enumValue(
+            TerminationPriceReasonCodeV1.class,
+            requiredText(value, "reason_code"),
+            "NPC termination price reason"),
+        nullableNonBlankText(value, "supersedes_record_id"),
+        requiredLong(value, "created_tick"),
+        nullableLong(value, "certified_tick"),
+        requiredSha256(value, "record_hash"));
+  }
+
+  private static TerminationExecutionPlanWireV1 decodeNpcTerminationExecutionPlan(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_EXECUTION_PLAN_FIELDS, label);
+    return new TerminationExecutionPlanWireV1(
+        source,
+        requiredText(value, "plan_id"),
+        requiredText(value, "idempotency_key"),
+        requiredLong(value, "plan_policy_version"),
+        requiredText(value, "termination_price_record_id"),
+        requiredText(value, "fee_policy_id"),
+        requiredLong(value, "fee_policy_version"),
+        requiredSha256(value, "fee_policy_hash"),
+        requiredLong(value, "settlement_fee_rate_ppm"),
+        requiredLong(value, "fixed_fee_minor_units"),
+        requiredLong(value, "explicit_haircut_minor_units"),
+        requiredText(value, "settlement_budget_policy_id"),
+        requiredLong(value, "settlement_queue_policy_version"),
+        requiredSha256(value, "settlement_budget_policy_hash"),
+        requiredLong(value, "issued_tick"),
+        requiredLong(value, "state_generation"),
+        requiredSha256(value, "plan_hash"));
+  }
+
+  private static TerminationLiquidityQuoteWireV1 decodeNpcTerminationLiquidityQuote(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_LIQUIDITY_QUOTE_FIELDS, label);
+    return new TerminationLiquidityQuoteWireV1(
+        source,
+        requiredText(value, "quote_id"),
+        requiredText(value, "idempotency_key"),
+        requiredText(value, "plan_id"),
+        requiredSha256(value, "plan_hash"),
+        requiredText(value, "account_id"),
+        requiredText(value, "instrument_id"),
+        requiredText(value, "termination_event_id"),
+        requiredSha256(value, "termination_event_hash"),
+        requiredText(value, "termination_price_record_id"),
+        requiredText(value, "record_series_id"),
+        requiredLong(value, "record_version"),
+        requiredSha256(value, "record_hash"),
+        requiredLong(value, "game_day"),
+        requiredLong(value, "collection_end_game_day"),
+        requiredSha256(value, "sample_window_hash"),
+        requiredLong(value, "record_state_generation"),
+        requiredLong(value, "settlement_game_day"),
+        requiredLong(value, "state_generation"),
+        requiredSha256(value, "market_evidence_hash"),
+        requiredLong(value, "notional_budget_minor_units"),
+        requiredLong(value, "remaining_daily_notional_minor_units"),
+        requiredSha256(value, "fee_policy_hash"),
+        requiredLong(value, "fee_policy_version"),
+        requiredLong(value, "settlement_fee_rate_ppm"),
+        requiredLong(value, "fixed_fee_minor_units"),
+        requiredLong(value, "explicit_haircut_minor_units"),
+        enumValue(
+            TerminationSettlementModeV1.class,
+            requiredText(value, "settlement_mode"),
+            "NPC termination settlement mode"),
+        requiredLong(value, "budget_policy_version"),
+        requiredSha256(value, "budget_policy_hash"),
+        requiredLong(value, "liquidity_policy_version"),
+        requiredSha256(value, "liquidity_policy_hash"),
+        requiredLong(value, "expires_at_tick"),
+        enumValue(
+            TerminationLiquidityQuoteStatusV1.class,
+            requiredText(value, "status"),
+            "NPC termination quote status"),
+        requiredText(value, "reason_code"),
+        requiredSha256(value, "quote_hash"));
+  }
+
+  private static TerminationExecutionBatchWireV1 decodeNpcTerminationExecutionBatch(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_EXECUTION_BATCH_FIELDS, label);
+    return new TerminationExecutionBatchWireV1(
+        source,
+        requiredText(value, "batch_id"),
+        requiredText(value, "plan_id"),
+        requiredText(value, "quote_id"),
+        requiredSha256(value, "quote_hash"),
+        requiredText(value, "account_id"),
+        requiredLong(value, "batch_sequence"),
+        requiredLong(value, "settlement_game_day"),
+        requiredLong(value, "state_generation"),
+        requiredSha256(value, "market_evidence_hash"),
+        requiredSha256(value, "termination_batch_identity_hash"),
+        requiredLong(value, "batch_quantity_units"),
+        requiredLong(value, "batch_notional_minor_units"),
+        requiredLong(value, "reference_price_raw"),
+        requiredLong(value, "cashflow_version"),
+        requiredSha256(value, "cashflow_payload_hash"),
+        requiredText(value, "settlement_cashflow_id"),
+        requiredText(value, "ledger_transaction_id"),
+        requiredText(value, "idempotency_key"),
+        enumValue(
+            TerminationExecutionBatchStatusV1.class,
+            requiredText(value, "status"),
+            "NPC termination batch status"),
+        requiredSha256(value, "batch_hash"));
+  }
+
+  private static TerminationSettlementCashflowWireV1 decodeNpcTerminationSettlementCashflow(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_SETTLEMENT_CASHFLOW_FIELDS, label);
+    String ledgerTransactionJson = requiredText(value, "ledger_transaction");
+    LedgerTransaction ledgerTransaction;
+    try {
+      ledgerTransaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(ledgerTransactionJson);
+    } catch (RuntimeException exception) {
+      throw formatFailure(label + " ledger_transaction is not a ledger transaction", exception);
+    }
+    return new TerminationSettlementCashflowWireV1(
+        source,
+        requiredText(value, "cashflow_id"),
+        requiredText(value, "idempotency_key"),
+        requiredText(value, "plan_id"),
+        requiredText(value, "quote_id"),
+        requiredText(value, "account_id"),
+        requiredText(value, "termination_price_record_id"),
+        requiredSha256(value, "plan_hash"),
+        requiredSha256(value, "quote_hash"),
+        requiredSha256(value, "termination_batch_identity_hash"),
+        requiredLong(value, "batch_sequence"),
+        requiredLong(value, "cashflow_version"),
+        requiredLong(value, "settlement_game_day"),
+        requiredLong(value, "state_generation"),
+        requiredLong(value, "settled_quantity_units"),
+        requiredLong(value, "reference_price_raw"),
+        requiredLong(value, "gross_notional_minor_units"),
+        requiredLong(value, "explicit_haircut_minor_units"),
+        requiredLong(value, "gross_cashflow_minor_units"),
+        requiredLong(value, "carrying_amount_minor_units"),
+        requiredLong(value, "termination_fee_minor_units"),
+        requiredLong(value, "cash_decrease_minor_units"),
+        requiredLong(value, "debt_increase_minor_units"),
+        requiredLong(value, "before_position_version"),
+        requiredSha256(value, "before_position_hash"),
+        requiredLong(value, "after_position_version"),
+        requiredSha256(value, "after_position_hash"),
+        ledgerTransactionJson,
+        ledgerTransaction,
+        requiredSha256(value, "cashflow_payload_hash"));
+  }
+
+  private static TerminationExecutionQueueWireV1 decodeNpcTerminationExecutionQueue(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_EXECUTION_QUEUE_FIELDS, label);
+    return new TerminationExecutionQueueWireV1(
+        source,
+        requiredText(value, "queue_id"),
+        requiredText(value, "plan_id"),
+        requiredText(value, "account_id"),
+        requiredText(value, "price_record_id"),
+        requiredLong(value, "last_quote_state_generation"),
+        requiredLong(value, "last_committed_state_generation"),
+        requiredLong(value, "pre_settlement_remaining_units"),
+        requiredLong(value, "settled_quantity_units"),
+        requiredLong(value, "remaining_quantity_units"),
+        requiredLong(value, "next_batch_sequence"),
+        requiredLong(value, "last_committed_batch_sequence"),
+        nullableNonBlankText(value, "last_quote_id"),
+        enumValue(
+            TerminationQueueStatusV1.class,
+            requiredText(value, "status"),
+            "NPC termination queue status"),
+        requiredSha256(value, "queue_hash"));
+  }
+
+  private static TerminationSettlementResultWireV1 decodeNpcTerminationSettlementResult(
+      String source, String label) {
+    Map<String, Object> value = canonicalTerminationWireObject(source, label);
+    requireExactKeys(value, TERMINATION_SETTLEMENT_WIRE_RESULT_FIELDS, label);
+    return new TerminationSettlementResultWireV1(
+        source,
+        enumValue(
+            TerminationSettlementStatusV1.class,
+            requiredText(value, "status"),
+            "NPC termination settlement status"),
+        nullableNonBlankText(value, "batch_id"),
+        nullableNonBlankText(value, "cashflow_id"),
+        nullableNonBlankText(value, "queue_id"),
+        nullableEnumValue(
+            TerminationSettlementReasonCodeV1.class,
+            value,
+            "reason_code",
+            "NPC termination settlement reason"),
+        nullableNonBlankText(value, "recovery_evidence"));
+  }
+
+  private static TerminationSettlementResultV1 parseNpcTerminationReceipt(
+      LiveRuntimeEnvelopeV1 response,
+      LiveRuntimeEnvelopeV1.StatusV1 envelopeStatus,
+      String accountId,
+      String instrumentId,
+      String idempotencyKey) {
+    Map<String, Object> result = requireResult(response);
+    requireExactKeys(
+        result,
+        keys(
+            "schemaVersion",
+            "status",
+            "reasonCode",
+            "recoveryEvidence",
+            "accountId",
+            "instrumentId",
+            "idempotencyKey",
+            "settlementResultJson",
+            "priceRecordJson",
+            "planJson",
+            "quoteJson",
+            "batchJson",
+            "cashflowJson",
+            "queueJson",
+            "companySettlement",
+            "terminationEventsStateHash",
+            "terminationStoreStateHash",
+            "companyDayStateHash"),
+        "NPC termination receipt");
+    if (requiredPositiveU32(result, "schemaVersion") != 1L
+        || !envelopeStatus.name().equals(requiredText(result, "status"))
+        || !accountId.equals(requiredText(result, "accountId"))
+        || !instrumentId.equals(requiredText(result, "instrumentId"))
+        || !idempotencyKey.equals(requiredText(result, "idempotencyKey"))) {
+      throw envelopeFailure("NPC termination receipt differs from its request");
+    }
+    TerminationSettlementResultWireV1 wireResult =
+        decodeNpcTerminationSettlementResult(
+            requiredText(result, "settlementResultJson"), "NPC termination settlementResultJson");
+    if (!wireResult.status().name().equals(envelopeStatus.name())) {
+      throw envelopeFailure("NPC termination receipt status differs from envelope");
+    }
+    Map<String, Object> companySettlement =
+        nullableObject(result, "companySettlement", "NPC termination companySettlement");
+    if (companySettlement != null) {
+      requireExactKeys(
+          companySettlement,
+          keys(
+              "companyId",
+              "expectedCompanyStateHash",
+              "cashflowId",
+              "cashflowPayloadHash",
+              "settlementGameDay"),
+          "NPC termination company settlement");
+    }
+    nullableSha256(result, "terminationEventsStateHash");
+    nullableSha256(result, "terminationStoreStateHash");
+    nullableSha256(result, "companyDayStateHash");
+    if (envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.APPLIED
+        || envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
+      TerminationPriceRecordV1 record =
+          toTerminationPriceRecord(
+              decodeNpcTerminationPriceRecord(
+                  requiredText(result, "priceRecordJson"), "NPC termination priceRecordJson"));
+      TerminationExecutionPlanV1 plan =
+          toTerminationExecutionPlan(
+              decodeNpcTerminationExecutionPlan(
+                  requiredText(result, "planJson"), "NPC termination planJson"),
+              record);
+      TerminationLiquidityQuoteV1 quote =
+          toTerminationLiquidityQuote(
+              decodeNpcTerminationLiquidityQuote(
+                  requiredText(result, "quoteJson"), "NPC termination quoteJson"));
+      TerminationExecutionBatchV1 batch =
+          toTerminationExecutionBatch(
+              decodeNpcTerminationExecutionBatch(
+                  requiredText(result, "batchJson"), "NPC termination batchJson"),
+              plan,
+              quote);
+      SettlementCashflowV1 cashflow =
+          toSettlementCashflow(
+              decodeNpcTerminationSettlementCashflow(
+                  requiredText(result, "cashflowJson"), "NPC termination cashflowJson"),
+              record,
+              plan,
+              quote);
+      TerminationExecutionQueueV1 queue =
+          toTerminationExecutionQueue(
+              decodeNpcTerminationExecutionQueue(
+                  requiredText(result, "queueJson"), "NPC termination queueJson"),
+              record,
+              plan);
+      return envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.APPLIED
+          ? TerminationSettlementResultV1.applied(batch, cashflow, queue)
+          : TerminationSettlementResultV1.replayed(batch, cashflow, queue);
+    }
+    if (envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.CONFLICT) {
+      return TerminationSettlementResultV1.conflict();
+    }
+    if (envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.RECOVERY_REQUIRED) {
+      String evidence =
+          wireResult
+              .recoveryEvidence()
+              .orElseThrow(() -> envelopeFailure("NPC termination recovery evidence is missing"));
+      return TerminationSettlementResultV1.recoveryRequired(evidence);
+    }
+    TerminationSettlementReasonCodeV1 reason =
+        wireResult
+            .reasonCode()
+            .orElseThrow(() -> envelopeFailure("NPC termination failure reasonCode is missing"));
+    org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1 contractReason =
+        org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1.valueOf(
+            reason.name());
+    return envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.DEFERRED
+        ? TerminationSettlementResultV1.deferred(contractReason)
+        : TerminationSettlementResultV1.rejected(contractReason);
+  }
+
+  private static TerminationPriceRecordV1 toTerminationPriceRecord(
+      TerminationPriceRecordWireV1 wire) {
+    List<TerminationPriceSampleV1> samples =
+        new ArrayList<TerminationPriceSampleV1>(wire.samples().size());
+    for (TerminationPriceSampleWireV1 sample : wire.samples()) {
+      samples.add(
+          new TerminationPriceSampleV1(
+              sample.snapshotId(),
+              sample.gameDay(),
+              Price.ofRaw(sample.rawValue()),
+              Price.ofRaw(sample.adjustedValue()),
+              RatePpm.ofUnitInterval(sample.effectiveWeightPpm()),
+              sample.sourceHash(),
+              org.sectorbourse.contracts.settlement.TerminationPriceSampleStatusV1.valueOf(
+                  sample.certificationStatus().name())));
+    }
+    Price median =
+        wire.certifiedMedianRaw().isPresent()
+            ? Price.ofRaw(wire.certifiedMedianRaw().getAsLong())
+            : null;
+    org.sectorbourse.contracts.settlement.TerminationReferenceBasisV1 basis =
+        wire.referenceBasis().isPresent()
+            ? org.sectorbourse.contracts.settlement.TerminationReferenceBasisV1.valueOf(
+                wire.referenceBasis().get().name())
+            : null;
+    return new TerminationPriceRecordV1(
+        wire.recordSeriesId(),
+        Math.toIntExact(wire.recordVersion()),
+        wire.recordId(),
+        wire.idempotencyKey(),
+        wire.instrumentId(),
+        wire.terminationEventId(),
+        org.sectorbourse.contracts.settlement.TerminationKindV1.valueOf(
+            wire.terminationKind().name()),
+        org.sectorbourse.contracts.settlement.TerminationValueKindV1.valueOf(
+            wire.valueKind().name()),
+        wire.gameDay(),
+        wire.collectionEndGameDay(),
+        Math.toIntExact(wire.targetWindowDays()),
+        Math.toIntExact(wire.minimumCertifiedDays()),
+        Math.toIntExact(wire.maxLatestSnapshotAgeDays()),
+        Math.toIntExact(wire.maxDeferredCollectionDays()),
+        Price.ofRaw(wire.priceQuantumRaw()),
+        wire.policyId(),
+        Math.toIntExact(wire.policyVersion()),
+        wire.policyHash(),
+        wire.algorithmVersion(),
+        org.sectorbourse.contracts.settlement.TerminationMedianRuleV1.valueOf(
+            wire.medianRule().name()),
+        samples,
+        wire.sampleWindowHash(),
+        median,
+        basis,
+        wire.stateGeneration(),
+        org.sectorbourse.contracts.settlement.TerminationPriceStatusV1.valueOf(
+            wire.status().name()),
+        org.sectorbourse.contracts.settlement.TerminationPriceReasonCodeV1.valueOf(
+            wire.reasonCode().name()),
+        wire.supersedesRecordId().orElse(null),
+        wire.createdTick(),
+        wire.certifiedTick().orElse(-1L));
+  }
+
+  private static TerminationExecutionPlanV1 toTerminationExecutionPlan(
+      TerminationExecutionPlanWireV1 wire, TerminationPriceRecordV1 record) {
+    TerminationFeePolicyV1 feePolicy =
+        new TerminationFeePolicyV1(
+            wire.feePolicyId(),
+            Math.toIntExact(wire.feePolicyVersion()),
+            RatePpm.ofUnitInterval(wire.settlementFeeRatePpm()),
+            Money.ofMinorUnits(wire.fixedFeeMinorUnits()),
+            RateBps.ofMinorUnits(wire.explicitHaircutMinorUnits()));
+    return new TerminationExecutionPlanV1(
+        wire.planId(),
+        wire.idempotencyKey(),
+        Math.toIntExact(wire.planPolicyVersion()),
+        record,
+        feePolicy,
+        wire.settlementBudgetPolicyId(),
+        Math.toIntExact(wire.settlementQueuePolicyVersion()),
+        wire.settlementBudgetPolicyHash(),
+        wire.issuedTick(),
+        wire.stateGeneration());
+  }
+
+  private static TerminationLiquidityQuoteV1 toTerminationLiquidityQuote(
+      TerminationLiquidityQuoteWireV1 wire) {
+    return new TerminationLiquidityQuoteV1(
+        wire.quoteId(),
+        wire.idempotencyKey(),
+        wire.planId(),
+        wire.planHash(),
+        wire.accountId(),
+        wire.instrumentId(),
+        wire.terminationEventId(),
+        wire.terminationEventHash(),
+        wire.terminationPriceRecordId(),
+        wire.recordSeriesId(),
+        Math.toIntExact(wire.recordVersion()),
+        wire.recordHash(),
+        wire.gameDay(),
+        wire.collectionEndGameDay(),
+        wire.sampleWindowHash(),
+        wire.recordStateGeneration(),
+        wire.settlementGameDay(),
+        wire.stateGeneration(),
+        wire.marketEvidenceHash(),
+        Money.ofMinorUnits(wire.notionalBudgetMinorUnits()),
+        Money.ofMinorUnits(wire.remainingDailyNotionalMinorUnits()),
+        wire.feePolicyHash(),
+        Math.toIntExact(wire.feePolicyVersion()),
+        RatePpm.ofUnitInterval(wire.settlementFeeRatePpm()),
+        Money.ofMinorUnits(wire.fixedFeeMinorUnits()),
+        RateBps.ofMinorUnits(wire.explicitHaircutMinorUnits()),
+        org.sectorbourse.contracts.settlement.TerminationSettlementModeV1.valueOf(
+            wire.settlementMode().name()),
+        Math.toIntExact(wire.budgetPolicyVersion()),
+        wire.budgetPolicyHash(),
+        Math.toIntExact(wire.liquidityPolicyVersion()),
+        wire.liquidityPolicyHash(),
+        wire.expiresAtTick(),
+        org.sectorbourse.contracts.settlement.TerminationLiquidityQuoteStatusV1.valueOf(
+            wire.status().name()),
+        wire.reasonCode());
+  }
+
+  private static TerminationExecutionBatchV1 toTerminationExecutionBatch(
+      TerminationExecutionBatchWireV1 wire,
+      TerminationExecutionPlanV1 plan,
+      TerminationLiquidityQuoteV1 quote) {
+    return new TerminationExecutionBatchV1(
+        wire.batchId(),
+        plan.reference(),
+        quote,
+        wire.accountId(),
+        Math.toIntExact(wire.batchSequence()),
+        wire.settlementGameDay(),
+        wire.stateGeneration(),
+        wire.marketEvidenceHash(),
+        wire.terminationBatchIdentityHash(),
+        Quantity.ofUnits(wire.batchQuantityUnits()),
+        Money.ofMinorUnits(wire.batchNotionalMinorUnits()),
+        Price.ofRaw(wire.referencePriceRaw()),
+        Math.toIntExact(wire.cashflowVersion()),
+        wire.cashflowPayloadHash(),
+        wire.settlementCashflowId(),
+        wire.ledgerTransactionId(),
+        wire.idempotencyKey(),
+        org.sectorbourse.contracts.settlement.TerminationExecutionBatchStatusV1.valueOf(
+            wire.status().name()));
+  }
+
+  private static SettlementCashflowV1 toSettlementCashflow(
+      TerminationSettlementCashflowWireV1 wire,
+      TerminationPriceRecordV1 record,
+      TerminationExecutionPlanV1 plan,
+      TerminationLiquidityQuoteV1 quote) {
+    return new SettlementCashflowV1(
+        wire.cashflowId(),
+        wire.idempotencyKey(),
+        wire.terminationBatchIdentityHash(),
+        plan.reference(),
+        record,
+        quote,
+        wire.accountId(),
+        Math.toIntExact(wire.batchSequence()),
+        Math.toIntExact(wire.cashflowVersion()),
+        wire.settlementGameDay(),
+        wire.stateGeneration(),
+        Quantity.ofUnits(wire.settledQuantityUnits()),
+        Price.ofRaw(wire.referencePriceRaw()),
+        Money.ofMinorUnits(wire.grossNotionalMinorUnits()),
+        Money.ofMinorUnits(wire.explicitHaircutMinorUnits()),
+        Money.ofMinorUnits(wire.grossCashflowMinorUnits()),
+        Money.ofMinorUnits(wire.carryingAmountMinorUnits()),
+        Money.ofMinorUnits(wire.terminationFeeMinorUnits()),
+        Money.ofMinorUnits(wire.cashDecreaseMinorUnits()),
+        Money.ofMinorUnits(wire.debtIncreaseMinorUnits()),
+        wire.beforePositionVersion(),
+        wire.beforePositionHash(),
+        wire.afterPositionVersion(),
+        wire.afterPositionHash(),
+        wire.ledgerTransaction());
+  }
+
+  private static TerminationExecutionQueueV1 toTerminationExecutionQueue(
+      TerminationExecutionQueueWireV1 wire,
+      TerminationPriceRecordV1 record,
+      TerminationExecutionPlanV1 plan) {
+    return new TerminationExecutionQueueV1(
+        wire.queueId(),
+        plan.reference(),
+        wire.accountId(),
+        record,
+        wire.lastQuoteStateGeneration(),
+        wire.lastCommittedStateGeneration(),
+        Quantity.ofUnits(wire.preSettlementRemainingUnits()),
+        Quantity.ofUnits(wire.settledQuantityUnits()),
+        Quantity.ofUnits(wire.remainingQuantityUnits()),
+        Math.toIntExact(wire.nextBatchSequence()),
+        Math.toIntExact(wire.lastCommittedBatchSequence()),
+        wire.lastQuoteId().orElse(null),
+        org.sectorbourse.contracts.settlement.TerminationQueueStatusV1.valueOf(
+            wire.status().name()));
+  }
+
+  private static HostMarketLaneV1 parseHostMarketLane(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys(
+            "instrumentId",
+            "instrumentStatus",
+            "availability",
+            "executablePriceRaw",
+            "snapshot",
+            "dayState",
+            "impactState"),
+        "host runtime market lane");
+    String instrumentId = requiredText(value, "instrumentId");
+    InstrumentStatus status =
+        enumValue(
+            InstrumentStatus.class,
+            requiredText(value, "instrumentStatus"),
+            "host runtime instrument status");
+    InstrumentAvailability availability =
+        enumValue(
+            InstrumentAvailability.class,
+            requiredText(value, "availability"),
+            "host runtime instrument availability");
+    Price executablePrice = Price.ofRaw(requiredPositiveLong(value, "executablePriceRaw"));
+    LiquiditySnapshot snapshot =
+        parseLiquiditySnapshot(
+            requiredObject(value, "snapshot", "host runtime liquidity snapshot"));
+    LiquidityDayState dayState =
+        parseLiquidityDayState(requiredObject(value, "dayState", "host runtime liquidity day"));
+    ImpactState impactState =
+        parseImpactState(requiredObject(value, "impactState", "host runtime impact state"));
+    FillStagedCommitMarketStateV1 state =
+        new FillStagedCommitMarketStateV1(
+            snapshot,
+            dayState,
+            impactState,
+            status,
+            availability,
+            executablePrice,
+            Optional.empty());
+    return new HostMarketLaneV1(instrumentId, state);
+  }
+
+  private static LiquiditySnapshot parseLiquiditySnapshot(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys(
+            "schemaVersion",
+            "canonicalEncodingVersion",
+            "instrumentId",
+            "tick",
+            "dayId",
+            "generationId",
+            "cleanMarkRaw",
+            "bidRaw",
+            "askRaw",
+            "spreadBps",
+            "effectiveSpreadBps",
+            "lotSizeUnits",
+            "baseVolumeAtOpenUnits",
+            "tickBudgetUnits",
+            "dailyPlayerBudgetUnits",
+            "dailyPlayerConsumedUnits",
+            "permanentImpact",
+            "temporaryImpactCapBps",
+            "permanentImpactCapBps",
+            "inventoryPressureBps",
+            "inventoryPressureCapBps",
+            "impactStateVersion",
+            "impactStateHash",
+            "liquidityPolicyVersion",
+            "liquidityPolicyHash",
+            "marketBaseSnapshotHash",
+            "participantOpenInputId",
+            "participantOpenInputHash",
+            "participantLiquidityInputId",
+            "participantLiquidityInputHash",
+            "stateVersion"),
+        "host runtime liquidity snapshot");
+    return LiquiditySnapshot.create(
+        preciseInt(requiredPositiveU32(value, "schemaVersion"), "schemaVersion"),
+        preciseInt(
+            requiredPositiveU32(value, "canonicalEncodingVersion"), "canonicalEncodingVersion"),
+        requiredText(value, "instrumentId"),
+        requiredNonNegativeLong(value, "tick"),
+        requiredNonNegativeLong(value, "dayId"),
+        requiredText(value, "generationId"),
+        Price.ofRaw(requiredPositiveLong(value, "cleanMarkRaw")),
+        Price.ofRaw(requiredPositiveLong(value, "bidRaw")),
+        Price.ofRaw(requiredPositiveLong(value, "askRaw")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "spreadBps")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "effectiveSpreadBps")),
+        Quantity.ofUnits(requiredPositiveLong(value, "lotSizeUnits")),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "baseVolumeAtOpenUnits")),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "tickBudgetUnits")),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "dailyPlayerBudgetUnits")),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "dailyPlayerConsumedUnits")),
+        RateBps.ofMinorUnits(requiredLong(value, "permanentImpact")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "temporaryImpactCapBps")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "permanentImpactCapBps")),
+        RateBps.ofMinorUnits(requiredLong(value, "inventoryPressureBps")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "inventoryPressureCapBps")),
+        requiredNonNegativeLong(value, "impactStateVersion"),
+        requiredText(value, "impactStateHash"),
+        requiredNonNegativeLong(value, "liquidityPolicyVersion"),
+        requiredText(value, "liquidityPolicyHash"),
+        requiredText(value, "marketBaseSnapshotHash"),
+        requiredText(value, "participantOpenInputId"),
+        requiredText(value, "participantOpenInputHash"),
+        requiredText(value, "participantLiquidityInputId"),
+        requiredText(value, "participantLiquidityInputHash"),
+        requiredNonNegativeLong(value, "stateVersion"));
+  }
+
+  private static LiquidityDayState parseLiquidityDayState(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys(
+            "schemaVersion",
+            "canonicalEncodingVersion",
+            "instrumentId",
+            "dayId",
+            "generationId",
+            "liquidityPolicyVersion",
+            "liquidityPolicyHash",
+            "participantOpenInputId",
+            "participantOpenInputHash",
+            "baseVolumeAtOpenUnits",
+            "ticksPerDay",
+            "tickAllocationPolicyVersion",
+            "tickAllocationPolicyHash",
+            "tickCumulativeBudgetUnits",
+            "tickBudgetUnits",
+            "tickAllocationCurveHash",
+            "effectivePlayerParticipationPpm",
+            "dailyPlayerBudgetUnits",
+            "dailyPlayerConsumedUnits",
+            "tickConsumedUnits",
+            "tickCursor",
+            "lastCommittedFillSeq",
+            "stateVersion"),
+        "host runtime liquidity day state");
+    return LiquidityDayState.create(
+        preciseInt(requiredPositiveU32(value, "schemaVersion"), "schemaVersion"),
+        preciseInt(
+            requiredPositiveU32(value, "canonicalEncodingVersion"), "canonicalEncodingVersion"),
+        requiredText(value, "instrumentId"),
+        requiredNonNegativeLong(value, "dayId"),
+        requiredText(value, "generationId"),
+        requiredNonNegativeLong(value, "liquidityPolicyVersion"),
+        requiredText(value, "liquidityPolicyHash"),
+        requiredText(value, "participantOpenInputId"),
+        requiredText(value, "participantOpenInputHash"),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "baseVolumeAtOpenUnits")),
+        preciseInt(requiredPositiveU32(value, "ticksPerDay"), "ticksPerDay"),
+        requiredNonNegativeLong(value, "tickAllocationPolicyVersion"),
+        requiredText(value, "tickAllocationPolicyHash"),
+        quantities(requiredLongList(value, "tickCumulativeBudgetUnits")),
+        quantities(requiredLongList(value, "tickBudgetUnits")),
+        requiredText(value, "tickAllocationCurveHash"),
+        RatePpm.ofUnitInterval(requiredNonNegativeLong(value, "effectivePlayerParticipationPpm")),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "dailyPlayerBudgetUnits")),
+        Quantity.ofUnits(requiredNonNegativeLong(value, "dailyPlayerConsumedUnits")),
+        quantities(requiredLongList(value, "tickConsumedUnits")),
+        requiredNonNegativeLong(value, "tickCursor"),
+        requiredNonNegativeLong(value, "lastCommittedFillSeq"),
+        requiredNonNegativeLong(value, "stateVersion"));
+  }
+
+  private static ImpactState parseImpactState(Map<String, Object> value) {
+    requireExactKeys(
+        value,
+        keys(
+            "schemaVersion",
+            "canonicalEncodingVersion",
+            "instrumentId",
+            "permanentImpact",
+            "permanentImpactCapBps",
+            "inventoryPressureBps",
+            "inventoryPressureCapBps",
+            "lastPressureInputHash",
+            "lastPressureFillId",
+            "lastDecayTick",
+            "lastFillSeq",
+            "mathAlgorithmVersion",
+            "stateVersion"),
+        "host runtime impact state");
+    return ImpactState.create(
+        preciseInt(requiredPositiveU32(value, "schemaVersion"), "schemaVersion"),
+        preciseInt(
+            requiredPositiveU32(value, "canonicalEncodingVersion"), "canonicalEncodingVersion"),
+        requiredText(value, "instrumentId"),
+        RateBps.ofMinorUnits(requiredLong(value, "permanentImpact")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "permanentImpactCapBps")),
+        RateBps.ofMinorUnits(requiredLong(value, "inventoryPressureBps")),
+        RateBps.ofMinorUnits(requiredNonNegativeLong(value, "inventoryPressureCapBps")),
+        Optional.ofNullable(nullableNonBlankText(value, "lastPressureInputHash")),
+        Optional.ofNullable(nullableNonBlankText(value, "lastPressureFillId")),
+        requiredNonNegativeLong(value, "lastDecayTick"),
+        requiredNonNegativeLong(value, "lastFillSeq"),
+        requiredText(value, "mathAlgorithmVersion"),
+        requiredNonNegativeLong(value, "stateVersion"));
+  }
+
+  private static Map<String, Price> parsePriceMap(Map<String, Object> value) {
+    TreeMap<String, Price> result = new TreeMap<String, Price>();
+    for (Map.Entry<String, Object> entry : value.entrySet()) {
+      Object raw = entry.getValue();
+      if (!(raw instanceof Long) || ((Long) raw).longValue() <= 0L) {
+        throw envelopeFailure("price map values must be positive integers");
+      }
+      result.put(entry.getKey(), Price.ofRaw(((Long) raw).longValue()));
+    }
+    return Collections.unmodifiableMap(result);
+  }
+
+  private static Map<String, List<Price>> parsePriceListMap(Map<String, Object> value) {
+    TreeMap<String, List<Price>> result = new TreeMap<String, List<Price>>();
+    for (Map.Entry<String, Object> entry : value.entrySet()) {
+      Object raw = entry.getValue();
+      if (!(raw instanceof List)) {
+        throw envelopeFailure("recent clean marks must be an array");
+      }
+      List<Price> prices = new ArrayList<Price>();
+      for (Object item : (List<?>) raw) {
+        if (!(item instanceof Long) || ((Long) item).longValue() <= 0L) {
+          throw envelopeFailure("recent clean marks must contain positive integers");
+        }
+        prices.add(Price.ofRaw(((Long) item).longValue()));
+      }
+      result.put(entry.getKey(), Collections.unmodifiableList(prices));
+    }
+    return Collections.unmodifiableMap(result);
+  }
+
+  private static List<Quantity> quantities(List<Long> values) {
+    List<Quantity> result = new ArrayList<Quantity>(values.size());
+    for (Long value : values) {
+      result.add(Quantity.ofUnits(value.longValue()));
+    }
+    return result;
+  }
+
+  private static List<Long> requiredLongList(Map<String, Object> object, String field) {
+    Object raw = object.get(field);
+    if (!(raw instanceof List)) {
+      throw formatFailure(field + " must be a JSON array");
+    }
+    List<Long> result = new ArrayList<Long>();
+    for (Object item : (List<?>) raw) {
+      if (!(item instanceof Long) || ((Long) item).longValue() < 0L) {
+        throw formatFailure(field + " must contain non-negative integers");
+      }
+      result.add((Long) item);
+    }
+    return result;
+  }
+
+  private static int preciseInt(long value, String field) {
+    try {
+      return Math.toIntExact(value);
+    } catch (ArithmeticException overflow) {
+      throw formatFailure(field + " exceeds int", overflow);
+    }
   }
 
   private static HostMarketViewV1 parseHostMarketView(
@@ -14633,6 +16129,32 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         return SectorBourseNativeBridge.readTerminationStateLiveCashStock(handleId, requestJson);
       }
       throw new UnsupportedOperationException("termination state transport is not configured");
+    }
+
+    /** ABI122 同一 observation 的闭合宿主快照读取。 */
+    default String readHostRuntimeSnapshot(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.readHostRuntimeSnapshotLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException("host runtime snapshot transport is not configured");
+    }
+
+    /** ABI123 单命令 NPC 终止执行。 */
+    default String executeNpcTermination(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.executeNpcTerminationLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException("NPC termination transport is not configured");
+    }
+
+    /** ABI124 Rust 价格历史分页读取。 */
+    default String readHostRuntimePriceHistory(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.readHostRuntimePriceHistoryLiveCashStock(
+            handleId, requestJson);
+      }
+      throw new UnsupportedOperationException(
+          "host runtime price history transport is not configured");
     }
 
     /** ABI120 committed 单 key 不透明快照导出。 */
@@ -21622,6 +23144,240 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
   }
 
+  /** ABI122 闭合宿主运行时快照结果。 */
+  public static final class HostRuntimeSnapshotResultV1 {
+    private final ObservationV1 observation;
+    private final String revisionKey;
+    private final String campaignStartConfigurationJson;
+    private final String marketStateHash;
+    private final Map<String, FillStagedCommitMarketStateV1> markets;
+    private final FillStagedCommitMarketStateV1 primary;
+    private final Map<String, Price> previousCleanMarks;
+    private final Map<String, List<Price>> recentCleanMarks;
+    private final CashTradingAccountReadViewV1 account;
+    private final CashTradingOrderReadViewV1 orders;
+    private final RiskReadResultV1 risk;
+    private final long positionValueMinorUnits;
+    private final long availableToWithdrawMinorUnits;
+    private final List<CompanyLifecycleStateV1> companyStates;
+    private final Map<String, CompanyLifecycleStateV1> companiesByInstrument;
+    private final Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive;
+    private final Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger;
+
+    private HostRuntimeSnapshotResultV1(
+        ObservationV1 observation,
+        String revisionKey,
+        String campaignStartConfigurationJson,
+        String marketStateHash,
+        Map<String, FillStagedCommitMarketStateV1> markets,
+        FillStagedCommitMarketStateV1 primary,
+        Map<String, Price> previousCleanMarks,
+        Map<String, List<Price>> recentCleanMarks,
+        CashTradingAccountReadViewV1 account,
+        CashTradingOrderReadViewV1 orders,
+        RiskReadResultV1 risk,
+        long positionValueMinorUnits,
+        long availableToWithdrawMinorUnits,
+        List<CompanyLifecycleStateV1> companyStates,
+        Map<String, CompanyLifecycleStateV1> companiesByInstrument,
+        Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive,
+        Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger) {
+      this.observation = Objects.requireNonNull(observation, "observation");
+      this.revisionKey = requireText(revisionKey, "revisionKey");
+      this.campaignStartConfigurationJson = campaignStartConfigurationJson;
+      this.marketStateHash = requireSha256Text(marketStateHash, "marketStateHash");
+      this.markets =
+          Collections.unmodifiableMap(
+              new TreeMap<String, FillStagedCommitMarketStateV1>(
+                  Objects.requireNonNull(markets, "markets")));
+      this.primary = Objects.requireNonNull(primary, "primary");
+      this.previousCleanMarks =
+          Collections.unmodifiableMap(
+              new TreeMap<String, Price>(
+                  Objects.requireNonNull(previousCleanMarks, "previousCleanMarks")));
+      this.recentCleanMarks =
+          Collections.unmodifiableMap(
+              new TreeMap<String, List<Price>>(
+                  Objects.requireNonNull(recentCleanMarks, "recentCleanMarks")));
+      this.account = Objects.requireNonNull(account, "account");
+      this.orders = Objects.requireNonNull(orders, "orders");
+      this.risk = Objects.requireNonNull(risk, "risk");
+      this.positionValueMinorUnits = positionValueMinorUnits;
+      this.availableToWithdrawMinorUnits = availableToWithdrawMinorUnits;
+      this.companyStates =
+          Collections.unmodifiableList(
+              new ArrayList<CompanyLifecycleStateV1>(
+                  Objects.requireNonNull(companyStates, "companyStates")));
+      this.companiesByInstrument =
+          Collections.unmodifiableMap(
+              new TreeMap<String, CompanyLifecycleStateV1>(
+                  Objects.requireNonNull(companiesByInstrument, "companiesByInstrument")));
+      this.companyNewsArchive = Objects.requireNonNull(companyNewsArchive, "companyNewsArchive");
+      this.industryDisruptionLedger =
+          Objects.requireNonNull(industryDisruptionLedger, "industryDisruptionLedger");
+    }
+
+    public ObservationV1 observation() {
+      return observation;
+    }
+
+    public String revisionKey() {
+      return revisionKey;
+    }
+
+    public Optional<String> campaignStartConfigurationJson() {
+      return Optional.ofNullable(campaignStartConfigurationJson);
+    }
+
+    public String marketStateHash() {
+      return marketStateHash;
+    }
+
+    public Map<String, FillStagedCommitMarketStateV1> markets() {
+      return markets;
+    }
+
+    public FillStagedCommitMarketStateV1 primary() {
+      return primary;
+    }
+
+    public Map<String, Price> previousCleanMarks() {
+      return previousCleanMarks;
+    }
+
+    public Map<String, List<Price>> recentCleanMarks() {
+      return recentCleanMarks;
+    }
+
+    public CashTradingAccountReadViewV1 account() {
+      return account;
+    }
+
+    public CashTradingOrderReadViewV1 orders() {
+      return orders;
+    }
+
+    public RiskReadResultV1 risk() {
+      return risk;
+    }
+
+    public long positionValueMinorUnits() {
+      return positionValueMinorUnits;
+    }
+
+    public long availableToWithdrawMinorUnits() {
+      return availableToWithdrawMinorUnits;
+    }
+
+    public List<CompanyLifecycleStateV1> companyStates() {
+      return companyStates;
+    }
+
+    public Optional<CompanyLifecycleStateV1> companyForInstrument(String instrumentId) {
+      return Optional.ofNullable(companiesByInstrument.get(instrumentId));
+    }
+
+    public Optional<CompanyNewsArchiveSnapshotV1> companyNewsArchive() {
+      return companyNewsArchive;
+    }
+
+    public Optional<IndustryDisruptionLedgerSnapshotV1> industryDisruptionLedger() {
+      return industryDisruptionLedger;
+    }
+  }
+
+  /** ABI124 单页价格历史结果。 */
+  public static final class HostRuntimePriceHistoryResultV1 {
+    private final ObservationV1 observation;
+    private final List<CommittedPriceSampleV1> samples;
+
+    private HostRuntimePriceHistoryResultV1(
+        ObservationV1 observation, List<CommittedPriceSampleV1> samples) {
+      this.observation = Objects.requireNonNull(observation, "observation");
+      this.samples =
+          Collections.unmodifiableList(
+              new ArrayList<CommittedPriceSampleV1>(Objects.requireNonNull(samples, "samples")));
+    }
+
+    public ObservationV1 observation() {
+      return observation;
+    }
+
+    public List<CommittedPriceSampleV1> samples() {
+      return samples;
+    }
+  }
+
+  private static final class HostMarketLaneV1 {
+    private final String instrumentId;
+    private final FillStagedCommitMarketStateV1 state;
+
+    private HostMarketLaneV1(String instrumentId, FillStagedCommitMarketStateV1 state) {
+      this.instrumentId = requireText(instrumentId, "instrumentId");
+      this.state = Objects.requireNonNull(state, "state");
+    }
+
+    private String instrumentId() {
+      return instrumentId;
+    }
+
+    private FillStagedCommitMarketStateV1 state() {
+      return state;
+    }
+  }
+
+  private static final class ParsedCompanyProjection {
+    private final List<CompanyLifecycleStateV1> states;
+    private final Map<String, CompanyLifecycleStateV1> byInstrument;
+    private final Optional<CompanyNewsArchiveSnapshotV1> newsArchive;
+    private final Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger;
+
+    private ParsedCompanyProjection(
+        List<CompanyLifecycleStateV1> states,
+        Map<String, CompanyLifecycleStateV1> byInstrument,
+        Optional<CompanyNewsArchiveSnapshotV1> newsArchive,
+        Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger) {
+      this.states = states;
+      this.byInstrument = byInstrument;
+      this.newsArchive = newsArchive;
+      this.industryLedger = industryLedger;
+    }
+
+    private List<CompanyLifecycleStateV1> states() {
+      return states;
+    }
+
+    private Map<String, CompanyLifecycleStateV1> byInstrument() {
+      return byInstrument;
+    }
+
+    private Optional<CompanyNewsArchiveSnapshotV1> newsArchive() {
+      return newsArchive;
+    }
+
+    private Optional<IndustryDisruptionLedgerSnapshotV1> industryLedger() {
+      return industryLedger;
+    }
+  }
+
+  private static final class ParsedCompanyState {
+    private final String instrumentId;
+    private final CompanyLifecycleStateV1 state;
+
+    private ParsedCompanyState(String instrumentId, CompanyLifecycleStateV1 state) {
+      this.instrumentId = instrumentId;
+      this.state = state;
+    }
+
+    private String instrumentId() {
+      return instrumentId;
+    }
+
+    private CompanyLifecycleStateV1 state() {
+      return state;
+    }
+  }
+
   /** committed host market 中的单条报价快照；完整字段由 json() 无损保留。 */
   public static final class HostMarketQuoteViewV1 {
     private final String instrumentId;
@@ -22396,33 +24152,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     /** 返回与同一 sequence 绑定的可选终止账本 canonical JSON。 */
     public Optional<String> terminationStoreJson() {
       return Optional.ofNullable(terminationStoreJson);
-    }
-
-    /**
-     * 返回各工具当前日消耗的只读副本。
-     *
-     * <p>新快照从同一 marketStateJson 的 committed lane 日状态读取；旧快照才回退到其顶层 day_consumed 字段。
-     *
-     * @return 工具身份到日消耗单位的不可变映射
-     */
-    public Map<String, Long> dayConsumedByInstrument() {
-      if (marketMetadata) {
-        RustMarketStateDecoderV1.DecodedMarketStateV1 decoded =
-            RustMarketStateDecoderV1.decode(
-                Objects.requireNonNull(marketStateJson, "marketStateJson"),
-                observation.generation.value(),
-                observation.ledgerTick());
-        TreeMap<String, Long> consumed = new TreeMap<String, Long>();
-        for (Map.Entry<
-                String, org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1>
-            entry : decoded.markets.entrySet()) {
-          consumed.put(
-              entry.getKey(),
-              Long.valueOf(entry.getValue().dayState().dailyPlayerConsumed().units()));
-        }
-        return Collections.unmodifiableMap(consumed);
-      }
-      return parseDayConsumed(snapshotJson);
     }
 
     /**

@@ -141,6 +141,9 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'ui-host-required' 'WP6' 'OpenGL and bitmap-font rendering adapter is host-forced Java and must remain a thin renderer.'
         }
         if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.persistence(\.|$)') {
+            if ($ClassName -eq 'StarsectorSingleKeySnapshotStoreV1') {
+                return New-Decision 'host-required' 'WP1/WP2' 'Starsector persistent-data map binding and owner-thread single-key read/write are host-forced; the adapter must stay opaque and parse no snapshot state.'
+            }
             return New-Decision 'delete-legacy' 'WP2' 'Starsector PersistentData StateStore, bootstrap, or diagnostics path is replaced by one opaque Rust snapshot key.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.settings') {
@@ -172,6 +175,9 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP1/CLK-01' 'Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
+            if ($ClassName -eq 'RustHostRuntimePersistenceV1') {
+                return New-Decision 'host-required' 'WP1/WP2' 'Owner-thread lifecycle wrapper over ABI114/120/121 and the opaque Starsector single-key store; it parses no snapshot state and owns no second runtime.'
+            }
             $hostBridge = @(
                 'SectorBourseNativeBridge',
                 'SectorBourseNativeRuntimeLoaderV1',

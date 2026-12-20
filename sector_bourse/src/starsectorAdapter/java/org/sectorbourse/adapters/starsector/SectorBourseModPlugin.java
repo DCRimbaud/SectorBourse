@@ -488,7 +488,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               gameDay,
               targetTick,
               StarsectorMarketRuntimeSettings.loadMaximumCatchUpTicksPerFrame(),
-              observer::prepareObservationJson);
+              closedDay -> observer.prepareObservationJson(authority, closedDay));
       if (advanced) {
         afterRustMarketAdvance();
       }
@@ -1539,20 +1539,19 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       LiveRuntimeClientV1.ObservationV1 observation = restored.observation().get();
       GenerationId restoredGeneration = observation.generation();
       LiveRuntimeClientV1 restoredClient = restored.client().get();
-      LiveRuntimeClientV1.HostSideDomainViewV1 frozenConfiguration =
-          restoredClient
-              .readCommittedHostView(
-                  StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID, observation.sequence())
-              .sideDomains()
-              .campaignStartConfiguration();
-      if (frozenConfiguration.status() != LiveRuntimeClientV1.SideDomainStatusV1.AVAILABLE
-          || !frozenConfiguration.snapshotJson().isPresent()) {
-        throw new IllegalStateException(
-            "restored campaign start configuration is unavailable: "
-                + frozenConfiguration.status());
-      }
+      LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 restoredSnapshot =
+          restoredClient.readHostRuntimeSnapshot(
+              StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
+              StockRiskPolicyV1.currentRetailDefault().policyId());
+      String frozenConfigurationJson =
+          restoredSnapshot
+              .campaignStartConfigurationJson()
+              .orElseThrow(
+                  () ->
+                      new IllegalStateException(
+                          "restored campaign start configuration is unavailable"));
       CampaignStartConfigurationV1 configuration =
-          StarsectorCampaignStartSettings.decodeFrozen(frozenConfiguration.snapshotJson().get());
+          StarsectorCampaignStartSettings.decodeFrozen(frozenConfigurationJson);
       StarsectorMarketDayOpenSource restoredDayOpenSource =
           new StarsectorMarketDayOpenSource(
               Global.getSector(),

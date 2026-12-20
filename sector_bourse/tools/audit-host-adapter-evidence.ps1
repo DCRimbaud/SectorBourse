@@ -67,20 +67,10 @@ $profiles = [ordered]@{
         lifecycle = 'Process-lifetime diagnostic switches and a bounded 256-entry dedupe set; no business or save authority.'
         failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state.'
     }
-    'clock-mutation-callback' = [ordered]@{
-        threadModel = 'Synchronous campaign-main-thread callback immediately after a Java market mutation.'
-        lifecycle = 'Stateless function supplied by the composition root; no retained game or native object.'
-        failureSemantics = 'Exceptions propagate to the clock script, which stops the frame and never reports the failed tick as a Rust success.'
-    }
     'rust-projection-adapter' = [ordered]@{
         threadModel = 'Campaign owner thread; deterministic request/response projection adapters spawn no workers.'
         lifecycle = 'Stateless or process-scoped singleton adapter with no independent business state surviving a call.'
         failureSemantics = 'Malformed protocol, invalid result, or Rust rejection fails closed; no Java formula fallback is permitted.'
-    }
-    'market-clock-catch-up' = [ordered]@{
-        threadModel = 'Campaign main thread; bounded synchronous calls advance only explicit runtime operations.'
-        lifecycle = 'Stateless static orchestration over a supplied runtime/operation port; no retained game object or independent authority.'
-        failureSemantics = 'The first uncommitted operation stops the loop while preserving committed progress; invariant violations throw and fail closed.'
     }
     'market-clock-script' = [ordered]@{
         threadModel = 'Campaign main thread EveryFrameScript; each frame performs a bounded clock read and catch-up.'
@@ -101,6 +91,16 @@ $profiles = [ordered]@{
         threadModel = 'Application load/main thread resolves and probes the packaged Rust DLL.'
         lifecycle = 'Process-scoped loader with no business state; it searches only the current Mod packaged Windows x64 artifact.'
         failureSemantics = 'Path, platform, or ABI mismatch returns explicit unavailable and never loads an arbitrary fallback candidate.'
+    }
+    'runtime-persistence' = [ordered]@{
+        threadModel = 'The constructor captures the current campaign main thread; fresh bootstrap, restore, export, and save reject calls from any other thread.'
+        lifecycle = 'Binds the exact Starsector single-key store for one campaign and creates no second runtime: ABI114 creates a new handle, ABI121 atomically restores the single sector_bourse.save value, and ABI120 exports before writing only that key.'
+        failureSemantics = 'Missing store, rejected load, malformed or mismatched export metadata, native failure, or storage rejection returns an explicit failure and never publishes a half-restored handle or overwrites the prior snapshot.'
+    }
+    'single-key-snapshot-store' = [ordered]@{
+        threadModel = 'The constructor captures the campaign main thread and the exact persistent-data Map reference; load and save fail closed on another thread or when SectorAPI no longer returns that same Map identity.'
+        lifecycle = 'Campaign-scoped physical adapter for only the sector_bourse.save key; replacing the sector persistent-data Map requires a new store instance.'
+        failureSemantics = 'Map access exceptions, non-String stored values, null text, or changed map identity return stable diagnostics without parsing, repairing, rolling back, or writing any secondary key.'
     }
     'economy-scan-adapter' = [ordered]@{
         threadModel = 'Campaign main thread; read-only public EconomyAPI scan with no worker thread.'
@@ -188,13 +188,11 @@ $profileByClass = @{
     'TradingTerminalAbility' = 'ui-entry'
     'RuntimePerformanceTelemetryV1' = 'performance-telemetry'
     'SectorBourseDiagnosticLog' = 'diagnostic-log'
-    'MarketClockMutationHookV1' = 'clock-mutation-callback'
     'StarsectorEquityMarketLiquidityPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorEquityValuationPortV1' = 'rust-projection-adapter'
     'StarsectorIndustryDisruptionValuationPortV1' = 'rust-projection-adapter'
     'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'
     'StarsectorFundamentalPriceAnchorPortV1' = 'rust-projection-adapter'
-    'StarsectorMarketClockCatchUpV1' = 'market-clock-catch-up'
     'StarsectorMarketClockScript' = 'market-clock-script'
     'StarsectorMarketDayOpenSource' = 'market-day-open-source'
     'StarsectorMarketDayOpenQuotePortV1' = 'rust-projection-adapter'
@@ -207,6 +205,8 @@ $profileByClass = @{
     'StarsectorRuntimeCompositionIdentityPortV1' = 'rust-port-delegation'
     'SectorBourseNativeBridge' = 'native-jni-bridge'
     'SectorBourseNativeRuntimeLoaderV1' = 'native-runtime-loader'
+    'RustHostRuntimePersistenceV1' = 'runtime-persistence'
+    'StarsectorSingleKeySnapshotStoreV1' = 'single-key-snapshot-store'
     'StarsectorCommodityQuoteObservationAdapterV1' = 'economy-scan-adapter'
     'StarsectorCompanyCatalogRustRekeyPortV1' = 'rust-port-delegation'
     'StarsectorCompanyProductIndexAdapterV1' = 'rust-port-delegation'

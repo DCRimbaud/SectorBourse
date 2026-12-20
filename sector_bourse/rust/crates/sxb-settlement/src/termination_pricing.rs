@@ -671,7 +671,8 @@ pub(crate) fn exact_candidate_key(
     Ok(writer.finish_hex())
 }
 
-pub(crate) fn derived_id(domain: &str, canonical_input: &str) -> Result<String, SettlementError> {
+/// 从稳定域标签与规范输入文本派生 64 位小写十六进制标识。
+pub fn derived_id(domain: &str, canonical_input: &str) -> Result<String, SettlementError> {
     let _ = require_identifier(domain.to_owned(), "domain", 64)?;
     let _ = require_identifier(canonical_input.to_owned(), "canonical_input", 512)?;
     let mut writer = writer(DERIVED_ID_HASH_DOMAIN)?;

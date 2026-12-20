@@ -323,12 +323,10 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("region.addHost(element)"));
     assertFalse(dialog.contains("getExternalScroller()"));
     assertTrue(dialog.contains("listRowsY + rowIndex * 22f"));
-    assertTrue(rustSession.contains("readCommittedMarketView("));
-    assertTrue(rustSession.contains("readStage(\"MKT\""));
-    assertTrue(rustSession.contains("readStage(\"OBS\""));
-    assertTrue(rustSession.contains("readStage(\"ACC\""));
-    assertTrue(rustSession.contains("\"ORD\""));
-    assertTrue(rustSession.contains("readStage(\"RSK\""));
+    assertTrue(rustSession.contains("readHostRuntimeSnapshot("));
+    assertTrue(rustSession.contains("readPriceHistoryPage("));
+    assertFalse(rustSession.contains("readCommittedMarketView("));
+    assertFalse(rustSession.contains("RustCommittedMarketProjectionV1"));
     assertTrue(rustSession.contains("RuntimeJniStageV1.fromCode(stageCode)"));
     assertTrue(rustSession.contains("RuntimePerformanceTelemetryV1.recordJniStage("));
     assertTrue(dialog.contains("fitWorkstationTextLines("));
@@ -427,7 +425,8 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
     assertTrue(plugin.contains("advanceMarketClockTo("));
     assertTrue(plugin.contains("restoredClient"));
-    assertTrue(plugin.contains(".readCommittedHostView("));
+    assertTrue(plugin.contains("restoredClient.readHostRuntimeSnapshot("));
+    assertFalse(plugin.contains(".readCommittedHostView("));
     assertFalse(plugin.contains("CoreSessionRuntimePersistenceCoordinator"));
     assertFalse(plugin.contains("runtimePersistence"));
     assertFalse(plugin.contains("runtimeSaveBridge"));
@@ -453,7 +452,9 @@ class GameEntryContractTest {
     assertFalse(authority.contains("marketSource"));
     assertFalse(authority.contains("canSafelyRebootstrap"));
     assertFalse(authority.contains("sxb-restore-align-"));
-    assertTrue(authority.contains("RustCommittedMarketProjectionV1"));
+    assertFalse(authority.contains("RustCommittedMarketProjectionV1"));
+    assertTrue(authority.contains("RustTradingRuntimeSessionV1"));
+    assertTrue(authority.contains("executeNpcTermination("));
     assertTrue(authority.contains("advanceMarketClockTo("));
     assertTrue(authority.contains("advanceToCampaignDay("));
     assertTrue(authority.contains("restoreCommittedSnapshot("));
@@ -3324,16 +3325,14 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
                 + "StarsectorMarketClockScript.java");
-    String observationSource =
-        read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
-                + "RustCompanyDayObservationSourceV1.java");
-
     assertTrue(plugin.contains("ensureMarketClockScript()"));
     assertTrue(plugin.contains("StarsectorMarketClockScript.class"));
-    assertTrue(plugin.contains("observer::prepareObservationJson"));
-    assertTrue(observationSource.contains("RustTradingAuthorityV1 authority"));
-    assertFalse(observationSource.contains("CoreSessionRuntime"));
+    assertTrue(plugin.contains("observer.prepareObservationJson(authority, closedDay)"));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                    + "RustCompanyDayObservationSourceV1.java")));
     assertFalse(script.contains("requires CoreSessionRuntime"));
     assertTrue(
         Files.notExists(
@@ -3342,7 +3341,8 @@ class GameEntryContractTest {
                     + "StarsectorMarketClockCatchUpV1.java")));
     assertTrue(script.contains("implements EveryFrameScript"));
     assertTrue(script.contains("RustTradingAuthorityV1"));
-    assertTrue(script.contains("RustCompanyDayObservationSourceV1"));
+    assertTrue(script.contains("BiFunction<RustTradingAuthorityV1, Long, String>"));
+    assertFalse(script.contains("RustCompanyDayObservationSourceV1"));
     assertTrue(script.contains("maximumCatchUpTicksPerFrame"));
     assertTrue(script.contains("StarsectorCampaignTime.tickForCalendar("));
     assertTrue(script.contains("lastObservedCampaignDay"));
@@ -3744,7 +3744,9 @@ class GameEntryContractTest {
     assertTrue(restore.contains("persistence.restoreIfPresent()"));
     assertTrue(restore.contains("persistence.bootstrap(freshPlan.requestJson())"));
     assertTrue(restore.contains("restoredClient"));
-    assertTrue(restore.contains(".readCommittedHostView("));
+    assertTrue(restore.contains("restoredClient.readHostRuntimeSnapshot("));
+    assertTrue(restore.contains("campaignStartConfigurationJson()"));
+    assertFalse(restore.contains(".readCommittedHostView("));
     assertTrue(restore.contains("StarsectorCampaignStartSettings.decodeFrozen("));
     assertTrue(restore.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
     assertFalse(restore.contains("CoreSessionRuntimePersistenceCoordinator.runtimeGeneration("));

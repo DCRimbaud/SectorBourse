@@ -10,11 +10,11 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignClockAPI;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.adapters.starsector.nativebridge.RustCompanyDayObservationSourceV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
 
@@ -29,7 +29,7 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
 
   private final Supplier<Optional<RustTradingAuthorityV1>> authorityProvider;
   private final int maximumCatchUpTicksPerFrame;
-  private final RustCompanyDayObservationSourceV1 companyDaySource;
+  private final BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource;
   private final Runnable afterAdvance;
   private long lastPollNanos;
   private long lastObservedCampaignDay = Long.MIN_VALUE;
@@ -41,7 +41,7 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   public StarsectorMarketClockScript(
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
-      RustCompanyDayObservationSourceV1 companyDaySource) {
+      BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource) {
     this(authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, () -> {});
   }
 
@@ -49,7 +49,7 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   public StarsectorMarketClockScript(
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
-      RustCompanyDayObservationSourceV1 companyDaySource,
+      BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource,
       Runnable afterAdvance) {
     this.authorityProvider = Objects.requireNonNull(authorityProvider, "authorityProvider");
     this.companyDaySource = Objects.requireNonNull(companyDaySource, "companyDaySource");
@@ -126,11 +126,16 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
     if (before.dayId() < campaignDay) {
       advanced =
           authority.advanceToCampaignDay(
-              campaignDay, maximumCatchUpTicksPerFrame, companyDaySource);
+              campaignDay,
+              maximumCatchUpTicksPerFrame,
+              closedDay -> companyDaySource.apply(authority, Long.valueOf(closedDay)));
     } else {
       advanced =
           authority.advanceMarketClockTo(
-              campaignDay, campaignTick, maximumCatchUpTicksPerFrame, companyDaySource);
+              campaignDay,
+              campaignTick,
+              maximumCatchUpTicksPerFrame,
+              closedDay -> companyDaySource.apply(authority, Long.valueOf(closedDay)));
     }
     CashTradingObservationV1 after = authority.observation();
     catchUpPending =

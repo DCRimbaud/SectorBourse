@@ -3,7 +3,8 @@
 use crate::{
     advance_live_market_session, decode_host_runtime_bootstrap_json,
     decode_live_cash_stock_snapshot, decode_live_market_state, encode_live_cash_stock_snapshot,
-    encode_live_market_state, live_committed_state_hash_v3, LiveMarketAdvancePlanV1,
+    encode_live_market_state, live_committed_state_hash_v3, project_market_activity_tick_units_v1,
+    LiveMarketAdvancePlanV1, LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1,
     LiveMarketSideDomainStateV1, LiveRuntimeErrorCode,
 };
 use serde_json::{json, Value};
@@ -16,6 +17,7 @@ use sxb_market::{
     MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneFactsV1, MarketDayOpenLaneInputV1,
 };
 use sxb_orders::{OrderSide, OrderSubmissionCommandV1, OrderType, TimeInForce};
+use sxb_types::Price;
 use sxb_types::{GenerationId, Money, Quantity};
 
 fn bootstrap(
@@ -224,6 +226,66 @@ fn consumption_projection_fails_closed_for_unknown_instrument(
         Err(error) => error,
     };
     assert_eq!(day_error.code(), LiveRuntimeErrorCode::UnknownInstrument);
+    Ok(())
+}
+
+#[test]
+fn market_codec_preserves_history_longer_than_one_read_page(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let result = bootstrap(2)?;
+    let mut history = LiveMarketPriceHistoryV1::empty()?;
+    for tick in 0..5_005_u64 {
+        let price = Price::from_raw(100_000 + i64::try_from(tick)?)?;
+        let sample = LiveMarketPriceSampleV1::new(0, tick, price, tick + 1)?;
+        crate::live_market_price_history::append_sample_for_test(
+            &mut history,
+            "equity:aaa",
+            sample,
+        )?;
+    }
+    let view = result.market_state.view();
+    let snapshot = view
+        .quote("equity:aaa")
+        .ok_or("committed quote is missing")?;
+    let activity = project_market_activity_tick_units_v1(snapshot, view.ticks_per_day())
+        .ok_or("market activity projection failed")?;
+    let current = LiveMarketPriceSampleV1::new(
+        snapshot.day_id(),
+        snapshot.tick(),
+        snapshot.clean_mark(),
+        activity,
+    )?;
+    crate::live_market_price_history::append_sample_for_test(&mut history, "equity:aaa", current)?;
+    crate::live_market_price_history::refresh_hash_for_test(&mut history)?;
+
+    let base = result.market_state;
+    let state = crate::LiveMarketStateV1::new_with_price_history(
+        base.clock().clone(),
+        base.impact_policy().clone(),
+        base.ledger_tick(),
+        base.receipts().clone(),
+        base.official_close_history().clone(),
+        history,
+    )?;
+    let original_hash = state.state_hash().to_owned();
+    let encoded = encode_live_market_state(&state)?;
+    let decoded = decode_live_market_state(&encoded)?;
+    assert_eq!(decoded.state_hash(), original_hash);
+    assert_eq!(decoded.price_history().samples("equity:aaa").len(), 5_006);
+
+    let latest = decoded
+        .price_history()
+        .read_samples_before("equity:aaa", None, 5_000)?;
+    assert_eq!(latest.len(), 5_000);
+    assert_eq!(latest[0].tick(), 6);
+    let cursor = (latest[0].day_id(), latest[0].tick());
+    let older = decoded
+        .price_history()
+        .read_samples_before("equity:aaa", Some(cursor), 5_000)?;
+    assert_eq!(older.len(), 6);
+    assert_eq!(older[0].tick(), 0);
+    assert_eq!(older[5].tick(), 5);
+    assert_eq!(encode_live_market_state(&decoded)?, encoded);
     Ok(())
 }
 

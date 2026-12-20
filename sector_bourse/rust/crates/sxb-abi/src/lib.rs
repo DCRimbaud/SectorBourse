@@ -178,8 +178,15 @@ pub const LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT: jint = 120;
 /// ABI121：把 ABI120 导出的 `SXB1:` 文本作为原样请求，完整解码并通过全部域交叉校验后原子创建
 /// 新 handle，保留 observation 与 sequence；不接受 JSON 包装或旧多字段恢复载荷。
 pub const LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT: jint = 121;
-/// ABI122：owner 线程钱包短事务，覆盖 PREPARE、COMPLETE_EFFECT、显式补偿与只读状态。
-pub const LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION: jint = 122;
+/// ABI122：从同一 committed observation 返回闭合市场、公司、停产、新闻、账户、订单、风险与
+/// Rust 持有价格历史窗口。
+pub const LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT: jint = 122;
+/// ABI123：以一次 Rust 命令完成 NPC 退市终止事件、参考价、计划、报价、哈希闭合与结算回执。
+pub const LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION: jint = 123;
+/// ABI124：读取 Rust handle 持有的有界 committed 价格历史样本。
+pub const LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY: jint = 124;
+/// ABI125：owner 线程钱包短事务，覆盖 PREPARE、COMPLETE_EFFECT、显式补偿与只读状态。
+pub const LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION: jint = 125;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1061,6 +1068,15 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT if handle_id == 0 => {
             Ok(live_runtime_handle::restore_committed_snapshot(request))
         }
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT => Ok(
+            live_runtime_handle::read_host_runtime_snapshot(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION => Ok(
+            live_runtime_handle::execute_npc_termination(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY => Ok(
+            live_runtime_handle::read_host_runtime_price_history(handle_id, request),
+        ),
         LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION => Ok(
             live_runtime_handle::wallet_short_transaction(handle_id, request),
         ),
@@ -1121,6 +1137,7 @@ fn is_mutating_live_operation(operation: jint) -> bool {
             | LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION
             | LIVE_BUFFER_OPERATION_TERMINATION_COMMAND
             | LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION
+            | LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION
             | LIVE_BUFFER_OPERATION_CLOSE
     )
 }
@@ -1256,6 +1273,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION,
         LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
         LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
+        LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
         LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT,
         LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST,
@@ -1301,6 +1319,8 @@ mod tests {
         LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION,
         LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS,
         LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED, LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW,
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
         LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
         LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY,
         LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG, LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES,
@@ -1517,8 +1537,24 @@ mod tests {
     }
 
     #[test]
-    fn wallet_short_transaction_uses_abi_122_and_is_buffered_as_mutating() {
-        assert_eq!(LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION, 122);
+    fn host_runtime_snapshot_and_termination_operations_use_abi_122_to_124() {
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT, 122);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION, 123);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY, 124);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY
+        ));
+    }
+
+    #[test]
+    fn wallet_short_transaction_uses_abi_125_and_is_buffered_as_mutating() {
+        assert_eq!(LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION, 125);
         assert!(is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION
         ));

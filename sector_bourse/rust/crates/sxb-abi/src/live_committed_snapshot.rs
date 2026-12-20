@@ -700,6 +700,189 @@ mod tests {
     }
 
     #[test]
+    fn committed_snapshot_preserves_history_longer_than_one_read_page(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let request = json!({
+            "schemaVersion": 1,
+            "runtimeId": "runtime-live-test",
+            "generation": "0000000001",
+            "dayId": 1001,
+            "tick": 0,
+            "ticksPerDay": 4096,
+            "maxActiveOrders": 16,
+            "primaryInstrumentId": "equity:history",
+            "reservationPolicy": {
+                "policyId": "cash-standard",
+                "priceBufferBps": 0,
+                "impactBufferBps": 0,
+                "feeRateBps": 0,
+                "minimumFeeMinorUnits": 0
+            },
+            "impactPolicy": {
+                "pressureRetentionPpm": 1000000,
+                "pressurePerTurnoverBps": 20,
+                "playerPressureCapBps": 100,
+                "regimePressureTargetBps": 0,
+                "mathAlgorithmVersion": "market-math-liquidity-v2"
+            },
+            "marketConfiguration": {
+                "multiInstrumentEnabled": false,
+                "maximumInstrumentCount": 1,
+                "synchronizedClockRequired": true,
+                "dynamicInstrumentRegistrationEnabled": false
+            },
+            "markets": [{
+                "instrumentId": "equity:history",
+                "instrumentKind": "STOCK",
+                "code": "HIS",
+                "lotSizeUnits": 1,
+                "tickSizeRaw": 1,
+                "marginPolicyId": "margin-default-v1",
+                "liquidityPolicyId": "liquidity-default-v1",
+                "displayNameKey": "sxb.company.equity.history",
+                "status": "ACTIVE",
+                "terminationPolicyId": null,
+                "referencePriceRaw": 100000,
+                "volatilityState": "NORMAL",
+                "eventTags": [],
+                "instrumentAvailability": "TRADABLE",
+                "sharesOutstandingUnits": 100000,
+                "liquidityPolicy": {
+                    "dailyLiquidityRatePpm": 10000,
+                    "totalSpreadRatePpm": 20000,
+                    "maximumDailyVolumeUnits": 8192
+                },
+                "playerParticipationPpm": 1000000,
+                "tickAllocation": {
+                    "policyVersion": 1,
+                    "seed": 42,
+                    "tickShareFactorPpm": 1000000
+                }
+            }],
+            "accounts": [{
+                "accountId": "acct-alpha",
+                "cashMinorUnits": 20000000,
+                "positions": []
+            }]
+        });
+        let bootstrapped = response(&super::super::bootstrap_host_runtime(&request.to_string()))?;
+        let handle = bootstrapped["handleId"]
+            .as_u64()
+            .ok_or_else(|| format!("long-history bootstrap failed: {bootstrapped}"))?;
+        super::super::seed_long_price_history_for_test(handle)?;
+        let snapshot_request = json!({
+            "schemaVersion": 1,
+            "accountId": "acct-alpha",
+            "riskPolicyId": "stock-risk-retail-2x-v1",
+            "expectedGeneration": "0000000001",
+            "expectedSequence": 1
+        });
+        let before_projection = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
+            &snapshot_request.to_string(),
+        )?;
+        assert_eq!(
+            before_projection["status"], "HOST_RUNTIME_SNAPSHOT",
+            "{before_projection}"
+        );
+        let before_result = before_projection["result"].clone();
+        assert_eq!(
+            before_result["recentCleanMarks"]["equity:history"]
+                .as_array()
+                .map(Vec::len),
+            Some(120)
+        );
+        assert!(before_result["previousCleanMarks"]["equity:history"]
+            .as_i64()
+            .is_some());
+        let (_, text) = export(handle)?;
+        assert_eq!(
+            dispatch(handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?["status"],
+            "CLOSED"
+        );
+        let restored = dispatch(
+            0,
+            crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+            &text,
+        )?;
+        assert_eq!(restored["status"], "RESTORED", "{restored}");
+        let restored_handle = handle_id(&restored)?;
+        let after_projection = dispatch(
+            restored_handle,
+            crate::LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
+            &snapshot_request.to_string(),
+        )?;
+        assert_eq!(
+            after_projection["status"], "HOST_RUNTIME_SNAPSHOT",
+            "{after_projection}"
+        );
+        assert_eq!(
+            before_projection["stateHash"],
+            after_projection["stateHash"]
+        );
+        assert_eq!(before_result, after_projection["result"]);
+        let latest = dispatch(
+            restored_handle,
+            crate::LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &json!({
+                "schemaVersion": 1,
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 1,
+                "instrumentId": "equity:history",
+                "maximumSamples": 5000
+            })
+            .to_string(),
+        )?;
+        assert_eq!(latest["status"], "HOST_RUNTIME_PRICE_HISTORY", "{latest}");
+        let samples = latest["result"]["samples"]
+            .as_array()
+            .ok_or("restored price history samples are missing")?;
+        assert_eq!(samples.len(), 5000);
+        assert_eq!(samples[0]["dayId"], 1);
+        assert_eq!(samples[0]["tick"], 1);
+        assert_eq!(
+            samples[4_999]["dayId"], 1001,
+            "restored page must retain the current market-day tail"
+        );
+        let mut distinct_days = std::collections::BTreeSet::new();
+        for sample in samples {
+            distinct_days.insert(sample["dayId"].as_u64().ok_or("sample dayId is missing")?);
+        }
+        assert!(distinct_days.len() >= 1_000);
+
+        let older = dispatch(
+            restored_handle,
+            crate::LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &json!({
+                "schemaVersion": 1,
+                "expectedGeneration": "0000000001",
+                "expectedSequence": 1,
+                "instrumentId": "equity:history",
+                "maximumSamples": 5000,
+                "beforeDayId": 1,
+                "beforeTick": 1
+            })
+            .to_string(),
+        )?;
+        let older_samples = older["result"]["samples"]
+            .as_array()
+            .ok_or("older restored price history samples are missing")?;
+        assert_eq!(older_samples.len(), 6);
+        assert_eq!(older_samples[0]["dayId"], 0);
+        assert_eq!(older_samples[0]["tick"], 0);
+        assert_eq!(older_samples[5]["dayId"], 1);
+        assert_eq!(older_samples[5]["tick"], 0);
+        let (_, restored_text) = export(restored_handle)?;
+        assert_eq!(restored_text, text);
+        assert_eq!(
+            dispatch(restored_handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?["status"],
+            "CLOSED"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn corrupted_envelopes_and_commit_drift_fail_without_creating_a_handle(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let handle = initialized_handle()?;

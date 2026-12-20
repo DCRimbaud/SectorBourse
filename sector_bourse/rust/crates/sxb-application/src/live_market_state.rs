@@ -1,5 +1,6 @@
-//! 单一 committed 市场 owner：时钟、策略、全局 tick、推进回执与官方收盘历史。
+//! 单一已提交市场所有者：时钟、策略、全局刻度、推进回执与官方收盘历史。
 
+use crate::live_market_price_history::LiveMarketPriceHistoryV1;
 use crate::official_close::{OfficialCloseErrorV1, OfficialCloseHistoryV1};
 use crate::{LiveRuntimeError, LiveRuntimeErrorCode};
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,8 @@ use sxb_market::{
 use sxb_types::{GenerationId, OrderSide, Quantity, RateBps};
 
 const MARKET_STATE_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_MARKET_COMMIT_V1";
+const MARKET_STATE_HASH_VERSION: u32 = 2;
+const LEGACY_MARKET_STATE_HASH_VERSION: u32 = 1;
 const PARTICIPANT_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_FILL_PARTICIPANT_V1";
 
 fn failure(code: LiveRuntimeErrorCode, message: impl Into<String>) -> LiveRuntimeError {
@@ -95,7 +98,7 @@ impl LiveMarketAdvanceReceiptV1 {
         &self.request_hash
     }
 
-    /// 返回推进前 after 观察。
+    /// 返回推进前观察。
     #[must_use]
     pub const fn from_position(&self) -> (u64, u32, u64) {
         (
@@ -148,7 +151,7 @@ impl LiveMarketAdvanceReceiptV1 {
     }
 }
 
-/// 从 committed 市场派生的只读执行视图。
+/// 从已提交市场派生的只读执行视图。
 #[derive(Clone, Copy, Debug)]
 pub struct LiveMarketViewV1<'a> {
     clock: &'a MarketSessionClockV1,
@@ -158,7 +161,7 @@ pub struct LiveMarketViewV1<'a> {
 }
 
 impl<'a> LiveMarketViewV1<'a> {
-    /// 返回只读 committed 时钟。
+    /// 返回只读已提交时钟。
     #[must_use]
     pub const fn clock(&self) -> &'a MarketSessionClockV1 {
         self.clock
@@ -176,19 +179,19 @@ impl<'a> LiveMarketViewV1<'a> {
         self.clock.day_id()
     }
 
-    /// 返回当前全局账本 tick。
+    /// 返回当前全局账本刻度。
     #[must_use]
     pub const fn ledger_tick(&self) -> u64 {
         self.ledger_tick
     }
 
-    /// 返回当前 local tick。
+    /// 返回当前日内刻度。
     #[must_use]
     pub fn local_tick(&self) -> u64 {
         u64::from(self.clock.local_tick())
     }
 
-    /// 返回每交易日 tick 数。
+    /// 返回每个交易日的刻度数。
     #[must_use]
     pub const fn ticks_per_day(&self) -> u32 {
         self.clock.ticks_per_day()
@@ -200,7 +203,7 @@ impl<'a> LiveMarketViewV1<'a> {
         self.clock.is_closed()
     }
 
-    /// 返回当前 lane 报价。
+    /// 返回当前市场通道报价。
     #[must_use]
     pub fn quote(&self, instrument_id: &str) -> Option<&'a LiquiditySnapshot> {
         self.clock
@@ -230,7 +233,7 @@ impl<'a> LiveMarketViewV1<'a> {
         self.clock.lanes().markets().len()
     }
 
-    /// 判断标的是否存在于已提交市场 owner。
+    /// 判断标的是否存在于已提交市场所有者。
     #[must_use]
     pub fn contains_instrument(&self, instrument_id: &str) -> bool {
         self.clock
@@ -239,7 +242,7 @@ impl<'a> LiveMarketViewV1<'a> {
             .is_some()
     }
 
-    /// 返回当前 tick 已用预算；未知标的、游标或数量越界时显式失败。
+    /// 返回当前刻度已用预算；未知标的、游标或数量越界时显式失败。
     pub fn tick_consumed(&self, instrument_id: &str) -> Result<u64, LiveRuntimeError> {
         let state = self
             .clock
@@ -357,14 +360,14 @@ impl LiveFillImpactProjectionV1 {
         self.execution_impact
     }
 
-    /// 返回待应用到 same-position clock 的完整影响输入。
+    /// 返回待应用到同持仓时钟的完整影响输入。
     #[must_use]
     pub const fn input(&self) -> &MarketLaneImpactInputV1 {
         &self.input
     }
 }
 
-/// 单一 committed 市场 owner。
+/// 单一已提交市场所有者。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LiveMarketStateV1 {
     clock: MarketSessionClockV1,
@@ -372,11 +375,12 @@ pub struct LiveMarketStateV1 {
     ledger_tick: u64,
     receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
     official_close_history: OfficialCloseHistoryV1,
+    price_history: LiveMarketPriceHistoryV1,
     state_hash: String,
 }
 
 impl LiveMarketStateV1 {
-    /// 从完整时钟、策略、全局 tick 和官方收盘历史构造已校验 owner。
+    /// 构造市场所有者并记录初始已提交市场通道样本。
     pub fn new(
         clock: MarketSessionClockV1,
         impact_policy: FillImpactTransitionPolicyV1,
@@ -384,7 +388,57 @@ impl LiveMarketStateV1 {
         receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
         official_close_history: OfficialCloseHistoryV1,
     ) -> Result<Self, LiveRuntimeError> {
-        for (request_id, receipt) in &receipts {
+        let price_history = LiveMarketPriceHistoryV1::empty().map_err(|error| {
+            failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+        })?;
+        let mut value = Self {
+            clock,
+            impact_policy,
+            ledger_tick,
+            receipts,
+            official_close_history,
+            price_history,
+            state_hash: String::new(),
+        };
+        value.validate_domain_inputs()?;
+        value.record_current_price_history()?;
+        value.refresh_hash_without_recording()?;
+        Ok(value)
+    }
+
+    /// 使用已校验的完整价格历史恢复市场所有者。
+    ///
+    /// 历史必须与当前已提交市场通道的尾样本闭合，否则恢复失败且不产生新状态。
+    pub fn new_with_price_history(
+        clock: MarketSessionClockV1,
+        impact_policy: FillImpactTransitionPolicyV1,
+        ledger_tick: u64,
+        receipts: BTreeMap<String, LiveMarketAdvanceReceiptV1>,
+        official_close_history: OfficialCloseHistoryV1,
+        price_history: LiveMarketPriceHistoryV1,
+    ) -> Result<Self, LiveRuntimeError> {
+        let mut value = Self {
+            clock,
+            impact_policy,
+            ledger_tick,
+            receipts,
+            official_close_history,
+            price_history,
+            state_hash: String::new(),
+        };
+        value.validate_domain_inputs()?;
+        value
+            .price_history
+            .validate_against_market(value.view())
+            .map_err(|error| {
+                failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
+            })?;
+        value.refresh_hash_without_recording()?;
+        Ok(value)
+    }
+
+    fn validate_domain_inputs(&self) -> Result<(), LiveRuntimeError> {
+        for (request_id, receipt) in &self.receipts {
             if request_id != receipt.request_id() {
                 return Err(failure(
                     LiveRuntimeErrorCode::SnapshotMismatch,
@@ -393,21 +447,12 @@ impl LiveMarketStateV1 {
             }
             receipt.validate()?;
         }
-        validate_receipt_chain(&receipts, &clock, ledger_tick)?;
-        apply_official_close_history_bounds(&official_close_history, &clock)?;
-        let mut value = Self {
-            clock,
-            impact_policy,
-            ledger_tick,
-            receipts,
-            official_close_history,
-            state_hash: String::new(),
-        };
-        value.refresh_hash()?;
-        Ok(value)
+        validate_receipt_chain(&self.receipts, &self.clock, self.ledger_tick)?;
+        apply_official_close_history_bounds(&self.official_close_history, &self.clock)?;
+        Ok(())
     }
 
-    /// 从已提交 lane 时钟创建空回执和空历史的市场 owner。
+    /// 从已提交市场通道时钟创建空回执和空历史的市场所有者。
     pub fn from_clock(
         clock: MarketSessionClockV1,
         impact_policy: FillImpactTransitionPolicyV1,
@@ -419,7 +464,7 @@ impl LiveMarketStateV1 {
         Self::new(clock, impact_policy, ledger_tick, BTreeMap::new(), history)
     }
 
-    /// 返回唯一 clock owner。
+    /// 返回唯一时钟所有者。
     #[must_use]
     pub const fn clock(&self) -> &MarketSessionClockV1 {
         &self.clock
@@ -431,7 +476,7 @@ impl LiveMarketStateV1 {
         &self.impact_policy
     }
 
-    /// 返回全局账本 tick。
+    /// 返回全局账本刻度。
     #[must_use]
     pub const fn ledger_tick(&self) -> u64 {
         self.ledger_tick
@@ -449,7 +494,13 @@ impl LiveMarketStateV1 {
         &self.official_close_history
     }
 
-    /// 返回 committed 市场状态哈希。
+    /// 返回随市场状态提交的完整图表价格历史。
+    #[must_use]
+    pub const fn price_history(&self) -> &LiveMarketPriceHistoryV1 {
+        &self.price_history
+    }
+
+    /// 返回已提交市场状态哈希。
     #[must_use]
     pub fn state_hash(&self) -> &str {
         &self.state_hash
@@ -472,8 +523,24 @@ impl LiveMarketStateV1 {
         self.clock.position()
     }
 
+    fn record_current_price_history(&mut self) -> Result<(), LiveRuntimeError> {
+        let view = LiveMarketViewV1 {
+            clock: &self.clock,
+            impact_policy: &self.impact_policy,
+            ledger_tick: self.ledger_tick,
+            official_close_history: &self.official_close_history,
+        };
+        self.price_history.record_market(view)?;
+        Ok(())
+    }
+
     /// 复核已提交状态哈希。
     pub fn refresh_hash(&mut self) -> Result<(), LiveRuntimeError> {
+        self.record_current_price_history()?;
+        self.refresh_hash_without_recording()
+    }
+
+    fn refresh_hash_without_recording(&mut self) -> Result<(), LiveRuntimeError> {
         if self
             .clock
             .recompute_hash()
@@ -485,18 +552,21 @@ impl LiveMarketStateV1 {
                 "market clock state hash does not re-derive",
             ));
         }
-        self.state_hash = self.compute_state_hash()?;
+        self.state_hash = self.compute_state_hash(MARKET_STATE_HASH_VERSION)?;
         Ok(())
     }
 
-    /// 复核当前 hash 与重算结果一致。
+    /// 复核当前哈希与重算结果一致。
     pub fn validate(&self) -> Result<(), LiveRuntimeError> {
-        if self.compute_state_hash()? != self.state_hash {
+        if self.compute_state_hash(MARKET_STATE_HASH_VERSION)? != self.state_hash {
             return Err(failure(
                 LiveRuntimeErrorCode::SnapshotMismatch,
                 "live market committed hash does not re-derive",
             ));
         }
+        self.price_history
+            .validate_against_market(self.view())
+            .map_err(|error| failure(LiveRuntimeErrorCode::SnapshotMismatch, error.to_string()))?;
         for receipt in self.receipts.values() {
             receipt.validate()?;
         }
@@ -505,7 +575,11 @@ impl LiveMarketStateV1 {
         Ok(())
     }
 
-    /// 记录当前 tick 的基础报价进入官方收盘历史。
+    pub(crate) fn compute_legacy_v1_hash(&self) -> Result<String, LiveRuntimeError> {
+        self.compute_state_hash(LEGACY_MARKET_STATE_HASH_VERSION)
+    }
+
+    /// 记录当前刻度的基础报价进入官方收盘历史。
     pub fn observe_official_close_current(&mut self) -> Result<(), LiveRuntimeError> {
         self.official_close_history
             .observe_committed_quotes(
@@ -645,7 +719,7 @@ impl LiveMarketStateV1 {
         self.refresh_hash()
     }
 
-    /// 在同一日内推进下一个 tick。
+    /// 在同一日内推进下一个刻度。
     pub fn advance_next_tick(&mut self) -> Result<MarketClockAdvanceV1, LiveRuntimeError> {
         let next_tick =
             self.clock.local_tick().checked_add(1).ok_or_else(|| {
@@ -691,7 +765,7 @@ impl LiveMarketStateV1 {
         Ok(result)
     }
 
-    /// 进入新的可执行 tick 后递增全局账本 tick。
+    /// 进入新的可执行刻度后递增全局账本刻度。
     pub fn advance_ledger_tick(&mut self) -> Result<u64, LiveRuntimeError> {
         self.ledger_tick = self
             .ledger_tick
@@ -701,7 +775,7 @@ impl LiveMarketStateV1 {
         Ok(self.ledger_tick)
     }
 
-    /// 查询指定 requestId 的回执。
+    /// 查询指定 `requestId` 的回执。
     #[must_use]
     pub fn receipt(&self, request_id: &str) -> Option<&LiveMarketAdvanceReceiptV1> {
         self.receipts.get(request_id)
@@ -727,12 +801,12 @@ impl LiveMarketStateV1 {
         self.refresh_hash()
     }
 
-    fn compute_state_hash(&self) -> Result<String, LiveRuntimeError> {
+    fn compute_state_hash(&self, version: u32) -> Result<String, LiveRuntimeError> {
         let mut writer = CanonicalWriter::new(MARKET_STATE_HASH_DOMAIN).map_err(|error| {
             failure(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
         })?;
         writer
-            .unsigned_int("version", 1)
+            .unsigned_int("version", version)
             .map_err(canonical_failure)?;
         writer
             .hash_reference("clock", self.clock.state_hash())
@@ -746,6 +820,11 @@ impl LiveMarketStateV1 {
         writer
             .hash_reference("officialClose", self.official_close_history.state_hash())
             .map_err(canonical_failure)?;
+        if version >= MARKET_STATE_HASH_VERSION {
+            writer
+                .hash_reference("priceHistory", self.price_history.state_hash())
+                .map_err(canonical_failure)?;
+        }
         writer
             .signed_long(
                 "receiptCount",

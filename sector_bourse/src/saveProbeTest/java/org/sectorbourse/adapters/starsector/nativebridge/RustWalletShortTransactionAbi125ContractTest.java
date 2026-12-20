@@ -1,5 +1,5 @@
 /*
- * 测试职责：以脚本化 ABI122 传输和 WalletHostPortV1 验证 Java 组合执行器只调用一次宿主动作、
+ * 测试职责：以脚本化 ABI125 传输和 WalletHostPortV1 验证 Java 组合执行器只调用一次宿主动作、
  * 明确失败不补偿、宿主已变更而 Rust 拒绝时只补偿一次、未知结果不重试且不推进 observation。
  * 边界：不加载 DLL、不访问正式存档或启动游戏。
  */
@@ -25,7 +25,7 @@ import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTrans
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
 
-class RustWalletShortTransactionAbi122ContractTest {
+class RustWalletShortTransactionAbi125ContractTest {
   private static final String GENERATION = "0000000001";
   private static final String CURRENT_HASH = repeat('a');
   private static final String NEXT_HASH = repeat('1');
@@ -434,7 +434,7 @@ class RustWalletShortTransactionAbi122ContractTest {
     public Object invoke(Object proxy, Method method, Object[] args) {
       String name = method.getName();
       if ("toString".equals(name)) {
-        return "WalletAbi122TestTransport";
+        return "WalletAbi125TestTransport";
       }
       if ("hashCode".equals(name)) {
         return Integer.valueOf(System.identityHashCode(proxy));

@@ -1,7 +1,8 @@
 //! 市场会话、冲击策略与推进回执的严格持久化编解码。
 
 use crate::{
-    ApplicationError, ApplicationErrorCode, LiveMarketAdvanceReceiptV1, LiveMarketStateV1,
+    ApplicationError, ApplicationErrorCode, LiveMarketAdvanceReceiptV1, LiveMarketPriceHistoryV1,
+    LiveMarketStateV1,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -16,7 +17,7 @@ use sxb_types::{Price, Quantity, RateBps, RatePpm};
 
 const CLOCK_CODEC_VERSION: u32 = 1;
 const POLICY_CODEC_VERSION: u32 = 1;
-const MARKET_STATE_CODEC_VERSION: u32 = 1;
+const MARKET_STATE_CODEC_VERSION: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -152,6 +153,8 @@ struct MarketStateDocument {
     ledger_tick: u64,
     receipts: Vec<LiveMarketAdvanceReceiptV1>,
     official_close_history_json: String,
+    #[serde(default)]
+    price_history_json: Option<String>,
     state_hash: String,
 }
 
@@ -548,6 +551,12 @@ pub fn encode_live_market_state(state: &LiveMarketStateV1) -> Result<String, App
             .official_close_history()
             .encode_canonical()
             .map_err(|error| failure(error.to_string()))?,
+        price_history_json: Some(
+            state
+                .price_history()
+                .encode_canonical()
+                .map_err(|error| failure(error.to_string()))?,
+        ),
         state_hash: state.state_hash().to_owned(),
     };
     serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
@@ -557,8 +566,13 @@ pub fn encode_live_market_state(state: &LiveMarketStateV1) -> Result<String, App
 pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, ApplicationError> {
     let document: MarketStateDocument =
         serde_json::from_str(source).map_err(|error| failure(error.to_string()))?;
-    if document.codec_version != MARKET_STATE_CODEC_VERSION {
+    if document.codec_version != 1 && document.codec_version != MARKET_STATE_CODEC_VERSION {
         return Err(failure("live market state codec version mismatch"));
+    }
+    if document.codec_version == 1 && document.price_history_json.is_some() {
+        return Err(failure(
+            "legacy live market state must not carry priceHistoryJson",
+        ));
     }
     let clock = decode_market_session_clock(&document.clock_json)?;
     let impact_policy = decode_market_impact_policy(&document.impact_policy_json)?;
@@ -574,12 +588,36 @@ pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, Appli
             ));
         }
     }
-    let state = LiveMarketStateV1::new(
+    if document.codec_version == 1 {
+        let state = LiveMarketStateV1::new(
+            clock,
+            impact_policy,
+            document.ledger_tick,
+            receipts,
+            history,
+        )
+        .map_err(|error| failure(error.to_string()))?;
+        if state
+            .compute_legacy_v1_hash()
+            .map_err(|error| failure(error.to_string()))?
+            != document.state_hash
+        {
+            return Err(failure("legacy live market state hash does not re-derive"));
+        }
+        return Ok(state);
+    }
+    let price_history_source = document
+        .price_history_json
+        .ok_or_else(|| failure("live market state v2 requires priceHistoryJson"))?;
+    let price_history = LiveMarketPriceHistoryV1::decode_canonical(&price_history_source)
+        .map_err(|error| failure(error.to_string()))?;
+    let state = LiveMarketStateV1::new_with_price_history(
         clock,
         impact_policy,
         document.ledger_tick,
         receipts,
         history,
+        price_history,
     )
     .map_err(|error| failure(error.to_string()))?;
     if state.state_hash() != document.state_hash {

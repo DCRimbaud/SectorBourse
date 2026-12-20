@@ -71,6 +71,7 @@ mod industry_disruption_valuation;
 mod ledger_tick;
 mod live_committed_transaction;
 mod live_market_advance;
+mod live_market_price_history;
 #[cfg(test)]
 mod live_market_session_tests;
 mod live_market_state;
@@ -79,6 +80,7 @@ mod live_runtime;
 mod live_runtime_codec;
 mod live_runtime_risk;
 mod live_termination;
+mod market_activity_projection;
 mod market_day_open_derivation;
 mod market_performance_period;
 mod market_period_return;
@@ -286,6 +288,9 @@ pub use live_market_advance::{
     LiveCompanyDayObservationV1, LiveMarketAdvanceOutcomeV1, LiveMarketAdvancePlanV1,
     LiveMarketSideDomainStateV1,
 };
+pub use live_market_price_history::{
+    LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, MAX_PRICE_HISTORY_READ_SAMPLES,
+};
 pub use live_market_state::{
     LiveFillImpactProjectionV1, LiveMarketAdvanceReceiptV1, LiveMarketStateV1, LiveMarketViewV1,
 };
@@ -303,6 +308,7 @@ pub use live_runtime_codec::{
 pub use live_termination::{
     LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
 };
+pub use market_activity_projection::project_market_activity_tick_units_v1;
 pub use market_performance_period::{parse_market_performance_period, MarketPerformancePeriodV1};
 pub use market_period_return::{
     market_period_reference_price_raw, MarketPeriodPriceSampleV1, MarketPeriodReturnErrorV1,

@@ -88,6 +88,8 @@ mod fundamental_price_anchor;
 mod funds;
 #[path = "live_runtime_holding_price_display.rs"]
 mod holding_price_display;
+#[path = "live_runtime_host_snapshot.rs"]
+mod host_snapshot;
 #[path = "live_runtime_host_view.rs"]
 mod host_view;
 #[path = "live_runtime_market_advance.rs"]
@@ -225,7 +227,9 @@ pub(super) use short::preview_open_short;
 pub(crate) use stock_liquidation_price::estimate_json as estimate_stock_liquidation_price_json;
 pub(crate) use terminal_acceptance_report::{normalize_check_json, project_report_json};
 pub(crate) use terminal_display_settings_policy::resolve_json as resolve_terminal_display_settings_json;
-pub(crate) use termination::{read_termination_state, termination_command};
+pub(crate) use termination::{
+    execute_npc_termination, read_termination_state, termination_command,
+};
 pub(crate) use wallet_short_transaction::wallet_short_transaction;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -1391,6 +1395,114 @@ pub(crate) fn advance_market_request(
             "diagnostic": status.to_string()
         })
         .to_string()
+    })
+}
+
+#[cfg(test)]
+pub(crate) fn seed_long_price_history_for_test(handle_id: u64) -> Result<(), String> {
+    run_handle(handle_id, |entry| {
+        let base = entry.committed.market.as_ref();
+        let view = base.view();
+        let instrument_id = view
+            .clock()
+            .lanes()
+            .markets()
+            .keys()
+            .next()
+            .cloned()
+            .ok_or_else(|| LiveFailure::diagnostic("SXB-LIVE-MARKET", "market lane is missing"))?;
+        let snapshot = view
+            .quote(&instrument_id)
+            .ok_or_else(|| LiveFailure::diagnostic("SXB-LIVE-MARKET", "market quote is missing"))?;
+        let activity =
+            sxb_application::project_market_activity_tick_units_v1(snapshot, view.ticks_per_day())
+                .ok_or_else(|| {
+                    LiveFailure::diagnostic("SXB-LIVE-MARKET", "market activity projection failed")
+                })?;
+        let day_count = usize::try_from(snapshot.day_id())
+            .map_err(|_| LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "day count exceeds usize"))?;
+        let capacity = day_count
+            .checked_mul(5)
+            .and_then(|value| value.checked_add(1))
+            .ok_or_else(|| LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "history size overflow"))?;
+        let mut samples = Vec::with_capacity(capacity);
+        for day in 0..snapshot.day_id() {
+            for tick in 0..5_u64 {
+                let index = day
+                    .checked_mul(5)
+                    .and_then(|value| value.checked_add(tick))
+                    .ok_or_else(|| {
+                        LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "sample index overflow")
+                    })?;
+                let index_i64 = i64::try_from(index).map_err(|_| {
+                    LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "sample index exceeds i64")
+                })?;
+                let price_raw = 100_000_i64.checked_add(index_i64).ok_or_else(|| {
+                    LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "sample price overflow")
+                })?;
+                let activity = index.checked_add(1).ok_or_else(|| {
+                    LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "sample activity overflow")
+                })?;
+                samples.push(
+                    sxb_application::LiveMarketPriceSampleV1::new(
+                        day,
+                        tick,
+                        sxb_types::Price::from_raw(price_raw).map_err(|error| {
+                            LiveFailure::diagnostic("SXB-LIVE-MARKET", error.to_string())
+                        })?,
+                        activity,
+                    )
+                    .map_err(|error| {
+                        LiveFailure::diagnostic("SXB-LIVE-MARKET", error.to_string())
+                    })?,
+                );
+            }
+        }
+        samples.push(
+            sxb_application::LiveMarketPriceSampleV1::new(
+                snapshot.day_id(),
+                snapshot.tick(),
+                snapshot.clean_mark(),
+                activity,
+            )
+            .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-MARKET", error.to_string()))?,
+        );
+        let history = sxb_application::LiveMarketPriceHistoryV1::from_ordered_samples(
+            &instrument_id,
+            &samples,
+        )
+        .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-MARKET", error.to_string()))?;
+        let market = LiveMarketStateV1::new_with_price_history(
+            base.clock().clone(),
+            base.impact_policy().clone(),
+            base.ledger_tick(),
+            base.receipts().clone(),
+            base.official_close_history().clone(),
+            history,
+        )
+        .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-MARKET", error.to_string()))?;
+        let mut committed = entry.committed.clone();
+        committed.market = Arc::new(market);
+        let next_sequence = entry
+            .sequence
+            .checked_add(1)
+            .ok_or_else(|| LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "sequence overflow"))?;
+        let runtime_snapshot = committed
+            .runtime
+            .capture_snapshot()
+            .map_err(|error| runtime_failure(error, None))?;
+        let state_hash = committed.state_hash_for_runtime_hash(runtime_snapshot.state_hash())?;
+        entry.sequence = next_sequence;
+        entry.state_hash = state_hash;
+        entry.committed = committed;
+        Ok(())
+    })
+    .map_err(|failure| {
+        format!(
+            "{}: {}",
+            failure.code,
+            failure.diagnostic.unwrap_or_default()
+        )
     })
 }
 
@@ -3078,6 +3190,14 @@ pub(crate) fn read_view(handle_id: u64, source: &str) -> String {
 
 pub(crate) fn committed_host_view(handle_id: u64, source: &str) -> String {
     host_view::committed_host_view(handle_id, source)
+}
+
+pub(crate) fn read_host_runtime_snapshot(handle_id: u64, source: &str) -> String {
+    host_snapshot::read_host_runtime_snapshot(handle_id, source)
+}
+
+pub(crate) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> String {
+    host_snapshot::read_host_runtime_price_history(handle_id, source)
 }
 
 pub(crate) fn account_snapshot(handle_id: u64, source: &str) -> String {

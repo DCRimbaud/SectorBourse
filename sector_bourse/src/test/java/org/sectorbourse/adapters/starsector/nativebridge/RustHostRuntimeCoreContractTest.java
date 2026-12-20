@@ -107,9 +107,7 @@ class RustHostRuntimeCoreContractTest {
   private static Class<?> transportClass;
   private static Class<?> cashClass;
   private static Class<?> authorityClass;
-  private static Class<?> projectionClass;
   private static Class<?> sessionClass;
-  private static Class<?> helperClass;
 
   @BeforeAll
   static void loadCompiledAdapter() throws Exception {
@@ -121,9 +119,7 @@ class RustHostRuntimeCoreContractTest {
     transportClass = Class.forName(clientClass.getName() + "$Transport", false, adapterLoader);
     cashClass = load("RustAuthoritativeCashSessionV1");
     authorityClass = load("RustTradingAuthorityV1");
-    projectionClass = load("RustCommittedMarketProjectionV1");
     sessionClass = load("RustTradingRuntimeSessionV1");
-    helperClass = load("RustHostRuntimeCoreViewV1");
   }
 
   @AfterAll
@@ -134,7 +130,7 @@ class RustHostRuntimeCoreContractTest {
   }
 
   @Test
-  void abi114BootstrapUsesOneHandleAndProjectsAllCommittedDomains() throws Exception {
+  void abi114BootstrapUsesOneHandleAndReadsAbi122CommittedSnapshot() throws Exception {
     Fixture fixture = Fixture.create(41L, 0L, OBS_HASH, "AVAILABLE");
     TransportScript script = new TransportScript(fixture);
     Object authority = bootstrapAuthority(fixture, script, GenerationId.of(1L));
@@ -142,11 +138,15 @@ class RustHostRuntimeCoreContractTest {
     assertEquals(1, script.bootstrapCalls);
     assertEquals(0, script.initializeCalls);
     assertEquals(0, script.legacyRestoreCalls);
-    assertEquals(1, script.viewCalls);
-    assertEquals(1, script.snapshotCalls);
-    assertEquals(41L, script.lastViewHandleId);
-    assertTrue(script.lastViewRequest.contains("\"expectedGeneration\":\"" + GENERATION + "\""));
-    assertTrue(script.lastViewRequest.contains("\"expectedSequence\":0"));
+    assertEquals(1, script.hostSnapshotCalls);
+    assertEquals(0, script.snapshotCalls);
+    assertEquals(0, script.legacyHostViewCalls);
+    assertEquals(41L, script.lastHostSnapshotHandleId);
+    assertTrue(
+        script.lastHostSnapshotRequest.contains("\"expectedGeneration\":\"" + GENERATION + "\""));
+    assertTrue(script.lastHostSnapshotRequest.contains("\"expectedSequence\":0"));
+    assertTrue(
+        script.lastHostSnapshotRequest.contains("\"riskPolicyId\":\"stock-risk-retail-2x-v1\""));
 
     Object trading = call(authority, "tradingSession");
     CoreSessionRuntimeReadSnapshotV1 snapshot =
@@ -224,6 +224,8 @@ class RustHostRuntimeCoreContractTest {
     assertEquals(0, script.initializeCalls);
     assertEquals(0, script.legacyRestoreCalls);
     assertEquals(0, script.bootstrapCalls);
+    assertEquals(1, script.hostSnapshotCalls);
+    assertEquals(0, script.snapshotCalls);
     assertEquals(RESTORED_HASH, call(call(authority, "observation"), "stateHash"));
     assertEquals(17L, call(call(authority, "observation"), "sequence"));
     call(authority, "close");
@@ -232,21 +234,25 @@ class RustHostRuntimeCoreContractTest {
   }
 
   @Test
-  void staleSideDomainAndMissingFieldsFailClosedAndCloseNewHandle() throws Exception {
-    Fixture stale = Fixture.create(41L, 0L, OBS_HASH, "STALE");
-    TransportScript staleScript = new TransportScript(stale);
-    assertThrows(
-        RuntimeException.class, () -> bootstrapAuthority(stale, staleScript, GenerationId.of(1L)));
-    assertEquals(1, staleScript.closeCalls);
-    assertEquals(41L, staleScript.lastCloseHandleId);
-
-    Fixture valid = Fixture.create(41L, 0L, OBS_HASH, "AVAILABLE");
-    valid.viewResponse = valid.viewResponse.replace("\"sideDomains\":", "\"sideDomainsMissing\":");
-    TransportScript missingScript = new TransportScript(valid);
+  void malformedHostSnapshotFailsClosedAndClosesNewHandle() throws Exception {
+    Fixture malformedMarket = Fixture.create(41L, 0L, OBS_HASH, "AVAILABLE");
+    malformedMarket.hostSnapshotResponse =
+        malformedMarket.hostSnapshotResponse.replace("\"market\":{", "\"marketMissing\":{");
+    TransportScript malformedMarketScript = new TransportScript(malformedMarket);
     assertThrows(
         RuntimeException.class,
-        () -> bootstrapAuthority(valid, missingScript, GenerationId.of(1L)));
-    assertEquals(1, missingScript.closeCalls);
+        () -> bootstrapAuthority(malformedMarket, malformedMarketScript, GenerationId.of(1L)));
+    assertEquals(1, malformedMarketScript.closeCalls);
+    assertEquals(41L, malformedMarketScript.lastCloseHandleId);
+
+    Fixture missingField = Fixture.create(41L, 0L, OBS_HASH, "AVAILABLE");
+    missingField.hostSnapshotResponse =
+        missingField.hostSnapshotResponse.replace("\"revisionKey\":", "\"revisionKeyMissing\":");
+    TransportScript missingFieldScript = new TransportScript(missingField);
+    assertThrows(
+        RuntimeException.class,
+        () -> bootstrapAuthority(missingField, missingFieldScript, GenerationId.of(1L)));
+    assertEquals(1, missingFieldScript.closeCalls);
   }
 
   @Test
@@ -260,9 +266,8 @@ class RustHostRuntimeCoreContractTest {
   }
 
   @Test
-  void newCoreTypesHaveNoCoreSessionRuntimeFieldAndLegacySignaturesRemain() throws Exception {
-    for (Class<?> type :
-        new Class<?>[] {authorityClass, projectionClass, sessionClass, helperClass, cashClass}) {
+  void newCoreTypesHaveNoCoreSessionRuntimeFieldAndUseAbi122SessionBoundary() throws Exception {
+    for (Class<?> type : new Class<?>[] {authorityClass, sessionClass, cashClass}) {
       for (Field field : type.getDeclaredFields()) {
         assertFalse(
             CoreSessionRuntime.class.getName().equals(field.getType().getName()),
@@ -271,25 +276,38 @@ class RustHostRuntimeCoreContractTest {
     }
     assertNotNull(
         authorityClass.getDeclaredMethod(
-            "initialize",
-            CoreSessionRuntime.class,
+            "bootstrapHostRuntimeClient",
             String.class,
             String.class,
+            SessionRuntimeIdentityV1.class,
             String.class,
-            MarketDayOpenSourceV1.class));
+            MarketDayOpenSourceV1.class,
+            transportClass));
     assertNotNull(
         authorityClass.getDeclaredMethod(
-            "restore",
-            CoreSessionRuntime.class,
+            "restoreCommittedSnapshot",
             String.class,
             String.class,
+            SessionRuntimeIdentityV1.class,
             String.class,
-            String.class,
-            String.class,
-            String.class,
-            String.class,
-            String.class,
-            MarketDayOpenSourceV1.class));
+            MarketDayOpenSourceV1.class,
+            transportClass));
+    assertNotNull(
+        sessionClass.getDeclaredConstructor(
+            cashClass, String.class, SessionRuntimeIdentityV1.class, String.class));
+    for (String deleted :
+        Arrays.asList(
+            "RustCommittedMarketProjectionV1",
+            "RustCompanyDayObservationSourceV1",
+            "RustHostRuntimeCoreViewV1",
+            "RustMarketStateDecoderV1",
+            "RustMarketStateProjectionV1",
+            "RustNpcTerminationHostV1")) {
+      assertThrows(
+          ClassNotFoundException.class,
+          () -> load(deleted),
+          deleted + " must remain deleted from the production adapter");
+    }
   }
 
   private static Object bootstrapAuthority(
@@ -435,15 +453,16 @@ class RustHostRuntimeCoreContractTest {
     private int initializeCalls;
     private int legacyRestoreCalls;
     private int bootstrapCalls;
-    private int viewCalls;
+    private int hostSnapshotCalls;
+    private int legacyHostViewCalls;
     private int snapshotCalls;
     private int exportCalls;
     private int restoreCommittedCalls;
     private int closeCalls;
-    private long lastViewHandleId = Long.MIN_VALUE;
+    private long lastHostSnapshotHandleId = Long.MIN_VALUE;
     private long lastCloseHandleId = Long.MIN_VALUE;
     private long lastRestoreHandleId = Long.MIN_VALUE;
-    private String lastViewRequest;
+    private String lastHostSnapshotRequest;
     private String lastRestoreSnapshot;
 
     private TransportScript(Fixture fixture) {
@@ -474,11 +493,15 @@ class RustHostRuntimeCoreContractTest {
         bootstrapCalls++;
         return fixture.bootstrapResponse;
       }
+      if ("readHostRuntimeSnapshot".equals(name)) {
+        hostSnapshotCalls++;
+        lastHostSnapshotHandleId = ((Long) args[0]).longValue();
+        lastHostSnapshotRequest = (String) args[1];
+        return fixture.hostSnapshotResponse;
+      }
       if ("readCommittedHostView".equals(name)) {
-        viewCalls++;
-        lastViewHandleId = ((Long) args[0]).longValue();
-        lastViewRequest = (String) args[1];
-        return fixture.viewResponse;
+        legacyHostViewCalls++;
+        throw new UnsupportedOperationException("ABI115 host view is not a production fallback");
       }
       if ("snapshot".equals(name)) {
         snapshotCalls++;
@@ -511,7 +534,7 @@ class RustHostRuntimeCoreContractTest {
     private final FillStagedCommitMarketStateV1 marketState;
     private final String bootstrapResponse;
     private final String restoreResponse;
-    private String viewResponse;
+    private String hostSnapshotResponse;
     private final String snapshotResponse;
     private final String exportResponse;
     private final String closeResponse;
@@ -620,55 +643,31 @@ class RustHostRuntimeCoreContractTest {
               + "\"state_hash\":\""
               + COMPANY_DAY_HASH
               + "\"}";
-      String sideDomainReason =
-          "STALE".equals(companyStatus) ? "\"SIDE_DOMAIN_OBSERVATION_STALE\"" : "null";
-      String sideDomains =
-          "{\"productCatalog\":"
-              + unbound()
-              + ",\"productQuotes\":"
-              + unbound()
-              + ",\"fundRuntime\":"
-              + unbound()
-              + ",\"dividendRuntime\":"
-              + unbound()
-              + ",\"campaignStartConfiguration\":"
-              + unbound()
-              + ",\"companyLifecycle\":"
-              + side(companyStatus, lifecycle.stateHash(), lifecycleJson, 1L, sideDomainReason)
-              + ",\"companyDay\":"
-              + side(companyStatus, COMPANY_DAY_HASH, companyDayJson, 2L, sideDomainReason)
-              + ",\"industryDisruption\":"
-              + side(companyStatus, ledger.stateHash(), ledgerJson, 1L, sideDomainReason)
-              + ",\"terminationEvents\":"
-              + unbound()
-              + ",\"terminationStore\":"
-              + unbound()
-              + "}";
-      String hostViewObservation =
-          "{\"sequence\":"
-              + sequence
-              + ",\"generation\":\""
-              + GENERATION
-              + "\",\"dayId\":1,\"tick\":5,\"ledgerTick\":7,\"stateHash\":\""
+      String hostSnapshotResult =
+          "{\"schemaVersion\":1,\"revisionKey\":\""
               + stateHash
-              + "\",\"runtimeStateHash\":\""
-              + RUNTIME_HASH
-              + "\"}";
-      String hostViewResult =
-          "{\"schemaVersion\":1,\"observation\":"
-              + hostViewObservation
-              + ",\"market\":"
-              + hostMarket(instrumentId, market.state, sequence, stateHash)
-              + ",\"account\":"
+              + ":"
+              + sequence
+              + "\",\"campaignStartConfigurationJson\":null,\"market\":{\"stateHash\":\""
+              + MARKET_HASH
+              + "\",\"primaryInstrumentId\":\""
+              + instrumentId
+              + "\",\"lanes\":["
+              + hostRuntimeLaneJson(instrumentId, market.state)
+              + "]},\"previousCleanMarks\":{},\"recentCleanMarks\":{\""
+              + instrumentId
+              + "\":[100000]},\"account\":"
               + accountJson(stateHash)
               + ",\"orders\":{\"accountId\":\"acct-a\",\"instrumentId\":null,"
               + "\"orderId\":null,\"scope\":\"ALL\",\"orders\":[]},\"risk\":"
               + riskJson(instrumentId)
-              + ",\"sideDomains\":"
-              + sideDomains
+              + ",\"accountSummary\":{\"positionValueMinorUnits\":0,"
+              + "\"availableToWithdrawMinorUnits\":0},\"companies\":"
+              + companyProjectionJson(instrumentId, companyState, lifecycleEvent, ledger)
               + "}";
-      this.viewResponse =
-          envelope("COMMITTED_HOST_VIEW", handleId, sequence, stateHash, hostViewResult, "null");
+      this.hostSnapshotResponse =
+          envelope(
+              "HOST_RUNTIME_SNAPSHOT", handleId, sequence, stateHash, hostSnapshotResult, "null");
       this.snapshotResponse =
           envelope(
               "SNAPSHOT",
@@ -816,6 +815,331 @@ class RustHostRuntimeCoreContractTest {
             InstrumentStatus.ACTIVE,
             InstrumentAvailability.TRADABLE,
             snapshot.cleanMark()));
+  }
+
+  private static String hostRuntimeLaneJson(
+      String instrumentId, FillStagedCommitMarketStateV1 state) {
+    return "{\"instrumentId\":\""
+        + instrumentId
+        + "\",\"instrumentStatus\":\""
+        + state.instrumentStatus().name()
+        + "\",\"availability\":\""
+        + state.availability().name()
+        + "\",\"executablePriceRaw\":"
+        + state.executablePrice().raw()
+        + ",\"snapshot\":"
+        + hostRuntimeLiquiditySnapshotJson(state.snapshot())
+        + ",\"dayState\":"
+        + hostRuntimeDayStateJson(state.dayState())
+        + ",\"impactState\":"
+        + hostRuntimeImpactStateJson(state.impactState())
+        + "}";
+  }
+
+  private static String hostRuntimeLiquiditySnapshotJson(LiquiditySnapshot snapshot) {
+    return "{\"schemaVersion\":"
+        + snapshot.schemaVersion()
+        + ",\"canonicalEncodingVersion\":"
+        + snapshot.canonicalEncodingVersion()
+        + ",\"instrumentId\":\""
+        + snapshot.instrumentId()
+        + "\",\"tick\":"
+        + snapshot.tick()
+        + ",\"dayId\":"
+        + snapshot.dayId()
+        + ",\"generationId\":\""
+        + snapshot.generationId()
+        + "\",\"cleanMarkRaw\":"
+        + snapshot.cleanMark().raw()
+        + ",\"bidRaw\":"
+        + snapshot.bid().raw()
+        + ",\"askRaw\":"
+        + snapshot.ask().raw()
+        + ",\"spreadBps\":"
+        + snapshot.spreadBps().minorUnits()
+        + ",\"effectiveSpreadBps\":"
+        + snapshot.effectiveSpreadBps().minorUnits()
+        + ",\"lotSizeUnits\":"
+        + snapshot.lotSizeUnits().units()
+        + ",\"baseVolumeAtOpenUnits\":"
+        + snapshot.baseVolumeAtOpen().units()
+        + ",\"tickBudgetUnits\":"
+        + snapshot.tickBudget().units()
+        + ",\"dailyPlayerBudgetUnits\":"
+        + snapshot.dailyPlayerBudget().units()
+        + ",\"dailyPlayerConsumedUnits\":"
+        + snapshot.dailyPlayerConsumed().units()
+        + ",\"permanentImpact\":"
+        + snapshot.permanentImpact().minorUnits()
+        + ",\"temporaryImpactCapBps\":"
+        + snapshot.temporaryImpactCapBps().minorUnits()
+        + ",\"permanentImpactCapBps\":"
+        + snapshot.permanentImpactCapBps().minorUnits()
+        + ",\"inventoryPressureBps\":"
+        + snapshot.inventoryPressureBps().minorUnits()
+        + ",\"inventoryPressureCapBps\":"
+        + snapshot.inventoryPressureCapBps().minorUnits()
+        + ",\"impactStateVersion\":"
+        + snapshot.impactStateVersion()
+        + ",\"impactStateHash\":\""
+        + snapshot.impactStateHash()
+        + "\",\"liquidityPolicyVersion\":"
+        + snapshot.liquidityPolicyVersion()
+        + ",\"liquidityPolicyHash\":\""
+        + snapshot.liquidityPolicyHash()
+        + "\",\"marketBaseSnapshotHash\":\""
+        + snapshot.marketBaseSnapshotHash()
+        + "\",\"participantOpenInputId\":\""
+        + snapshot.participantOpenInputId()
+        + "\",\"participantOpenInputHash\":\""
+        + snapshot.participantOpenInputHash()
+        + "\",\"participantLiquidityInputId\":\""
+        + snapshot.participantLiquidityInputId()
+        + "\",\"participantLiquidityInputHash\":\""
+        + snapshot.participantLiquidityInputHash()
+        + "\",\"stateVersion\":"
+        + snapshot.stateVersion()
+        + "}";
+  }
+
+  private static String hostRuntimeDayStateJson(LiquidityDayState state) {
+    return "{\"schemaVersion\":"
+        + state.schemaVersion()
+        + ",\"canonicalEncodingVersion\":"
+        + state.canonicalEncodingVersion()
+        + ",\"instrumentId\":\""
+        + state.instrumentId()
+        + "\",\"dayId\":"
+        + state.dayId()
+        + ",\"generationId\":\""
+        + state.generationId()
+        + "\",\"liquidityPolicyVersion\":"
+        + state.liquidityPolicyVersion()
+        + ",\"liquidityPolicyHash\":\""
+        + state.liquidityPolicyHash()
+        + "\",\"participantOpenInputId\":\""
+        + state.participantOpenInputId()
+        + "\",\"participantOpenInputHash\":\""
+        + state.participantOpenInputHash()
+        + "\",\"baseVolumeAtOpenUnits\":"
+        + state.baseVolumeAtOpen().units()
+        + ",\"ticksPerDay\":"
+        + state.ticksPerDay()
+        + ",\"tickAllocationPolicyVersion\":"
+        + state.tickAllocationPolicyVersion()
+        + ",\"tickAllocationPolicyHash\":\""
+        + state.tickAllocationPolicyHash()
+        + "\",\"tickCumulativeBudgetUnits\":"
+        + quantityUnits(state.tickCumulativeBudget())
+        + ",\"tickBudgetUnits\":"
+        + quantityUnits(state.tickBudget())
+        + ",\"tickAllocationCurveHash\":\""
+        + state.tickAllocationCurveHash()
+        + "\",\"effectivePlayerParticipationPpm\":"
+        + state.effectivePlayerParticipationPpm().ppm()
+        + ",\"dailyPlayerBudgetUnits\":"
+        + state.dailyPlayerBudget().units()
+        + ",\"dailyPlayerConsumedUnits\":"
+        + state.dailyPlayerConsumed().units()
+        + ",\"tickConsumedUnits\":"
+        + quantityUnits(state.tickConsumed())
+        + ",\"tickCursor\":"
+        + state.tickCursor()
+        + ",\"lastCommittedFillSeq\":"
+        + state.lastCommittedFillSeq()
+        + ",\"stateVersion\":"
+        + state.stateVersion()
+        + "}";
+  }
+
+  private static String hostRuntimeImpactStateJson(ImpactState state) {
+    return "{\"schemaVersion\":"
+        + state.schemaVersion()
+        + ",\"canonicalEncodingVersion\":"
+        + state.canonicalEncodingVersion()
+        + ",\"instrumentId\":\""
+        + state.instrumentId()
+        + "\",\"permanentImpact\":"
+        + state.permanentImpact().minorUnits()
+        + ",\"permanentImpactCapBps\":"
+        + state.permanentImpactCapBps().minorUnits()
+        + ",\"inventoryPressureBps\":"
+        + state.inventoryPressureBps().minorUnits()
+        + ",\"inventoryPressureCapBps\":"
+        + state.inventoryPressureCapBps().minorUnits()
+        + ",\"lastPressureInputHash\":"
+        + optionalStringJson(state.lastPressureInputHash())
+        + ",\"lastPressureFillId\":"
+        + optionalStringJson(state.lastPressureFillId())
+        + ",\"lastDecayTick\":"
+        + state.lastDecayTick()
+        + ",\"lastFillSeq\":"
+        + state.lastFillSeq()
+        + ",\"mathAlgorithmVersion\":\""
+        + state.mathAlgorithmVersion()
+        + "\",\"stateVersion\":"
+        + state.stateVersion()
+        + "}";
+  }
+
+  private static String companyProjectionJson(
+      String instrumentId,
+      CompanyLifecycleStateV1 state,
+      CompanyLifecycleEventV1 event,
+      IndustryDisruptionLedgerSnapshotV1 ledger) {
+    CompanyIdentityV1 identity = state.identity();
+    List<String> covered = state.coveredMarketIds();
+    List<String> missing = new ArrayList<String>(state.missingMarketIds());
+    List<String> blockers = new ArrayList<String>();
+    for (CompanyLifecycleBlockerV1 blocker : state.blockers()) {
+      blockers.add(blocker.name());
+    }
+    return "{\"bound\":true,\"states\":[{\"instrumentId\":\""
+        + instrumentId
+        + "\",\"identity\":{\"companyId\":\""
+        + identity.companyId()
+        + "\",\"aggregationKind\":\""
+        + identity.aggregationKind().name()
+        + "\",\"factionId\":\""
+        + identity.factionId()
+        + "\",\"normalizedSector\":\""
+        + identity.normalizedSector()
+        + "\",\"independentMarketId\":"
+        + optionalStringJson(identity.independentMarketId())
+        + ",\"generation\":"
+        + identity.generation()
+        + ",\"displayNameKey\":\""
+        + identity.displayNameKey()
+        + "\",\"catalogOrigin\":null},\"marketExistence\":\""
+        + state.marketExistence().name()
+        + "\",\"observationQuality\":\""
+        + state.observationQuality().name()
+        + "\",\"historyMaturity\":\""
+        + state.historyMaturity().name()
+        + "\",\"ownershipReview\":\""
+        + state.ownershipReview().name()
+        + "\",\"instrumentLifecycle\":\""
+        + state.instrumentLifecycle().name()
+        + "\",\"listed\":"
+        + state.listed()
+        + ",\"lifecycleVersion\":"
+        + state.lifecycleVersion()
+        + ",\"validObservationWindows\":"
+        + state.validObservationWindows()
+        + ",\"consecutiveCompletePresentScans\":"
+        + state.consecutiveCompletePresentScans()
+        + ",\"consecutiveCompleteMissingScans\":"
+        + state.consecutiveCompleteMissingScans()
+        + ",\"consecutiveRebirthScans\":"
+        + state.consecutiveRebirthScans()
+        + ",\"consecutiveOwnershipStableScans\":"
+        + state.consecutiveOwnershipStableScans()
+        + ",\"consecutiveBelowDelistScans\":"
+        + state.consecutiveBelowDelistScans()
+        + ",\"lastValidObservationGameDay\":"
+        + state.lastValidObservationGameDay()
+        + ",\"lastSourceObservationHash\":"
+        + optionalStringJson(state.lastSourceObservationHash())
+        + ",\"marketFingerprintSetHash\":\""
+        + state.marketFingerprintSetHash()
+        + "\",\"ownershipEvidenceHash\":\""
+        + state.ownershipEvidenceHash()
+        + "\",\"coveragePpm\":"
+        + state.coverage().ppm()
+        + ",\"economicFlowProxy\":"
+        + state.economicFlowProxy()
+        + ",\"assetProxy\":"
+        + state.assetProxy()
+        + ",\"coveredMarketIds\":"
+        + stringListJson(covered)
+        + ",\"marketObservations\":["
+        + marketObservationJson(state.marketObservations().get(0))
+        + "],\"missingMarketIds\":"
+        + stringListJson(missing)
+        + ",\"blockers\":"
+        + stringListJson(blockers)
+        + ",\"policyHash\":\""
+        + state.policyHash()
+        + "\"}],\"newsEntries\":[{\"companyId\":\""
+        + event.companyId()
+        + "\",\"marketId\":null,\"gameDay\":"
+        + event.gameDay()
+        + ",\"tick\":0,\"kind\":\"LIFECYCLE_EVENT\",\"sourceId\":\""
+        + event.eventId()
+        + "\",\"sourceHash\":\""
+        + event.eventHash()
+        + "\",\"signalKind\":null,\"effectivePressureDeltaBps\":null,"
+        + "\"lifecycleReason\":\""
+        + event.reasonCode().name()
+        + "\"}],\"industryDisruption\":"
+        + industryLedgerProjectionJson(ledger)
+        + "}";
+  }
+
+  private static String marketObservationJson(CompanyMarketObservationV1 observation) {
+    return "{\"marketId\":\""
+        + observation.marketId()
+        + "\",\"marketInstanceId\":\""
+        + observation.marketInstanceId()
+        + "\",\"marketFingerprintHash\":\""
+        + observation.marketFingerprintHash()
+        + "\",\"ownerFactionId\":"
+        + optionalStringJson(observation.ownerFactionId())
+        + ",\"ownership\":\""
+        + observation.ownership().name()
+        + "\",\"visibility\":\""
+        + observation.visibility().name()
+        + "\",\"normalizedSector\":\""
+        + observation.normalizedSector()
+        + "\",\"sectorClassified\":"
+        + observation.sectorClassified()
+        + ",\"coveragePpm\":"
+        + observation.coverage().ppm()
+        + ",\"economicFlowProxy\":"
+        + observation.economicFlowProxy()
+        + ",\"assetProxy\":"
+        + observation.assetProxy()
+        + ",\"readable\":"
+        + observation.readable()
+        + ",\"activeEconomy\":"
+        + observation.activeEconomy()
+        + ",\"marketGeneration\":"
+        + observation.marketGeneration()
+        + ",\"replacementEvidence\":"
+        + observation.replacementEvidence()
+        + "}";
+  }
+
+  private static String industryLedgerProjectionJson(IndustryDisruptionLedgerSnapshotV1 ledger) {
+    IndustryDisruptionFacilityEvidenceV1 facility = ledger.facilities().get(0);
+    return "{\"lastGameDay\":"
+        + ledger.lastGameDay()
+        + ",\"facilities\":[{\"facilityId\":\""
+        + facility.facilityId()
+        + "\",\"monthlyIncomeMinorUnits\":"
+        + optionalLongJson(facility.monthlyIncomeMinorUnits())
+        + ",\"remainingDisruptedDaysMilli\":"
+        + optionalLongJson(facility.remainingDisruptedDaysMilli())
+        + ",\"permanentDamageMinorUnits\":"
+        + optionalLongJson(facility.permanentDamageMinorUnits())
+        + ",\"restartCostMinorUnits\":"
+        + optionalLongJson(facility.restartCostMinorUnits())
+        + ",\"functional\":"
+        + facility.functional()
+        + ",\"disrupted\":"
+        + facility.disrupted()
+        + "}]}";
+  }
+
+  private static String stringListJson(List<String> values) {
+    StringBuilder output = new StringBuilder("[");
+    for (int index = 0; index < values.size(); index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      output.append(quote(values.get(index)));
+    }
+    return output.append(']').toString();
   }
 
   private static String hostMarket(

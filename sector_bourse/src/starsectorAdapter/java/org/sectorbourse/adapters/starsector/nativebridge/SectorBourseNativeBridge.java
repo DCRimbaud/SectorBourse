@@ -400,8 +400,17 @@ public final class SectorBourseNativeBridge {
   /** 从 ABI120 导出的单个 SXB1 文本恢复新 committed handle 的 ABI121。 */
   public static final int LIVE_OPERATION_RESTORE_COMMITTED_SNAPSHOT = 121;
 
-  /** owner 线程钱包短事务准备、确认、显式补偿和状态读取的 ABI122。 */
-  public static final int LIVE_OPERATION_WALLET_SHORT_TRANSACTION = 122;
+  /** 在同一 committed observation 下读取闭合市场、账户、公司、停产与新闻快照的 ABI122。 */
+  public static final int LIVE_OPERATION_READ_HOST_RUNTIME_SNAPSHOT = 122;
+
+  /** 以单条命令原子执行 NPC 终止事件、定价、计划、报价与结算的 ABI123。 */
+  public static final int LIVE_OPERATION_EXECUTE_NPC_TERMINATION = 123;
+
+  /** 从 Rust 持有价格历史分页读取早期与近期样本的 ABI124。 */
+  public static final int LIVE_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY = 124;
+
+  /** owner 线程钱包短事务准备、确认、显式补偿和状态读取的 ABI125。 */
+  public static final int LIVE_OPERATION_WALLET_SHORT_TRANSACTION = 125;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1849,6 +1858,42 @@ public final class SectorBourseNativeBridge {
   }
 
   /**
+   * 读取同一 committed observation 下的闭合宿主运行时快照。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的 ABI122 请求
+   * @return 稳定 HOST_RUNTIME_SNAPSHOT 或错误信封
+   */
+  public static String readHostRuntimeSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_HOST_RUNTIME_SNAPSHOT, requestJson);
+  }
+
+  /**
+   * 以单条 ABI123 命令执行完整 NPC 退市终止。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的 ABI123 请求
+   * @return 稳定终止回执或错误信封
+   */
+  public static String executeNpcTerminationLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_EXECUTE_NPC_TERMINATION, requestJson);
+  }
+
+  /**
+   * 从 Rust 价格历史 owner 分页读取样本。
+   *
+   * @param handleId 正 live handle 身份
+   * @param requestJson 严格 JSON 的 ABI124 请求
+   * @return 稳定 HOST_RUNTIME_PRICE_HISTORY 或错误信封
+   */
+  public static String readHostRuntimePriceHistoryLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY, requestJson);
+  }
+
+  /**
    * 返回 live handle 的完整账户快照。
    *
    * @param handleId live handle 标识
@@ -2301,6 +2346,39 @@ public final class SectorBourseNativeBridge {
     public String readTerminationState(String requestJson) {
       requireOwnerThread();
       return readTerminationStateLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程读取闭合宿主运行时快照。
+     *
+     * @param requestJson 严格 JSON 的 ABI122 请求
+     * @return 稳定 live handle 响应
+     */
+    public String readHostRuntimeSnapshot(String requestJson) {
+      requireOwnerThread();
+      return readHostRuntimeSnapshotLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程提交一条完整 NPC 终止命令。
+     *
+     * @param requestJson 严格 JSON 的 ABI123 请求
+     * @return 稳定 live handle 响应
+     */
+    public String executeNpcTermination(String requestJson) {
+      requireOwnerThread();
+      return executeNpcTerminationLiveCashStock(handleId, requestJson);
+    }
+
+    /**
+     * 在 owner 线程分页读取 Rust committed 价格历史。
+     *
+     * @param requestJson 严格 JSON 的 ABI124 请求
+     * @return 稳定 live handle 响应
+     */
+    public String readHostRuntimePriceHistory(String requestJson) {
+      requireOwnerThread();
+      return readHostRuntimePriceHistoryLiveCashStock(handleId, requestJson);
     }
 
     /**

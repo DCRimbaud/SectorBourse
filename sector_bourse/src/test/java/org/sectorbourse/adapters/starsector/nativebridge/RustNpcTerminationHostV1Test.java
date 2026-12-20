@@ -98,12 +98,11 @@ class RustNpcTerminationHostV1Test {
   private static final String RUNTIME_HASH = repeat('7');
 
   @Test
-  void appliedThenRepeatedCallReplaysWithoutDoubleCommitAndClosesUiDtos() {
+  void appliedReceiptMapsFullArtifactsAndAdvancesOneSequence() {
     TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
-    HostHarness harness = HostHarness.create(fixture, Scenario.NORMAL);
-    ScriptedTransport transport = harness.transport;
+    NpcCommandHarness harness = NpcCommandHarness.create(fixture, NpcScenario.APPLIED);
 
-    TerminationSettlementResultV1 applied = harness.settle(fixture.instrumentId, KEY);
+    TerminationSettlementResultV1 applied = harness.execute(fixture.instrumentId, KEY);
 
     assertEquals(TerminationSettlementStatusV1.APPLIED, applied.status());
     assertTrue(!applied.reasonCode().isPresent());
@@ -113,131 +112,366 @@ class RustNpcTerminationHostV1Test {
     assertEquals(Quantity.ofUnits(5L), applied.batch().get().batchQuantity());
     assertEquals(Money.ofMinorUnits(500_000L), applied.cashflow().get().netCashflow());
     assertEquals(TerminationQueueStatusV1.SETTLED, applied.queue().get().status());
-    assertEquals(
-        Arrays.asList("RECORD_EVENT", "EVALUATE_PRICE", "ISSUE_PLAN", "REGISTER_QUOTE", "SETTLE"),
-        transport.terminationActions);
-    assertEquals(1, transport.settleAppliedCalls);
-    assertEquals(0, transport.settleReplayedCalls);
-    assertEquals(5L, harness.sequence());
-    String committedHash = harness.stateHash();
+    assertEquals(1L, harness.sequence());
+    assertEquals(repeat('b'), harness.stateHash());
+    assertEquals(1, harness.transport.executionCalls);
+    Map<String, Object> request = StrictJson.parseObject(harness.transport.lastRequest);
+    assertEquals("schemaVersion", request.keySet().iterator().next());
+    assertEquals(1L, request.get("schemaVersion"));
+    assertEquals(0L, request.get("expectedSequence"));
+    assertEquals(ACCOUNT, request.get("accountId"));
+    assertEquals(fixture.instrumentId, request.get("instrumentId"));
+    assertEquals(KEY, request.get("idempotencyKey"));
+    harness.close();
+  }
 
-    Map<String, Object> recordRequest = transport.requestFor("RECORD_EVENT");
-    assertEquals(fixture.event.eventId(), recordRequest.get("eventId"));
-    assertEquals(fixture.event.idempotencyKey(), recordRequest.get("idempotencyKey"));
-    assertEquals(0L, recordRequest.get("expectedSequence"));
-    Map<String, Object> priceRequest = transport.requestFor("EVALUATE_PRICE");
-    @SuppressWarnings("unchecked")
-    Map<String, Object> priceHistory = (Map<String, Object>) priceRequest.get("history");
-    assertEquals("COMPLETE", priceHistory.get("status"));
-    assertEquals(10, ((List<?>) priceHistory.get("samples")).size());
-    Map<String, Object> quoteRequest = transport.requestFor("REGISTER_QUOTE");
-    assertEquals(fixture.quoteJson, quoteRequest.get("quoteJson"));
-    Map<String, Object> settleRequest = transport.requestFor("SETTLE");
-    assertEquals(4L, settleRequest.get("expectedSequence"));
-    assertEquals(fixture.commandJson, settleRequest.get("commandJson"));
+  @Test
+  void replayedReceiptMapsStoredArtifactsWithoutAdvancingObservation() {
+    TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
+    NpcCommandHarness harness = NpcCommandHarness.create(fixture, NpcScenario.REPLAYED);
 
-    TerminationSettlementResultV1 replayed = harness.settle(fixture.instrumentId, KEY);
+    TerminationSettlementResultV1 replayed = harness.execute(fixture.instrumentId, KEY);
 
     assertEquals(TerminationSettlementStatusV1.REPLAYED, replayed.status());
-    assertEquals(applied.batch().get(), replayed.batch().get());
-    assertEquals(applied.cashflow().get(), replayed.cashflow().get());
-    assertEquals(applied.queue().get(), replayed.queue().get());
-    assertEquals(1, transport.settleAppliedCalls);
-    assertEquals(1, transport.settleReplayedCalls);
-    assertEquals(5L, harness.sequence());
-    assertEquals(committedHash, harness.stateHash());
-    assertEquals(1, transport.actionCount("RECORD_EVENT"));
-    assertEquals(2, transport.actionCount("SETTLE"));
-    Map<String, Object> firstSettle = transport.requestFor("SETTLE", 0);
-    Map<String, Object> replaySettle = transport.requestFor("SETTLE", 1);
-    assertEquals(4L, firstSettle.get("expectedSequence"));
-    assertEquals(5L, replaySettle.get("expectedSequence"));
-    assertEquals(firstSettle.get("commandJson"), replaySettle.get("commandJson"));
+    assertEquals(fixture.batch.batchId(), replayed.batch().get().batchId());
+    assertEquals(fixture.cashflow.cashflowId(), replayed.cashflow().get().cashflowId());
+    assertEquals(fixture.queue.queueId(), replayed.queue().get().queueId());
+    assertEquals(0L, harness.sequence());
+    harness.close();
   }
 
   @Test
-  void deferredPriceHistoryMapsToNoLiquidityWithoutSettlement() {
+  void deferredAndRejectedReceiptsMapReasonCodesWithoutAdvancingObservation() {
     TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
-    HostHarness harness = HostHarness.create(fixture, Scenario.PRICE_DEFERRED);
-
-    TerminationSettlementResultV1 result = harness.settle(fixture.instrumentId, KEY);
-
-    assertEquals(TerminationSettlementStatusV1.DEFERRED, result.status());
-    assertEquals(Optional.of(TerminationSettlementReasonCodeV1.NO_LIQUIDITY), result.reasonCode());
-    assertTrue(!result.batch().isPresent());
-    assertEquals(1, harness.transport.actionCount("EVALUATE_PRICE"));
-    assertEquals(0, harness.transport.actionCount("SETTLE"));
-
-    TerminationSettlementResultV1 retry = harness.settle(fixture.instrumentId, KEY);
-    assertEquals(TerminationSettlementStatusV1.DEFERRED, retry.status());
-    assertEquals(Optional.of(TerminationSettlementReasonCodeV1.NO_LIQUIDITY), retry.reasonCode());
-    assertEquals(2L, harness.sequence());
-    assertEquals(2, harness.transport.actionCount("RECORD_EVENT"));
-    assertEquals(2, harness.transport.actionCount("EVALUATE_PRICE"));
-    assertEquals(0, harness.transport.actionCount("SETTLE"));
-  }
-
-  @Test
-  void settleDeferredAndRejectedMapExistingReasonCodes() {
-    TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
-    TerminationSettlementResultV1 deferred =
-        HostHarness.create(fixture, Scenario.SETTLE_DEFERRED).settle(fixture.instrumentId, KEY);
+    NpcCommandHarness deferredHarness = NpcCommandHarness.create(fixture, NpcScenario.DEFERRED);
+    TerminationSettlementResultV1 deferred = deferredHarness.execute(fixture.instrumentId, KEY);
     assertEquals(TerminationSettlementStatusV1.DEFERRED, deferred.status());
     assertEquals(
         Optional.of(TerminationSettlementReasonCodeV1.NO_LIQUIDITY), deferred.reasonCode());
+    assertTrue(!deferred.batch().isPresent());
+    assertEquals(0L, deferredHarness.sequence());
+    deferredHarness.close();
 
-    TerminationSettlementResultV1 rejected =
-        HostHarness.create(fixture, Scenario.SETTLE_REJECTED).settle(fixture.instrumentId, KEY);
+    NpcCommandHarness rejectedHarness = NpcCommandHarness.create(fixture, NpcScenario.REJECTED);
+    TerminationSettlementResultV1 rejected = rejectedHarness.execute(fixture.instrumentId, KEY);
     assertEquals(TerminationSettlementStatusV1.REJECTED, rejected.status());
     assertEquals(
         Optional.of(TerminationSettlementReasonCodeV1.ACTIVE_ORDERS), rejected.reasonCode());
     assertTrue(!rejected.batch().isPresent());
+    assertEquals(0L, rejectedHarness.sequence());
+    rejectedHarness.close();
   }
 
   @Test
-  void conflictRecoveryStaleObservationAndIllegalLifecycleStayNonSuccess() {
+  void conflictAndRecoveryReceiptsStayNonSuccess() {
     TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
-    TerminationSettlementResultV1 conflict =
-        HostHarness.create(fixture, Scenario.CONFLICT).settle(fixture.instrumentId, KEY);
+    NpcCommandHarness conflictHarness = NpcCommandHarness.create(fixture, NpcScenario.CONFLICT);
+    TerminationSettlementResultV1 conflict = conflictHarness.execute(fixture.instrumentId, KEY);
     assertEquals(TerminationSettlementStatusV1.CONFLICT, conflict.status());
     assertEquals(
         Optional.of(TerminationSettlementReasonCodeV1.IDEMPOTENCY_CONFLICT), conflict.reasonCode());
+    conflictHarness.close();
 
-    TerminationSettlementResultV1 recovery =
-        HostHarness.create(fixture, Scenario.RECOVERY).settle(fixture.instrumentId, KEY);
+    NpcCommandHarness recoveryHarness =
+        NpcCommandHarness.create(fixture, NpcScenario.RECOVERY_REQUIRED);
+    TerminationSettlementResultV1 recovery = recoveryHarness.execute(fixture.instrumentId, KEY);
     assertEquals(TerminationSettlementStatusV1.RECOVERY_REQUIRED, recovery.status());
     assertEquals(
         Optional.of(TerminationSettlementReasonCodeV1.RECOVERY_REQUIRED), recovery.reasonCode());
-    assertTrue(recovery.recoveryEvidence().isPresent());
-
-    TerminationSettlementResultV1 stale =
-        HostHarness.create(fixture, Scenario.STALE).settle(fixture.instrumentId, KEY);
-    assertEquals(TerminationSettlementStatusV1.REJECTED, stale.status());
-    assertEquals(
-        Optional.of(TerminationSettlementReasonCodeV1.STALE_GENERATION), stale.reasonCode());
-
-    TerminationFixture active = new TerminationFixture(InstrumentLifecycle.ACTIVE);
-    TerminationSettlementResultV1 illegal =
-        HostHarness.create(active, Scenario.NORMAL).settle(active.instrumentId, KEY);
-    assertEquals(TerminationSettlementStatusV1.REJECTED, illegal.status());
-    assertEquals(
-        Optional.of(TerminationSettlementReasonCodeV1.ILLEGAL_LIFECYCLE), illegal.reasonCode());
+    assertEquals(Optional.of("owner recovery evidence"), recovery.recoveryEvidence());
+    recoveryHarness.close();
   }
 
   @Test
-  void missingCommittedPlanRecoversAndMalformedResponseFailsClosed() {
+  void malformedReceiptFailsClosedWithoutAdvancingObservation() {
     TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
-    TerminationSettlementResultV1 missing =
-        HostHarness.create(fixture, Scenario.MISSING_COMMITTED_PLAN)
-            .settle(fixture.instrumentId, KEY);
-    assertEquals(TerminationSettlementStatusV1.RECOVERY_REQUIRED, missing.status());
-    assertTrue(
-        missing.recoveryEvidence().orElse("").contains("plan"),
-        missing.recoveryEvidence().orElse(""));
-
-    HostHarness malformed = HostHarness.create(fixture, Scenario.MALFORMED_COMMAND);
-    assertThrows(RuntimeException.class, () -> malformed.settle(fixture.instrumentId, KEY));
+    NpcCommandHarness malformed = NpcCommandHarness.create(fixture, NpcScenario.MALFORMED);
+    assertThrows(RuntimeException.class, () -> malformed.execute(fixture.instrumentId, KEY));
     assertEquals(0L, malformed.sequence());
+    malformed.close();
+  }
+
+  private enum NpcScenario {
+    APPLIED,
+    REPLAYED,
+    DEFERRED,
+    REJECTED,
+    CONFLICT,
+    RECOVERY_REQUIRED,
+    MALFORMED
+  }
+
+  private static final class NpcCommandHarness {
+    private final NpcReceiptTransport transport;
+    private final Object client;
+    private final Method executeMethod;
+
+    private NpcCommandHarness(NpcReceiptTransport transport, Object client, Method executeMethod) {
+      this.transport = transport;
+      this.client = client;
+      this.executeMethod = executeMethod;
+    }
+
+    private static NpcCommandHarness create(TerminationFixture fixture, NpcScenario scenario) {
+      try {
+        URLClassLoader loader = adapterLoader();
+        Class<?> clientClass =
+            Class.forName(
+                "org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1",
+                true,
+                loader);
+        Class<?> transportClass =
+            Class.forName(
+                "org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1$Transport",
+                true,
+                loader);
+        NpcReceiptTransport transport = new NpcReceiptTransport(fixture, scenario);
+        Object proxy = Proxy.newProxyInstance(loader, new Class<?>[] {transportClass}, transport);
+        Method initialize =
+            clientClass.getDeclaredMethod("initialize", String.class, transportClass);
+        initialize.setAccessible(true);
+        Object client = invokeUnchecked(initialize, null, "{}", proxy);
+        Method execute =
+            clientClass.getMethod(
+                "executeNpcTermination", String.class, String.class, String.class);
+        return new NpcCommandHarness(transport, client, execute);
+      } catch (ReflectiveOperationException | IOException failure) {
+        throw new IllegalStateException("failed to create ABI123 harness", failure);
+      }
+    }
+
+    private TerminationSettlementResultV1 execute(String instrumentId, String idempotencyKey) {
+      try {
+        return (TerminationSettlementResultV1)
+            executeMethod.invoke(client, ACCOUNT, instrumentId, idempotencyKey);
+      } catch (InvocationTargetException failure) {
+        Throwable cause = failure.getCause();
+        if (cause instanceof RuntimeException) {
+          throw (RuntimeException) cause;
+        }
+        if (cause instanceof Error) {
+          throw (Error) cause;
+        }
+        throw new IllegalStateException(cause);
+      } catch (ReflectiveOperationException failure) {
+        throw new IllegalStateException(failure);
+      }
+    }
+
+    private long sequence() {
+      try {
+        Object observation = client.getClass().getMethod("observation").invoke(client);
+        return ((Long) observation.getClass().getMethod("sequence").invoke(observation))
+            .longValue();
+      } catch (ReflectiveOperationException failure) {
+        throw new IllegalStateException(failure);
+      }
+    }
+
+    private String stateHash() {
+      try {
+        Object observation = client.getClass().getMethod("observation").invoke(client);
+        return (String) observation.getClass().getMethod("stateHash").invoke(observation);
+      } catch (ReflectiveOperationException failure) {
+        throw new IllegalStateException(failure);
+      }
+    }
+
+    private void close() {
+      try {
+        client.getClass().getMethod("close").invoke(client);
+      } catch (ReflectiveOperationException failure) {
+        throw new IllegalStateException(failure);
+      }
+    }
+
+    private static URLClassLoader adapterLoader() throws IOException {
+      Path base = Paths.get("build", "classes", "java");
+      if (!Files.isDirectory(base.resolve("starsectorAdapter"))) {
+        base = Paths.get("sector_bourse", "build", "classes", "java");
+      }
+      List<URL> urls = new ArrayList<URL>();
+      for (String directory : Arrays.asList("starsectorAdapter", "uiFramework", "lunaApiStub")) {
+        Path path = base.resolve(directory);
+        if (Files.isDirectory(path)) {
+          urls.add(path.toUri().toURL());
+        }
+      }
+      if (urls.isEmpty()) {
+        throw new IOException("starsectorAdapter classes are not compiled: " + base);
+      }
+      return new URLClassLoader(
+          urls.toArray(new URL[urls.size()]), RustNpcTerminationHostV1Test.class.getClassLoader());
+    }
+  }
+
+  private static final class NpcReceiptTransport implements InvocationHandler {
+    private final TerminationFixture fixture;
+    private final NpcScenario scenario;
+    private int executionCalls;
+    private String lastRequest;
+    private String currentStateHash = repeat('a');
+    private long currentSequence;
+
+    private NpcReceiptTransport(TerminationFixture fixture, NpcScenario scenario) {
+      this.fixture = fixture;
+      this.scenario = scenario;
+    }
+
+    @Override
+    public Object invoke(Object proxy, Method method, Object[] args) {
+      switch (method.getName()) {
+        case "initialize":
+          return envelope("INITIALIZED", 0L, repeat('a'), null);
+        case "executeNpcTermination":
+          executionCalls++;
+          lastRequest = (String) args[1];
+          if (scenario == NpcScenario.APPLIED) {
+            currentSequence = 1L;
+            currentStateHash = repeat('b');
+          }
+          return envelope(
+              envelopeStatus(scenario), currentSequence, currentStateHash, receiptJson());
+        case "close":
+          return envelope("CLOSED", currentSequence, currentStateHash, null);
+        case "toString":
+          return "NpcReceiptTransport";
+        case "hashCode":
+          return Integer.valueOf(System.identityHashCode(proxy));
+        case "equals":
+          return Boolean.valueOf(proxy == args[0]);
+        default:
+          throw new UnsupportedOperationException(method.getName());
+      }
+    }
+
+    private String receiptJson() {
+      Map<String, Object> receipt = new LinkedHashMap<String, Object>();
+      String status = envelopeStatus(scenario);
+      boolean applied = scenario == NpcScenario.APPLIED || scenario == NpcScenario.REPLAYED;
+      receipt.put("schemaVersion", Long.valueOf(1L));
+      receipt.put("status", status);
+      receipt.put("reasonCode", failureReason(scenario));
+      receipt.put(
+          "recoveryEvidence",
+          scenario == NpcScenario.RECOVERY_REQUIRED ? "owner recovery evidence" : null);
+      receipt.put("accountId", ACCOUNT);
+      receipt.put("instrumentId", fixture.instrumentId);
+      receipt.put("idempotencyKey", KEY);
+      receipt.put("settlementResultJson", settlementResultJson(scenario));
+      receipt.put("priceRecordJson", applied ? fixture.priceRecordWire() : null);
+      receipt.put("planJson", applied ? fixture.planWire() : null);
+      receipt.put("quoteJson", applied ? fixture.quoteJson : null);
+      receipt.put("batchJson", applied ? fixture.batchJson : null);
+      receipt.put("cashflowJson", applied ? fixture.cashflowJson : null);
+      receipt.put("queueJson", applied ? fixture.queueJson : null);
+      receipt.put("companySettlement", null);
+      receipt.put("terminationEventsStateHash", applied ? EVENTS_HASH : null);
+      receipt.put("terminationStoreStateHash", applied ? STORE_HASH : null);
+      receipt.put("companyDayStateHash", applied ? COMPANY_DAY_HASH : null);
+      if (scenario == NpcScenario.MALFORMED) {
+        receipt.remove("planJson");
+      }
+      return json(receipt);
+    }
+
+    private String settlementResultJson(NpcScenario value) {
+      if (value == NpcScenario.APPLIED) {
+        return fixture.appliedResultJson;
+      }
+      if (value == NpcScenario.REPLAYED) {
+        return fixture.appliedResultJson.replace(
+            "\"status\":\"APPLIED\"", "\"status\":\"REPLAYED\"");
+      }
+      if (value == NpcScenario.MALFORMED) {
+        return fixture.appliedResultJson;
+      }
+      Map<String, Object> result = new LinkedHashMap<String, Object>();
+      result.put("status", envelopeStatus(value));
+      result.put("batch_id", null);
+      result.put("cashflow_id", null);
+      result.put("queue_id", null);
+      result.put("reason_code", failureReason(value));
+      result.put(
+          "recovery_evidence",
+          value == NpcScenario.RECOVERY_REQUIRED ? "owner recovery evidence" : null);
+      return json(result);
+    }
+
+    private static String envelopeStatus(NpcScenario value) {
+      switch (value) {
+        case APPLIED:
+        case MALFORMED:
+          return "APPLIED";
+        case REPLAYED:
+          return "REPLAYED";
+        case DEFERRED:
+          return "DEFERRED";
+        case REJECTED:
+          return "REJECTED";
+        case CONFLICT:
+          return "CONFLICT";
+        case RECOVERY_REQUIRED:
+          return "RECOVERY_REQUIRED";
+        default:
+          throw new IllegalStateException("unknown NPC scenario " + value);
+      }
+    }
+
+    private static String failureReason(NpcScenario value) {
+      switch (value) {
+        case DEFERRED:
+          return "NO_LIQUIDITY";
+        case REJECTED:
+          return "ACTIVE_ORDERS";
+        case CONFLICT:
+          return "IDEMPOTENCY_CONFLICT";
+        case RECOVERY_REQUIRED:
+          return "RECOVERY_REQUIRED";
+        default:
+          return null;
+      }
+    }
+
+    private String envelope(String status, long sequence, String stateHash, String result) {
+      String diagnosticCode = "REJECTED".equals(status) ? "\"SXB-LIVE-COMMAND-REJECTED\"" : "null";
+      return "{\"status\":\""
+          + status
+          + "\",\"diagnosticCode\":"
+          + diagnosticCode
+          + ",\"diagnostic\":null,\"handleId\":1,\"sequence\":"
+          + sequence
+          + ",\"generation\":\""
+          + GENERATION
+          + "\",\"dayId\":"
+          + DAY
+          + ",\"tick\":"
+          + TICK
+          + ",\"ledgerTick\":"
+          + LEDGER_TICK
+          + ",\"stateHash\":\""
+          + stateHash
+          + "\",\"result\":"
+          + (result == null ? "null" : result)
+          + ",\"snapshotJson\":null}";
+    }
+  }
+
+  private static Object invokeUnchecked(Method method, Object target, Object... args) {
+    try {
+      return method.invoke(target, args);
+    } catch (InvocationTargetException failure) {
+      Throwable cause = failure.getCause();
+      if (cause instanceof RuntimeException) {
+        throw (RuntimeException) cause;
+      }
+      if (cause instanceof Error) {
+        throw (Error) cause;
+      }
+      throw new IllegalStateException(cause);
+    } catch (ReflectiveOperationException failure) {
+      throw new IllegalStateException(failure);
+    }
   }
 
   private static final class HostHarness {

@@ -91,6 +91,10 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertEquals(119, bridge.getField("LIVE_OPERATION_READ_TERMINATION_STATE").getInt(null));
     assertEquals(120, bridge.getField("LIVE_OPERATION_EXPORT_COMMITTED_SNAPSHOT").getInt(null));
     assertEquals(121, bridge.getField("LIVE_OPERATION_RESTORE_COMMITTED_SNAPSHOT").getInt(null));
+    assertEquals(122, bridge.getField("LIVE_OPERATION_READ_HOST_RUNTIME_SNAPSHOT").getInt(null));
+    assertEquals(123, bridge.getField("LIVE_OPERATION_EXECUTE_NPC_TERMINATION").getInt(null));
+    assertEquals(
+        124, bridge.getField("LIVE_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY").getInt(null));
 
     Method bootstrap = bridge.getMethod("bootstrapHostRuntimeBuffered", String.class);
     Method readView =
@@ -105,6 +109,12 @@ class LiveRuntimeHostAbi114To116ContractTest {
     Method exportCommitted = bridge.getMethod("exportCommittedSnapshotLiveCashStock", long.class);
     Method restoreCommitted =
         bridge.getMethod("restoreCommittedSnapshotLiveCashStock", String.class);
+    Method readHostSnapshot =
+        bridge.getMethod("readHostRuntimeSnapshotLiveCashStock", long.class, String.class);
+    Method executeNpcTermination =
+        bridge.getMethod("executeNpcTerminationLiveCashStock", long.class, String.class);
+    Method readHostHistory =
+        bridge.getMethod("readHostRuntimePriceHistoryLiveCashStock", long.class, String.class);
     assertTrue(bootstrap.getReturnType().equals(String.class));
     assertTrue(readView.getReturnType().equals(String.class));
     assertTrue(observe.getReturnType().equals(String.class));
@@ -113,6 +123,9 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertTrue(readTermination.getReturnType().equals(String.class));
     assertTrue(exportCommitted.getReturnType().equals(String.class));
     assertTrue(restoreCommitted.getReturnType().equals(String.class));
+    assertTrue(readHostSnapshot.getReturnType().equals(String.class));
+    assertTrue(executeNpcTermination.getReturnType().equals(String.class));
+    assertTrue(readHostHistory.getReturnType().equals(String.class));
     Class<?> handle =
         Class.forName(
             "org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge$LiveCashStockHandle",
@@ -127,6 +140,13 @@ class LiveRuntimeHostAbi114To116ContractTest {
         String.class, handle.getMethod("terminationCommand", String.class).getReturnType());
     assertEquals(
         String.class, handle.getMethod("readTerminationState", String.class).getReturnType());
+    assertEquals(
+        String.class, handle.getMethod("readHostRuntimeSnapshot", String.class).getReturnType());
+    assertEquals(
+        String.class, handle.getMethod("executeNpcTermination", String.class).getReturnType());
+    assertEquals(
+        String.class,
+        handle.getMethod("readHostRuntimePriceHistory", String.class).getReturnType());
     assertEquals(String.class, handle.getMethod("exportCommittedSnapshot").getReturnType());
     assertThrows(
         NullPointerException.class, () -> invokeReflective(bootstrap, null, new Object[] {null}));
@@ -148,6 +168,16 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertThrows(
         NullPointerException.class,
         () -> invokeReflective(restoreCommitted, null, new Object[] {null}));
+    assertThrows(
+        NullPointerException.class,
+        () -> invokeReflective(readHostSnapshot, null, new Object[] {Long.valueOf(41L), null}));
+    assertThrows(
+        NullPointerException.class,
+        () ->
+            invokeReflective(executeNpcTermination, null, new Object[] {Long.valueOf(41L), null}));
+    assertThrows(
+        NullPointerException.class,
+        () -> invokeReflective(readHostHistory, null, new Object[] {Long.valueOf(41L), null}));
   }
 
   @Test
@@ -512,6 +542,30 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertEquals(1L, call(call(applied, "observation"), "sequence"));
     assertEquals(8L, call(call(applied, "observation"), "ledgerTick"));
 
+    String derivedRequest =
+        "{\"schemaVersion\":1,\"expectedGeneration\":\""
+            + GENERATION
+            + "\",\"expectedSequence\":0,\"target\":{\"dayId\":1,\"localTick\":6},"
+            + "\"dayOpenFacts\":[]}";
+    TransportScript derivedTransport = new TransportScript();
+    derivedTransport.initializeResponse = initializedResponse();
+    derivedTransport.advanceResponse =
+        envelope(
+            "APPLIED",
+            41L,
+            1L,
+            1L,
+            6L,
+            8L,
+            NEXT_COMMITTED_HASH,
+            marketAdvanceResult("APPLIED", "sxb-market-derived", false),
+            null);
+    Object derivedClient = initializeClient(derivedTransport);
+    Object derived =
+        call(derivedClient, "advanceMarketSession", new Class<?>[] {String.class}, derivedRequest);
+    assertEquals(derivedRequest, derivedTransport.advanceRequest);
+    assertEquals("sxb-market-derived", call(derived, "requestId"));
+
     String replayResult = marketAdvanceResult("REPLAYED", "advance-1", false);
     TransportScript replayTransport = new TransportScript();
     replayTransport.initializeResponse =
@@ -554,7 +608,8 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertEquals(6L, call(call(lostResponseRetryClient, "observation"), "tick"));
 
     String rejectionResult =
-        "{\"status\":\"REJECTED\",\"reasonCode\":\"IDEMPOTENCY_CONFLICT\","
+        "{\"status\":\"REJECTED\",\"requestId\":\"advance-1\","
+            + "\"reasonCode\":\"IDEMPOTENCY_CONFLICT\","
             + "\"diagnosticCode\":\"SXB-LIVE-MARKET-ADVANCE-IDEMPOTENCY\","
             + "\"diagnostic\":\"requestId was reused\"}";
     TransportScript rejectedTransport = new TransportScript();
@@ -566,10 +621,35 @@ class LiveRuntimeHostAbi114To116ContractTest {
     Object rejected =
         call(rejectedClient, "advanceMarketSession", new Class<?>[] {String.class}, appliedRequest);
     assertEquals("REJECTED", String.valueOf(call(rejected, "status")));
+    assertEquals("advance-1", call(rejected, "requestId"));
     assertEquals(
         "IDEMPOTENCY_CONFLICT", ((Optional<?>) call(rejected, "rejectionReasonCode")).get());
     assertEquals(0L, call(call(rejectedClient, "observation"), "sequence"));
     assertEquals(COMMITTED_HASH, call(call(rejectedClient, "observation"), "stateHash"));
+
+    String derivedRejectionResult = rejectionResult.replace("advance-1", "sxb-market-derived");
+    TransportScript derivedRejectedTransport = new TransportScript();
+    derivedRejectedTransport.initializeResponse = initializedResponse();
+    derivedRejectedTransport.advanceResponse =
+        rejectedMarketAdvanceEnvelope(
+            0L,
+            1L,
+            5L,
+            7L,
+            COMMITTED_HASH,
+            derivedRejectionResult,
+            "SXB-LIVE-MARKET-ADVANCE-IDEMPOTENCY");
+    Object derivedRejectedClient = initializeClient(derivedRejectedTransport);
+    Object derivedRejected =
+        call(
+            derivedRejectedClient,
+            "advanceMarketSession",
+            new Class<?>[] {String.class},
+            "{\"schemaVersion\":1,\"expectedGeneration\":\""
+                + GENERATION
+                + "\",\"expectedSequence\":0,\"target\":{\"dayId\":1,\"localTick\":6},"
+                + "\"dayOpenFacts\":[]}");
+    assertEquals("sxb-market-derived", call(derivedRejected, "requestId"));
   }
 
   @Test

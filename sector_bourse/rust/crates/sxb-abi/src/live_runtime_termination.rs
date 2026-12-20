@@ -18,7 +18,7 @@ use sxb_application::LiveCashStockRuntimeV1;
 use sxb_corporate::{CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1, InstrumentLifecycle};
 use sxb_ledger::LedgerTransaction;
 use sxb_settlement::{
-    decode_termination_liquidity_quote, decode_termination_settlement_command,
+    decode_termination_liquidity_quote, decode_termination_settlement_command, derived_id,
     encode_termination_event_snapshot, encode_termination_execution_batch,
     encode_termination_execution_plan, encode_termination_execution_queue,
     encode_termination_liquidity_quote, encode_termination_price_record,
@@ -44,6 +44,21 @@ use sxb_settlement::{
 use sxb_types::{Money, Price, RateBps, RatePpm};
 
 const TERMINATION_SCHEMA_VERSION: u32 = 1;
+const AUTOMATED_EVENT_ID_DOMAIN: &str = "npc-termination-event";
+const AUTOMATED_BUDGET_POLICY_ID: &str = "sxb-termination-budget-v1";
+const AUTOMATED_BUDGET_POLICY_VERSION: u32 = 1;
+const AUTOMATED_LIQUIDITY_POLICY_DOMAIN: &str = "sxb-termination-liquidity-v1";
+const AUTOMATED_LIQUIDITY_POLICY_VERSION: u32 = 1;
+const AUTOMATED_QUOTE_ID_DOMAIN: &str = "termination-liquidity-quote";
+const AUTOMATED_QUOTE_IDEMPOTENCY_DOMAIN: &str = "termination-liquidity-quote-idem";
+const AUTOMATED_FEE_POLICY_ID: &str = "sxb-termination-fee-v1";
+const AUTOMATED_PRICE_POLICY_ID: &str = "sxb-stock-termination-v1";
+const AUTOMATED_POLICY_VERSION: u32 = 1;
+const AUTOMATED_PRICE_WINDOW_DAYS: usize = 10;
+const AUTOMATED_QUOTE_LIFETIME_TICKS: u64 = 100;
+const MAX_ACCOUNT_IDENTIFIER_LENGTH: usize = 64;
+const MAX_INSTRUMENT_IDENTIFIER_LENGTH: usize = 128;
+const MAX_IDEMPOTENCY_KEY_LENGTH: usize = 96;
 const DIAG_REQUEST: &str = "SXB-LIVE-REQUEST";
 const DIAG_COMMAND: &str = "SXB-LIVE-COMMAND";
 const DIAG_CONFLICT: &str = "SXB-LIVE-REPLAY-CONFLICT";
@@ -218,6 +233,1288 @@ struct ReadTerminationStateRequest {
     settlement_idempotency_key: Option<String>,
     #[serde(default)]
     include_snapshots: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ExecuteNpcTerminationRequest {
+    schema_version: u32,
+    expected_generation: String,
+    expected_sequence: u64,
+    account_id: String,
+    instrument_id: String,
+    idempotency_key: String,
+}
+
+#[derive(Clone, Copy)]
+struct NpcTerminationArtifacts<'a> {
+    record: &'a TerminationPriceRecordV1,
+    plan: &'a TerminationExecutionPlanV1,
+    quote: &'a TerminationLiquidityQuoteV1,
+    batch: &'a TerminationExecutionBatchV1,
+    cashflow: &'a TerminationSettlementCashflowV1,
+    queue: &'a TerminationExecutionQueueV1,
+    company_settlement: Option<&'a TerminationCompanySettlementV1>,
+}
+
+pub(crate) fn execute_npc_termination(handle_id: u64, source: &str) -> String {
+    guarded(Some(handle_id), || {
+        match run_handle(handle_id, |entry| {
+            let before = entry.observation()?;
+            let request: ExecuteNpcTerminationRequest =
+                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
+            if request.schema_version != TERMINATION_SCHEMA_VERSION {
+                return Err(request_failure(
+                    &before,
+                    "executeNpcTermination schemaVersion must be 1",
+                ));
+            }
+            validate_request_identifier(
+                &request.account_id,
+                MAX_ACCOUNT_IDENTIFIER_LENGTH,
+                &before,
+            )?;
+            validate_request_identifier(
+                &request.instrument_id,
+                MAX_INSTRUMENT_IDENTIFIER_LENGTH,
+                &before,
+            )?;
+            validate_request_identifier(
+                &request.idempotency_key,
+                MAX_IDEMPOTENCY_KEY_LENGTH,
+                &before,
+            )?;
+            fence(
+                entry,
+                &request.expected_generation,
+                request.expected_sequence,
+                &before,
+            )?;
+            execute_npc_termination_locked(handle_id, entry, &request, before)
+        }) {
+            Ok(response) => response,
+            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        }
+    })
+}
+
+fn execute_npc_termination_locked(
+    handle_id: u64,
+    entry: &mut HandleEntry,
+    request: &ExecuteNpcTerminationRequest,
+    before: Observation,
+) -> Result<LiveHandleResponse, LiveFailure> {
+    let (existing_events, existing_workflow) = paired_termination_domains(entry, &before)?;
+
+    if let Some(workflow) = existing_workflow {
+        if let Some(stored_command) = workflow.settlement_command(&request.idempotency_key) {
+            if stored_command.account_id() != request.account_id
+                || stored_command.instrument_id() != request.instrument_id
+            {
+                return failure_handle(
+                    handle_id,
+                    before,
+                    request,
+                    TerminationSettlementResultV1::conflict(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                );
+            }
+            let replay = replay_committed_npc_termination(
+                handle_id,
+                entry,
+                workflow,
+                request,
+                before.clone(),
+            )?;
+            return Ok(replay);
+        }
+    }
+
+    if !entry
+        .committed
+        .runtime
+        .account_ids()
+        .contains(&request.account_id)
+    {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(
+                TerminationSettlementReasonCodeV1::InvalidCommand,
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    let market = entry.committed.market.view();
+    if !market.contains_instrument(&request.instrument_id) {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(
+                TerminationSettlementReasonCodeV1::StaleMarketClock,
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    let Some(company_day) = entry.committed.company_day.as_deref() else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(
+                TerminationSettlementReasonCodeV1::CompanyUnavailable,
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let company_snapshot = company_day
+        .domain
+        .lifecycle()
+        .capture_snapshot()
+        .map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("company lifecycle snapshot failed: {error}"),
+            )
+        })?;
+    let mut company_matches = company_snapshot.states().iter().filter(|state| {
+        super::host_view::company_instrument_id(state.identity().company_id())
+            == request.instrument_id
+    });
+    let Some(company_state) = company_matches.next() else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(
+                TerminationSettlementReasonCodeV1::CompanyUnavailable,
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    if company_matches.next().is_some() {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(
+                TerminationSettlementReasonCodeV1::CompanyUnavailable,
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    if company_state.instrument_lifecycle() != InstrumentLifecycle::DelistPending
+        || company_state.listed()
+    {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(
+                TerminationSettlementReasonCodeV1::IllegalLifecycle,
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+
+    let clock = committed_market_clock(market, &before)?;
+    let day_id = clock.day_id();
+    let ledger_tick = market.ledger_tick();
+    let company_id = company_state.identity().company_id().to_owned();
+    let company_state_hash = company_state.state_hash().to_owned();
+
+    let fee_policy = TerminationFeePolicyV1::new(
+        AUTOMATED_FEE_POLICY_ID.to_owned(),
+        AUTOMATED_POLICY_VERSION,
+        RatePpm::from_unit_interval(0).map_err(|error| {
+            domain_input_failure(SettlementError::new(error.to_string()), &before)
+        })?,
+        Money::from_minor_units(0),
+        RateBps::from_minor_units(0).map_err(|error| {
+            domain_input_failure(SettlementError::new(error.to_string()), &before)
+        })?,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let price_policy = TerminationReferencePricePolicyV1::stock_default_v1(
+        AUTOMATED_PRICE_POLICY_ID.to_owned(),
+        AUTOMATED_POLICY_VERSION,
+        Price::from_raw(1).map_err(|error| {
+            domain_input_failure(SettlementError::new(error.to_string()), &before)
+        })?,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let budget_policy_hash = derived_id(
+        AUTOMATED_BUDGET_POLICY_ID,
+        &AUTOMATED_BUDGET_POLICY_VERSION.to_string(),
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let liquidity_policy_hash = derived_id(
+        AUTOMATED_LIQUIDITY_POLICY_DOMAIN,
+        &AUTOMATED_LIQUIDITY_POLICY_VERSION.to_string(),
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+
+    let event_key = format!(
+        "{}-event-{}-{}",
+        request.idempotency_key, day_id, ledger_tick
+    );
+    let event_id = derived_id(
+        AUTOMATED_EVENT_ID_DOMAIN,
+        &format!("{event_key}|{company_id}|{}", request.instrument_id),
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let zero_hash = "0".repeat(64);
+    let event_draft = CompanyTerminationEventV1::new(
+        event_id.clone(),
+        event_key.clone(),
+        company_id.clone(),
+        request.instrument_id.clone(),
+        TerminationKindV1::StockDelist,
+        day_id,
+        company_state_hash.clone(),
+        company_state_hash.clone(),
+        fee_policy.fee_policy_hash().to_owned(),
+        fee_policy.fixed_fee(),
+        zero_hash,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let event_hash = event_draft
+        .recompute_event_hash()
+        .map_err(|error| domain_input_failure(error, &before))?;
+    let event = CompanyTerminationEventV1::new(
+        event_id,
+        event_key,
+        company_id.clone(),
+        request.instrument_id.clone(),
+        TerminationKindV1::StockDelist,
+        day_id,
+        company_state_hash.clone(),
+        company_state_hash.clone(),
+        fee_policy.fee_policy_hash().to_owned(),
+        fee_policy.fixed_fee(),
+        event_hash,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+
+    let mut event_added = true;
+    if let Some(events) = existing_events {
+        if let Some(existing) = events
+            .events()
+            .iter()
+            .find(|candidate| candidate.event_id() == event.event_id())
+        {
+            if existing != &event {
+                return failure_handle(
+                    handle_id,
+                    before,
+                    request,
+                    TerminationSettlementResultV1::conflict(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                );
+            }
+            event_added = false;
+        } else if events
+            .events()
+            .iter()
+            .any(|candidate| candidate.idempotency_key() == event.idempotency_key())
+        {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::conflict(),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+    }
+    let mut next_events = existing_events
+        .map(|snapshot| snapshot.events().to_vec())
+        .unwrap_or_default();
+    if event_added {
+        next_events.push(event.clone());
+    }
+    let next_event_snapshot = TerminationEventSnapshotV1::new(next_events)
+        .map_err(|error| domain_input_failure(error, &before))?;
+
+    let mut workflow_candidate = match existing_workflow {
+        Some(workflow) => workflow.clone(),
+        None => {
+            NpcTerminationWorkflowV1::new().map_err(|error| domain_input_failure(error, &before))?
+        }
+    };
+
+    let closing_snapshots = market
+        .official_close_history()
+        .history(&request.instrument_id, day_id, AUTOMATED_PRICE_WINDOW_DAYS)
+        .map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("official close history lookup failed: {error}"),
+            )
+        })?;
+    let mut closing_samples = Vec::with_capacity(closing_snapshots.len());
+    for snapshot in closing_snapshots {
+        let official_close = Price::from_raw(snapshot.official_close_raw()).map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("official close sample price is invalid: {error}"),
+            )
+        })?;
+        closing_samples.push(
+            TerminationClosingPriceSnapshotV1::new(
+                snapshot.snapshot_id().to_owned(),
+                request.instrument_id.clone(),
+                snapshot.game_day(),
+                official_close,
+                snapshot.captured_tick(),
+                snapshot.source_state_version(),
+                snapshot.source_hash().to_owned(),
+                true,
+            )
+            .map_err(|error| domain_input_failure(error, &before))?,
+        );
+    }
+    let history_status = if closing_samples
+        .windows(2)
+        .any(|pair| pair[1].game_day().saturating_sub(pair[0].game_day()) != 1)
+    {
+        TerminationClosingPriceHistoryStatusV1::Gapped
+    } else if closing_samples.len() < AUTOMATED_PRICE_WINDOW_DAYS {
+        TerminationClosingPriceHistoryStatusV1::Partial
+    } else {
+        TerminationClosingPriceHistoryStatusV1::Complete
+    };
+    let closing_history = TerminationClosingPriceHistoryV1::new(
+        request.instrument_id.clone(),
+        day_id,
+        history_status,
+        closing_samples,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let price_request = TerminationPriceRequestV1::new(
+        event.event_id().to_owned(),
+        request.instrument_id.clone(),
+        day_id,
+        day_id,
+        ledger_tick,
+        ledger_tick,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let price_result =
+        workflow_candidate.evaluate_price(&price_request, &price_policy, &closing_history, &event);
+    match price_result.outcome() {
+        TerminationPriceRecordOutcomeV1::Rejected => {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::rejected(
+                    TerminationSettlementReasonCodeV1::PriceRecordMismatch,
+                ),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+        TerminationPriceRecordOutcomeV1::Conflict => {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::conflict(),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+        TerminationPriceRecordOutcomeV1::Deferred => {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::deferred(
+                    TerminationSettlementReasonCodeV1::NoLiquidity,
+                ),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+        TerminationPriceRecordOutcomeV1::Created | TerminationPriceRecordOutcomeV1::Existing => {}
+    };
+    let Some(record) = price_result.record().cloned() else {
+        return Err(snapshot_failure(
+            before,
+            "termination price evaluation returned no committed record",
+        ));
+    };
+    if record.status() != TerminationPriceStatusV1::Certified {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::deferred(TerminationSettlementReasonCodeV1::NoLiquidity),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+
+    let plan_request = TerminationExecutionPlanRequestV1::new(
+        event.event_id().to_owned(),
+        record.record_id().to_owned(),
+        AUTOMATED_POLICY_VERSION,
+        fee_policy.clone(),
+        AUTOMATED_BUDGET_POLICY_ID.to_owned(),
+        AUTOMATED_BUDGET_POLICY_VERSION,
+        budget_policy_hash.clone(),
+        ledger_tick,
+        ledger_tick,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let plan_result = workflow_candidate.issue_plan(&plan_request, &event);
+    let plan = match plan_result.outcome() {
+        TerminationExecutionPlanOutcomeV1::Rejected => {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::rejected(
+                    TerminationSettlementReasonCodeV1::PlanUnavailable,
+                ),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+        TerminationExecutionPlanOutcomeV1::Conflict => {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::conflict(),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+        TerminationExecutionPlanOutcomeV1::Created
+        | TerminationExecutionPlanOutcomeV1::Existing => {
+            plan_result.plan().cloned().ok_or_else(|| {
+                snapshot_failure(before.clone(), "termination plan issuance returned no plan")
+            })?
+        }
+    };
+    if plan.termination_price_record_id() != record.record_id()
+        || plan.record_hash() != record.record_hash()
+    {
+        return Err(snapshot_failure(
+            before,
+            "termination plan does not bind the selected price record",
+        ));
+    }
+
+    let quote_identity = format!(
+        "{}|{}|{}|{}|{}",
+        plan.plan_id(),
+        plan.plan_hash(),
+        request.account_id,
+        day_id,
+        ledger_tick
+    );
+    let quote_id = derived_id(AUTOMATED_QUOTE_ID_DOMAIN, &quote_identity)
+        .map_err(|error| domain_input_failure(error, &before))?;
+    let quote_idempotency = derived_id(AUTOMATED_QUOTE_IDEMPOTENCY_DOMAIN, &quote_identity)
+        .map_err(|error| domain_input_failure(error, &before))?;
+    let Some(expires_at_tick) = ledger_tick
+        .checked_add(AUTOMATED_QUOTE_LIFETIME_TICKS)
+        .filter(|value| *value <= i64::MAX as u64)
+    else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            TerminationSettlementResultV1::rejected(TerminationSettlementReasonCodeV1::Overflow),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let quote = TerminationLiquidityQuoteV1::new(
+        quote_id,
+        quote_idempotency,
+        plan.plan_id().to_owned(),
+        plan.plan_hash().to_owned(),
+        request.account_id.clone(),
+        request.instrument_id.clone(),
+        event.event_id().to_owned(),
+        event.event_hash().to_owned(),
+        record.record_id().to_owned(),
+        record.record_series_id().to_owned(),
+        record.record_version(),
+        record.record_hash().to_owned(),
+        record.game_day(),
+        record.collection_end_game_day(),
+        record.sample_window_hash().to_owned(),
+        record.state_generation(),
+        day_id,
+        ledger_tick,
+        clock.market_evidence_hash().to_owned(),
+        Money::from_minor_units(i64::MAX),
+        Money::from_minor_units(i64::MAX),
+        plan.fee_policy_hash().to_owned(),
+        plan.fee_policy_version(),
+        plan.settlement_fee_rate(),
+        plan.fixed_fee(),
+        plan.explicit_termination_haircut(),
+        plan.settlement_mode(),
+        plan.settlement_queue_policy_version(),
+        plan.settlement_budget_policy_hash().to_owned(),
+        AUTOMATED_LIQUIDITY_POLICY_VERSION,
+        liquidity_policy_hash,
+        expires_at_tick,
+        sxb_settlement::TerminationLiquidityQuoteStatusV1::Certified,
+        "NONE".to_owned(),
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    match workflow_candidate
+        .register_quote(quote.clone())
+        .map_err(|error| domain_input_failure(error, &before))?
+    {
+        TerminationQuoteRegistrationOutcomeV1::Created
+        | TerminationQuoteRegistrationOutcomeV1::Existing => {}
+        TerminationQuoteRegistrationOutcomeV1::Conflict => {
+            return failure_handle(
+                handle_id,
+                before,
+                request,
+                TerminationSettlementResultV1::conflict(),
+                None,
+                None,
+                None,
+                None,
+                None,
+            );
+        }
+    }
+
+    let command = TerminationSettlementCommandV1::new(
+        request.idempotency_key.clone(),
+        request.account_id.clone(),
+        company_id,
+        request.instrument_id.clone(),
+        plan.plan_id().to_owned(),
+        quote.quote_id().to_owned(),
+        quote.quote_hash().to_owned(),
+        company_state_hash,
+        clock.market_evidence_hash().to_owned(),
+        entry.committed.runtime.generation_id(),
+        day_id,
+        ledger_tick,
+    )
+    .map_err(|error| domain_input_failure(error, &before))?;
+    let input = build_settlement_input(entry, &command, &before)?;
+    let proposal = workflow_candidate.prepare_settlement(&command, Some(&event), &input);
+    let proposal_result = proposal.result().clone();
+
+    match proposal_result.status() {
+        TerminationSettlementStatusV1::Applied => {
+            let batch = proposal
+                .batch()
+                .cloned()
+                .ok_or_else(|| snapshot_failure(before.clone(), "applied proposal lacks batch"))?;
+            let cashflow = proposal.cashflow().cloned().ok_or_else(|| {
+                snapshot_failure(before.clone(), "applied proposal lacks cashflow")
+            })?;
+            let queue = proposal
+                .queue()
+                .cloned()
+                .ok_or_else(|| snapshot_failure(before.clone(), "applied proposal lacks queue"))?;
+            let effects = proposal.host_effects().ok_or_else(|| {
+                snapshot_failure(before.clone(), "applied proposal lacks host effects")
+            })?;
+            let effects_command = effects.command().clone();
+            let company_settlement = effects.company_settlement().cloned();
+            let ledger_transaction = effects.ledger_transaction().clone();
+            let next_position_account = effects.next_position_account().clone();
+
+            let mut runtime_candidate = entry.committed.runtime.clone();
+            if let Err(error) = runtime_candidate.apply_termination_settlement_host_effects(
+                effects_command.account_id(),
+                effects_command.instrument_id(),
+                &ledger_transaction,
+                &next_position_account,
+                entry.committed.market.view(),
+            ) {
+                let evidence = format!(
+                    "termination host effect application failed: {}",
+                    error
+                        .diagnostic()
+                        .unwrap_or("runtime rejected prepared host effects")
+                );
+                let result = recovery_required_result(evidence);
+                return failure_handle(
+                    handle_id, before, request, result, None, None, None, None, None,
+                );
+            }
+            let company_day_candidate = match company_settlement.as_ref() {
+                Some(settlement) => match apply_company_settlement(entry, settlement, &before) {
+                    Ok(value) => Some(value),
+                    Err(failure) => {
+                        let evidence = format!(
+                            "termination company settlement failed: {}",
+                            failure
+                                .diagnostic
+                                .unwrap_or_else(|| failure.code.to_owned())
+                        );
+                        let result = recovery_required_result(evidence);
+                        return failure_handle(
+                            handle_id, before, request, result, None, None, None, None, None,
+                        );
+                    }
+                },
+                None => entry.committed.company_day.clone(),
+            };
+            let committed_result = match workflow_candidate.commit_prepared_settlement(proposal) {
+                Ok(value) => value,
+                Err(error) => {
+                    let result = recovery_required_result(format!(
+                        "termination store candidate commit failed: {error}"
+                    ));
+                    return failure_handle(
+                        handle_id, before, request, result, None, None, None, None, None,
+                    );
+                }
+            };
+            if let Err(failure) =
+                validate_runtime_workflow_closure(&runtime_candidate, &workflow_candidate)
+            {
+                let evidence = format!(
+                    "termination runtime workflow closure failed: {}",
+                    failure
+                        .diagnostic
+                        .unwrap_or_else(|| failure.code.to_owned())
+                );
+                let result = recovery_required_result(evidence);
+                return failure_handle(
+                    handle_id, before, request, result, None, None, None, None, None,
+                );
+            }
+            let shared_workflow =
+                match share_termination_workflow(workflow_candidate.store_snapshot().clone()) {
+                    Ok(value) => value,
+                    Err(failure) => {
+                        let evidence = format!(
+                            "termination owner snapshot failed: {}",
+                            failure
+                                .diagnostic
+                                .unwrap_or_else(|| failure.code.to_owned())
+                        );
+                        let result = recovery_required_result(evidence);
+                        return failure_handle(
+                            handle_id, before, request, result, None, None, None, None, None,
+                        );
+                    }
+                };
+            let company_day_state_hash = match company_day_candidate.as_deref() {
+                Some(shared) => match shared.domain.capture_snapshot() {
+                    Ok(snapshot) => Some(snapshot.state_hash().to_owned()),
+                    Err(error) => {
+                        let result = recovery_required_result(format!(
+                            "company day capture failed after termination settlement: {error}"
+                        ));
+                        return failure_handle(
+                            handle_id, before, request, result, None, None, None, None, None,
+                        );
+                    }
+                },
+                None => None,
+            };
+            let store_state_hash = shared_workflow
+                .workflow
+                .store_snapshot()
+                .state_hash()
+                .to_owned();
+            let events_state_hash = next_event_snapshot.state_hash().to_owned();
+            let receipt = npc_termination_receipt_json(
+                request,
+                &committed_result,
+                Some(NpcTerminationArtifacts {
+                    record: &record,
+                    plan: &plan,
+                    quote: &quote,
+                    batch: &batch,
+                    cashflow: &cashflow,
+                    queue: &queue,
+                    company_settlement: company_settlement.as_ref(),
+                }),
+                Some(&events_state_hash),
+                Some(&store_state_hash),
+                company_day_state_hash.as_deref(),
+                &before,
+            )?;
+
+            let mut committed = entry.committed.clone();
+            committed.runtime = runtime_candidate;
+            committed.company_day = company_day_candidate;
+            if event_added {
+                committed.termination_events = Some(Arc::new(SharedTerminationEvents {
+                    snapshot: next_event_snapshot,
+                }));
+            }
+            committed.termination_store = Some(shared_workflow);
+            let next_state_hash = committed
+                .state_hash()
+                .map_err(|failure| attach_observation(failure, &before))?;
+            if next_state_hash == before.state_hash {
+                let result = recovery_required_result(
+                    "termination settlement produced no committed state change",
+                );
+                return failure_handle(
+                    handle_id, before, request, result, None, None, None, None, None,
+                );
+            }
+            commit_committed_candidate(
+                handle_id, entry, committed, before, "APPLIED", receipt, None,
+            )
+        }
+        TerminationSettlementStatusV1::Replayed => {
+            let batch = proposal
+                .batch()
+                .ok_or_else(|| snapshot_failure(before.clone(), "replayed proposal lacks batch"))?;
+            let cashflow = proposal.cashflow().ok_or_else(|| {
+                snapshot_failure(before.clone(), "replayed proposal lacks cashflow")
+            })?;
+            let queue = proposal
+                .queue()
+                .ok_or_else(|| snapshot_failure(before.clone(), "replayed proposal lacks queue"))?;
+            let replay = TerminationSettlementResultV1::replayed(
+                batch.batch_id().to_owned(),
+                cashflow.cashflow_id().to_owned(),
+                queue.queue_id().to_owned(),
+            );
+            let events_hash = entry
+                .committed
+                .termination_events
+                .as_deref()
+                .map(|value| value.snapshot.state_hash());
+            let store_hash = entry
+                .committed
+                .termination_store
+                .as_deref()
+                .map(|value| value.workflow.store_snapshot().state_hash());
+            let company_day_hash = entry
+                .committed
+                .company_day
+                .as_deref()
+                .map(|value| value.domain.state_hash())
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("company day state hash failed during replay: {error}"),
+                    )
+                })?;
+            failure_handle(
+                handle_id,
+                before,
+                request,
+                replay,
+                Some(NpcTerminationArtifacts {
+                    record: &record,
+                    plan: &plan,
+                    quote: &quote,
+                    batch,
+                    cashflow,
+                    queue,
+                    company_settlement: None,
+                }),
+                events_hash,
+                store_hash,
+                company_day_hash.as_deref(),
+                None,
+            )
+        }
+        TerminationSettlementStatusV1::Deferred
+        | TerminationSettlementStatusV1::Rejected
+        | TerminationSettlementStatusV1::Conflict => failure_handle(
+            handle_id,
+            before,
+            request,
+            proposal_result,
+            None,
+            None,
+            None,
+            None,
+            None,
+        ),
+        TerminationSettlementStatusV1::RecoveryRequired => {
+            let evidence = proposal_result
+                .recovery_evidence()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or("termination settlement requires recovery")
+                .to_owned();
+            failure_handle(
+                handle_id,
+                before,
+                request,
+                recovery_required_result(evidence),
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+    }
+}
+
+fn replay_committed_npc_termination(
+    handle_id: u64,
+    entry: &HandleEntry,
+    workflow: &NpcTerminationWorkflowV1,
+    request: &ExecuteNpcTerminationRequest,
+    before: Observation,
+) -> Result<LiveHandleResponse, LiveFailure> {
+    let Some(result) = workflow.settlement_by_idempotency_key(&request.idempotency_key) else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination settlement result is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    if result.status() != TerminationSettlementStatusV1::Applied {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination settlement result is not applied"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    let (Some(batch_id), Some(cashflow_id), Some(queue_id)) =
+        (result.batch_id(), result.cashflow_id(), result.queue_id())
+    else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination settlement references are incomplete"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let snapshot = workflow.store_snapshot();
+    let Some(batch) = snapshot
+        .batches()
+        .iter()
+        .find(|batch| batch.batch_id() == batch_id)
+    else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination batch is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Some(cashflow) = snapshot
+        .cashflows()
+        .iter()
+        .find(|cashflow| cashflow.cashflow_id() == cashflow_id)
+    else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination cashflow is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Some(queue) = snapshot
+        .queues()
+        .iter()
+        .find(|queue| queue.queue_id() == queue_id)
+    else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination queue is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Some(plan) = workflow.execution_plan(batch.plan().plan_id()) else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination plan is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Some(record) = workflow.price_record(plan.termination_price_record_id()) else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination price record is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let Some(quote) = workflow.liquidity_quote(batch.quote_id()) else {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result("committed termination quote is missing"),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    };
+    let ledger_transaction = cashflow.ledger_transaction();
+    if entry.committed.runtime.ledger().find_committed_transaction(
+        ledger_transaction.account_id(),
+        ledger_transaction.transaction_id(),
+    ) != Some(ledger_transaction)
+    {
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result(
+                "committed termination ledger transaction is missing or differs",
+            ),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    if let Err(failure) = validate_runtime_workflow_closure(&entry.committed.runtime, workflow) {
+        let evidence = format!(
+            "committed termination closure failed: {}",
+            failure
+                .diagnostic
+                .unwrap_or_else(|| failure.code.to_owned())
+        );
+        return failure_handle(
+            handle_id,
+            before,
+            request,
+            recovery_required_result(evidence),
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+    }
+    let replayed = TerminationSettlementResultV1::replayed(
+        batch_id.to_owned(),
+        cashflow_id.to_owned(),
+        queue_id.to_owned(),
+    );
+    let events_hash = entry
+        .committed
+        .termination_events
+        .as_deref()
+        .map(|value| value.snapshot.state_hash());
+    let store_hash = Some(snapshot.state_hash());
+    let company_day_hash = entry
+        .committed
+        .company_day
+        .as_deref()
+        .map(|value| value.domain.state_hash())
+        .transpose()
+        .map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("company day state hash failed during replay: {error}"),
+            )
+        })?;
+    failure_handle(
+        handle_id,
+        before,
+        request,
+        replayed,
+        Some(NpcTerminationArtifacts {
+            record,
+            plan,
+            quote,
+            batch,
+            cashflow,
+            queue,
+            company_settlement: None,
+        }),
+        events_hash,
+        store_hash,
+        company_day_hash.as_deref(),
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn failure_handle(
+    handle_id: u64,
+    before: Observation,
+    request: &ExecuteNpcTerminationRequest,
+    result: TerminationSettlementResultV1,
+    artifacts: Option<NpcTerminationArtifacts<'_>>,
+    events_state_hash: Option<&str>,
+    store_state_hash: Option<&str>,
+    company_day_state_hash: Option<&str>,
+    observation_for_diagnostic: Option<&Observation>,
+) -> Result<LiveHandleResponse, LiveFailure> {
+    let diagnostic_observation = observation_for_diagnostic.unwrap_or(&before);
+    let receipt = npc_termination_receipt_json(
+        request,
+        &result,
+        artifacts,
+        events_state_hash,
+        store_state_hash,
+        company_day_state_hash,
+        diagnostic_observation,
+    )?;
+    if result.status() == TerminationSettlementStatusV1::Rejected {
+        return Ok(LiveHandleResponse::rejected(handle_id, before, receipt));
+    }
+    Ok(LiveHandleResponse::success(
+        settlement_status_name(result.status()),
+        handle_id,
+        before,
+        Some(receipt),
+        None,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn npc_termination_receipt_json(
+    request: &ExecuteNpcTerminationRequest,
+    result: &TerminationSettlementResultV1,
+    artifacts: Option<NpcTerminationArtifacts<'_>>,
+    events_state_hash: Option<&str>,
+    store_state_hash: Option<&str>,
+    company_day_state_hash: Option<&str>,
+    before: &Observation,
+) -> Result<Value, LiveFailure> {
+    let result_json = encode_termination_settlement_result(result).map_err(|error| {
+        snapshot_failure(
+            before.clone(),
+            format!("termination result encoding failed: {error}"),
+        )
+    })?;
+    let encoded = |value: &dyn Fn() -> Result<String, SettlementError>, label: &str| {
+        value()
+            .map(Value::String)
+            .map_err(|error| snapshot_failure(before.clone(), format!("{label}: {error}")))
+    };
+    let record_json = artifacts
+        .map(|value| {
+            encoded(
+                &|| encode_termination_price_record(value.record),
+                "termination price record encoding failed",
+            )
+        })
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let plan_json = artifacts
+        .map(|value| {
+            encoded(
+                &|| encode_termination_execution_plan(value.plan),
+                "termination plan encoding failed",
+            )
+        })
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let quote_json = artifacts
+        .map(|value| {
+            encoded(
+                &|| encode_termination_liquidity_quote(value.quote),
+                "termination quote encoding failed",
+            )
+        })
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let batch_json = artifacts
+        .map(|value| {
+            encoded(
+                &|| encode_termination_execution_batch(value.batch),
+                "termination batch encoding failed",
+            )
+        })
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let cashflow_json = artifacts
+        .map(|value| {
+            encoded(
+                &|| encode_termination_settlement_cashflow(value.cashflow),
+                "termination cashflow encoding failed",
+            )
+        })
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let queue_json = artifacts
+        .map(|value| {
+            encoded(
+                &|| encode_termination_execution_queue(value.queue),
+                "termination queue encoding failed",
+            )
+        })
+        .transpose()?
+        .unwrap_or(Value::Null);
+    let company_settlement_json = artifacts
+        .and_then(|value| value.company_settlement)
+        .map(|settlement| {
+            json!({
+                "companyId": settlement.company_id(),
+                "expectedCompanyStateHash": settlement.expected_company_state_hash(),
+                "cashflowId": settlement.cashflow_id(),
+                "cashflowPayloadHash": settlement.cashflow_payload_hash(),
+                "settlementGameDay": settlement.settlement_game_day(),
+            })
+        })
+        .unwrap_or(Value::Null);
+
+    Ok(json!({
+        "schemaVersion": TERMINATION_SCHEMA_VERSION,
+        "status": settlement_status_name(result.status()),
+        "reasonCode": result.reason_code().map(settlement_reason_name),
+        "recoveryEvidence": result.recovery_evidence(),
+        "accountId": request.account_id,
+        "instrumentId": request.instrument_id,
+        "idempotencyKey": request.idempotency_key,
+        "settlementResultJson": result_json,
+        "priceRecordJson": record_json,
+        "planJson": plan_json,
+        "quoteJson": quote_json,
+        "batchJson": batch_json,
+        "cashflowJson": cashflow_json,
+        "queueJson": queue_json,
+        "companySettlement": company_settlement_json,
+        "terminationEventsStateHash": events_state_hash,
+        "terminationStoreStateHash": store_state_hash,
+        "companyDayStateHash": company_day_state_hash,
+    }))
+}
+
+fn recovery_required_result(evidence: impl Into<String>) -> TerminationSettlementResultV1 {
+    let mut evidence = evidence.into();
+    if evidence.trim().is_empty() {
+        evidence = "termination recovery required".to_owned();
+    }
+    TerminationSettlementResultV1::recovery_required(evidence)
+        .unwrap_or_else(|_| TerminationSettlementResultV1::conflict())
+}
+
+fn validate_request_identifier(
+    value: &str,
+    maximum_length: usize,
+    observation: &Observation,
+) -> Result<(), LiveFailure> {
+    if value.is_empty()
+        || value.len() > maximum_length
+        || value.bytes().any(|byte| !(0x21..=0x7e).contains(&byte))
+    {
+        return Err(request_failure(
+            observation,
+            "termination request identifier is invalid",
+        ));
+    }
+    Ok(())
+}
+
+fn request_failure(observation: &Observation, message: &str) -> LiveFailure {
+    LiveFailure::with_observation(DIAG_REQUEST, observation.clone()).diagnostic_with(message)
 }
 
 fn parse_command(source: &str) -> Result<(CommandFence, ParsedTerminationCommand), LiveFailure> {
@@ -2407,8 +3704,8 @@ mod tests {
     use std::error::Error;
     use sxb_application::LiveCashStockRuntimeV1;
     use sxb_corporate::{
-        decode_company_day_snapshot, encode_company_catalog, CompanyCatalogEntryV1,
-        CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1,
+        decode_company_day_snapshot, encode_company_catalog, CompanyAggregationKindV1,
+        CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1,
     };
     use sxb_products::{
         encode_commodity_quotes, encode_product_catalog, CommodityKeyV1, CommodityListingPolicyV1,
@@ -2591,6 +3888,11 @@ mod tests {
     }
 
     fn catalog_json() -> Result<String, Box<dyn Error>> {
+        let (catalog, _) = catalog_document()?;
+        Ok(encode_company_catalog(&catalog)?)
+    }
+
+    fn catalog_document() -> Result<(CompanyCatalogV1, CompanyIdentityV1), Box<dyn Error>> {
         let identity = CompanyIdentityV1::from_catalog(
             CompanyCatalogOriginV1::new(
                 "source".to_owned(),
@@ -2614,7 +3916,7 @@ mod tests {
             "builtin".to_owned(),
             "active".to_owned(),
         )?])?;
-        Ok(encode_company_catalog(&catalog)?)
+        Ok((catalog, identity))
     }
 
     fn policy_json() -> Value {
@@ -2719,6 +4021,101 @@ mod tests {
             state.identity().company_id().to_owned(),
             state.state_hash().to_owned(),
         ))
+    }
+
+    fn bootstrap_company_market_handle() -> Result<(u64, String, u64), Box<dyn Error>> {
+        let identity = CompanyIdentityV1::new(
+            CompanyAggregationKindV1::IndependentMarketCompany,
+            "hegemony".to_owned(),
+            "heavy_industry".to_owned(),
+            Some("market-a".to_owned()),
+            0,
+            "sxb.company.equity.test".to_owned(),
+        )?;
+        let instrument_id = super::super::host_view::company_instrument_id(identity.company_id());
+        let request = json!({
+            "schemaVersion": 1,
+            "runtimeId": "runtime-live-test",
+            "generation": "0000000001",
+            "dayId": 1,
+            "tick": 0,
+            "ticksPerDay": 2,
+            "maxActiveOrders": 16,
+            "primaryInstrumentId": instrument_id,
+            "reservationPolicy": {
+                "policyId": "cash-standard",
+                "priceBufferBps": 0,
+                "impactBufferBps": 0,
+                "feeRateBps": 0,
+                "minimumFeeMinorUnits": 0
+            },
+            "impactPolicy": {
+                "pressureRetentionPpm": 1000000,
+                "pressurePerTurnoverBps": 20,
+                "playerPressureCapBps": 100,
+                "regimePressureTargetBps": 0,
+                "mathAlgorithmVersion": "market-math-liquidity-v2"
+            },
+            "marketConfiguration": {
+                "multiInstrumentEnabled": false,
+                "maximumInstrumentCount": 1,
+                "synchronizedClockRequired": true,
+                "dynamicInstrumentRegistrationEnabled": false
+            },
+            "markets": [{
+                "instrumentId": instrument_id,
+                "instrumentKind": "STOCK",
+                "code": "AUT",
+                "lotSizeUnits": 1,
+                "tickSizeRaw": 1,
+                "marginPolicyId": "margin-default-v1",
+                "liquidityPolicyId": "liquidity-default-v1",
+                "displayNameKey": "sxb.company.equity.aut",
+                "status": "ACTIVE",
+                "terminationPolicyId": null,
+                "referencePriceRaw": 100000,
+                "volatilityState": "NORMAL",
+                "eventTags": [],
+                "instrumentAvailability": "TRADABLE",
+                "sharesOutstandingUnits": 100000,
+                "liquidityPolicy": {
+                    "dailyLiquidityRatePpm": 10000,
+                    "totalSpreadRatePpm": 20000,
+                    "maximumDailyVolumeUnits": 1000
+                },
+                "playerParticipationPpm": 1000000,
+                "tickAllocation": {
+                    "policyVersion": 1,
+                    "seed": 42,
+                    "tickShareFactorPpm": 1000000
+                }
+            }],
+            "accounts": [{
+                "accountId": ACCOUNT,
+                "cashMinorUnits": 20000000,
+                "positions": [{
+                    "lotId": "lot-auto",
+                    "instrumentId": instrument_id,
+                    "signedQuantityUnits": 4,
+                    "openedTick": 0,
+                    "costPerUnitMinorUnits": 90000,
+                    "sourceFillId": "seed-lot-auto"
+                }]
+            }, {
+                "accountId": "acct-beta",
+                "cashMinorUnits": 5000000,
+                "positions": []
+            }]
+        });
+        let encoded = super::super::bootstrap_host_runtime(&request.to_string());
+        let bootstrapped = response(&encoded)?;
+        let handle = bootstrapped["handleId"]
+            .as_u64()
+            .ok_or_else(|| format!("custom bootstrap failed: {bootstrapped}"))?;
+        let sequence = bootstrapped["sequence"]
+            .as_u64()
+            .ok_or("bootstrap sequence is missing")?;
+        Ok((handle, instrument_id, sequence))
     }
 
     fn fee_policy() -> Result<TerminationFeePolicyV1, Box<dyn Error>> {
@@ -3605,6 +5002,148 @@ mod tests {
         assert_eq!(rejected["sequence"], sequence_before);
         assert_eq!(rejected["stateHash"], hash_before);
         assert_preserved(handle, sequence_before, &hash_before)?;
+        Ok(())
+    }
+
+    #[test]
+    fn automated_npc_termination_applies_replays_and_conflicts_as_one_command(
+    ) -> Result<(), Box<dyn Error>> {
+        let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (handle, instrument_id, _) = bootstrap_company_market_handle()?;
+        install_core_side_domains(handle)?;
+        let mut facts = Vec::new();
+        for day in 2..=11_u64 {
+            facts.extend(super::super::market_day_open_facts_json(handle, day)?);
+        }
+        let sequence = observation(handle)?.0;
+        let advanced = response(&super::super::advance_market_request(
+            handle,
+            sequence,
+            "automated-termination-history",
+            11,
+            0,
+            facts,
+        ))?;
+        assert_eq!(advanced["status"], "APPLIED", "{advanced}");
+        let (_, _) = setup_delist_pending(handle)?;
+        let sequence = observation(handle)?.0;
+        let request = json!({
+            "schemaVersion": 1,
+            "expectedGeneration": GENERATION,
+            "expectedSequence": sequence,
+            "accountId": ACCOUNT,
+            "instrumentId": instrument_id,
+            "idempotencyKey": "automated-termination-key"
+        });
+        let applied = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+            &request.to_string(),
+        )?;
+        assert_eq!(applied["status"], "APPLIED", "{applied}");
+        assert_eq!(applied["sequence"], sequence + 1, "{applied}");
+        let result = decode_termination_settlement_result(
+            applied["result"]["settlementResultJson"]
+                .as_str()
+                .ok_or("automated settlement result JSON is missing")?,
+        )?;
+        assert_eq!(result.status(), TerminationSettlementStatusV1::Applied);
+        let applied_hash = applied["stateHash"]
+            .as_str()
+            .ok_or("applied state hash is missing")?
+            .to_owned();
+
+        let mut replay = request.clone();
+        replay["expectedSequence"] = json!(sequence + 1);
+        let replayed = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+            &replay.to_string(),
+        )?;
+        assert_eq!(replayed["status"], "REPLAYED", "{replayed}");
+        assert_eq!(replayed["sequence"], sequence + 1, "{replayed}");
+        assert_eq!(replayed["stateHash"], applied_hash, "{replayed}");
+        let replayed_result = decode_termination_settlement_result(
+            replayed["result"]["settlementResultJson"]
+                .as_str()
+                .ok_or("replayed settlement result JSON is missing")?,
+        )?;
+        assert_eq!(
+            replayed_result.status(),
+            TerminationSettlementStatusV1::Replayed
+        );
+
+        let mut conflict = request.clone();
+        conflict["expectedSequence"] = json!(sequence + 1);
+        conflict["instrumentId"] = json!("eq.conflict");
+        let conflicted = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+            &conflict.to_string(),
+        )?;
+        assert_eq!(conflicted["status"], "CONFLICT", "{conflicted}");
+        assert_eq!(conflicted["sequence"], sequence + 1, "{conflicted}");
+        assert_eq!(conflicted["stateHash"], applied_hash, "{conflicted}");
+        assert_preserved(handle, sequence + 1, &applied_hash)?;
+        Ok(())
+    }
+
+    #[test]
+    fn automated_npc_termination_defers_without_advancing_and_rejects_stale_fences(
+    ) -> Result<(), Box<dyn Error>> {
+        let _guard = super::super::LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (handle, instrument_id, _) = bootstrap_company_market_handle()?;
+        setup_delist_pending(handle)?;
+        let (sequence, hash) = observation(handle)?;
+        let request = json!({
+            "schemaVersion": 1,
+            "expectedGeneration": GENERATION,
+            "expectedSequence": sequence,
+            "accountId": ACCOUNT,
+            "instrumentId": instrument_id,
+            "idempotencyKey": "automated-termination-deferred"
+        });
+        let deferred = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+            &request.to_string(),
+        )?;
+        assert_eq!(deferred["status"], "DEFERRED", "{deferred}");
+        assert_eq!(deferred["result"]["reasonCode"], "NO_LIQUIDITY");
+        assert_eq!(deferred["sequence"], sequence, "{deferred}");
+        assert_eq!(deferred["stateHash"], hash, "{deferred}");
+
+        let mut stale_sequence = request.clone();
+        stale_sequence["expectedSequence"] = json!(sequence + 1);
+        let stale = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+            &stale_sequence.to_string(),
+        )?;
+        assert_eq!(stale["status"], "ERROR", "{stale}");
+        assert_eq!(stale["diagnosticCode"], "SXB-LIVE-HANDLE-SEQUENCE");
+        assert_preserved(handle, sequence, &hash)?;
+
+        let invalid = json!({
+            "schemaVersion": 1,
+            "expectedGeneration": GENERATION,
+            "expectedSequence": sequence,
+            "accountId": ACCOUNT,
+            "instrumentId": instrument_id,
+            "idempotencyKey": "automated termination with space"
+        });
+        let rejected = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+            &invalid.to_string(),
+        )?;
+        assert_eq!(rejected["status"], "ERROR", "{rejected}");
+        assert_eq!(rejected["diagnosticCode"], DIAG_REQUEST);
+        assert_preserved(handle, sequence, &hash)?;
         Ok(())
     }
 }
