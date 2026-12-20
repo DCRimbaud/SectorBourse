@@ -37,9 +37,9 @@ use sxb_ledger::{
 };
 use sxb_market::LiquiditySnapshot;
 use sxb_orders::{
-    OrderCancelCommandV1, OrderCommandStatus, OrderReasonCode, OrderReservationPolicyV1, OrderSide,
-    OrderStatus, OrderSubmissionCommandV1, OrderType, PositionLotV1, ReservationKind,
-    ReservationState, TimeInForce,
+    OrderCancelCommandV1, OrderCommandStatus, OrderFillPolicy, OrderReasonCode,
+    OrderReservationPolicyV1, OrderSide, OrderStatus, OrderSubmissionCommandV1, OrderType,
+    PositionLotV1, ReservationKind, ReservationState, TimeInForce,
 };
 use sxb_positions::RuntimePositionSnapshotV1;
 use sxb_risk::{
@@ -2430,6 +2430,37 @@ fn market_order(
     )?)
 }
 
+fn day_fill_market_order(
+    account_id: &str,
+    instrument_id: &str,
+    side: OrderSide,
+    quantity: i64,
+    tick: u64,
+    leverage: MarginLeverageV1,
+    idempotency_key: &str,
+) -> Result<OrderSubmissionCommandV1, Box<dyn std::error::Error>> {
+    Ok(
+        OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+            account_id.to_owned(),
+            instrument_id.to_owned(),
+            OrderType::Market,
+            side,
+            Quantity::from_units(quantity)?,
+            None,
+            None,
+            None,
+            TimeInForce::Day,
+            generation()?,
+            idempotency_key.to_owned(),
+            tick,
+            0,
+            None,
+            leverage,
+            OrderFillPolicy::Day,
+        )?,
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn limit_order(
     account_id: &str,
@@ -3440,6 +3471,278 @@ fn partial_day_fill_expires_remainder_and_returns_unused_cash(
         runtime.cash_balance("acct-player")?,
         Money::from_minor_units(9_696_997)
     );
+    let snapshot = runtime.capture_snapshot()?;
+    assert_eq!(
+        LiveCashStockRuntimeV1::restore(snapshot.clone())?.capture_snapshot()?,
+        snapshot
+    );
+    Ok(())
+}
+
+#[test]
+fn day_fill_policy_partial_fill_stays_held_and_cancel_releases_once(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let runtime_quotes = vec![quote(
+        "equity:aaa",
+        100_000,
+        99_000,
+        101_000,
+        3,
+        0,
+        1,
+        5,
+        100,
+    )?];
+    let account = LiveAccountBootstrapV1::new(
+        "acct-player".to_owned(),
+        Money::from_minor_units(10_000_000),
+        Vec::new(),
+    )?;
+    let mut runtime = runtime_with(runtime_quotes, vec![account], 3, 0, 3)?;
+    let submitted = runtime.submit(&day_fill_market_order(
+        "acct-player",
+        "equity:aaa",
+        OrderSide::Buy,
+        10,
+        0,
+        MarginLeverageV1::defaults(),
+        "day-fill-cash-submit",
+    )?)?;
+    assert_eq!(submitted.status(), OrderCommandStatus::Accepted);
+    let order = submitted.order().ok_or("day fill order is missing")?;
+    let order_id = order.order_id().to_owned();
+    let reservation_id = order
+        .reservation_id()
+        .ok_or("day fill reservation id is missing")?
+        .to_owned();
+    assert!(runtime.cash_buckets("acct-player")?[1].minor_units() > 0);
+
+    let first_fill = runtime.advance_tick(&LiveTickAdvanceCommandV1::new(
+        "day-fill-cash-tick0".to_owned(),
+    )?)?;
+    assert_eq!(first_fill.receipt().fill_ids().len(), 1);
+    let active = runtime
+        .orders()
+        .order("acct-player", &order_id)
+        .ok_or("active DAY fill order is missing")?;
+    assert_eq!(active.status(), OrderStatus::PartiallyFilled);
+    assert_eq!(active.remaining_quantity().units(), 5);
+    let held = runtime
+        .orders()
+        .reservation(&reservation_id)
+        .ok_or("DAY fill reservation is missing")?;
+    assert_eq!(held.state(), ReservationState::Held);
+    assert_eq!(runtime.cash_buckets("acct-player")?[1], Money::zero());
+    assert_eq!(runtime.position_quantity("acct-player", "equity:aaa")?, 5);
+    let before_cancel = runtime.capture_snapshot()?;
+    assert_eq!(
+        LiveCashStockRuntimeV1::restore(before_cancel.clone())?.capture_snapshot()?,
+        before_cancel
+    );
+    let cash_before_cancel = runtime.cash_balance("acct-player")?;
+    let cancel = OrderCancelCommandV1::new(
+        "acct-player".to_owned(),
+        order_id.clone(),
+        active.version(),
+        OrderStatus::Cancelled,
+        OrderReasonCode::UserCancelled,
+        runtime.tick(),
+        runtime.generation_id(),
+        "cancel-day-fill-after-partial".to_owned(),
+        0,
+    )?;
+    let cancelled = runtime.cancel(&cancel)?;
+    assert_eq!(cancelled.status(), OrderCommandStatus::Cancelled);
+    assert_eq!(
+        runtime
+            .orders()
+            .order("acct-player", &order_id)
+            .ok_or("cancelled DAY fill order is missing")?
+            .status(),
+        OrderStatus::Cancelled
+    );
+    assert_eq!(
+        runtime
+            .orders()
+            .reservation(&reservation_id)
+            .ok_or("released DAY fill reservation is missing")?
+            .state(),
+        ReservationState::Released
+    );
+    assert_eq!(runtime.cash_balance("acct-player")?, cash_before_cancel);
+    let after_cancel = runtime.capture_snapshot()?;
+    let replay = runtime.cancel(&cancel)?;
+    assert_eq!(replay.status(), OrderCommandStatus::Replayed);
+    assert_eq!(runtime.capture_snapshot()?, after_cancel);
+    assert_eq!(
+        LiveCashStockRuntimeV1::restore(after_cancel.clone())?.capture_snapshot()?,
+        after_cancel
+    );
+    Ok(())
+}
+
+#[test]
+fn day_fill_policy_final_tick_partial_fill_expires_remainder(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let runtime_quotes = vec![quote(
+        "equity:aaa",
+        100_000,
+        99_000,
+        101_000,
+        7,
+        0,
+        1,
+        5,
+        100,
+    )?];
+    let account = LiveAccountBootstrapV1::new(
+        "acct-player".to_owned(),
+        Money::from_minor_units(10_000_000),
+        Vec::new(),
+    )?;
+    let mut runtime = runtime_with(runtime_quotes, vec![account], 7, 0, 2)?;
+    let submitted = runtime.submit(&day_fill_market_order(
+        "acct-player",
+        "equity:aaa",
+        OrderSide::Buy,
+        10,
+        0,
+        MarginLeverageV1::defaults(),
+        "day-fill-final-submit",
+    )?)?;
+    let order_id = submitted
+        .order()
+        .ok_or("DAY fill order is missing")?
+        .order_id()
+        .to_owned();
+    runtime.advance_tick(&LiveTickAdvanceCommandV1::new(
+        "day-fill-final-tick0".to_owned(),
+    )?)?;
+    runtime.set_quotes(vec![quote_with_consumed(
+        "equity:aaa",
+        100_000,
+        99_000,
+        101_000,
+        7,
+        1,
+        1,
+        3,
+        100,
+        5,
+    )?])?;
+    let final_fill = runtime.advance_tick(&LiveTickAdvanceCommandV1::new(
+        "day-fill-final-tick1".to_owned(),
+    )?)?;
+    assert_eq!(final_fill.receipt().fill_ids().len(), 1);
+    let expired = runtime
+        .orders()
+        .order("acct-player", &order_id)
+        .ok_or("expired DAY fill order is missing")?;
+    assert_eq!(expired.status(), OrderStatus::Expired);
+    assert_eq!(expired.reason_code(), Some(OrderReasonCode::DayExpired));
+    assert_eq!(expired.remaining_quantity().units(), 2);
+    assert_eq!(
+        runtime
+            .orders()
+            .reservation(
+                expired
+                    .reservation_id()
+                    .ok_or("expired DAY fill reservation id is missing")?
+            )
+            .ok_or("expired DAY fill reservation is missing")?
+            .state(),
+        ReservationState::Released
+    );
+    assert_eq!(runtime.day_id(), 8);
+    assert_eq!(runtime.tick(), 2);
+    assert_eq!(runtime.position_quantity("acct-player", "equity:aaa")?, 8);
+    assert_eq!(runtime.cash_buckets("acct-player")?[1], Money::zero());
+    let snapshot = runtime.capture_snapshot()?;
+    assert_eq!(
+        LiveCashStockRuntimeV1::restore(snapshot.clone())?.capture_snapshot()?,
+        snapshot
+    );
+    Ok(())
+}
+
+#[test]
+fn day_fill_policy_margin_partial_releases_capacity_and_expiry_closes(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let runtime_quotes = vec![quote(
+        "equity:aaa",
+        100_000,
+        99_000,
+        101_000,
+        1,
+        0,
+        1,
+        5,
+        100,
+    )?];
+    let account = LiveAccountBootstrapV1::new(
+        "acct-player".to_owned(),
+        Money::from_minor_units(10_000_000),
+        Vec::new(),
+    )?;
+    let mut runtime = runtime_with(runtime_quotes, vec![account], 1, 0, 2)?;
+    let submitted = runtime.submit_margin_long(&day_fill_market_order(
+        "acct-player",
+        "equity:aaa",
+        OrderSide::Buy,
+        10,
+        0,
+        MarginLeverageV1::defaults(),
+        "day-fill-margin-submit",
+    )?)?;
+    assert_eq!(submitted.status(), OrderCommandStatus::Accepted);
+    let order_id = submitted
+        .order()
+        .ok_or("margin DAY fill order is missing")?
+        .order_id()
+        .to_owned();
+    let held_before = runtime.margin_capacity().total_held("acct-player");
+    assert!(held_before.minor_units() > 0);
+
+    runtime.advance_tick(&LiveTickAdvanceCommandV1::new(
+        "day-fill-margin-tick0".to_owned(),
+    )?)?;
+    let partial = runtime
+        .orders()
+        .order("acct-player", &order_id)
+        .ok_or("partially filled margin DAY order is missing")?;
+    assert_eq!(partial.status(), OrderStatus::PartiallyFilled);
+    assert_eq!(partial.remaining_quantity().units(), 5);
+    let held_after_partial = runtime.margin_capacity().total_held("acct-player");
+    assert!(held_after_partial.minor_units() > 0);
+    assert!(held_after_partial.minor_units() < held_before.minor_units());
+
+    runtime.set_quotes(vec![quote_with_consumed(
+        "equity:aaa",
+        100_000,
+        99_000,
+        101_000,
+        1,
+        1,
+        1,
+        3,
+        100,
+        5,
+    )?])?;
+    runtime.advance_tick(&LiveTickAdvanceCommandV1::new(
+        "day-fill-margin-tick1".to_owned(),
+    )?)?;
+    let expired = runtime
+        .orders()
+        .order("acct-player", &order_id)
+        .ok_or("expired margin DAY order is missing")?;
+    assert_eq!(expired.status(), OrderStatus::Expired);
+    assert_eq!(expired.reason_code(), Some(OrderReasonCode::DayExpired));
+    assert_eq!(expired.remaining_quantity().units(), 2);
+    assert_eq!(
+        runtime.margin_capacity().total_held("acct-player"),
+        Money::zero()
+    );
+    assert_eq!(runtime.position_quantity("acct-player", "equity:aaa")?, 8);
     let snapshot = runtime.capture_snapshot()?;
     assert_eq!(
         LiveCashStockRuntimeV1::restore(snapshot.clone())?.capture_snapshot()?,

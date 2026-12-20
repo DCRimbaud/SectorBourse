@@ -6546,7 +6546,7 @@ impl LiveCashStockRuntimeV1 {
                     .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?
                     .minor_units()
                     > 0
-                    && !(order.fill_policy() == OrderFillPolicy::RemainingActive
+                    && !(fill_policy_uses_shared_remainder_reservation(order.fill_policy())
                         && self
                             .accounts
                             .orders()
@@ -6678,16 +6678,16 @@ impl LiveCashStockRuntimeV1 {
             let release_amount = reservation
                 .total_cash_reservation()
                 .map_err(|error| child(LiveRuntimeErrorCode::OrderRejected, error))?;
-            let auto_batch_already_released = order.fill_policy()
-                == OrderFillPolicy::RemainingActive
-                && self
-                    .accounts
-                    .orders()
-                    .snapshot()
-                    .fills()
-                    .iter()
-                    .any(|fill| fill.command().order_id() == order.order_id());
-            if release_amount.minor_units() == 0 || auto_batch_already_released {
+            let reservation_already_released =
+                fill_policy_uses_shared_remainder_reservation(order.fill_policy())
+                    && self
+                        .accounts
+                        .orders()
+                        .snapshot()
+                        .fills()
+                        .iter()
+                        .any(|fill| fill.command().order_id() == order.order_id());
+            if release_amount.minor_units() == 0 || reservation_already_released {
                 *self.accounts.orders_mut() = candidate;
                 self.margin_capacity = margin_candidate;
                 self.stock_borrow_pools = borrow_candidate;
@@ -7910,7 +7910,8 @@ impl LiveCashStockRuntimeV1 {
     }
 
     fn try_fill_order(&mut self, order: &OrderV2) -> Result<Option<String>, LiveRuntimeError> {
-        if order.fill_policy() == OrderFillPolicy::RemainingActive {
+        let auto_batch = order.fill_policy() == OrderFillPolicy::RemainingActive;
+        if auto_batch {
             let local_tick = self
                 .tick
                 .checked_rem(u64::from(self.ticks_per_day))
@@ -8024,7 +8025,7 @@ impl LiveCashStockRuntimeV1 {
             .units()
             .min(tick_remaining)
             .min(day_remaining);
-        if order.fill_policy() == OrderFillPolicy::RemainingActive {
+        if auto_batch {
             let base_volume =
                 u128::try_from(quote.base_volume_at_open().units()).map_err(|_| {
                     failure(
@@ -8136,9 +8137,12 @@ impl LiveCashStockRuntimeV1 {
             .zip(self.tick.checked_rem(u64::from(self.ticks_per_day)))
             .is_some_and(|(last, current)| last == current);
         let partial = quantity < order.remaining_quantity().units();
-        let remain_active = partial && order.fill_policy() == OrderFillPolicy::RemainingActive;
-        let expire_remainder =
-            partial && !remain_active && final_tick && order.time_in_force() == TimeInForce::Day;
+        let expire_remainder = partial
+            && order.fill_policy() != OrderFillPolicy::RemainingActive
+            && final_tick
+            && order.time_in_force() == TimeInForce::Day;
+        let remain_active =
+            partial && fill_policy_keeps_remainder_active(order.fill_policy(), expire_remainder);
         let transaction_id = format!("tx-{fill_id}");
         let transaction_idempotency_key = stable_token(
             "live-fill-transaction",
@@ -9868,11 +9872,13 @@ impl LiveCashStockRuntimeV1 {
             if reservation.state() != ReservationState::Held {
                 continue;
             }
-            let auto_batch_after_first_fill = self
+            let reservation_already_released = self
                 .accounts
                 .orders()
                 .order(reservation.account_id(), reservation.order_id())
-                .is_some_and(|order| order.fill_policy() == OrderFillPolicy::RemainingActive)
+                .is_some_and(|order| {
+                    fill_policy_uses_shared_remainder_reservation(order.fill_policy())
+                })
                 && self
                     .accounts
                     .orders()
@@ -9880,7 +9886,7 @@ impl LiveCashStockRuntimeV1 {
                     .fills()
                     .iter()
                     .any(|fill| fill.command().order_id() == reservation.order_id());
-            if auto_batch_after_first_fill {
+            if reservation_already_released {
                 continue;
             }
             let total = reservation
@@ -9946,11 +9952,12 @@ impl LiveCashStockRuntimeV1 {
                         && reservation.kind() == ReservationKind::CloseLong
                 })
                 .map_or(0, |reservation| {
-                    let quantity = if order.fill_policy() == OrderFillPolicy::RemainingActive {
-                        order.remaining_quantity().units()
-                    } else {
-                        reservation.reserved_quantity().units()
-                    };
+                    let quantity =
+                        if fill_policy_uses_shared_remainder_reservation(order.fill_policy()) {
+                            order.remaining_quantity().units()
+                        } else {
+                            reservation.reserved_quantity().units()
+                        };
                     u64::try_from(quantity).unwrap_or(0)
                 });
             if reserved == 0 {
@@ -10575,6 +10582,24 @@ fn release_transaction(
         ],
     )
     .map_err(|error| child(LiveRuntimeErrorCode::LedgerRejected, error))
+}
+
+fn fill_policy_keeps_remainder_active(
+    fill_policy: OrderFillPolicy,
+    expire_remainder: bool,
+) -> bool {
+    match fill_policy {
+        OrderFillPolicy::PartialCancel => false,
+        OrderFillPolicy::RemainingActive => true,
+        OrderFillPolicy::Day => !expire_remainder,
+    }
+}
+
+fn fill_policy_uses_shared_remainder_reservation(fill_policy: OrderFillPolicy) -> bool {
+    matches!(
+        fill_policy,
+        OrderFillPolicy::RemainingActive | OrderFillPolicy::Day
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
