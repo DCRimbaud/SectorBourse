@@ -4,17 +4,18 @@
 //!
 //! 职责：
 //!   以单一 FlatBuffers schema 为源，提供 WP3 独立协议切片的握手、小帧、只读行情模型、显式
-//!   大载荷分片、严格解码与分配/耗时采样接口。
+//!   大载荷分片、严格解码、4 字节大端长度前缀的增量字节流分帧与分配/耗时采样接口。
 //!
 //! 边界与不变量：
 //!   不接入生产 ABI、JNI、存档或游戏生命周期；所有 wire 输入必须通过版本、长度、结构和指纹
-//!   校验，未知字段、未知枚举值和不完整分片均 fail-closed。
+//!   校验，未知字段、未知枚举值、不完整分片和损坏流帧均 fail-closed。流分帧的传输上限只由
+//!   调用方显式提供，不设置固定业务容量默认值。
 //!
 //! 已知风险：
 //!   当前只验证生成物与 golden vector 的跨语言运行期互操作；未在真实 JRE 8 进程运行，且 JNI
 //!   分配/GC 指标与生产接线尚未验证。
 //!
-//! 最近修改：2026-12-20 02:55:00 +08:00
+//! 最近修改：2026-12-20 15:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -22,6 +23,7 @@ mod codec;
 mod error;
 mod fragment;
 mod sampling;
+mod stream;
 
 #[allow(
     dead_code,
@@ -42,15 +44,20 @@ mod generated;
 use sha2::{Digest, Sha256};
 
 pub use codec::{
-    decode_handshake, decode_payload_fragment, decode_read_only_market_quote, decode_small_frame,
-    encode_handshake, encode_payload_fragment, encode_read_only_market_quote, encode_small_frame,
-    validate_handshake, validate_payload_fragment, validate_read_only_market_quote,
-    validate_small_frame, Handshake, PayloadFragment, ReadOnlyMarketQuote, SmallFrame,
+    decode_envelope, decode_handshake, decode_payload_fragment, decode_read_only_market_quote,
+    decode_small_frame, encode_envelope, encode_handshake, encode_payload_fragment,
+    encode_read_only_market_quote, encode_small_frame, validate_handshake,
+    validate_payload_fragment, validate_read_only_market_quote, validate_small_frame, Envelope,
+    Handshake, PayloadFragment, ReadOnlyMarketQuote, SmallFrame,
 };
 pub use error::ProtocolError;
 pub use fragment::{fragment_payload, reassemble_payload, FragmentAssembler, ReassemblyLimits};
 pub use sampling::{
     AllocationMeter, LatencySummary, ProtocolOperation, ProtocolSample, ProtocolSampler,
+};
+pub use stream::{
+    decode_stream_frame, decode_stream_frames, encode_stream_frame, write_stream_frame,
+    StreamDecoder, STREAM_LENGTH_PREFIX_BYTES,
 };
 
 /// FlatBuffers schema 生成的 `MessageKind`。

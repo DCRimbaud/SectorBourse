@@ -4,7 +4,7 @@
 //!
 //! 职责：
 //!   为握手、wire 帧、只读行情模型、FlatBuffers 严格结构检查、分片与重组提供无歧义的
-//!   fail-closed 错误。
+//!   fail-closed 错误，并细分长度前缀流帧的截断、超限、空帧与尾随字节失败。
 //!
 //! 边界与不变量：
 //!   错误类型只承载静态上下文和已校验的数值，不吞掉协议不匹配；调用方不得在捕获错误后继续按
@@ -13,7 +13,7 @@
 //! 已知风险：
 //!   FlatBuffers 运行时校验错误直接保留其结构化原因；生产接入时需决定是否映射为稳定诊断码。
 //!
-//! 最近修改：2026-12-20 02:55:00 +08:00
+//! 最近修改：2026-12-20 15:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use flatbuffers::InvalidFlatbuffer;
@@ -42,6 +42,18 @@ pub enum ProtocolError {
     FrameLengthMismatch { declared: usize, actual: usize },
     /// 单帧声明长度超过该消息族边界。
     FrameTooLarge { maximum: usize, actual: usize },
+    /// 字节流长度前缀不足 4 字节。
+    IncompleteStreamLengthPrefix { actual: usize },
+    /// 字节流帧声明长度为 0，缺少协议 envelope。
+    EmptyStreamFrame,
+    /// 字节流帧声明长度超过调用方显式设置的传输上限。
+    StreamFrameTooLarge { declared: usize, maximum: usize },
+    /// 字节流在声明帧载荷收齐前结束。
+    TruncatedStreamFrame { declared: usize, received: usize },
+    /// 单帧流解码输入在声明长度之后仍包含尾随字节。
+    TrailingStreamBytes { expected: usize, actual: usize },
+    /// 增量流解码器已因较早的错误进入不可继续状态。
+    StreamDecoderPoisoned,
     /// FlatBuffers payload 缺少或携带错误 file identifier。
     InvalidFileIdentifier,
     /// FlatBuffers 运行时不接受该结构。
@@ -186,6 +198,30 @@ impl Display for ProtocolError {
             ),
             Self::FrameTooLarge { maximum, actual } => {
                 write!(formatter, "frame payload exceeds {maximum} bytes: {actual}")
+            }
+            Self::IncompleteStreamLengthPrefix { actual } => {
+                write!(
+                    formatter,
+                    "incomplete stream length prefix: {actual} of 4 bytes"
+                )
+            }
+            Self::EmptyStreamFrame => {
+                formatter.write_str("stream frame length must be non-zero")
+            }
+            Self::StreamFrameTooLarge { declared, maximum } => write!(
+                formatter,
+                "stream frame length exceeds transport maximum {maximum}: {declared}"
+            ),
+            Self::TruncatedStreamFrame { declared, received } => write!(
+                formatter,
+                "truncated stream frame: declared {declared}, received {received}"
+            ),
+            Self::TrailingStreamBytes { expected, actual } => write!(
+                formatter,
+                "trailing bytes after stream frame: expected {expected}, actual {actual}"
+            ),
+            Self::StreamDecoderPoisoned => {
+                formatter.write_str("stream decoder is poisoned after an earlier error")
             }
             Self::InvalidFileIdentifier => formatter.write_str("invalid FlatBuffers identifier"),
             Self::InvalidFlatBuffer(error) => write!(formatter, "invalid FlatBuffer: {error}"),

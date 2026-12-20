@@ -4,7 +4,8 @@
 //!
 //! 职责：
 //!   使用 flatc 生成的 FlatBuffers 类型编码固定握手、小帧、只读行情模型和分片消息，并以固定
-//!   wire 帧头、schema 指纹、精确 vtable 槽位数及字节归属检查执行 fail-closed 解码。
+//!   wire 帧头、schema 指纹、精确 vtable 槽位数及字节归属检查执行 fail-closed 解码；同时提供
+//!   拥有所有权的 envelope 枚举与通用分派。
 //!
 //! 边界与不变量：
 //!   FlatBuffers 本身会忽略额外 vtable 槽位，因此不能只依赖默认 verifier；每次解码必须同时通过
@@ -14,7 +15,7 @@
 //!   当前仅服务独立 spike；未知字段策略采用严格拒绝而非向前兼容，生产 schema 演进必须显式升级
 //!   schema 版本与协议指纹。
 //!
-//! 最近修改：2026-12-20 02:55:00 +08:00
+//! 最近修改：2026-12-20 15:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::generated::sxb::protocol::{
@@ -32,7 +33,7 @@ use crate::{
 use flatbuffers::{FlatBufferBuilder, Table, VerifierOptions};
 use std::ops::Range;
 
-const FRAME_HEADER_BYTES: usize = 16;
+pub(crate) const FRAME_HEADER_BYTES: usize = 16;
 const FRAME_MAGIC: &[u8; 4] = b"SXBP";
 const MAX_HANDSHAKE_ENCODED_BYTES: usize = 1024;
 const MAX_SMALL_FRAME_ENCODED_BYTES: usize = MAX_SMALL_FRAME_PAYLOAD_BYTES + 1024;
@@ -125,6 +126,56 @@ pub struct PayloadFragment {
     pub payload_sha256: [u8; 32],
     /// 当前 chunk 字节。
     pub chunk: Vec<u8>,
+}
+
+/// 已完成严格校验并拥有所有权的单一协议 envelope。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Envelope {
+    /// 固定握手消息。
+    Handshake(Handshake),
+    /// 普通二进制小帧。
+    SmallFrame(SmallFrame),
+    /// 显式大载荷分片。
+    PayloadFragment(PayloadFragment),
+    /// 只读行情模型。
+    ReadOnlyMarketQuote(ReadOnlyMarketQuote),
+}
+
+impl Envelope {
+    /// 返回该 envelope 对应的外层 `MessageKind`。
+    #[must_use]
+    pub const fn kind(&self) -> MessageKind {
+        match self {
+            Self::Handshake(_) => MessageKind::Handshake,
+            Self::SmallFrame(_) => MessageKind::SmallFrame,
+            Self::PayloadFragment(_) => MessageKind::PayloadFragment,
+            Self::ReadOnlyMarketQuote(_) => MessageKind::ReadOnlyMarketQuote,
+        }
+    }
+}
+
+impl From<Handshake> for Envelope {
+    fn from(value: Handshake) -> Self {
+        Self::Handshake(value)
+    }
+}
+
+impl From<SmallFrame> for Envelope {
+    fn from(value: SmallFrame) -> Self {
+        Self::SmallFrame(value)
+    }
+}
+
+impl From<PayloadFragment> for Envelope {
+    fn from(value: PayloadFragment) -> Self {
+        Self::PayloadFragment(value)
+    }
+}
+
+impl From<ReadOnlyMarketQuote> for Envelope {
+    fn from(value: ReadOnlyMarketQuote) -> Self {
+        Self::ReadOnlyMarketQuote(value)
+    }
 }
 
 /// 校验握手是否精确匹配当前构建。
@@ -290,8 +341,34 @@ pub(crate) fn validate_payload_fields(
     Ok(())
 }
 
+/// 按外层帧类型编码一个拥有所有权的协议 envelope，返回完整 SXBP wire 帧。
+pub fn encode_envelope(envelope: &Envelope) -> Result<Vec<u8>, ProtocolError> {
+    let mut output = Vec::new();
+    write_envelope_frame(envelope, &mut output)?;
+    Ok(output)
+}
+
+/// 把完整 SXBP wire 帧追加到调用方缓冲；成功时保留原内容并追加单帧，失败时不追加。
+pub(crate) fn write_envelope_frame(
+    envelope: &Envelope,
+    output: &mut Vec<u8>,
+) -> Result<(), ProtocolError> {
+    match envelope {
+        Envelope::Handshake(value) => write_handshake_frame(value, output),
+        Envelope::SmallFrame(value) => write_small_frame(value, output),
+        Envelope::PayloadFragment(value) => write_payload_fragment_frame(value, output),
+        Envelope::ReadOnlyMarketQuote(value) => write_read_only_market_quote_frame(value, output),
+    }
+}
+
 /// 编码固定握手并添加外层 wire 帧头。
 pub fn encode_handshake(handshake: &Handshake) -> Result<Vec<u8>, ProtocolError> {
+    let mut output = Vec::new();
+    write_handshake_frame(handshake, &mut output)?;
+    Ok(output)
+}
+
+fn write_handshake_frame(handshake: &Handshake, output: &mut Vec<u8>) -> Result<(), ProtocolError> {
     validate_handshake(handshake)?;
 
     let mut builder = FlatBufferBuilder::with_capacity(256);
@@ -317,12 +394,36 @@ pub fn encode_handshake(handshake: &Handshake) -> Result<Vec<u8>, ProtocolError>
         },
     );
     finish_protocol_envelope_buffer(&mut builder, envelope);
-    wrap_payload(MessageKind::Handshake, builder.finished_data())
+    append_wire_frame(MessageKind::Handshake, builder.finished_data(), output)
+}
+
+/// 按外层帧的 `MessageKind` 严格解码一个拥有所有权的协议 envelope。
+pub fn decode_envelope(bytes: &[u8]) -> Result<Envelope, ProtocolError> {
+    let (kind, payload) = parse_wire_frame_any(bytes)?;
+    match kind.0 {
+        value if value == MessageKind::Handshake.0 => {
+            decode_handshake_payload(payload).map(Envelope::Handshake)
+        }
+        value if value == MessageKind::SmallFrame.0 => {
+            decode_small_frame_payload(payload).map(Envelope::SmallFrame)
+        }
+        value if value == MessageKind::PayloadFragment.0 => {
+            decode_payload_fragment_payload(payload).map(Envelope::PayloadFragment)
+        }
+        value if value == MessageKind::ReadOnlyMarketQuote.0 => {
+            decode_read_only_market_quote_payload(payload).map(Envelope::ReadOnlyMarketQuote)
+        }
+        _ => Err(ProtocolError::UnknownFrameKind(kind.0)),
+    }
 }
 
 /// 解码固定握手并校验 ABI、版本、build ID 与协议指纹。
 pub fn decode_handshake(bytes: &[u8]) -> Result<Handshake, ProtocolError> {
     let payload = parse_wire_frame(bytes, MessageKind::Handshake, MAX_HANDSHAKE_ENCODED_BYTES)?;
+    decode_handshake_payload(payload)
+}
+
+fn decode_handshake_payload(payload: &[u8]) -> Result<Handshake, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -373,6 +474,12 @@ pub fn decode_handshake(bytes: &[u8]) -> Result<Handshake, ProtocolError> {
 
 /// 编码小帧并添加外层 wire 帧头。
 pub fn encode_small_frame(frame: &SmallFrame) -> Result<Vec<u8>, ProtocolError> {
+    let mut output = Vec::new();
+    write_small_frame(frame, &mut output)?;
+    Ok(output)
+}
+
+fn write_small_frame(frame: &SmallFrame, output: &mut Vec<u8>) -> Result<(), ProtocolError> {
     validate_small_frame(frame)?;
 
     let capacity = frame
@@ -400,7 +507,7 @@ pub fn encode_small_frame(frame: &SmallFrame) -> Result<Vec<u8>, ProtocolError> 
         },
     );
     finish_protocol_envelope_buffer(&mut builder, envelope);
-    wrap_payload(MessageKind::SmallFrame, builder.finished_data())
+    append_wire_frame(MessageKind::SmallFrame, builder.finished_data(), output)
 }
 
 /// 解码小帧并拒绝未知字段、错误 union、越界长度和非零 flags。
@@ -410,6 +517,10 @@ pub fn decode_small_frame(bytes: &[u8]) -> Result<SmallFrame, ProtocolError> {
         MessageKind::SmallFrame,
         MAX_SMALL_FRAME_ENCODED_BYTES,
     )?;
+    decode_small_frame_payload(payload)
+}
+
+fn decode_small_frame_payload(payload: &[u8]) -> Result<SmallFrame, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -446,6 +557,15 @@ pub fn decode_small_frame(bytes: &[u8]) -> Result<SmallFrame, ProtocolError> {
 pub fn encode_read_only_market_quote(
     quote: &ReadOnlyMarketQuote,
 ) -> Result<Vec<u8>, ProtocolError> {
+    let mut output = Vec::new();
+    write_read_only_market_quote_frame(quote, &mut output)?;
+    Ok(output)
+}
+
+fn write_read_only_market_quote_frame(
+    quote: &ReadOnlyMarketQuote,
+    output: &mut Vec<u8>,
+) -> Result<(), ProtocolError> {
     validate_read_only_market_quote(quote)?;
 
     let capacity = quote
@@ -476,7 +596,11 @@ pub fn encode_read_only_market_quote(
         },
     );
     finish_protocol_envelope_buffer(&mut builder, envelope);
-    wrap_payload(MessageKind::ReadOnlyMarketQuote, builder.finished_data())
+    append_wire_frame(
+        MessageKind::ReadOnlyMarketQuote,
+        builder.finished_data(),
+        output,
+    )
 }
 
 /// 解码只读行情模型并拒绝未知字段、错误 union、越界字符串或错误摘要长度。
@@ -486,6 +610,12 @@ pub fn decode_read_only_market_quote(bytes: &[u8]) -> Result<ReadOnlyMarketQuote
         MessageKind::ReadOnlyMarketQuote,
         MAX_READ_ONLY_MARKET_QUOTE_ENCODED_BYTES,
     )?;
+    decode_read_only_market_quote_payload(payload)
+}
+
+fn decode_read_only_market_quote_payload(
+    payload: &[u8],
+) -> Result<ReadOnlyMarketQuote, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -543,6 +673,15 @@ pub fn decode_read_only_market_quote(bytes: &[u8]) -> Result<ReadOnlyMarketQuote
 
 /// 编码大载荷分片并添加外层 wire 帧头。
 pub fn encode_payload_fragment(fragment: &PayloadFragment) -> Result<Vec<u8>, ProtocolError> {
+    let mut output = Vec::new();
+    write_payload_fragment_frame(fragment, &mut output)?;
+    Ok(output)
+}
+
+fn write_payload_fragment_frame(
+    fragment: &PayloadFragment,
+    output: &mut Vec<u8>,
+) -> Result<(), ProtocolError> {
     validate_payload_fragment(fragment)?;
 
     let capacity = fragment
@@ -575,7 +714,11 @@ pub fn encode_payload_fragment(fragment: &PayloadFragment) -> Result<Vec<u8>, Pr
         },
     );
     finish_protocol_envelope_buffer(&mut builder, envelope);
-    wrap_payload(MessageKind::PayloadFragment, builder.finished_data())
+    append_wire_frame(
+        MessageKind::PayloadFragment,
+        builder.finished_data(),
+        output,
+    )
 }
 
 /// 解码大载荷分片并拒绝未知字段、错误摘要长度或越界 chunk。
@@ -585,6 +728,10 @@ pub fn decode_payload_fragment(bytes: &[u8]) -> Result<PayloadFragment, Protocol
         MessageKind::PayloadFragment,
         MAX_FRAGMENT_ENCODED_BYTES,
     )?;
+    decode_payload_fragment_payload(payload)
+}
+
+fn decode_payload_fragment_payload(payload: &[u8]) -> Result<PayloadFragment, ProtocolError> {
     let envelope = verified_envelope(payload)?;
     let mut ranges = Vec::with_capacity(8);
     ranges.push(0..8);
@@ -660,13 +807,23 @@ pub fn decode_payload_fragment(bytes: &[u8]) -> Result<PayloadFragment, Protocol
     Ok(fragment)
 }
 
-fn wrap_payload(kind: MessageKind, payload: &[u8]) -> Result<Vec<u8>, ProtocolError> {
+fn append_wire_frame(
+    kind: MessageKind,
+    payload: &[u8],
+    output: &mut Vec<u8>,
+) -> Result<(), ProtocolError> {
     let payload_length = u32::try_from(payload.len()).map_err(|_| ProtocolError::LengthOverflow)?;
     let wire_length = FRAME_HEADER_BYTES
         .checked_add(payload.len())
         .ok_or(ProtocolError::LengthOverflow)?;
+    output
+        .len()
+        .checked_add(wire_length)
+        .ok_or(ProtocolError::LengthOverflow)?;
     let abi_header = u16::try_from(ABI_VERSION).map_err(|_| ProtocolError::LengthOverflow)?;
-    let mut output = Vec::with_capacity(wire_length);
+    output
+        .try_reserve(wire_length)
+        .map_err(|_| ProtocolError::LengthOverflow)?;
     output.extend_from_slice(FRAME_MAGIC);
     output.extend_from_slice(&abi_header.to_le_bytes());
     output.extend_from_slice(&SCHEMA_VERSION.to_le_bytes());
@@ -674,7 +831,7 @@ fn wrap_payload(kind: MessageKind, payload: &[u8]) -> Result<Vec<u8>, ProtocolEr
     output.extend_from_slice(&0u16.to_le_bytes());
     output.extend_from_slice(&payload_length.to_le_bytes());
     output.extend_from_slice(payload);
-    Ok(output)
+    Ok(())
 }
 
 fn parse_wire_frame(
@@ -682,6 +839,55 @@ fn parse_wire_frame(
     expected_kind: MessageKind,
     maximum_payload: usize,
 ) -> Result<&[u8], ProtocolError> {
+    let (actual_kind, declared_payload_usize) = parse_frame_header(bytes)?;
+    if declared_payload_usize > maximum_payload {
+        return Err(ProtocolError::FrameTooLarge {
+            maximum: maximum_payload,
+            actual: declared_payload_usize,
+        });
+    }
+    let actual_payload = bytes
+        .len()
+        .checked_sub(FRAME_HEADER_BYTES)
+        .ok_or(ProtocolError::LengthOverflow)?;
+    if actual_payload != declared_payload_usize {
+        return Err(ProtocolError::FrameLengthMismatch {
+            declared: declared_payload_usize,
+            actual: actual_payload,
+        });
+    }
+    if actual_kind != expected_kind {
+        return Err(ProtocolError::FrameKindMismatch {
+            expected: expected_kind.0,
+            actual: actual_kind.0,
+        });
+    }
+    Ok(&bytes[FRAME_HEADER_BYTES..])
+}
+
+fn parse_wire_frame_any(bytes: &[u8]) -> Result<(MessageKind, &[u8]), ProtocolError> {
+    let (kind, declared_payload_usize) = parse_frame_header(bytes)?;
+    let maximum_payload = maximum_encoded_bytes(kind);
+    if declared_payload_usize > maximum_payload {
+        return Err(ProtocolError::FrameTooLarge {
+            maximum: maximum_payload,
+            actual: declared_payload_usize,
+        });
+    }
+    let actual_payload = bytes
+        .len()
+        .checked_sub(FRAME_HEADER_BYTES)
+        .ok_or(ProtocolError::LengthOverflow)?;
+    if actual_payload != declared_payload_usize {
+        return Err(ProtocolError::FrameLengthMismatch {
+            declared: declared_payload_usize,
+            actual: actual_payload,
+        });
+    }
+    Ok((kind, &bytes[FRAME_HEADER_BYTES..]))
+}
+
+fn parse_frame_header(bytes: &[u8]) -> Result<(MessageKind, usize), ProtocolError> {
     if bytes.len() < FRAME_HEADER_BYTES {
         return Err(ProtocolError::FrameTooShort {
             minimum: FRAME_HEADER_BYTES,
@@ -717,29 +923,19 @@ fn parse_wire_frame(
     let declared_payload = read_u32_le(bytes, 12);
     let declared_payload_usize =
         usize::try_from(declared_payload).map_err(|_| ProtocolError::LengthOverflow)?;
-    if declared_payload_usize > maximum_payload {
-        return Err(ProtocolError::FrameTooLarge {
-            maximum: maximum_payload,
-            actual: declared_payload_usize,
-        });
+    Ok((actual_kind, declared_payload_usize))
+}
+
+fn maximum_encoded_bytes(kind: MessageKind) -> usize {
+    match kind.0 {
+        value if value == MessageKind::Handshake.0 => MAX_HANDSHAKE_ENCODED_BYTES,
+        value if value == MessageKind::SmallFrame.0 => MAX_SMALL_FRAME_ENCODED_BYTES,
+        value if value == MessageKind::PayloadFragment.0 => MAX_FRAGMENT_ENCODED_BYTES,
+        value if value == MessageKind::ReadOnlyMarketQuote.0 => {
+            MAX_READ_ONLY_MARKET_QUOTE_ENCODED_BYTES
+        }
+        _ => 0,
     }
-    let actual_payload = bytes
-        .len()
-        .checked_sub(FRAME_HEADER_BYTES)
-        .ok_or(ProtocolError::LengthOverflow)?;
-    if actual_payload != declared_payload_usize {
-        return Err(ProtocolError::FrameLengthMismatch {
-            declared: declared_payload_usize,
-            actual: actual_payload,
-        });
-    }
-    if actual_kind != expected_kind {
-        return Err(ProtocolError::FrameKindMismatch {
-            expected: expected_kind.0,
-            actual: actual_kind.0,
-        });
-    }
-    Ok(&bytes[FRAME_HEADER_BYTES..])
 }
 
 fn parse_message_kind(value: u16) -> Result<MessageKind, ProtocolError> {
