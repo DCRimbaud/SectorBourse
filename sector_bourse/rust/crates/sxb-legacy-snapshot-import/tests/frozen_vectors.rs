@@ -9,7 +9,7 @@
 //!   测试只构造内存输入；正向量期望值固定为常量或冻结 fixture，不调用被测 crate 生成期望。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区仍只验证稳定缺口；ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝。
+//!   ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝；含非空参与者上下文的旧市场状态仍显式不支持。
 //!
 //! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
@@ -67,6 +67,7 @@ const MARKET_V2: &str = include_str!("vectors/market-v2.json");
 const MARKET_V2_SINGLE: &str = include_str!("vectors/market-v2-single.json");
 const MARKET_V4: &str = include_str!("vectors/market-v4.json");
 const MARKET_V4_SINGLE: &str = include_str!("vectors/market-v4-single.json");
+const MARKET_V5: &str = include_str!("vectors/market-v5.json");
 
 const GENERATION: &str = "0000000001";
 const POLICY_HASH: &str = "30150d14607824e858dad7e091bd782cd3b5b26cfd798656b32c7277e10578d1";
@@ -92,6 +93,16 @@ const ACCOUNTS_DAY_V2_STATE_HASH: &str =
 const MERGED_LEDGER_STATE_HASH: &str =
     "c17d5d8be54e8d05dcc485de35782dbc9480f08effdfb71b4fdea94295d90b1e";
 const MARKET_STATE_HASH: &str = "c81152653305aa226c566d6606969fb0751c8f87a14e2a38ac9f00de8544b12f";
+const MARKET_V5_PORTFOLIO_HASH: &str =
+    "9138584f0631a3672ba9e4d032e938d68e7e323d6f8472df32fc97a1ed7812d4";
+const MARKET_V5_LANE_HASH: &str =
+    "a7474c862c7387d4ba617a101b446d3ab9c45b49b58334c88fa02d6446bf4dd9";
+const MARKET_V5_RETAINED_HASH: &str =
+    "78be5fe619669e89eb230a71d9429754d74235c18653bd7a28af8cfffc640a8a";
+const MARKET_V5_ARCHIVE_HASH: &str =
+    "7b8ed821f7ffc8405b4905b9288b002f3a703814020d3883c88737070870c01d";
+const MARKET_V5_REMOVED_PREFIX_DIGEST: &str =
+    "0c643fa86828536fbb02715ae7328d6a289de09766f4b7cbdf8252c7c53a8fb6";
 const COMPANIES_SHA: &str =
     "sha256:0e452129d254aa95cba227998b415c0e1ad54710b20040b65a07150fe85b90d1";
 const CORPORATE_SHA: &str =
@@ -1327,45 +1338,352 @@ fn legacy_single_market_rejects_missing_conflicting_and_unknown_fields() -> Test
 }
 
 #[test]
-fn sealed_market_reports_gap_and_accounts_day_order_round_trips() -> TestResult {
-    let sealed_market = format!(
-        concat!(
-            "{{\"schema_version\":1,\"canonical_encoding_version\":5,",
-            "\"primary_instrument_id\":\"instrument-v5\",\"markets\":[{{",
-            "\"instrument_id\":\"instrument-v5\",\"sealed_fills\":{{",
-            "\"schema_version\":1,\"canonical_encoding_version\":2,",
-            "\"state_hash\":\"{}\"}}}}],\"portfolio_hash\":\"{}\"}}"
-        ),
-        "a".repeat(64),
-        "b".repeat(64)
-    );
+fn sealed_market_v5_frozen_vector_reconstructs_full_source_semantics() -> TestResult {
+    let corporate = complete_empty_corporate()?;
     let sealed_input = build_vector(
         2,
         Some("basis-v3"),
-        &sealed_market,
+        MARKET_V5,
         ACCOUNTS_V2,
         COMPANIES,
-        &composed_corporate(),
+        &corporate,
         &history_v3(),
         JOURNAL_V4,
         DescriptorCorruption::None,
     );
+    let sealed_preview = preview(&sealed_input);
+    assert_eq!(
+        sealed_preview.status(),
+        LegacyImportStatus::NeedsConfirmation,
+        "{sealed_preview:?}"
+    );
+    assert_eq!(sealed_preview.versions().market_encoding(), Some(5));
+    assert!(sealed_preview.missing().is_empty(), "{sealed_preview:?}");
+    assert!(sealed_preview.conflicts().is_empty(), "{sealed_preview:?}");
+    assert!(sealed_preview.rejections().is_empty(), "{sealed_preview:?}");
+
     let sealed_result = reconstruct(&sealed_input);
+    assert_eq!(
+        sealed_result.status(),
+        LegacyReconstructionStatus::ReadyForConfirmation,
+        "{:?}",
+        sealed_result.gaps()
+    );
     let sealed_domain = sealed_result
         .domain(LegacyDomain::Market)
         .ok_or("missing sealed market domain")?;
+    assert!(matches!(
+        sealed_domain.model(),
+        Some(LegacyDomainModel::Market(_))
+    ));
+    assert!(sealed_domain.normalized_output_is_canonical());
+    assert_eq!(sealed_domain.normalized_output(), Some(trim(MARKET_V5)));
+    let LegacyDomainModel::Market(model) = sealed_domain
+        .model()
+        .ok_or("sealed market should reconstruct")?
+    else {
+        return Err("wrong sealed market model variant".into());
+    };
+    assert_eq!(model.encoding_version(), 5);
     assert_eq!(
-        sealed_domain
-            .gap()
-            .ok_or("sealed market should expose a gap")?
-            .code(),
-        LegacyGapCode::MarketSealedBusinessDecoderUnavailable
+        model.representation(),
+        LegacyMarketRepresentation::Portfolio
+    );
+    assert_eq!(model.generation_id(), GENERATION);
+    assert_eq!(model.primary_instrument_id(), "instrument-fill");
+    assert_eq!(model.instrument_ids(), &["instrument-fill".to_owned()]);
+    assert_eq!(model.market_state_count(), 1);
+    assert_eq!(model.fill_record_count(), 1);
+    assert_eq!(model.state_hash(), MARKET_V5_PORTFOLIO_HASH);
+    assert!(model.full_portfolio().is_none());
+    let sealed = model
+        .sealed_portfolio()
+        .ok_or("v5 model should retain sealed typed payload")?;
+    assert_eq!(sealed.generation_id(), GENERATION);
+    assert_eq!(sealed.state_hash(), MARKET_V5_PORTFOLIO_HASH);
+    assert_eq!(
+        sealed.impact_transition_policy_hash(),
+        "eef7ce9e05243b996ef4553099644f5b2594b9ae3e2ff4fdfe7d2ad07352ed2f"
+    );
+    assert_eq!(sealed.retained_market_state_count(), 1);
+    assert_eq!(sealed.retained_fill_record_count(), 0);
+    assert_eq!(sealed.archived_fill_record_count(), 1);
+    assert_eq!(sealed.display_history_count(), 2);
+    let lane = sealed
+        .markets()
+        .get("instrument-fill")
+        .ok_or("missing sealed lane")?;
+    assert_eq!(lane.schema_version(), 2);
+    assert!(lane.is_compacted());
+    assert_eq!(lane.retained_market_state_count(), 1);
+    assert_eq!(lane.retained_tail_state_count(), 0);
+    assert!(lane.retained_records().is_empty());
+    assert_eq!(lane.state_hash(), MARKET_V5_LANE_HASH);
+    assert_eq!(
+        lane.retained_snapshot().state_hash(),
+        MARKET_V5_RETAINED_HASH
     );
     assert_eq!(
-        sealed_domain.normalized_output(),
-        Some(sealed_market.as_str())
+        lane.initial_state_snapshot().market_history()[0]
+            .snapshot()
+            .snapshot_hash(),
+        "c4b5d78cb0d8b5cf56ddc5844706c07231fb2b35c91138c268ec4d5c86076ed3"
+    );
+    assert_eq!(
+        lane.retained_snapshot().market_history()[0]
+            .snapshot()
+            .snapshot_hash(),
+        "8ad495ea79979b4aae79d5f7dde5c7b894a64d2800c36ff6bc23d6b9ed0fc45d"
+    );
+    assert_eq!(
+        lane.removed_prefix_digest(),
+        MARKET_V5_REMOVED_PREFIX_DIGEST
+    );
+    assert_eq!(lane.display_history().len(), 2);
+    for sample in lane.display_history() {
+        assert_eq!(sample.day_id(), 1);
+        assert_eq!(sample.tick(), 0);
+        assert_eq!(sample.price_raw(), 10_000);
+        assert_eq!(sample.activity_volume_units(), 25);
+    }
+    let archive = lane.archived_records();
+    assert_eq!(archive.len(), 1);
+    assert_eq!(archive.state_hash(), MARKET_V5_ARCHIVE_HASH);
+    let seal = &archive.seals()[0];
+    assert_eq!(seal.schema_version(), 1);
+    assert_eq!(seal.fill_id(), "fill-1");
+    assert_eq!(seal.account_id(), "account-fill");
+    assert_eq!(seal.generation_id(), GENERATION);
+    assert_eq!(seal.instrument_id(), "instrument-fill");
+    assert_eq!(
+        seal.record_digest(),
+        "8582ea15938c85ec3383cb89d9b738e1e20cefbabfb10501e84e1c1eac62e7a2"
+    );
+    assert_eq!(
+        seal.before_market_state_digest(),
+        "a336f1cd8aeee328f03834ef9ab6e7e416a1bfa0925169d192eae8b6245fbfe3"
+    );
+    assert_eq!(
+        seal.after_market_state_digest(),
+        "39e31c9b260a481696d3622623882db3703084bed4d432696c66070c81a8fb02"
+    );
+    Ok(())
+}
+
+#[test]
+fn sealed_market_v5_compact_round_trips_and_rejects_length_mismatch() -> TestResult {
+    let corporate = complete_empty_corporate()?;
+    let expanded = trim(MARKET_V5);
+    let compact = compact_envelope(expanded, 5, "portfolio_hash", MARKET_V5_PORTFOLIO_HASH)?;
+    let compact_input = build_vector(
+        2,
+        Some("basis-v3"),
+        &compact,
+        ACCOUNTS_V2,
+        COMPANIES,
+        &corporate,
+        &history_v3(),
+        JOURNAL_V4,
+        DescriptorCorruption::None,
+    );
+    assert!(preview(&compact_input).needs_confirmation());
+    let compact_result = reconstruct(&compact_input);
+    assert_eq!(
+        compact_result.status(),
+        LegacyReconstructionStatus::ReadyForConfirmation,
+        "{:?}",
+        compact_result.gaps()
+    );
+    let compact_domain = compact_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing compact sealed market domain")?;
+    assert!(compact_domain.normalized_output_is_canonical());
+    assert_eq!(compact_domain.normalized_output(), Some(compact.as_str()));
+    let LegacyDomainModel::Market(compact_model) = compact_domain
+        .model()
+        .ok_or("compact sealed market should reconstruct")?
+    else {
+        return Err("wrong compact sealed market model variant".into());
+    };
+    assert_eq!(compact_model.state_hash(), MARKET_V5_PORTFOLIO_HASH);
+    assert_eq!(
+        compact_model
+            .sealed_portfolio()
+            .ok_or("missing compact sealed payload")?
+            .markets()["instrument-fill"]
+            .state_hash(),
+        MARKET_V5_LANE_HASH
     );
 
+    let expanded_chars = expanded.encode_utf16().count();
+    let bad_length = compact.replacen(
+        &format!("\"expanded_java_chars\":{expanded_chars}"),
+        "\"expanded_java_chars\":1",
+        1,
+    );
+    assert_ne!(bad_length, compact);
+    let bad_length_input = build_vector(
+        2,
+        Some("basis-v3"),
+        &bad_length,
+        ACCOUNTS_V2,
+        COMPANIES,
+        &corporate,
+        &history_v3(),
+        JOURNAL_V4,
+        DescriptorCorruption::None,
+    );
+    let bad_preview = preview(&bad_length_input);
+    assert_eq!(bad_preview.status(), LegacyImportStatus::Blocked);
+    assert!(bad_preview.rejections().iter().any(|finding| {
+        finding.code() == LegacyIssueCode::DeclaredLengthMismatch
+            && finding.path().contains("expanded_java_chars")
+    }));
+    Ok(())
+}
+
+#[test]
+fn sealed_market_v5_rejects_missing_unknown_noncanonical_hash_and_partition_mismatches(
+) -> TestResult {
+    let valid = trim(MARKET_V5);
+    let whitespace = valid.replacen("\"sealed_fills\":{", "\"sealed_fills\": {", 1);
+    assert_ne!(whitespace, valid);
+    assert_fail_closed_market_gap(
+        build_market_v5_input(&whitespace)?,
+        &whitespace,
+        5,
+        "not exact canonical",
+    )?;
+
+    let bad_state_hash = valid.replacen("\"state_hash\":\"a747", "\"state_hash\":\"b747", 1);
+    assert_ne!(bad_state_hash, valid);
+    assert_fail_closed_market_gap(
+        build_market_v5_input(&bad_state_hash)?,
+        &bad_state_hash,
+        5,
+        "state_hash mismatch",
+    )?;
+
+    let replacement_hash = format!("0{}", &MARKET_V5_PORTFOLIO_HASH[..63]);
+    let bad_portfolio_hash = valid.replacen(MARKET_V5_PORTFOLIO_HASH, &replacement_hash, 1);
+    assert_ne!(bad_portfolio_hash, valid);
+    assert_fail_closed_market_gap(
+        build_market_v5_input(&bad_portfolio_hash)?,
+        &bad_portfolio_hash,
+        5,
+        "portfolio_hash mismatch",
+    )?;
+
+    let bad_archive_hash = valid.replacen(
+        MARKET_V5_ARCHIVE_HASH,
+        &format!("0{}", &MARKET_V5_ARCHIVE_HASH[..63]),
+        1,
+    );
+    assert_ne!(bad_archive_hash, valid);
+    assert_fail_closed_market_gap(
+        build_market_v5_input(&bad_archive_hash)?,
+        &bad_archive_hash,
+        5,
+        "archive state_hash mismatch",
+    )?;
+
+    let bad_display = valid.replacen(
+        "},{\"day_id\":1,\"tick\":0,\"price_raw\":10000,\"activity_volume_units\":25}]",
+        "},{\"day_id\":1,\"tick\":0,\"price_raw\":10001,\"activity_volume_units\":25}]",
+        1,
+    );
+    assert_ne!(bad_display, valid);
+    assert_fail_closed_market_gap(
+        build_market_v5_input(&bad_display)?,
+        &bad_display,
+        5,
+        "does not close over the retained market state sequence",
+    )?;
+
+    let retained_start = valid
+        .find("\"retained_snapshot\":")
+        .ok_or("missing retained snapshot marker")?
+        + "\"retained_snapshot\":".len();
+    let retained_end = valid
+        .find(",\"archived_records\":")
+        .ok_or("missing archived records marker")?;
+    let overlapping = format!(
+        "{}{}{}",
+        &valid[..retained_start],
+        market_v2_fills()?,
+        &valid[retained_end..]
+    );
+    assert_fail_closed_market_gap(
+        build_market_v5_input(&overlapping)?,
+        &overlapping,
+        5,
+        "overlaps an archived record seal",
+    )?;
+
+    let removed_field = format!(",\"removed_prefix_digest\":\"{MARKET_V5_REMOVED_PREFIX_DIGEST}\"");
+    let missing = valid.replacen(&removed_field, "", 1);
+    assert_ne!(missing, valid);
+    let missing_preview = preview(&build_market_v5_input(&missing)?);
+    assert_eq!(missing_preview.status(), LegacyImportStatus::Blocked);
+    assert!(missing_preview.missing().iter().any(|finding| {
+        finding.code() == LegacyIssueCode::MissingField
+            && finding
+                .path()
+                .ends_with(".sealed_fills.removed_prefix_digest")
+    }));
+
+    let unknown_version = valid.replacen(
+        "\"sealed_fills\":{\"schema_version\":2",
+        "\"sealed_fills\":{\"schema_version\":3",
+        1,
+    );
+    assert_ne!(unknown_version, valid);
+    let version_preview = preview(&build_market_v5_input(&unknown_version)?);
+    assert_eq!(version_preview.status(), LegacyImportStatus::Blocked);
+    assert!(version_preview.rejections().iter().any(|finding| {
+        finding.code() == LegacyIssueCode::Unsupported
+            && finding.path().ends_with(".sealed_fills.schema_version")
+    }));
+
+    let unknown_field = valid.replacen(
+        ",\"removed_prefix_digest\":",
+        ",\"unexpected\":0,\"removed_prefix_digest\":",
+        1,
+    );
+    assert_ne!(unknown_field, valid);
+    let unknown_preview = preview(&build_market_v5_input(&unknown_field)?);
+    assert_eq!(unknown_preview.status(), LegacyImportStatus::Blocked);
+    assert!(unknown_preview.rejections().iter().any(|finding| {
+        finding.code() == LegacyIssueCode::SchemaInvalid
+            && finding.path().ends_with(".sealed_fills.unexpected")
+    }));
+
+    let with_participant_context = valid.replacen(
+        "\"instrument_status\":\"ACTIVE\",\"availability\":\"TRADABLE\",\"executable_price_raw\":10000}",
+        "\"instrument_status\":\"ACTIVE\",\"availability\":\"TRADABLE\",\"executable_price_raw\":10000,\"participant_context_payload\":\"opaque\"}",
+        1,
+    );
+    assert_ne!(with_participant_context, valid);
+    let context_input = build_market_v5_input(&with_participant_context)?;
+    assert!(preview(&context_input).needs_confirmation());
+    let context_result = reconstruct(&context_input);
+    let context_gap = context_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing participant-context market domain")?
+        .gap()
+        .ok_or("participant context should remain an explicit gap")?;
+    assert_eq!(
+        context_gap.code(),
+        LegacyGapCode::MarketReferencedShapeUnsupported
+    );
+    assert!(context_gap
+        .message()
+        .contains("participant_context_payload"));
+    Ok(())
+}
+
+#[test]
+fn accounts_day_order_round_trips_with_same_generation_ledger() -> TestResult {
     let day_accounts = day_accounts_vector();
     let day_input = build_vector(
         2,
@@ -1752,6 +2070,34 @@ fn primary_input() -> LegacySnapshotInput {
         LegacyStorageEntry::from_text(domain_key(LegacyDomain::History), history_v3()),
         LegacyStorageEntry::from_text(domain_key(LegacyDomain::Journal), trim(JOURNAL_V3)),
     ])
+}
+
+fn build_market_v5_input(market: &str) -> Result<LegacySnapshotInput, Box<dyn std::error::Error>> {
+    let corporate = complete_empty_corporate()?;
+    Ok(build_vector(
+        2,
+        Some("basis-v3"),
+        market,
+        ACCOUNTS_V2,
+        COMPANIES,
+        &corporate,
+        &history_v3(),
+        JOURNAL_V4,
+        DescriptorCorruption::None,
+    ))
+}
+
+fn market_v2_fills() -> Result<&'static str, Box<dyn std::error::Error>> {
+    let marker = "\"instrument_id\":\"instrument-fill\",\"fills\":";
+    let start = MARKET_V2
+        .find(marker)
+        .ok_or("missing MARKET_V2 fills marker")?
+        .checked_add(marker.len())
+        .ok_or("MARKET_V2 fills offset overflow")?;
+    let end = MARKET_V2
+        .rfind("}],\"portfolio_hash\"")
+        .ok_or("missing MARKET_V2 market close")?;
+    Ok(&MARKET_V2[start..end])
 }
 
 fn old_input() -> LegacySnapshotInput {

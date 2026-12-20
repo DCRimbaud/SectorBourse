@@ -18,8 +18,8 @@ use sha2::{Digest, Sha256};
 use sxb_corporate::{CompaniesStatePartV1, CorporateStatePartV1};
 use sxb_legacy_snapshot_import::{
     confirm, preview, reconstruct, LegacyConfirmationError, LegacyConfirmationErrorCode,
-    LegacyConfirmationToken, LegacyDomain, LegacyImportPreview, LegacyImportStatus,
-    LegacyReconstructionStatus, LegacySnapshotInput, LegacyStorageEntry,
+    LegacyConfirmationToken, LegacyDomain, LegacyDomainModel, LegacyGapCode, LegacyImportPreview,
+    LegacyImportStatus, LegacyReconstructionStatus, LegacySnapshotInput, LegacyStorageEntry,
 };
 use sxb_settlement::{TerminationEventSnapshotV1, TerminationStoreSnapshotV1};
 use sxb_types::GenerationId;
@@ -27,6 +27,7 @@ use sxb_types::GenerationId;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const MARKET: &str = include_str!("../../../fixtures/fill/runtime-fill-portfolio-snapshot-v1.json");
+const MARKET_V5: &str = include_str!("vectors/market-v5.json");
 const POSITIONS: &str = include_str!("../../../fixtures/position/position-v1.json");
 const ORDERS: &str = include_str!("../../../fixtures/order/order-fill-restore-snapshot-v1.json");
 const LEDGER: &str = include_str!("../../../fixtures/ledger/opening-balance-snapshot-v1.json");
@@ -121,6 +122,77 @@ fn confirms_complete_input_with_stable_token_and_handoff() -> TestResult {
 
     let consumed = handoff.into_reconstruction();
     assert_eq!(consumed, derived_reconstruction);
+    Ok(())
+}
+
+#[test]
+fn confirms_complete_sealed_market_v5_without_sealed_gap() -> TestResult {
+    let input = sealed_market_v5_input(trim(MARKET_V5))?;
+    let derived_preview = preview(&input);
+    assert_eq!(
+        derived_preview.status(),
+        LegacyImportStatus::NeedsConfirmation,
+        "{derived_preview:?}"
+    );
+    assert_eq!(derived_preview.versions().market_encoding(), Some(5));
+    assert!(derived_preview.missing().is_empty());
+    assert!(derived_preview.conflicts().is_empty());
+    assert!(derived_preview.rejections().is_empty());
+
+    let derived_reconstruction = reconstruct(&input);
+    assert_eq!(
+        derived_reconstruction.status(),
+        LegacyReconstructionStatus::ReadyForConfirmation,
+        "{:?}",
+        derived_reconstruction.gaps()
+    );
+    assert!(derived_reconstruction.gaps().is_empty());
+    let market = derived_reconstruction
+        .domain(LegacyDomain::Market)
+        .ok_or("missing reconstructed v5 market")?;
+    let LegacyDomainModel::Market(model) = market.model().ok_or("market v5 should decode")? else {
+        return Err("wrong v5 market model variant".into());
+    };
+    assert_eq!(model.encoding_version(), 5);
+    assert!(model.sealed_portfolio().is_some());
+
+    let token = LegacyConfirmationToken::from_preview(&derived_preview)?;
+    let handoff = confirm(&input, &token)?;
+    assert_eq!(
+        handoff.reconstruction().status(),
+        LegacyReconstructionStatus::ReadyForConfirmation
+    );
+    assert!(handoff
+        .reconstruction()
+        .domain(LegacyDomain::Market)
+        .ok_or("missing confirmed v5 market")?
+        .is_complete());
+
+    let tampered = MARKET_V5.replacen("\"state_hash\":\"a747", "\"state_hash\":\"b747", 1);
+    assert_ne!(trim(&tampered), trim(MARKET_V5));
+    let tampered_input = sealed_market_v5_input(trim(&tampered))?;
+    let tampered_preview = preview(&tampered_input);
+    assert_eq!(
+        tampered_preview.status(),
+        LegacyImportStatus::NeedsConfirmation
+    );
+    let tampered_token = LegacyConfirmationToken::from_preview(&tampered_preview)?;
+    let error = confirmation_error(&tampered_input, &tampered_token)?;
+    assert_eq!(
+        error.code(),
+        LegacyConfirmationErrorCode::ReconstructionNotReady
+    );
+    assert_eq!(
+        error.reconstruction_status(),
+        Some(LegacyReconstructionStatus::PartialGaps)
+    );
+    let gap = error
+        .gaps()
+        .iter()
+        .find(|gap| gap.domain() == Some(LegacyDomain::Market))
+        .ok_or("tampered v5 market should report a business gap")?;
+    assert_eq!(gap.code(), LegacyGapCode::MarketBusinessDecoderFailed);
+    assert!(gap.message().contains("state_hash mismatch"), "{gap:?}");
     Ok(())
 }
 
@@ -447,6 +519,19 @@ fn ready_input() -> Result<LegacySnapshotInput, Box<dyn std::error::Error>> {
     ))
 }
 
+fn sealed_market_v5_input(market: &str) -> Result<LegacySnapshotInput, Box<dyn std::error::Error>> {
+    let accounts = accounts();
+    let corporate = complete_empty_corporate()?;
+    let history = history_v1();
+    Ok(build_input_with_market(
+        market,
+        &accounts,
+        &corporate,
+        &history,
+        trim(JOURNAL_V1),
+    ))
+}
+
 fn partial_gap_input() -> LegacySnapshotInput {
     let invalid_accounts =
         accounts().replace(ACCOUNTS_STATE_HASH, &format!("sha256:{}", "0".repeat(64)));
@@ -520,13 +605,23 @@ fn build_input(
     history: &str,
     journal: &str,
 ) -> LegacySnapshotInput {
+    build_input_with_market(trim(MARKET), accounts, corporate, history, journal)
+}
+
+fn build_input_with_market(
+    market: &str,
+    accounts: &str,
+    corporate: &str,
+    history: &str,
+    journal: &str,
+) -> LegacySnapshotInput {
     let domains = [
         (LegacyDomain::Accounts, trim(accounts)),
         (LegacyDomain::Companies, trim(COMPANIES)),
         (LegacyDomain::Corporate, trim(corporate)),
         (LegacyDomain::History, trim(history)),
         (LegacyDomain::Journal, trim(journal)),
-        (LegacyDomain::Market, trim(MARKET)),
+        (LegacyDomain::Market, trim(market)),
     ];
     let mut parts = String::from("{");
     let mut first = true;
@@ -594,7 +689,7 @@ fn build_input(
     );
     LegacySnapshotInput::new(vec![
         LegacyStorageEntry::from_text("sector_bourse.root", root),
-        LegacyStorageEntry::from_text(domain_key(LegacyDomain::Market), trim(MARKET)),
+        LegacyStorageEntry::from_text(domain_key(LegacyDomain::Market), trim(market)),
         LegacyStorageEntry::from_text(domain_key(LegacyDomain::Accounts), trim(accounts)),
         LegacyStorageEntry::from_text(domain_key(LegacyDomain::Companies), trim(COMPANIES)),
         LegacyStorageEntry::from_text(domain_key(LegacyDomain::Corporate), trim(corporate)),

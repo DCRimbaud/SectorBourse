@@ -3,7 +3,7 @@
 //! Crate：sxb-application
 //!
 //! 职责：
-//!   保存不可变成交 owner 快照，维护连续市场状态父链、已提交成交记录、共享冲击策略和规范状态哈希。
+//!   保存不可变成交 owner 快照，维护连续市场状态父链、已提交成交记录、共享冲击策略和规范状态哈希，并提供只读导入复用的规范字段入口。
 //!
 //! 边界与不变量：
 //!   只保存内存值，不读写文件、不调用游戏 API、不发布记录，也不拥有物理 generation 键。
@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   市场历史和成交记录必须保持无重复、连续边和稳定排序，否则恢复闭包会失效。
 //!
-//! 最近修改：2026-12-05 22:00:30 +08:00
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 use crate::{ApplicationError, ApplicationErrorCode, FillStagedCommitRecordV1};
 use std::collections::{HashMap, HashSet};
@@ -31,6 +31,73 @@ pub struct RuntimeFillSnapshotV1 {
 }
 
 impl RuntimeFillSnapshotV1 {
+    /// 严格解码一个独立市场状态对象并包装为单状态只读快照。
+    ///
+    /// 快照只借用给定来源的共享冲击策略，不发布或修改任何 owner；该入口供只读导入复用现有
+    /// 市场状态 codec，不改变生产 schema 或哈希域。
+    pub fn from_market_state_json(
+        source: &str,
+        policy_source: &Self,
+    ) -> Result<Self, ApplicationError> {
+        let state = crate::runtime_fill_snapshot_codec::decode_market_state(source)?;
+        Self::new(
+            vec![state],
+            Vec::new(),
+            policy_source.impact_transition_policy().clone(),
+        )
+    }
+
+    /// 返回单状态快照所携带市场状态对象的精确规范 JSON。
+    ///
+    /// 只有恰好包含一个状态和零条记录的包装快照可调用；失败不补默认值。
+    pub fn single_market_state_json(&self) -> Result<String, ApplicationError> {
+        let state = self
+            .market_history()
+            .first()
+            .ok_or_else(|| failure("market state snapshot history must not be empty"))?;
+        if self.market_history().len() != 1 || !self.records().is_empty() {
+            return Err(failure(
+                "single market state snapshot must contain one state and zero records",
+            ));
+        }
+        crate::runtime_fill_snapshot_codec::encode_market_state(state)
+    }
+
+    /// 把共享冲击策略的规范字段写入既有域分离哈希 writer。
+    ///
+    /// 字段顺序与快照状态哈希完全一致，只做只读校验，不改变生产 schema 或哈希域。
+    pub fn append_policy_fields(
+        writer: &mut CanonicalWriter,
+        snapshot: &Self,
+    ) -> Result<(), ApplicationError> {
+        append_policy(writer, snapshot.impact_transition_policy())
+    }
+
+    /// 把指定市场状态的规范字段写入既有域分离哈希 writer。
+    ///
+    /// 索引必须落在快照历史内；字段顺序与快照状态哈希完全一致。
+    pub fn append_market_state_fields(
+        writer: &mut CanonicalWriter,
+        snapshot: &Self,
+        index: usize,
+    ) -> Result<(), ApplicationError> {
+        let state = snapshot
+            .market_history()
+            .get(index)
+            .ok_or_else(|| failure("market state index is outside snapshot history"))?;
+        append_market_state(writer, state)
+    }
+
+    /// 把一条完整成交记录的规范字段写入既有域分离哈希 writer。
+    ///
+    /// 复用的字段顺序与快照状态哈希完全一致；调用方负责选择只读校验使用的哈希域。
+    pub fn append_record_fields(
+        writer: &mut CanonicalWriter,
+        record: &FillStagedCommitRecordV1,
+    ) -> Result<(), ApplicationError> {
+        append_record(writer, record)
+    }
+
     /// 创建并校验完整成交 owner 快照。
     pub fn new(
         market_history: Vec<FillStagedCommitMarketStateV1>,
@@ -92,12 +159,7 @@ impl RuntimeFillSnapshotV1 {
         append_policy(&mut writer, &self.impact_transition_policy)?;
         text(&mut writer, &self.market_history.len().to_string())?;
         for state in &self.market_history {
-            text(&mut writer, state.snapshot().snapshot_hash())?;
-            text(&mut writer, state.day_state().liquidity_day_state_hash())?;
-            text(&mut writer, state.impact_state().impact_state_hash())?;
-            text(&mut writer, state.instrument_status().persisted_name())?;
-            text(&mut writer, state.availability().persisted_name())?;
-            text(&mut writer, &state.executable_price().raw().to_string())?;
+            append_market_state(&mut writer, state)?;
         }
         text(&mut writer, &self.records.len().to_string())?;
         for record in &self.records {
@@ -321,6 +383,18 @@ fn append_policy(
         text(writer, &value)?;
     }
     Ok(())
+}
+
+fn append_market_state(
+    writer: &mut CanonicalWriter,
+    state: &FillStagedCommitMarketStateV1,
+) -> Result<(), ApplicationError> {
+    text(writer, state.snapshot().snapshot_hash())?;
+    text(writer, state.day_state().liquidity_day_state_hash())?;
+    text(writer, state.impact_state().impact_state_hash())?;
+    text(writer, state.instrument_status().persisted_name())?;
+    text(writer, state.availability().persisted_name())?;
+    text(writer, &state.executable_price().raw().to_string())
 }
 
 fn append_record(

@@ -3,7 +3,7 @@
 //! Crate：sxb-application
 //!
 //! 职责：
-//!   按冻结字段顺序和可空字段规则严格编解码成交 owner 快照，并验证规范源文本与状态哈希。
+//!   按冻结字段顺序和可空字段规则严格编解码成交 owner 快照及独立市场状态，并验证规范源文本与状态哈希。
 //!
 //! 边界与不变量：
 //!   不访问文件、存档、UI、JNI 或发布路径。
@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   字段顺序、枚举名称和数组顺序任一处漂移都会破坏冻结跨语言兼容向量。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 use crate::{
     ApplicationError, ApplicationErrorCode, FillStagedCommitRecordV1,
@@ -112,6 +112,32 @@ pub fn decode(source: &str) -> Result<RuntimeFillSnapshotV1, ApplicationError> {
         return Err(failure("fill snapshot is not canonical"));
     }
     Ok(snapshot)
+}
+
+pub(crate) fn decode_market_state(
+    source: &str,
+) -> Result<FillStagedCommitMarketStateV1, ApplicationError> {
+    if source.len() > MAX_CANONICAL_CHARS {
+        return Err(failure("market state exceeds the character limit"));
+    }
+    let dto: MarketDto = serde_json::from_str(source)
+        .map_err(|error| failure(format!("market state JSON decoding failed: {error}")))?;
+    let state = market_from_dto(&dto)?;
+    if encode_market_state(&state)? != source {
+        return Err(failure("market state is not canonical"));
+    }
+    Ok(state)
+}
+
+pub(crate) fn encode_market_state(
+    state: &FillStagedCommitMarketStateV1,
+) -> Result<String, ApplicationError> {
+    let encoded = serde_json::to_string(&MarketDto::from(state))
+        .map_err(|error| failure(format!("market state JSON encoding failed: {error}")))?;
+    if encoded.len() > MAX_CANONICAL_CHARS {
+        return Err(failure("market state exceeds the character limit"));
+    }
+    Ok(encoded)
 }
 
 #[derive(Deserialize, Serialize)]

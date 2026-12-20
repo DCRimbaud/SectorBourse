@@ -9,7 +9,7 @@
 //!   只消费内存中的原始字节并调用不可变解码器，不写 StateStore、JNI 或生产路径；缺域或解码失败不补空对象。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区与参与者上下文仍无等价 Rust 强类型模型，显式返回稳定缺口；ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
+//!   带非空参与者上下文的市场状态仍无等价 Rust 强类型模型，显式返回稳定缺口；ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
 //!
 //! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
@@ -22,7 +22,10 @@ use crate::legacy_accounts_codec::{
 };
 use crate::legacy_journal_codec::decode_journal_v3_plus;
 use crate::legacy_json::LegacyLedgerIndex;
-use crate::legacy_market_codec::{decode_market as decode_legacy_market, MarketCodecError};
+use crate::legacy_market_codec::{
+    decode_market as decode_legacy_market, DecodedMarket, MarketCodecError,
+};
+use crate::legacy_sealed_market_codec::LegacySealedMarketPortfolioV1;
 use crate::model::{
     LegacyDomain, LegacyDomainSummary, LegacyHistoryKind, LegacyImportPreview, LegacyImportStatus,
     LegacySnapshotInput, ROOT_KEY,
@@ -144,10 +147,8 @@ pub enum LegacyGapCode {
     RootBusinessDecoderFailed,
     /// MARKET 已识别但当前 Rust 缺少该版本完整业务解码器。
     MarketBusinessDecoderUnavailable,
-    /// MARKET v2-v4 事务引用需要已成功解码的同代 ACCOUNTS 账本。
+    /// MARKET v2-v5 事务引用需要已成功解码的同代 ACCOUNTS 账本。
     MarketLedgerIndexUnavailable,
-    /// MARKET v5 sealed 分区缺少现有 Rust 强类型业务解码器。
-    MarketSealedBusinessDecoderUnavailable,
     /// MARKET v2-v4 含参与者上下文等当前 Rust 不支持的旧组件。
     MarketReferencedShapeUnsupported,
     /// MARKET 强类型业务解码失败。
@@ -191,9 +192,6 @@ impl LegacyGapCode {
             Self::RootBusinessDecoderFailed => "ROOT_BUSINESS_DECODER_FAILED",
             Self::MarketBusinessDecoderUnavailable => "MARKET_BUSINESS_DECODER_UNAVAILABLE",
             Self::MarketLedgerIndexUnavailable => "MARKET_LEDGER_INDEX_UNAVAILABLE",
-            Self::MarketSealedBusinessDecoderUnavailable => {
-                "MARKET_SEALED_BUSINESS_DECODER_UNAVAILABLE"
-            }
             Self::MarketReferencedShapeUnsupported => "MARKET_REFERENCED_SHAPE_UNSUPPORTED",
             Self::MarketBusinessDecoderFailed => "MARKET_BUSINESS_DECODER_FAILED",
             Self::AccountsBusinessDecoderUnavailable => "ACCOUNTS_BUSINESS_DECODER_UNAVAILABLE",
@@ -216,7 +214,7 @@ impl LegacyGapCode {
     }
 }
 
-/// 已闭合 MARKET v1-v4 载体在规范化前后的结构类别。
+/// 已闭合 MARKET v1-v5 载体在规范化前后的结构类别。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum LegacyMarketRepresentation {
@@ -300,7 +298,10 @@ impl LegacyRootModel {
     }
 }
 
-/// 已闭合 MARKET v1-v4 的不可变只读业务摘要。
+/// 已闭合 MARKET v1-v5 的不可变只读业务模型。
+///
+/// 除兼容查询用的计数与 hash 外，模型保留完整强类型载荷；v5 sealed 载荷包含近期市场状态、
+/// 完整保留记录、归档封条、展示历史与移除前缀承诺，不以摘要替代已保留的源历史。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct LegacyMarketModel {
     encoding_version: u32,
@@ -311,6 +312,17 @@ pub struct LegacyMarketModel {
     market_state_count: u64,
     fill_record_count: u64,
     state_hash: String,
+    #[serde(skip)]
+    payload: LegacyMarketPayload,
+}
+
+/// MARKET 强类型重建载荷。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum LegacyMarketPayload {
+    /// v1-v4 完整历史 portfolio，包含裸单市场的单 lane 包装结果。
+    Full(RuntimeFillPortfolioSnapshotV1),
+    /// v5 sealed portfolio，包含近期窗口、归档封条和展示历史。
+    Sealed(LegacySealedMarketPortfolioV1),
 }
 
 impl LegacyMarketModel {
@@ -339,12 +351,12 @@ impl LegacyMarketModel {
     pub fn instrument_ids(&self) -> &[String] {
         &self.instrument_ids
     }
-    /// 返回全部 lane 的市场状态总数。
+    /// 返回完整重建载荷中可验证的市场状态总数；v5 仅计近期窗口内仍保存的完整状态。
     #[must_use]
     pub const fn market_state_count(&self) -> u64 {
         self.market_state_count
     }
-    /// 返回全部 lane 的 fill journal 记录总数。
+    /// 返回完整记录与归档封条的总数；v5 归档记录由其不可逆封条计数。
     #[must_use]
     pub const fn fill_record_count(&self) -> u64 {
         self.fill_record_count
@@ -353,6 +365,27 @@ impl LegacyMarketModel {
     #[must_use]
     pub fn state_hash(&self) -> &str {
         &self.state_hash
+    }
+    /// 返回完整强类型重建载荷。
+    #[must_use]
+    pub const fn payload(&self) -> &LegacyMarketPayload {
+        &self.payload
+    }
+    /// 返回 v1-v4 完整 portfolio；v5 sealed 载荷返回空。
+    #[must_use]
+    pub const fn full_portfolio(&self) -> Option<&RuntimeFillPortfolioSnapshotV1> {
+        match &self.payload {
+            LegacyMarketPayload::Full(portfolio) => Some(portfolio),
+            LegacyMarketPayload::Sealed(_) => None,
+        }
+    }
+    /// 返回 v5 sealed portfolio；v1-v4 载荷返回空。
+    #[must_use]
+    pub const fn sealed_portfolio(&self) -> Option<&LegacySealedMarketPortfolioV1> {
+        match &self.payload {
+            LegacyMarketPayload::Full(_) => None,
+            LegacyMarketPayload::Sealed(portfolio) => Some(portfolio),
+        }
     }
 }
 
@@ -762,7 +795,7 @@ impl LegacyJournalModel {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum LegacyDomainModel {
-    /// MARKET v1 完整模型摘要。
+    /// MARKET v1-v5 完整模型。
     Market(LegacyMarketModel),
     /// ACCOUNTS v1 完整模型摘要。
     Accounts(LegacyAccountsModel),
@@ -1191,7 +1224,11 @@ fn reconstruct_market(
             Ok(part) => match part.encode() {
                 Ok(normalized_output) => {
                     let representation = market_representation(source);
-                    let model = market_model(part.portfolio(), 1, representation);
+                    let model = market_model(
+                        LegacyMarketPayload::Full(part.portfolio().clone()),
+                        1,
+                        representation,
+                    );
                     DomainAttempt::Complete(CompleteAttempt {
                         model: Box::new(LegacyDomainModel::Market(model)),
                         normalized_output,
@@ -1206,18 +1243,6 @@ fn reconstruct_market(
     let Some(version) = version else {
         return market_failure(source, None, "MARKET 版本缺失。".to_owned());
     };
-    if version == 5 {
-        return DomainAttempt::Gap {
-            normalized_output: normalized_market_output(source),
-            gap: LegacyReconstructionGap::new(
-                LegacyGapCode::MarketSealedBusinessDecoderUnavailable,
-                Some(LegacyDomain::Market),
-                Some(version),
-                "MARKET v5 已通过结构和封装预检，但当前 Rust 缺少 sealed_fills 强类型业务解码模型；未伪造归档封条、前缀链或展示历史。",
-                MARKET_SEALED_EVIDENCE,
-            ),
-        };
-    }
     let Some(ledger) = ledger else {
         return DomainAttempt::Gap {
             normalized_output: normalized_market_output(source),
@@ -1225,7 +1250,7 @@ fn reconstruct_market(
                 LegacyGapCode::MarketLedgerIndexUnavailable,
                 Some(LegacyDomain::Market),
                 Some(version),
-                "MARKET v2-v4 的事务引用需要同代 ACCOUNTS 强类型账本索引；ACCOUNTS 未成功重建，禁止跳过引用校验。",
+                "MARKET v2-v5 的事务引用需要同代 ACCOUNTS 强类型账本索引；ACCOUNTS 未成功重建，禁止跳过引用校验。",
                 MARKET_LEDGER_EVIDENCE,
             ),
         };
@@ -1241,32 +1266,40 @@ fn reconstruct_market(
         }
     };
     match decode_legacy_market(source, version, generation_id, &index) {
-        Ok(decoded) => DomainAttempt::Complete(CompleteAttempt {
-            model: Box::new(LegacyDomainModel::Market(market_model(
-                &decoded.portfolio,
-                version,
-                market_representation(source),
-            ))),
-            normalized_output: decoded.normalized_output,
-            normalized_output_is_canonical: true,
-        }),
-        Err(MarketCodecError::SealedSnapshotUnavailable) => DomainAttempt::Gap {
-            normalized_output: normalized_market_output(source),
-            gap: LegacyReconstructionGap::new(
-                LegacyGapCode::MarketSealedBusinessDecoderUnavailable,
-                Some(LegacyDomain::Market),
-                Some(version),
-                "MARKET v5 sealed_fills 尚无等价 Rust 强类型业务解码器。",
-                MARKET_SEALED_EVIDENCE,
-            ),
-        },
+        Ok(decoded) => {
+            let (payload, normalized_output) = match decoded {
+                DecodedMarket::Full {
+                    portfolio,
+                    normalized_output,
+                } => (
+                    LegacyMarketPayload::Full(portfolio),
+                    normalized_output,
+                ),
+                DecodedMarket::Sealed {
+                    portfolio,
+                    normalized_output,
+                } => (
+                    LegacyMarketPayload::Sealed(portfolio),
+                    normalized_output,
+                ),
+            };
+            DomainAttempt::Complete(CompleteAttempt {
+                model: Box::new(LegacyDomainModel::Market(market_model(
+                    payload,
+                    version,
+                    market_representation(source),
+                ))),
+                normalized_output,
+                normalized_output_is_canonical: true,
+            })
+        }
         Err(MarketCodecError::ParticipantContextUnsupported) => DomainAttempt::Gap {
             normalized_output: normalized_market_output(source),
             gap: LegacyReconstructionGap::new(
                 LegacyGapCode::MarketReferencedShapeUnsupported,
                 Some(LegacyDomain::Market),
                 Some(version),
-                "MARKET 旧 fill 快照携带 participant_context_payload，当前 Rust 强类型模型无法无损表达。",
+                "MARKET 旧 fill 快照携带非空 participant_context_payload，当前 Rust 强类型模型无法无损表达。",
                 MARKET_REFERENCED_EVIDENCE,
             ),
         },
@@ -1277,7 +1310,11 @@ fn reconstruct_market(
                 Some(LegacyDomain::Market),
                 Some(version),
                 format!("MARKET v{version} 引用式业务解码失败：{message}"),
-                MARKET_REFERENCED_EVIDENCE,
+                if version == 5 {
+                    MARKET_SEALED_EVIDENCE
+                } else {
+                    MARKET_REFERENCED_EVIDENCE
+                },
             ),
         },
     }
@@ -1294,29 +1331,55 @@ fn market_representation(source: &str) -> LegacyMarketRepresentation {
 }
 
 fn market_model(
-    portfolio: &RuntimeFillPortfolioSnapshotV1,
+    payload: LegacyMarketPayload,
     encoding_version: u32,
     representation: LegacyMarketRepresentation,
 ) -> LegacyMarketModel {
-    let market_state_count = portfolio
-        .markets()
-        .values()
-        .map(|lane| lane.market_history().len() as u64)
-        .sum();
-    let fill_record_count = portfolio
-        .markets()
-        .values()
-        .map(|lane| lane.records().len() as u64)
-        .sum();
+    let (
+        generation_id,
+        primary_instrument_id,
+        instrument_ids,
+        market_state_count,
+        fill_record_count,
+        state_hash,
+    ) = match &payload {
+        LegacyMarketPayload::Full(portfolio) => (
+            portfolio.generation_id().to_owned(),
+            portfolio.primary_instrument_id().to_owned(),
+            portfolio.instrument_ids().to_vec(),
+            portfolio
+                .markets()
+                .values()
+                .map(|lane| lane.market_history().len() as u64)
+                .sum(),
+            portfolio
+                .markets()
+                .values()
+                .map(|lane| lane.records().len() as u64)
+                .sum(),
+            portfolio.state_hash().to_owned(),
+        ),
+        LegacyMarketPayload::Sealed(portfolio) => (
+            portfolio.generation_id().to_owned(),
+            portfolio.primary_instrument_id().to_owned(),
+            portfolio.instrument_ids().to_vec(),
+            portfolio.retained_market_state_count(),
+            portfolio
+                .retained_fill_record_count()
+                .saturating_add(portfolio.archived_fill_record_count()),
+            portfolio.state_hash().to_owned(),
+        ),
+    };
     LegacyMarketModel {
         encoding_version,
         representation,
-        generation_id: portfolio.generation_id().to_owned(),
-        primary_instrument_id: portfolio.primary_instrument_id().to_owned(),
-        instrument_ids: portfolio.instrument_ids().to_vec(),
+        generation_id,
+        primary_instrument_id,
+        instrument_ids,
         market_state_count,
         fill_record_count,
-        state_hash: portfolio.state_hash().to_owned(),
+        state_hash,
+        payload,
     }
 }
 

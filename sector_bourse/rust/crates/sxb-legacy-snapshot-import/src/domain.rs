@@ -3,7 +3,7 @@
 //! Crate：sxb-legacy-snapshot-import
 //!
 //! 职责：
-//!   严格识别 MARKET、ACCOUNTS、COMPANIES、CORPORATE、HISTORY、JOURNAL 的旧外层版本与关键包装。
+//!   严格识别 MARKET（含 v5 sealed 根字段）、ACCOUNTS、COMPANIES、CORPORATE、HISTORY、JOURNAL 的旧外层版本与关键包装。
 //!
 //! 边界与不变量：
 //!   不执行迁移或写状态；未支持的版本明确返回 UNSUPPORTED，已知版本缺少字段或哈希不闭合立即阻断。
@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   第一段核心只重算根、manifest、HISTORY、组合 JOURNAL 外层与紧凑信封哈希；深层业务哈希由后续领域 codec 接管。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::diagnostics::ParserIssue;
@@ -39,6 +39,25 @@ const MARKET_LEGACY_SNAPSHOT_KEYS: &[&str] = &[
     "impact_policy",
     "market_history",
     "journal_records",
+    "state_hash",
+];
+const MARKET_SEALED_KEYS_CURRENT: &[&str] = &[
+    "schema_version",
+    "canonical_encoding_version",
+    "initial_market_state",
+    "retained_snapshot",
+    "archived_records",
+    "display_history",
+    "removed_prefix_digest",
+    "state_hash",
+];
+const MARKET_SEALED_KEYS_LEGACY: &[&str] = &[
+    "schema_version",
+    "canonical_encoding_version",
+    "initial_market_state",
+    "retained_snapshot",
+    "archived_records",
+    "removed_prefix_digest",
     "state_hash",
 ];
 const MARKET_POLICY_KEYS: &[&str] = &[
@@ -636,6 +655,11 @@ fn validate_expanded_market(
                     "MARKET v5 sealed_fills 必须使用 canonical_encoding_version 2。",
                 ));
             }
+            validate_sealed_market_snapshot(
+                fills,
+                inner_schema,
+                &format!("{item_path}.{expected_fills_key}"),
+            )?;
         } else if inner_schema != 1 {
             return Err(unsupported(
                 format!("{item_path}.{expected_fills_key}.schema_version"),
@@ -672,6 +696,52 @@ fn validate_expanded_market(
             "state_hash",
             &format!("{item_path}.{expected_fills_key}"),
         )?;
+    }
+    Ok(())
+}
+
+fn validate_sealed_market_snapshot(
+    object: &JsonObject,
+    schema_version: u32,
+    path: &str,
+) -> Result<(), ParserIssue> {
+    let expected_keys = if schema_version == 1 {
+        MARKET_SEALED_KEYS_LEGACY
+    } else {
+        MARKET_SEALED_KEYS_CURRENT
+    };
+    require_exact_keys(object, expected_keys, path)?;
+    let _ = required_object_value(object, "initial_market_state", path)?;
+    let retained = required_object_value(object, "retained_snapshot", path)?;
+    let _ = required_object_value(object, "archived_records", path)?;
+    if schema_version == 2 {
+        let _ = required_array(object, "display_history", path)?;
+    }
+    let removed_prefix_digest = required_string(object, "removed_prefix_digest", path)?;
+    if !is_raw_sha256(&removed_prefix_digest) {
+        return Err(schema_invalid(
+            &format!("{path}.removed_prefix_digest"),
+            "removed_prefix_digest 必须是 64 位小写十六进制。",
+        ));
+    }
+    let retained_path = format!("{path}.retained_snapshot");
+    let retained_schema = required_u32(retained, "schema_version", &retained_path)?;
+    if retained_schema != 1 {
+        return Err(unsupported(
+            format!("{retained_path}.schema_version"),
+            format!("UNSUPPORTED retained fill snapshot schema version {retained_schema}."),
+            &[
+                "src/main/java/org/sectorbourse/adapters/persistence/memory/RuntimeFillSnapshotCodec.java:SCHEMA_VERSION",
+            ],
+        ));
+    }
+    let retained_encoding = required_u32(retained, "canonical_encoding_version", &retained_path)?;
+    if retained_encoding != 2 {
+        return Err(ParserIssue::rejection(
+            LegacyIssueCode::VersionMismatch,
+            format!("{retained_path}.canonical_encoding_version"),
+            "retained_snapshot 必须使用 canonical_encoding_version 2 的账本引用形态。",
+        ));
     }
     Ok(())
 }

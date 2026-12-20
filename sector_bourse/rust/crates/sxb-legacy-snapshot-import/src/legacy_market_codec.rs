@@ -3,15 +3,15 @@
 //! Crate：sxb-legacy-snapshot-import
 //!
 //! 职责：
-//!   只读还原旧 MARKET v2/v3/v4 的事务引用、路径差量、紧凑封装与裸单市场快照，并映射到现有 Rust 强类型组合快照。
+//!   只读还原旧 MARKET v2-v5 的事务引用、路径差量、sealed 分区、紧凑封装与裸单市场快照，并映射到现有 Rust 强类型模型。
 //!
 //! 边界与不变量：
-//!   v2/v4 裸单市场必须包装为单 lane portfolio 并保持规范编码；任何未闭合字段、参与者上下文或 v5 sealed 分区均显式缺口。
+//!   v2/v4 裸单市场必须包装为单 lane portfolio；v5 sealed 分区必须引用同代账本并保持完整规范编码。
 //!
 //! 已知风险：
-//!   Rust 尚无 MARKET v5 sealed 分区与参与者上下文模型；这些格式不以摘要对象冒充完整业务重建。
+//!   带非空参与者上下文的市场状态仍缺 Rust 强类型模型，必须以显式不支持形态拒绝。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::json::{parse_object, JsonValue};
@@ -19,6 +19,9 @@ use crate::legacy_json::{
     collapse_transaction_references, decode_delta_history, encode_delta_history, exact_keys,
     expand_compact_envelope, expand_transaction_references, required_array, required_array_mut,
     required_i64, required_object, required_string, set_integer, LegacyLedgerIndex,
+};
+use crate::legacy_sealed_market_codec::{
+    decode_sealed_market_portfolio_v1, LegacySealedMarketPortfolioV1, SealedMarketCodecError,
 };
 use std::collections::BTreeMap;
 use sxb_application::{
@@ -45,14 +48,19 @@ const PORTFOLIO_KEYS: &[&str] = &[
 ];
 
 #[derive(Debug)]
-pub(crate) struct DecodedMarket {
-    pub(crate) portfolio: RuntimeFillPortfolioSnapshotV1,
-    pub(crate) normalized_output: String,
+pub(crate) enum DecodedMarket {
+    Full {
+        portfolio: RuntimeFillPortfolioSnapshotV1,
+        normalized_output: String,
+    },
+    Sealed {
+        portfolio: LegacySealedMarketPortfolioV1,
+        normalized_output: String,
+    },
 }
 
 #[derive(Debug)]
 pub(crate) enum MarketCodecError {
-    SealedSnapshotUnavailable,
     ParticipantContextUnsupported,
     Invalid(String),
 }
@@ -66,6 +74,17 @@ impl From<String> for MarketCodecError {
 impl From<sxb_application::ApplicationError> for MarketCodecError {
     fn from(value: sxb_application::ApplicationError) -> Self {
         Self::Invalid(value.to_string())
+    }
+}
+
+impl From<SealedMarketCodecError> for MarketCodecError {
+    fn from(value: SealedMarketCodecError) -> Self {
+        match value {
+            SealedMarketCodecError::ParticipantContextUnsupported => {
+                Self::ParticipantContextUnsupported
+            }
+            SealedMarketCodecError::Invalid(message) => Self::Invalid(message),
+        }
     }
 }
 
@@ -90,41 +109,83 @@ pub(crate) fn decode_market(
         3 => {
             let expanded = expand_compact_envelope(source, 3, 2, "portfolio_hash")?;
             let decoded = decode_expanded_market(&expanded, 2, ledger)?;
-            if decoded.normalized_output != expanded {
+            let DecodedMarket::Full {
+                portfolio,
+                normalized_output,
+            } = decoded
+            else {
+                return Err(MarketCodecError::Invalid(
+                    "compact MARKET v3 expanded payload is not a full portfolio".to_owned(),
+                ));
+            };
+            if normalized_output != expanded {
                 return Err(MarketCodecError::Invalid(
                     "compact MARKET v3 expanded payload is not canonical v2".to_owned(),
                 ));
             }
-            verify_outer_hash(source, decoded.portfolio.state_hash())?;
-            DecodedMarket {
-                portfolio: decoded.portfolio,
+            verify_outer_hash(source, portfolio.state_hash())?;
+            DecodedMarket::Full {
+                portfolio,
                 normalized_output: source.to_owned(),
             }
         }
         4 if has_payload => {
             let expanded = expand_compact_envelope(source, 4, 4, "portfolio_hash")?;
             let decoded = decode_expanded_market(&expanded, 4, ledger)?;
-            if decoded.normalized_output != expanded {
+            let DecodedMarket::Full {
+                portfolio,
+                normalized_output,
+            } = decoded
+            else {
+                return Err(MarketCodecError::Invalid(
+                    "compact MARKET v4 expanded payload is not a full portfolio".to_owned(),
+                ));
+            };
+            if normalized_output != expanded {
                 return Err(MarketCodecError::Invalid(
                     "compact MARKET v4 expanded payload is not canonical v4".to_owned(),
                 ));
             }
-            verify_outer_hash(source, decoded.portfolio.state_hash())?;
-            DecodedMarket {
-                portfolio: decoded.portfolio,
+            verify_outer_hash(source, portfolio.state_hash())?;
+            DecodedMarket::Full {
+                portfolio,
                 normalized_output: source.to_owned(),
             }
         }
         4 if !has_markets => decode_single_market(source, 4, ledger)?,
         4 => decode_expanded_market(source, 4, ledger)?,
-        5 => return Err(MarketCodecError::SealedSnapshotUnavailable),
+        5 if has_payload => {
+            let expanded = expand_compact_envelope(source, 5, 5, "portfolio_hash")?;
+            let portfolio = decode_sealed_market_portfolio_v1(&expanded, ledger)?;
+            verify_outer_hash(source, portfolio.state_hash())?;
+            DecodedMarket::Sealed {
+                portfolio,
+                normalized_output: source.to_owned(),
+            }
+        }
+        5 if !has_markets => {
+            return Err(MarketCodecError::Invalid(
+                "MARKET v5 requires a sealed portfolio".to_owned(),
+            ));
+        }
+        5 => {
+            let portfolio = decode_sealed_market_portfolio_v1(source, ledger)?;
+            DecodedMarket::Sealed {
+                portfolio,
+                normalized_output: source.to_owned(),
+            }
+        }
         _ => {
             return Err(MarketCodecError::Invalid(format!(
                 "unsupported MARKET codec version {version}"
             )));
         }
     };
-    if decoded.portfolio.generation_id() != expected_generation.to_string() {
+    let generation = match &decoded {
+        DecodedMarket::Full { portfolio, .. } => portfolio.generation_id(),
+        DecodedMarket::Sealed { portfolio, .. } => portfolio.generation_id(),
+    };
+    if generation != expected_generation.to_string() {
         return Err(MarketCodecError::Invalid(
             "MARKET generation differs from active root generation".to_owned(),
         ));
@@ -153,7 +214,7 @@ fn decode_single_market(
         BTreeMap::from([(instrument_id, decoded_fill.snapshot)]),
     )?;
     let normalized_output = encode_runtime_fill_portfolio_snapshot(&portfolio)?;
-    Ok(DecodedMarket {
+    Ok(DecodedMarket::Full {
         portfolio,
         normalized_output,
     })
@@ -252,7 +313,7 @@ fn decode_expanded_market(
             "MARKET portfolio is not exact canonical JSON".to_owned(),
         ));
     }
-    Ok(DecodedMarket {
+    Ok(DecodedMarket::Full {
         portfolio,
         normalized_output,
     })
