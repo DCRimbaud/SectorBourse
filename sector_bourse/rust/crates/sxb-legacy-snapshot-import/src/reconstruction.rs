@@ -9,7 +9,7 @@
 //!   只消费内存中的原始字节并调用不可变解码器，不写 StateStore、JNI 或生产路径；缺域或解码失败不补空对象。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区、参与者上下文及 ACCOUNTS 引用的 `DAY` ORDER fill-policy 仍无等价 Rust 强类型模型，显式返回稳定缺口。
+//!   MARKET v5 sealed 分区与参与者上下文仍无等价 Rust 强类型模型，显式返回稳定缺口；ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
 //!
 //! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
@@ -154,8 +154,6 @@ pub enum LegacyGapCode {
     MarketBusinessDecoderFailed,
     /// ACCOUNTS 已识别但当前 Rust 缺少该版本完整业务解码器。
     AccountsBusinessDecoderUnavailable,
-    /// ACCOUNTS 引用的 ORDER v6 使用 `DAY` fill-policy，现有 Rust 路径无法无损重建。
-    AccountsReferencedOrderFillPolicyUnsupported,
     /// ACCOUNTS v1 强类型解码失败。
     AccountsBusinessDecoderFailed,
     /// COMPANIES 强类型解码失败。
@@ -199,9 +197,6 @@ impl LegacyGapCode {
             Self::MarketReferencedShapeUnsupported => "MARKET_REFERENCED_SHAPE_UNSUPPORTED",
             Self::MarketBusinessDecoderFailed => "MARKET_BUSINESS_DECODER_FAILED",
             Self::AccountsBusinessDecoderUnavailable => "ACCOUNTS_BUSINESS_DECODER_UNAVAILABLE",
-            Self::AccountsReferencedOrderFillPolicyUnsupported => {
-                "ACCOUNTS_REFERENCED_ORDER_FILL_POLICY_UNSUPPORTED"
-            }
             Self::AccountsBusinessDecoderFailed => "ACCOUNTS_BUSINESS_DECODER_FAILED",
             Self::CompaniesBusinessDecoderFailed => "COMPANIES_BUSINESS_DECODER_FAILED",
             Self::CorporateRequiresCompaniesReconstruction => {
@@ -1419,19 +1414,6 @@ fn reconstruct_accounts(
                 normalized_output_is_canonical: true,
             }),
             Some(decoded.part.ledger().clone()),
-        ),
-        Err(AccountsCodecError::ReferencedOrderFillPolicyUnsupported) => (
-            DomainAttempt::Gap {
-                normalized_output: normalized,
-                gap: LegacyReconstructionGap::new(
-                    LegacyGapCode::AccountsReferencedOrderFillPolicyUnsupported,
-                    Some(LegacyDomain::Accounts),
-                    Some(version),
-                    "ACCOUNTS 引用的 ORDER v6 使用非默认 fill-policy，当前 Rust 订单强类型 codec 无法无损表达该字段。",
-                    ACCOUNTS_REFERENCED_EVIDENCE,
-                ),
-            },
-            ledger,
         ),
         Err(AccountsCodecError::Invalid(message)) => (
             DomainAttempt::Gap {

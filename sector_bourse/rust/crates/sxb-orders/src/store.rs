@@ -694,7 +694,9 @@ impl InMemoryOrderOwner {
             })?;
         let next_remaining = Quantity::from_units(next_remaining_units)?;
         let full = next_remaining_units == 0;
-        let remain_active = !full && order.fill_policy() == OrderFillPolicy::RemainingActive;
+        validate_fill_policy_semantics(&order, command, tick_command.as_ref(), full)?;
+        let remain_active = !full
+            && fill_policy_keeps_remainder_active(order.fill_policy(), command.expire_remainder());
         let final_status = if full {
             OrderStatus::Completed
         } else if remain_active {
@@ -1593,15 +1595,26 @@ impl InMemoryOrderOwner {
             let order = self
                 .order(command.account_id(), command.order_id())
                 .ok_or_else(|| invalid("fill order is missing"))?;
+            validate_fill_policy_semantics(
+                order,
+                command,
+                fill.tick_command(),
+                fill.resulting_order_status() == OrderStatus::Completed,
+            )?;
             if order.generation_id() != command.generation_id()
                 || fill.resulting_order_version() > order.version()
                 || (fill.resulting_order_version() == order.version()
                     && order.status() != fill.resulting_order_status())
                 || (!fill.resulting_order_status().is_terminal()
-                    && !(order.fill_policy() == OrderFillPolicy::RemainingActive
-                        && fill.resulting_order_status() == OrderStatus::PartiallyFilled))
+                    && !(fill_policy_keeps_remainder_active(
+                        order.fill_policy(),
+                        command.expire_remainder(),
+                    ) && fill.resulting_order_status() == OrderStatus::PartiallyFilled))
                 || (fill.resulting_order_version() < order.version()
-                    && order.fill_policy() != OrderFillPolicy::RemainingActive)
+                    && !matches!(
+                        order.fill_policy(),
+                        OrderFillPolicy::RemainingActive | OrderFillPolicy::Day
+                    ))
                 || fill.resulting_lot_version() == 0
                 || command.expected_order_version() >= fill.resulting_order_version()
             {
@@ -1951,32 +1964,67 @@ fn validate_fill_remainder(
     if executable > requested {
         return Err(invalid("fill exceeds requested quantity"));
     }
-    if order.fill_policy() == OrderFillPolicy::RemainingActive {
+    if order.fill_policy() == OrderFillPolicy::RemainingActive && command.expire_remainder() {
+        return Err(invalid("REMAINING_ACTIVE cannot expire the remainder"));
+    }
+    if order.fill_policy() == OrderFillPolicy::Day && command.expire_remainder() {
+        if order.status() != OrderStatus::Expired
+            || order.reason_code() != Some(OrderReasonCode::DayExpired)
+            || order.remaining_quantity().units() == 0
+            || order.remaining_quantity().units() >= requested
+        {
+            return Err(invalid("DAY partial expiry matrix is inconsistent"));
+        }
+        let remainder = command
+            .remainder_instruction()
+            .ok_or_else(|| invalid("DAY partial expiry remainder evidence is missing"))?;
+        if remainder.intent_id() != order.order_id()
+            || remainder.remaining_quantity() != order.remaining_quantity()
+            || remainder.action() != crate::RemainderAction::Expire
+            || command.proposal().remainder_instruction_id()
+                != Some(remainder.remainder_instruction_id())
+        {
+            return Err(invalid(
+                "DAY partial expiry remainder evidence is inconsistent",
+            ));
+        }
+        return Ok(());
+    }
+    if matches!(
+        order.fill_policy(),
+        OrderFillPolicy::RemainingActive | OrderFillPolicy::Day
+    ) {
         if order.status() == OrderStatus::Completed {
             if order.reason_code() != Some(OrderReasonCode::Completed)
                 || order.remaining_quantity().units() != 0
                 || command.remainder_instruction().is_some()
                 || command.proposal().remainder_instruction_id().is_some()
             {
-                return Err(invalid("auto-batch final fill matrix is inconsistent"));
+                return Err(invalid(
+                    "remainder-active final fill matrix is inconsistent",
+                ));
             }
             return Ok(());
         }
         if order.status() != OrderStatus::PartiallyFilled
             || order.reason_code() != Some(OrderReasonCode::Accepted)
+            || order.remaining_quantity().units() == 0
+            || order.remaining_quantity().units() >= requested
         {
-            return Err(invalid("auto-batch partial fill matrix is inconsistent"));
+            return Err(invalid(
+                "remainder-active partial fill matrix is inconsistent",
+            ));
         }
         let remainder = command
             .remainder_instruction()
-            .ok_or_else(|| invalid("auto-batch remainder evidence is missing"))?;
+            .ok_or_else(|| invalid("remainder-active evidence is missing"))?;
         if remainder.intent_id() != order.order_id()
             || remainder.remaining_quantity() != order.remaining_quantity()
             || remainder.action() != crate::RemainderAction::RemainActive
             || command.proposal().remainder_instruction_id()
                 != Some(remainder.remainder_instruction_id())
         {
-            return Err(invalid("auto-batch remainder evidence is inconsistent"));
+            return Err(invalid("remainder-active evidence is inconsistent"));
         }
         return Ok(());
     }
@@ -2253,8 +2301,10 @@ fn validate_fill_event(
         .events(order.account_id(), order.order_id())
         .get(event_index)
         .ok_or_else(|| invalid("fill event index is outside order history"))?;
-    let expected_delta = if order.fill_policy() == OrderFillPolicy::RemainingActive
-        && fill.resulting_order_status() == OrderStatus::PartiallyFilled
+    let expected_delta = if fill_policy_keeps_remainder_active(
+        order.fill_policy(),
+        fill.command().expire_remainder(),
+    ) && fill.resulting_order_status() == OrderStatus::PartiallyFilled
     {
         0
     } else if order.side() == crate::OrderSide::Buy || reservation.kind().is_short_open() {
@@ -2275,6 +2325,48 @@ fn validate_fill_event(
         || event.reservation_delta().minor_units() != expected_delta
     {
         return Err(invalid("fill terminal event evidence is inconsistent"));
+    }
+    Ok(())
+}
+
+fn fill_policy_keeps_remainder_active(
+    fill_policy: OrderFillPolicy,
+    expire_remainder: bool,
+) -> bool {
+    match fill_policy {
+        OrderFillPolicy::PartialCancel => false,
+        OrderFillPolicy::RemainingActive => true,
+        OrderFillPolicy::Day => !expire_remainder,
+    }
+}
+
+fn validate_fill_policy_semantics(
+    order: &OrderV2,
+    command: &crate::CashFillExecutionCommandV1,
+    tick_command: Option<&CashTradingTickCommandV1>,
+    full: bool,
+) -> Result<(), OrderError> {
+    if order.fill_policy() == OrderFillPolicy::RemainingActive && command.expire_remainder() {
+        return Err(invalid("REMAINING_ACTIVE cannot expire the remainder"));
+    }
+    if order.fill_policy() != OrderFillPolicy::Day {
+        return Ok(());
+    }
+    if order.time_in_force() != crate::TimeInForce::Day {
+        return Err(invalid("DAY fill policy requires DAY time in force"));
+    }
+    if full {
+        if command.expire_remainder() {
+            return Err(invalid("completed DAY fill cannot expire a remainder"));
+        }
+        return Ok(());
+    }
+    if let Some(tick) = tick_command {
+        let expires_at_final_tick =
+            tick.day_tick_fence() == crate::ExecutionDayTickFenceV1::FinalTickOfDay;
+        if command.expire_remainder() != expires_at_final_tick {
+            return Err(invalid("DAY fill expiry differs from day tick fence"));
+        }
     }
     Ok(())
 }

@@ -1,4 +1,6 @@
 //! 不可变阶段 3 现金订单及其合法状态迁移。
+//! 边界：构造时闭合订单字段、数量、有效期与 fill-policy 组合；状态迁移不得改写这些条款。
+//! 最近修改：2026-12-20
 
 use crate::advanced::{AdvancedOrderSpecV1, AdvancedOrderTermsV1, TriggerLockV1};
 use crate::contracts::{OrderFillPolicy, OrderReasonCode, OrderStatus, OrderType, TimeInForce};
@@ -182,25 +184,12 @@ impl OrderV2 {
             ));
         }
         validate_order_fields(order_type, limit_price, trigger_price, protection_bps)?;
-        if !matches!(
+        validate_fill_policy(
+            order_type,
+            time_in_force,
+            advanced_terms.is_some(),
             fill_policy,
-            OrderFillPolicy::PartialCancel | OrderFillPolicy::RemainingActive
-        ) {
-            return Err(error(
-                OrderErrorCode::UnsupportedFillPolicy,
-                "order fill policy must be PARTIAL_CANCEL or REMAINING_ACTIVE",
-            ));
-        }
-        if fill_policy == OrderFillPolicy::RemainingActive
-            && (time_in_force != TimeInForce::Gtc
-                || order_type == OrderType::BasicStop
-                || advanced_terms.is_some())
-        {
-            return Err(error(
-                OrderErrorCode::UnsupportedFillPolicy,
-                "REMAINING_ACTIVE requires a GTC market or limit order without advanced terms",
-            ));
-        }
+        )?;
         let version = require_positive_i64(version, "version")?;
         let idempotency_key = require_identifier(idempotency_key, "idempotencyKey", 256)?;
         let created_moment = require_non_negative_i64(created_moment, "createdMoment")?;
@@ -614,4 +603,31 @@ pub(crate) fn validate_order_fields(
         ));
     }
     Ok(())
+}
+
+pub(crate) fn validate_fill_policy(
+    order_type: OrderType,
+    time_in_force: TimeInForce,
+    has_advanced_terms: bool,
+    fill_policy: OrderFillPolicy,
+) -> Result<(), OrderError> {
+    match fill_policy {
+        OrderFillPolicy::PartialCancel => Ok(()),
+        OrderFillPolicy::RemainingActive
+            if time_in_force != TimeInForce::Gtc
+                || has_advanced_terms
+                || order_type == OrderType::BasicStop =>
+        {
+            Err(error(
+                OrderErrorCode::UnsupportedFillPolicy,
+                "REMAINING_ACTIVE requires a GTC market or limit order without advanced terms",
+            ))
+        }
+        OrderFillPolicy::RemainingActive => Ok(()),
+        OrderFillPolicy::Day if time_in_force != TimeInForce::Day => Err(error(
+            OrderErrorCode::UnsupportedFillPolicy,
+            "DAY fill policy requires DAY time in force",
+        )),
+        OrderFillPolicy::Day => Ok(()),
+    }
 }

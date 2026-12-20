@@ -6,10 +6,10 @@
 //!   只读还原旧 ACCOUNTS v2/v3 的同代账本事务引用与紧凑封装，并复用现有 Rust ACCOUNTS 强类型解码器。
 //!
 //! 边界与不变量：
-//!   账本引用、订单版本、杠杆字段和账户状态哈希必须全部闭合；Rust 尚无等价语义的 fill-policy 返回稳定缺口。
+//!   账本引用、订单版本、杠杆字段、fill-policy 组合和账户状态哈希必须全部闭合。
 //!
 //! 已知风险：
-//!   `DAY` fill-policy 尚不能由现有订单提交命令类型无损承载，继续显式拒绝；`REMAINING_ACTIVE` 已按强类型字段还原。
+//!   仅接受生产订单 owner 可验证的 fill-policy 组合；未知策略、非法组合和非规范输入均显式拒绝，不补默认值。
 //!
 //! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
@@ -21,7 +21,9 @@ use crate::legacy_json::{
     required_object_mut, required_string, set_integer, LegacyLedgerIndex,
 };
 use sxb_ledger::{decode_snapshot as decode_ledger_snapshot, LedgerSnapshot};
-use sxb_orders::{decode_order_snapshot, encode_order_snapshot, RuntimeCashOrderSnapshotV1};
+use sxb_orders::{
+    decode_order_snapshot, encode_order_snapshot, InMemoryOrderOwner, RuntimeCashOrderSnapshotV1,
+};
 use sxb_statestore::{decode_accounts_part, encode_accounts_part, AccountsPartV1};
 
 const ACCOUNTS_KEYS: &[&str] = &[
@@ -57,7 +59,6 @@ pub(crate) struct DecodedAccounts {
 
 #[derive(Debug)]
 pub(crate) enum AccountsCodecError {
-    ReferencedOrderFillPolicyUnsupported,
     Invalid(String),
 }
 
@@ -189,10 +190,7 @@ fn decode_referenced_orders(
             "referenced ORDER canonical_encoding_version must be v5 or v6".to_owned(),
         ));
     }
-    let has_unsupported_fill_policy = inspect_fill_policy(&object, version)?;
-    if has_unsupported_fill_policy {
-        return Err(AccountsCodecError::ReferencedOrderFillPolicyUnsupported);
-    }
+    inspect_fill_policy(&object, version)?;
 
     let mut expanded = object.clone();
     expand_transaction_references(required_array_mut(&mut expanded, "fills")?, ledger)?;
@@ -217,6 +215,9 @@ fn decode_referenced_orders(
             "referenced ORDER snapshot does not close against the Rust order decoder".to_owned(),
         ));
     };
+    InMemoryOrderOwner::restore_snapshot(snapshot.clone()).map_err(|error| {
+        AccountsCodecError::Invalid(format!("referenced ORDER owner validation failed: {error}"))
+    })?;
 
     let canonical_referenced = encode_referenced_orders_payload(&snapshot, base_version, ledger)?;
     if canonical_referenced != source {
@@ -258,13 +259,12 @@ pub(crate) fn encode_referenced_orders_payload(
     Ok(JsonValue::Object(expected).to_json_text())
 }
 
-fn inspect_fill_policy(object: &JsonObject, version: i64) -> Result<bool, AccountsCodecError> {
+fn inspect_fill_policy(object: &JsonObject, version: i64) -> Result<(), AccountsCodecError> {
     let Some(submissions) = object.get("submissions").and_then(JsonValue::as_array) else {
         return Err(AccountsCodecError::Invalid(
             "ORDER submissions must be an array".to_owned(),
         ));
     };
-    let mut has_unsupported = false;
     for submission in submissions {
         let Some(submission_object) = submission.as_object() else {
             return Err(AccountsCodecError::Invalid(
@@ -289,9 +289,6 @@ fn inspect_fill_policy(object: &JsonObject, version: i64) -> Result<bool, Accoun
                         "unknown ORDER submission fill_policy {value}"
                     )));
                 }
-                if value == "DAY" {
-                    has_unsupported = true;
-                }
             }
             Some(_) if version == 5 => {
                 return Err(AccountsCodecError::Invalid(
@@ -311,7 +308,7 @@ fn inspect_fill_policy(object: &JsonObject, version: i64) -> Result<bool, Accoun
             }
         }
     }
-    Ok(has_unsupported)
+    Ok(())
 }
 
 fn remove_reference_only_fields(
@@ -428,7 +425,10 @@ fn insert_fill_policy_fields(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sxb_orders::{OrderFillPolicy, OrderSubmissionCommandV1, RuntimeOrderSubmissionEvidenceV1};
+    use sxb_orders::{
+        OrderFillPolicy, OrderSubmissionCommandV1, OrderV2, RuntimeOrderSubmissionEvidenceV1,
+        TimeInForce,
+    };
 
     const ACCOUNTS_V2: &str = include_str!("../tests/vectors/accounts-v2.json");
 
@@ -436,9 +436,70 @@ mod tests {
         std::io::Error::other(format!("{error:?}"))
     }
 
-    #[test]
-    fn decodes_and_reencodes_referenced_order_v6_remaining_active(
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    fn rebuild_order_policy(
+        order: &OrderV2,
+        time_in_force: TimeInForce,
+        fill_policy: OrderFillPolicy,
+    ) -> Result<OrderV2, sxb_orders::OrderError> {
+        assert!(order.advanced_spec().is_none());
+        OrderV2::new(
+            order.account_id().to_owned(),
+            order.generation_id(),
+            order.order_id().to_owned(),
+            order.instrument_id().to_owned(),
+            order.order_type(),
+            order.side(),
+            order.requested_quantity(),
+            order.remaining_quantity(),
+            order.limit_price(),
+            order.trigger_price(),
+            order.protection_bps(),
+            time_in_force,
+            order.status(),
+            order.reservation_id().map(str::to_owned),
+            fill_policy,
+            order.version(),
+            order.idempotency_key().to_owned(),
+            order.created_moment(),
+            order.sequence_no(),
+            order.global_sequence_no(),
+            order.reason_code(),
+        )
+    }
+
+    fn rebuild_submission(
+        evidence: &RuntimeOrderSubmissionEvidenceV1,
+        time_in_force: TimeInForce,
+        fill_policy: OrderFillPolicy,
+    ) -> Result<RuntimeOrderSubmissionEvidenceV1, sxb_orders::OrderError> {
+        let command = evidence.command();
+        let rebuilt = OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
+            command.account_id().to_owned(),
+            command.instrument_id().to_owned(),
+            command.order_type(),
+            command.side(),
+            command.requested_quantity(),
+            command.limit_price(),
+            command.trigger_price(),
+            command.protection_bps(),
+            time_in_force,
+            command.generation_id(),
+            command.idempotency_key().to_owned(),
+            command.created_moment(),
+            command.global_sequence_no(),
+            command.advanced_spec().cloned(),
+            command.margin_leverage(),
+            fill_policy,
+        )?;
+        RuntimeOrderSubmissionEvidenceV1::new(
+            rebuilt,
+            evidence.account_id().to_owned(),
+            evidence.order_id().to_owned(),
+        )
+    }
+
+    fn decode_base_accounts_orders(
+    ) -> Result<(DecodedOrders, LegacyLedgerIndex), Box<dyn std::error::Error>> {
         let root = parse_object(ACCOUNTS_V2).map_err(io_error)?;
         let ledger_object = required_object(&root, "ledger").map_err(io_error)?;
         let ledger_snapshot = decode_ledger_snapshot(&ledger_object.to_json_text())?;
@@ -446,41 +507,28 @@ mod tests {
         let orders_object = required_object(&root, "orders").map_err(io_error)?;
         let base =
             decode_referenced_orders(&orders_object.to_json_text(), &ledger).map_err(io_error)?;
+        Ok((base, ledger))
+    }
 
+    fn build_policy_variant(
+        base: &DecodedOrders,
+        time_in_force: TimeInForce,
+        fill_policy: OrderFillPolicy,
+    ) -> Result<RuntimeCashOrderSnapshotV1, Box<dyn std::error::Error>> {
+        let orders = base
+            .snapshot
+            .orders()
+            .iter()
+            .map(|order| rebuild_order_policy(order, time_in_force, fill_policy))
+            .collect::<Result<Vec<_>, _>>()?;
         let submissions = base
             .snapshot
             .submissions()
             .iter()
-            .map(|evidence| {
-                let command = evidence.command();
-                let rebuilt =
-                    OrderSubmissionCommandV1::new_with_advanced_spec_leverage_and_fill_policy(
-                        command.account_id().to_owned(),
-                        command.instrument_id().to_owned(),
-                        command.order_type(),
-                        command.side(),
-                        command.requested_quantity(),
-                        command.limit_price(),
-                        command.trigger_price(),
-                        command.protection_bps(),
-                        command.time_in_force(),
-                        command.generation_id(),
-                        command.idempotency_key().to_owned(),
-                        command.created_moment(),
-                        command.global_sequence_no(),
-                        command.advanced_spec().cloned(),
-                        command.margin_leverage(),
-                        OrderFillPolicy::RemainingActive,
-                    )?;
-                RuntimeOrderSubmissionEvidenceV1::new(
-                    rebuilt,
-                    evidence.account_id().to_owned(),
-                    evidence.order_id().to_owned(),
-                )
-            })
+            .map(|evidence| rebuild_submission(evidence, time_in_force, fill_policy))
             .collect::<Result<Vec<_>, _>>()?;
         let mutated = RuntimeCashOrderSnapshotV1::new(
-            base.snapshot.orders().to_vec(),
+            orders,
             base.snapshot.reservations().to_vec(),
             base.snapshot.event_buckets().to_vec(),
             submissions,
@@ -490,17 +538,47 @@ mod tests {
             base.snapshot.next_sequences().clone(),
             base.snapshot.next_global_sequence(),
         )?;
-        let encoded = encode_referenced_orders_payload(&mutated, 2, &ledger).map_err(io_error)?;
+        InMemoryOrderOwner::restore_snapshot(mutated.clone())?;
+        Ok(mutated)
+    }
+
+    fn reencode_policy_variant(
+        base: &DecodedOrders,
+        ledger: &LegacyLedgerIndex,
+        time_in_force: TimeInForce,
+        fill_policy: OrderFillPolicy,
+    ) -> Result<String, Box<dyn std::error::Error>> {
+        let mutated = build_policy_variant(base, time_in_force, fill_policy)?;
+        let encoded = encode_referenced_orders_payload(&mutated, 2, ledger).map_err(io_error)?;
+        let decoded = decode_referenced_orders(&encoded, ledger).map_err(io_error)?;
+        assert_eq!(decoded.snapshot, mutated);
+        assert_eq!(decoded.canonical_referenced, encoded);
+        Ok(encoded)
+    }
+
+    #[test]
+    fn decodes_and_reencodes_referenced_order_v6_remaining_active(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let (base, ledger) = decode_base_accounts_orders()?;
+        let encoded = reencode_policy_variant(
+            &base,
+            &ledger,
+            TimeInForce::Gtc,
+            OrderFillPolicy::RemainingActive,
+        )?;
         assert!(encoded.contains("\"canonical_encoding_version\":6"));
         assert!(encoded.contains("\"fill_policy\":\"REMAINING_ACTIVE\""));
+        Ok(())
+    }
 
-        let decoded = decode_referenced_orders(&encoded, &ledger).map_err(io_error)?;
-        assert_eq!(decoded.snapshot, mutated);
-        assert_eq!(
-            decoded.snapshot.submissions()[0].command().fill_policy(),
-            OrderFillPolicy::RemainingActive
-        );
-        assert_eq!(decoded.canonical_referenced, encoded);
+    #[test]
+    fn decodes_and_reencodes_referenced_order_v6_day() -> Result<(), Box<dyn std::error::Error>> {
+        let (base, ledger) = decode_base_accounts_orders()?;
+        let encoded =
+            reencode_policy_variant(&base, &ledger, TimeInForce::Day, OrderFillPolicy::Day)?;
+        assert!(encoded.contains("\"canonical_encoding_version\":6"));
+        assert!(encoded.contains("\"time_in_force\":\"DAY\""));
+        assert!(encoded.contains("\"fill_policy\":\"DAY\""));
         Ok(())
     }
 }

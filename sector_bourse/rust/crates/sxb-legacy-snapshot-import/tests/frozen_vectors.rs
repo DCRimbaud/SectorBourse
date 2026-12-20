@@ -9,7 +9,7 @@
 //!   测试只构造内存输入；正向量期望值固定为常量或冻结 fixture，不调用被测 crate 生成期望。
 //!
 //! 已知风险：
-//!   MARKET v5 sealed 分区与 ACCOUNTS `DAY` ORDER fill-policy 只验证稳定缺口，不写盘。
+//!   MARKET v5 sealed 分区仍只验证稳定缺口；ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝。
 //!
 //! 最近修改：2026-12-20
 //! SXB-RUST-FILE-HEADER:END
@@ -85,6 +85,10 @@ const ACCOUNTS_SHA: &str =
     "sha256:42e2f62af3eb3c95b70f534bfaf316adeb85fc9921c91873da986b142fc3a640";
 const ACCOUNTS_V2_STATE_HASH: &str =
     "sha256:6078c30dd10a041cb1b6798fe00c9531f1b0820b838828250ed932dc17dd67ef";
+const ACCOUNTS_DAY_ORDER_STATE_HASH: &str =
+    "cf7d902c3efc60bb55198b3f7f5d8799679d1050c82acde649366563753ea85c";
+const ACCOUNTS_DAY_V2_STATE_HASH: &str =
+    "sha256:6fb4b44c6cd2abfd7d2dbb26ff9af907d5e80261936afc485d775a3af36c344b";
 const MERGED_LEDGER_STATE_HASH: &str =
     "c17d5d8be54e8d05dcc485de35782dbc9480f08effdfb71b4fdea94295d90b1e";
 const MARKET_STATE_HASH: &str = "c81152653305aa226c566d6606969fb0751c8f87a14e2a38ac9f00de8544b12f";
@@ -1323,7 +1327,7 @@ fn legacy_single_market_rejects_missing_conflicting_and_unknown_fields() -> Test
 }
 
 #[test]
-fn unsupported_sealed_market_and_day_order_policy_report_stable_gaps() -> TestResult {
+fn sealed_market_reports_gap_and_accounts_day_order_round_trips() -> TestResult {
     let sealed_market = format!(
         concat!(
             "{{\"schema_version\":1,\"canonical_encoding_version\":5,",
@@ -1362,49 +1366,41 @@ fn unsupported_sealed_market_and_day_order_policy_report_stable_gaps() -> TestRe
         Some(sealed_market.as_str())
     );
 
-    let mut unsupported_accounts = ACCOUNTS_V2.replacen(
-        "\"orders\":{\"schema_version\":1,\"canonical_encoding_version\":5",
-        "\"orders\":{\"schema_version\":1,\"canonical_encoding_version\":6",
-        1,
-    );
-    let submissions = unsupported_accounts
-        .find("\"submissions\":[{")
-        .ok_or("missing orders submissions")?;
-    let command_close = unsupported_accounts[submissions..]
-        .find("}}]")
-        .ok_or("missing submission command close")?
-        .checked_add(submissions)
-        .ok_or("submission index overflow")?;
-    unsupported_accounts.insert_str(command_close, ",\"fill_policy\":\"DAY\"");
-    let unsupported_input = build_vector(
+    let day_accounts = day_accounts_vector();
+    let day_input = build_vector(
         2,
         Some("basis-v3"),
         MARKET_V2,
-        &unsupported_accounts,
+        &day_accounts,
         COMPANIES,
         &composed_corporate(),
         &history_v3(),
         JOURNAL_V4,
         DescriptorCorruption::None,
     );
-    assert!(preview(&unsupported_input).needs_confirmation());
-    let unsupported_result = reconstruct(&unsupported_input);
-    let accounts_domain = unsupported_result
+    assert!(preview(&day_input).needs_confirmation());
+    let day_result = reconstruct(&day_input);
+    let accounts_domain = day_result
         .domain(LegacyDomain::Accounts)
-        .ok_or("missing unsupported accounts domain")?;
-    assert!(
-        accounts_domain.gap().is_some(),
-        "non-default fill policy should expose a gap: {accounts_domain:?}"
-    );
+        .ok_or("missing day accounts domain")?;
+    let LegacyDomainModel::Accounts(accounts_model) = accounts_domain
+        .model()
+        .ok_or("day accounts domain should reconstruct")?
+    else {
+        return Err("wrong day accounts model".into());
+    };
+    assert_eq!(accounts_model.encoding_version(), 2);
+    assert_eq!(accounts_model.state_hash(), ACCOUNTS_DAY_V2_STATE_HASH);
+    assert!(accounts_domain.normalized_output_is_canonical());
     assert_eq!(
-        accounts_domain
-            .gap()
-            .ok_or("non-default fill policy should expose a gap")?
-            .code(),
-        LegacyGapCode::AccountsReferencedOrderFillPolicyUnsupported,
-        "{accounts_domain:?}"
+        accounts_domain.normalized_output(),
+        Some(day_accounts.as_str())
     );
-    let market_domain = unsupported_result
+    assert!(day_accounts.contains(ACCOUNTS_DAY_ORDER_STATE_HASH));
+    assert!(day_accounts.contains("\"time_in_force\":\"DAY\""));
+    assert!(day_accounts.contains("\"fill_policy\":\"DAY\""));
+
+    let market_domain = day_result
         .domain(LegacyDomain::Market)
         .ok_or("missing market domain with extracted ledger")?;
     assert!(
@@ -1412,6 +1408,84 @@ fn unsupported_sealed_market_and_day_order_policy_report_stable_gaps() -> TestRe
         "MARKET should still decode from the valid same-generation ledger: {market_domain:?}"
     );
     Ok(())
+}
+
+#[test]
+fn referenced_accounts_order_day_invalid_policy_or_shape_fails_closed() -> TestResult {
+    let day_accounts = day_accounts_vector();
+    let gtc_day = day_accounts.replace("\"time_in_force\":\"DAY\"", "\"time_in_force\":\"GTC\"");
+    let unknown_policy = day_accounts.replacen(
+        "\"margin_leverage_half_units\":4,\"fill_policy\":\"DAY\"",
+        "\"margin_leverage_half_units\":4,\"fill_policy\":\"FUTURE\"",
+        1,
+    );
+    let noncanonical = day_accounts.replacen(
+        "\"canonical_encoding_version\":6",
+        "\"canonical_encoding_version\": 6",
+        1,
+    );
+
+    for (label, source) in [
+        ("GTC + DAY", gtc_day),
+        ("unknown policy", unknown_policy),
+        ("noncanonical", noncanonical),
+    ] {
+        let input = build_vector(
+            2,
+            Some("basis-v3"),
+            MARKET_V2,
+            &source,
+            COMPANIES,
+            &composed_corporate(),
+            &history_v3(),
+            JOURNAL_V4,
+            DescriptorCorruption::None,
+        );
+        let result = reconstruct(&input);
+        let accounts_domain = result
+            .domain(LegacyDomain::Accounts)
+            .ok_or("missing rejected ACCOUNTS domain")?;
+        let gap = accounts_domain
+            .gap()
+            .ok_or_else(|| format!("{label} should expose an ACCOUNTS gap"))?;
+        assert_eq!(
+            gap.code(),
+            LegacyGapCode::AccountsBusinessDecoderFailed,
+            "{label}: {accounts_domain:?}"
+        );
+        assert!(!accounts_domain.is_complete(), "{label}");
+    }
+    Ok(())
+}
+
+fn day_accounts_vector() -> String {
+    ACCOUNTS_V2
+        .replacen(
+            "\"orders\":{\"schema_version\":1,\"canonical_encoding_version\":5",
+            "\"orders\":{\"schema_version\":1,\"canonical_encoding_version\":6",
+            1,
+        )
+        .replace("\"time_in_force\":\"GTC\"", "\"time_in_force\":\"DAY\"")
+        .replacen(
+            "\"fill_policy\":\"PARTIAL_CANCEL\"",
+            "\"fill_policy\":\"DAY\"",
+            1,
+        )
+        .replacen(
+            "\"margin_leverage_half_units\":4}}",
+            "\"margin_leverage_half_units\":4,\"fill_policy\":\"DAY\"}}",
+            1,
+        )
+        .replacen(
+            "2651d668103b32781a27d01df016260ec13afa38010665f090cb70700c72349c",
+            ACCOUNTS_DAY_ORDER_STATE_HASH,
+            1,
+        )
+        .replacen(
+            "sha256:6078c30dd10a041cb1b6798fe00c9531f1b0820b838828250ed932dc17dd67ef",
+            ACCOUNTS_DAY_V2_STATE_HASH,
+            1,
+        )
 }
 
 #[test]

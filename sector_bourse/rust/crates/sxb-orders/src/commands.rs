@@ -1,7 +1,9 @@
 //! 不可变订单提交、撤单和观察命令。
+//! 边界：提交意图按订单类型固定可选字段；`DAY` fill-policy 只与 `DAY` 有效期组合。
+//! 最近修改：2026-12-20
 
 use crate::error::error;
-use crate::order::validate_order_fields;
+use crate::order::{validate_fill_policy, validate_order_fields};
 use crate::text::{
     map_stock_instrument_id, require_identifier, require_non_negative_i64, require_positive_i64,
     require_sha256,
@@ -185,22 +187,12 @@ impl OrderSubmissionCommandV1 {
                 protection_bps,
             )?;
         }
-        if fill_policy == OrderFillPolicy::RemainingActive
-            && (time_in_force != TimeInForce::Gtc
-                || advanced_spec.is_some()
-                || order_type == OrderType::BasicStop)
-        {
-            return Err(error(
-                OrderErrorCode::UnsupportedFillPolicy,
-                "REMAINING_ACTIVE requires a GTC market or limit order without advanced terms",
-            ));
-        }
-        if fill_policy == OrderFillPolicy::Day {
-            return Err(error(
-                OrderErrorCode::UnsupportedFillPolicy,
-                "DAY fill policy is not supported by order submission",
-            ));
-        }
+        validate_fill_policy(
+            order_type,
+            time_in_force,
+            advanced_spec.is_some(),
+            fill_policy,
+        )?;
         Ok(Self {
             account_id: require_identifier(account_id, "accountId", 64)?,
             instrument_id: require_identifier(instrument_id, "instrumentId", 128)?,
