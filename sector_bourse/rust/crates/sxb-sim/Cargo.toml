@@ -7,6 +7,12 @@ license.workspace = true
 
 [dependencies]
 sha2.workspace = true
+sxb-application.workspace = true
+sxb-ledger.workspace = true
+sxb-market.workspace = true
+sxb-orders.workspace = true
+sxb-risk.workspace = true
+sxb-types.workspace = true
 
 [lints]
 workspace = true

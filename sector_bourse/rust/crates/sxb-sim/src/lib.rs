@@ -21,6 +21,7 @@
 
 mod clock;
 mod command;
+mod domain;
 mod error;
 mod event;
 mod fault;
@@ -33,6 +34,10 @@ mod simulation;
 pub use clock::ControlledClock;
 pub use command::{
     CommandGenerator, CommandGeneratorConfig, GeneratedCommand, GeneratedCommandKind,
+};
+pub use domain::{
+    DomainCommand, DomainSimulationConfig, DomainStateMetrics, LiveDomainOracle, LiveDomainState,
+    DOMAIN_ACCOUNT_IDS, DOMAIN_INSTRUMENT_IDS,
 };
 pub use error::{MachineError, SimError};
 pub use event::{EventId, EventQueue};

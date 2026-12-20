@@ -60,6 +60,8 @@ const MARKET_DECODER_EVIDENCE: &[&str] = &[
 const MARKET_REFERENCED_EVIDENCE: &[&str] = &[
     "rust/crates/sxb-application/src/runtime_fill_snapshot_codec.rs:decode",
     "src/main/java/org/sectorbourse/adapters/persistence/memory/RuntimeFillPortfolioSnapshotCodec.java:decodeCompactWithLedger",
+    "src/main/java/org/sectorbourse/adapters/persistence/memory/CoreSessionRuntimeStateStoreMapper.java:decodeMarketPart",
+    "src/test/java/org/sectorbourse/adapters/persistence/memory/RuntimeFillPortfolioSealedMigrationTest.java:acceptsFullV1V2V4PortfoliosAndLegacySingleMarketSources",
 ];
 const MARKET_SEALED_EVIDENCE: &[&str] = &[
     "src/main/java/org/sectorbourse/adapters/persistence/memory/RuntimeFillPortfolioSnapshotCodec.java:decodeSealedCompactWithLedger",
@@ -148,7 +150,7 @@ pub enum LegacyGapCode {
     MarketSealedBusinessDecoderUnavailable,
     /// MARKET v2-v4 含参与者上下文等当前 Rust 不支持的旧组件。
     MarketReferencedShapeUnsupported,
-    /// MARKET v1 强类型解码失败。
+    /// MARKET 强类型业务解码失败。
     MarketBusinessDecoderFailed,
     /// ACCOUNTS 已识别但当前 Rust 缺少该版本完整业务解码器。
     AccountsBusinessDecoderUnavailable,
@@ -219,13 +221,13 @@ impl LegacyGapCode {
     }
 }
 
-/// MARKET v1 载体在规范化前后的结构类别。
+/// 已闭合 MARKET v1-v4 载体在规范化前后的结构类别。
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum LegacyMarketRepresentation {
-    /// 多工具 portfolio 载体。
+    /// 多工具 portfolio 载体或其紧凑信封。
     Portfolio,
-    /// 单工具裸快照载体，规范输出包装为单 lane portfolio。
+    /// 单工具裸 fill 快照载体，规范输出包装为单 lane portfolio。
     LegacySingleMarket,
 }
 
@@ -303,7 +305,7 @@ impl LegacyRootModel {
     }
 }
 
-/// MARKET v1 的不可变只读业务摘要。
+/// 已闭合 MARKET v1-v4 的不可变只读业务摘要。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub struct LegacyMarketModel {
     encoding_version: u32,
@@ -1193,15 +1195,7 @@ fn reconstruct_market(
         return match RuntimeMarketPartV1::decode(generation_id, source) {
             Ok(part) => match part.encode() {
                 Ok(normalized_output) => {
-                    let representation = if serde_json::from_str::<serde_json::Value>(source)
-                        .ok()
-                        .and_then(|value| value.get("markets").map(|_| ()))
-                        .is_some()
-                    {
-                        LegacyMarketRepresentation::Portfolio
-                    } else {
-                        LegacyMarketRepresentation::LegacySingleMarket
-                    };
+                    let representation = market_representation(source);
                     let model = market_model(part.portfolio(), 1, representation);
                     DomainAttempt::Complete(CompleteAttempt {
                         model: Box::new(LegacyDomainModel::Market(model)),
@@ -1256,7 +1250,7 @@ fn reconstruct_market(
             model: Box::new(LegacyDomainModel::Market(market_model(
                 &decoded.portfolio,
                 version,
-                LegacyMarketRepresentation::Portfolio,
+                market_representation(source),
             ))),
             normalized_output: decoded.normalized_output,
             normalized_output_is_canonical: true,
@@ -1291,6 +1285,16 @@ fn reconstruct_market(
                 MARKET_REFERENCED_EVIDENCE,
             ),
         },
+    }
+}
+
+fn market_representation(source: &str) -> LegacyMarketRepresentation {
+    if parse_object(source)
+        .is_ok_and(|object| object.contains_key("markets") || object.contains_key("payload"))
+    {
+        LegacyMarketRepresentation::Portfolio
+    } else {
+        LegacyMarketRepresentation::LegacySingleMarket
     }
 }
 

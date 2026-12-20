@@ -60,6 +60,37 @@ pub trait DeterministicMachine: Sized {
 
     /// 从快照规范字节恢复状态；截断、尾随字节或非法状态必须拒绝。
     fn decode_state(bytes: &[u8]) -> Result<Self, MachineError>;
+
+    /// 直接返回完整状态的规范摘要；默认按 `encode_state` 的规范字节计算。
+    ///
+    /// 领域状态机已经从领域 owner 获得覆盖完整状态的规范摘要时，可覆盖此方法，
+    /// 避免每步重复序列化整份历史；摘要必须与该状态的全部可观察字段一一绑定。
+    fn canonical_state_hash(&self) -> Result<Option<HashDigest>, MachineError> {
+        Ok(None)
+    }
+
+    /// 核对已解码状态与快照记录的字节及摘要一致。
+    fn validate_encoded_state(
+        &self,
+        encoded: &[u8],
+        expected_hash: HashDigest,
+    ) -> Result<(), MachineError> {
+        let round_trip = encode_machine_state(self);
+        if round_trip != encoded {
+            return Err(MachineError::new(
+                "non_canonical_state_encoding",
+                "state decode and re-encode produced different bytes",
+            ));
+        }
+        let actual_hash = machine_state_hash(self, encoded)?;
+        if actual_hash != expected_hash {
+            return Err(MachineError::new(
+                "state_hash_mismatch",
+                "decoded state hash does not match recorded state hash",
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl DeterministicCommand for GeneratedCommand {
@@ -233,7 +264,7 @@ impl<M: DeterministicMachine> Simulator<M> {
         fault_plan: FaultPlan,
     ) -> Result<Self, SimError> {
         let state_bytes = encode_canonical_state(&initial_state)?;
-        let state_hash = hash_state(&state_bytes);
+        let state_hash = machine_state_hash(&initial_state, &state_bytes)?;
         let trajectory_hash = TrajectoryHash::genesis(seed, state_hash);
         let snapshot = SnapshotRecord::new(
             0,
@@ -442,8 +473,7 @@ impl<M: DeterministicMachine> Simulator<M> {
             .machine
             .transition(&command)
             .map_err(SimError::Machine)?;
-        let candidate_bytes = encode_canonical_state(&candidate)?;
-        let next_state_hash = hash_state(&candidate_bytes);
+        let next_state_hash = machine_state_hash_without_bytes(&candidate)?;
         let command_bytes = encode_command(&command);
         let command_hash = hash_command(&command_bytes);
         let next_trajectory =
@@ -514,6 +544,26 @@ fn encode_machine_state<M: DeterministicMachine>(machine: &M) -> Vec<u8> {
     output
 }
 
+fn machine_state_hash_without_bytes<M: DeterministicMachine>(
+    machine: &M,
+) -> Result<HashDigest, SimError> {
+    if let Some(hash) = machine.canonical_state_hash().map_err(SimError::Machine)? {
+        return Ok(hash);
+    }
+    let encoded = encode_canonical_state(machine)?;
+    Ok(hash_state(&encoded))
+}
+
+fn machine_state_hash<M: DeterministicMachine>(
+    machine: &M,
+    encoded: &[u8],
+) -> Result<HashDigest, MachineError> {
+    match machine.canonical_state_hash()? {
+        Some(hash) => Ok(hash),
+        None => Ok(hash_state(encoded)),
+    }
+}
+
 fn encode_canonical_state<M: DeterministicMachine>(machine: &M) -> Result<Vec<u8>, SimError> {
     let bytes = encode_machine_state(machine);
     let decoded = M::decode_state(&bytes).map_err(SimError::Machine)?;
@@ -555,10 +605,9 @@ fn replay_durable<M: DeterministicMachine>(
         });
     }
     let mut machine = M::decode_state(&snapshot.state_bytes).map_err(SimError::Machine)?;
-    let canonical_snapshot_state = encode_machine_state(&machine);
-    if canonical_snapshot_state != snapshot.state_bytes {
+    if let Err(error) = machine.validate_encoded_state(&snapshot.state_bytes, snapshot.state_hash) {
         return Err(SimError::SnapshotCorrupt {
-            reason: "decoded state encoding does not match snapshot bytes".to_owned(),
+            reason: format!("snapshot state validation failed: {error}"),
         });
     }
 
@@ -594,8 +643,7 @@ fn replay_durable<M: DeterministicMachine>(
         let candidate = machine
             .transition(&entry.command)
             .map_err(SimError::Machine)?;
-        let candidate_bytes = encode_canonical_state(&candidate)?;
-        let candidate_hash = hash_state(&candidate_bytes);
+        let candidate_hash = machine_state_hash_without_bytes(&candidate)?;
         if candidate_hash != entry.state_hash {
             return Err(SimError::JournalCorrupt {
                 step: entry.step,

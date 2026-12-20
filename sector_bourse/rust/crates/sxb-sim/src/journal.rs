@@ -25,7 +25,7 @@
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::error::SimError;
-use crate::hash::{digest_parts, hash_command, hash_state, HashDigest, TrajectoryHash};
+use crate::hash::{digest_parts, hash_command, HashDigest, TrajectoryHash};
 use crate::simulation::DeterministicCommand;
 
 const SNAPSHOT_VERSION: u8 = 1;
@@ -332,10 +332,6 @@ fn decode_snapshot_record(bytes: &[u8]) -> Result<DecodedSnapshot, SimError> {
     let expected_hash = digest_parts(SNAPSHOT_HASH_DOMAIN, &[body]);
     if expected_hash != stored_hash {
         return Err(snapshot_corrupt("snapshot hash mismatch"));
-    }
-    let expected_state_hash = hash_state(&state_bytes);
-    if expected_state_hash != state_hash {
-        return Err(snapshot_corrupt("snapshot state hash mismatch"));
     }
     Ok(DecodedSnapshot {
         step,

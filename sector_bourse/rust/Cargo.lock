@@ -607,6 +607,12 @@ name = "sxb-sim"
 version = "0.1.0"
 dependencies = [
  "sha2",
+ "sxb-application",
+ "sxb-ledger",
+ "sxb-market",
+ "sxb-orders",
+ "sxb-risk",
+ "sxb-types",
 ]
 
 [[package]]

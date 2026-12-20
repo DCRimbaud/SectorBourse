@@ -29,8 +29,9 @@ use sxb_funds::{
 };
 use sxb_legacy_snapshot_import::{
     preview, reconstruct, LegacyDomain, LegacyDomainModel, LegacyDomainReconstruction,
-    LegacyGapCode, LegacyHistoryKind, LegacyImportStatus, LegacyIssueCode,
-    LegacyReconstructionStatus, LegacySnapshotInput, LegacyStorageEntry,
+    LegacyGapCode, LegacyHistoryKind, LegacyImportPreview, LegacyImportStatus, LegacyIssueCode,
+    LegacyMarketRepresentation, LegacyReconstructionStatus, LegacySnapshotInput,
+    LegacyStorageEntry,
 };
 use sxb_products::{encode_commodity_quotes, CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1};
 use sxb_settlement::{TerminationEventSnapshotV1, TerminationStoreSnapshotV1};
@@ -63,7 +64,9 @@ const JOURNAL_V4: &str = include_str!("vectors/journal-v4.json");
 const JOURNAL_V5: &str = include_str!("vectors/journal-v5.json");
 const ACCOUNTS_V2: &str = include_str!("vectors/accounts-v2.json");
 const MARKET_V2: &str = include_str!("vectors/market-v2.json");
+const MARKET_V2_SINGLE: &str = include_str!("vectors/market-v2-single.json");
 const MARKET_V4: &str = include_str!("vectors/market-v4.json");
+const MARKET_V4_SINGLE: &str = include_str!("vectors/market-v4-single.json");
 
 const GENERATION: &str = "0000000001";
 const POLICY_HASH: &str = "30150d14607824e858dad7e091bd782cd3b5b26cfd798656b32c7277e10578d1";
@@ -1154,6 +1157,172 @@ fn reconstruction_decodes_referenced_accounts_and_market_versions() -> TestResul
 }
 
 #[test]
+fn legacy_single_market_v2_and_v4_frozen_vectors_reconstruct_to_single_lane() -> TestResult {
+    let corporate = composed_corporate();
+    let history = history_v3();
+    for (source, expected_version) in [
+        (trim(MARKET_V2_SINGLE), 2_u32),
+        (trim(MARKET_V4_SINGLE), 4_u32),
+    ] {
+        let input = build_vector(
+            2,
+            Some("basis-v3"),
+            source,
+            ACCOUNTS_V2,
+            COMPANIES,
+            &corporate,
+            &history,
+            JOURNAL_V3,
+            DescriptorCorruption::None,
+        );
+        let original = input.clone();
+        let preview_result = preview(&input);
+        assert_eq!(
+            preview_result.status(),
+            LegacyImportStatus::NeedsConfirmation,
+            "{preview_result:?}"
+        );
+        assert_eq!(
+            preview_result.versions().market_encoding(),
+            Some(expected_version)
+        );
+        let market_summary = preview_result
+            .domains()
+            .iter()
+            .find(|summary| summary.domain() == LegacyDomain::Market)
+            .ok_or("missing legacy single-market summary")?;
+        assert!(market_summary.present() && market_summary.accepted());
+        let market_key = domain_key(LegacyDomain::Market);
+        let market_evidence = preview_result
+            .evidence()
+            .entries()
+            .iter()
+            .find(|record| record.key_bytes() == market_key.as_bytes())
+            .ok_or("missing legacy single-market evidence")?;
+        assert_eq!(market_evidence.value_bytes(), source.as_bytes());
+        assert_eq!(input, original);
+
+        let reconstructed = reconstruct(&input);
+        let market_domain = reconstructed
+            .domain(LegacyDomain::Market)
+            .ok_or("missing reconstructed legacy single-market domain")?;
+        let LegacyDomainModel::Market(market) = market_domain
+            .model()
+            .ok_or_else(|| format!("legacy single-market v{expected_version} should decode"))?
+        else {
+            return Err("wrong legacy single-market model variant".into());
+        };
+        assert_eq!(market.encoding_version(), expected_version);
+        assert_eq!(
+            market.representation(),
+            LegacyMarketRepresentation::LegacySingleMarket
+        );
+        assert_eq!(market.generation_id(), GENERATION);
+        assert_eq!(market.primary_instrument_id(), "instrument-fill");
+        assert_eq!(market.instrument_ids(), &["instrument-fill".to_owned()]);
+        assert_eq!(market.market_state_count(), 2);
+        assert_eq!(market.fill_record_count(), 1);
+        assert_eq!(market.state_hash(), MARKET_STATE_HASH);
+        assert!(market_domain.normalized_output_is_canonical());
+        assert_eq!(market_domain.normalized_output(), Some(trim(MARKET)));
+    }
+    Ok(())
+}
+
+#[test]
+fn legacy_single_market_rejects_missing_conflicting_and_unknown_fields() -> TestResult {
+    let corporate = composed_corporate();
+    let history = history_v3();
+    for (source, expected_version) in [
+        (trim(MARKET_V2_SINGLE), 2_u32),
+        (trim(MARKET_V4_SINGLE), 4_u32),
+    ] {
+        let build = |market: &str| {
+            build_vector(
+                2,
+                Some("basis-v3"),
+                market,
+                ACCOUNTS_V2,
+                COMPANIES,
+                &corporate,
+                &history,
+                JOURNAL_V3,
+                DescriptorCorruption::None,
+            )
+        };
+
+        let missing_state_hash = format!(
+            "{}}}",
+            source
+                .rsplit_once(",\"state_hash\":\"")
+                .ok_or("fixed single-market vector is missing state_hash")?
+                .0
+        );
+        let missing_input = build(&missing_state_hash);
+        let missing_preview = preview(&missing_input);
+        assert_eq!(missing_preview.status(), LegacyImportStatus::Blocked);
+        assert!(missing_preview.missing().iter().any(|finding| {
+            finding.code() == LegacyIssueCode::MissingField
+                && finding.path() == "$.domains.market.state_hash"
+        }));
+        assert_eq!(
+            preview_market_value(&missing_preview)?,
+            missing_state_hash.as_bytes()
+        );
+        let missing_reconstruction = reconstruct(&missing_input);
+        assert_eq!(
+            missing_reconstruction.status(),
+            LegacyReconstructionStatus::Blocked
+        );
+        assert!(missing_reconstruction.domains().is_empty());
+        assert_eq!(
+            missing_reconstruction.gaps()[0].code(),
+            LegacyGapCode::InputPreviewBlocked
+        );
+
+        let unknown = source.replacen("\"state_hash\":", "\"unexpected\":0,\"state_hash\":", 1);
+        let unknown_input = build(&unknown);
+        let unknown_preview = preview(&unknown_input);
+        assert_eq!(unknown_preview.status(), LegacyImportStatus::Blocked);
+        assert!(unknown_preview.rejections().iter().any(|finding| {
+            finding.code() == LegacyIssueCode::SchemaInvalid
+                && finding.path() == "$.domains.market.unexpected"
+        }));
+        assert_eq!(preview_market_value(&unknown_preview)?, unknown.as_bytes());
+
+        let missing_nested = source.replacen(",\"executable_price_raw\":10000", "", 1);
+        assert_fail_closed_market_gap(
+            build(&missing_nested),
+            &missing_nested,
+            expected_version,
+            "executable_price_raw",
+        )?;
+
+        let unknown_nested = source.replacen(
+            "\"executable_price_raw\":10000}",
+            "\"executable_price_raw\":10000,\"unexpected\":0}",
+            1,
+        );
+        assert_fail_closed_market_gap(
+            build(&unknown_nested),
+            &unknown_nested,
+            expected_version,
+            "unexpected",
+        )?;
+
+        let conflicting_reference =
+            source.replacen("\"transaction_hash\":\"", "\"transaction_hash\":\"0", 1);
+        assert_fail_closed_market_gap(
+            build(&conflicting_reference),
+            &conflicting_reference,
+            expected_version,
+            "hash mismatch",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn unsupported_sealed_market_and_day_order_policy_report_stable_gaps() -> TestResult {
     let sealed_market = format!(
         concat!(
@@ -1445,6 +1614,57 @@ fn compact_accounts_and_market_v3_reconstruct_and_reject_corruption() -> TestRes
             || finding.code() == LegacyIssueCode::DeclaredLengthMismatch
             || finding.code() == LegacyIssueCode::DomainHashMismatch
     }));
+    Ok(())
+}
+
+fn preview_market_value(
+    preview_result: &LegacyImportPreview,
+) -> Result<&[u8], Box<dyn std::error::Error>> {
+    let market_key = domain_key(LegacyDomain::Market);
+    preview_result
+        .evidence()
+        .entries()
+        .iter()
+        .find(|record| record.key_bytes() == market_key.as_bytes())
+        .map(|record| record.value_bytes())
+        .ok_or_else(|| "missing MARKET evidence".into())
+}
+
+fn assert_fail_closed_market_gap(
+    input: LegacySnapshotInput,
+    source: &str,
+    expected_version: u32,
+    expected_message_fragment: &str,
+) -> TestResult {
+    let preview_result = preview(&input);
+    assert_eq!(
+        preview_result.status(),
+        LegacyImportStatus::NeedsConfirmation,
+        "{preview_result:?}"
+    );
+    assert_eq!(
+        preview_result.versions().market_encoding(),
+        Some(expected_version)
+    );
+    assert_eq!(preview_market_value(&preview_result)?, source.as_bytes());
+
+    let reconstructed = reconstruct(&input);
+    assert_eq!(
+        reconstructed.status(),
+        LegacyReconstructionStatus::PartialGaps,
+        "{reconstructed:?}"
+    );
+    let market = reconstructed
+        .domain(LegacyDomain::Market)
+        .ok_or("missing failed legacy single-market domain")?;
+    assert!(market.model().is_none(), "{market:?}");
+    let gap = market
+        .gap()
+        .ok_or("legacy single-market should expose a gap")?;
+    assert_eq!(gap.code(), LegacyGapCode::MarketBusinessDecoderFailed);
+    assert!(gap.message().contains(expected_message_fragment), "{gap:?}");
+    assert!(!market.normalized_output_is_canonical());
+    assert_eq!(market.normalized_output(), Some(source));
     Ok(())
 }
 

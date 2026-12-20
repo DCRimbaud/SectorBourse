@@ -3,10 +3,10 @@
 //! Crate：sxb-legacy-snapshot-import
 //!
 //! 职责：
-//!   只读还原旧 MARKET v2/v3/v4 的事务引用、路径差量和紧凑封装，并映射到现有 Rust 强类型组合快照。
+//!   只读还原旧 MARKET v2/v3/v4 的事务引用、路径差量、紧凑封装与裸单市场快照，并映射到现有 Rust 强类型组合快照。
 //!
 //! 边界与不变量：
-//!   必须使用同代 ACCOUNTS 账本索引解析且复核每个事务引用；任何未闭合字段、参与者上下文或 v5 sealed 分区均显式缺口。
+//!   v2/v4 裸单市场必须包装为单 lane portfolio 并保持规范编码；任何未闭合字段、参与者上下文或 v5 sealed 分区均显式缺口。
 //!
 //! 已知风险：
 //!   Rust 尚无 MARKET v5 sealed 分区与参与者上下文模型；这些格式不以摘要对象冒充完整业务重建。
@@ -80,9 +80,12 @@ pub(crate) fn decode_market(
     expected_generation: GenerationId,
     ledger: &LegacyLedgerIndex,
 ) -> Result<DecodedMarket, MarketCodecError> {
-    let compact_v4 =
-        version == 4 && parse_object(source).is_ok_and(|object| object.contains_key("payload"));
+    let source_object =
+        parse_object(source).map_err(|error| format!("MARKET JSON decoding failed: {error}"))?;
+    let has_payload = source_object.contains_key("payload");
+    let has_markets = source_object.contains_key("markets");
     let decoded = match version {
+        2 if !has_markets && !has_payload => decode_single_market(source, 2, ledger)?,
         2 => decode_expanded_market(source, 2, ledger)?,
         3 => {
             let expanded = expand_compact_envelope(source, 3, 2, "portfolio_hash")?;
@@ -98,7 +101,7 @@ pub(crate) fn decode_market(
                 normalized_output: source.to_owned(),
             }
         }
-        4 if compact_v4 => {
+        4 if has_payload => {
             let expanded = expand_compact_envelope(source, 4, 4, "portfolio_hash")?;
             let decoded = decode_expanded_market(&expanded, 4, ledger)?;
             if decoded.normalized_output != expanded {
@@ -112,6 +115,7 @@ pub(crate) fn decode_market(
                 normalized_output: source.to_owned(),
             }
         }
+        4 if !has_markets => decode_single_market(source, 4, ledger)?,
         4 => decode_expanded_market(source, 4, ledger)?,
         5 => return Err(MarketCodecError::SealedSnapshotUnavailable),
         _ => {
@@ -126,6 +130,33 @@ pub(crate) fn decode_market(
         ));
     }
     Ok(decoded)
+}
+
+fn decode_single_market(
+    source: &str,
+    version: u32,
+    ledger: &LegacyLedgerIndex,
+) -> Result<DecodedMarket, MarketCodecError> {
+    let decoded_fill = decode_fill_snapshot(source, version, ledger)?;
+    let instrument_id = decoded_fill
+        .snapshot
+        .market_history()
+        .first()
+        .ok_or_else(|| {
+            MarketCodecError::Invalid("legacy MARKET market_history must not be empty".to_owned())
+        })?
+        .snapshot()
+        .instrument_id()
+        .to_owned();
+    let portfolio = RuntimeFillPortfolioSnapshotV1::new(
+        instrument_id.clone(),
+        BTreeMap::from([(instrument_id, decoded_fill.snapshot)]),
+    )?;
+    let normalized_output = encode_runtime_fill_portfolio_snapshot(&portfolio)?;
+    Ok(DecodedMarket {
+        portfolio,
+        normalized_output,
+    })
 }
 
 fn verify_outer_hash(source: &str, expected: &str) -> Result<(), String> {
