@@ -27,6 +27,8 @@ mod event;
 mod fault;
 mod hash;
 mod journal;
+mod margin_short_dividend;
+mod margin_short_dividend_oracle;
 mod oracle;
 mod rng;
 mod simulation;
@@ -46,6 +48,12 @@ pub use fault::{
     CallbackDispatcher, DeliveredCallback, FaultInjector, FaultPlan, FaultPoint, ScheduledCallback,
 };
 pub use hash::{hash_command, hash_state, HashDigest, TrajectoryHash};
+pub use margin_short_dividend::{
+    DividendJobRecordV1, DividendJobSpecV1, DividendWalletFaultDirectiveV1, FinancingCommandV1,
+    FinancingDomainMetrics, FinancingDomainState, FinancingSimulationConfigV1,
+    WalletEffectJobObservationV1,
+};
+pub use margin_short_dividend_oracle::MarginShortDividendOracle;
 pub use oracle::{IndependentOracle, OracleContext, OracleViolation};
 pub use rng::{Seed, SplitMix64, StableNoise};
 pub use simulation::{
