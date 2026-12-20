@@ -3,10 +3,10 @@
 //! Crate：sxb-legacy-snapshot-import
 //!
 //! 职责：
-//!   离线识别旧六域 StateStore 快照、根信封、manifest 与 journal，并输出不可变只读预览和结构化重建结果。
+//!   离线识别旧六域 StateStore 快照、根信封、manifest 与 journal，并输出不可变只读预览、结构化重建结果与显式确认后的迁移交接结果。
 //!
 //! 边界与不变量：
-//!   仅读取调用方传入的原始字节，不连接持久化、JNI、游戏或生产写入路径；预览与重建不修改源 bytes，也不补默认值。
+//!   仅读取调用方传入的原始字节，不连接持久化、JNI、游戏或生产写入路径；预览、重建与确认不修改源 bytes，也不补默认值。
 //!
 //! 已知风险：
 //!   MARKET v5 sealed 分区、参与者上下文及 ACCOUNTS 引用的 `DAY` ORDER fill-policy 以稳定缺口显式拒绝猜测。
@@ -16,6 +16,7 @@
 
 #![forbid(unsafe_code)]
 
+mod confirmation;
 mod diagnostics;
 mod domain;
 mod encoding;
@@ -29,6 +30,10 @@ mod model;
 mod reconstruction;
 mod root;
 
+pub use confirmation::{
+    confirm, LegacyConfirmationError, LegacyConfirmationErrorCode, LegacyConfirmationToken,
+    LegacyMigrationHandoff,
+};
 pub use importer::preview;
 pub use model::{
     LegacyDomain, LegacyDomainSummary, LegacyEvidence, LegacyFinding, LegacyHistoryKind,
