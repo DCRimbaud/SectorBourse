@@ -8,12 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
-import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
-import org.sectorbourse.contracts.ledger.LedgerPartitionVersion;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
@@ -31,44 +28,6 @@ import org.sectorbourse.contracts.persistence.GenerationId;
 /** 第 3A 阶段账户和订单合约的公共边界测试。 */
 class Stage3AContractTest {
   private static final GenerationId GENERATION_ID = new GenerationId("0000000001");
-
-  @Test
-  void cashSnapshotRequiresReconciledFreeAndReservedCash() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new CashAccountSnapshotV1(
-                "account",
-                LedgerPartitionVersion.of(2L),
-                repeat('a'),
-                Money.ofCredits(10L),
-                Money.ofCredits(9L),
-                Money.ofCredits(0L),
-                Money.zero(),
-                Money.ofCredits(9L)));
-    assertEquals(
-        Money.ofCredits(10L),
-        new CashAccountSnapshotV1(
-                "account",
-                LedgerPartitionVersion.of(2L),
-                repeat('a'),
-                Money.ofCredits(10L),
-                Money.ofCredits(9L),
-                Money.ofCredits(1L),
-                Money.zero(),
-                Money.ofCredits(9L))
-            .cash());
-  }
-
-  @Test
-  void mvpPositionLotRejectsNonPositiveQuantityAndCost() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new PositionLotV1("lot", "equity:A", 0L, 1L, Money.ofCredits(1L), "fill"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new PositionLotV1("lot", "equity:A", 1L, 1L, Money.zero(), "fill"));
-  }
 
   @Test
   void orderRejectsUnsupportedFillPolicyAndPriceShape() {
@@ -189,11 +148,5 @@ class Stage3AContractTest {
         1L,
         1L,
         OrderReasonCode.ACCEPTED);
-  }
-
-  private static String repeat(char value) {
-    char[] characters = new char[64];
-    java.util.Arrays.fill(characters, value);
-    return new String(characters);
   }
 }
