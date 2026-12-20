@@ -14,7 +14,7 @@
 //! 已知风险：
 //!   仿真状态机由调用方提供，其状态编码必须保持确定性；编码变化会使状态 hash 与重放轨迹变化。
 //!
-//! 最近修改：2026-12-20 07:34:11 +08:00
+//! 最近修改：2026-12-20 16:17:21 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 #![deny(missing_docs)]
@@ -30,6 +30,7 @@ mod journal;
 mod oracle;
 mod rng;
 mod simulation;
+mod wallet_effect;
 
 pub use clock::ControlledClock;
 pub use command::{
@@ -49,4 +50,10 @@ pub use oracle::{IndependentOracle, OracleContext, OracleViolation};
 pub use rng::{Seed, SplitMix64, StableNoise};
 pub use simulation::{
     CrashRecord, DeterministicCommand, DeterministicMachine, RecoveryReport, Simulator, StepReceipt,
+};
+pub use wallet_effect::{
+    WalletEffectCallbackReceiptV1, WalletEffectCallbackResultV1, WalletEffectCommandGeneratorV1,
+    WalletEffectCommitModeV1, WalletEffectCrashRecordV1, WalletEffectFaultPlanV1,
+    WalletEffectFaultPointV1, WalletEffectOracleV1, WalletEffectSimulationCommandV1,
+    WalletEffectSimulatorV1, WalletEffectStepOutcomeV1, WalletEffectStepReceiptV1,
 };
