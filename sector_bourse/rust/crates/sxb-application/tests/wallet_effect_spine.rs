@@ -324,6 +324,17 @@ fn wallet_effect_spine_explicit_failure_does_not_fake_compensation_or_mutate_can
     );
     assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
     assert!(!spine.compensation_requested());
+    assert!(spine.compensation_evidence_seen());
+    assert_eq!(spine.frozen_candidate(), Some(&capacity));
+    let late_failed = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Failed);
+    assert_eq!(
+        spine.observe_callback(&late_failed)?,
+        WalletEffectCallbackDispositionV1::DuplicateIgnored
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
     assert_eq!(spine.frozen_candidate(), Some(&capacity));
     let compensation = spine.begin_compensation_once()?;
     assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
