@@ -1,4 +1,24 @@
-//! 带规范状态哈希的不可变完整现金订单 owner 快照。
+//! SXB-RUST-FILE-HEADER:BEGIN
+//! 文件：rust/crates/sxb-orders/src/snapshot.rs
+//! Crate：sxb-orders
+//!
+//! 职责：
+//!   保存已排序的完整现金订单 owner 快照，派生规范状态哈希，并在构造时校验计数、时钟高水位
+//!   与提交杠杆一致性。
+//!
+//! 边界与不变量：
+//!   订单、预占、事件桶、提交证据和成交证据只在内存中持有并按稳定键排序；保证金多头提交杠杆
+//!   必须与预占一致，其余预占只允许默认提交杠杆；哈希输入覆盖完整规范载荷且不含自身摘要。
+//!
+//! 失败语义：
+//!   任一构造或规范哈希步骤失败都返回 `OrderError`，不发布半成品快照，也不访问外部状态。
+//!
+//! 已知风险：
+//!   本类型只建立快照级不变量；完整 owner 交叉引用、成交事件闭合与持久化恢复失败语义仍由
+//!   `InMemoryOrderOwner::restore_snapshot` 验证，真实磁盘损坏不在本模块可见范围内。
+//!
+//! 最近修改：2026-12-20 16:39:26 +08:00
+//! SXB-RUST-FILE-HEADER:END
 
 use crate::error::error;
 use crate::text::require_identifier;
@@ -13,6 +33,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use sxb_canonical::{CanonicalError, CanonicalWriter};
 use sxb_ledger::{LedgerPosting, LedgerTransaction};
+use sxb_types::MarginLeverageV1;
 
 const HASH_DOMAIN: &str = "SECTOR_BOURSE_RUNTIME_CASH_ORDER_SNAPSHOT_V1";
 
@@ -189,6 +210,7 @@ impl RuntimeCashOrderSnapshotV1 {
         });
         let next_order_numbers = validate_counters(next_order_numbers)?;
         let next_sequences = validate_counters(next_sequences)?;
+        validate_submission_leverage(&reservations, &submissions)?;
         let next_global_sequence =
             crate::text::require_non_negative_i64(next_global_sequence, "nextGlobalSequence")?;
         let advanced_clock_moment =
@@ -838,6 +860,31 @@ fn validate_counters(values: BTreeMap<String, u64>) -> Result<BTreeMap<String, u
         );
     }
     Ok(result)
+}
+
+fn validate_submission_leverage(
+    reservations: &[ReservationV1],
+    submissions: &[RuntimeOrderSubmissionEvidenceV1],
+) -> Result<(), OrderError> {
+    for submission in submissions {
+        let margin_long = reservations.iter().find(|reservation| {
+            reservation.account_id() == submission.account_id()
+                && reservation.order_id() == submission.order_id()
+                && reservation.kind() == crate::ReservationKind::OpenMarginLong
+        });
+        let valid = if let Some(reservation) = margin_long {
+            submission.command().margin_leverage() == reservation.margin_leverage()
+        } else {
+            submission.command().margin_leverage() == MarginLeverageV1::defaults()
+        };
+        if !valid {
+            return Err(error(
+                OrderErrorCode::InvalidOrderShape,
+                "订单提交杠杆与预占种类或杠杆不一致",
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn order_order(left: &OrderV2, right: &OrderV2) -> Ordering {
