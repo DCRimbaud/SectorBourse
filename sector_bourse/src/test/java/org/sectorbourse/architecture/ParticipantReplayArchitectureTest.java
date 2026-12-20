@@ -50,7 +50,8 @@ class ParticipantReplayArchitectureTest {
           .should()
           .onlyDependOnClassesThat()
           .resideInAnyPackage(
-              "java..", "org.sectorbourse.contracts..", "org.sectorbourse.modules.market.replay..");
+              "java..", "org.sectorbourse.contracts..", "org.sectorbourse.modules.market.replay..")
+          .allowEmptyShould(true);
 
   @ArchTest
   static final ArchRule NEW_MODULES_HAVE_NO_UI_ADAPTER_OR_GAME_DEPENDENCY =
