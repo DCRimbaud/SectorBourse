@@ -9,11 +9,13 @@
  * 只读语义：READ_VIEW、READ_RISK、READ_PRODUCT_CATALOG、READ_CURRENT_COMMODITY_CONTRACTS、
  * 产品报价读取、产品报价快照读取、日消耗读取、账户快照读取和订单快照读取均不推进观察；
  * termination-receipt lookup、ABI119 终止状态查询与 snapshot 同样不推进观察；
- * COMMIT_LEDGER 只提交钱包 saga 生成的 canonical 交易并推进 sequence。
+ * COMMIT_LEDGER 在 Rust owner 校验 generation/sequence、tick 与平衡后推进 sequence。
+ * Rust ABI 以 camelCase typed `ledgerTransaction`/`ledgerTransactions` 回传账本交易；金额单位为
+ * minor units、数量单位为 units，可选字段显式为 null，Java 只做 DTO 映射，不解析或重算规范交易 JSON/哈希。
  * 失败语义：未知/重复/缺失字段、类型错误或 long 越界均 fail closed，失败不更新本地 observation。
  * 边界：只传值型 JSON 与 handle id，不持有原生对象，也不拥有生产写权威或持久化。
  * 风险结果同时绑定 policyId 与 policyHash，并严格解析逐标的熔断证据，任一漂移均拒绝。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -63,7 +65,6 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
-import org.sectorbourse.adapters.persistence.memory.RuntimeLedgerSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
@@ -88,6 +89,8 @@ import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
+import org.sectorbourse.contracts.ledger.AccountCode;
+import org.sectorbourse.contracts.ledger.LedgerPosting;
 import org.sectorbourse.contracts.ledger.LedgerStatus;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
@@ -157,7 +160,9 @@ import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 /**
  * 面向一个 ABI40 live cash-stock handle 的 owner 线程强类型客户端。
  *
- * <p>本客户端只是迁移缝，不拥有生产权威或持久化。
+ * <p>本客户端只持有 owner-thread handle 引用，并在 Rust 权威结果上做严格 wire 映射。
+ *
+ * <p>不拥有生产权威或持久化；任何字段、fence 或响应形状漂移都在提交前 fail closed。
  */
 public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1, AutoCloseable {
   /** 格式错误或类型错误的稳定 JSON 诊断。 */
@@ -542,6 +547,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "cashflowId",
           "queueId",
           "ledgerTransactionId",
+          "ledgerTransaction",
           "batchJson",
           "cashflowJson",
           "queueJson",
@@ -802,7 +808,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       keys("status", "stateHash", "count", "snapshotJson");
 
   private static final Set<String> TERMINATION_STORE_STATE_FIELDS =
-      keys("status", "stateHash", "counts", "snapshotJson");
+      keys("status", "stateHash", "counts", "snapshotJson", "ledgerTransactions");
 
   private static final Set<String> TERMINATION_STORE_COUNT_FIELDS =
       keys(
@@ -817,7 +823,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "settlement",
           "queueJson",
           "batchJson",
-          "cashflowJson");
+          "cashflowJson",
+          "ledgerTransactions");
 
   private static final Set<String> TERMINATION_SETTLEMENT_QUERY_FIELDS =
       keys("found", "commandJson", "resultJson");
@@ -825,11 +832,38 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   private static final Set<String> LEDGER_COMMIT_RESULT_FIELDS =
       keys("transactionId", "replayed", "cashMinorUnits");
 
+  /** Rust ABI typed 账本交易的闭合字段集；金额为 minor units、数量为 units，可选字段必须显式为 null。 */
+  private static final Set<String> LEDGER_TRANSACTION_WIRE_FIELDS =
+      keys(
+          "transactionId",
+          "accountId",
+          "idempotencyKey",
+          "tick",
+          "kind",
+          "status",
+          "sourceEventId",
+          "sourceBusinessKey",
+          "terminationBatchIdentityHash",
+          "settlementCashflowVersion",
+          "postings");
+
+  /** Rust ABI typed 账本分录的闭合字段集；借贷金额为 minor units、数量为 units，任一未知或缺失字段都拒绝。 */
+  private static final Set<String> LEDGER_POSTING_WIRE_FIELDS =
+      keys(
+          "accountCode",
+          "debitMinorUnits",
+          "creditMinorUnits",
+          "instrumentId",
+          "quantityUnits",
+          "terminationBatchIdentityHash",
+          "settlementCashflowVersion",
+          "memoKey");
+
   private static final Set<String> TERMINATION_SETTLEMENT_RESULT_FIELDS =
       keys(
           "transactionId",
           "auditBatchIdentityHash",
-          "ledgerTransactionJson",
+          "ledgerTransaction",
           "replayed",
           "settledQuantityUnits",
           "referencePriceRaw",
@@ -5349,7 +5383,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
    * @param feeRate 比例终止费用率
    * @param fixedFee 固定终止费用
    * @param explicitHaircut 显式终止折价
-   * @return 已应用或重放的强类型结算回执
+   * @return 已应用或重放的强类型结算回执；ledgerTransaction 为 Rust typed 对象，金额为 minor units、数量为 units
    */
   public TerminationSettlementReceiptV1 settleTermination(
       TerminationSettlementCommandV1 command,
@@ -5434,13 +5468,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     requireExactKeys(result, TERMINATION_SETTLEMENT_RESULT_FIELDS, "termination result");
     String transactionId = requiredText(result, "transactionId");
     String resultAuditBatchIdentityHash = requiredText(result, "auditBatchIdentityHash");
-    String ledgerTransactionJson = requiredText(result, "ledgerTransactionJson");
-    LedgerTransaction ledgerTransaction;
-    try {
-      ledgerTransaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(ledgerTransactionJson);
-    } catch (RuntimeException failure) {
-      throw formatFailure("ledgerTransactionJson is not a canonical ledger transaction", failure);
-    }
+    LedgerTransaction ledgerTransaction =
+        parseLedgerTransactionWireV1(
+            result.get("ledgerTransaction"), "termination settlement ledgerTransaction");
     if (!isLowerHex64(resultAuditBatchIdentityHash)
         || !resultAuditBatchIdentityHash.equals(auditBatchIdentityHash)
         || !ledgerTransaction
@@ -5532,7 +5562,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             : MutationStatusV1.REPLAYED,
         response.observation,
         transactionId,
-        ledgerTransactionJson,
+        ledgerTransaction,
         replayed,
         settledQuantity,
         resultReferencePrice,
@@ -6318,6 +6348,11 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     String batchJson = nullableNonBlankText(result, "batchJson");
     String cashflowJson = nullableNonBlankText(result, "cashflowJson");
     String queueJson = nullableNonBlankText(result, "queueJson");
+    LedgerTransaction ledgerTransaction =
+        result.get("ledgerTransaction") == null
+            ? null
+            : parseLedgerTransactionWireV1(
+                result.get("ledgerTransaction"), "settlement ledgerTransaction");
     TerminationExecutionBatchWireV1 batch =
         batchJson == null
             ? null
@@ -6325,7 +6360,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     TerminationSettlementCashflowWireV1 cashflow =
         cashflowJson == null
             ? null
-            : parseTerminationSettlementCashflowWire(cashflowJson, "termination cashflowJson");
+            : parseTerminationSettlementCashflowWire(
+                cashflowJson, ledgerTransaction, "termination cashflowJson");
     TerminationExecutionQueueWireV1 queue =
         queueJson == null
             ? null
@@ -6356,6 +6392,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           cashflowId,
           queueId,
           ledgerTransactionId,
+          ledgerTransaction,
           batch,
           cashflow,
           queue,
@@ -6368,6 +6405,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           || cashflowId != null
           || queueId != null
           || ledgerTransactionId != null
+          || ledgerTransaction != null
           || batchJson != null
           || cashflowJson != null
           || queueJson != null
@@ -6412,6 +6450,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       String cashflowId,
       String queueId,
       String ledgerTransactionId,
+      LedgerTransaction ledgerTransaction,
       TerminationExecutionBatchWireV1 batch,
       TerminationSettlementCashflowWireV1 cashflow,
       TerminationExecutionQueueWireV1 queue,
@@ -6423,6 +6462,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         || cashflowId == null
         || queueId == null
         || ledgerTransactionId == null
+        || ledgerTransaction == null
         || batch == null
         || cashflow == null
         || queue == null
@@ -6531,16 +6571,24 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             requiredNonNegativeLong(countsObject, "cashflows"),
             requiredNonNegativeLong(countsObject, "quotes"));
     String storeSnapshotJson = nullableNonBlankText(storeState, "snapshotJson");
+    Object rawStoreLedgerTransactions = storeState.get("ledgerTransactions");
+    List<LedgerTransaction> storeLedgerTransactions =
+        rawStoreLedgerTransactions == null
+            ? null
+            : parseLedgerTransactionWireV1List(
+                rawStoreLedgerTransactions, "terminationStore ledgerTransactions");
     TerminationStoreSnapshotWireV1 storeSnapshot =
         storeSnapshotJson == null
             ? null
-            : parseTerminationStoreSnapshotWire(storeSnapshotJson, "terminationStore.snapshotJson");
+            : parseTerminationStoreSnapshotWire(
+                storeSnapshotJson, storeLedgerTransactions, "terminationStore.snapshotJson");
     validateTerminationStoreStateView(
         storeDomainStatus,
         storeStateHash,
         counts,
         storeSnapshotJson,
         storeSnapshot,
+        storeLedgerTransactions,
         request.includeSnapshots());
     TerminationStoreStateViewV1 storeStateView =
         new TerminationStoreStateViewV1(
@@ -6591,9 +6639,14 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       TerminationStoreCountsV1 counts,
       String snapshotJson,
       TerminationStoreSnapshotWireV1 snapshot,
+      List<LedgerTransaction> ledgerTransactions,
       boolean includeSnapshots) {
     if (status == TerminationStateDomainStatusV1.EMPTY) {
-      if (stateHash != null || snapshotJson != null || snapshot != null || !counts.isZero()) {
+      if (stateHash != null
+          || snapshotJson != null
+          || snapshot != null
+          || ledgerTransactions != null
+          || !counts.isZero()) {
         throw envelopeFailure("empty termination store state carries payload");
       }
       return;
@@ -6603,6 +6656,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
     if (includeSnapshots != (snapshotJson != null)) {
       throw envelopeFailure("termination store snapshot presence differs from request");
+    }
+    if ((snapshotJson != null) != (ledgerTransactions != null)) {
+      throw envelopeFailure("termination store ledger transactions presence differs from snapshot");
     }
     if (snapshot != null
         && (!stateHash.equals(snapshot.stateHash()) || !counts.matches(snapshot))) {
@@ -6653,6 +6709,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       expectedKeys.add("queueJson");
       expectedKeys.add("batchJson");
       expectedKeys.add("cashflowJson");
+      expectedKeys.add("ledgerTransactions");
     }
     if (!query.keySet().equals(expectedKeys)) {
       Set<String> missing = new LinkedHashSet<String>(expectedKeys);
@@ -6729,9 +6786,15 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       batches =
           parseTerminationExecutionBatchList(
               requiredStringList(query, "batchJson"), "termination query batchJson");
+      List<LedgerTransaction> ledgerTransactions =
+          // Rust 与 cashflowJson 并行输出同序 typed 交易数组，缺失或长度不一致均由后续校验拒绝。
+          parseLedgerTransactionWireV1List(
+              query.get("ledgerTransactions"), "termination query ledgerTransactions");
       cashflows =
           parseTerminationSettlementCashflowList(
-              requiredStringList(query, "cashflowJson"), "termination query cashflowJson");
+              requiredStringList(query, "cashflowJson"),
+              ledgerTransactions,
+              "termination query cashflowJson");
       if (storeSnapshot != null) {
         requireExecutionQuerySubset(queues, batches, cashflows, storeSnapshot);
       }
@@ -7301,8 +7364,84 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredSha256(value, "batch_hash"));
   }
 
+  /**
+   * 将 Rust ABI 的 camelCase 交易对象映射为既有不可变账本值。
+   *
+   * <p>金额字段保持 minor units、数量字段保持 units，可选字段显式为 null。
+   *
+   * <p>本方法不解析规范交易 JSON、不重算哈希，平衡、分录与终止围栏由既有值对象校验。
+   *
+   * <p>字段缺失、未知、越界或结构错误立即抛出客户端格式失败，调用方不得发布 observation。
+   */
+  private static LedgerTransaction parseLedgerTransactionWireV1(Object raw, String label) {
+    Map<String, Object> value = strictObject(raw, label);
+    requireExactKeys(value, LEDGER_TRANSACTION_WIRE_FIELDS, label);
+    try {
+      List<Map<String, Object>> encodedPostings =
+          requiredObjectList(value, "postings", label + " postings");
+      List<LedgerPosting> postings = new ArrayList<LedgerPosting>(encodedPostings.size());
+      for (Map<String, Object> posting : encodedPostings) {
+        requireExactKeys(posting, LEDGER_POSTING_WIRE_FIELDS, label + " posting");
+        Long version = nullableLong(posting, "settlementCashflowVersion");
+        Long quantity = nullableLong(posting, "quantityUnits");
+        postings.add(
+            new LedgerPosting(
+                enumValue(
+                    AccountCode.class,
+                    requiredText(posting, "accountCode"),
+                    label + " posting accountCode"),
+                Money.ofMinorUnits(requiredLong(posting, "debitMinorUnits")),
+                Money.ofMinorUnits(requiredLong(posting, "creditMinorUnits")),
+                nullableText(posting, "instrumentId"),
+                quantity == null ? 0L : quantity.longValue(),
+                nullableText(posting, "terminationBatchIdentityHash"),
+                version == null ? 0 : Math.toIntExact(version.longValue()),
+                nullableText(posting, "memoKey")));
+      }
+      Long version = nullableLong(value, "settlementCashflowVersion");
+      return new LedgerTransaction(
+          requiredText(value, "transactionId"),
+          requiredText(value, "accountId"),
+          requiredText(value, "idempotencyKey"),
+          requiredLong(value, "tick"),
+          enumValue(
+              LedgerTransactionKind.class,
+              requiredText(value, "kind"),
+              label + " transaction kind"),
+          enumValue(
+              LedgerStatus.class, requiredText(value, "status"), label + " transaction status"),
+          nullableText(value, "sourceEventId"),
+          nullableText(value, "sourceBusinessKey"),
+          nullableText(value, "terminationBatchIdentityHash"),
+          version == null ? 0 : Math.toIntExact(version.longValue()),
+          postings);
+    } catch (RuntimeException failure) {
+      throw formatFailure(label + " is not a valid ledger transaction", failure);
+    }
+  }
+
+  /** 严格映射 Rust 输出的交易数组；顺序由调用方与同批 cashflow 对齐，长度不一致时整体失败。 */
+  private static List<LedgerTransaction> parseLedgerTransactionWireV1List(
+      Object raw, String label) {
+    if (!(raw instanceof List)) {
+      throw formatFailure(label + " must be a JSON array");
+    }
+    List<?> values = (List<?>) raw;
+    List<LedgerTransaction> result = new ArrayList<LedgerTransaction>(values.size());
+    for (Object value : values) {
+      result.add(parseLedgerTransactionWireV1(value, label + " item"));
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  /**
+   * 解析终止现金流 envelope，并把同批 Rust typed ledgerTransaction 绑定到该现金流。
+   *
+   * <p>嵌套 `ledger_transaction` 仅作为 Rust 持久化载荷文本存在，不在 Java 解码；typed 交易的 账户、种类、状态、终止哈希与现金流版本必须与
+   * envelope 闭合，否则整体失败。
+   */
   private static TerminationSettlementCashflowWireV1 parseTerminationSettlementCashflowWire(
-      String source, String label) {
+      String source, LedgerTransaction ledgerTransaction, String label) {
     Map<String, Object> value = canonicalTerminationWireObject(source, label);
     requireExactKeys(value, TERMINATION_SETTLEMENT_CASHFLOW_FIELDS, label);
     String accountId = requiredText(value, "account_id");
@@ -7359,16 +7498,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         throw formatFailure(label + " cash and debt increases do not conserve net cashflow");
       }
     }
-    String ledgerTransactionJson = requiredText(value, "ledger_transaction");
-    if (!ledgerTransactionJson.equals(ledgerTransactionJson.trim())) {
-      throw formatFailure(label + " ledger_transaction has outer whitespace");
-    }
-    LedgerTransaction ledgerTransaction;
-    try {
-      ledgerTransaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(ledgerTransactionJson);
-    } catch (RuntimeException exception) {
-      throw formatFailure(label + " ledger_transaction is not canonical", exception);
-    }
+    requiredText(value, "ledger_transaction");
+    Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
     String terminationBatchIdentityHash = requiredSha256(value, "termination_batch_identity_hash");
     if (!accountId.equals(ledgerTransaction.accountId())
         || ledgerTransaction.kind() != LedgerTransactionKind.TERMINATION_SETTLEMENT
@@ -7406,7 +7537,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredSha256(value, "before_position_hash"),
         afterPositionVersion,
         requiredSha256(value, "after_position_hash"),
-        ledgerTransactionJson,
         ledgerTransaction,
         requiredSha256(value, "cashflow_payload_hash"));
   }
@@ -7450,8 +7580,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         source, 1L, 1L, events, requiredSha256(value, "state_hash"));
   }
 
+  /** 解析终止 store 快照；外部 ledgerTransactions 必须与快照 cashflows 同序等长，否则整体失败。 */
   private static TerminationStoreSnapshotWireV1 parseTerminationStoreSnapshotWire(
-      String source, String label) {
+      String source, List<LedgerTransaction> ledgerTransactions, String label) {
     Map<String, Object> value = canonicalTerminationWireObject(source, label);
     requireExactKeys(value, TERMINATION_STORE_SNAPSHOT_FIELDS, label);
     if (requiredPositiveU32(value, "schema_version") != 1L
@@ -7470,9 +7601,13 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     List<TerminationExecutionBatchWireV1> batches =
         parseTerminationExecutionBatchList(
             requiredStringList(value, "batches"), label + " batches");
+    List<String> cashflowSources = requiredStringList(value, "cashflows");
+    if (ledgerTransactions == null || ledgerTransactions.size() != cashflowSources.size()) {
+      throw formatFailure(label + " ledgerTransactions count differs from cashflows");
+    }
     List<TerminationSettlementCashflowWireV1> cashflows =
         parseTerminationSettlementCashflowList(
-            requiredStringList(value, "cashflows"), label + " cashflows");
+            cashflowSources, ledgerTransactions, label + " cashflows");
     List<TerminationSettlementEntryWireV1> entries =
         new ArrayList<TerminationSettlementEntryWireV1>();
     for (String entrySource : requiredStringList(value, "settlement_entries")) {
@@ -7604,14 +7739,19 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     return Collections.unmodifiableList(result);
   }
 
+  /** 按 ABI 顺序成对映射 cashflow 文本与 Rust typed 交易数组，数量不一致即失败。 */
   private static List<TerminationSettlementCashflowWireV1> parseTerminationSettlementCashflowList(
-      List<String> values, String label) {
+      List<String> values, List<LedgerTransaction> ledgerTransactions, String label) {
+    if (ledgerTransactions == null || ledgerTransactions.size() != values.size()) {
+      throw formatFailure(label + " ledgerTransactions count differs from cashflow entries");
+    }
     List<TerminationSettlementCashflowWireV1> result =
         new ArrayList<TerminationSettlementCashflowWireV1>(values.size());
     Set<String> identities = new LinkedHashSet<String>();
     for (int index = 0; index < values.size(); index++) {
       TerminationSettlementCashflowWireV1 value =
-          parseTerminationSettlementCashflowWire(values.get(index), label + "[" + index + "]");
+          parseTerminationSettlementCashflowWire(
+              values.get(index), ledgerTransactions.get(index), label + "[" + index + "]");
       if (!identities.add(value.cashflowId())) {
         throw formatFailure(label + " contains duplicate cashflow ids");
       }
@@ -11566,8 +11706,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   /**
    * 校验当前快照中的终止回执 envelope。
    *
-   * <p>Java 不重算 Rust 的终止经济公式，但必须确认命令身份、交易 JSON、持仓证据范围和无符号边界都为当前协议形状。更深的经济闭包仍由 Rust canonical
-   * decoder 和恢复路径负责。
+   * <p>Java 只确认回执外部身份、金额与持仓证据范围；内嵌账本交易的规范编码、字段完整性和 owner 一致性由 Rust snapshot decoder 与恢复路径负责。
    */
   private static void validateTerminationReceiptSnapshot(
       Map<String, Object> receipt, String snapshotGeneration) {
@@ -11577,7 +11716,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     String accountId = requiredText(receipt, "account_id");
     String instrumentId = requiredText(receipt, "instrument_id");
     String transactionId = requiredText(receipt, "transaction_id");
-    String transactionJson = requiredText(receipt, "ledger_transaction_json");
+    // 持久化快照中的交易文本由 Rust decoder 负责语义；Java 只确认该字段为非空字符串。
+    requiredText(receipt, "ledger_transaction_json");
     String termsHash = requiredText(receipt, "terms_hash");
     String auditBatchIdentityHash =
         receipt.containsKey("audit_batch_identity_hash")
@@ -11624,7 +11764,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     long cashDecrease = requiredNonNegativeLong(receipt, "cash_decrease_minor_units");
     long debtIncrease = requiredNonNegativeLong(receipt, "debt_increase_minor_units");
     long realizedPnl = requiredLong(receipt, "realized_pnl_minor_units");
-    long stateGeneration = requiredNonNegativeLong(receipt, "state_generation");
+    requiredNonNegativeLong(receipt, "state_generation");
     if (feeRatePpm > RatePpm.UNIT_INTERVAL_MAX_PPM
         || grossNotional != Math.multiplyExact(settledQuantity, referencePrice)
         || grossCashflow != Math.subtractExact(grossNotional, explicitHaircut)
@@ -11637,25 +11777,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         || Math.addExact(cashDecrease, debtIncrease) != obligation) {
       throw envelopeFailure("snapshot termination receipt cash waterfall is invalid");
     }
-    LedgerTransaction transaction;
-    try {
-      transaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(transactionJson);
-    } catch (RuntimeException failure) {
-      throw envelopeFailure("snapshot termination receipt ledger JSON is invalid");
-    }
-    if (!transaction.transactionId().equals(transactionId)
-        || !transaction.accountId().equals(accountId)
-        || !transaction.idempotencyKey().equals(idempotencyKey)
-        || transaction.kind() != LedgerTransactionKind.TERMINATION_SETTLEMENT
-        || transaction.status() != LedgerStatus.COMMITTED
-        || !transaction.terminationBatchIdentityHash().isPresent()
-        || !transaction.terminationBatchIdentityHash().get().equals(auditBatchIdentityHash)
-        || !transactionId.equals("term-tx-" + auditBatchIdentityHash)
-        || !transaction.sourceEventId().orElse("").equals("term-receipt-" + auditBatchIdentityHash)
-        || !transaction.settlementCashflowVersion().isPresent()
-        || transaction.settlementCashflowVersion().getAsInt() != 1
-        || transaction.tick() != stateGeneration) {
-      throw envelopeFailure("snapshot termination receipt ledger transaction disagrees");
+    if (!transactionId.equals("term-tx-" + auditBatchIdentityHash)) {
+      throw envelopeFailure("snapshot termination receipt transaction identity disagrees");
     }
   }
 
@@ -12023,16 +12146,12 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
     String transactionId = requiredText(result, "transactionId");
     String auditBatchIdentityHash = requiredText(result, "auditBatchIdentityHash");
-    String transactionJson = requiredText(result, "ledgerTransactionJson");
     if (!isLowerHex64(auditBatchIdentityHash)) {
       throw envelopeFailure("termination receipt audit batch identity is invalid");
     }
-    LedgerTransaction transaction;
-    try {
-      transaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(transactionJson);
-    } catch (RuntimeException failure) {
-      throw formatFailure("ledgerTransactionJson is not a canonical ledger transaction", failure);
-    }
+    LedgerTransaction transaction =
+        parseLedgerTransactionWireV1(
+            result.get("ledgerTransaction"), "termination receipt ledgerTransaction");
     if (!transaction.transactionId().equals(transactionId)
         || !transaction.accountId().equals(expectedAccountId)
         || transaction.kind() != LedgerTransactionKind.TERMINATION_SETTLEMENT
@@ -12079,7 +12198,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         responseObservation,
         transactionId,
         auditBatchIdentityHash,
-        transactionJson,
+        transaction,
         settledQuantity,
         referencePrice,
         Money.ofMinorUnits(grossNotional),
@@ -13134,17 +13253,13 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredSha256(value, "batch_hash"));
   }
 
+  /** 解析 NPC 终止现金流并使用独立 Rust typed 交易字段闭合终止围栏，不解析嵌套交易 JSON。 */
   private static TerminationSettlementCashflowWireV1 decodeNpcTerminationSettlementCashflow(
-      String source, String label) {
+      String source, LedgerTransaction ledgerTransaction, String label) {
     Map<String, Object> value = canonicalTerminationWireObject(source, label);
     requireExactKeys(value, TERMINATION_SETTLEMENT_CASHFLOW_FIELDS, label);
-    String ledgerTransactionJson = requiredText(value, "ledger_transaction");
-    LedgerTransaction ledgerTransaction;
-    try {
-      ledgerTransaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(ledgerTransactionJson);
-    } catch (RuntimeException exception) {
-      throw formatFailure(label + " ledger_transaction is not a ledger transaction", exception);
-    }
+    requiredText(value, "ledger_transaction");
+    Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
     return new TerminationSettlementCashflowWireV1(
         source,
         requiredText(value, "cashflow_id"),
@@ -13173,7 +13288,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredSha256(value, "before_position_hash"),
         requiredLong(value, "after_position_version"),
         requiredSha256(value, "after_position_hash"),
-        ledgerTransactionJson,
         ledgerTransaction,
         requiredSha256(value, "cashflow_payload_hash"));
   }
@@ -13247,6 +13361,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             "quoteJson",
             "batchJson",
             "cashflowJson",
+            "ledgerTransaction",
             "queueJson",
             "companySettlement",
             "terminationEventsStateHash",
@@ -13282,8 +13397,21 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     nullableSha256(result, "terminationEventsStateHash");
     nullableSha256(result, "terminationStoreStateHash");
     nullableSha256(result, "companyDayStateHash");
-    if (envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.APPLIED
-        || envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
+    boolean ledgerTransactionExpected =
+        envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.APPLIED
+            || envelopeStatus == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED;
+    Object rawLedgerTransaction = result.get("ledgerTransaction");
+    // 只有 APPLIED/REPLAYED 携带 typed 交易；失败态若携带对象则视为协议漂移。
+    if (ledgerTransactionExpected != (rawLedgerTransaction != null)) {
+      throw envelopeFailure(
+          "NPC termination receipt ledgerTransaction presence differs from status");
+    }
+    LedgerTransaction ledgerTransaction =
+        ledgerTransactionExpected
+            ? parseLedgerTransactionWireV1(
+                rawLedgerTransaction, "NPC termination receipt ledgerTransaction")
+            : null;
+    if (ledgerTransactionExpected) {
       TerminationPriceRecordV1 record =
           toTerminationPriceRecord(
               decodeNpcTerminationPriceRecord(
@@ -13306,7 +13434,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       SettlementCashflowV1 cashflow =
           toSettlementCashflow(
               decodeNpcTerminationSettlementCashflow(
-                  requiredText(result, "cashflowJson"), "NPC termination cashflowJson"),
+                  requiredText(result, "cashflowJson"),
+                  ledgerTransaction,
+                  "NPC termination cashflowJson"),
               record,
               plan,
               quote);
@@ -19328,12 +19458,12 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
   }
 
-  /** 不依赖原命令内存的持久化终止回执只读视图。 */
+  /** 不依赖原命令内存的持久化终止回执只读视图；账本交易为 Rust ABI 输出的 typed 值。 */
   public static final class TerminationReceiptViewV1 {
     private final ObservationV1 observation;
     private final String transactionId;
     private final String auditBatchIdentityHash;
-    private final String ledgerTransactionJson;
+    private final LedgerTransaction ledgerTransaction;
     private final long settledQuantity;
     private final Price referencePrice;
     private final Money grossNotional;
@@ -19355,7 +19485,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         ObservationV1 observation,
         String transactionId,
         String auditBatchIdentityHash,
-        String ledgerTransactionJson,
+        LedgerTransaction ledgerTransaction,
         long settledQuantity,
         Price referencePrice,
         Money grossNotional,
@@ -19376,8 +19506,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       this.transactionId = Objects.requireNonNull(transactionId, "transactionId");
       this.auditBatchIdentityHash =
           Objects.requireNonNull(auditBatchIdentityHash, "auditBatchIdentityHash");
-      this.ledgerTransactionJson =
-          Objects.requireNonNull(ledgerTransactionJson, "ledgerTransactionJson");
+      this.ledgerTransaction = Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
       this.settledQuantity = settledQuantity;
       this.referencePrice = Objects.requireNonNull(referencePrice, "referencePrice");
       this.grossNotional = Objects.requireNonNull(grossNotional, "grossNotional");
@@ -19408,8 +19537,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       return auditBatchIdentityHash;
     }
 
-    public String ledgerTransactionJson() {
-      return ledgerTransactionJson;
+    /** 返回 Rust 权威交易的不可变副本，金额保持 minor units、数量保持 units。 */
+    public LedgerTransaction ledgerTransaction() {
+      return ledgerTransaction.copy();
     }
 
     public long settledQuantity() {
@@ -19477,12 +19607,12 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
   }
 
-  /** 一笔 NPC 现金终止结算的强类型回执。 */
+  /** 一笔 NPC 现金终止结算的强类型回执；账本交易直接来自 Rust typed 投影。 */
   public static final class TerminationSettlementReceiptV1 {
     private final MutationStatusV1 status;
     private final ObservationV1 observation;
     private final String transactionId;
-    private final String ledgerTransactionJson;
+    private final LedgerTransaction ledgerTransaction;
     private final boolean replayed;
     private final long settledQuantity;
     private final Price referencePrice;
@@ -19505,7 +19635,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         MutationStatusV1 status,
         ObservationV1 observation,
         String transactionId,
-        String ledgerTransactionJson,
+        LedgerTransaction ledgerTransaction,
         boolean replayed,
         long settledQuantity,
         Price referencePrice,
@@ -19526,7 +19656,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       this.status = Objects.requireNonNull(status, "status");
       this.observation = Objects.requireNonNull(observation, "observation");
       this.transactionId = requireText(transactionId, "transactionId");
-      this.ledgerTransactionJson = requireText(ledgerTransactionJson, "ledgerTransactionJson");
+      this.ledgerTransaction = Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
       this.replayed = replayed;
       boolean beforePresent = beforePositionVersion != null;
       boolean afterPresent = afterPositionVersion != null;
@@ -19574,9 +19704,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       return transactionId;
     }
 
-    /** 返回 Rust 终止账本交易的 canonical JSON。 */
-    public String ledgerTransactionJson() {
-      return ledgerTransactionJson;
+    /** 返回 Rust 终止账本交易的不可变值副本。 */
+    public LedgerTransaction ledgerTransaction() {
+      return ledgerTransaction.copy();
     }
 
     /** 判断本次调用是否精确重放既有账本交易。 */
@@ -21792,7 +21922,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
   }
 
-  /** 已提交终止结算现金流的不可变 wire DTO。 */
+  /** 已提交终止结算现金流的不可变 wire DTO；保留 Rust 发布文本并以独立 typed 交易闭合围栏。 */
   public static final class TerminationSettlementCashflowWireV1 {
     private final String json;
     private final String cashflowId;
@@ -21821,7 +21951,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     private final String beforePositionHash;
     private final long afterPositionVersion;
     private final String afterPositionHash;
-    private final String ledgerTransactionJson;
     private final LedgerTransaction ledgerTransaction;
     private final String cashflowPayloadHash;
 
@@ -21853,7 +21982,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         String beforePositionHash,
         long afterPositionVersion,
         String afterPositionHash,
-        String ledgerTransactionJson,
         LedgerTransaction ledgerTransaction,
         String cashflowPayloadHash) {
       this.json = requireText(json, "termination cashflow json");
@@ -21885,7 +22013,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       this.beforePositionHash = requireSha256Text(beforePositionHash, "beforePositionHash");
       this.afterPositionVersion = afterPositionVersion;
       this.afterPositionHash = requireSha256Text(afterPositionHash, "afterPositionHash");
-      this.ledgerTransactionJson = requireText(ledgerTransactionJson, "ledgerTransactionJson");
       this.ledgerTransaction = Objects.requireNonNull(ledgerTransaction, "ledgerTransaction");
       this.cashflowPayloadHash = requireSha256Text(cashflowPayloadHash, "cashflowPayloadHash");
     }
@@ -21998,10 +22125,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       return afterPositionHash;
     }
 
-    public String ledgerTransactionJson() {
-      return ledgerTransactionJson;
-    }
-
+    /** 返回 Rust 权威交易的不可变副本，金额保持 minor units、数量保持 units。 */
     public LedgerTransaction ledgerTransaction() {
       return ledgerTransaction.copy();
     }

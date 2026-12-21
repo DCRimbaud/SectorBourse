@@ -1,6 +1,7 @@
 /*
  * 测试职责：验证 ABI118/119 终止写命令与只读状态查询的 Java 强类型客户端闭环。
  * 边界：只使用注入式 Transport 与仓库冻结 JSON 向量，不加载 DLL、不接触游戏或存档。
+ * ABI 形状：SETTLE 回执、store 快照与 execution 查询均携带 Rust typed camelCase ledgerTransaction(s)，金额为 minor units、数量为 units。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -18,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -237,6 +240,42 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
     TerminationStateResultV1 repeated = fullClient.readTerminationState(fullRequest);
     assertEquals(repeated.observation().sequence(), full.observation().sequence());
     assertEquals(0L, fullClient.observation().sequence());
+  }
+
+  /** 旧 `ledgerTransactionJson`/缺失 `ledgerTransactions` 的响应必须整体拒绝且不推进 observation。 */
+  @Test
+  void legacyLedgerTransactionFieldsFailClosedWithoutAdvancingObservation() {
+    TransportScript commandTransport = new TransportScript();
+    String legacyResult =
+        settleResult("APPLIED", true, false)
+            .replace("\"ledgerTransaction\":", "\"ledgerTransactionJson\":");
+    commandTransport.terminationResponse = commandResponse("APPLIED", 1L, NEXT_HASH, legacyResult);
+    LiveRuntimeClientV1 commandClient = newClient(commandTransport);
+    assertThrows(
+        LiveRuntimeClientException.class,
+        () -> commandClient.terminationCommand(settleRequest(0L)));
+    assertEquals(0L, commandClient.observation().sequence());
+
+    TransportScript stateTransport = new TransportScript();
+    String legacyState =
+        stateResult(true, true, true, true, true, true)
+            .replace("\"ledgerTransactions\":", "\"ledgerTransactionsLegacy\":");
+    stateTransport.stateResponse = stateResponse(legacyState);
+    LiveRuntimeClientV1 stateClient = newClient(stateTransport);
+    assertThrows(
+        LiveRuntimeClientException.class,
+        () ->
+            stateClient.readTerminationState(
+                readStateRequest(
+                    0L,
+                    "termination-event-a",
+                    FIXTURES.recordId,
+                    FIXTURES.planId,
+                    FIXTURES.quoteId,
+                    "account-a",
+                    FIXTURES.commandIdempotencyKey,
+                    true)));
+    assertEquals(0L, stateClient.observation().sequence());
   }
 
   @Test
@@ -772,6 +811,8 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
         + (successPayload ? "\"queue-a\"" : "null")
         + ",\"ledgerTransactionId\":"
         + (successPayload ? "\"" + FIXTURES.ledgerTransactionId + "\"" : "null")
+        + ",\"ledgerTransaction\":"
+        + (successPayload ? FIXTURES.ledgerTransactionWireJson : "null")
         + ",\"batchJson\":"
         + (successPayload ? "\"" + escapeJson(FIXTURES.batchJson) + "\"" : "null")
         + ",\"cashflowJson\":"
@@ -810,6 +851,8 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
         + "\",\"counts\":{\"priceRecords\":1,\"plans\":1,\"settlementEntries\":1,"
         + "\"queues\":1,\"batches\":1,\"cashflows\":1,\"quotes\":1},\"snapshotJson\":"
         + (includeSnapshots ? "\"" + escapeJson(FIXTURES.storeSnapshotJson) + "\"" : "null")
+        + ",\"ledgerTransactions\":"
+        + (includeSnapshots ? "[" + FIXTURES.ledgerTransactionWireJson + "]" : "null")
         + "},\"companyDayStateHash\":\""
         + COMPANY_DAY_HASH
         + "\",\"query\":"
@@ -861,7 +904,9 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
           .append(escapeJson(FIXTURES.batchJson))
           .append("\"],\"cashflowJson\":[\"")
           .append(escapeJson(FIXTURES.cashflowJson))
-          .append("\"]");
+          .append("\"],\"ledgerTransactions\":[")
+          .append(FIXTURES.ledgerTransactionWireJson)
+          .append("]");
     }
     value.append('}');
     return value.toString();
@@ -892,7 +937,8 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
     return "{\"schemaVersion\":1,\"terminationEvents\":{\"status\":\"EMPTY\",\"stateHash\":null,"
         + "\"count\":0,\"snapshotJson\":null},\"terminationStore\":{\"status\":\"EMPTY\","
         + "\"stateHash\":null,\"counts\":{\"priceRecords\":0,\"plans\":0,\"settlementEntries\":0,"
-        + "\"queues\":0,\"batches\":0,\"cashflows\":0,\"quotes\":0},\"snapshotJson\":null},"
+        + "\"queues\":0,\"batches\":0,\"cashflows\":0,\"quotes\":0},\"snapshotJson\":null,"
+        + "\"ledgerTransactions\":null},"
         + "\"companyDayStateHash\":null,\"query\":{}}";
   }
 
@@ -903,7 +949,8 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
         + "\"stateHash\":\""
         + FIXTURES.storeSnapshotStateHash
         + "\",\"counts\":{\"priceRecords\":1,\"plans\":1,\"settlementEntries\":1,\"queues\":1,"
-        + "\"batches\":1,\"cashflows\":1,\"quotes\":1},\"snapshotJson\":null},"
+        + "\"batches\":1,\"cashflows\":1,\"quotes\":1},\"snapshotJson\":null,"
+        + "\"ledgerTransactions\":null},"
         + "\"companyDayStateHash\":\""
         + COMPANY_DAY_HASH
         + "\",\"query\":{\"event\":null,\"priceRecordJson\":null,\"settlement\":"
@@ -1016,6 +1063,7 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
     private final String quoteHash;
     private final String cashflowPayloadHash;
     private final String ledgerTransactionId;
+    private final String ledgerTransactionWireJson;
 
     private FixtureV1(
         String storeSnapshotJson,
@@ -1043,7 +1091,8 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
         String quoteId,
         String quoteHash,
         String cashflowPayloadHash,
-        String ledgerTransactionId) {
+        String ledgerTransactionId,
+        String ledgerTransactionWireJson) {
       this.storeSnapshotJson = storeSnapshotJson;
       this.eventSnapshotJson = eventSnapshotJson;
       this.eventSnapshotStateHash = eventSnapshotStateHash;
@@ -1070,6 +1119,7 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
       this.quoteHash = quoteHash;
       this.cashflowPayloadHash = cashflowPayloadHash;
       this.ledgerTransactionId = ledgerTransactionId;
+      this.ledgerTransactionWireJson = ledgerTransactionWireJson;
     }
 
     private static FixtureV1 load() {
@@ -1094,6 +1144,8 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
       Map<String, Object> quote = StrictJson.parseObject(quoteJson);
       Map<String, Object> cashflow = StrictJson.parseObject(cashflowJson);
       Map<String, Object> batch = StrictJson.parseObject(batchJson);
+      String ledgerTransactionJson = stringValue(cashflow, "ledger_transaction");
+      String ledgerTransactionWire = ledgerTransactionWireJson(ledgerTransactionJson);
       return new FixtureV1(
           storeSnapshotJson,
           eventSnapshotJson,
@@ -1120,7 +1172,48 @@ class LiveRuntimeTerminationAbi118To119ContractTest {
           stringValue(quote, "quote_id"),
           stringValue(quote, "quote_hash"),
           stringValue(cashflow, "cashflow_payload_hash"),
-          stringValue(batch, "ledger_transaction_id"));
+          stringValue(batch, "ledger_transaction_id"),
+          ledgerTransactionWire);
+    }
+
+    /** 将冻结的 snake_case 账本交易夹具映射为 Rust ABI 的 camelCase typed 对象，供假传输严格验证。 */
+    private static String ledgerTransactionWireJson(String source) {
+      Map<String, Object> legacy = StrictJson.parseObject(source);
+      Map<String, Object> wire = new LinkedHashMap<String, Object>();
+      wire.put("transactionId", legacy.get("transaction_id"));
+      wire.put("accountId", legacy.get("account_id"));
+      wire.put("idempotencyKey", legacy.get("idempotency_key"));
+      wire.put("tick", legacy.get("tick"));
+      wire.put("kind", legacy.get("kind"));
+      wire.put("status", legacy.get("status"));
+      wire.put("sourceEventId", legacy.get("source_event_id"));
+      wire.put("sourceBusinessKey", legacy.get("source_business_key"));
+      wire.put("terminationBatchIdentityHash", legacy.get("termination_batch_identity_hash"));
+      wire.put("settlementCashflowVersion", legacy.get("settlement_cashflow_version"));
+      List<?> legacyPostings = (List<?>) legacy.get("postings");
+      if (legacyPostings == null) {
+        throw new IllegalStateException("ledger transaction fixture postings are missing");
+      }
+      List<Map<String, Object>> postings =
+          new ArrayList<Map<String, Object>>(legacyPostings.size());
+      for (Object rawPosting : legacyPostings) {
+        if (!(rawPosting instanceof Map)) {
+          throw new IllegalStateException("ledger transaction fixture posting is not an object");
+        }
+        Map<?, ?> posting = (Map<?, ?>) rawPosting;
+        Map<String, Object> item = new LinkedHashMap<String, Object>();
+        item.put("accountCode", posting.get("account_code"));
+        item.put("debitMinorUnits", posting.get("debit_minor_units"));
+        item.put("creditMinorUnits", posting.get("credit_minor_units"));
+        item.put("instrumentId", posting.get("instrument_id"));
+        item.put("quantityUnits", posting.get("quantity_units"));
+        item.put("terminationBatchIdentityHash", posting.get("termination_batch_identity_hash"));
+        item.put("settlementCashflowVersion", posting.get("settlement_cashflow_version"));
+        item.put("memoKey", posting.get("memo_key"));
+        postings.add(item);
+      }
+      wire.put("postings", postings);
+      return LiveRuntimeJsonWriteV1.write(wire);
     }
 
     private static String firstString(Map<String, Object> value, String field) {

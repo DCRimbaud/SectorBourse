@@ -2,9 +2,10 @@
  * 文件职责：加载唯一 Rust DLL，在业务调用前完成 ABI 40 握手，并提供有界值型 live/shadow 入口。
  * 关键输入输出：DLL 绝对路径与 UTF-8 JSON/direct-buffer 输入；稳定 ProbeResult、响应长度和错误码。
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
+ * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI112 ledger digest 槽位无 Java 入口，原生层对该操作码 fail closed。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -370,8 +371,7 @@ public final class SectorBourseNativeBridge {
   /** 无状态多 lane 市场集合推进、闭市与次日开盘 ABI111。 */
   public static final int LIVE_OPERATION_TRANSITION_MARKET_LANE_SET = 111;
 
-  /** 无状态账本快照规范排序与 SHA-256 摘要 ABI112。 */
-  public static final int LIVE_OPERATION_DIGEST_LEDGER_SNAPSHOT = 112;
+  // ABI112 ledger digest 槽位不再提供 Java bridge 常量或入口；原生调度对该操作码返回失败。
 
   /** 无状态 runtime 组件身份与单/多 lane 组合摘要 ABI113。 */
   public static final int LIVE_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY = 113;
@@ -1201,16 +1201,6 @@ public final class SectorBourseNativeBridge {
   public static String migrateCompanyCatalogLifecycle(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, requestJson);
-  }
-
-  /**
-   * 以纯值方式执行账本快照规范交易排序和 SHA-256 摘要。
-   *
-   * @param requestJson 严格 camelCase 的账户与 canonical 交易 JSON 数组
-   * @return 排序索引、严格顺序标志、账户回显和摘要，或稳定失败诊断
-   */
-  public static String digestLedgerSnapshot(String requestJson) {
-    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_DIGEST_LEDGER_SNAPSHOT, requestJson);
   }
 
   /**
