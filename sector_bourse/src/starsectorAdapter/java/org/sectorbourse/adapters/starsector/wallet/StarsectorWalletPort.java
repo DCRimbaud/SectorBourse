@@ -14,6 +14,7 @@ import com.fs.starfarer.api.util.MutableValue;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
 import org.sectorbourse.contracts.wallet.WalletFloatConversion;
@@ -34,19 +35,35 @@ public final class StarsectorWalletPort implements WalletHostPortV1 {
   private final String accountId;
   private final Thread campaignThread;
   private final WalletCreditLimitPolicyV1 creditLimitPolicy;
+  private final BiPredicate<WalletCreditLimitPolicyV1, Money> creditLimitEvaluator;
   private final Map<String, AppliedAction> appliedActions = new HashMap<String, AppliedAction>();
 
   /** 创建使用扩展额度默认策略的主线程钱包适配器。 */
   public StarsectorWalletPort(SectorAPI sector, String accountId) {
-    this(sector, accountId, WalletCreditLimitPolicyV1.extended());
+    this(sector, accountId, StarsectorWalletCreditLimitSettings.load());
   }
 
   /** 使用显式额度策略创建主线程钱包适配器。 */
   public StarsectorWalletPort(
       SectorAPI sector, String accountId, WalletCreditLimitPolicyV1 creditLimitPolicy) {
+    this(
+        sector,
+        accountId,
+        creditLimitPolicy,
+        StarsectorWalletCreditLimitPolicyProjectionV1.INSTANCE::allows);
+  }
+
+  /** 使用显式额度策略与余额判定端口创建适配器，供离线边界测试注入。 */
+  StarsectorWalletPort(
+      SectorAPI sector,
+      String accountId,
+      WalletCreditLimitPolicyV1 creditLimitPolicy,
+      BiPredicate<WalletCreditLimitPolicyV1, Money> creditLimitEvaluator) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.accountId = requireIdentifier(accountId, "accountId", 64);
     this.creditLimitPolicy = Objects.requireNonNull(creditLimitPolicy, "creditLimitPolicy");
+    this.creditLimitEvaluator =
+        Objects.requireNonNull(creditLimitEvaluator, "creditLimitEvaluator");
     this.campaignThread = Thread.currentThread();
   }
 
@@ -191,7 +208,13 @@ public final class StarsectorWalletPort implements WalletHostPortV1 {
   }
 
   private void requireWithinCreditLimit(Money balance) throws ObservationException {
-    if (!creditLimitPolicy.allows(balance)) {
+    final boolean allowed;
+    try {
+      allowed = creditLimitEvaluator.test(creditLimitPolicy, balance);
+    } catch (RuntimeException | LinkageError failure) {
+      throw new ObservationException("wallet-credit-limit-unavailable", failure);
+    }
+    if (!allowed) {
       throw new ObservationException("wallet-credit-limit-exceeded", null);
     }
   }

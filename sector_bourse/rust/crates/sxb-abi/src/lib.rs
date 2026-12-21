@@ -47,6 +47,7 @@ mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
 mod live_runtime_runtime_composition_identity;
+mod live_runtime_wallet_credit_limit_policy;
 mod stateful_shadow;
 
 /// 当前 Sector Bourse 原生 ABI 版本。
@@ -191,6 +192,10 @@ pub const LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY: jint = 124;
 pub const LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION: jint = 125;
 /// ABI126：无状态 NPC 股票 bootstrap 计划、公开市场 fallback、估值政策与生命周期策略。
 pub const LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP: jint = 126;
+/// ABI127：无状态解析钱包信用额度策略。
+pub const LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT: jint = 127;
+/// ABI128：无状态判定余额是否符合冻结的钱包信用额度策略。
+pub const LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT: jint = 128;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1062,6 +1067,16 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT if handle_id == 0 => Ok(
+            live_runtime_wallet_credit_limit_policy::resolve_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT if handle_id == 0 => Ok(
+            live_runtime_wallet_credit_limit_policy::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT
+        | LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1252,6 +1267,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
         LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
         LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
+        LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
         LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
         LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT,
@@ -1308,6 +1324,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY,
         LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY,
         LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS,
+        LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
         LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
         LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS,
         LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY,
@@ -1544,6 +1561,49 @@ mod tests {
             super::dispatch_live_runtime_buffer_operation(
                 1,
                 LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn wallet_credit_limit_uses_stateless_abi_127_and_128() {
+        assert_eq!(LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT, 127);
+        assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT, 128);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT
+        ));
+        let resolved = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
+            r#"{"configuredExtended":false}"#,
+        )
+        .expect("resolve response");
+        assert!(resolved.contains("\"status\":\"RESOLVED\""));
+        assert!(resolved.contains("\"extended\":false"));
+        let evaluated = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
+            r#"{"policyVersion":"wallet-credit-limit-v1","extended":true,"balanceMinorUnits":0}"#,
+        )
+        .expect("evaluate response");
+        assert!(evaluated.contains("\"allowed\":true"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
                 "{}",
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)

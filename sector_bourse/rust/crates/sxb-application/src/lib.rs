@@ -123,6 +123,7 @@ mod source_pressure;
 mod terminal_acceptance_report_projection;
 mod terminal_display_settings_policy;
 mod ui_data_chain_validator;
+mod wallet_credit_limit_policy;
 mod wallet_effect_spine;
 mod wallet_journal;
 mod wallet_short_transaction;
@@ -479,6 +480,11 @@ pub use ui_data_chain_validator::{
     UiDataChainStateV1, UiDataChainValidationReportV1, UiDataChainValidationSummaryV1,
     UiDataChainViolationV1, UiDecorationConstantV1, UiReadOnlyViewModelV1, UiStrictParserV1,
     UiViewportContractV1, UiViewportOverflowPolicyV1, UI_DATA_CHAIN_MANIFEST_SCHEMA_VERSION_V1,
+};
+pub use wallet_credit_limit_policy::{
+    resolve_wallet_credit_limit_policy, wallet_credit_limit_allows, WalletCreditLimitPolicyV1,
+    EXTENDED_MAX_BALANCE_MINOR_UNITS, ORIGINAL_MAX_BALANCE_MINOR_UNITS, ORIGINAL_MAX_WHOLE_CREDITS,
+    WALLET_CREDIT_LIMIT_POLICY_VERSION_V1,
 };
 pub use wallet_effect_spine::{
     WalletEffectCallbackDispositionV1, WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1,

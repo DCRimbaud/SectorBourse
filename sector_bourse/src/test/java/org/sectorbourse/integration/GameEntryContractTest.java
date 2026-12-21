@@ -867,15 +867,34 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/wallet/"
                 + "StarsectorWalletPort.java");
+    String projection =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/wallet/"
+                + "StarsectorWalletCreditLimitPolicyProjectionV1.java");
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
 
     assertTrue(settings.contains("\"extendCreditLimitTo64Bit\": true"));
     assertTrue(adapterSettings.contains("\"data/config/sector_bourse/settings.json\""));
     assertTrue(adapterSettings.contains("\"extendCreditLimitTo64Bit\""));
     assertTrue(adapterSettings.contains("LunaSettingsBridge.load"));
-    assertTrue(adapterSettings.contains("WalletCreditLimitPolicyV1.extended()"));
+    assertTrue(
+        adapterSettings.contains(
+            "StarsectorWalletCreditLimitPolicyProjectionV1.INSTANCE.resolve("));
+    assertFalse(adapterSettings.contains("WalletCreditLimitPolicyV1.fromExtendedBoolean"));
+    assertTrue(projection.contains("resolveWalletCreditLimitPolicy"));
+    assertTrue(projection.contains("evaluateWalletCreditLimitPolicy"));
+    assertTrue(projection.contains("\"wallet-credit-limit-v1\""));
     assertTrue(wallet.contains("WalletCreditLimitPolicyV1"));
+    assertTrue(wallet.contains("creditLimitEvaluator.test"));
     assertTrue(wallet.contains("wallet-non-whole-credit-balance"));
+    assertTrue(wallet.contains("wallet-credit-limit-exceeded"));
     assertTrue(wallet.contains("requireWithinCreditLimit(expectedBalanceAfter)"));
+    assertFalse(wallet.contains("creditLimitPolicy.allows"));
+    assertTrue(bridge.contains("LIVE_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT = 127"));
+    assertTrue(bridge.contains("LIVE_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT = 128"));
   }
 
   @Test

@@ -225,8 +225,8 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.wallet') {
-            if ($ClassName -eq 'StarsectorWalletCreditLimitSettings') {
-                return New-Decision 'migrate-rust' 'WP1/WP4' 'Wallet policy parsing and limits move to Rust runtime policy validation.'
+            if (@('StarsectorWalletCreditLimitSettings', 'StarsectorWalletCreditLimitPolicyProjectionV1') -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP4' 'Merged-settings extraction, ABI127/128 transport, and strict DTO mapping are thin host adaptation; defaults, limits, and balance admission are computed in Rust.'
             }
             return New-Decision 'host-required' 'WP4' 'Starsector wallet API call is a host-only side-effect wrapper and must carry no second ledger or saga state.'
         }

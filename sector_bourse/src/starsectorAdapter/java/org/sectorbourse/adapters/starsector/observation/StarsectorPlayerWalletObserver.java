@@ -10,7 +10,10 @@ import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.util.MutableValue;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
+import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitPolicyProjectionV1;
+import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
 import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
@@ -30,15 +33,16 @@ public final class StarsectorPlayerWalletObserver {
 
   private final long walletQuantum;
   private final WalletCreditLimitPolicyV1 creditLimitPolicy;
+  private final BiPredicate<WalletCreditLimitPolicyV1, Money> creditLimitEvaluator;
 
   /** 使用一个整信用点转账量子创建观察器。 */
   public StarsectorPlayerWalletObserver() {
-    this(DEFAULT_WALLET_QUANTUM_MINOR_UNITS, WalletCreditLimitPolicyV1.extended());
+    this(DEFAULT_WALLET_QUANTUM_MINOR_UNITS, StarsectorWalletCreditLimitSettings.load());
   }
 
   /** 使用显式正数转账量子创建观察器。 */
   public StarsectorPlayerWalletObserver(long walletQuantum) {
-    this(walletQuantum, WalletCreditLimitPolicyV1.extended());
+    this(walletQuantum, StarsectorWalletCreditLimitSettings.load());
   }
 
   /** 使用显式钱包额度策略创建观察器。 */
@@ -49,8 +53,21 @@ public final class StarsectorPlayerWalletObserver {
   /** 使用显式转账量子和额度策略创建观察器；量子必须为正。 */
   public StarsectorPlayerWalletObserver(
       long walletQuantum, WalletCreditLimitPolicyV1 creditLimitPolicy) {
+    this(
+        walletQuantum,
+        creditLimitPolicy,
+        StarsectorWalletCreditLimitPolicyProjectionV1.INSTANCE::allows);
+  }
+
+  /** 使用显式余额判定端口创建观察器，供离线边界测试注入。 */
+  public StarsectorPlayerWalletObserver(
+      long walletQuantum,
+      WalletCreditLimitPolicyV1 creditLimitPolicy,
+      BiPredicate<WalletCreditLimitPolicyV1, Money> creditLimitEvaluator) {
     this.walletQuantum = GameWalletObservation.requireValidWalletQuantum(walletQuantum);
     this.creditLimitPolicy = Objects.requireNonNull(creditLimitPolicy, "creditLimitPolicy");
+    this.creditLimitEvaluator =
+        Objects.requireNonNull(creditLimitEvaluator, "creditLimitEvaluator");
   }
 
   /** 在战役主线程捕获一次只读钱包观察；返回 observed、invalid 或 unavailable 证据。 */
@@ -92,9 +109,18 @@ public final class StarsectorPlayerWalletObserver {
     if (conversion.isObserved() && conversion.requireMinorUnits() % Money.MONEY_SCALE != 0L) {
       return unavailable(GameWalletObservation.Issue.FRACTIONAL_CREDITS, clock);
     }
-    if (conversion.isObserved()
-        && !creditLimitPolicy.allows(Money.ofMinorUnits(conversion.requireMinorUnits()))) {
-      return unavailable(GameWalletObservation.Issue.CREDIT_LIMIT_EXCEEDED, clock);
+    if (conversion.isObserved()) {
+      final boolean allowed;
+      try {
+        allowed =
+            creditLimitEvaluator.test(
+                creditLimitPolicy, Money.ofMinorUnits(conversion.requireMinorUnits()));
+      } catch (RuntimeException | LinkageError failure) {
+        return unavailable(GameWalletObservation.Issue.WALLET_READ_FAILED, clock);
+      }
+      if (!allowed) {
+        return unavailable(GameWalletObservation.Issue.CREDIT_LIMIT_EXCEEDED, clock);
+      }
     }
     return GameWalletObservation.fromConversion(
         conversion, walletQuantum, clock.gameDay(), clock.gameDate());

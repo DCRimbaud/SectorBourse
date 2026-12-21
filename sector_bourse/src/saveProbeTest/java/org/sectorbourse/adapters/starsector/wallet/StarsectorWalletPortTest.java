@@ -23,17 +23,20 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.ledger.Money;
+import org.sectorbourse.contracts.wallet.WalletCreditLimitPolicyV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1.ApplyResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletHostPortV1.ApplyStatusV1;
 
 class StarsectorWalletPortTest {
   private static final String ACCOUNT = "player";
+  private static final WalletCreditLimitPolicyV1 TEST_POLICY =
+      new WalletCreditLimitPolicyV1("wallet-credit-limit-v1", true, 9_223_372_036_854_770_000L);
 
   @Test
   void observeAndStableTokenApplyUseOneExactWholeCreditMutation() {
     ScriptedCredits credits = new ScriptedCredits(100L);
-    StarsectorWalletPort port = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort port = newPort(sectorWith(credits));
 
     assertEquals(credits(100L), port.observeExactBalance());
     ApplyResultV1 first =
@@ -59,7 +62,7 @@ class StarsectorWalletPortTest {
   @Test
   void explicitPreMutationFailuresDoNotCallSet() {
     ScriptedCredits credits = new ScriptedCredits(100L);
-    StarsectorWalletPort port = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort port = newPort(sectorWith(credits));
 
     ApplyResultV1 staleBalance =
         port.applyExactOnce(
@@ -100,7 +103,7 @@ class StarsectorWalletPortTest {
   void mutationExceptionOrPostMismatchIsUnknownAndNeverCachedAsApplied() {
     ScriptedCredits throwing = new ScriptedCredits(100L);
     throwing.throwOnSet = true;
-    StarsectorWalletPort throwingPort = new StarsectorWalletPort(sectorWith(throwing), ACCOUNT);
+    StarsectorWalletPort throwingPort = newPort(sectorWith(throwing));
     ApplyResultV1 unknown =
         throwingPort.applyExactOnce(
             ACCOUNT,
@@ -115,7 +118,7 @@ class StarsectorWalletPortTest {
 
     ScriptedCredits mismatched = new ScriptedCredits(100L);
     mismatched.corruptSetDeltaWholeCredits = 5L;
-    StarsectorWalletPort mismatchedPort = new StarsectorWalletPort(sectorWith(mismatched), ACCOUNT);
+    StarsectorWalletPort mismatchedPort = newPort(sectorWith(mismatched));
     ApplyResultV1 postMismatch =
         mismatchedPort.applyExactOnce(
             ACCOUNT,
@@ -132,7 +135,7 @@ class StarsectorWalletPortTest {
   @Test
   void offThreadObservationAndMutationFailClosedBeforeSet() throws Exception {
     ScriptedCredits credits = new ScriptedCredits(100L);
-    StarsectorWalletPort port = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort port = newPort(sectorWith(credits));
     ExecutorService other = Executors.newSingleThreadExecutor();
     try {
       Future<Class<?>> observeFailure =
@@ -170,7 +173,7 @@ class StarsectorWalletPortTest {
   void observationRejectsFractionalWholeCreditBalance() {
     ScriptedCredits credits = new ScriptedCredits(100L);
     credits.fractionalWholeCredits = 0.5f;
-    StarsectorWalletPort port = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort port = newPort(sectorWith(credits));
 
     WalletHostPortV1.ObservationException failure =
         assertThrows(WalletHostPortV1.ObservationException.class, port::observeExactBalance);
@@ -181,7 +184,7 @@ class StarsectorWalletPortTest {
   void newPortAfterUnknownReplaysFromExpectedAfterBoundaryWithoutSecondSet() {
     ScriptedCredits credits = new ScriptedCredits(100L);
     credits.throwAfterMutationOnSet = true;
-    StarsectorWalletPort firstLife = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort firstLife = newPort(sectorWith(credits));
     ApplyResultV1 unknown =
         firstLife.applyExactOnce(
             ACCOUNT,
@@ -194,7 +197,7 @@ class StarsectorWalletPortTest {
     assertEquals(credits(75L), credits.current());
     assertEquals(1, credits.setCalls());
 
-    StarsectorWalletPort reloaded = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort reloaded = newPort(sectorWith(credits));
     ApplyResultV1 replay =
         reloaded.applyExactOnce(
             ACCOUNT,
@@ -213,7 +216,7 @@ class StarsectorWalletPortTest {
   void balanceOutsideFrozenBoundsFailsClosedWithoutSet() {
     ScriptedCredits credits = new ScriptedCredits(100L);
     credits.setBalance(95L);
-    StarsectorWalletPort port = new StarsectorWalletPort(sectorWith(credits), ACCOUNT);
+    StarsectorWalletPort port = newPort(sectorWith(credits));
 
     ApplyResultV1 conflict =
         port.applyExactOnce(
@@ -228,6 +231,35 @@ class StarsectorWalletPortTest {
     assertEquals("wallet-balance-conflict", conflict.diagnosticCode());
     assertEquals(0, credits.setCalls());
     assertEquals(credits(95L), credits.current());
+  }
+
+  @Test
+  void rustCreditLimitRejectionBlocksObserveAndMutationBeforeSet() {
+    ScriptedCredits credits = new ScriptedCredits(100L);
+    StarsectorWalletPort port =
+        new StarsectorWalletPort(
+            sectorWith(credits), ACCOUNT, TEST_POLICY, (policy, balance) -> false);
+
+    WalletHostPortV1.ObservationException observation =
+        assertThrows(WalletHostPortV1.ObservationException.class, port::observeExactBalance);
+    ApplyResultV1 mutation =
+        port.applyExactOnce(
+            ACCOUNT,
+            credits(100L),
+            credits(75L),
+            credits(25L).negated(),
+            "wallet-limit-token",
+            "wallet-limit-attempt");
+
+    assertEquals("wallet-credit-limit-exceeded", observation.diagnosticCode());
+    assertEquals(ApplyStatusV1.NOT_APPLIED, mutation.status());
+    assertEquals("wallet-credit-limit-exceeded", mutation.diagnosticCode());
+    assertEquals(0, credits.setCalls());
+    assertEquals(credits(100L), credits.current());
+  }
+
+  private static StarsectorWalletPort newPort(SectorAPI sector) {
+    return new StarsectorWalletPort(sector, ACCOUNT, TEST_POLICY, (policy, balance) -> true);
   }
 
   private static SectorAPI sectorWith(ScriptedCredits credits) {

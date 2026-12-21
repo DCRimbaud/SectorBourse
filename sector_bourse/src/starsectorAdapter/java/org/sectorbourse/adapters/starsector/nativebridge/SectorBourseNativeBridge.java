@@ -2,7 +2,8 @@
  * 文件职责：加载唯一 Rust DLL，在业务调用前完成 ABI 40 握手，并提供有界值型 live/shadow 入口。
  * 关键输入输出：DLL 绝对路径与 UTF-8 JSON/direct-buffer 输入；稳定 ProbeResult、响应长度和错误码。
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
- * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 统一承载无状态 NPC equity bootstrap 计划与策略读取。
+ * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 承载无状态 NPC equity bootstrap 计划与策略读取，
+ * ABI127/128 承载无状态钱包信用额度策略解析与余额准入判定。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-21。
@@ -402,6 +403,12 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态 NPC 股票 bootstrap 计划、fallback、估值政策与生命周期策略的 ABI126。 */
   public static final int LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP = 126;
+
+  /** 无状态解析钱包信用额度策略的 ABI127。 */
+  public static final int LIVE_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT = 127;
+
+  /** 无状态判定余额是否符合钱包信用额度策略的 ABI128。 */
+  public static final int LIVE_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT = 128;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1212,6 +1219,27 @@ public final class SectorBourseNativeBridge {
    */
   public static String planNpcEquityBootstrap(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP, requestJson);
+  }
+
+  /**
+   * 以纯值方式解析钱包信用额度策略。
+   *
+   * @param requestJson 严格 camelCase 的原始额度配置值
+   * @return 冻结策略或稳定诊断
+   */
+  public static String resolveWalletCreditLimitPolicy(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT, requestJson);
+  }
+
+  /**
+   * 以纯值方式判定余额是否符合冻结的钱包信用额度策略。
+   *
+   * @param requestJson 严格 camelCase 的策略版本、模式与余额最小单位
+   * @return 显式允许/拒绝结果或稳定诊断
+   */
+  public static String evaluateWalletCreditLimitPolicy(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT, requestJson);
   }
 
   /**
