@@ -208,6 +208,7 @@ $profileByClass = @{
     'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalAdapter' = 'rust-projection-adapter'
+    'CashOrderTicketFactoryV1' = 'rust-projection-adapter'
     'StarsectorPlayerSettingsPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorCampaignStartConfigurationProjectionV1' = 'rust-projection-adapter'
     'StarsectorCampaignStartSettings' = 'rust-projection-adapter'

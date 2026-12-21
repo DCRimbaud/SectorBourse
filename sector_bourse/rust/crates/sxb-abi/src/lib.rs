@@ -19,6 +19,7 @@
 //!   ABI130 以无状态单入口统一冻结、规范编解码开局配置并核对估值政策版本与哈希。
 //!   ABI131 以无状态单入口把经济快照、公司投影与公开事件合成为公开市场信号批次。
 //!   ABI132 原子写入影响市场信号的公开事件事实；ABI133 只读返回当前及前一游戏日的信号窗口。
+//!   ABI134 以无状态单入口把终端票据类型、报价、杠杆与高级条款构造成完整现金订单命令。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -42,6 +43,7 @@ use sxb_statestore::{
 mod buffer_bridge;
 mod generation_assembly_shadow;
 mod live_runtime_campaign_start_configuration;
+mod live_runtime_cash_order_ticket_factory;
 mod live_runtime_company_lifecycle_wire;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
@@ -212,6 +214,8 @@ pub const LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES: jint = 131;
 pub const LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT: jint = 132;
 /// ABI133：只读返回当前及前一游戏日仍可参与市场信号的公开事件事实。
 pub const LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS: jint = 133;
+/// ABI134：无状态把终端票据类型、已提交报价或显式条件字段构造成完整现金订单命令。
+pub const LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET: jint = 134;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1121,6 +1125,12 @@ fn dispatch_live_runtime_buffer_operation(
         | LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET if handle_id == 0 => {
+            Ok(live_runtime_cash_order_ticket_factory::create_json(request))
+        }
+        LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1309,6 +1319,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE,
+        LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET,
         LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
@@ -1777,6 +1788,39 @@ mod tests {
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
         );
+    }
+
+    #[test]
+    fn cash_order_ticket_factory_uses_stateless_abi_134() {
+        assert_eq!(LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET, 134);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET
+        ));
+        let request = r#"{"mode":"QUOTED","accountId":"account-a","instrumentId":"equity:test","generationId":"0000000001","marketTick":17,"ticketType":"LIMIT_BUY","quantityUnits":3,"idempotencyKey":"ticket-1","timeInForce":"GTC","marginLeverageHalfUnits":4,"quote":{"bidRaw":100000,"askRaw":101000,"stopTriggerDiscountBps":5000000,"stopProtectionBps":5000000},"conditionalPriceRaw":null,"protectionBps":null,"advancedSpec":null}"#;
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET,
+            request,
+        )
+        .expect("ticket response");
+        assert!(response.contains("\"status\":\"CREATED\""));
+        assert!(response.contains("\"orderType\":\"LIMIT\""));
+        assert!(response.contains("\"limitPriceRaw\":100000"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET,
+                request,
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET,
+            "{}",
+        )
+        .expect("invalid request response");
+        assert!(invalid.contains("\"diagnosticCode\":\"SXB-ORDER-TICKET-REQUEST\""));
     }
 
     #[test]

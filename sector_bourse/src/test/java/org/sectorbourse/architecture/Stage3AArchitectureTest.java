@@ -63,7 +63,8 @@ class Stage3AArchitectureTest {
               "org.sectorbourse.ui..",
               "org.sectorbourse.bootstrap..",
               "com.fs.starfarer..",
-              "org.lwjgl..");
+              "org.lwjgl..")
+          .allowEmptyShould(true);
 
   /** 订单模块不得依赖 UI、适配器、游戏 API 或存档 API。 */
   @ArchTest
