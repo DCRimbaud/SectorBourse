@@ -15,10 +15,10 @@
 //!   返回显式空数组，不回退 clean mark、最后 tick 或商品报价历史。
 //!
 //! 线程/生命周期：
-//!   只能由 live handle owner 线程调用，并共享 handle 注册表的关闭/panic 墓碑语义。
+//!   只能由 live handle owner 线程调用，关闭后的句柄由单调高水位识别并拒绝访问。
 //!
 //! 已知风险：
-//!   当前窗口上限与 runtime 的 64 日认证历史一致；未来扩展必须同步 ABI、运行时和存档裁剪政策。
+//!   读取结果按请求窗口完整返回当前已认证历史；响应大小由现有 ABI 缓冲边界约束。
 //!
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
@@ -29,8 +29,8 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use sxb_application::{
-    LiveMarketViewV1, OfficialCloseSnapshotV1, MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT,
-    OFFICIAL_CLOSE_POLICY_ID, OFFICIAL_CLOSE_POLICY_VERSION,
+    LiveMarketViewV1, OfficialCloseSnapshotV1, OFFICIAL_CLOSE_POLICY_ID,
+    OFFICIAL_CLOSE_POLICY_VERSION,
 };
 
 #[derive(Deserialize)]
@@ -143,11 +143,11 @@ fn build_result(
             "targetWindowDays is invalid",
         )
     })?;
-    if target_window_days == 0 || target_window_days > MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT {
+    if target_window_days == 0 {
         return Err(read_failure(
             "SXB-LIVE-OFFICIAL-CLOSE-WINDOW",
             observation,
-            "targetWindowDays is outside the supported range",
+            "targetWindowDays must be positive",
         ));
     }
     let snapshots = market

@@ -10,7 +10,7 @@
 //! 边界与不变量：
 //!   本模块不访问游戏、Java、JNI、UI 或文件；输入只能来自同一 runtime 已提交的
 //!   `LiquiditySnapshot`。每个 `instrumentId + gameDay + policyVersion` 最多一个认证快照，
-//!   同一日内相同 tick 不得被不同报价替换。历史按最新 64 日裁剪，旧快照不得原地改写。
+//!   同一日内相同 tick 不得被不同报价替换。认证历史完整保留，旧快照不得原地改写。
 //!
 //! 失败语义：
 //!   缺失 tick、tick 不连续、重复冲突、非法价格或哈希不闭合均拒绝整次日切认证；对应标的
@@ -21,7 +21,8 @@
 //!
 //! 已知风险：
 //!   当前策略只覆盖单 runtime 内每标的一日一报价序列；多市场加权认证仍需独立输入域。
-//!   64 日上限足以覆盖当前 10 日终止窗口，但不能替代未来正式市场历史域。
+//!   认证历史随运行时长增长，内存与单份快照字节预算由持久化层和实机大档验收负责；本模块
+//!   不按业务日数或条数静默淘汰已认证快照。
 //!   历史映射使用写时复制的共享所有权，避免每个 tick 深拷贝整年快照；批量报价只在整批
 //!   校验通过后刷新一次哈希，逐条公共入口仍保留单条幂等语义。
 //!
@@ -40,14 +41,8 @@ use sxb_market::LiquiditySnapshot;
 pub const OFFICIAL_CLOSE_POLICY_ID: &str = "sxb-official-close-tick-median-v1";
 /// 当前官方收盘策略版本。
 pub const OFFICIAL_CLOSE_POLICY_VERSION: u64 = 1;
-/// 单个标的保留的认证日数上限。
-pub const MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT: usize = 64;
 /// 单个游戏日允许配置的官方收盘 tick 数上限。
 pub const MAX_OFFICIAL_CLOSE_TICKS_PER_DAY: usize = 4_096;
-/// 整个官方收盘历史允许保留的未封存观测数上限。
-pub const MAX_OFFICIAL_CLOSE_OBSERVATIONS: usize = 1_048_576;
-/// 整个官方收盘历史允许保留的认证快照数上限。
-pub const MAX_OFFICIAL_CLOSE_SNAPSHOTS: usize = 65_536;
 
 const OFFICIAL_CLOSE_HISTORY_SCHEMA_VERSION: u32 = 1;
 const OFFICIAL_CLOSE_HISTORY_HASH_DOMAIN: &str = "SXB_OFFICIAL_CLOSE_HISTORY_V1";
@@ -478,15 +473,6 @@ impl OfficialCloseHistoryV1 {
             }
             pending.insert(key, tick);
         }
-        let existing_count = self.observation_count();
-        if existing_count
-            .checked_add(pending.len())
-            .is_none_or(|count| count > MAX_OFFICIAL_CLOSE_OBSERVATIONS)
-        {
-            return Err(OfficialCloseErrorV1::new(
-                "official close observation count exceeds the supported limit",
-            ));
-        }
         let inserted = pending.len();
         let observations = Arc::make_mut(&mut self.observations);
         for ((instrument_id, game_day, _), tick) in pending {
@@ -544,12 +530,6 @@ impl OfficialCloseHistoryV1 {
                 by_day.insert(game_day, snapshot);
                 certified = certified.saturating_add(1);
             }
-            while by_day.len() > MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT {
-                let oldest = by_day.keys().next().copied().ok_or_else(|| {
-                    OfficialCloseErrorV1::new("official close history pruning lost its oldest day")
-                })?;
-                by_day.remove(&oldest);
-            }
         }
         observations.retain(|_, days| !days.is_empty());
         self.refresh_hash()?;
@@ -563,9 +543,9 @@ impl OfficialCloseHistoryV1 {
         through_game_day: u64,
         target_window_days: usize,
     ) -> Result<Vec<OfficialCloseSnapshotV1>, OfficialCloseErrorV1> {
-        if target_window_days == 0 || target_window_days > MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT {
+        if target_window_days == 0 {
             return Err(OfficialCloseErrorV1::new(
-                "official close target window is outside the supported range",
+                "official close target window must be positive",
             ));
         }
         let Some(values) = self.snapshots.get(instrument_id) else {
@@ -573,10 +553,12 @@ impl OfficialCloseHistoryV1 {
         };
         let mut result = values
             .range(..=through_game_day)
+            .rev()
+            .take(target_window_days)
             .map(|(_, value)| value.clone())
             .collect::<Vec<_>>();
-        let from = result.len().saturating_sub(target_window_days);
-        Ok(result.split_off(from))
+        result.reverse();
+        Ok(result)
     }
 
     /// 返回所有认证快照数量。
@@ -691,13 +673,6 @@ impl OfficialCloseHistoryV1 {
     }
 
     fn validate_shape(&self) -> Result<(), OfficialCloseErrorV1> {
-        if self.observation_count() > MAX_OFFICIAL_CLOSE_OBSERVATIONS
-            || self.snapshot_count() > MAX_OFFICIAL_CLOSE_SNAPSHOTS
-        {
-            return Err(OfficialCloseErrorV1::new(
-                "official close history exceeds the supported count limits",
-            ));
-        }
         for (instrument_id, days) in self.observations.iter() {
             require_visible_identifier(instrument_id.clone(), "instrumentId", 128)?;
             for (day, ticks) in days {
@@ -719,9 +694,9 @@ impl OfficialCloseHistoryV1 {
             }
         }
         for (instrument_id, days) in self.snapshots.iter() {
-            if days.is_empty() || days.len() > MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT {
+            if days.is_empty() {
                 return Err(OfficialCloseErrorV1::new(
-                    "official close snapshot day count is outside the supported range",
+                    "official close snapshot day map must not be empty",
                 ));
             }
             for (day, snapshot) in days {
@@ -867,14 +842,6 @@ impl OfficialCloseHistoryV1 {
     fn refresh_hash(&mut self) -> Result<(), OfficialCloseErrorV1> {
         self.state_hash = compute_state_hash(&self.observations, &self.snapshots)?;
         Ok(())
-    }
-
-    fn observation_count(&self) -> usize {
-        self.observations
-            .values()
-            .flat_map(|days| days.values())
-            .map(BTreeMap::len)
-            .sum()
     }
 }
 
@@ -1244,7 +1211,7 @@ fn require_sha256(value: &str, label: &str) -> Result<(), OfficialCloseErrorV1> 
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
-    use super::{OfficialCloseHistoryV1, MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT};
+    use super::OfficialCloseHistoryV1;
     use sxb_market::LiquiditySnapshot;
     use sxb_types::{GenerationId, Price, Quantity, RateBps};
 
@@ -1313,20 +1280,25 @@ mod tests {
     }
 
     #[test]
-    fn history_round_trips_and_prunes_to_bound() {
+    fn history_round_trips_and_retains_days_beyond_the_old_bound() {
         let mut history = OfficialCloseHistoryV1::empty().expect("empty history");
-        for day in 0..=(MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT as u64) {
-            for tick in 0..2 {
-                history
-                    .observe(&quote(100 + day as i64, day, tick).expect("quote"))
-                    .expect("observe");
-            }
-            history.certify_day(day, 2).expect("certify");
+        for day in 0..130u64 {
+            history
+                .observe(&quote(100 + day as i64, day, 0).expect("quote"))
+                .expect("observe");
+            history.certify_day(day, 1).expect("certify");
         }
-        assert_eq!(
-            history.snapshot_count(),
-            MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT
-        );
+        assert_eq!(history.snapshot_count(), 130);
+        let complete = history
+            .history("equity:a", 129, 1_000)
+            .expect("full history");
+        assert_eq!(complete.len(), 130);
+        assert_eq!(complete.first().map(|value| value.game_day()), Some(0));
+        assert_eq!(complete.last().map(|value| value.game_day()), Some(129));
+        let tail = history.history("equity:a", 129, 70).expect("large window");
+        assert_eq!(tail.len(), 70);
+        assert_eq!(tail.first().map(|value| value.game_day()), Some(60));
+        assert_eq!(tail.last().map(|value| value.game_day()), Some(129));
         let encoded = history.encode_canonical().expect("encode");
         assert_eq!(
             OfficialCloseHistoryV1::decode_canonical(&encoded).expect("decode"),
