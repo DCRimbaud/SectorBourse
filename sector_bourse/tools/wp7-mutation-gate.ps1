@@ -379,6 +379,99 @@ function Get-MutationCatalog {
             Replacement = '        Ok(Some(_)) => return Ok(()),'
             Search = '        Ok(Some(observed)) if observed.as_slice() == new_bytes => return Ok(()),'
         }
+        [pscustomobject] @{
+            Id = 'wallet-host-effect-single-dispatch'
+            Checkpoint = '钱包宿主动作单次请求'
+            Invariant = '同一冻结候选的宿主动作只能从 PENDING 发出一次；已进入 REQUESTED 后重复调用必须拒绝且不得生成第二个 dispatch。'
+            Source = 'crates/sxb-application/src/wallet_effect_spine.rs'
+            Package = 'sxb-application'
+            TestKind = 'integration'
+            TestTarget = 'wallet_effect_spine'
+            TestFilter = 'wallet_effect_spine_host_and_compensation_dispatch_are_single_use'
+            Replacement = '            WalletEffectStateV1::Requested => Ok(self.effect.dispatch()),'
+            Search = (@(
+                '            WalletEffectStateV1::Requested => Err(WalletEffectErrorV1::new('
+                '                WalletEffectErrorCodeV1::HostEffectAlreadyRequested,'
+                '                "host effect has already been requested for this attempt",'
+                '            )),'
+            ) -join "`n")
+        }
+        [pscustomobject] @{
+            Id = 'wallet-compensation-single-dispatch'
+            Checkpoint = '钱包显式补偿单次请求'
+            Invariant = '同一 attempt 只能显式请求一次补偿；已请求后再次调用必须返回 CompensationAlreadyRequested，不得生成第二个补偿动作。'
+            Source = 'crates/sxb-application/src/wallet_effect_spine.rs'
+            Package = 'sxb-application'
+            TestKind = 'integration'
+            TestTarget = 'wallet_effect_spine'
+            TestFilter = 'wallet_effect_spine_host_and_compensation_dispatch_are_single_use'
+            Replacement = (@(
+                '        match self.state {'
+                '            WalletEffectStateV1::Confirmed'
+                '            | WalletEffectStateV1::RecoveryRequired'
+                '            | WalletEffectStateV1::CompensationRequested => {'
+            ) -join "`n")
+            Search = (@(
+                '        if self.compensation_requested {'
+                '            return Err(WalletEffectErrorV1::new('
+                '                WalletEffectErrorCodeV1::CompensationAlreadyRequested,'
+                '                "compensation has already been requested for this attempt",'
+                '            ));'
+                '        }'
+                '        match self.state {'
+                '            WalletEffectStateV1::Confirmed | WalletEffectStateV1::RecoveryRequired => {'
+            ) -join "`n")
+        }
+        [pscustomobject] @{
+            Id = 'wallet-unrequested-compensation-recovery-lock'
+            Checkpoint = '矛盾补偿回调恢复锁'
+            Invariant = '恢复锁收到 Compensated 回调前必须先显式请求补偿；未请求时只能拒绝并保留候选，不得伪造终态。'
+            Source = 'crates/sxb-application/src/wallet_effect_spine.rs'
+            Package = 'sxb-application'
+            TestKind = 'integration'
+            TestTarget = 'wallet_effect_spine'
+            TestFilter = 'wallet_effect_spine_unrequested_compensated_callback_requires_explicit_compensation'
+            Replacement = '            let _ = self.compensation_requested;'
+            Search = (@(
+                '            if !self.compensation_requested {'
+                '                return Err(WalletEffectErrorV1::new('
+                '                    WalletEffectErrorCodeV1::ContradictoryCallback,'
+                '                    "compensated callback requires an explicit compensation request",'
+                '                ));'
+                '            }'
+            ) -join "`n")
+        }
+        [pscustomobject] @{
+            Id = 'monthly-dividend-direction-amount-total-closure'
+            Checkpoint = '月度股息候选方向金额总计闭合'
+            Invariant = '冻结候选逐行方向与金额必须与投影行一致，且收入、应付和净额总计必须与逐行累计严格闭合。'
+            Source = 'crates/sxb-application/src/monthly_dividend_wallet_candidates.rs'
+            Package = 'sxb-application'
+            TestKind = 'integration'
+            TestTarget = 'monthly_dividend_wallet_candidates'
+            TestFilter = 'monthly_dividend_fixed_seed_batches_close_direction_amount_and_totals'
+            Replacement = '    let _ = (total_income, total_upkeep, net);'
+            Search = (@(
+                '    if projection.total_income_minor_units != total_income.minor_units()'
+                '        || projection.total_upkeep_minor_units != total_upkeep.minor_units()'
+                '        || projection.net_minor_units != net.minor_units()'
+                '    {'
+                '        return Err(MonthlyDividendWalletCandidateErrorV1::InconsistentTotals);'
+                '    }'
+            ) -join "`n")
+        }
+        [pscustomobject] @{
+            Id = 'monthly-dividend-identity-domain'
+            Checkpoint = '月度股息候选账户周期标的身份域'
+            Invariant = '月报分红候选稳定身份必须同时绑定账户、月度周期与标的；任一坐标变化都不得复用同一 businessKey 或幂等 token。'
+            Source = 'crates/sxb-application/src/wallet_effect_spine.rs'
+            Package = 'sxb-application'
+            TestKind = 'integration'
+            TestTarget = 'wallet_effect_candidates'
+            TestFilter = 'monthly_report_candidate_identity_binds_account_period_and_instrument'
+            Replacement = '                &[account_id.clone(), period_key, { let _ = instrument_id; account_id.clone() }],'
+            Search = '                &[account_id.clone(), period_key, instrument_id],'
+        }
     )
 }
 

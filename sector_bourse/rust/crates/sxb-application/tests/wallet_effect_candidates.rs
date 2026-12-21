@@ -99,6 +99,71 @@ fn wallet_saga_reusing_one_intent_identity_for_another_mode_conflicts_without_ne
     Ok(())
 }
 
+// 月报分红候选身份必须同时绑定账户、周期与标的；只有载荷方向或金额变化时才保持身份并改变指纹。
+#[test]
+fn monthly_report_candidate_identity_binds_account_period_and_instrument(
+) -> Result<(), Box<dyn Error>> {
+    let baseline = monthly_report_candidate(
+        "player-wallet-a",
+        "dividend-period-000001",
+        "eq.alpha",
+        WalletEffectDirectionV1::CreditWallet,
+        500_000,
+        1,
+    )?;
+    let other_instrument = monthly_report_candidate(
+        "player-wallet-a",
+        "dividend-period-000001",
+        "eq.beta",
+        WalletEffectDirectionV1::CreditWallet,
+        500_000,
+        1,
+    )?;
+    let other_period = monthly_report_candidate(
+        "player-wallet-a",
+        "dividend-period-000002",
+        "eq.alpha",
+        WalletEffectDirectionV1::CreditWallet,
+        500_000,
+        1,
+    )?;
+    let other_account = monthly_report_candidate(
+        "player-wallet-b",
+        "dividend-period-000001",
+        "eq.alpha",
+        WalletEffectDirectionV1::CreditWallet,
+        500_000,
+        1,
+    )?;
+
+    for distinct in [&other_instrument, &other_period, &other_account] {
+        assert_ne!(baseline.business_key(), distinct.business_key());
+        assert_ne!(baseline.operation_id(), distinct.operation_id());
+        assert_ne!(baseline.idempotency_token(), distinct.idempotency_token());
+    }
+
+    let changed_payload = monthly_report_candidate(
+        "player-wallet-a",
+        "dividend-period-000001",
+        "eq.alpha",
+        WalletEffectDirectionV1::DebitWallet,
+        500_001,
+        1,
+    )?;
+    assert_eq!(baseline.business_key(), changed_payload.business_key());
+    assert_eq!(baseline.operation_id(), changed_payload.operation_id());
+    assert_eq!(
+        baseline.idempotency_token(),
+        changed_payload.idempotency_token()
+    );
+    assert_eq!(baseline.attempt_id(), changed_payload.attempt_id());
+    assert_ne!(
+        baseline.request_fingerprint(),
+        changed_payload.request_fingerprint()
+    );
+    Ok(())
+}
+
 #[test]
 fn invalid_candidate_source_components_fail_before_identity_creation() -> Result<(), Box<dyn Error>>
 {
@@ -208,4 +273,24 @@ fn candidates(
         .into_iter()
         .map(|(kind, source)| Ok((kind, source.into_request()?.freeze()?)))
         .collect()
+}
+
+fn monthly_report_candidate(
+    account_id: &str,
+    period_key: &str,
+    instrument_id: &str,
+    direction: WalletEffectDirectionV1,
+    amount_minor_units: i64,
+    attempt_number: u32,
+) -> Result<WalletEffectCandidateV1, Box<dyn Error>> {
+    Ok(WalletEffectCandidateSourceV1::MonthlyReportDividend {
+        period_key: period_key.to_owned(),
+        instrument_id: instrument_id.to_owned(),
+        account_id: account_id.to_owned(),
+        direction,
+        amount: Money::from_minor_units(amount_minor_units),
+        attempt_number,
+    }
+    .into_request()?
+    .freeze()?)
 }
