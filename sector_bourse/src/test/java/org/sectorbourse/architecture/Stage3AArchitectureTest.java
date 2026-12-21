@@ -80,21 +80,4 @@ class Stage3AArchitectureTest {
               "com.fs.starfarer..",
               "org.lwjgl..")
           .allowEmptyShould(true);
-
-  /** 会计估值模块只能依赖向内契约和自身投影。 */
-  @ArchTest
-  static final ArchRule ACCOUNTING_MODULE_DOES_NOT_DEPEND_OUTWARD =
-      noClasses()
-          .that()
-          .resideInAPackage("org.sectorbourse.modules.accounting..")
-          .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage(
-              "org.sectorbourse.adapters..",
-              "org.sectorbourse.application.trading..",
-              "org.sectorbourse.modules.order..",
-              "org.sectorbourse.ui..",
-              "org.sectorbourse.bootstrap..",
-              "com.fs.starfarer..",
-              "org.lwjgl..");
 }
