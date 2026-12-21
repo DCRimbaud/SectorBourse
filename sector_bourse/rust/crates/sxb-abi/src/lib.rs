@@ -16,11 +16,12 @@
 //!   公司生命周期命令、只读与迁移共享 camelCase typed 快照对象，由 Rust 重建并校验哈希闭包。
 //!   ABI126 以无状态单入口统一承载 NPC equity bootstrap 计划、fallback 和冻结策略读取。
 //!   ABI129 以无状态单入口统一归一玩家运行时设置并返回逐项回退诊断。
+//!   ABI130 以无状态单入口统一冻结、规范编解码开局配置并核对估值政策版本与哈希。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-21
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -38,6 +39,7 @@ use sxb_statestore::{
 };
 mod buffer_bridge;
 mod generation_assembly_shadow;
+mod live_runtime_campaign_start_configuration;
 mod live_runtime_company_lifecycle_wire;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
@@ -200,6 +202,8 @@ pub const LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT: jint = 127;
 pub const LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT: jint = 128;
 /// ABI129：无状态归一玩家可见运行时设置（市场、公司、订单、指数、终端交易与商品合约）。
 pub const LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY: jint = 129;
+/// ABI130：无状态冻结、规范编解码战役开局配置并核对估值政策版本与哈希。
+pub const LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION: jint = 130;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1087,6 +1091,12 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION if handle_id == 0 => Ok(
+            live_runtime_campaign_start_configuration::resolve_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1268,6 +1278,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP,
+        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
         LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS,
         LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
@@ -1644,6 +1655,39 @@ mod tests {
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
         );
+    }
+
+    #[test]
+    fn campaign_start_configuration_uses_stateless_abi_130() {
+        assert_eq!(LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION, 130);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION
+        ));
+        let frozen = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
+            r#"{"operation":"FREEZE","settings":{}}"#,
+        )
+        .expect("freeze response");
+        assert!(frozen.contains("\"status\":\"RESOLVED\""));
+        assert!(frozen.contains("\"ticksPerDay\":1"));
+        assert!(frozen.contains("\"configurationHash\":"));
+        assert!(frozen.contains("\"canonicalJson\":"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        let unknown_operation = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
+            r#"{"operation":"UNKNOWN"}"#,
+        )
+        .expect("unknown operation response");
+        assert!(unknown_operation.contains("\"diagnosticCode\":\"SXB-CAMPAIGN-START-REQUEST\""));
     }
 
     #[test]
