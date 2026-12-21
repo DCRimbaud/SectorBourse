@@ -211,7 +211,7 @@ fn run_financing_matrix(seed: u64) -> TestOutput<MatrixOutcome> {
         submit_margin_long(1, 0, 0, 2_000_000, 10, 10),
         submit_margin_long(1, 0, 0, 2_000_000, 10, 10),
         advance_tick(3),
-        refresh_quotes(4, [110_000, 205_000]),
+        refresh_quotes(4, [104_000, 204_000]),
         queue_dividends(5, 0, 1, 1),
         queue_dividends(5, 0, 1, 1),
         wallet_request(6, 1),
@@ -220,7 +220,7 @@ fn run_financing_matrix(seed: u64) -> TestOutput<MatrixOutcome> {
         wallet_commit(9, 1, WalletEffectCommitModeV1::Success),
         submit_open_short(10, 1, 1, 10_000, 5),
         advance_tick(11),
-        refresh_quotes(12, [112_000, 210_000]),
+        refresh_quotes(12, [106_000, 208_000]),
         FinancingCommandV1::AccrueBorrowFee {
             sequence: 13,
             account_index: 1,
@@ -241,9 +241,9 @@ fn run_financing_matrix(seed: u64) -> TestOutput<MatrixOutcome> {
             buy_in_window_ticks: 2,
         },
         advance_tick(16),
-        refresh_quotes(17, [112_000, 210_000]),
+        refresh_quotes(17, [106_000, 208_000]),
         advance_tick(18),
-        refresh_quotes(19, [112_000, 210_000]),
+        refresh_quotes(19, [106_000, 208_000]),
         FinancingCommandV1::ExecuteBuyIn {
             sequence: 20,
             account_index: 1,
@@ -274,7 +274,7 @@ fn run_financing_matrix(seed: u64) -> TestOutput<MatrixOutcome> {
         advance_tick(23),
         submit_open_short(24, 0, 1, 10_000, 2),
         advance_tick(25),
-        refresh_quotes(26, [112_000, 210_000]),
+        refresh_quotes(26, [106_000, 208_000]),
         submit_close_short(27, 0, 1, 2_000_000, 2),
         advance_tick(28),
     ];
