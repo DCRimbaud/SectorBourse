@@ -773,6 +773,36 @@ class LiveRuntimeHostAbi114To116ContractTest {
   }
 
   @Test
+  void snapshotMetadataRestoresDividendRuntimeWithoutOptionalProductState() throws Exception {
+    String metadata =
+        "{\"runtimeStateHash\":\""
+            + COMMITTED_HASH
+            + "\",\"committedStateHash\":\""
+            + NEXT_COMMITTED_HASH
+            + "\",\"productCatalogJson\":null,\"productQuoteJson\":null,"
+            + "\"fundRuntimeJson\":null,\"dividendRuntimeJson\":\"{\\\"schemaVersion\\\":2}\","
+            + "\"companyLifecycleJson\":null}";
+    TransportScript transport = new TransportScript();
+    transport.initializeResponse = initializedResponse(NEXT_COMMITTED_HASH);
+    transport.snapshotResponse = snapshotResponse(v11Snapshot(), metadata, NEXT_COMMITTED_HASH);
+    transport.restoreResponse = restoredResponse(NEXT_COMMITTED_HASH);
+    Object client = initializeClient(transport);
+    Object snapshot = call(client, "snapshot", new Class<?>[] {});
+    assertTrue(((Optional<?>) call(snapshot, "dividendRuntimeJson")).isPresent());
+    assertFalse(((Optional<?>) call(snapshot, "productCatalogJson")).isPresent());
+
+    callStatic(
+        clientClass,
+        "restoreCommitted",
+        new Class<?>[] {snapshotClass, transportClass},
+        snapshot,
+        proxy(transport));
+    assertTrue(transport.restoreRequest.contains("\"dividendRuntimeJson\":{\"schemaVersion\":2}"));
+    assertTrue(transport.restoreRequest.contains("\"productCatalogJson\":null"));
+    assertTrue(transport.restoreRequest.contains("\"productQuoteJson\":null"));
+  }
+
+  @Test
   void snapshotMetadataAcceptsMarketOwnerExecutionSnapshotAndRestoresIt() throws Exception {
     String snapshotDocument = marketOwnerExecutionSnapshot();
     String marketDocument = marketStateDocument(1L, 7L);

@@ -1793,17 +1793,16 @@ fn decode_side_domains(
     let has_product_quotes =
         product_quote_json.is_some() || product_quotes_initialization.is_some();
     let has_fund = fund_runtime_json.is_some() || fund_runtime_initialization.is_some();
-    let has_dividend = dividend_runtime_json.is_some() || dividend_runtime_initialization.is_some();
-    if (has_product_quotes || has_fund || has_dividend) && !has_product_catalog {
+    if (has_product_quotes || has_fund) && !has_product_catalog {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "product quote, fund and dividend side domains require a product catalog",
+            "product quote and fund side domains require a product catalog",
         ));
     }
-    if (has_fund || has_dividend) && !has_product_quotes {
+    if has_fund && !has_product_quotes {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "fund and dividend side domains require product quotes",
+            "fund side domain requires product quotes",
         ));
     }
 
@@ -4308,6 +4307,27 @@ mod tests {
         let dividend_json = encode_dividend_runtime_snapshot(&dividend)?;
         assert_eq!(
             sxb_corporate::decode_dividend_runtime_snapshot(&dividend_json)?,
+            dividend
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn bootstrap_initial_dividend_runtime_does_not_require_optional_product_state(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut request = minimal_request();
+        request["sideDomains"] = json!({
+            "dividendRuntimeInitialization": dividend_runtime_initialization()
+        });
+        let result = decode_host_runtime_bootstrap_json(&request.to_string())?;
+        assert!(result.product_catalog.is_none());
+        assert!(result.product_quotes.is_none());
+        assert!(result.fund_runtime.is_none());
+        let dividend = result.dividend_runtime.ok_or("dividend runtime missing")?;
+        assert_eq!(dividend.service_day(), Some(1));
+        let encoded = encode_dividend_runtime_snapshot(&dividend)?;
+        assert_eq!(
+            sxb_corporate::decode_dividend_runtime_snapshot(&encoded)?,
             dividend
         );
         Ok(())

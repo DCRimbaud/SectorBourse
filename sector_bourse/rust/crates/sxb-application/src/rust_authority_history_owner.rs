@@ -1,15 +1,17 @@
 //! Rust 权威存档中的 HISTORY 域 owner payload。
 //!
 //! 载荷把完整 live 现金股票运行时规范快照绑定到一个 generation，可选保留旧版 HISTORY 证据，
-//! 并记录 live、product catalog、商品报价与 legacy 子载荷及各自哈希。没有产品目录时保持
+//! 并记录 live、product catalog、商品报价、基金与分红子载荷及各自哈希。没有产品目录时保持
 //! v1 兼容；有目录时使用 v2；有商品报价时使用 v3；有基金状态书时使用 v4；有基金运行时 owner 时
 //! 使用 v5。v5 必须同时携带同一基金状态书和 runtime，防止服务时钟/NAV 游标与基金订单身份分离。
-//! 解码必须重建全部子载荷、复核 payload/state hash 和 provenance，再要求逐字节规范重编码一致。
+//! 分红 runtime 使用 v6，可独立于可选产品/基金状态持久化；所有子载荷哈希与逐字节规范重编码都闭合。
+//! 解码必须重建全部子载荷、复核 payload/state hash 和 provenance；当前格式要求逐字节规范重编码
+//! 一致，v6 内嵌的规范 v1 分红子载荷则按当前 owner 语义迁移并保留原哈希校验。
 //!
 //! 本模块不写物理 StateStore、不访问文件、JNI 或游戏 API。HISTORY 暂存执行 owner 状态是过渡
 //! 组合决定；拆分专用 RUNTIME 域会触发 schema 迁移。
 //!
-//! 最近修改：2026-12-08 22:20:00 +08:00
+//! 最近修改：2026-12-22
 
 use crate::generation_assembly::decode_legacy_history_part_only;
 use crate::{
@@ -230,6 +232,49 @@ impl RustAuthorityHistoryOwnerV1 {
         )
     }
 
+    /// 只绑定完整 live 运行时和分红 runtime；不要求可选产品目录或基金状态存在。
+    pub fn new_with_dividend_runtime(
+        generation_id: GenerationId,
+        live_runtime: LiveCashStockSnapshotV1,
+        dividend_runtime: DividendRuntimeOwnerV1,
+        legacy_history_source: Option<&str>,
+    ) -> Result<Self, ApplicationError> {
+        Self::new_internal(
+            generation_id,
+            live_runtime,
+            None,
+            None,
+            None,
+            None,
+            Some(dividend_runtime),
+            legacy_history_source,
+        )
+    }
+
+    /// 按各可选 side domain 的显式集合构造 HISTORY owner，闭合检查统一在内部完成。
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_side_domains(
+        generation_id: GenerationId,
+        live_runtime: LiveCashStockSnapshotV1,
+        product_catalog: Option<ProductCatalogSnapshotV1>,
+        product_quotes: Option<CommodityQuoteSnapshotV1>,
+        fund_book: Option<FundBookV1>,
+        fund_runtime: Option<FundRuntimeOwnerV1>,
+        dividend_runtime: Option<DividendRuntimeOwnerV1>,
+        legacy_history_source: Option<&str>,
+    ) -> Result<Self, ApplicationError> {
+        Self::new_internal(
+            generation_id,
+            live_runtime,
+            product_catalog,
+            product_quotes,
+            fund_book,
+            fund_runtime,
+            dividend_runtime,
+            legacy_history_source,
+        )
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn new_internal(
         generation_id: GenerationId,
@@ -283,11 +328,6 @@ impl RustAuthorityHistoryOwnerV1 {
                     "fund runtime embedded book differs from the HISTORY fund book",
                 ));
             }
-        }
-        if dividend_runtime.is_some() && (product_catalog.is_none() || product_quotes.is_none()) {
-            return Err(failure(
-                "dividend runtime requires product catalog and product quote snapshots",
-            ));
         }
         let (product_quote_payload, product_quote_payload_hash) = match product_quotes.as_ref() {
             Some(quotes) => {
@@ -527,7 +567,8 @@ impl RustAuthorityHistoryOwnerV1 {
             dto.product_catalog_payload_hash.as_ref(),
         ) {
             (None, None) => {
-                if dto.schema_version >= SCHEMA_VERSION_V2 {
+                if dto.schema_version >= SCHEMA_VERSION_V2 && dto.schema_version < SCHEMA_VERSION_V6
+                {
                     return Err(failure(
                         "v2/v3 HISTORY owner must contain a product catalog",
                     ));
@@ -566,7 +607,8 @@ impl RustAuthorityHistoryOwnerV1 {
             dto.product_quote_payload_hash.as_ref(),
         ) {
             (None, None) => {
-                if dto.schema_version >= SCHEMA_VERSION_V3 {
+                if dto.schema_version >= SCHEMA_VERSION_V3 && dto.schema_version < SCHEMA_VERSION_V6
+                {
                     return Err(failure("v3 HISTORY owner must contain product quotes"));
                 }
                 None
@@ -687,13 +729,8 @@ impl RustAuthorityHistoryOwnerV1 {
                 None
             }
             (Some(payload), Some(hash)) => {
-                if dto.schema_version < SCHEMA_VERSION_V6
-                    || product_catalog.is_none()
-                    || product_quotes.is_none()
-                {
-                    return Err(failure(
-                        "dividend runtime requires a v6 HISTORY owner with product state",
-                    ));
+                if dto.schema_version < SCHEMA_VERSION_V6 {
+                    return Err(failure("dividend runtime requires a v6 HISTORY owner"));
                 }
                 require_hash(hash, "dividendRuntimePayloadHash")?;
                 if sha256_hex(payload.as_bytes()) != hash.as_str() {
@@ -702,10 +739,11 @@ impl RustAuthorityHistoryOwnerV1 {
                 let runtime = decode_dividend_runtime_snapshot(payload).map_err(|error| {
                     failure(format!("dividend runtime decoding failed: {error}"))
                 })?;
-                if encode_dividend_runtime_snapshot(&runtime).map_err(|error| {
+                let canonical = encode_dividend_runtime_snapshot(&runtime).map_err(|error| {
                     failure(format!("dividend runtime re-encoding failed: {error}"))
-                })? != *payload
-                {
+                })?;
+                let legacy_v1_payload = payload.starts_with("{\"schemaVersion\":1,");
+                if canonical != *payload && !legacy_v1_payload {
                     return Err(failure(
                         "dividend runtime payload is not exact canonical JSON",
                     ));
@@ -1167,4 +1205,102 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 fn failure(message: impl Into<String>) -> ApplicationError {
     ApplicationError::new(ApplicationErrorCode::StateStore, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sxb_canonical::CanonicalWriter;
+    use sxb_corporate::{
+        decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
+        DividendMonthlyReportClaimLineV1, DividendRuntimeOwnerV1,
+    };
+
+    fn live_snapshot() -> Result<LiveCashStockSnapshotV1, Box<dyn std::error::Error>> {
+        Ok(crate::live_market_session_tests::bootstrap(2)?
+            .runtime
+            .capture_snapshot()?)
+    }
+
+    #[test]
+    fn standalone_dividend_runtime_round_trips_without_optional_products(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let live = live_snapshot()?;
+        let generation = live.generation_id();
+        let mut dividend = DividendRuntimeOwnerV1::new("history-dividend-only".to_owned())?;
+        dividend.advance_to(1)?;
+        dividend.claim_monthly_report_period(
+            "acct-alpha",
+            30,
+            "monthly-dividend-value-yield-v1",
+            &[DividendMonthlyReportClaimLineV1::new(
+                "equity:aaa".to_owned(),
+                100,
+                100_000,
+                10_000,
+                false,
+            )?],
+        )?;
+        let owner = RustAuthorityHistoryOwnerV1::new_with_dividend_runtime(
+            generation,
+            live,
+            dividend.clone(),
+            None,
+        )?;
+        assert_eq!(owner.schema_version(), SCHEMA_VERSION_V6);
+        assert!(owner.product_catalog().is_none());
+        assert!(owner.product_quotes().is_none());
+        assert!(owner.fund_runtime().is_none());
+        assert_eq!(owner.dividend_runtime(), Some(&dividend));
+        let encoded = owner.encode()?;
+        let decoded = RustAuthorityHistoryOwnerV1::decode(&encoded, generation)?;
+        assert_eq!(decoded, owner);
+        let standalone = RustAuthorityHistoryOwnerV1::decode_standalone(&encoded)?;
+        assert_eq!(standalone, owner);
+        Ok(())
+    }
+
+    #[test]
+    fn history_v6_migrates_canonical_v1_dividend_child_without_mutating_source(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let live = live_snapshot()?;
+        let generation = live.generation_id();
+        let mut dividend = DividendRuntimeOwnerV1::new("legacy-history-dividends".to_owned())?;
+        dividend.advance_to(1)?;
+        let mut owner = RustAuthorityHistoryOwnerV1::new_with_dividend_runtime(
+            generation, live, dividend, None,
+        )?;
+
+        let mut legacy_writer = CanonicalWriter::new("SXB_DIVIDEND_RUNTIME_V1")?;
+        legacy_writer.unsigned_int("schemaVersion", 1)?;
+        legacy_writer.text("legacy-history-dividends")?;
+        legacy_writer.optional_signed_long("serviceDay", Some(1))?;
+        legacy_writer.optional_signed_long("lastRecordDay", None)?;
+        legacy_writer.optional_signed_long("lastPaymentDay", None)?;
+        let legacy_state_hash = legacy_writer.finish_hex();
+        let legacy_payload = format!(
+            concat!(
+                "{{\"schemaVersion\":1,\"runtimeId\":\"legacy-history-dividends\",",
+                "\"serviceDay\":1,\"lastRecordDay\":null,\"lastPaymentDay\":null,",
+                "\"actions\":[],\"claims\":[],\"recordReceipts\":[],\"paymentReceipts\":[],",
+                "\"stateHash\":\"{}\"}}"
+            ),
+            legacy_state_hash
+        );
+        let migrated = decode_dividend_runtime_snapshot(&legacy_payload)?;
+        owner.dividend_runtime = Some(migrated.clone());
+        owner.dividend_runtime_payload = Some(legacy_payload.clone());
+        owner.dividend_runtime_payload_hash = Some(sha256_hex(legacy_payload.as_bytes()));
+        owner.owner_hash = owner.compute_owner_hash()?;
+        assert_ne!(encode_dividend_runtime_snapshot(&migrated)?, legacy_payload);
+
+        let encoded = owner.encode()?;
+        let decoded = RustAuthorityHistoryOwnerV1::decode(&encoded, generation)?;
+        assert_eq!(decoded.dividend_runtime(), Some(&migrated));
+        assert_eq!(
+            decoded.dividend_runtime_payload(),
+            Some(legacy_payload.as_str())
+        );
+        Ok(())
+    }
 }

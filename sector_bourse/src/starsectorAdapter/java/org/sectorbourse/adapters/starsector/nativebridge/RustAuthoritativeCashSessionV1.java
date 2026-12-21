@@ -50,6 +50,7 @@ import org.sectorbourse.contracts.runtime.CashTradingRiskReadPortV1;
 import org.sectorbourse.contracts.runtime.CashTradingSessionSnapshotV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.settlement.TerminationAuthorityExecutorV1;
 import org.sectorbourse.contracts.settlement.TerminationAuthorityIntentV1;
@@ -414,6 +415,18 @@ public final class RustAuthoritativeCashSessionV1
     requireOwnerThread();
     requireOpen();
     return client.initializeDividendRuntime(runtimeId, serviceDay);
+  }
+
+  /** 请求 Rust 判定月报回调归属并原子领取自动月报域。 */
+  public MonthlyReportDividendClaimV1 claimMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    requireOwnerThread();
+    requireOpen();
+    return client.claimMonthlyReportDividendIncome(
+        gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
   }
 
   /** 注册分红公告。 */

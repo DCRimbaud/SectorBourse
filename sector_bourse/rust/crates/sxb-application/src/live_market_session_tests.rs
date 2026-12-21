@@ -21,7 +21,7 @@ use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1};
 use sxb_types::Price;
 use sxb_types::{GenerationId, Money, Quantity};
 
-fn bootstrap(
+pub(crate) fn bootstrap(
     ticks_per_day: u32,
 ) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
     bootstrap_with_account_count(ticks_per_day, 1)

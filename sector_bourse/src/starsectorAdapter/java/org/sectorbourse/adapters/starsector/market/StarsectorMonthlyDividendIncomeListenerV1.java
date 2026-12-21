@@ -1,10 +1,10 @@
 /*
- * 职责：在原版月度报告结算前，把玩家已提交净持仓的模拟股息写入当前月报收入和支出。
- * 输入/输出：经济 tick 读取公开回调索引驱动月末刷新，活动运行时输出一个原版 MonthlyReport 分组及逐标的行。
+ * 职责：在原版月度报告结算前，把 Rust 已领取月报域的模拟股息写入当前月报收入和支出。
+ * 输入/输出：经济 tick 读取公开回调索引与宿主游戏日，由 Rust 判定月末归属、登记 claim 并返回投影。
  * 刷新契约：公开回调不暴露引擎固化的月迭代数；首个完整周期刷新每个 tick，观察到下月索引 0 后只刷新上一月最后索引，避免读取可变设置造成漏写。
- * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；原版月报负责唯一一次入账。
- * 失败语义：缺少运行时、持仓价格或规范输入时不写月报；重复触发覆盖同一节点，不累计重复发钱。
- * 最近修改：2026-12-21 22:55:25 +08:00。
+ * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；只有 Rust 返回 APPLIED 才对原版月报执行一次覆盖写。
+ * 失败语义：缺少运行时、Rust 拒绝、域冲突或返回重放时均不写月报，避免陈旧或重复股息进入原版结算。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -16,7 +16,6 @@ import com.fs.starfarer.api.impl.campaign.shared.SharedData;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.ui.TooltipMakerAPI.TooltipCreator;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,6 +23,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
+import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.CompanyDisplayNameSettings;
@@ -40,6 +40,7 @@ import org.sectorbourse.contracts.risk.StockRiskPositionValuationV1;
 import org.sectorbourse.contracts.risk.StockRiskResultV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 
 /** 把月度模拟股息写入原版月报的 EconomyTickListener。 */
 public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyTickListener {
@@ -67,26 +68,47 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
       TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot =
           runtime.readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       Map<String, Long> signedPositions = signedPositions(snapshot);
-      if (signedPositions.isEmpty()) {
-        clearCurrentReportDividend();
+      if (Global.getSector() == null || Global.getSector().getClock() == null) {
         return;
       }
-      StarsectorMonthlyDividendIncomeProjectionV1.ProjectionV1 projection =
-          StarsectorMonthlyDividendIncomeProjectionV1.INSTANCE.project(
-              signedPositions, cleanMarks(snapshot));
-      writeToCurrentReport(runtime, projection);
-      if (!projection.lines().isEmpty()) {
+      long gameDay = StarsectorCampaignTime.gameDay(Global.getSector().getClock());
+      Optional<MonthlyReportDividendClaimV1> claimOptional =
+          authoritativeReportClaim(runtime, gameDay, signedPositions, cleanMarks(snapshot));
+      if (!claimOptional.isPresent()) {
+        return;
+      }
+      MonthlyReportDividendClaimV1 claim = claimOptional.get();
+      writeToCurrentReport(runtime, claim);
+      if (!claim.lines().isEmpty()) {
         LOG.info(
             "[SXB][DIVIDEND] Monthly report income prepared: incomeMinor="
-                + projection.totalIncome().minorUnits()
+                + claim.totalIncome().minorUnits()
                 + " upkeepMinor="
-                + projection.totalUpkeep().minorUnits()
+                + claim.totalUpkeep().minorUnits()
                 + " lines="
-                + projection.lines().size());
+                + claim.lines().size());
       }
     } catch (RuntimeException | LinkageError failure) {
       logFailureThrottled(failure);
     }
+  }
+
+  /** 只在 Rust 返回 APPLIED 时放行月报写入；DEFERRED、REPLAYED、空结果和异常都 fail closed。 */
+  static Optional<MonthlyReportDividendClaimV1> authoritativeReportClaim(
+      TradingRuntimeSessionV1 runtime,
+      long gameDay,
+      Map<String, Long> signedPositions,
+      Map<String, Price> cleanMarks) {
+    Optional<MonthlyReportDividendClaimV1> claim =
+        runtime.claimMonthlyReportDividendIncome(
+            gameDay,
+            StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
+            signedPositions,
+            cleanMarks);
+    if (!claim.isPresent() || !claim.get().writeReport()) {
+      return Optional.empty();
+    }
+    return claim;
   }
 
   @Override
@@ -132,15 +154,14 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   }
 
   private static void writeToCurrentReport(
-      TradingRuntimeSessionV1 runtime,
-      StarsectorMonthlyDividendIncomeProjectionV1.ProjectionV1 projection) {
+      TradingRuntimeSessionV1 runtime, MonthlyReportDividendClaimV1 claim) {
     MonthlyReport report = SharedData.getData().getCurrentReport();
     TerminalLocalization localization = TerminalLocalization.load();
     String locale = localization.requestedLocale();
     CompanyCatalogV1 catalog = CompanyCatalogSettings.load();
     CompanyDisplayNameOverridesV1 displayNameOverrides = CompanyDisplayNameSettings.load();
     List<ChildPresentation> children = new ArrayList<ChildPresentation>();
-    for (StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line : projection.lines()) {
+    for (MonthlyReportDividendClaimV1.IncomeLineV1 line : claim.lines()) {
       children.add(
           new ChildPresentation(
               line,
@@ -159,18 +180,13 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
             localization.text(
                 "sxb.ui.dividend.auto.tooltip", "Auto-paid through the game's monthly report."));
     for (ChildPresentation childPresentation : children) {
-      StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line = childPresentation.line;
+      MonthlyReportDividendClaimV1.IncomeLineV1 line = childPresentation.line;
       FDNode child = report.getNode(group, line.instrumentId());
       child.icon =
           Global.getSettings()
               .getSpriteName(
                   "income_report", line.payable() ? "generic_expense" : "generic_income");
     }
-  }
-
-  private static void clearCurrentReportDividend() {
-    MonthlyReport report = SharedData.getData().getCurrentReport();
-    replaceDividendAmounts(report, Collections.<ChildPresentation>emptyList());
   }
 
   /** 仅把实际金额写入叶子节点；分组自身金额保持 0，避免原版 computeTotals 递归求和时重复计入。 */
@@ -188,7 +204,7 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
     group.income = 0f;
     group.upkeep = 0f;
     for (ChildPresentation childPresentation : children) {
-      StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line = childPresentation.line;
+      MonthlyReportDividendClaimV1.IncomeLineV1 line = childPresentation.line;
       FDNode child = report.getNode(group, line.instrumentId());
       child.name = childPresentation.displayName;
       child.custom = line.instrumentId();
@@ -261,11 +277,10 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   }
 
   static final class ChildPresentation {
-    private final StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line;
+    private final MonthlyReportDividendClaimV1.IncomeLineV1 line;
     private final String displayName;
 
-    ChildPresentation(
-        StarsectorMonthlyDividendIncomeProjectionV1.IncomeLineV1 line, String displayName) {
+    ChildPresentation(MonthlyReportDividendClaimV1.IncomeLineV1 line, String displayName) {
       this.line = Objects.requireNonNull(line, "line");
       this.displayName = Objects.requireNonNull(displayName, "displayName");
     }

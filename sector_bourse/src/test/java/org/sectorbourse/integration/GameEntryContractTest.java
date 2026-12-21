@@ -3610,7 +3610,9 @@ class GameEntryContractTest {
     assertFalse(listener.contains("SectorBourseModPlugin.runtimeSession()"));
     assertFalse(listener.contains("import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;"));
     assertTrue(listener.contains("SharedData.getData().getCurrentReport()"));
-    assertTrue(listener.contains("StarsectorMonthlyDividendIncomeProjectionV1.INSTANCE.project("));
+    assertTrue(listener.contains("claimMonthlyReportDividendIncome("));
+    assertTrue(listener.contains("authoritativeReportClaim("));
+    assertFalse(listener.contains("StarsectorMonthlyDividendIncomeProjectionV1"));
     assertTrue(listener.contains("group.getChildren().clear()"));
     assertTrue(listener.contains("group.income = 0f"));
     assertTrue(listener.contains("group.upkeep = 0f"));

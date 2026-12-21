@@ -1,10 +1,10 @@
 /*
- * 职责：Starsector 生命周期组合根，绑定战役物理持久化 façade、运行时、保存桥和钱包 saga，并注册终端能力/时钟。
+ * 职责：Starsector 生命周期组合根，绑定战役物理持久化 façade、运行时、保存桥和钱包短事务，并注册终端能力/时钟及月报股息监听器。
  * 线程：游戏 API、市场观察和保存回调只在战役主线程访问；跨静态入口只共享不可变状态或窄命令桥。
  * 持久化：保存把 ABI120 不透明单 key 快照写入唯一 sector_bourse.save；恢复由 ABI121 原子重建同一 live handle。
  * 失败语义：命令级 native 拒绝只拒绝当前动作并保留 authority；传输、协议、恢复或发布状态不可证明时才锁定交易入口。
  * 市场推进：Java 只规划原始日开事实与公司日观察；tick/day、冲击、闭市、开盘与恢复由 ABI117 单一 committed owner 提交。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -1171,41 +1171,37 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   /**
-   * 仅在商品目录和报价都可认证后初始化基金与分红。
+   * 初始化股票核心所需的月报域 owner；基金仍在产品状态就绪后再初始化。
    *
-   * <p>产品数据尚未就绪时基金 NAV 无法计算，但股票账户仍可保存。延迟状态按游戏日 记录一次，后续 tick 在目录恢复后自动补做初始化，不把可选产品服务伪装成已启用。
+   * <p>分红入账域独立于商品目录和报价；不能因可选产品数据缺失而跳过，否则月报监听器无法在 Rust 中领取唯一入账域。基金 NAV 依赖目录与报价，仍按游戏日延迟提示。
    */
-  private static void initializeRustOptionalServicesIfReady(
-      RustTradingAuthorityV1 authority, String savedFundRuntime, String savedDividendRuntime) {
+  private static void initializeRustDividendAndOptionalFunds(RustTradingAuthorityV1 authority) {
+    String runtimeId = authority.observation().generationId().value();
+    if (!authority.dividendSnapshot().isPresent()) {
+      initializeRustDividendState(authority, runtimeId);
+    }
     if (authority.canonicalProductCatalogJson() == null
         || authority.canonicalProductQuoteJson() == null) {
       long day = authority.observation().dayId();
       if (day > lastFundServiceDeferredDay) {
         lastFundServiceDeferredDay = day;
         LOG.warn(
-            "[SXB][FUND] Fund and dividend initialization deferred until product catalog and "
-                + "quotes are available: day="
+            "[SXB][FUND] Fund initialization deferred until product catalog and quotes are "
+                + "available: day="
                 + day);
       }
       return;
     }
-    String runtimeId = authority.observation().generationId().value();
     if (!authority.fundSnapshot().isPresent()) {
-      initializeRustFundState(authority, savedFundRuntime, runtimeId);
-    }
-    if (!authority.dividendSnapshot().isPresent()) {
-      initializeRustDividendState(authority, savedDividendRuntime, runtimeId);
+      initializeRustFundState(authority, runtimeId);
     }
   }
 
   /** 恢复或创建 Stage 5 基金 runtime。 */
-  private static void initializeRustFundState(
-      RustTradingAuthorityV1 authority, String savedFundRuntime, String runtimeId) {
+  private static void initializeRustFundState(RustTradingAuthorityV1 authority, String runtimeId) {
     try {
       LiveRuntimeClientV1.FundCommandResultV1 result =
-          savedFundRuntime != null
-              ? authority.installFundRuntime(savedFundRuntime)
-              : authority.initializeStage5FundRuntime(runtimeId + "-fund-runtime-v1");
+          authority.initializeStage5FundRuntime(runtimeId + "-fund-runtime-v1");
       LOG.info(
           "[SXB][FUND] Stage 5 fund state initialized: status="
               + result.status()
@@ -1221,15 +1217,13 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  /** 恢复或创建 NPC 分红 runtime；旧 v5 存档在首次读取后获得空 runtime。 */
+  /** 创建当前权威缺失的分红 runtime，并写入生成代际与已提交服务日。 */
   private static void initializeRustDividendState(
-      RustTradingAuthorityV1 authority, String savedDividendRuntime, String runtimeId) {
+      RustTradingAuthorityV1 authority, String runtimeId) {
     try {
       LiveRuntimeClientV1.DividendRuntimeMutationV1 result =
-          savedDividendRuntime != null
-              ? authority.installDividendRuntime(savedDividendRuntime)
-              : authority.initializeDividendRuntime(
-                  runtimeId + "-dividend-runtime-v1", authority.observation().dayId());
+          authority.initializeDividendRuntime(
+              runtimeId + "-dividend-runtime-v1", authority.observation().dayId());
       LOG.info(
           "[SXB][DIVIDEND] NPC dividend state initialized: status="
               + result.status()
@@ -1527,6 +1521,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 freshPlan.riskPolicyId(),
                 activeMarketDayOpenSource);
         adoptRustTradingAuthority(authority);
+        initializeRustDividendAndOptionalFunds(authority);
         bindWalletSession();
         freshBootstrapDeferred = false;
         observePersistenceState("RUNTIME_READY", PersistenceSaveEventV1.NOT_OBSERVED, null);
@@ -1566,6 +1561,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               StockRiskPolicyV1.currentRetailDefault().policyId(),
               restoredDayOpenSource);
       adoptRustTradingAuthority(authority);
+      initializeRustDividendAndOptionalFunds(authority);
       bindWalletSession();
       freshBootstrapDeferred = false;
       observePersistenceState("RUNTIME_READY", PersistenceSaveEventV1.NOT_OBSERVED, null);
