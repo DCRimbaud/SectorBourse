@@ -1,7 +1,8 @@
 /*
  * 职责：在检测到 UI/数据异常时保存一份精简诊断 JSON。
- * 边界：只保存公开运行时投影和最近 UI 日志，不复制、不修改正式存档。
- * 失败语义：诊断写入失败只记录警告，不改变终端状态。
+ * 边界：只保存公开运行时投影和最近 UI 日志，不复制、不修改正式存档；异常码去重只属于当前 Campaign。
+ * 失败语义：诊断写入失败或旧战役迟到回调只返回未写入，不改变终端或新战役状态。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -12,6 +13,8 @@ import org.apache.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -29,8 +32,6 @@ public final class TerminalUiDiagnosticBundle {
   public static final long DEDUPLICATION_MILLIS = 30_000L;
 
   private static final Logger LOG = Global.getLogger(TerminalUiDiagnosticBundle.class);
-  private static String lastCode;
-  private static long lastWriteMillis = Long.MIN_VALUE;
 
   private TerminalUiDiagnosticBundle() {}
 
@@ -45,7 +46,8 @@ public final class TerminalUiDiagnosticBundle {
    */
   public static synchronized boolean export(
       TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot, String recentLog) {
-    return export(snapshot, null, recentLog);
+    return export(
+        SectorBourseModPlugin.currentCampaignDiagnostics(), snapshot, null, null, null, recentLog);
   }
 
   /**
@@ -60,7 +62,13 @@ public final class TerminalUiDiagnosticBundle {
       TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
       PersistenceStatusSummaryV1 persistence,
       String recentLog) {
-    return export(snapshot, persistence, null, recentLog);
+    return export(
+        SectorBourseModPlugin.currentCampaignDiagnostics(),
+        snapshot,
+        persistence,
+        null,
+        null,
+        recentLog);
   }
 
   /**
@@ -77,7 +85,13 @@ public final class TerminalUiDiagnosticBundle {
       PersistenceStatusSummaryV1 persistence,
       TerminalLocalization localization,
       String recentLog) {
-    return export(snapshot, persistence, localization, null, recentLog);
+    return export(
+        SectorBourseModPlugin.currentCampaignDiagnostics(),
+        snapshot,
+        persistence,
+        localization,
+        null,
+        recentLog);
   }
 
   /**
@@ -96,9 +110,28 @@ public final class TerminalUiDiagnosticBundle {
       TerminalLocalization localization,
       GameEconomySnapshot economy,
       String recentLog) {
-    lastCode = null;
-    lastWriteMillis = Long.MIN_VALUE;
+    return export(
+        SectorBourseModPlugin.currentCampaignDiagnostics(),
+        snapshot,
+        persistence,
+        localization,
+        economy,
+        recentLog);
+  }
+
+  static synchronized boolean export(
+      StarsectorCampaignDiagnosticsV1 diagnostics,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
+      PersistenceStatusSummaryV1 persistence,
+      TerminalLocalization localization,
+      GameEconomySnapshot economy,
+      String recentLog) {
+    if (diagnostics == null || diagnostics.isClosed()) {
+      return false;
+    }
+    diagnostics.resetIssueDeduplication();
     return capture(
+        diagnostics,
         "MANUAL_EXPORT",
         "manual diagnostics export",
         snapshot,
@@ -122,10 +155,28 @@ public final class TerminalUiDiagnosticBundle {
       String details,
       TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
       String recentLog) {
-    return capture(code, details, snapshot, null, null, null, recentLog);
+    return capture(
+        SectorBourseModPlugin.currentCampaignDiagnostics(),
+        code,
+        details,
+        snapshot,
+        null,
+        null,
+        null,
+        recentLog);
   }
 
-  private static synchronized boolean capture(
+  static synchronized boolean capture(
+      StarsectorCampaignDiagnosticsV1 diagnostics,
+      String code,
+      String details,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
+      String recentLog) {
+    return capture(diagnostics, code, details, snapshot, null, null, null, recentLog);
+  }
+
+  static synchronized boolean capture(
+      StarsectorCampaignDiagnosticsV1 diagnostics,
       String code,
       String details,
       TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
@@ -133,8 +184,11 @@ public final class TerminalUiDiagnosticBundle {
       TerminalLocalization localization,
       GameEconomySnapshot economy,
       String recentLog) {
+    if (diagnostics == null || diagnostics.isClosed()) {
+      return false;
+    }
     long now = System.currentTimeMillis();
-    if (code.equals(lastCode) && now - lastWriteMillis < DEDUPLICATION_MILLIS) {
+    if (!diagnostics.issueCaptureAllowed(code, now, DEDUPLICATION_MILLIS)) {
       return false;
     }
     JSONObject root = new JSONObject();
@@ -153,8 +207,7 @@ public final class TerminalUiDiagnosticBundle {
       } catch (IOException firstFailure) {
         Global.getSettings().writeTextFileToCommon(FALLBACK_PATH, root.toString(2));
       }
-      lastCode = code;
-      lastWriteMillis = now;
+      diagnostics.markIssueCaptured(code, now);
       return true;
     } catch (IOException | JSONException | RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][UI][DIAGNOSTIC] issue snapshot could not be written.", failure);

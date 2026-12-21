@@ -2,7 +2,8 @@
  * 职责：把框架的逻辑绘制命令转换为 Starsector 的逻辑坐标、OpenGL 矩形和 SpriteAPI 调用。
  * 边界：不解析业务状态、不持有订单或账本；所有资源由宿主路径或 Global 设置提供。
  * 线程/生命周期：只在战役 UI 主线程的 render/renderBelow 调用，不能在后台线程持有上下文。
- * 最近修改：2026-12-17。
+ * 资源缓存：纹理句柄与尺寸属于进程资源缓存；字体绘制失败去重属于当前 Campaign。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui.render;
 
@@ -19,7 +20,9 @@ import java.util.Objects;
 import org.apache.log4j.Logger;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiBlendMode;
 import org.sectorbourse.adapters.starsector.ui.framework.UiInsets;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
@@ -41,7 +44,6 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT;
   private final Deque<UiRect> clips = new ArrayDeque<UiRect>();
   private final Deque<Float> opacities = new ArrayDeque<Float>();
-  private static boolean fontDrawFailureLogged;
 
   /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
   public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
@@ -84,11 +86,9 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   }
 
   private static boolean markFontDrawFailureLogged() {
-    if (fontDrawFailureLogged) {
-      return false;
-    }
-    fontDrawFailureLogged = true;
-    return true;
+    StarsectorCampaignDiagnosticsV1 diagnostics =
+        SectorBourseModPlugin.currentCampaignDiagnostics();
+    return diagnostics == null || diagnostics.claimDiagnosticOnce("ui.font.draw.failure");
   }
 
   @Override

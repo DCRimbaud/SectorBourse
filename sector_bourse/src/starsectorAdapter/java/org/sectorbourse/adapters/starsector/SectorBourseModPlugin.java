@@ -26,6 +26,7 @@ import java.util.Set;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
@@ -94,8 +95,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   private static final Logger LOG = Global.getLogger(SectorBourseModPlugin.class);
 
+  /** 无实例字段的只读 EconomyAPI 扫描器，可跨战役复用于生成观测载荷。 */
   private static final StarsectorProductCatalogObservationAdapterV1
       PRODUCT_CATALOG_OBSERVATION_ADAPTER = new StarsectorProductCatalogObservationAdapterV1();
+
+  /** 无实例字段的只读商品报价扫描器，可跨战役复用于生成观测载荷。 */
   private static final StarsectorCommodityQuoteObservationAdapterV1
       COMMODITY_QUOTE_OBSERVATION_ADAPTER = new StarsectorCommodityQuoteObservationAdapterV1();
 
@@ -111,7 +115,6 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   @Override
   public void onApplicationLoad() {
     LunaSettingsRegistrar.register();
-    SectorBourseDiagnosticLog.configureFromSettings();
     loadBundledNativeRuntime();
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-BOOT", "application loaded");
     LOG.info("[SXB] Sector Bourse adapter loaded.");
@@ -149,9 +152,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   @Override
   public void onDevModeF8Reload() {
-    SectorBourseDiagnosticLog.configureFromSettings();
-    SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-RELOAD", "F8 reload");
     replaceCampaignSession();
+    SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-RELOAD", "F8 reload");
     resetCampaignEventJournalBinding();
     ensureCampaignEventListener();
     ensureMonthlyDividendIncomeListener();
@@ -180,6 +182,20 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
     }
     return null;
+  }
+
+  /**
+   * 返回当前 Campaign 独占的诊断状态。
+   *
+   * @return 当前活动会话的诊断状态；未加载战役或访问游戏全局失败时返回 {@code null}
+   */
+  public static synchronized StarsectorCampaignDiagnosticsV1 currentCampaignDiagnostics() {
+    try {
+      StarsectorCampaignSessionV1 session = currentSession();
+      return session == null ? null : session.diagnostics;
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
+    }
   }
 
   private static RustTradingAuthorityV1 currentTradingAuthority() {
@@ -219,7 +235,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         closeAndDetachCampaignSession(stale);
       }
     }
-    StarsectorCampaignSessionV1 created = new StarsectorCampaignSessionV1(sector);
+    StarsectorCampaignDiagnosticsV1 diagnostics =
+        SectorBourseDiagnosticLog.createCampaignDiagnostics();
+    StarsectorCampaignSessionV1 created = new StarsectorCampaignSessionV1(sector, diagnostics);
     try {
       manager.addListener(created, true);
     } catch (RuntimeException | LinkageError failure) {
@@ -263,6 +281,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     session.hostRuntimePersistence = null;
     session.campaignEventJournal = null;
     session.persistenceStatus = PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
+    session.diagnostics.close();
   }
 
   @Override
@@ -1582,7 +1601,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         restored = persistence.restoreIfPresent();
       } finally {
         recordPersistenceStage(
-            RuntimePersistenceStageV1.RUNTIME_RESTORE, System.nanoTime() - restoreStartedNanos);
+            session,
+            RuntimePersistenceStageV1.RUNTIME_RESTORE,
+            System.nanoTime() - restoreStartedNanos);
       }
       if (restored.status() == RustHostRuntimePersistenceV1.RestoreStatusV1.REJECTED) {
         setPersistenceStatus(
@@ -1613,7 +1634,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                   new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal));
         } finally {
           recordPersistenceStage(
-              RuntimePersistenceStageV1.BOOTSTRAP, System.nanoTime() - bootstrapStartedNanos);
+              session,
+              RuntimePersistenceStageV1.BOOTSTRAP,
+              System.nanoTime() - bootstrapStartedNanos);
         }
         RustHostRuntimePersistenceV1.BootstrapResultV1 bootstrapped =
             persistence.bootstrap(freshPlan.requestJson());
@@ -1803,7 +1826,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       SectorBourseDiagnosticLog.warn(LOG, "SXB-SAVE-RUNTIME-FAILED", "before game save", failure);
       return "SXB-SAVE-RUNTIME-FAILED";
     } finally {
-      recordPersistenceStage(RuntimePersistenceStageV1.SAVE, System.nanoTime() - saveStartedNanos);
+      recordPersistenceStage(
+          session, RuntimePersistenceStageV1.SAVE, System.nanoTime() - saveStartedNanos);
     }
   }
 
@@ -1908,9 +1932,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  private static void recordPersistenceStage(RuntimePersistenceStageV1 stage, long elapsedNanos) {
+  private static void recordPersistenceStage(
+      StarsectorCampaignSessionV1 session, RuntimePersistenceStageV1 stage, long elapsedNanos) {
     try {
-      RuntimePerformanceTelemetryV1.recordPersistenceStage(stage, Math.max(0L, elapsedNanos));
+      RuntimePerformanceTelemetryV1.recordPersistenceStage(
+          session == null ? null : session.diagnostics, stage, Math.max(0L, elapsedNanos));
     } catch (RuntimeException | LinkageError failure) {
       LOG.debug("[SXB][PERF] persistence timing telemetry failed.", failure);
     }
