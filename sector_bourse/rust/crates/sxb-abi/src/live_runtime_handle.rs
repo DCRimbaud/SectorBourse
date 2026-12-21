@@ -28,7 +28,8 @@
 //!   必须失败关闭，不能发布半响应。
 //!
 //! 已知风险：
-//!   注册表容量固定为 256，跨线程调用只能返回稳定错误；不能替代 Java 平台对象生命周期。
+//!   活动句柄数量只受进程内存约束，已分配但不再活动的句柄由单调高水位识别为关闭；跨线程
+//!   调用只能返回稳定错误，不能替代 Java 平台对象生命周期。
 //!
 //! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
@@ -280,7 +281,6 @@ use sxb_types::{
 };
 
 pub(crate) const MAX_LIVE_RUNTIME_REQUEST_BYTES: usize = 96 * 1024 * 1024;
-const MAX_REGISTRY_ENTRIES: usize = 256;
 const MAX_ACTIVE_PRODUCT_CATALOG_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ACTIVE_PRODUCT_QUOTE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ACTIVE_FUND_RUNTIME_BYTES: usize = 64 * 1024 * 1024;
@@ -645,7 +645,6 @@ fn share_termination_workflow(
 enum HandleSlot {
     Open(Box<HandleEntry>),
     Busy(ThreadId),
-    Closed(ThreadId),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -885,39 +884,42 @@ fn catalog_budget_after_replacement(
         .checked_add(new_bytes)
 }
 
+fn handle_id_successor(current: u64) -> Option<u64> {
+    if current == 0 || current > i64::MAX as u64 {
+        return None;
+    }
+    current.checked_add(1)
+}
+
 fn next_handle_id() -> Result<u64, LiveFailure> {
-    let handle = NEXT_HANDLE_ID.fetch_add(1, Ordering::Relaxed);
-    if handle == 0 || i64::try_from(handle).is_err() {
-        Err(LiveFailure::new("SXB-LIVE-HANDLE-EXHAUSTED"))
-    } else {
-        Ok(handle)
+    let mut current = NEXT_HANDLE_ID.load(Ordering::Relaxed);
+    loop {
+        let next = handle_id_successor(current)
+            .ok_or_else(|| LiveFailure::new("SXB-LIVE-HANDLE-EXHAUSTED"))?;
+        match NEXT_HANDLE_ID.compare_exchange_weak(
+            current,
+            next,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(previous) => return Ok(previous),
+            Err(actual) => current = actual,
+        }
     }
 }
 
-fn make_registry_room(handles: &mut BTreeMap<u64, HandleSlot>) -> bool {
-    if handles.len() < MAX_REGISTRY_ENTRIES {
-        return true;
-    }
-    let oldest_closed = handles
-        .iter()
-        .find_map(|(handle_id, slot)| matches!(slot, HandleSlot::Closed(_)).then_some(*handle_id));
-    if let Some(handle_id) = oldest_closed {
-        handles.remove(&handle_id);
-        true
-    } else {
-        false
-    }
+fn is_allocated_handle_id(handle_id: u64) -> bool {
+    handle_id != 0 && handle_id < NEXT_HANDLE_ID.load(Ordering::Relaxed)
 }
 
 fn acquire_handle(handle_id: u64) -> Result<HandleEntry, LiveFailure> {
     let owner = thread::current().id();
     let mut handles = lock_registry();
     match handles.get(&handle_id) {
-        None => return Err(LiveFailure::new("SXB-LIVE-HANDLE-NOT-FOUND")),
-        Some(HandleSlot::Closed(closed_owner)) if *closed_owner == owner => {
+        None if is_allocated_handle_id(handle_id) => {
             return Err(LiveFailure::new("SXB-LIVE-HANDLE-CLOSED"));
         }
-        Some(HandleSlot::Closed(_)) => return Err(LiveFailure::new("SXB-LIVE-HANDLE-THREAD")),
+        None => return Err(LiveFailure::new("SXB-LIVE-HANDLE-NOT-FOUND")),
         Some(HandleSlot::Busy(busy_owner)) if *busy_owner == owner => {
             return Err(LiveFailure::new("SXB-LIVE-HANDLE-REENTRANT"));
         }
@@ -946,8 +948,8 @@ fn restore_open_handle(handle_id: u64, entry: HandleEntry) {
     lock_registry().insert(handle_id, HandleSlot::Open(Box::new(entry)));
 }
 
-fn mark_handle_closed(handle_id: u64, owner: ThreadId) {
-    lock_registry().insert(handle_id, HandleSlot::Closed(owner));
+fn mark_handle_closed(handle_id: u64) {
+    lock_registry().remove(&handle_id);
 }
 
 fn run_handle<T>(
@@ -955,7 +957,6 @@ fn run_handle<T>(
     operation: impl FnOnce(&mut HandleEntry) -> Result<T, LiveFailure>,
 ) -> Result<T, LiveFailure> {
     let mut entry = acquire_handle(handle_id)?;
-    let owner = entry.owner;
     let result = catch_unwind(AssertUnwindSafe(|| operation(&mut entry)));
     match result {
         Ok(Ok(value)) => {
@@ -967,7 +968,7 @@ fn run_handle<T>(
             Err(failure)
         }
         Err(_) => {
-            mark_handle_closed(handle_id, owner);
+            mark_handle_closed(handle_id);
             Err(LiveFailure::new("SXB-LIVE-ABI-PANIC"))
         }
     }
@@ -1079,9 +1080,6 @@ fn insert_open_committed_handle(
     observation: Observation,
 ) -> Result<(u64, Observation), LiveFailure> {
     let mut handles = lock_registry();
-    if !make_registry_room(&mut handles) {
-        return Err(LiveFailure::new("SXB-LIVE-HANDLE-CAPACITY"));
-    }
     let handle_id = next_handle_id()?;
     let entry = HandleEntry {
         owner: thread::current().id(),
@@ -3166,15 +3164,14 @@ pub(crate) fn close(handle_id: u64) -> String {
             Ok(entry) => entry,
             Err(failure) => return LiveHandleResponse::failure(Some(handle_id), failure),
         };
-        let owner = entry.owner;
         let observation = match entry.observation() {
             Ok(observation) => observation,
             Err(failure) => {
-                mark_handle_closed(handle_id, owner);
+                mark_handle_closed(handle_id);
                 return LiveHandleResponse::failure(Some(handle_id), failure);
             }
         };
-        mark_handle_closed(handle_id, owner);
+        mark_handle_closed(handle_id);
         drop(entry);
         LiveHandleResponse::success("CLOSED", handle_id, observation, None, None)
     })
@@ -6807,19 +6804,37 @@ mod tests {
     }
 
     #[test]
-    fn panic_is_contained_and_closed_tombstones_can_be_pruned(
+    fn handle_id_allocation_stops_before_signed_long_overflow() {
+        assert_eq!(super::handle_id_successor(0), None);
+        assert_eq!(super::handle_id_successor(1), Some(2));
+        assert_eq!(
+            super::handle_id_successor(i64::MAX as u64),
+            Some(i64::MAX as u64 + 1)
+        );
+        assert_eq!(super::handle_id_successor(i64::MAX as u64 + 1), None);
+        assert_eq!(super::handle_id_successor(u64::MAX), None);
+    }
+
+    #[test]
+    fn retired_handles_are_classified_without_retaining_tombstones(
     ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
         let output = super::guarded(None, || {
             std::panic::resume_unwind(Box::new("injected live panic"));
         });
         assert_eq!(response(&output)?["diagnosticCode"], "SXB-LIVE-ABI-PANIC");
-        let owner = std::thread::current().id();
-        let mut handles = std::collections::BTreeMap::new();
-        for handle_id in 1..=super::MAX_REGISTRY_ENTRIES as u64 {
-            handles.insert(handle_id, super::HandleSlot::Closed(owner));
+
+        let before_count = super::lock_registry().len();
+        let mut previous = 0u64;
+        for _ in 0..300 {
+            let initialized = response(&initialize_test_fixture())?;
+            let handle_id = handle(&initialized)?;
+            assert!(handle_id > previous);
+            previous = handle_id;
+            assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+            assert!(!super::lock_registry().contains_key(&handle_id));
         }
-        assert!(super::make_registry_room(&mut handles));
-        assert_eq!(handles.len(), super::MAX_REGISTRY_ENTRIES - 1);
+        assert_eq!(super::lock_registry().len(), before_count);
         Ok(())
     }
 
