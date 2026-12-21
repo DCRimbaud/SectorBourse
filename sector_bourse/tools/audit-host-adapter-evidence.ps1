@@ -197,6 +197,7 @@ $profileByClass = @{
     'StarsectorNpcEquityBootstrapClientV1' = 'rust-projection-adapter'
     'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'
+    'StarsectorPlayerSettingsPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorWalletCreditLimitPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorWalletCreditLimitSettings' = 'rust-projection-adapter'
     'SectorBourseNativeBridge' = 'native-jni-bridge'
@@ -221,6 +222,12 @@ $profileByClass = @{
     'LunaSettingsRegistrar' = 'settings-registrar'
     'StarsectorBootstrapRetryScript' = 'bootstrap-retry-script'
     'StarsectorCampaignTime' = 'campaign-time-mapping'
+    'StarsectorCompanySettings' = 'rust-projection-adapter'
+    'StarsectorMarketRuntimeSettings' = 'rust-projection-adapter'
+    'StarsectorOrderSettings' = 'rust-projection-adapter'
+    'StarsectorProductIndexSettings' = 'rust-projection-adapter'
+    'StarsectorTerminalTradingSettings' = 'rust-projection-adapter'
+    'StarsectorCommodityContractSettings' = 'rust-projection-adapter'
     'StarsectorWalletPort' = 'wallet-host'
 }
 

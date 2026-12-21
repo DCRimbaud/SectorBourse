@@ -898,6 +898,64 @@ class GameEntryContractTest {
   }
 
   @Test
+  void playerSettingsPoliciesUseStatelessRustAbi129() throws IOException {
+    String projection =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "StarsectorPlayerSettingsPolicyProjectionV1.java");
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
+    String rust = read("rust/crates/sxb-abi/src/live_runtime_player_settings_policy.rs");
+    String rustPolicy = read("rust/crates/sxb-application/src/player_settings_policy.rs");
+    String[] adapters = {
+      read(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+              + "StarsectorMarketRuntimeSettings.java"),
+      read(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+              + "StarsectorCompanySettings.java"),
+      read(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+              + "StarsectorOrderSettings.java"),
+      read(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+              + "StarsectorProductIndexSettings.java"),
+      read(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+              + "StarsectorTerminalTradingSettings.java"),
+      read(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+              + "StarsectorCommodityContractSettings.java")
+    };
+
+    assertTrue(bridge.contains("LIVE_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY = 129"));
+    assertTrue(bridge.contains("resolvePlayerSettingsPolicy(String requestJson)"));
+    assertTrue(projection.contains("\"MARKET_RUNTIME\""));
+    assertTrue(projection.contains("\"COMPANY\""));
+    assertTrue(projection.contains("\"ORDER\""));
+    assertTrue(projection.contains("\"PRODUCT_INDEX\""));
+    assertTrue(projection.contains("\"TERMINAL_TRADING\""));
+    assertTrue(projection.contains("\"COMMODITY_CONTRACT\""));
+    assertTrue(projection.contains("requireExactFields"));
+    assertTrue(projection.contains("fail-closed"));
+    assertTrue(rust.contains("resolve_json"));
+    assertTrue(rust.contains("SXB-PLAYER-SETTINGS-OPERATION"));
+    assertTrue(rustPolicy.contains("resolve_market_runtime_settings"));
+    assertTrue(rustPolicy.contains("resolve_company_settings"));
+    assertTrue(rustPolicy.contains("resolve_order_settings"));
+    assertTrue(rustPolicy.contains("resolve_product_index_settings"));
+    assertTrue(rustPolicy.contains("resolve_terminal_trading_settings"));
+    assertTrue(rustPolicy.contains("resolve_commodity_contract_settings"));
+    for (String adapter : adapters) {
+      assertTrue(adapter.contains("StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE"));
+      assertFalse(adapter.contains("JSONObject"));
+      assertFalse(adapter.contains("BigDecimal"));
+    }
+  }
+
+  @Test
   void creditAmountAbbreviationDefaultsOnAndUsesTheEditableModSwitch() throws IOException {
     String settings = read("mod/sector_bourse/data/config/sector_bourse/settings.json");
     String displaySettings =
@@ -1671,16 +1729,19 @@ class GameEntryContractTest {
     assertFalse(settings.contains("\"playerParticipationPercent\""));
     assertFalse(settings.contains("\"defaultSpreadPercent\""));
     assertTrue(loader.contains("\"data/config/sector_bourse/settings.json\""));
-    assertTrue(loader.contains("\"multiInstrumentEnabled\""));
-    assertTrue(loader.contains("\"maximumInstrumentCount\""));
-    assertTrue(loader.contains("\"ticksPerDay\""));
-    assertTrue(loader.contains("\"maximumCatchUpTicksPerFrame\""));
+    assertTrue(loader.contains("LunaSettingsBridge.load"));
+    assertTrue(
+        loader.contains(
+            "StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE.resolveMarketRuntime"));
+    assertFalse(loader.contains("\"multiInstrumentEnabled\""));
+    assertFalse(loader.contains("\"maximumInstrumentCount\""));
+    assertFalse(loader.contains("\"ticksPerDay\""));
+    assertFalse(loader.contains("\"maximumCatchUpTicksPerFrame\""));
     assertFalse(loader.contains("\"executionDifficulty\""));
     assertFalse(loader.contains("loadLiquidityPolicy()"));
     assertFalse(loader.contains("MarketExecutionDifficultyV1"));
-    assertTrue(loader.contains("DEFAULT_MAXIMUM_INSTRUMENT_COUNT = 100"));
-    assertTrue(loader.contains("DEFAULT_TICKS_PER_DAY = 1"));
-    assertTrue(loader.contains("DEFAULT_MAXIMUM_CATCH_UP_TICKS_PER_FRAME = 4"));
+    assertFalse(loader.contains("DEFAULT_MAXIMUM_INSTRUMENT_COUNT"));
+    assertFalse(loader.contains("optInt"));
     assertTrue(loader.contains("new MarketRuntimeConfigurationV1("));
     String dayOpen =
         read(
@@ -1719,12 +1780,14 @@ class GameEntryContractTest {
     assertFalse(loader.contains("\"feeBps\""));
     assertFalse(loader.contains("\"minimumFeeCredits\""));
     assertFalse(loader.contains("\"followExecutionDifficulty\""));
-    assertTrue(loader.contains("\"maximumActiveOrdersPerAccount\""));
+    assertFalse(loader.contains("\"maximumActiveOrdersPerAccount\""));
+    assertTrue(loader.contains("StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE.resolveOrder"));
     assertTrue(loader.contains("loadCapacityPolicy()"));
     assertTrue(loader.contains("OrderCapacityPolicyV1"));
+    assertTrue(loader.contains("OrderReservationPolicyV1"));
     assertFalse(loader.contains("OrderReservationDifficultyPresetV1"));
     assertFalse(loader.contains("MarketExecutionDifficultyV1"));
-    assertTrue(loader.contains("new OrderReservationPolicyV1("));
+    assertFalse(loader.contains("new OrderReservationPolicyV1("));
     assertTrue(bootstrap.contains("StarsectorOrderSettings.load()"));
     assertTrue(bootstrap.contains("StarsectorOrderSettings.loadCapacityPolicy()"));
     assertTrue(bootstrap.contains("orderCapacityPolicy.maximumActiveOrdersPerAccount()"));
@@ -3276,13 +3339,13 @@ class GameEntryContractTest {
             "src/main/java/org/sectorbourse/application/trading/"
                 + "CashOrderTicketFactoryV1.java");
 
-    assertTrue(loader.contains("\"walletDepositCredits\""));
-    assertTrue(loader.contains("\"walletWithdrawalCredits\""));
-    assertTrue(loader.contains("\"primaryOrderQuantity\""));
-    assertTrue(loader.contains("\"secondaryOrderQuantity\""));
-    assertTrue(loader.contains("\"defaultTimeInForce\""));
-    assertTrue(loader.contains("\"stopLossPercent\""));
-    assertTrue(loader.contains("\"stopProtectionPercent\""));
+    assertTrue(loader.contains("LunaSettingsBridge.load"));
+    assertTrue(
+        loader.contains(
+            "StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE.resolveTerminalTrading"));
+    assertFalse(loader.contains("\"walletDepositCredits\""));
+    assertFalse(loader.contains("\"stopLossPercent\""));
+    assertFalse(loader.contains("BigDecimal"));
     assertTrue(launcher.contains("StarsectorTerminalTradingSettings.load()"));
     assertTrue(dialog.contains("tradingSettings.walletDepositCredits()"));
     assertTrue(dialog.contains("tradingSettings.walletWithdrawalCredits()"));
@@ -3341,17 +3404,17 @@ class GameEntryContractTest {
     assertTrue(settings.contains("\"includeNonFunctional\": false"));
     assertTrue(settings.contains("\"includeBuilding\": false"));
     assertTrue(settings.contains("\"includeUpgrading\": false"));
-    assertTrue(loader.contains("\"company\""));
-    assertTrue(loader.contains("\"includePlayerOwned\""));
-    assertTrue(loader.contains("\"includeNonFunctional\""));
-    assertTrue(loader.contains("\"includeBuilding\""));
-    assertTrue(loader.contains("\"includeUpgrading\""));
-    assertTrue(loader.contains("\"bootstrapSharesOutstandingBillions\""));
-    assertTrue(loader.contains("\"bootstrapMinimumMarketCapBillions\""));
-    assertTrue(loader.contains("\"bootstrapMaximumMarketCapBillions\""));
-    assertTrue(loader.contains("\"bootstrapFallbackPriceCredits\""));
+    assertFalse(loader.contains("\"includePlayerOwned\""));
+    assertFalse(loader.contains("\"includeNonFunctional\""));
+    assertFalse(loader.contains("\"includeBuilding\""));
+    assertFalse(loader.contains("\"includeUpgrading\""));
+    assertFalse(loader.contains("\"bootstrapSharesOutstandingBillions\""));
+    assertFalse(loader.contains("BigDecimal"));
     assertTrue(loader.contains("LunaSettingsBridge.load"));
+    assertTrue(
+        loader.contains("StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE.resolveCompany"));
     assertTrue(loader.contains("EconomyCompanyProjectionPolicyV1"));
+    assertTrue(loader.contains("NpcEquityBootstrapValuationPolicyV1"));
     assertTrue(adapter.contains("StarsectorCompanySettings.loadProjectionPolicy()"));
     assertTrue(adapter.contains("StarsectorCompanySettings.loadBootstrapSharesOutstanding()"));
     assertTrue(adapter.contains("StarsectorCompanySettings.loadBootstrapFallbackPrice()"));

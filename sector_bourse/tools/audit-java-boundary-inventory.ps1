@@ -147,15 +147,31 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'delete-legacy' 'WP2' 'Starsector PersistentData StateStore, bootstrap, or diagnostics path is replaced by one opaque Rust snapshot key.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.settings') {
-            $hostSettings = @('LunaSettingsBridge', 'LunaSettingsForeignEntryGuardV1', 'LunaSettingsRegistrar', 'package-info')
+            $hostSettings = @(
+                'LunaSettingsBridge',
+                'LunaSettingsForeignEntryGuardV1',
+                'LunaSettingsRegistrar',
+                'StarsectorPlayerSettingsPolicyProjectionV1',
+                'package-info'
+            )
             if ($hostSettings -contains $ClassName) {
-                return New-Decision 'host-required' 'WP1' 'LunaLib settings bridge, foreign-entry guard, and registrar are host API adaptation and must remain free of policy validation.'
+                return New-Decision 'host-required' 'WP1' 'LunaLib settings bridge, foreign-entry guard, registrar, or strict ABI projection are host adaptation and must remain free of policy validation.'
             }
             return New-Decision 'migrate-rust' 'WP1' 'Configuration parsing, display-name policy, company policy, or stock-only scope decision moves to Rust runtime-policy/campaign-start validation.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector') {
             if ($ClassName -eq 'SectorBourseModPlugin' -or $ClassName -eq 'StarsectorBootstrapRetryScript' -or $ClassName -eq 'StarsectorCampaignTime' -or $ClassName -eq 'package-info') {
                 return New-Decision 'host-required' 'WP1/WP5' 'Campaign lifecycle, bootstrap scheduling, or host clock access is a thin Starsector boundary object.'
+            }
+            $hostPlayerSettings = @(
+                'StarsectorMarketRuntimeSettings',
+                'StarsectorCompanySettings',
+                'StarsectorOrderSettings',
+                'StarsectorProductIndexSettings',
+                'StarsectorTerminalTradingSettings'
+            )
+            if ($hostPlayerSettings -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Merged-settings extraction, ABI129 transport, and strict DTO mapping are host adaptation; defaults, bounds, and canonical policies are computed in Rust.'
             }
             return New-Decision 'migrate-rust' 'WP1' 'Campaign-start, market, company, order, product-index, or terminal settings parse and validate domain policy and must move to Rust.'
         }
@@ -178,6 +194,9 @@ function Get-JavaBoundaryDecision {
             if ($ClassName -eq 'RustHostRuntimePersistenceV1') {
                 return New-Decision 'host-required' 'WP1/WP2' 'Owner-thread lifecycle wrapper over ABI114/120/121 and the opaque Starsector single-key store; it parses no snapshot state and owns no second runtime.'
             }
+            if ($ClassName -eq 'StarsectorCommodityContractSettings') {
+                return New-Decision 'host-required' 'WP1' 'Merged-settings extraction, ABI129 transport, and strict DTO mapping are host adaptation; commodity contract defaults, bounds, and policy JSON are computed in Rust.'
+            }
             $hostBridge = @(
                 'SectorBourseNativeBridge',
                 'SectorBourseNativeRuntimeLoaderV1',
@@ -188,9 +207,6 @@ function Get-JavaBoundaryDecision {
             )
             if ($hostBridge -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP3' 'JNI declaration, native-library loading, or direct Starsector API observation is host-forced and must remain a thin adapter.'
-            }
-            if ($ClassName -eq 'StarsectorCommodityContractSettings') {
-                return New-Decision 'migrate-rust' 'WP1' 'Commodity contract settings parse policy bounds and validation must move to Rust.'
             }
             return New-Decision 'delete-legacy' 'WP1/WP3' 'Handwritten JSON protocol, read schema, transport client, Java authority wrapper, or projected bridge is deleted when generated binary protocol and Rust authority take over.'
         }

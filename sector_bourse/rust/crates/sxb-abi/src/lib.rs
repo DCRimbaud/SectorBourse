@@ -15,6 +15,7 @@
 //!   权威账本交易只通过 typed camelCase 对象回传，金额为 minor units、数量为 units。
 //!   公司生命周期命令、只读与迁移共享 camelCase typed 快照对象，由 Rust 重建并校验哈希闭包。
 //!   ABI126 以无状态单入口统一承载 NPC equity bootstrap 计划、fallback 和冻结策略读取。
+//!   ABI129 以无状态单入口统一归一玩家运行时设置并返回逐项回退诊断。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -46,6 +47,7 @@ mod live_runtime_ledger_wire;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
+mod live_runtime_player_settings_policy;
 mod live_runtime_runtime_composition_identity;
 mod live_runtime_wallet_credit_limit_policy;
 mod stateful_shadow;
@@ -196,6 +198,8 @@ pub const LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP: jint = 126;
 pub const LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT: jint = 127;
 /// ABI128：无状态判定余额是否符合冻结的钱包信用额度策略。
 pub const LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT: jint = 128;
+/// ABI129：无状态归一玩家可见运行时设置（市场、公司、订单、指数、终端交易与商品合约）。
+pub const LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY: jint = 129;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1077,6 +1081,12 @@ fn dispatch_live_runtime_buffer_operation(
         | LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY if handle_id == 0 => {
+            Ok(live_runtime_player_settings_policy::resolve_json(request))
+        }
+        LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1323,6 +1333,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES,
         LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY,
         LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY,
+        LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
         LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS,
         LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
         LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
@@ -1604,6 +1615,31 @@ mod tests {
             super::dispatch_live_runtime_buffer_operation(
                 1,
                 LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn player_settings_policy_uses_stateless_abi_129() {
+        assert_eq!(LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY, 129);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY
+        ));
+        let resolved = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
+            r#"{"operation":"MARKET_RUNTIME","settings":{}}"#,
+        )
+        .expect("player settings response");
+        assert!(resolved.contains("\"status\":\"RESOLVED\""));
+        assert!(resolved.contains("\"operation\":\"MARKET_RUNTIME\""));
+        assert!(resolved.contains("\"maximumInstrumentCount\":100"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
                 "{}",
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
