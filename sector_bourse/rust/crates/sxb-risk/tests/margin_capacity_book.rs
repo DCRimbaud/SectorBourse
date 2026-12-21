@@ -4,21 +4,23 @@
 //!
 //! 职责：
 //!   验证多账户保证金容量 registry 的账户隔离、命令作用域、策略/generation 绑定、恢复唯一性和
-//!   失败不发布语义。
+//!   失败不发布语义，以及大账户集合的快照编码往返与新增账户预占。
 //!
 //! 边界与不变量：
 //!   测试只使用离线风险快照和不可变 journal 值，不执行订单、账本、游戏或物理持久化。
 //!
-//! 最近修改：2026-12-07 21:48:00 +08:00
+//! 最近修改：2026-12-22 01:40:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use sxb_risk::{
-    MarginCapacityBookV1, MarginCapacityEntryStatusV1, MarginCapacityJournalErrorCode,
-    MarginCapacityJournalV1, MarginCapacityReserveStatusV1, ReserveRequestV1, SettleCommandV1,
-    StockRiskCalculator, StockRiskInputV1, StockRiskPolicyV1, StockRiskResultV1,
-    StockRiskSnapshotV1,
+    decode_margin_capacity_snapshot, encode_margin_capacity_snapshot, MarginCapacityBookV1,
+    MarginCapacityEntryStatusV1, MarginCapacityJournalErrorCode, MarginCapacityJournalV1,
+    MarginCapacityReserveStatusV1, ReserveRequestV1, SettleCommandV1, StockRiskCalculator,
+    StockRiskInputV1, StockRiskPolicyV1, StockRiskResultV1, StockRiskSnapshotV1,
 };
 use sxb_types::{GenerationId, Money, RatePpm};
+
+const ACCOUNTS_BEYOND_1024: usize = 1_025;
 
 fn generation() -> Result<GenerationId, Box<dyn std::error::Error>> {
     Ok(GenerationId::parse("0000000042")?)
@@ -279,22 +281,125 @@ fn missing_settle_and_failed_reserve_do_not_publish_or_create_accounts(
 }
 
 #[test]
-fn restore_rejects_account_limit_before_publishing() -> Result<(), Box<dyn std::error::Error>> {
-    let policy = policy()?;
-    let generation = generation()?;
-    let snapshots = (0..=sxb_risk::MAX_MARGIN_CAPACITY_ACCOUNTS_V1)
-        .map(|index| {
-            MarginCapacityJournalV1::new_for_policy(format!("acct-{index}"), generation, &policy)
-                .map(|journal| journal.snapshot())
+fn more_than_1024_accounts_round_trip_and_accept_a_new_reserve(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut book = book()?;
+    for index in 0..ACCOUNTS_BEYOND_1024 {
+        let account_id = format!("acct-{index:05}");
+        let request = ReserveRequestV1::new(
+            format!("res-{index:05}"),
+            format!("order-{index:05}"),
+            "eq.margin".to_owned(),
+            Money::from_minor_units(1_000),
+            4,
+            7,
+            format!("reserve-{index:05}"),
+        )?;
+        let result = book.reserve(&account_id, &request, &risk_snapshot(&account_id, 0)?)?;
+        assert_eq!(result.status(), MarginCapacityReserveStatusV1::Reserved);
+    }
+    assert_eq!(book.journals().len(), ACCOUNTS_BEYOND_1024);
+
+    let source_snapshots = book.snapshots();
+    let source_hashes = source_snapshots
+        .iter()
+        .map(|snapshot| {
+            (
+                snapshot.account_id().to_owned(),
+                snapshot.state_hash().to_owned(),
+            )
         })
-        .collect::<Result<Vec<_>, _>>()?;
-    let error = MarginCapacityBookV1::from_snapshots(generation, policy, snapshots)
-        .err()
-        .ok_or("account limit was accepted")?;
-    assert_eq!(
-        error.code(),
-        MarginCapacityJournalErrorCode::AccountLimitExceeded
+        .collect::<Vec<_>>();
+    let mut decoded_snapshots = Vec::with_capacity(source_snapshots.len());
+    for snapshot in &source_snapshots {
+        let encoded = encode_margin_capacity_snapshot(snapshot)?;
+        let decoded = decode_margin_capacity_snapshot(&encoded)?;
+        assert_eq!(decoded.snapshot(), *snapshot);
+        decoded_snapshots.push(decoded.snapshot());
+    }
+
+    let mut restored =
+        MarginCapacityBookV1::from_snapshots(generation()?, policy()?, decoded_snapshots)?;
+    assert_eq!(restored, book);
+    assert_eq!(restored.snapshots(), source_snapshots);
+    for (account_id, state_hash) in &source_hashes {
+        assert_eq!(
+            restored
+                .journal(account_id)
+                .map(MarginCapacityJournalV1::state_hash),
+            Some(state_hash.as_str())
+        );
+    }
+
+    let canonical = encode_margin_capacity_snapshot(&source_snapshots[0])?;
+    let tampered = canonical.replacen(
+        "\"total_held_minor_units\":1000",
+        "\"total_held_minor_units\":1001",
+        1,
     );
+    assert_ne!(tampered, canonical);
+    let damaged = decode_margin_capacity_snapshot(&tampered)
+        .err()
+        .ok_or("tampered snapshot was accepted")?;
+    assert_eq!(
+        damaged.code(),
+        MarginCapacityJournalErrorCode::TotalHeldMismatch
+    );
+
+    let mut duplicate = source_snapshots.clone();
+    duplicate.push(source_snapshots[0].clone());
+    let duplicate_error = MarginCapacityBookV1::from_snapshots(generation()?, policy()?, duplicate)
+        .err()
+        .ok_or("duplicate account was accepted at scale")?;
+    assert_eq!(
+        duplicate_error.code(),
+        MarginCapacityJournalErrorCode::DuplicateAccount
+    );
+
+    let policy_error = MarginCapacityBookV1::from_snapshots(
+        generation()?,
+        alternate_policy()?,
+        source_snapshots.clone(),
+    )
+    .err()
+    .ok_or("policy binding drift was accepted at scale")?;
+    assert_eq!(
+        policy_error.code(),
+        MarginCapacityJournalErrorCode::PolicyMismatch
+    );
+    let generation_error = MarginCapacityBookV1::from_snapshots(
+        GenerationId::parse("0000000043")?,
+        policy()?,
+        source_snapshots,
+    )
+    .err()
+    .ok_or("generation binding drift was accepted at scale")?;
+    assert_eq!(
+        generation_error.code(),
+        MarginCapacityJournalErrorCode::GenerationMismatch
+    );
+
+    let new_account = "acct-01025";
+    let new_request = ReserveRequestV1::new(
+        "res-01025".to_owned(),
+        "order-01025".to_owned(),
+        "eq.margin".to_owned(),
+        Money::from_minor_units(1_000),
+        4,
+        7,
+        "reserve-01025".to_owned(),
+    )?;
+    let new_result =
+        restored.reserve(new_account, &new_request, &risk_snapshot(new_account, 0)?)?;
+    assert_eq!(new_result.status(), MarginCapacityReserveStatusV1::Reserved);
+    assert_eq!(restored.journals().len(), ACCOUNTS_BEYOND_1024 + 1);
+    let new_snapshot = restored
+        .journal(new_account)
+        .ok_or("new account journal was not published")?
+        .snapshot();
+    let encoded_new = encode_margin_capacity_snapshot(&new_snapshot)?;
+    let decoded_new = decode_margin_capacity_snapshot(&encoded_new)?;
+    assert_eq!(decoded_new.snapshot(), new_snapshot);
     Ok(())
 }
 
