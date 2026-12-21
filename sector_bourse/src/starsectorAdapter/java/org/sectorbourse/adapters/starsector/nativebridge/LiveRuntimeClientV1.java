@@ -1509,26 +1509,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "canOpen",
           "reasonCode");
 
-  private static final Set<String> SNAPSHOT_FIELDS_V1 =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "state_hash");
-
   /** 单一市场 owner 化后的执行快照必填字段；时钟、报价与消耗位于 marketStateJson。 */
   private static final Set<String> SNAPSHOT_FIELDS_MARKET_OWNER_REQUIRED =
       keys(
@@ -1794,158 +1774,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   private static final Set<String> COMPANY_LIFECYCLE_SNAPSHOT_RESULT_FIELDS =
       keys("snapshotJson", "stateHash");
 
-  private static final Set<String> SNAPSHOT_FIELDS_V2 =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "termination_receipts",
-          "state_hash");
-
-  private static final Set<String> SNAPSHOT_FIELDS_V4 =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "margin_capacity",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "state_hash");
-
-  private static final Set<String> SNAPSHOT_FIELDS_V4_WITH_TERMINATION =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "margin_capacity",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "termination_receipts",
-          "state_hash");
-
-  private static final Set<String> SNAPSHOT_FIELDS_V5 =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "stock_borrow_pools",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "state_hash");
-
-  private static final Set<String> SNAPSHOT_FIELDS_V5_WITH_MARGIN =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "margin_capacity",
-          "stock_borrow_pools",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "state_hash");
-
-  private static final Set<String> SNAPSHOT_FIELDS_V5_WITH_TERMINATION =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "stock_borrow_pools",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "termination_receipts",
-          "state_hash");
-
-  private static final Set<String> SNAPSHOT_FIELDS_V5_WITH_MARGIN_AND_TERMINATION =
-      keys(
-          "schema_version",
-          "canonical_encoding_version",
-          "generation_id",
-          "day_id",
-          "tick",
-          "ticks_per_day",
-          "max_active_orders",
-          "reservation_policy",
-          "quotes",
-          "account_ids",
-          "ledger",
-          "positions",
-          "orders",
-          "margin_capacity",
-          "stock_borrow_pools",
-          "tick_consumed",
-          "day_consumed",
-          "tick_receipts",
-          "termination_receipts",
-          "state_hash");
-
   private static final List<String> OFFICIAL_CLOSE_HISTORY_SNAPSHOT_FIELD_ORDER =
       Arrays.asList(
           "schemaVersion", "policyId", "policyVersion", "observations", "snapshots", "stateHash");
@@ -1978,43 +1806,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "selectedTicks");
   private static final Set<String> OFFICIAL_CLOSE_TICK_SNAPSHOT_FIELDS =
       keys("tick", "cleanMarkRaw", "quoteStateVersion", "quoteSnapshotHash");
-
-  private static final Set<String> TERMINATION_RECEIPT_SNAPSHOT_FIELDS_V2 =
-      keys(
-          "idempotency_key",
-          "account_id",
-          "company_id",
-          "instrument_id",
-          "plan_id",
-          "quote_id",
-          "quote_hash",
-          "expected_company_state_hash",
-          "expected_market_evidence_hash",
-          "expected_generation_id",
-          "settlement_game_day",
-          "state_generation",
-          "reference_price_raw",
-          "fee_rate_ppm",
-          "fixed_fee_minor_units",
-          "explicit_haircut_bps",
-          "terms_hash",
-          "transaction_id",
-          "ledger_transaction_json",
-          "settled_quantity_units",
-          "gross_notional_minor_units",
-          "explicit_haircut_minor_units",
-          "gross_cashflow_minor_units",
-          "carrying_amount_minor_units",
-          "termination_fee_minor_units",
-          "net_cashflow_minor_units",
-          "cash_increase_minor_units",
-          "cash_decrease_minor_units",
-          "debt_increase_minor_units",
-          "realized_pnl_minor_units",
-          "before_position_version",
-          "before_position_hash",
-          "after_position_version",
-          "after_position_hash");
 
   private static final Set<String> TERMINATION_RECEIPT_SNAPSHOT_FIELDS_V3 =
       keys(
@@ -11187,33 +10978,10 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       return;
     }
     long canonicalEncoding = requiredNonNegativeLong(snapshot, "canonical_encoding_version");
-    if (canonicalEncoding == 1L) {
-      requireExactKeys(snapshot, SNAPSHOT_FIELDS_V1, "snapshot document");
-    } else if (canonicalEncoding == 2L || canonicalEncoding == 3L) {
-      requireExactKeys(snapshot, SNAPSHOT_FIELDS_V2, "snapshot document");
-    } else if (canonicalEncoding == 4L) {
-      requireExactKeys(
-          snapshot,
-          snapshot.containsKey("termination_receipts")
-              ? SNAPSHOT_FIELDS_V4_WITH_TERMINATION
-              : SNAPSHOT_FIELDS_V4,
-          "snapshot document");
-    } else if (canonicalEncoding == 5L) {
-      boolean hasMargin = snapshot.containsKey("margin_capacity");
-      boolean hasTermination = snapshot.containsKey("termination_receipts");
-      requireExactKeys(
-          snapshot,
-          hasMargin
-              ? (hasTermination
-                  ? SNAPSHOT_FIELDS_V5_WITH_MARGIN_AND_TERMINATION
-                  : SNAPSHOT_FIELDS_V5_WITH_MARGIN)
-              : (hasTermination ? SNAPSHOT_FIELDS_V5_WITH_TERMINATION : SNAPSHOT_FIELDS_V5),
-          "snapshot document");
-    } else if (canonicalEncoding == 6L) {
-      boolean hasMargin = snapshot.containsKey("margin_capacity");
-      boolean hasTermination = snapshot.containsKey("termination_receipts");
-      requireExactKeys(snapshot, snapshotFieldsV6(hasMargin, hasTermination), "snapshot document");
-    } else if (canonicalEncoding == 7L) {
+    if (canonicalEncoding < 7L || canonicalEncoding > 11L) {
+      throw envelopeFailure("legacy snapshot v1-v6 must use the Rust isolated importer");
+    }
+    if (canonicalEncoding == 7L) {
       boolean hasMargin = snapshot.containsKey("margin_capacity");
       boolean hasTermination = snapshot.containsKey("termination_receipts");
       boolean hasBorrow = snapshot.containsKey("stock_borrow_pools");
@@ -11328,36 +11096,25 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         || !(snapshot.get("tick_receipts") instanceof List)) {
       throw envelopeFailure("snapshot document field types are invalid");
     }
-    if (canonicalEncoding >= 2L && snapshot.containsKey("termination_receipts")) {
+    if (snapshot.containsKey("termination_receipts")) {
       List<Map<String, Object>> receipts =
           requiredObjectList(snapshot, "termination_receipts", "snapshot termination receipts");
       if (receipts.isEmpty() || receipts.size() > 4_096) {
         throw envelopeFailure("snapshot termination receipt count is invalid");
       }
-      boolean hasExplicitAuditIdentity = false;
       for (Map<String, Object> receipt : receipts) {
-        hasExplicitAuditIdentity |= receipt.containsKey("audit_batch_identity_hash");
-        validateTerminationReceiptSnapshot(
-            receipt, responseObservation.generation.value(), canonicalEncoding);
-      }
-      if (canonicalEncoding == 3L && !hasExplicitAuditIdentity) {
-        throw envelopeFailure("v3 snapshot requires an explicit audit batch identity");
+        validateTerminationReceiptSnapshot(receipt, responseObservation.generation.value());
       }
     }
     List<String> accountIds = requiredStringList(snapshot, "account_ids");
-    if (canonicalEncoding >= 6L && snapshot.containsKey("short_position_books")) {
+    if (snapshot.containsKey("short_position_books")) {
       List<Map<String, Object>> shortBooks =
           requiredObjectList(snapshot, "short_position_books", "snapshot short position books");
       if (shortBooks.isEmpty() || shortBooks.size() > accountIds.size()) {
         throw envelopeFailure("snapshot short position book count is invalid");
       }
     }
-    if ((canonicalEncoding == 7L
-            || canonicalEncoding == 8L
-            || canonicalEncoding == 9L
-            || canonicalEncoding == 10L
-            || canonicalEncoding == 11L)
-        && snapshot.containsKey("risk_confirmation_states")) {
+    if (snapshot.containsKey("risk_confirmation_states")) {
       List<Map<String, Object>> riskStates =
           requiredObjectList(
               snapshot, "risk_confirmation_states", "snapshot risk confirmation states");
@@ -11365,15 +11122,10 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         throw envelopeFailure("snapshot risk confirmation state count is invalid");
       }
     }
-    if ((canonicalEncoding == 8L
-            || canonicalEncoding == 9L
-            || canonicalEncoding == 10L
-            || canonicalEncoding == 11L)
-        && snapshot.containsKey("circuit_breaker_states")) {
+    if (snapshot.containsKey("circuit_breaker_states")) {
       validateCircuitBreakerStates(snapshot);
     }
-    if ((canonicalEncoding == 9L || canonicalEncoding == 10L || canonicalEncoding == 11L)
-        && snapshot.containsKey("liquidation_plans")) {
+    if (snapshot.containsKey("liquidation_plans")) {
       validateLiquidationPlanSnapshots(snapshot, accountIds);
     }
   }
@@ -11430,7 +11182,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         throw envelopeFailure("snapshot termination receipt count is invalid");
       }
       for (Map<String, Object> receipt : receipts) {
-        validateTerminationReceiptSnapshot(receipt, responseObservation.generation.value(), 11L);
+        validateTerminationReceiptSnapshot(receipt, responseObservation.generation.value());
       }
     }
 
@@ -11693,18 +11445,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         stateHash);
   }
 
-  static Set<String> snapshotFieldsV6(boolean hasMargin, boolean hasTermination) {
-    Set<String> fields =
-        new LinkedHashSet<String>(
-            hasMargin
-                ? (hasTermination
-                    ? SNAPSHOT_FIELDS_V5_WITH_MARGIN_AND_TERMINATION
-                    : SNAPSHOT_FIELDS_V5_WITH_MARGIN)
-                : (hasTermination ? SNAPSHOT_FIELDS_V5_WITH_TERMINATION : SNAPSHOT_FIELDS_V5));
-    fields.add("short_position_books");
-    return Collections.unmodifiableSet(fields);
-  }
-
   static Set<String> snapshotFieldsV7(
       boolean hasMargin, boolean hasTermination, boolean hasBorrow, boolean hasShort) {
     LinkedHashSet<String> fields =
@@ -11824,27 +11564,15 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   /**
-   * 校验 v2 快照中的终止回执 envelope。
+   * 校验当前快照中的终止回执 envelope。
    *
-   * <p>Java 不重算 Rust 的终止经济公式，但必须确认命令身份、交易 JSON、持仓证据范围和无符号边界 都没有在跨语言边界被破坏。更深的经济闭包仍由 Rust canonical
+   * <p>Java 不重算 Rust 的终止经济公式，但必须确认命令身份、交易 JSON、持仓证据范围和无符号边界都为当前协议形状。更深的经济闭包仍由 Rust canonical
    * decoder 和恢复路径负责。
    */
   private static void validateTerminationReceiptSnapshot(
-      Map<String, Object> receipt, String snapshotGeneration, long canonicalEncoding) {
-    Set<String> expectedFields =
-        (canonicalEncoding == 3L
-                    || canonicalEncoding == 4L
-                    || canonicalEncoding == 5L
-                    || canonicalEncoding == 6L
-                    || canonicalEncoding == 7L
-                    || canonicalEncoding == 8L
-                    || canonicalEncoding == 9L
-                    || canonicalEncoding == 10L
-                    || canonicalEncoding == 11L)
-                && receipt.containsKey("audit_batch_identity_hash")
-            ? TERMINATION_RECEIPT_SNAPSHOT_FIELDS_V3
-            : TERMINATION_RECEIPT_SNAPSHOT_FIELDS_V2;
-    requireExactKeys(receipt, expectedFields, "snapshot termination receipt");
+      Map<String, Object> receipt, String snapshotGeneration) {
+    requireExactKeys(
+        receipt, TERMINATION_RECEIPT_SNAPSHOT_FIELDS_V3, "snapshot termination receipt");
     String idempotencyKey = requiredText(receipt, "idempotency_key");
     String accountId = requiredText(receipt, "account_id");
     String instrumentId = requiredText(receipt, "instrument_id");

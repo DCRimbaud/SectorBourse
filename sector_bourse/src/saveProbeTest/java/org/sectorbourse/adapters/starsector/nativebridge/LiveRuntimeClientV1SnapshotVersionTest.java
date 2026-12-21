@@ -83,6 +83,21 @@ class LiveRuntimeClientV1SnapshotVersionTest {
   }
 
   @Test
+  void legacyV1ToV6FullSnapshotsAreRejectedForTheRustIsolatedImporter() {
+    for (int version = 1; version <= 6; version++) {
+      String legacy =
+          v11Snapshot()
+              .replace(
+                  "\"canonical_encoding_version\":11", "\"canonical_encoding_version\":" + version);
+      assertThrows(
+          LiveRuntimeClientException.class,
+          () ->
+              LiveRuntimeClientV1.validateSnapshotDocumentForTest(
+                  legacy, GENERATION, 1L, 0L, STATE_HASH));
+    }
+  }
+
+  @Test
   void v11RejectsFutureOfficialCloseObservationAndOversizedTickDomain() {
     String futureObservation =
         v11Snapshot()
