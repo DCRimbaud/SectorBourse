@@ -1,6 +1,7 @@
 /*
  * 测试职责：使用包内 fake Transport 和真实规范 wire fixture 验证 NPC 终止宿主适配器的完整命令链与结果映射。
  * 边界：不启动原生库、不访问宿主终止服务或存储，也不运行全量 Gradle 门禁。
+ * ABI 形状：回执与状态查询提供 camelCase ledgerTransaction/ledgerTransactions，金额为 minor units、数量为 units。
  * 失败语义：覆盖 APPLIED、REPLAYED、DEFERRED、REJECTED、CONFLICT、RECOVERY_REQUIRED、observation 变化及缺失/畸形响应。
  * 最近修改：2026-12-21。
  */
@@ -191,6 +192,16 @@ class RustNpcTerminationHostV1Test {
     malformed.close();
   }
 
+  /** 旧 `ledgerTransactionJson` 字段不能再被 NPC 终止回执接受，失败时 observation 保持不变。 */
+  @Test
+  void legacyLedgerTransactionJsonReceiptFailsClosedWithoutAdvancingObservation() {
+    TerminationFixture fixture = new TerminationFixture(InstrumentLifecycle.DELIST_PENDING);
+    NpcCommandHarness legacy = NpcCommandHarness.create(fixture, NpcScenario.LEGACY_LEDGER);
+    assertThrows(RuntimeException.class, () -> legacy.execute(fixture.instrumentId, KEY));
+    assertEquals(0L, legacy.sequence());
+    legacy.close();
+  }
+
   private enum NpcScenario {
     APPLIED,
     REPLAYED,
@@ -198,7 +209,8 @@ class RustNpcTerminationHostV1Test {
     REJECTED,
     CONFLICT,
     RECOVERY_REQUIRED,
-    MALFORMED
+    MALFORMED,
+    LEGACY_LEDGER
   }
 
   private static final class NpcCommandHarness {
@@ -348,7 +360,10 @@ class RustNpcTerminationHostV1Test {
     private String receiptJson() {
       Map<String, Object> receipt = new LinkedHashMap<String, Object>();
       String status = envelopeStatus(scenario);
-      boolean applied = scenario == NpcScenario.APPLIED || scenario == NpcScenario.REPLAYED;
+      boolean applied =
+          scenario == NpcScenario.APPLIED
+              || scenario == NpcScenario.REPLAYED
+              || scenario == NpcScenario.LEGACY_LEDGER;
       receipt.put("schemaVersion", Long.valueOf(1L));
       receipt.put("status", status);
       receipt.put("reasonCode", failureReason(scenario));
@@ -364,6 +379,15 @@ class RustNpcTerminationHostV1Test {
       receipt.put("quoteJson", applied ? fixture.quoteJson : null);
       receipt.put("batchJson", applied ? fixture.batchJson : null);
       receipt.put("cashflowJson", applied ? fixture.cashflowJson : null);
+      if (scenario == NpcScenario.LEGACY_LEDGER) {
+        receipt.put("ledgerTransactionJson", "{}");
+      } else {
+        receipt.put(
+            "ledgerTransaction",
+            applied
+                ? TerminationFixture.ledgerTransactionWire(fixture.cashflow.ledgerTransaction())
+                : null);
+      }
       receipt.put("queueJson", applied ? fixture.queueJson : null);
       receipt.put("companySettlement", null);
       receipt.put("terminationEventsStateHash", applied ? EVENTS_HASH : null);
@@ -376,7 +400,7 @@ class RustNpcTerminationHostV1Test {
     }
 
     private String settlementResultJson(NpcScenario value) {
-      if (value == NpcScenario.APPLIED) {
+      if (value == NpcScenario.APPLIED || value == NpcScenario.LEGACY_LEDGER) {
         return fixture.appliedResultJson;
       }
       if (value == NpcScenario.REPLAYED) {
@@ -402,6 +426,7 @@ class RustNpcTerminationHostV1Test {
       switch (value) {
         case APPLIED:
         case MALFORMED:
+        case LEGACY_LEDGER:
           return "APPLIED";
         case REPLAYED:
           return "REPLAYED";
@@ -832,6 +857,12 @@ class RustNpcTerminationHostV1Test {
         query.put(
             "cashflowJson",
             found ? Collections.singletonList(fixture.cashflowJson) : Collections.emptyList());
+        query.put(
+            "ledgerTransactions",
+            found
+                ? Collections.singletonList(
+                    TerminationFixture.ledgerTransactionWire(fixture.cashflow.ledgerTransaction()))
+                : Collections.emptyList());
       }
       Map<String, Object> result = new LinkedHashMap<String, Object>();
       result.put("schemaVersion", Long.valueOf(1L));
@@ -935,6 +966,11 @@ class RustNpcTerminationHostV1Test {
       result.put("queueId", successPayload ? fixture.queue.queueId() : null);
       result.put(
           "ledgerTransactionId", successPayload ? fixture.cashflow.ledgerTransactionId() : null);
+      result.put(
+          "ledgerTransaction",
+          successPayload
+              ? TerminationFixture.ledgerTransactionWire(fixture.cashflow.ledgerTransaction())
+              : null);
       result.put("batchJson", successPayload ? fixture.batchJson : null);
       result.put("cashflowJson", successPayload ? fixture.cashflowJson : null);
       result.put("queueJson", successPayload ? fixture.queueJson : null);
@@ -1214,6 +1250,7 @@ class RustNpcTerminationHostV1Test {
       counts.put("quotes", Long.valueOf(count));
       value.put("counts", counts);
       value.put("snapshotJson", null);
+      value.put("ledgerTransactions", null);
       return value;
     }
 
@@ -1825,6 +1862,48 @@ class RustNpcTerminationHostV1Test {
       }
       value.put("postings", postings);
       return json(value);
+    }
+
+    /** 构造与 Rust ABI 同形的 typed ledger transaction 对象，金额使用 minor units、数量使用 units。 */
+    private static Map<String, Object> ledgerTransactionWire(LedgerTransaction transaction) {
+      Map<String, Object> value = new LinkedHashMap<String, Object>();
+      value.put("transactionId", transaction.transactionId());
+      value.put("accountId", transaction.accountId());
+      value.put("idempotencyKey", transaction.idempotencyKey());
+      value.put("tick", Long.valueOf(transaction.tick()));
+      value.put("kind", transaction.kind().name());
+      value.put("status", transaction.status().name());
+      value.put("sourceEventId", transaction.sourceEventId().orElse(null));
+      value.put("sourceBusinessKey", transaction.sourceBusinessKey().orElse(null));
+      value.put(
+          "terminationBatchIdentityHash", transaction.terminationBatchIdentityHash().orElse(null));
+      value.put(
+          "settlementCashflowVersion",
+          transaction.settlementCashflowVersion().isPresent()
+              ? Long.valueOf(transaction.settlementCashflowVersion().getAsInt())
+              : null);
+      List<Map<String, Object>> postings = new ArrayList<Map<String, Object>>();
+      for (LedgerPosting posting : transaction.postings()) {
+        Map<String, Object> item = new LinkedHashMap<String, Object>();
+        item.put("accountCode", posting.accountCode().name());
+        item.put("debitMinorUnits", Long.valueOf(posting.debit().minorUnits()));
+        item.put("creditMinorUnits", Long.valueOf(posting.credit().minorUnits()));
+        item.put("instrumentId", posting.instrumentId().orElse(null));
+        item.put(
+            "quantityUnits",
+            posting.quantity().isPresent() ? Long.valueOf(posting.quantity().getAsLong()) : null);
+        item.put(
+            "terminationBatchIdentityHash", posting.terminationBatchIdentityHash().orElse(null));
+        item.put(
+            "settlementCashflowVersion",
+            posting.settlementCashflowVersion().isPresent()
+                ? Long.valueOf(posting.settlementCashflowVersion().getAsInt())
+                : null);
+        item.put("memoKey", posting.memoKey().orElse(null));
+        postings.add(item);
+      }
+      value.put("postings", postings);
+      return value;
     }
 
     private static CompanyLifecycleStateV1 companyState(InstrumentLifecycle lifecycle) {

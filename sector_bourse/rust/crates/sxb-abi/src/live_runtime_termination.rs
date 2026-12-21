@@ -4,6 +4,8 @@
 //! 收进同一个 `LiveCommittedStateV1` 候选。每条写命令都先通过 generation/sequence 围栏，
 //! 再在克隆候选上完成全部领域与宿主 owner 校验；只有账本、持仓、公司日域和终止存储
 //! 全部成功后才调用一次 committed 提交。失败、冲突、拒绝或恢复需求都不会推进 sequence。
+//! ABI 回执只以 Rust 权威值输出 camelCase `ledgerTransaction`/`ledgerTransactions`，金额使用
+//! minor units、数量使用 units、可选字段显式为 null；集合字段与 `cashflowJson` 保持同序等长。
 
 use super::{
     attach_observation, commit_committed_candidate, fence, guarded, parse_request, run_handle,
@@ -1378,6 +1380,7 @@ fn failure_handle(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 组装 NPC 终止回执；`ledgerTransaction` 仅在同一完整 artifacts 存在时输出对象，否则为 null。
 fn npc_termination_receipt_json(
     request: &ExecuteNpcTerminationRequest,
     result: &TerminationSettlementResultV1,
@@ -1452,6 +1455,10 @@ fn npc_termination_receipt_json(
         })
         .transpose()?
         .unwrap_or(Value::Null);
+    let ledger_transaction_json = artifacts
+        .map(|value| ledger_transaction_wire_json(value.cashflow.ledger_transaction(), before))
+        .transpose()?
+        .unwrap_or(Value::Null);
     let company_settlement_json = artifacts
         .and_then(|value| value.company_settlement)
         .map(|settlement| {
@@ -1479,6 +1486,7 @@ fn npc_termination_receipt_json(
         "quoteJson": quote_json,
         "batchJson": batch_json,
         "cashflowJson": cashflow_json,
+        "ledgerTransaction": ledger_transaction_json,
         "queueJson": queue_json,
         "companySettlement": company_settlement_json,
         "terminationEventsStateHash": events_state_hash,
@@ -3038,6 +3046,7 @@ fn quote_result_json(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 组装终止结算命令回执；`ledgerTransaction` 与 cashflow/ledgerTransactionId 同源，序列化失败整体失败。
 fn settlement_result_json(
     command: &TerminationSettlementCommandV1,
     result: &TerminationSettlementResultV1,
@@ -3089,6 +3098,12 @@ fn settlement_result_json(
                 format!("termination queue encoding failed: {error}"),
             )
         })?;
+    let ledger_transaction =
+        ledger_transaction.or_else(|| cashflow.map(|value| value.ledger_transaction()));
+    let ledger_transaction_json = ledger_transaction
+        .map(|value| ledger_transaction_wire_json(value, before))
+        .transpose()?
+        .unwrap_or(Value::Null);
     let company_settlement_json = company_settlement.map(|settlement| {
         json!({
             "companyId": settlement.company_id(),
@@ -3109,9 +3124,8 @@ fn settlement_result_json(
         "batchId": batch.map(TerminationExecutionBatchV1::batch_id),
         "cashflowId": cashflow.map(TerminationSettlementCashflowV1::cashflow_id),
         "queueId": queue.map(TerminationExecutionQueueV1::queue_id),
-        "ledgerTransactionId": ledger_transaction
-            .map(LedgerTransaction::transaction_id)
-            .or_else(|| cashflow.map(|value| value.ledger_transaction().transaction_id())),
+        "ledgerTransactionId": ledger_transaction.map(LedgerTransaction::transaction_id),
+        "ledgerTransaction": ledger_transaction_json,
         "batchJson": batch_json,
         "cashflowJson": cashflow_json,
         "queueJson": queue_json,
@@ -3121,6 +3135,7 @@ fn settlement_result_json(
     }))
 }
 
+/// 读取终止域状态与查询投影；store 快照和 execution 查询分别携带同序等长的 `ledgerTransactions`。
 fn read_state_result(
     entry: &HandleEntry,
     request: &ReadTerminationStateRequest,
@@ -3176,6 +3191,21 @@ fn read_state_result(
         None
     };
     let store = workflow.map(NpcTerminationWorkflowV1::store_snapshot);
+    let store_ledger_transactions = if request.include_snapshots {
+        store
+            .map(|snapshot| {
+                snapshot
+                    .cashflows()
+                    .iter()
+                    .map(|cashflow| {
+                        ledger_transaction_wire_json(cashflow.ledger_transaction(), before)
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?
+    } else {
+        None
+    };
     let mut query = serde_json::Map::new();
     if let Some(event_id) = request.event_id.as_deref() {
         query.insert(
@@ -3333,7 +3363,7 @@ fn read_state_result(
                 )
             })?
             .unwrap_or_default();
-        let cashflows = store
+        let selected_cashflows = store
             .map(|snapshot| {
                 snapshot
                     .cashflows()
@@ -3342,20 +3372,29 @@ fn read_state_result(
                         account_filter.is_none_or(|account| cashflow.account_id() == account)
                             && plan_filter.is_none_or(|plan| cashflow.plan_id() == plan)
                     })
-                    .map(encode_termination_settlement_cashflow)
-                    .collect::<Result<Vec<_>, _>>()
+                    .collect::<Vec<_>>()
             })
-            .transpose()
+            .unwrap_or_default();
+        let cashflows = selected_cashflows
+            .iter()
+            .copied()
+            .map(encode_termination_settlement_cashflow)
+            .collect::<Result<Vec<_>, _>>()
             .map_err(|error| {
                 snapshot_failure(
                     before.clone(),
                     format!("termination cashflow encoding failed: {error}"),
                 )
-            })?
-            .unwrap_or_default();
+            })?;
+        let ledger_transactions = selected_cashflows
+            .iter()
+            .copied()
+            .map(|cashflow| ledger_transaction_wire_json(cashflow.ledger_transaction(), before))
+            .collect::<Result<Vec<_>, _>>()?;
         query.insert("queueJson".to_owned(), json!(queues));
         query.insert("batchJson".to_owned(), json!(batches));
         query.insert("cashflowJson".to_owned(), json!(cashflows));
+        query.insert("ledgerTransactions".to_owned(), json!(ledger_transactions));
     }
 
     let counts = store.map_or_else(
@@ -3395,10 +3434,24 @@ fn read_state_result(
             "stateHash": store.map(|snapshot| snapshot.state_hash()),
             "counts": counts,
             "snapshotJson": store_snapshot_json,
+            "ledgerTransactions": store_ledger_transactions,
         },
         "companyDayStateHash": company_day_state_hash,
         "query": Value::Object(query),
     }))
+}
+
+/// 将权威账本交易投影为 typed ABI 对象；不重算业务规则或哈希，失败时返回带 observation 的错误。
+fn ledger_transaction_wire_json(
+    transaction: &LedgerTransaction,
+    before: &Observation,
+) -> Result<Value, LiveFailure> {
+    crate::live_runtime_ledger_wire::to_json_value(transaction).map_err(|error| {
+        snapshot_failure(
+            before.clone(),
+            format!("ledger transaction wire encoding failed: {error}"),
+        )
+    })
 }
 
 fn optional_encoded<T>(
@@ -4593,6 +4646,15 @@ mod tests {
             .as_str()
             .ok_or("ledger transaction id is missing")?
             .to_owned();
+        assert_eq!(
+            settled["result"]["ledgerTransaction"]["transactionId"].as_str(),
+            Some(ledger_transaction_id.as_str())
+        );
+        assert_eq!(
+            settled["result"]["ledgerTransaction"]["kind"],
+            "TERMINATION_SETTLEMENT"
+        );
+        assert!(settled["result"].get("ledgerTransactionJson").is_none());
         let committed_state_hash = settled["stateHash"]
             .as_str()
             .ok_or("settled state hash is missing")?
@@ -4748,6 +4810,35 @@ mod tests {
                 .as_array()
                 .map_or(0, Vec::len),
             1
+        );
+        assert_eq!(
+            read["result"]["query"]["ledgerTransactions"]
+                .as_array()
+                .map_or(0, Vec::len),
+            1
+        );
+        assert_eq!(
+            read["result"]["query"]["ledgerTransactions"][0]["transactionId"].as_str(),
+            Some(ledger_transaction_id.as_str())
+        );
+        assert!(read["result"]["terminationStore"]["ledgerTransactions"].is_null());
+        let mut snapshot_read_request = read_request.clone();
+        snapshot_read_request["includeSnapshots"] = json!(true);
+        let snapshot_read = dispatch(
+            handle,
+            crate::LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE,
+            &snapshot_read_request.to_string(),
+        )?;
+        assert_eq!(
+            snapshot_read["result"]["terminationStore"]["ledgerTransactions"]
+                .as_array()
+                .map_or(0, Vec::len),
+            1
+        );
+        assert_eq!(
+            snapshot_read["result"]["terminationStore"]["ledgerTransactions"][0]["transactionId"]
+                .as_str(),
+            Some(ledger_transaction_id.as_str())
         );
 
         let exported = dispatch(
@@ -5044,6 +5135,13 @@ mod tests {
         )?;
         assert_eq!(applied["status"], "APPLIED", "{applied}");
         assert_eq!(applied["sequence"], sequence + 1, "{applied}");
+        assert_eq!(applied["result"]["ledgerTransaction"]["accountId"], ACCOUNT);
+        assert_eq!(
+            applied["result"]["ledgerTransaction"]["kind"],
+            "TERMINATION_SETTLEMENT"
+        );
+        assert!(applied["result"]["ledgerTransaction"]["postings"].is_array());
+        assert!(applied["result"].get("ledgerTransactionJson").is_none());
         let result = decode_termination_settlement_result(
             applied["result"]["settlementResultJson"]
                 .as_str()
@@ -5065,6 +5163,10 @@ mod tests {
         assert_eq!(replayed["status"], "REPLAYED", "{replayed}");
         assert_eq!(replayed["sequence"], sequence + 1, "{replayed}");
         assert_eq!(replayed["stateHash"], applied_hash, "{replayed}");
+        assert_eq!(
+            replayed["result"]["ledgerTransaction"],
+            applied["result"]["ledgerTransaction"]
+        );
         let replayed_result = decode_termination_settlement_result(
             replayed["result"]["settlementResultJson"]
                 .as_str()

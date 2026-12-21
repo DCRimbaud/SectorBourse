@@ -20,6 +20,8 @@
 //!   先克隆整组状态、重算跨域哈希，再由唯一 commit 函数发布 sequence 与 state hash；
 //!   RESTORE 在创建 handle 前一次重建并交叉校验全部五域；市场 tick 的外部报价、基金服务
 //!   时钟和分红服务日也进入同一个 committed 候选。
+//!   终止回执的账本交易由 Rust 权威值投影为 camelCase `ledgerTransaction` 对象，金额保持
+//!   minor units、数量保持 units，可选字段显式为 null；Java 不解析规范交易 JSON 或重算哈希。
 //!
 //! 边界与不变量：
 //!   同一 handle 只能由创建线程使用；generation/sequence 栅栏、关闭墓碑、close 和 panic
@@ -28,7 +30,7 @@
 //! 已知风险：
 //!   注册表容量固定为 256，跨线程调用只能返回稳定错误；不能替代 Java 平台对象生命周期。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
 #[path = "live_runtime_account_snapshot.rs"]
 mod account_snapshot;
@@ -2908,7 +2910,8 @@ pub(crate) fn settle_termination(handle_id: u64, source: &str) -> String {
             let audit_batch_identity_hash = receipt
                 .audit_batch_identity_hash()
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
-            let result = termination_settlement_json(&receipt, &audit_batch_identity_hash);
+            let result =
+                termination_settlement_json(&receipt, &audit_batch_identity_hash, &before)?;
             if receipt.replayed() {
                 if request.expected_sequence > before.sequence {
                     return Err(LiveFailure::with_observation(
@@ -3103,14 +3106,13 @@ pub(crate) fn read_termination_receipt(handle_id: u64, source: &str) -> String {
             let audit_batch_identity_hash = receipt
                 .audit_batch_identity_hash()
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+            let result =
+                termination_settlement_json(&receipt, &audit_batch_identity_hash, &before)?;
             Ok(LiveHandleResponse::success(
                 "TERMINATION_RECEIPT",
                 handle_id,
                 before,
-                Some(termination_settlement_json(
-                    &receipt,
-                    &audit_batch_identity_hash,
-                )),
+                Some(result),
                 None,
             ))
         }) {
@@ -3797,14 +3799,29 @@ fn margin_capacity_entry_json(entry: &MarginCapacityEntryV1) -> Value {
     })
 }
 
+/// 组装终止结算回执。
+///
+/// `ledgerTransaction` 是 Rust 权威交易的 typed camelCase 投影，金额为 minor units、数量为 units，
+/// 可选字段为 null。回执内部值或 JSON 转换失败时必须返回带 observation 的失败，不能发布半响应。
 fn termination_settlement_json(
     receipt: &LiveTerminationSettlementReceiptV1,
     audit_batch_identity_hash: &str,
-) -> Value {
-    json!({
+    before: &Observation,
+) -> Result<Value, LiveFailure> {
+    let transaction =
+        decode_transaction_json(receipt.ledger_transaction_json()).map_err(|error| {
+            LiveFailure::with_observation("SXB-LIVE-LEDGER", before.clone())
+                .diagnostic_with(error.to_string())
+        })?;
+    let transaction_json =
+        super::live_runtime_ledger_wire::to_json_value(&transaction).map_err(|error| {
+            LiveFailure::with_observation("SXB-LIVE-SERIALIZE", before.clone())
+                .diagnostic_with(error.to_string())
+        })?;
+    Ok(json!({
         "auditBatchIdentityHash": audit_batch_identity_hash,
         "transactionId": receipt.transaction_id(),
-        "ledgerTransactionJson": receipt.ledger_transaction_json(),
+        "ledgerTransaction": transaction_json,
         "replayed": receipt.replayed(),
         "settledQuantityUnits": receipt.settled_quantity().units(),
         "referencePriceRaw": receipt.reference_price().raw(),
@@ -3822,7 +3839,7 @@ fn termination_settlement_json(
         "beforePositionHash": receipt.before_position_hash(),
         "afterPositionVersion": receipt.after_position_version(),
         "afterPositionHash": receipt.after_position_hash(),
-    })
+    }))
 }
 
 #[derive(Deserialize)]

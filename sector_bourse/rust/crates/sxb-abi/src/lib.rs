@@ -9,11 +9,13 @@
 //! 边界与不变量：
 //!   JNI panic 不得越过 extern 边界；每个 handle 只能由其所属线程使用，generation/sequence
 //!   必须匹配。缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
+//!   ABI112 ledger snapshot digest 槽位不再分派，任何调用返回 STATUS_INVALID_OPERATION；
+//!   权威账本交易只通过 typed camelCase 对象回传，金额为 minor units、数量为 units。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-20 04:10:00 +08:00
+//! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -36,7 +38,7 @@ mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
 mod live_runtime_handle;
 mod live_runtime_industry_disruption_valuation;
-mod live_runtime_ledger_snapshot_digest;
+mod live_runtime_ledger_wire;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_runtime_composition_identity;
@@ -164,7 +166,6 @@ const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE: jint = 109;
 const LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE: jint = 110;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET: jint = 111;
-const LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT: jint = 112;
 const LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY: jint = 113;
 const LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME: jint = 114;
 const LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW: jint = 115;
@@ -1033,10 +1034,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT if handle_id == 0 => {
-            Ok(live_runtime_ledger_snapshot_digest::evaluate_json(request))
-        }
-        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT => Err(buffer_bridge::STATUS_INVALID_REQUEST),
         LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY if handle_id == 0 => Ok(
             live_runtime_runtime_composition_identity::evaluate_json(request),
         ),
@@ -1266,7 +1263,6 @@ mod tests {
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE,
         LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
-        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT,
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
         LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
@@ -1458,7 +1454,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE, 109);
         assert_eq!(LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, 110);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET, 111);
-        assert_eq!(LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT, 112);
         assert_eq!(
             LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
             113
@@ -1589,9 +1584,14 @@ mod tests {
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY
         ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT
-        ));
+    }
+
+    #[test]
+    fn retired_ledger_digest_abi_112_fails_closed() {
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(0, 112, "{}"),
+            Err(super::buffer_bridge::STATUS_INVALID_OPERATION)
+        );
     }
 
     #[test]
@@ -1830,9 +1830,6 @@ mod tests {
         ));
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE
-        ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT
         ));
         assert!(is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES

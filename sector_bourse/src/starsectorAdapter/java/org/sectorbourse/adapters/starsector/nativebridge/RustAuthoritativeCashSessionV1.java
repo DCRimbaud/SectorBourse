@@ -5,7 +5,7 @@
  * 生命周期：handle 必须在同一线程 init、command、read、snapshot、close；关闭后不得重用。
  * 边界：当前作为插件默认现金交易权威，Java 市场适配器不得写入第二份账户或订单。
  * 失败语义：fence 过期、字段未物化或 owner 结果不完整时 fail closed；不得伪造 ledger 或 lot 数据。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -21,7 +21,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
-import org.sectorbourse.adapters.persistence.memory.RuntimeLedgerSnapshotCodec;
 import org.sectorbourse.contracts.ledger.LedgerTransaction;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
@@ -837,6 +836,10 @@ public final class RustAuthoritativeCashSessionV1
   /**
    * 执行 Rust 权威终止并把 ABI 回执映射为核心 typed 回执。
    *
+   * <p>ledgerTransaction 来自 Rust ABI typed 对象映射，不解析或哈希交易 JSON。
+   *
+   * <p>任一字段、经济闭包或 observation fence 错误都在返回前 fail closed。
+   *
    * @param intent 宿主终止域冻结的命令、经济条款与 audit identity
    * @return 核心层可验证的 authority 回执
    */
@@ -857,7 +860,7 @@ public final class RustAuthoritativeCashSessionV1
         nativeReceipt.replayed(),
         nativeReceipt.transactionId(),
         intent.auditBatchIdentityHash(),
-        nativeReceipt.ledgerTransactionJson(),
+        nativeReceipt.ledgerTransaction(),
         nativeReceipt.settledQuantity(),
         nativeReceipt.referencePrice(),
         nativeReceipt.grossNotional(),
@@ -899,7 +902,7 @@ public final class RustAuthoritativeCashSessionV1
             true,
             value.transactionId(),
             value.auditBatchIdentityHash(),
-            value.ledgerTransactionJson(),
+            value.ledgerTransaction(),
             value.settledQuantity(),
             value.referencePrice(),
             value.grossNotional(),
@@ -1252,12 +1255,18 @@ public final class RustAuthoritativeCashSessionV1
     }
   }
 
-  /** 把原生终止回执解码成核心契约，并保留完整账本证据。 */
+  /**
+   * 把原生终止回执映射成核心契约并保留完整账本证据。
+   *
+   * <p>ledgerTransaction 已是 ABI 层映射后的不可变值。
+   *
+   * <p>本方法只转交核心契约校验与复制，不解析交易 JSON、不重算金额或哈希。
+   */
   private static TerminationAuthorityReceiptV1 mapTerminationReceipt(
       boolean replayed,
       String transactionId,
       String auditBatchIdentityHash,
-      String ledgerTransactionJson,
+      LedgerTransaction ledgerTransaction,
       long settledQuantity,
       Price referencePrice,
       Money grossNotional,
@@ -1274,18 +1283,11 @@ public final class RustAuthoritativeCashSessionV1
       String beforePositionHash,
       long afterPositionVersion,
       String afterPositionHash) {
-    LedgerTransaction transaction;
-    try {
-      transaction = RuntimeLedgerSnapshotCodec.decodeTransactionJson(ledgerTransactionJson);
-    } catch (RuntimeException failure) {
-      throw new IllegalArgumentException(
-          "native termination ledger transaction is not canonical", failure);
-    }
     return new TerminationAuthorityReceiptV1(
         replayed,
         transactionId,
         auditBatchIdentityHash,
-        transaction,
+        ledgerTransaction,
         settledQuantity,
         referencePrice,
         grossNotional,
