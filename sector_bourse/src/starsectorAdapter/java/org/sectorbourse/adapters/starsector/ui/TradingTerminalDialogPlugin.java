@@ -77,6 +77,7 @@ import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBo
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.CompanyDisplayNameSettings;
 import org.sectorbourse.adapters.starsector.settings.StockOnlyProductScopeV1;
+import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.Button;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailContentV1;
@@ -118,7 +119,6 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.ui.framework.WatchlistToggleViewV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorUiRenderContext;
-import org.sectorbourse.application.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;

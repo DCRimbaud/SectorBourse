@@ -1176,7 +1176,7 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String factory =
         read(
-            "src/main/java/org/sectorbourse/application/trading/"
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/trading/"
                 + "CashOrderTicketFactoryV1.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
@@ -1185,6 +1185,10 @@ class GameEntryContractTest {
     assertTrue(factory.contains("OPEN_SHORT_LIMIT"));
     assertTrue(factory.contains("CLOSE_SHORT_MARKET"));
     assertTrue(factory.contains("CLOSE_SHORT_LIMIT"));
+    assertTrue(factory.contains("SectorBourseNativeBridge::createCashOrderTicket"));
+    assertFalse(factory.contains("BigDecimal"));
+    assertFalse(factory.contains("RoundingMode"));
+    assertFalse(factory.contains("switch (ticketType)"));
     assertTrue(dialog.contains("OPTION_TICKET_SHORT"));
     assertTrue(dialog.contains("OPTION_TICKET_COVER"));
     assertTrue(dialog.contains("commandProvider.previewOpenShort(command)"));
@@ -1540,7 +1544,7 @@ class GameEntryContractTest {
                 + "PlayerNumericInputDialog.java");
     String factory =
         read(
-            "src/main/java/org/sectorbourse/application/trading/"
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/trading/"
                 + "CashOrderTicketFactoryV1.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
@@ -3436,7 +3440,7 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
     String ticketFactory =
         read(
-            "src/main/java/org/sectorbourse/application/trading/"
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/trading/"
                 + "CashOrderTicketFactoryV1.java");
 
     assertTrue(loader.contains("LunaSettingsBridge.load"));

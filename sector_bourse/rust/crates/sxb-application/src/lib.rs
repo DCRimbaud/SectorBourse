@@ -32,6 +32,7 @@ use sxb_types::GenerationId;
 
 mod account_valuation;
 mod campaign_start_configuration;
+mod cash_order_ticket_factory;
 mod cash_sellable_quantity;
 mod committed_stock_risk_projection;
 mod commodity_cashflow_ledger;
@@ -137,6 +138,10 @@ pub use account_valuation::{
 };
 pub use campaign_start_configuration::{
     CampaignStartConfigurationErrorV1, CampaignStartConfigurationV1,
+};
+pub use cash_order_ticket_factory::{
+    create_cash_order_ticket, CashOrderTicketAdvancedSpecInputV1, CashOrderTicketFactoryErrorV1,
+    CashOrderTicketFactoryInputV1, CashOrderTicketQuoteInputV1, CashOrderTicketTrailingStopInputV1,
 };
 pub use cash_sellable_quantity::{cash_sellable_long_units, CashSellableQuantityErrorV1};
 pub use committed_stock_risk_projection::{
