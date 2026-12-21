@@ -1012,6 +1012,386 @@ mod tests {
         PublicEventFactV1, PublicEventRecordOutcomeV1, PublicEventStoreErrorCodeV1,
         PublicEventStoreV1, PublicPriceUpdateFactV1, PublicPriceUpdateStateV1,
     };
+    use sha2::{Digest, Sha256};
+
+    const LONG_RUN_DAYS: usize = 1_000;
+    const DAILY_EVENTS: usize = 10;
+    const LONG_RUN_SEED: u64 = 0x5eed_a11c_e001_2026;
+    const RESTORE_CHECK_DAYS: [usize; 10] = [99, 199, 299, 399, 499, 599, 699, 799, 899, 999];
+    const WINDOW_STABLE_FROM_DAY: usize = 101;
+    const EXPECTED_FINAL_STATE_HASH: &str =
+        "4546654f02be9af42758ce0f4321002f1bd699b82c94887f90e62e654d6619bf";
+    const EXPECTED_TRAJECTORY_HASH: &str =
+        "64ba069b94551c2cb8df3b1f34b47401061c1423bfc10416a7a0322d91df71ed";
+    const EXPECTED_STABLE_SNAPSHOT_LEN: usize = 12_363;
+
+    #[derive(Clone, Copy)]
+    struct LongRunRng {
+        state: u64,
+    }
+
+    impl LongRunRng {
+        const fn new(seed: u64) -> Self {
+            Self { state: seed }
+        }
+
+        fn next_u64(&mut self) -> u64 {
+            self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut value = self.state;
+            value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            value ^ (value >> 31)
+        }
+
+        fn bounded(&mut self, upper: usize) -> usize {
+            let modulus = u64::try_from(upper).unwrap_or(u64::MAX).max(1);
+            let remainder = self.next_u64().checked_rem(modulus).unwrap_or_default();
+            usize::try_from(remainder).unwrap_or(0)
+        }
+    }
+
+    #[derive(Default)]
+    struct LongRunCounters {
+        added: usize,
+        updated_first_observed_day: usize,
+        duplicate: usize,
+        ignored_diagnostic: usize,
+        evicted: usize,
+    }
+
+    fn long_run_event(
+        payload_day: i64,
+        observed_day: i64,
+        slot: usize,
+        signal_eligible: bool,
+    ) -> Result<PublicEventFactV1, Box<dyn std::error::Error>> {
+        let day_seed = u64::try_from(payload_day)?;
+        let slot_seed = u64::try_from(slot)?;
+        let mut rng = LongRunRng::new(
+            LONG_RUN_SEED
+                ^ day_seed.wrapping_mul(0x517c_c1b7_2722_0a95)
+                ^ slot_seed.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+        );
+        let event_types = [
+            "market.transaction",
+            "facility.status",
+            "convoy.arrival",
+            "price.signal",
+        ];
+        let event_type = event_types
+            .get(slot.checked_rem(event_types.len()).unwrap_or_default())
+            .copied()
+            .unwrap_or(event_types[0]);
+        let event_id = format!("event-{payload_day:04}-{slot:02}-{:02x}", rng.bounded(256));
+        let stage = if slot % 2 == 0 {
+            "signal-attention"
+        } else {
+            "capital-cycle"
+        };
+        let market_id = format!("market-{:02}", rng.bounded(16));
+        let faction_id = format!("faction-{:02}", rng.bounded(16));
+        let commodity_base = rng.bounded(62);
+        let related_commodity_ids = vec![
+            format!("commodity-{:02}", commodity_base.saturating_add(2)),
+            format!("commodity-{:02}", commodity_base),
+            format!("commodity-{:02}", commodity_base.saturating_add(1)),
+        ];
+        let update_count = match slot % 4 {
+            0 => 2,
+            1 | 2 => 1,
+            _ => 0,
+        };
+        let mut price_updates = Vec::with_capacity(update_count);
+        for update_index in 0..update_count {
+            let state = match slot
+                .saturating_add(update_index)
+                .checked_rem(4)
+                .unwrap_or_default()
+            {
+                0 => PublicPriceUpdateStateV1::Cheap,
+                1 => PublicPriceUpdateStateV1::Expensive,
+                2 => PublicPriceUpdateStateV1::Normal,
+                _ => PublicPriceUpdateStateV1::Unknown,
+            };
+            let mut next_value =
+                || 100_i64.saturating_add(i64::try_from(rng.bounded(900)).unwrap_or_default());
+            let (supply_price_raw, demand_price_raw, demand_raw, available_raw) = match slot
+                .saturating_add(update_index)
+                .checked_rem(5)
+                .unwrap_or_default()
+            {
+                0 => (
+                    Some(next_value()),
+                    Some(next_value()),
+                    Some(next_value()),
+                    Some(next_value()),
+                ),
+                1 => (Some(next_value()), None, Some(next_value()), None),
+                2 => (None, Some(next_value()), None, Some(next_value())),
+                3 => (Some(next_value()), Some(next_value()), None, None),
+                _ => (None, None, Some(next_value()), Some(next_value())),
+            };
+            let timestamp = 1_000_000_i64
+                .checked_add(payload_day.saturating_mul(100))
+                .and_then(|base| {
+                    base.checked_add(
+                        i64::try_from(slot.saturating_mul(10).saturating_add(update_index)).ok()?,
+                    )
+                })
+                .ok_or("long-run timestamp overflow")?;
+            price_updates.push(PublicPriceUpdateFactV1::new(
+                &format!("market-{:02}", rng.bounded(16)),
+                &format!("commodity-{:02}", rng.bounded(64)),
+                state,
+                supply_price_raw,
+                demand_price_raw,
+                demand_raw,
+                available_raw,
+                timestamp,
+            )?);
+        }
+        Ok(PublicEventFactV1::new(
+            observed_day,
+            signal_eligible,
+            event_type,
+            &event_id,
+            stage,
+            &market_id,
+            &faction_id,
+            &related_commodity_ids,
+            price_updates,
+        )?)
+    }
+
+    fn count_outcome(outcome: PublicEventRecordOutcomeV1, counters: &mut LongRunCounters) {
+        match outcome {
+            PublicEventRecordOutcomeV1::Added => {
+                counters.added = counters.added.saturating_add(1);
+            }
+            PublicEventRecordOutcomeV1::UpdatedFirstObservedDay => {
+                counters.updated_first_observed_day =
+                    counters.updated_first_observed_day.saturating_add(1);
+            }
+            PublicEventRecordOutcomeV1::Duplicate => {
+                counters.duplicate = counters.duplicate.saturating_add(1);
+            }
+            PublicEventRecordOutcomeV1::IgnoredDiagnostic => {
+                counters.ignored_diagnostic = counters.ignored_diagnostic.saturating_add(1);
+            }
+        }
+    }
+
+    fn apply_long_run_day(
+        store: &mut PublicEventStoreV1,
+        day: usize,
+        permuted: bool,
+        counters: &mut LongRunCounters,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let day_value = i64::try_from(day)?;
+        let state_before_diagnostic = store.state_hash().to_owned();
+        let diagnostic = long_run_event(day_value, day_value, 9, false)?;
+        let diagnostic_outcome = store.record_fact(diagnostic)?;
+        assert_eq!(
+            diagnostic_outcome,
+            PublicEventRecordOutcomeV1::IgnoredDiagnostic
+        );
+        count_outcome(diagnostic_outcome, counters);
+        assert_eq!(store.state_hash(), state_before_diagnostic);
+
+        let normal_events = (0..DAILY_EVENTS - 1)
+            .map(|slot| long_run_event(day_value, day_value, slot, true))
+            .collect::<Result<Vec<_>, _>>()?;
+        let future_observation = long_run_event(day_value, day_value.saturating_add(1), 9, true)?;
+        let earlier_observation = long_run_event(day_value, day_value, 9, true)?;
+
+        let mut merged_facts = if day == 0 {
+            Vec::new()
+        } else {
+            store.observations_for_signal(day_value.saturating_sub(1))?
+        };
+        if permuted {
+            merged_facts.reverse();
+            merged_facts.extend(normal_events.iter().rev().cloned());
+            merged_facts.push(earlier_observation);
+            *store = PublicEventStoreV1::from_facts(merged_facts)?;
+            counters.added = counters.added.saturating_add(DAILY_EVENTS);
+            let outcome = store.record_fact(future_observation)?;
+            assert_eq!(outcome, PublicEventRecordOutcomeV1::Duplicate);
+            count_outcome(outcome, counters);
+        } else {
+            merged_facts.extend(normal_events.iter().cloned());
+            merged_facts.push(future_observation);
+            *store = PublicEventStoreV1::from_facts(merged_facts)?;
+            counters.added = counters.added.saturating_add(DAILY_EVENTS);
+            let outcome = store.record_fact(earlier_observation)?;
+            assert_eq!(outcome, PublicEventRecordOutcomeV1::UpdatedFirstObservedDay);
+            count_outcome(outcome, counters);
+        }
+
+        let duplicate = store.record_fact(normal_events[0].clone())?;
+        assert_eq!(duplicate, PublicEventRecordOutcomeV1::Duplicate);
+        count_outcome(duplicate, counters);
+        if day > 0 {
+            let previous_day = i64::try_from(day.saturating_sub(1))?;
+            let previous_duplicate =
+                store.record_fact(long_run_event(previous_day, previous_day, 0, true)?)?;
+            assert_eq!(previous_duplicate, PublicEventRecordOutcomeV1::Duplicate);
+            count_outcome(previous_duplicate, counters);
+        }
+
+        let expected_removed = if day >= 2 { DAILY_EVENTS } else { 0 };
+        let removed = store.advance_to_day(day_value)?;
+        assert_eq!(removed, expected_removed);
+        counters.evicted = counters.evicted.saturating_add(removed);
+        let window = store.observations_for_signal(day_value)?;
+        assert_eq!(store.len(), window.len());
+        assert_eq!(store.len(), if day == 0 { 10 } else { 20 });
+        let earliest = day_value.saturating_sub(1);
+        let mut previous_key: Option<(&str, &str, &str)> = None;
+        for event in &window {
+            assert!(event.game_day() >= earliest);
+            assert!(event.game_day() <= day_value);
+            let key = (event.event_type(), event.event_id(), event.source_hash());
+            if let Some(previous) = previous_key {
+                assert!(previous <= key);
+            }
+            previous_key = Some(key);
+        }
+        Ok(())
+    }
+
+    fn flip_marker_character(
+        source: &str,
+        marker: &str,
+    ) -> Result<String, Box<dyn std::error::Error>> {
+        let offset = source
+            .find(marker)
+            .ok_or("marker is missing")?
+            .saturating_add(marker.len());
+        let original = source[offset..]
+            .chars()
+            .next()
+            .ok_or("marker has no value")?;
+        let replacement = if original == '0' { '1' } else { '0' };
+        let mut changed = String::with_capacity(source.len());
+        changed.push_str(&source[..offset]);
+        changed.push(replacement);
+        changed.push_str(&source[offset.saturating_add(original.len_utf8())..]);
+        Ok(changed)
+    }
+
+    fn verify_fail_closed_during_long_run(
+        store: &mut PublicEventStoreV1,
+        day: i64,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let encoded = store.encode_snapshot()?;
+        let state_hash = store.state_hash().to_owned();
+
+        let invalid_date = PublicEventFactV1::new(
+            -1,
+            true,
+            "market.transaction",
+            "negative-date",
+            "signal-attention",
+            "",
+            "",
+            &[],
+            Vec::new(),
+        )
+        .err()
+        .ok_or("negative public event day was accepted")?;
+        assert_eq!(
+            invalid_date.code(),
+            PublicEventStoreErrorCodeV1::InvalidInput
+        );
+        assert_eq!(
+            store
+                .observations_for_signal(-1)
+                .err()
+                .ok_or("negative current day was accepted")?
+                .code(),
+            PublicEventStoreErrorCodeV1::InvalidInput
+        );
+        assert_eq!(
+            store
+                .advance_to_day(-1)
+                .err()
+                .ok_or("negative advance day was accepted")?
+                .code(),
+            PublicEventStoreErrorCodeV1::InvalidInput
+        );
+
+        let mut conflicting = store
+            .observations_for_signal(day)?
+            .into_iter()
+            .next()
+            .ok_or("long-run window is unexpectedly empty")?;
+        conflicting.event_id = format!("{}-conflict", conflicting.event_id);
+        let conflict = store
+            .record_fact(conflicting)
+            .err()
+            .ok_or("same source hash with changed payload was accepted")?;
+        assert_eq!(conflict.code(), PublicEventStoreErrorCodeV1::HashConflict);
+        assert_eq!(store.encode_snapshot()?, encoded);
+        assert_eq!(store.state_hash(), state_hash);
+
+        let state_hash_marker = "\"stateHash\":\"";
+        let tampered_state_hash = flip_marker_character(&encoded, state_hash_marker)?;
+        let error = PublicEventStoreV1::decode_snapshot(&tampered_state_hash)
+            .err()
+            .ok_or("tampered state hash was accepted")?;
+        assert_eq!(error.code(), PublicEventStoreErrorCodeV1::StateHashMismatch);
+
+        let source_hash_marker = "\"sourceHash\":\"";
+        let tampered_source_hash = flip_marker_character(&encoded, source_hash_marker)?;
+        let error = PublicEventStoreV1::decode_snapshot(&tampered_source_hash)
+            .err()
+            .ok_or("tampered source hash was accepted")?;
+        assert_eq!(error.code(), PublicEventStoreErrorCodeV1::HashConflict);
+
+        let game_day_marker = "\"gameDay\":";
+        let game_day_start = encoded
+            .find(game_day_marker)
+            .ok_or("gameDay marker is missing")?
+            .saturating_add(game_day_marker.len());
+        let digit_count = encoded[game_day_start..]
+            .find(|character: char| !character.is_ascii_digit())
+            .ok_or("gameDay digits are missing")?;
+        let damaged_date = format!(
+            "{}-1{}",
+            &encoded[..game_day_start],
+            &encoded[game_day_start.saturating_add(digit_count)..]
+        );
+        let error = PublicEventStoreV1::decode_snapshot(&damaged_date)
+            .err()
+            .ok_or("negative snapshot date was accepted")?;
+        assert_eq!(error.code(), PublicEventStoreErrorCodeV1::InvalidInput);
+
+        let error = PublicEventStoreV1::decode_snapshot(&format!(" {encoded}"))
+            .err()
+            .ok_or("noncanonical snapshot was accepted")?;
+        assert_eq!(
+            error.code(),
+            PublicEventStoreErrorCodeV1::NonCanonicalSnapshot
+        );
+        assert_eq!(store.encode_snapshot()?, encoded);
+        assert_eq!(store.state_hash(), state_hash);
+        Ok(())
+    }
+
+    fn update_trajectory(digest: &mut Sha256, store: &PublicEventStoreV1) {
+        digest.update(store.state_hash().as_bytes());
+        digest.update(store.len().to_le_bytes());
+    }
+
+    fn lower_hex(bytes: &[u8]) -> String {
+        let mut output = String::with_capacity(bytes.len().saturating_mul(2));
+        for byte in bytes {
+            output.push(char::from_digit(u32::from(byte >> 4), 16).unwrap_or('0'));
+            output.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap_or('0'));
+        }
+        output
+    }
 
     fn fact(
         day: i64,
@@ -1171,6 +1551,101 @@ mod tests {
         assert_eq!(
             update.source_hash(),
             "0c7f09eabaf57cba771a9f51257545259365e5988080dac5d3bf39a8900c428c"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn thousand_day_long_run_restores_and_bounds_public_event_window(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        // 连续轨迹不恢复，另一条轨迹采用逆序写入并在固定间隔解码替换；
+        // 只有逐日状态哈希与最终轨迹摘要一致，才能证明恢复后的后续行为可重复。
+        let mut continuous = PublicEventStoreV1::empty()?;
+        let mut reloaded = PublicEventStoreV1::empty()?;
+        let mut continuous_counters = LongRunCounters::default();
+        let mut reloaded_counters = LongRunCounters::default();
+        let mut continuous_trajectory = Sha256::new();
+        let mut reloaded_trajectory = Sha256::new();
+        let mut stable_snapshot_len = None;
+        let mut restore_rounds = 0_usize;
+
+        for day in 0..LONG_RUN_DAYS {
+            apply_long_run_day(&mut continuous, day, false, &mut continuous_counters)?;
+            apply_long_run_day(&mut reloaded, day, true, &mut reloaded_counters)?;
+            assert_eq!(reloaded, continuous);
+            assert_eq!(reloaded.state_hash(), continuous.state_hash());
+
+            let day_value = i64::try_from(day)?;
+            if day % 199 == 0 {
+                verify_fail_closed_during_long_run(&mut continuous, day_value)?;
+            }
+            if day >= WINDOW_STABLE_FROM_DAY
+                && ((day - WINDOW_STABLE_FROM_DAY) % 25 == 0 || day == LONG_RUN_DAYS - 1)
+            {
+                let snapshot_len = continuous.encode_snapshot()?.len();
+                match stable_snapshot_len {
+                    Some(expected) => assert_eq!(
+                        snapshot_len, expected,
+                        "canonical snapshot grew after history expiry on day {day}"
+                    ),
+                    None => stable_snapshot_len = Some(snapshot_len),
+                }
+            }
+            if RESTORE_CHECK_DAYS.contains(&day) {
+                let continuous_snapshot = continuous.encode_snapshot()?;
+                let continuous_round_trip =
+                    PublicEventStoreV1::decode_snapshot(&continuous_snapshot)?;
+                assert_eq!(continuous_round_trip, continuous);
+                assert_eq!(
+                    continuous_round_trip.encode_snapshot()?,
+                    continuous_snapshot
+                );
+                let reloaded_snapshot = reloaded.encode_snapshot()?;
+                assert_eq!(reloaded_snapshot, continuous_snapshot);
+                assert_eq!(
+                    reloaded.observations_for_signal(day_value)?,
+                    continuous.observations_for_signal(day_value)?
+                );
+                reloaded = PublicEventStoreV1::decode_snapshot(&reloaded_snapshot)?;
+                assert_eq!(reloaded.encode_snapshot()?, reloaded_snapshot);
+                restore_rounds += 1;
+            }
+
+            update_trajectory(&mut continuous_trajectory, &continuous);
+            update_trajectory(&mut reloaded_trajectory, &reloaded);
+        }
+
+        assert_eq!(continuous_counters.added, 10_000);
+        assert_eq!(continuous_counters.updated_first_observed_day, 1_000);
+        assert_eq!(continuous_counters.duplicate, 1_999);
+        assert_eq!(continuous_counters.ignored_diagnostic, 1_000);
+        assert_eq!(continuous_counters.evicted, 9_980);
+        assert_eq!(reloaded_counters.added, 10_000);
+        assert_eq!(reloaded_counters.updated_first_observed_day, 0);
+        assert_eq!(reloaded_counters.duplicate, 2_999);
+        assert_eq!(reloaded_counters.ignored_diagnostic, 1_000);
+        assert_eq!(reloaded_counters.evicted, 9_980);
+        assert_eq!(restore_rounds, RESTORE_CHECK_DAYS.len());
+        assert_eq!(continuous.len(), 20);
+        assert_eq!(continuous.observations_for_signal(999)?.len(), 20);
+        assert_eq!(reloaded, continuous);
+        assert_eq!(reloaded.state_hash(), continuous.state_hash());
+        let continuous_trajectory = lower_hex(&continuous_trajectory.finalize());
+        let reloaded_trajectory = lower_hex(&reloaded_trajectory.finalize());
+        assert_eq!(reloaded_trajectory, continuous_trajectory);
+        assert_eq!(continuous.state_hash(), EXPECTED_FINAL_STATE_HASH);
+        assert_eq!(continuous_trajectory, EXPECTED_TRAJECTORY_HASH);
+        assert_eq!(stable_snapshot_len, Some(EXPECTED_STABLE_SNAPSHOT_LEN));
+        println!(
+            "public-event long-run: days={} events_per_day={} snapshots_restored={} final_window={} evicted={} final_state_hash={} trajectory_hash={} stable_snapshot_len={}",
+            LONG_RUN_DAYS,
+            DAILY_EVENTS,
+            restore_rounds,
+            continuous.len(),
+            continuous_counters.evicted,
+            continuous.state_hash(),
+            continuous_trajectory,
+            stable_snapshot_len.unwrap_or(0)
         );
         Ok(())
     }
