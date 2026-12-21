@@ -5,9 +5,12 @@
 
 package org.sectorbourse.adapters.starsector.market;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class StarsectorMarketClockScriptTest {
@@ -26,5 +29,24 @@ class StarsectorMarketClockScriptTest {
     assertTrue(
         StarsectorMarketClockScript.pollDue(
             false, true, StarsectorMarketClockScript.CATCH_UP_RETRY_NANOS, 0L));
+  }
+
+  @Test
+  void inactiveSessionCallbackReturnsBeforeClockOrAuthorityLookup() {
+    AtomicInteger authorityLookups = new AtomicInteger();
+    StarsectorMarketClockScript script =
+        new StarsectorMarketClockScript(
+            () -> {
+              authorityLookups.incrementAndGet();
+              return Optional.empty();
+            },
+            1,
+            (authority, closedDay) -> "{}",
+            () -> {},
+            () -> false);
+
+    script.advance(1f);
+
+    assertEquals(0, authorityLookups.get());
   }
 }

@@ -6,6 +6,7 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,13 +33,36 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
         (StarsectorCampaignEventJournalListenerV1) registry.listeners.get(0);
     assertTrue(listener.isAttachedTo(firstJournal));
 
-    StarsectorCampaignEventJournalV1 reloadedJournal = new StarsectorCampaignEventJournalV1();
+    StarsectorCampaignEventJournalV1 sameSessionJournal = firstJournal;
     assertEquals(
         StarsectorCampaignEventListenerLifecycleV1.RegistrationResultV1.REUSED,
-        StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(registry, reloadedJournal));
+        StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(registry, sameSessionJournal));
     assertEquals(1, registry.listeners.size());
     assertSame(listener, registry.listeners.get(0));
-    assertTrue(listener.isAttachedTo(reloadedJournal));
+    assertTrue(listener.isAttachedTo(sameSessionJournal));
+  }
+
+  @Test
+  void newCampaignJournalReplacesOldListenerInsteadOfRebindingLateCallbacks() {
+    FakeRegistry registry = new FakeRegistry();
+    StarsectorCampaignEventJournalV1 oldJournal = new StarsectorCampaignEventJournalV1();
+    StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(registry, oldJournal);
+    StarsectorCampaignEventJournalListenerV1 oldListener =
+        (StarsectorCampaignEventJournalListenerV1) registry.listeners.get(0);
+    StarsectorCampaignEventJournalV1 newJournal = new StarsectorCampaignEventJournalV1();
+
+    assertEquals(
+        StarsectorCampaignEventListenerLifecycleV1.RegistrationResultV1.REPAIRED,
+        StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(registry, newJournal));
+
+    assertEquals(1, registry.listeners.size());
+    StarsectorCampaignEventJournalListenerV1 replacement =
+        (StarsectorCampaignEventJournalListenerV1) registry.listeners.get(0);
+    assertNotSame(oldListener, replacement);
+    assertFalse(oldListener.isAttachedTo(oldJournal));
+    assertFalse(oldListener.isAttachedTo(newJournal));
+    assertTrue(replacement.isAttachedTo(newJournal));
+    assertEquals(Collections.singletonList(oldListener), registry.removed);
   }
 
   @Test
@@ -57,9 +81,16 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
         StarsectorCampaignEventListenerLifecycleV1.RegistrationResultV1.REPAIRED,
         StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(registry, journal));
     assertEquals(1, registry.listeners.size());
-    assertSame(first, registry.listeners.get(0));
-    assertTrue(first.isAttachedTo(journal));
-    assertEquals(Collections.singletonList(duplicate), registry.removed);
+    StarsectorCampaignEventJournalListenerV1 replacement =
+        (StarsectorCampaignEventJournalListenerV1) registry.listeners.get(0);
+    assertNotSame(first, replacement);
+    assertNotSame(duplicate, replacement);
+    assertFalse(first.isAttachedTo(journal));
+    assertFalse(duplicate.isAttachedTo(journal));
+    assertTrue(replacement.isAttachedTo(journal));
+    assertEquals(2, registry.removed.size());
+    assertTrue(registry.removed.contains(first));
+    assertTrue(registry.removed.contains(duplicate));
   }
 
   @Test
@@ -132,6 +163,24 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
 
     assertFalse(journal.record(10L, true, event));
     assertTrue(journal.observationsForSignal(10L).isEmpty());
+  }
+
+  @Test
+  void closedJournalDropsLateCampaignCallbacksBeforeTouchingAnyPort() {
+    FakePort port = new FakePort();
+    StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(port);
+    GamePublicEventObservation event = event("listener.player_market_transaction", "event-a");
+    port.recordOutcome =
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", event.sourceHash());
+    journal.close();
+
+    assertTrue(journal.isClosed());
+    assertFalse(journal.record(10L, true, event));
+    assertTrue(journal.observationsForSignal(10L).isEmpty());
+    assertEquals(0, port.recordCalls);
+    assertEquals(Long.MIN_VALUE, port.capturedReadDay);
+    journal.close();
+    assertTrue(journal.isClosed());
   }
 
   private static GamePublicEventObservation event(String type, String id) {

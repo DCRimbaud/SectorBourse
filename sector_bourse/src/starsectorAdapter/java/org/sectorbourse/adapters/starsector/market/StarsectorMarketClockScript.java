@@ -2,6 +2,8 @@
  * 职责：节流读取战役时钟，并把 Rust committed 市场 owner 在有界步骤内推进到目标位置。
  * 线程：只在战役主线程执行。
  * 失败语义：推进或公司观察失败时不更新本地时钟，由外层记录并关闭交易入口。
+ * 生命周期：绑定创建时的战役会话；会话失效后迟到帧不读取游戏时钟或 Rust authority。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -11,6 +13,7 @@ import com.fs.starfarer.api.campaign.CampaignClockAPI;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
@@ -31,6 +34,7 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   private final int maximumCatchUpTicksPerFrame;
   private final BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource;
   private final Runnable afterAdvance;
+  private final BooleanSupplier active;
   private long lastPollNanos;
   private long lastObservedCampaignDay = Long.MIN_VALUE;
   private int lastObservedCampaignTick = Integer.MIN_VALUE;
@@ -42,7 +46,7 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
       BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource) {
-    this(authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, () -> {});
+    this(authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, () -> {}, () -> true);
   }
 
   /** 创建 Rust 市场时钟桥，并在实际推进后通知非市场服务刷新。 */
@@ -51,9 +55,21 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
       int maximumCatchUpTicksPerFrame,
       BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource,
       Runnable afterAdvance) {
+    this(
+        authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, afterAdvance, () -> true);
+  }
+
+  /** 创建只属于一个战役会话的时钟桥；会话失效后迟到回调立即无操作。 */
+  public StarsectorMarketClockScript(
+      Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
+      int maximumCatchUpTicksPerFrame,
+      BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource,
+      Runnable afterAdvance,
+      BooleanSupplier active) {
     this.authorityProvider = Objects.requireNonNull(authorityProvider, "authorityProvider");
     this.companyDaySource = Objects.requireNonNull(companyDaySource, "companyDaySource");
     this.afterAdvance = Objects.requireNonNull(afterAdvance, "afterAdvance");
+    this.active = Objects.requireNonNull(active, "active");
     if (maximumCatchUpTicksPerFrame < 1 || maximumCatchUpTicksPerFrame > 32) {
       throw new IllegalArgumentException("maximumCatchUpTicksPerFrame must be between 1 and 32");
     }
@@ -73,6 +89,9 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
 
   @Override
   public void advance(float amount) {
+    if (!active.getAsBoolean()) {
+      return;
+    }
     if (!(amount > 0f) || Float.isInfinite(amount)) {
       return;
     }

@@ -2,7 +2,8 @@
  * 职责：把离散 Campaign 公开事件观察编码给 Rust ABI132，并把 ABI133 返回的持久事实重建为只读观察。
  * 边界：不保存本地事件集合、容量、去重表或过期窗口；幂等、按日裁剪、状态哈希与保存恢复全部由 Rust 负责。
  * 失败语义：写入异常交给 listener 的统一保护边界；读取异常由生产信号端口降级为空事件集，不阻断开盘。
- * 线程/生命周期：仅由当前 Campaign 主线程调用；每个 reload 会话创建新实例，底层 authority 按当前会话动态解析。
+ * 线程/生命周期：仅由当前 Campaign 主线程调用；关闭后读写入口在访问 authority 前返回空结果。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -35,6 +36,7 @@ public final class StarsectorCampaignEventJournalV1 {
       };
 
   private final PortV1 port;
+  private volatile boolean closed;
 
   /** 创建尚未绑定权威的只读空端口，供仅需组合公开事件的测试或默认构造使用。 */
   public StarsectorCampaignEventJournalV1() {
@@ -64,6 +66,9 @@ public final class StarsectorCampaignEventJournalV1 {
    */
   public boolean record(
       long gameDay, boolean signalEligible, GamePublicEventObservation observation) {
+    if (closed) {
+      return false;
+    }
     if (gameDay < 0L) {
       throw new IllegalArgumentException("gameDay must be non-negative");
     }
@@ -90,6 +95,9 @@ public final class StarsectorCampaignEventJournalV1 {
    * @return 与 Rust 顺序一致且 sourceHash 逐条复核的不可变观察列表
    */
   public List<GamePublicEventObservation> observationsForSignal(long currentDay) {
+    if (closed) {
+      return Collections.emptyList();
+    }
     if (currentDay < 0L) {
       throw new IllegalArgumentException("currentDay must be non-negative");
     }
@@ -101,6 +109,16 @@ public final class StarsectorCampaignEventJournalV1 {
       throw new IllegalStateException("Rust public event read day differs from the request");
     }
     return Collections.unmodifiableList(new ArrayList<GamePublicEventObservation>(result.events()));
+  }
+
+  /** 关闭当前战役端口；关闭后迟到回调不得再访问 authority 或输出事件。 */
+  public void close() {
+    closed = true;
+  }
+
+  /** 返回当前端口是否已随原战役会话关闭。 */
+  public boolean isClosed() {
+    return closed;
   }
 
   private static GamePublicEventObservation toObservation(

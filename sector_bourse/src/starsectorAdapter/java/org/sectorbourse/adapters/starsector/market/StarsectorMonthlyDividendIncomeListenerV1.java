@@ -4,6 +4,7 @@
  * 刷新契约：公开回调不暴露引擎固化的月迭代数；首个完整周期刷新每个 tick，观察到下月索引 0 后只刷新上一月最后索引，避免读取可变设置造成漏写。
  * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；只有 Rust 返回 APPLIED 才对原版月报执行一次覆盖写。
  * 失败语义：缺少运行时、Rust 拒绝、域冲突或返回重放时均不写月报，避免陈旧或重复股息进入原版结算。
+ * 生命周期：每个实例只响应创建时所属 Campaign 会话，换会话后旧实例的迟到回调直接返回。
  * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.market;
@@ -52,11 +53,27 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   private static final long FAILURE_LOG_INTERVAL_NANOS = 30_000_000_000L;
 
   private long lastFailureLogNanos = Long.MIN_VALUE;
+  private final String ownerCampaignSessionId;
   private final ObservedMonthBoundaryV1 observedMonthBoundary = new ObservedMonthBoundaryV1();
   private final RefreshScheduleV1 refreshSchedule = new RefreshScheduleV1();
 
+  /** 创建未绑定当前战役的监听器；宿主入口总是使用带会话身份的构造函数。 */
+  public StarsectorMonthlyDividendIncomeListenerV1() {
+    this("");
+  }
+
+  /** 创建只响应指定 Campaign 会话回调的监听器。 */
+  public StarsectorMonthlyDividendIncomeListenerV1(String ownerCampaignSessionId) {
+    this.ownerCampaignSessionId =
+        Objects.requireNonNull(ownerCampaignSessionId, "ownerCampaignSessionId");
+  }
+
   @Override
   public void reportEconomyTick(int iterIndex) {
+    if (ownerCampaignSessionId == null
+        || !ownerCampaignSessionId.equals(SectorBourseModPlugin.campaignSessionId())) {
+      return;
+    }
     try {
       if (Global.getSector() == null || Global.getSector().getClock() == null) {
         return;
