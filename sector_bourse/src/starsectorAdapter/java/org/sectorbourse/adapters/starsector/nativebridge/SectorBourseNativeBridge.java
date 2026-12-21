@@ -5,7 +5,7 @@
  * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 承载无状态 NPC equity bootstrap 计划与策略读取，
  * ABI127/128 承载钱包信用额度策略，ABI129 承载玩家运行时设置归一，ABI130 承载开局配置冻结与规范编解码，
  * ABI131 承载公开市场信号来源的无状态批次投影，ABI132/133 承载公开事件事实持久写入与窗口读取，
- * ABI134 承载现金订单票据到完整订单命令的无状态构造。
+ * ABI134 承载现金订单票据到完整订单命令的无状态构造，ABI135 承载图表纯计算的无状态投影。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-22。
@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
+import org.sectorbourse.ui.PriceChartCalculationTransportV1;
 
 /** 单 Sector Bourse Rust DLL 的进程内加载器与 ABI 握手入口。 */
 public final class SectorBourseNativeBridge {
@@ -427,11 +428,18 @@ public final class SectorBourseNativeBridge {
   /** 无状态构造现金订单票据命令的 ABI134。 */
   public static final int LIVE_OPERATION_CREATE_CASH_ORDER_TICKET = 134;
 
+  /** 无状态计算图表移动平均、MACD、KDJ、价格轴刻度与轴模型的 ABI135。 */
+  public static final int LIVE_OPERATION_CALCULATE_PRICE_CHART = 135;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
 
   private static String loadedLibrary;
+
+  static {
+    PriceChartCalculationTransportV1.bind(SectorBourseNativeBridge::calculatePriceChart);
+  }
 
   private SectorBourseNativeBridge() {}
 
@@ -1300,6 +1308,16 @@ public final class SectorBourseNativeBridge {
    */
   public static String createCashOrderTicket(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_CREATE_CASH_ORDER_TICKET, requestJson);
+  }
+
+  /**
+   * 以纯值方式计算图表移动平均、MACD、KDJ、价格轴刻度与轴模型投影。
+   *
+   * @param requestJson 严格 camelCase 的 ABI135 无状态请求
+   * @return 闭合计算结果或稳定诊断
+   */
+  public static String calculatePriceChart(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_CALCULATE_PRICE_CHART, requestJson);
   }
 
   /**

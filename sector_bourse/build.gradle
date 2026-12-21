@@ -242,6 +242,18 @@ tasks.register('compileUiPreviewJava', JavaCompile) {
   options.compilerArgs += ['-Xlint:all', '-Werror']
 }
 
+tasks.register('previewTransportSelfTest', JavaExec) {
+  group = 'verification'
+  description = 'Verifies the preview-only ABI135 chart transport against frozen vectors.'
+  dependsOn tasks.named('compileUiPreviewJava')
+  classpath = files(
+    layout.buildDirectory.dir('classes/java/uiPreview'),
+    sourceSets.uiFramework.output,
+    sourceSets.main.output
+  )
+  mainClass = 'org.sectorbourse.preview.PriceChartPreviewTransportSelfTestV1'
+}
+
 // LunaLib's public package intentionally contains a capital S; this compile-only stub must match it.
 tasks.named('checkstyleLunaApiStub') {
   enabled = false

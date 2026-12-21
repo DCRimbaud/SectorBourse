@@ -1,17 +1,16 @@
 /*
- * 职责：为可见 K 线窗口生成稳定、递增的时间轴锚点。
- * 边界：只选择已有蜡烛索引，不插值、不生成价格，也不依赖游戏 API 或本地化。
- * 失败语义：空窗口返回空列表；越界或非正锚点数在构造轴模型前被拒绝。
- * 最近修改：2026-12-06。
+ * 文件职责：把可见蜡烛窗口序列化为 ABI135 请求，并重建 Rust 选定的不可变时间轴锚点。
+ * 边界与不变量：锚点舍入、首尾覆盖、重复索引跳过和参数校验由 Rust 持有；未选中的空蜡烛保持跳过，
+ * 仅当选中索引对应空蜡烛时失败。
+ * 失败语义：非法锚点数或窗口映射为 IllegalArgumentException；选中空蜡烛映射为 NullPointerException。
+ * 线程与生命周期：无状态静态入口；AxisTickV1 不可变。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.ui;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 
-/** 价格图表时间轴的纯投影模型。 */
+/** 价格图表时间轴的纯 ABI135 投影入口。 */
 public final class PriceChartAxisModelV1 {
   private PriceChartAxisModelV1() {}
 
@@ -29,37 +28,8 @@ public final class PriceChartAxisModelV1 {
       int startIndex,
       int endExclusive,
       int maximumTicks) {
-    Objects.requireNonNull(candles, "candles");
-    if (maximumTicks <= 0) {
-      throw new IllegalArgumentException("maximumTicks must be positive");
-    }
-    if (startIndex < 0 || endExclusive > candles.size() || startIndex >= endExclusive) {
-      throw new IllegalArgumentException("chart axis window is outside the candle list");
-    }
-    int visibleCount = endExclusive - startIndex;
-    int tickCount = Math.min(maximumTicks, visibleCount);
-    if (tickCount == 1) {
-      return Collections.singletonList(tick(candles, startIndex));
-    }
-    List<AxisTickV1> result = new ArrayList<AxisTickV1>(tickCount);
-    int previousIndex = -1;
-    for (int tick = 0; tick < tickCount; tick++) {
-      long numerator = (long) tick * (visibleCount - 1L);
-      int candleIndex = startIndex + (int) ((numerator + (tickCount - 1L) / 2L) / (tickCount - 1L));
-      if (candleIndex == previousIndex) {
-        continue;
-      }
-      result.add(tick(candles, candleIndex));
-      previousIndex = candleIndex;
-    }
-    return Collections.unmodifiableList(result);
-  }
-
-  private static AxisTickV1 tick(
-      List<PriceChartProjectedSeriesV1.CandleV1> candles, int candleIndex) {
-    PriceChartProjectedSeriesV1.CandleV1 candle =
-        Objects.requireNonNull(candles.get(candleIndex), "candle");
-    return new AxisTickV1(candleIndex, candle.endDayId(), candle.endTick());
+    return PriceChartCalculationNativeAdapterV1.projectAxisModel(
+        candles, startIndex, endExclusive, maximumTicks);
   }
 
   /** 一个时间轴锚点及其在完整蜡烛列表中的索引。 */
@@ -68,7 +38,7 @@ public final class PriceChartAxisModelV1 {
     private final long dayId;
     private final long tick;
 
-    private AxisTickV1(int candleIndex, long dayId, long tick) {
+    AxisTickV1(int candleIndex, long dayId, long tick) {
       this.candleIndex = candleIndex;
       this.dayId = dayId;
       this.tick = tick;

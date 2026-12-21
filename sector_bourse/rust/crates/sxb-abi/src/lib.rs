@@ -20,6 +20,7 @@
 //!   ABI131 以无状态单入口把经济快照、公司投影与公开事件合成为公开市场信号批次。
 //!   ABI132 原子写入影响市场信号的公开事件事实；ABI133 只读返回当前及前一游戏日的信号窗口。
 //!   ABI134 以无状态单入口把终端票据类型、报价、杠杆与高级条款构造成完整现金订单命令。
+//!   ABI135 以无状态单入口承载图表移动平均、MACD、KDJ、价格轴整档刻度与轴模型纯计算。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -54,6 +55,7 @@ mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
 mod live_runtime_player_settings_policy;
+mod live_runtime_price_chart_calculations;
 mod live_runtime_runtime_composition_identity;
 mod live_runtime_wallet_credit_limit_policy;
 mod stateful_shadow;
@@ -216,6 +218,8 @@ pub const LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT: jint = 132;
 pub const LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS: jint = 133;
 /// ABI134：无状态把终端票据类型、已提交报价或显式条件字段构造成完整现金订单命令。
 pub const LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET: jint = 134;
+/// ABI135：无状态计算图表移动平均、MACD、KDJ、价格轴整档刻度与轴模型锚点。
+pub const LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART: jint = 135;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1131,6 +1135,10 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART if handle_id == 0 => Ok(
+            live_runtime_price_chart_calculations::calculate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART => Err(buffer_bridge::STATUS_INVALID_REQUEST),
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1314,6 +1322,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP,
+        LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART,
         LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
         LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS,
         LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
@@ -1821,6 +1830,37 @@ mod tests {
         )
         .expect("invalid request response");
         assert!(invalid.contains("\"diagnosticCode\":\"SXB-ORDER-TICKET-REQUEST\""));
+    }
+
+    #[test]
+    fn price_chart_calculations_use_stateless_abi_135() {
+        assert_eq!(LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART, 135);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART,
+            r#"{"operation":"MOVING_AVERAGE","values":[10,20,30,40],"period":3}"#,
+        )
+        .expect("stateless price chart response");
+        assert!(response.contains("\"status\":\"CALCULATED\""));
+        assert!(response.contains("\"values\":[null,null,20,30]"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART,
+            "{}",
+        )
+        .expect("invalid price chart request response");
+        assert!(invalid.contains("\"diagnosticCode\":\"SXB-PRICE-CHART-REQUEST\""));
     }
 
     #[test]

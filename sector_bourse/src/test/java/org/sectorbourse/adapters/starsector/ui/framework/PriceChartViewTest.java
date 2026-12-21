@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.OptionalLong;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.ui.PriceChartBarGeometryV1;
@@ -30,6 +31,11 @@ import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
 
 class PriceChartViewTest {
+  @BeforeAll
+  static void installChartCalculationTransport() {
+    PriceChartFrameworkTestTransportV1.install();
+  }
+
   @Test
   void shortHistoryCandlesStayRightAlignedAndHoverUsesTheirCenters() {
     List<PriceChartProjectedSeriesV1.SampleV1> samples =

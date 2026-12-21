@@ -111,6 +111,7 @@ public final class TradingWorkstationPreview {
           "usage: <width> <height> <output.png> [workspace] "
               + "[grouped|history|drawer-closed|stale-inspector]");
     }
+    PriceChartPreviewTransportV1.install();
     configureDirectionColors();
     verifyContrastGate();
     int width = Integer.parseInt(args[0]);

@@ -1,6 +1,6 @@
 /*
- * 测试职责：验证 K 线右轴 1/2/5 整档步长、刻度范围、比例与非法输入。
- * 边界：只测试纯价格轴数学，不依赖字体、OpenGL、游戏或运行时。
+ * 测试职责：验证右轴 ABI135 请求、f32 ratioBits 精确重建、非法输入映射和严格响应拒绝。
+ * 边界：1/2/5 步长与 32 tick 上限的数值算法由 Rust 冻结向量验证。
  */
 package org.sectorbourse.ui;
 
@@ -9,62 +9,105 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.contracts.market.Price;
 
 class PriceChartAxisScaleV1Test {
   @Test
-  void niceStepUsesOneTwoFiveSeriesAndProducesReadableTicks() {
-    long minimum = 55L * Price.SCALE;
-    long maximum = 126L * Price.SCALE;
+  void serializesAxisRequestsAndReconstructsExactFloatRatioBits() {
+    AtomicReference<String> stepRequest = new AtomicReference<String>();
+    long step =
+        PriceChartCalculationNativeAdapterV1.niceStep(
+            550_000L,
+            1_260_000L,
+            5,
+            request -> {
+              stepRequest.set(request);
+              return PriceChartTestSupportV1.success(
+                  "AXIS_NICE_STEP", "{\"kind\":\"AXIS_NICE_STEP\",\"stepRaw\":200000}");
+            });
+    assertEquals(200_000L, step);
+    assertEquals(
+        "{\"operation\":\"AXIS_NICE_STEP\",\"minimumRaw\":550000,"
+            + "\"maximumRaw\":1260000,\"maximumTicks\":5}",
+        stepRequest.get());
 
-    long step = PriceChartAxisScaleV1.niceStep(minimum, maximum, 5);
-    List<PriceChartAxisScaleV1.TickV1> ticks = PriceChartAxisScaleV1.ticks(minimum, maximum, 5);
-
-    assertEquals(20L * Price.SCALE, step);
+    List<PriceChartAxisScaleV1.TickV1> ticks =
+        PriceChartCalculationNativeAdapterV1.ticks(
+            550_000L,
+            1_260_000L,
+            5,
+            request ->
+                PriceChartTestSupportV1.success(
+                    "AXIS_TICKS",
+                    "{\"kind\":\"AXIS_TICKS\",\"ticks\":["
+                        + "{\"priceRaw\":600000,\"ratioBits\":1032862129},"
+                        + "{\"priceRaw\":800000,\"ratioBits\":1052002333},"
+                        + "{\"priceRaw\":1000000,\"ratioBits\":1059209447},"
+                        + "{\"priceRaw\":1200000,\"ratioBits\":1063935423}]}"));
     assertEquals(4, ticks.size());
-    assertEquals(60L * Price.SCALE, ticks.get(0).priceRaw());
-    assertEquals(80L * Price.SCALE, ticks.get(1).priceRaw());
-    assertEquals(100L * Price.SCALE, ticks.get(2).priceRaw());
-    assertEquals(120L * Price.SCALE, ticks.get(3).priceRaw());
-    for (PriceChartAxisScaleV1.TickV1 tick : ticks) {
-      assertEquals(0L, tick.priceRaw() % step);
-      assertTrue(tick.priceRaw() >= minimum && tick.priceRaw() <= maximum);
-      assertTrue(tick.ratio() >= 0f && tick.ratio() <= 1f);
+    assertEquals(600_000L, ticks.get(0).priceRaw());
+    assertEquals(1_032_862_129, Float.floatToRawIntBits(ticks.get(0).ratio()));
+    assertEquals(1_063_935_423, Float.floatToRawIntBits(ticks.get(3).ratio()));
+    assertThrows(UnsupportedOperationException.class, () -> ticks.add(ticks.get(0)));
+    assertEquals(
+        "{\"operation\":\"AXIS_TICKS\",\"minimumRaw\":0," + "\"maximumRaw\":10,\"maximumTicks\":7}",
+        PriceChartCalculationNativeAdapterV1.axisRequest("AXIS_TICKS", 0L, 10L, 7));
+  }
+
+  @Test
+  void mapsAxisDiagnosticsAndFailsClosedOnMalformedBitsAndObjects() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            PriceChartCalculationNativeAdapterV1.niceStep(
+                0L,
+                10L,
+                5,
+                request ->
+                    PriceChartTestSupportV1.invalid(
+                        "AXIS_NICE_STEP", "SXB-PRICE-CHART-AXIS-RANGE")));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            PriceChartCalculationNativeAdapterV1.ticks(
+                1L,
+                2L,
+                0,
+                request ->
+                    PriceChartTestSupportV1.invalid(
+                        "AXIS_TICKS", "SXB-PRICE-CHART-AXIS-MAX-TICKS")));
+
+    String valid =
+        PriceChartTestSupportV1.success(
+            "AXIS_TICKS", "{\"kind\":\"AXIS_TICKS\",\"ticks\":[{\"priceRaw\":1,\"ratioBits\":0}]}");
+    String[] malformed = {
+      valid.replace("\"ratioBits\":0", "\"ratioBits\":-1"),
+      valid.replace("\"ratioBits\":0", "\"ratioBits\":1065353217"),
+      valid.replace("\"priceRaw\":1", "\"priceRaw\":1,\"priceRaw\":1"),
+      valid.replace("\"priceRaw\":1", "\"priceRaw\":1,\"extra\":0"),
+      valid.replace("\"ratioBits\":0", "\"ratioBits\":1.5"),
+      valid.replace("\"ticks\":[", "\"ticks\":[null,"),
+      valid.replace("\"status\":\"CALCULATED\"", "\"status\":\"INVALID_INPUT\""),
+      valid.replace(",\"result\":", ",\"extra\":0,\"result\":"),
+    };
+    for (String response : malformed) {
+      assertThrows(
+          IllegalStateException.class,
+          () -> PriceChartCalculationNativeAdapterV1.ticks(1L, 2L, 5, request -> response),
+          response);
     }
-    assertTrue(ticks.get(0).ratio() < ticks.get(1).ratio());
-    assertTrue(ticks.get(1).ratio() < ticks.get(2).ratio());
-    assertTrue(ticks.get(2).ratio() < ticks.get(3).ratio());
-  }
-
-  @Test
-  void narrowRangeStillProducesDeterministicPositiveStep() {
-    long minimum = 100L * Price.SCALE;
-    long maximum = 104L * Price.SCALE;
-
-    List<PriceChartAxisScaleV1.TickV1> ticks = PriceChartAxisScaleV1.ticks(minimum, maximum, 7);
-
-    assertEquals(5, ticks.size());
-    for (int index = 0; index < ticks.size(); index++) {
-      assertEquals(minimum + index * Price.SCALE, ticks.get(index).priceRaw());
-    }
-  }
-
-  @Test
-  void tightMaximumTickBudgetFailsClosedToAvailableMultiple() {
-    long minimum = 51L * Price.SCALE;
-    long maximum = 149L * Price.SCALE;
-
-    List<PriceChartAxisScaleV1.TickV1> ticks = PriceChartAxisScaleV1.ticks(minimum, maximum, 3);
-
-    assertEquals(1, ticks.size());
-    assertEquals(100L * Price.SCALE, ticks.get(0).priceRaw());
-  }
-
-  @Test
-  void invalidRangeAndNonPositiveBudgetAreRejected() {
-    assertThrows(IllegalArgumentException.class, () -> PriceChartAxisScaleV1.niceStep(0L, 10L, 5));
-    assertThrows(IllegalArgumentException.class, () -> PriceChartAxisScaleV1.niceStep(10L, 10L, 5));
-    assertThrows(IllegalArgumentException.class, () -> PriceChartAxisScaleV1.ticks(1L, 2L, 0));
+    IllegalStateException nativeFailure =
+        assertThrows(
+            IllegalStateException.class,
+            () ->
+                PriceChartCalculationNativeAdapterV1.ticks(
+                    1L,
+                    2L,
+                    5,
+                    request -> {
+                      throw new LinkageError("native unavailable");
+                    }));
+    assertTrue(nativeFailure.getCause() instanceof LinkageError);
   }
 }

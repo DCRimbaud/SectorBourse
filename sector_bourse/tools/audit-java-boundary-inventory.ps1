@@ -103,19 +103,26 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'ui-host-required' 'WP6' 'Starsector native UI presentation boundary may remain Java only when it reads no domain state, persistence internals, or legacy dialog state.'
         }
         if ($Package -eq 'org.sectorbourse.ui') {
-            $businessUi = @(
-                'MarketPerformancePeriodV1',
+            $abi135Protocol = @(
                 'PriceChartAxisModelV1',
                 'PriceChartAxisScaleV1',
+                'PriceChartCalculationNativeAdapterV1',
+                'PriceChartCalculationTransportV1',
+                'PriceChartMovingAverageV1',
+                'PriceChartTechnicalIndicatorsV1'
+            )
+            if ($abi135Protocol -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP6' 'Strict ABI135 request serialization, native call binding, response parsing, and immutable DTO reconstruction only; all chart formulas live in Rust.'
+            }
+            $businessUi = @(
+                'MarketPerformancePeriodV1',
                 'PriceChartEventMarkerProjectionV1',
                 'PriceChartIndicatorV1',
-                'PriceChartMovingAverageV1',
                 'PriceChartOverlayProjectionV1',
                 'PriceChartPeriodV1',
                 'PriceChartPriceViewportV1',
                 'PriceChartProjectedSeriesV1',
                 'PriceChartRenderSeriesV1',
-                'PriceChartTechnicalIndicatorsV1',
                 'PriceChartViewportPresetV1',
                 'PriceChartViewportV1',
                 'RuntimeSnapshotDisplayPolicyV1'

@@ -1,16 +1,16 @@
 /*
- * 职责：从已提交价格序列计算固定窗口简单移动平均。
- * 边界：只处理整数价格 raw；窗口不足的位置使用空值，不插值或伪造历史。
+ * 文件职责：把移动平均输入序列化为无状态 ABI135 请求并返回 Rust 计算的不可变等长序列。
+ * 边界与不变量：窗口校验、整数舍入、滚动和溢出语义全部由 Rust 持有；本类不保留回退公式。
+ * 失败语义：空列表、非法窗口、空元素、负值或滚动和溢出由原生结果显式映射为对应运行时异常。
+ * 线程与生命周期：无状态静态入口，不缓存任何输入或结果。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.ui;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.OptionalLong;
 
-/** 图表简单移动平均的纯整数计算。 */
+/** 图表简单移动平均的 Rust ABI135 协议入口。 */
 public final class PriceChartMovingAverageV1 {
   private PriceChartMovingAverageV1() {}
 
@@ -22,23 +22,6 @@ public final class PriceChartMovingAverageV1 {
    * @return 与输入等长的不可变序列；窗口不足时为空
    */
   public static List<OptionalLong> calculate(List<Long> values, int period) {
-    Objects.requireNonNull(values, "values");
-    if (period < 1) {
-      throw new IllegalArgumentException("period must be positive");
-    }
-    List<OptionalLong> result = new ArrayList<OptionalLong>(values.size());
-    long sum = 0L;
-    for (int index = 0; index < values.size(); index++) {
-      long value = Objects.requireNonNull(values.get(index), "value");
-      if (value < 0L) {
-        throw new IllegalArgumentException("values must be non-negative");
-      }
-      sum = Math.addExact(sum, value);
-      if (index >= period) {
-        sum -= values.get(index - period);
-      }
-      result.add(index + 1 >= period ? OptionalLong.of(sum / period) : OptionalLong.empty());
-    }
-    return Collections.unmodifiableList(result);
+    return PriceChartCalculationNativeAdapterV1.movingAverage(values, period);
   }
 }

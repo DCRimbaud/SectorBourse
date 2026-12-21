@@ -13,10 +13,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.Price;
 
 class PriceChartRenderSeriesV1Test {
+  @BeforeAll
+  static void installDeterministicChartTransport() {
+    PriceChartTestSupportV1.installRenderSeriesStub();
+  }
+
   @Test
   void buildsMovingAveragesAndPriceRangeWithoutMutatingSource() {
     List<PriceChartProjectedSeriesV1.CandleV1> candles = candles(25);
