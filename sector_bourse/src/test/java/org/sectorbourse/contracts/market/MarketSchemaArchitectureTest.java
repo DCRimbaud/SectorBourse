@@ -45,7 +45,6 @@ class MarketSchemaArchitectureTest {
           "MarketLiquidityPolicyV1.java",
           "MarketLiquidityPolicyPortV1.java",
           "LiquidityImpactCostV1.java",
-          "MarketObjectHashVerifier.java",
           "MarketSchemaVersions.java",
           "MarketSnapshotHashes.java",
           "ParticipantLiquidityInput.java",
