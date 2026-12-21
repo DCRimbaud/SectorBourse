@@ -5,8 +5,8 @@
 //! 公司、标的、命令、结果、队列、批次、现金流和 generation 的跨 owner 引用校验。
 //!
 //! 本模块绝不自行解释 settlement child schema 或伪造其哈希。键必须精确为
-//! `sector_bourse.gen.<generation>.companies|corporate`，缺失、重复、外来域、跨代和超限输入均
-//! 失败关闭；本模块只产出 part 值，不执行物理发布或根选择。
+//! `sector_bourse.gen.<generation>.companies|corporate`，缺失、重复、外来域、跨代和物理字节
+//! 预算超限输入均失败关闭；本模块只产出 part 值，不执行物理发布或根选择。
 //!
 //! 最近修改：2026-12-19 15:26:51 +08:00
 
@@ -34,33 +34,6 @@ const CORPORATE_PART_ENCODING_VERSION: u32 = 1;
 const MAX_CORPORATE_PART_BYTES: usize = 96 * 1024 * 1024;
 const CORPORATE_HASH_DOMAIN: &str = "NPC_TERMINATION_DERIVED_ID_V1";
 const CORPORATE_HASH_INPUT: &str = "termination-corporate-part-v1";
-
-/// 单个 COMPANIES owner part 可接受的最大公司状态数。
-pub const MAX_COMPANY_STATES_V1: usize = 10_000;
-/// 单个 COMPANIES owner part 可接受的最大生命周期事件数。
-pub const MAX_COMPANY_LIFECYCLE_EVENTS_V1: usize = 100_000;
-/// 单个 COMPANIES owner part 可接受的最大观察批次记录数。
-pub const MAX_COMPANY_OBSERVATION_BATCHES_V1: usize = 100_000;
-/// 单个 COMPANIES owner part 可接受的最大聚合公司对象数。
-pub const MAX_COMPANY_OBJECTS_V1: usize = 210_000;
-/// 单个 CORPORATE owner part 可接受的最大终止事件数。
-pub const MAX_TERMINATION_EVENTS_V1: usize = 50_000;
-/// 单个 CORPORATE owner part 可接受的最大终止价格记录数。
-pub const MAX_TERMINATION_PRICE_RECORDS_V1: usize = 100_000;
-/// 单个 CORPORATE owner part 可接受的最大终止执行计划数。
-pub const MAX_TERMINATION_PLANS_V1: usize = 100_000;
-/// 单个 CORPORATE owner part 可接受的最大流动性报价数。
-pub const MAX_TERMINATION_QUOTES_V1: usize = 100_000;
-/// 单个 CORPORATE owner part 可接受的最大执行队列数。
-pub const MAX_TERMINATION_QUEUES_V1: usize = 100_000;
-/// 单个 CORPORATE owner part 可接受的最大执行批次数。
-pub const MAX_TERMINATION_BATCHES_V1: usize = 100_000;
-/// 单个 CORPORATE owner part 可接受的最大结算现金流数。
-pub const MAX_TERMINATION_CASHFLOWS_V1: usize = 100_000;
-/// 单个 CORPORATE owner part 可接受的最大结算命令/结果条目数。
-pub const MAX_TERMINATION_SETTLEMENT_ENTRIES_V1: usize = 200_000;
-/// 单个 CORPORATE owner part 可接受的最大聚合结算对象数。
-pub const MAX_TERMINATION_SETTLEMENT_OBJECTS_V1: usize = 500_000;
 
 /// 由 `sxb-corporate` 持有的 StateStore generation 域。
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -183,7 +156,6 @@ impl CompaniesStatePartV1 {
         generation_id: GenerationId,
         snapshot: &CompanyLifecycleSnapshotV1,
     ) -> Result<Self, CompanyError> {
-        validate_companies_capacity(snapshot)?;
         let payload = encode_company_lifecycle_snapshot(snapshot)?;
         Ok(Self {
             generation_id,
@@ -201,7 +173,6 @@ impl CompaniesStatePartV1 {
             ));
         }
         let snapshot = decode_company_lifecycle_snapshot(payload)?;
-        validate_companies_capacity(&snapshot)?;
         Ok(Self {
             generation_id: key.generation_id(),
             payload: payload.to_owned(),
@@ -259,8 +230,6 @@ impl CorporateStatePartV1 {
         termination_store: &TerminationStoreSnapshotV1,
         companies: &CompanyLifecycleSnapshotV1,
     ) -> Result<Self, CompanyError> {
-        validate_companies_capacity(companies)?;
-        validate_corporate_capacity(termination_events, termination_store)?;
         validate_cross_references(
             generation_id,
             termination_events,
@@ -291,7 +260,7 @@ impl CorporateStatePartV1 {
         })
     }
 
-    /// 解码指定物理键下的 CORPORATE 载荷，并校验跨 owner 引用、容量和状态哈希。
+    /// 解码指定物理键下的 CORPORATE 载荷，并校验跨 owner 引用和状态哈希。
     ///
     /// 缺少 termination_events 的旧版仅事件载荷按空终止存储路径严格解码。
     pub fn from_state_store(
@@ -329,8 +298,6 @@ impl CorporateStatePartV1 {
             .map_err(|failure| {
                 settlement_error("termination-store snapshot decoding", failure.to_string())
             })?;
-        validate_companies_capacity(companies)?;
-        validate_corporate_capacity(&termination_events, &termination_store)?;
         validate_cross_references(
             key.generation_id(),
             &termination_events,
@@ -561,8 +528,6 @@ fn decode_legacy_event_only_part(
     let termination_store = TerminationStoreSnapshotV1::empty().map_err(|failure| {
         settlement_error("empty termination-store construction", failure.to_string())
     })?;
-    validate_companies_capacity(companies)?;
-    validate_corporate_capacity(&termination_events, &termination_store)?;
     validate_cross_references(
         generation_id,
         &termination_events,
@@ -586,104 +551,6 @@ fn decode_legacy_event_only_part(
         termination_store_state_hash: termination_store.state_hash().to_owned(),
         state_hash,
     })
-}
-
-fn validate_companies_capacity(companies: &CompanyLifecycleSnapshotV1) -> Result<(), CompanyError> {
-    enforce_limit(
-        "company states",
-        companies.states().len(),
-        MAX_COMPANY_STATES_V1,
-    )?;
-    enforce_limit(
-        "company lifecycle events",
-        companies.events().len(),
-        MAX_COMPANY_LIFECYCLE_EVENTS_V1,
-    )?;
-    enforce_limit(
-        "company observation batches",
-        companies.batches().len(),
-        MAX_COMPANY_OBSERVATION_BATCHES_V1,
-    )?;
-    let total = companies
-        .states()
-        .len()
-        .saturating_add(companies.events().len())
-        .saturating_add(companies.batches().len());
-    enforce_limit("aggregate company objects", total, MAX_COMPANY_OBJECTS_V1)
-}
-
-fn validate_corporate_capacity(
-    events: &TerminationEventSnapshotV1,
-    store: &TerminationStoreSnapshotV1,
-) -> Result<(), CompanyError> {
-    enforce_limit(
-        "termination events",
-        events.events().len(),
-        MAX_TERMINATION_EVENTS_V1,
-    )?;
-    enforce_limit(
-        "termination quotes",
-        store.quotes().len(),
-        MAX_TERMINATION_QUOTES_V1,
-    )?;
-    enforce_limit(
-        "termination price records",
-        store.price_records().len(),
-        MAX_TERMINATION_PRICE_RECORDS_V1,
-    )?;
-    enforce_limit(
-        "termination execution plans",
-        store.plans().len(),
-        MAX_TERMINATION_PLANS_V1,
-    )?;
-    enforce_limit(
-        "termination queues",
-        store.queues().len(),
-        MAX_TERMINATION_QUEUES_V1,
-    )?;
-    enforce_limit(
-        "termination batches",
-        store.batches().len(),
-        MAX_TERMINATION_BATCHES_V1,
-    )?;
-    enforce_limit(
-        "termination cashflows",
-        store.cashflows().len(),
-        MAX_TERMINATION_CASHFLOWS_V1,
-    )?;
-    enforce_limit(
-        "termination settlement entries",
-        store.settlement_entries().len(),
-        MAX_TERMINATION_SETTLEMENT_ENTRIES_V1,
-    )?;
-    let stored_objects = store
-        .price_records()
-        .len()
-        .saturating_add(store.plans().len())
-        .saturating_add(store.quotes().len())
-        .saturating_add(store.queues().len())
-        .saturating_add(store.batches().len())
-        .saturating_add(store.cashflows().len())
-        .saturating_add(store.settlement_entries().len());
-    let total = aggregate_settlement_objects(events.events().len(), stored_objects);
-    enforce_limit(
-        "aggregate termination settlement objects",
-        total,
-        MAX_TERMINATION_SETTLEMENT_OBJECTS_V1,
-    )
-}
-
-fn aggregate_settlement_objects(termination_events: usize, stored_objects: usize) -> usize {
-    termination_events.saturating_add(stored_objects)
-}
-
-fn enforce_limit(label: &str, actual: usize, maximum: usize) -> Result<(), CompanyError> {
-    if actual > maximum {
-        return Err(CompanyError::new(format!(
-            "{label} exceeds owner-part capacity: {actual} > {maximum}"
-        )));
-    }
-    Ok(())
 }
 
 fn validate_cross_references(
@@ -869,53 +736,4 @@ fn check_size(source: &str, maximum: usize, label: &str) -> Result<(), CompanyEr
 
 fn settlement_error(label: &str, diagnostic: String) -> CompanyError {
     CompanyError::new(format!("{label} failed: {diagnostic}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn explicit_owner_part_limits_accept_boundary_and_reject_one_over() {
-        for (label, maximum) in [
-            ("company states", MAX_COMPANY_STATES_V1),
-            ("company lifecycle events", MAX_COMPANY_LIFECYCLE_EVENTS_V1),
-            (
-                "company observation batches",
-                MAX_COMPANY_OBSERVATION_BATCHES_V1,
-            ),
-            ("aggregate company objects", MAX_COMPANY_OBJECTS_V1),
-            ("termination events", MAX_TERMINATION_EVENTS_V1),
-            (
-                "termination price records",
-                MAX_TERMINATION_PRICE_RECORDS_V1,
-            ),
-            ("termination execution plans", MAX_TERMINATION_PLANS_V1),
-            ("termination quotes", MAX_TERMINATION_QUOTES_V1),
-            ("termination queues", MAX_TERMINATION_QUEUES_V1),
-            ("termination batches", MAX_TERMINATION_BATCHES_V1),
-            ("termination cashflows", MAX_TERMINATION_CASHFLOWS_V1),
-            (
-                "termination settlement entries",
-                MAX_TERMINATION_SETTLEMENT_ENTRIES_V1,
-            ),
-            (
-                "aggregate termination settlement objects",
-                MAX_TERMINATION_SETTLEMENT_OBJECTS_V1,
-            ),
-        ] {
-            assert!(enforce_limit(label, maximum, maximum).is_ok(), "{label}");
-            let failure = enforce_limit(label, maximum.saturating_add(1), maximum)
-                .err()
-                .unwrap_or_else(|| CompanyError::new("limit did not fail"));
-            assert!(failure.message().contains("exceeds owner-part capacity"));
-        }
-        assert_eq!(aggregate_settlement_objects(1, 2), 3);
-        assert!(enforce_limit(
-            "aggregate termination settlement objects",
-            aggregate_settlement_objects(1, MAX_TERMINATION_SETTLEMENT_OBJECTS_V1),
-            MAX_TERMINATION_SETTLEMENT_OBJECTS_V1,
-        )
-        .is_err());
-    }
 }
