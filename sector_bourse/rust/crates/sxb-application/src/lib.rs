@@ -101,6 +101,7 @@ mod participant_flow_engine;
 mod participant_flow_policy;
 mod participant_market_day_plan;
 mod participant_signal_selection;
+pub mod pending_public_events;
 mod player_numeric_input;
 mod player_settings_policy;
 mod price_chart_trade_summary_projection;
@@ -286,7 +287,7 @@ pub use industry_disruption_valuation::{
 pub use ledger_tick::{market_ledger_tick, LedgerTickError};
 pub use live_committed_transaction::{
     live_committed_state_hash, live_committed_state_hash_v2, live_committed_state_hash_v3,
-    live_committed_state_hash_v4,
+    live_committed_state_hash_v4, live_committed_state_hash_v5,
 };
 pub use live_market_advance::{
     advance_live_market_session, validate_live_market_side_domain_clock_state,

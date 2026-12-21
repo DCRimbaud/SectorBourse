@@ -22,6 +22,7 @@ const LIVE_COMMITTED_STATE_HASH_VERSION: u32 = 1;
 const LIVE_COMMITTED_STATE_HASH_V2_VERSION: u32 = 2;
 const LIVE_COMMITTED_STATE_HASH_V3_VERSION: u32 = 3;
 const LIVE_COMMITTED_STATE_HASH_V4_VERSION: u32 = 4;
+const LIVE_COMMITTED_STATE_HASH_V5_VERSION: u32 = 5;
 
 /// 计算 live handle 的跨域 committed state hash。
 ///
@@ -162,10 +163,52 @@ pub fn live_committed_state_hash_v4(
     Ok(writer.finish_hex())
 }
 
+/// 计算额外绑定持久公开事件事实摘要的全部 committed 状态摘要。
+///
+/// 只有存在公开事件事实时才使用 v5；没有事件事实的旧档继续使用
+/// [`live_committed_state_hash_v4`] 或 [`live_committed_state_hash_v3`]，保持既有快照哈希。
+#[allow(clippy::too_many_arguments)]
+pub fn live_committed_state_hash_v5(
+    runtime_state_hash: &str,
+    market_state_hash: &str,
+    primary_instrument_id: Option<&str>,
+    bootstrap_hash: Option<&str>,
+    product_catalog_state_hash: Option<&str>,
+    product_quotes_state_hash: Option<&str>,
+    fund_runtime_state_hash: Option<&str>,
+    dividend_runtime_state_hash: Option<&str>,
+    company_lifecycle_state_hash: Option<&str>,
+    termination_events_state_hash: Option<&str>,
+    termination_store_state_hash: Option<&str>,
+    campaign_start_configuration_state_hash: Option<&str>,
+    public_event_state_hash: Option<&str>,
+) -> Result<String, CanonicalError> {
+    let mut writer = CanonicalWriter::new(LIVE_COMMITTED_STATE_HASH_DOMAIN)?;
+    writer.unsigned_int("version", LIVE_COMMITTED_STATE_HASH_V5_VERSION)?;
+    writer.hash_reference("runtime", runtime_state_hash)?;
+    writer.hash_reference("market", market_state_hash)?;
+    writer.optional_text("primaryInstrumentId", primary_instrument_id)?;
+    writer.optional_hash_reference("bootstrap", bootstrap_hash)?;
+    writer.optional_hash_reference("productCatalog", product_catalog_state_hash)?;
+    writer.optional_hash_reference("productQuotes", product_quotes_state_hash)?;
+    writer.optional_hash_reference("fundRuntime", fund_runtime_state_hash)?;
+    writer.optional_hash_reference("dividendRuntime", dividend_runtime_state_hash)?;
+    writer.optional_hash_reference("companyLifecycle", company_lifecycle_state_hash)?;
+    writer.optional_hash_reference("terminationEvents", termination_events_state_hash)?;
+    writer.optional_hash_reference("terminationStore", termination_store_state_hash)?;
+    writer.optional_hash_reference(
+        "campaignStartConfiguration",
+        campaign_start_configuration_state_hash,
+    )?;
+    writer.optional_hash_reference("publicEvents", public_event_state_hash)?;
+    Ok(writer.finish_hex())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
         live_committed_state_hash, live_committed_state_hash_v2, live_committed_state_hash_v4,
+        live_committed_state_hash_v5,
     };
 
     const RUNTIME: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -305,6 +348,67 @@ mod tests {
             assert_eq!(without.len(), 64);
             assert_eq!(with.len(), 64);
             assert_ne!(without, with);
+        }
+    }
+
+    #[test]
+    fn v5_binds_public_event_state_without_changing_v4() {
+        let without_events = live_committed_state_hash_v4(
+            RUNTIME,
+            CATALOG,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(DIVIDEND),
+        );
+        let with_events = live_committed_state_hash_v5(
+            RUNTIME,
+            CATALOG,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(DIVIDEND),
+            Some(COMPANY),
+        );
+        let without_bound_events = live_committed_state_hash_v5(
+            RUNTIME,
+            CATALOG,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(DIVIDEND),
+            None,
+        );
+        assert!(without_events.is_ok());
+        assert!(with_events.is_ok());
+        assert!(without_bound_events.is_ok());
+        if let (Ok(v4), Ok(v5), Ok(v5_without)) =
+            (without_events, with_events, without_bound_events)
+        {
+            assert_eq!(v4.len(), 64);
+            assert_eq!(v5.len(), 64);
+            assert_eq!(v5_without.len(), 64);
+            assert_ne!(v4, v5);
+            assert_ne!(v5_without, v5);
+            assert_ne!(v4, v5_without);
         }
     }
 }

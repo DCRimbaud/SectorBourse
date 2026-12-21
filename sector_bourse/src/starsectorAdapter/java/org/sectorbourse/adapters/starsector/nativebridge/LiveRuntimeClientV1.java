@@ -1691,6 +1691,37 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "stateSha256",
           "compressedSha256");
 
+  private static final Set<String> PUBLIC_EVENT_RECORD_RESULT_FIELDS =
+      keys("schemaVersion", "outcome", "sourceHash", "eventCount", "publicEventsStateHash");
+
+  private static final Set<String> PUBLIC_EVENTS_READ_RESULT_FIELDS =
+      keys("schemaVersion", "currentDay", "events", "eventCount", "publicEventsStateHash");
+
+  private static final Set<String> PUBLIC_EVENT_FACT_FIELDS =
+      keys(
+          "sourceHash",
+          "gameDay",
+          "signalEligible",
+          "eventType",
+          "eventId",
+          "stage",
+          "marketId",
+          "factionId",
+          "relatedCommodityIds",
+          "priceUpdates");
+
+  private static final Set<String> PUBLIC_PRICE_UPDATE_FACT_FIELDS =
+      keys(
+          "sourceHash",
+          "marketId",
+          "commodityId",
+          "state",
+          "supplyPriceRaw",
+          "demandPriceRaw",
+          "demandRaw",
+          "availableRaw",
+          "timestamp");
+
   private static final Set<String> MARKET_STATE_DOCUMENT_FIELDS =
       keys(
           "codecVersion",
@@ -9146,6 +9177,63 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   /**
+   * 将公开事件事实以幂等方式写入 Rust committed 状态。
+   *
+   * <p>只有新增事实或首次观察日前移会推进 sequence；重复事实与不进入信号窗口的诊断事件必须保持 observation 不变。
+   *
+   * @param requestJson 严格 camelCase 的 ABI132 事件事实请求
+   * @return 已校验的写入结果与提交后的 observation
+   */
+  public PublicEventRecordResultV1 recordPublicEvent(String requestJson) {
+    requireOwnerThread();
+    requireOpen();
+    String request = requireStrictJsonObjectText(requestJson, "recordPublicEvent request");
+    LiveRuntimeEnvelopeV1 response =
+        invoke(() -> transport.recordPublicEvent(handleId, request), "recordPublicEvent");
+    if (response.snapshotJson != null) {
+      throw envelopeFailure("public event record must not carry snapshotJson");
+    }
+    boolean recorded;
+    if (response.status == LiveRuntimeEnvelopeV1.StatusV1.PUBLIC_EVENT_RECORDED) {
+      recorded = true;
+    } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.PUBLIC_EVENT_OBSERVED) {
+      recorded = false;
+    } else {
+      throw unexpectedStatus(response, "PUBLIC_EVENT_RECORDED or PUBLIC_EVENT_OBSERVED");
+    }
+    PublicEventRecordResultV1 result =
+        parsePublicEventRecordResult(requireResult(response), response.observation, recorded);
+    requireMutationObservation(response.observation, recorded, false);
+    observation = response.observation;
+    return result;
+  }
+
+  /**
+   * 只读查询当前日与前一游戏日仍可参与市场信号的公开事件事实。
+   *
+   * @param currentDay 非负当前游戏日
+   * @return 已校验的事件窗口；调用前后 observation 必须逐字段一致
+   */
+  public PublicEventsReadResultV1 readPendingPublicEvents(long currentDay) {
+    requireOwnerThread();
+    requireOpen();
+    requireNonNegative(currentDay, "currentDay");
+    Map<String, Object> request = new LinkedHashMap<String, Object>();
+    request.put("schemaVersion", Long.valueOf(1L));
+    request.put("currentDay", Long.valueOf(currentDay));
+    LiveRuntimeEnvelopeV1 response =
+        invoke(
+            () -> transport.readPendingPublicEvents(handleId, JsonWrite.write(request)),
+            "readPendingPublicEvents");
+    requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.PUBLIC_EVENTS_READ);
+    if (response.snapshotJson != null) {
+      throw envelopeFailure("public event read must not carry snapshotJson");
+    }
+    requireUnchangedObservation(response.observation);
+    return parsePublicEventsReadResult(requireResult(response), response.observation, currentDay);
+  }
+
+  /**
    * 以单条 ABI123 命令执行 NPC 终止并映射回既有结算结果 DTO。
    *
    * @param accountId 玩家账户身份
@@ -14370,6 +14458,131 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         status, stateHash, snapshotJson, itemCount, reasonCode, JsonWrite.write(value));
   }
 
+  private static PublicEventRecordResultV1 parsePublicEventRecordResult(
+      Map<String, Object> result, ObservationV1 observation, boolean recorded) {
+    requireExactKeys(result, PUBLIC_EVENT_RECORD_RESULT_FIELDS, "public event record result");
+    if (requiredNonNegativeLong(result, "schemaVersion") != 1L) {
+      throw formatFailure("public event record schemaVersion must be 1");
+    }
+    String outcome = requiredText(result, "outcome");
+    boolean changedOutcome =
+        "ADDED".equals(outcome) || "UPDATED_FIRST_OBSERVED_DAY".equals(outcome);
+    boolean unchangedOutcome = "IGNORED_DIAGNOSTIC".equals(outcome) || "DUPLICATE".equals(outcome);
+    if ((!changedOutcome && !unchangedOutcome) || recorded != changedOutcome) {
+      throw formatFailure("public event record outcome conflicts with envelope status");
+    }
+    String sourceHash = requiredSha256(result, "sourceHash");
+    long eventCount = requiredNonNegativeU32(result, "eventCount");
+    if ((changedOutcome || "DUPLICATE".equals(outcome)) && eventCount == 0L) {
+      throw formatFailure("public event record count is inconsistent with outcome");
+    }
+    String stateHash = requiredSha256(result, "publicEventsStateHash");
+    return new PublicEventRecordResultV1(observation, outcome, sourceHash, eventCount, stateHash);
+  }
+
+  private static PublicEventsReadResultV1 parsePublicEventsReadResult(
+      Map<String, Object> result, ObservationV1 observation, long requestedDay) {
+    requireExactKeys(result, PUBLIC_EVENTS_READ_RESULT_FIELDS, "public events read result");
+    if (requiredNonNegativeLong(result, "schemaVersion") != 1L) {
+      throw formatFailure("public events read schemaVersion must be 1");
+    }
+    long currentDay = requiredNonNegativeLong(result, "currentDay");
+    if (currentDay != requestedDay) {
+      throw formatFailure("public events read currentDay differs from the request");
+    }
+    long eventCount = requiredNonNegativeU32(result, "eventCount");
+    String stateHash = requiredSha256(result, "publicEventsStateHash");
+    List<Map<String, Object>> rawEvents =
+        requiredObjectList(result, "events", "public event facts");
+    if ((long) rawEvents.size() > eventCount) {
+      throw formatFailure("public event result exceeds total stored eventCount");
+    }
+    List<PublicEventFactV1> events = new ArrayList<PublicEventFactV1>(rawEvents.size());
+    Set<String> sourceHashes = new LinkedHashSet<String>();
+    long earliestDay = Math.max(0L, requestedDay - 1L);
+    for (Map<String, Object> rawEvent : rawEvents) {
+      PublicEventFactV1 event = parsePublicEventFact(rawEvent, currentDay, earliestDay);
+      if (!sourceHashes.add(event.sourceHash())) {
+        throw formatFailure("public event result contains duplicate sourceHash");
+      }
+      events.add(event);
+    }
+    return new PublicEventsReadResultV1(
+        observation, currentDay, Collections.unmodifiableList(events), eventCount, stateHash);
+  }
+
+  private static PublicEventFactV1 parsePublicEventFact(
+      Map<String, Object> value, long currentDay, long earliestDay) {
+    requireExactKeys(value, PUBLIC_EVENT_FACT_FIELDS, "public event fact");
+    String sourceHash = requiredSha256(value, "sourceHash");
+    long gameDay = requiredNonNegativeLong(value, "gameDay");
+    if (gameDay < earliestDay || gameDay > currentDay) {
+      throw formatFailure("public event gameDay is outside the requested signal window");
+    }
+    if (!requiredBoolean(value, "signalEligible")) {
+      throw formatFailure("persisted public event fact must be signal eligible");
+    }
+    String eventType = requiredText(value, "eventType");
+    String eventId = requiredText(value, "eventId");
+    String stage = nullableText(value, "stage");
+    String marketId = nullableText(value, "marketId");
+    String factionId = nullableText(value, "factionId");
+    if (stage == null || marketId == null || factionId == null) {
+      throw formatFailure("public event identity fields must be explicit strings");
+    }
+    List<String> relatedCommodityIds = requiredStringList(value, "relatedCommodityIds");
+    List<Map<String, Object>> rawPriceUpdates =
+        requiredObjectList(value, "priceUpdates", "public event price updates");
+    List<PublicPriceUpdateFactV1> priceUpdates =
+        new ArrayList<PublicPriceUpdateFactV1>(rawPriceUpdates.size());
+    for (Map<String, Object> rawPriceUpdate : rawPriceUpdates) {
+      priceUpdates.add(parsePublicPriceUpdateFact(rawPriceUpdate));
+    }
+    return new PublicEventFactV1(
+        sourceHash,
+        gameDay,
+        eventType,
+        eventId,
+        stage,
+        marketId,
+        factionId,
+        relatedCommodityIds,
+        priceUpdates);
+  }
+
+  private static PublicPriceUpdateFactV1 parsePublicPriceUpdateFact(Map<String, Object> value) {
+    requireExactKeys(value, PUBLIC_PRICE_UPDATE_FACT_FIELDS, "public price update fact");
+    String sourceHash = requiredSha256(value, "sourceHash");
+    String marketId = requiredText(value, "marketId");
+    String commodityId = requiredText(value, "commodityId");
+    String state = requiredText(value, "state");
+    if (!"CHEAP".equals(state)
+        && !"EXPENSIVE".equals(state)
+        && !"NORMAL".equals(state)
+        && !"UNKNOWN".equals(state)) {
+      throw formatFailure("public price update state is unsupported");
+    }
+    return new PublicPriceUpdateFactV1(
+        sourceHash,
+        marketId,
+        commodityId,
+        state,
+        nullableOptionalNonNegativeLong(value, "supplyPriceRaw"),
+        nullableOptionalNonNegativeLong(value, "demandPriceRaw"),
+        nullableOptionalNonNegativeLong(value, "demandRaw"),
+        nullableOptionalNonNegativeLong(value, "availableRaw"),
+        requiredNonNegativeLong(value, "timestamp"));
+  }
+
+  private static OptionalLong nullableOptionalNonNegativeLong(
+      Map<String, Object> object, String field) {
+    Long value = nullableNonNegativeLong(object, field);
+    if (value == null) {
+      return OptionalLong.empty();
+    }
+    return OptionalLong.of(value.longValue());
+  }
+
   private static CompanyDayResultV1 parseCompanyDayResult(HostEnvelopeV1 response) {
     Map<String, Object> result = requireHostResult(response);
     requireExactKeys(result, COMPANY_DAY_RESULT_FIELDS, "company day result");
@@ -16102,6 +16315,22 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
       throw new UnsupportedOperationException(
           "host runtime price history transport is not configured");
+    }
+
+    /** ABI132 公开事件事实幂等写入；测试替身可覆盖。 */
+    default String recordPublicEvent(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.recordPublicEventLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException("public event record transport is not configured");
+    }
+
+    /** ABI133 当前与前一游戏日公开事件只读窗口；测试替身可覆盖。 */
+    default String readPendingPublicEvents(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.readPendingPublicEventsLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException("public events read transport is not configured");
     }
 
     /** ABI120 committed 单 key 不透明快照导出。 */
@@ -19973,6 +20202,250 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     /** 返回结算后持仓哈希；账本重放无法恢复临时证据时为空。 */
     public Optional<String> afterPositionHash() {
       return Optional.ofNullable(afterPositionHash);
+    }
+  }
+
+  /** ABI132 公开事件事实写入结果。 */
+  public static final class PublicEventRecordResultV1 {
+    private final ObservationV1 observation;
+    private final String outcome;
+    private final String sourceHash;
+    private final long eventCount;
+    private final String publicEventsStateHash;
+
+    private PublicEventRecordResultV1(
+        ObservationV1 observation,
+        String outcome,
+        String sourceHash,
+        long eventCount,
+        String publicEventsStateHash) {
+      this.observation = Objects.requireNonNull(observation, "observation");
+      this.outcome = requireText(outcome, "outcome");
+      this.sourceHash = requireText(sourceHash, "sourceHash");
+      if (eventCount < 0L || eventCount > 4_294_967_295L) {
+        throw new IllegalArgumentException("eventCount exceeds the unsigned 32-bit range");
+      }
+      this.eventCount = eventCount;
+      this.publicEventsStateHash = requireText(publicEventsStateHash, "publicEventsStateHash");
+    }
+
+    public ObservationV1 observation() {
+      return observation;
+    }
+
+    public String outcome() {
+      return outcome;
+    }
+
+    public String sourceHash() {
+      return sourceHash;
+    }
+
+    public long eventCount() {
+      return eventCount;
+    }
+
+    public String publicEventsStateHash() {
+      return publicEventsStateHash;
+    }
+  }
+
+  /** ABI133 当前与前一游戏日公开事件窗口。 */
+  public static final class PublicEventsReadResultV1 {
+    private final ObservationV1 observation;
+    private final long currentDay;
+    private final List<PublicEventFactV1> events;
+    private final long eventCount;
+    private final String publicEventsStateHash;
+
+    private PublicEventsReadResultV1(
+        ObservationV1 observation,
+        long currentDay,
+        List<PublicEventFactV1> events,
+        long eventCount,
+        String publicEventsStateHash) {
+      this.observation = Objects.requireNonNull(observation, "observation");
+      if (currentDay < 0L || eventCount < 0L || eventCount > 4_294_967_295L) {
+        throw new IllegalArgumentException("public event window counters are invalid");
+      }
+      this.currentDay = currentDay;
+      this.events =
+          Collections.unmodifiableList(
+              new ArrayList<PublicEventFactV1>(Objects.requireNonNull(events, "events")));
+      this.eventCount = eventCount;
+      this.publicEventsStateHash = requireText(publicEventsStateHash, "publicEventsStateHash");
+    }
+
+    public ObservationV1 observation() {
+      return observation;
+    }
+
+    public long currentDay() {
+      return currentDay;
+    }
+
+    public List<PublicEventFactV1> events() {
+      return events;
+    }
+
+    public long eventCount() {
+      return eventCount;
+    }
+
+    public String publicEventsStateHash() {
+      return publicEventsStateHash;
+    }
+  }
+
+  /** 已从 Rust committed 状态还原的一条公开事件事实。 */
+  public static final class PublicEventFactV1 {
+    private final String sourceHash;
+    private final long gameDay;
+    private final String eventType;
+    private final String eventId;
+    private final String stage;
+    private final String marketId;
+    private final String factionId;
+    private final List<String> relatedCommodityIds;
+    private final List<PublicPriceUpdateFactV1> priceUpdates;
+
+    private PublicEventFactV1(
+        String sourceHash,
+        long gameDay,
+        String eventType,
+        String eventId,
+        String stage,
+        String marketId,
+        String factionId,
+        List<String> relatedCommodityIds,
+        List<PublicPriceUpdateFactV1> priceUpdates) {
+      this.sourceHash = requireText(sourceHash, "sourceHash");
+      if (gameDay < 0L) {
+        throw new IllegalArgumentException("gameDay must be non-negative");
+      }
+      this.gameDay = gameDay;
+      this.eventType = requireText(eventType, "eventType");
+      this.eventId = requireText(eventId, "eventId");
+      this.stage = Objects.requireNonNull(stage, "stage");
+      this.marketId = Objects.requireNonNull(marketId, "marketId");
+      this.factionId = Objects.requireNonNull(factionId, "factionId");
+      this.relatedCommodityIds =
+          Collections.unmodifiableList(
+              new ArrayList<String>(
+                  Objects.requireNonNull(relatedCommodityIds, "relatedCommodityIds")));
+      this.priceUpdates =
+          Collections.unmodifiableList(
+              new ArrayList<PublicPriceUpdateFactV1>(
+                  Objects.requireNonNull(priceUpdates, "priceUpdates")));
+    }
+
+    public String sourceHash() {
+      return sourceHash;
+    }
+
+    public long gameDay() {
+      return gameDay;
+    }
+
+    public String eventType() {
+      return eventType;
+    }
+
+    public String eventId() {
+      return eventId;
+    }
+
+    public String stage() {
+      return stage;
+    }
+
+    public String marketId() {
+      return marketId;
+    }
+
+    public String factionId() {
+      return factionId;
+    }
+
+    public List<String> relatedCommodityIds() {
+      return relatedCommodityIds;
+    }
+
+    public List<PublicPriceUpdateFactV1> priceUpdates() {
+      return priceUpdates;
+    }
+  }
+
+  /** 公开事件中持久化的单条价格更新事实。 */
+  public static final class PublicPriceUpdateFactV1 {
+    private final String sourceHash;
+    private final String marketId;
+    private final String commodityId;
+    private final String state;
+    private final OptionalLong supplyPriceRaw;
+    private final OptionalLong demandPriceRaw;
+    private final OptionalLong demandRaw;
+    private final OptionalLong availableRaw;
+    private final long timestamp;
+
+    private PublicPriceUpdateFactV1(
+        String sourceHash,
+        String marketId,
+        String commodityId,
+        String state,
+        OptionalLong supplyPriceRaw,
+        OptionalLong demandPriceRaw,
+        OptionalLong demandRaw,
+        OptionalLong availableRaw,
+        long timestamp) {
+      this.sourceHash = requireText(sourceHash, "sourceHash");
+      this.marketId = requireText(marketId, "marketId");
+      this.commodityId = requireText(commodityId, "commodityId");
+      this.state = requireText(state, "state");
+      this.supplyPriceRaw = Objects.requireNonNull(supplyPriceRaw, "supplyPriceRaw");
+      this.demandPriceRaw = Objects.requireNonNull(demandPriceRaw, "demandPriceRaw");
+      this.demandRaw = Objects.requireNonNull(demandRaw, "demandRaw");
+      this.availableRaw = Objects.requireNonNull(availableRaw, "availableRaw");
+      if (timestamp < 0L) {
+        throw new IllegalArgumentException("timestamp must be non-negative");
+      }
+      this.timestamp = timestamp;
+    }
+
+    public String sourceHash() {
+      return sourceHash;
+    }
+
+    public String marketId() {
+      return marketId;
+    }
+
+    public String commodityId() {
+      return commodityId;
+    }
+
+    public String state() {
+      return state;
+    }
+
+    public OptionalLong supplyPriceRaw() {
+      return supplyPriceRaw;
+    }
+
+    public OptionalLong demandPriceRaw() {
+      return demandPriceRaw;
+    }
+
+    public OptionalLong demandRaw() {
+      return demandRaw;
+    }
+
+    public OptionalLong availableRaw() {
+      return availableRaw;
+    }
+
+    public long timestamp() {
+      return timestamp;
     }
   }
 

@@ -1,5 +1,5 @@
 /*
- * 职责：保存单个 Campaign sector 内的运行时、持久化、钱包、产品观察节流和事件 journal 状态。
+ * 职责：保存单个 Campaign sector 内的运行时、持久化、钱包、产品观察节流和公开事件端口状态。
  * 生命周期：由 ListenerManager 以 transient listener 持有；切换战役、读档或 F8 重载时整体替换并关闭旧 authority。
  * 边界：不实现游戏回调，不写存档，不跨 sector 共享；静态 UI 入口只按当前 Global.getSector() 查找该对象。
  */
@@ -78,7 +78,7 @@ final class StarsectorCampaignSessionV1 {
   /** 新游戏引导是否正在等待玩家钱包出现。 */
   boolean freshBootstrapDeferred;
 
-  /** 当前战役的离散 Campaign listener journal；不进入存档。 */
+  /** 当前战役的公开事件端口；对象引用不存档，事件事实随 Rust live handle 保存。 */
   StarsectorCampaignEventJournalV1 campaignEventJournal;
 
   StarsectorCampaignSessionV1(SectorAPI sector) {

@@ -985,6 +985,18 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return cashSession.officialCloseHistory(instrumentId, throughGameDay, targetWindowDays);
   }
 
+  /** 将公开事件事实原子写入同一 Rust committed 状态。 */
+  public LiveRuntimeClientV1.PublicEventRecordResultV1 recordPublicEvent(String requestJson) {
+    requireOpen();
+    return liveRuntimeClient().recordPublicEvent(requestJson);
+  }
+
+  /** 只读查询当前与前一游戏日仍可参与市场信号的公开事件。 */
+  public LiveRuntimeClientV1.PublicEventsReadResultV1 readPendingPublicEvents(long currentDay) {
+    requireOpen();
+    return liveRuntimeClient().readPendingPublicEvents(currentDay);
+  }
+
   /** 预览玩家账户的商品 LONG 开仓。 */
   public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityOpen(
       String sourceModId, String commodityId, long quantityUnits) {

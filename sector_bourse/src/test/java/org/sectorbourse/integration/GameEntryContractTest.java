@@ -4118,6 +4118,39 @@ class GameEntryContractTest {
   }
 
   @Test
+  void campaignPublicEventsUseRustCommittedFactsInsteadOfJavaRingStorage() throws IOException {
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
+    String client =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "LiveRuntimeClientV1.java");
+    String journal =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorCampaignEventJournalV1.java");
+    String plugin =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+                + "SectorBourseModPlugin.java");
+
+    assertTrue(bridge.contains("LIVE_OPERATION_RECORD_PUBLIC_EVENT = 132"));
+    assertTrue(bridge.contains("LIVE_OPERATION_READ_PENDING_PUBLIC_EVENTS = 133"));
+    assertTrue(client.contains("recordPublicEvent(String requestJson)"));
+    assertTrue(client.contains("readPendingPublicEvents(long currentDay)"));
+    assertTrue(journal.contains("port.record(requestJson("));
+    assertTrue(journal.contains("port.readPending(currentDay)"));
+    assertFalse(journal.contains("ArrayDeque"));
+    assertFalse(journal.contains("DEFAULT_CAPACITY"));
+    assertTrue(
+        plugin.contains(
+            "new StarsectorCampaignEventJournalV1(SectorBourseModPlugin::currentTradingAuthority)"));
+    assertFalse(plugin.contains("journalCapacity"));
+  }
+
+  @Test
   void companyFinancialsUseMarketCapScaleAndFrozenShares() throws IOException {
     String plugin =
         read(

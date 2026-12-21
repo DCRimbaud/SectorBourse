@@ -18,6 +18,7 @@
 //!   ABI129 以无状态单入口统一归一玩家运行时设置并返回逐项回退诊断。
 //!   ABI130 以无状态单入口统一冻结、规范编解码开局配置并核对估值政策版本与哈希。
 //!   ABI131 以无状态单入口把经济快照、公司投影与公开事件合成为公开市场信号批次。
+//!   ABI132 原子写入影响市场信号的公开事件事实；ABI133 只读返回当前及前一游戏日的信号窗口。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -207,6 +208,10 @@ pub const LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY: jint = 129;
 pub const LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION: jint = 130;
 /// ABI131：无状态把经济快照、公司投影与公开事件观察合成为按标的分组的公开市场信号批次。
 pub const LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES: jint = 131;
+/// ABI132：以来源哈希幂等写入公开事件事实，并在内容变化时原子更新 committed 状态。
+pub const LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT: jint = 132;
+/// ABI133：只读返回当前及前一游戏日仍可参与市场信号的公开事件事实。
+pub const LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS: jint = 133;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1106,6 +1111,16 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT if handle_id != 0 => {
+            Ok(live_runtime_handle::record_public_event(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS if handle_id != 0 => Ok(
+            live_runtime_handle::read_pending_public_events(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT
+        | LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1164,6 +1179,7 @@ fn is_mutating_live_operation(operation: jint) -> bool {
             | LIVE_BUFFER_OPERATION_TERMINATION_COMMAND
             | LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION
             | LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION
+            | LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT
             | LIVE_BUFFER_OPERATION_CLOSE
     )
 }
@@ -1348,10 +1364,11 @@ mod tests {
         LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
         LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
         LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY,
+        LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS,
         LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG, LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES,
         LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT,
-        LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE, LIVE_BUFFER_OPERATION_REPAY_DEBT,
-        LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES,
+        LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE, LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT,
+        LIVE_BUFFER_OPERATION_REPAY_DEBT, LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES,
         LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY,
         LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY,
         LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
@@ -1732,6 +1749,34 @@ mod tests {
         )
         .expect("invalid request response");
         assert!(invalid.contains("\"diagnosticCode\":\"SXB-PUBLIC-SIGNAL-SOURCE-REQUEST\""));
+    }
+
+    #[test]
+    fn public_event_facts_use_handle_abi_132_and_133() {
+        assert_eq!(LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT, 132);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS, 133);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS
+        ));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                0,
+                LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                0,
+                LIVE_BUFFER_OPERATION_READ_PENDING_PUBLIC_EVENTS,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
     }
 
     #[test]

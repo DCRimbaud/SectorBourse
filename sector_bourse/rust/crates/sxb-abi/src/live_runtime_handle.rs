@@ -141,6 +141,8 @@ mod price_direction_color;
 mod product_index_definition_planner;
 #[path = "live_runtime_product_quotes.rs"]
 mod product_quotes;
+#[path = "live_runtime_public_events.rs"]
+mod public_events;
 #[path = "live_runtime_public_market_signal_interpreter.rs"]
 mod public_market_signal_interpreter;
 #[path = "live_runtime_public_market_signal_sources.rs"]
@@ -220,6 +222,7 @@ pub(super) use product_quotes::{
     install_product_quotes, observe_product_quotes, read_product_index_levels,
     read_product_quote_snapshot, read_product_quotes,
 };
+pub(super) use public_events::{read_pending_public_events, record_public_event};
 pub(crate) use public_market_signal_interpreter::interpret_json as interpret_public_market_signal_json;
 pub(crate) use public_market_signal_sources::adapt_json as adapt_public_market_signal_sources_json;
 pub(crate) use risk_event_timeline_projection::project_json as project_risk_event_timeline_json;
@@ -242,12 +245,12 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::{self, ThreadId};
 use sxb_application::{
     decode_host_runtime_bootstrap_json, decode_live_market_state, encode_live_market_state,
-    live_committed_state_hash_v3, live_committed_state_hash_v4,
-    validate_live_market_side_domain_clock_state, CampaignStartConfigurationV1,
-    HostRuntimeBootstrapResultV1, LiveCashStockRuntimeV1, LiveMarketSideDomainStateV1,
-    LiveMarketStateV1, LiveMarketViewV1, LiveOrderPreviewV1, LiveRuntimeError,
-    LiveRuntimeErrorCode, LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
-    WalletShortTransactionOwnerV1,
+    live_committed_state_hash_v3, live_committed_state_hash_v4, live_committed_state_hash_v5,
+    pending_public_events::PublicEventStoreV1, validate_live_market_side_domain_clock_state,
+    CampaignStartConfigurationV1, HostRuntimeBootstrapResultV1, LiveCashStockRuntimeV1,
+    LiveMarketSideDomainStateV1, LiveMarketStateV1, LiveMarketViewV1, LiveOrderPreviewV1,
+    LiveRuntimeError, LiveRuntimeErrorCode, LiveTerminationSettlementCommandV1,
+    LiveTerminationSettlementReceiptV1, WalletShortTransactionOwnerV1,
 };
 use sxb_corporate::{
     decode_company_catalog, decode_company_day_snapshot, decode_company_lifecycle_snapshot,
@@ -310,6 +313,7 @@ struct LiveCommittedStateV1 {
     campaign_start_configuration: Option<CampaignStartConfigurationV1>,
     termination_events: Option<Arc<SharedTerminationEvents>>,
     termination_store: Option<Arc<SharedTerminationWorkflow>>,
+    public_events: Option<Arc<PublicEventStoreV1>>,
 }
 
 impl LiveCommittedStateV1 {
@@ -350,7 +354,29 @@ impl LiveCommittedStateV1 {
             .termination_store
             .as_deref()
             .map(|value| value.workflow.store_snapshot().state_hash());
-        let result = if let Some(configuration) = self.campaign_start_configuration.as_ref() {
+        let public_events = self
+            .public_events
+            .as_deref()
+            .map(PublicEventStoreV1::state_hash);
+        let result = if let Some(public_events) = public_events {
+            live_committed_state_hash_v5(
+                runtime_state_hash,
+                self.market.state_hash(),
+                self.primary_instrument_id.as_deref(),
+                self.bootstrap_hash.as_deref(),
+                product_catalog,
+                product_quotes,
+                fund_runtime,
+                dividend_runtime,
+                company_lifecycle,
+                termination_events,
+                termination_store,
+                self.campaign_start_configuration
+                    .as_ref()
+                    .map(CampaignStartConfigurationV1::state_hash),
+                Some(public_events),
+            )
+        } else if let Some(configuration) = self.campaign_start_configuration.as_ref() {
             live_committed_state_hash_v4(
                 runtime_state_hash,
                 self.market.state_hash(),
@@ -1669,6 +1695,7 @@ pub(crate) fn bootstrap_host_runtime(source: &str) -> String {
             campaign_start_configuration,
             termination_events,
             termination_store,
+            public_events: None,
         };
         let (handle_id, observation) = match create_committed_handle(committed) {
             Ok(value) => value,
@@ -1721,6 +1748,8 @@ struct CommittedRestoreRequest {
     termination_store_json: Option<String>,
     #[serde(default)]
     campaign_start_configuration_json: Option<Box<RawValue>>,
+    #[serde(default)]
+    public_events_json: Option<Box<RawValue>>,
 }
 
 struct CommittedStateRestoreParts<'a> {
@@ -1739,6 +1768,7 @@ struct CommittedStateRestoreParts<'a> {
     termination_events_json: Option<&'a str>,
     termination_store_json: Option<&'a str>,
     campaign_start_configuration_json: Option<&'a str>,
+    public_events_json: Option<&'a str>,
 }
 
 fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFailure> {
@@ -1780,6 +1810,7 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             .campaign_start_configuration_json
             .as_deref()
             .map(RawValue::get),
+        public_events_json: request.public_events_json.as_deref().map(RawValue::get),
     };
     restore_committed_state_parts(&parts)
 }
@@ -2169,6 +2200,19 @@ fn restore_committed_state_parts(
             })
         })
         .transpose()?;
+    let public_events = parts
+        .public_events_json
+        .map(|source| {
+            PublicEventStoreV1::decode_snapshot(source)
+                .map(Arc::new)
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-PUBLIC-EVENT",
+                        format!("committed restore public events: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
     let committed = LiveCommittedStateV1 {
         runtime,
         market,
@@ -2182,6 +2226,7 @@ fn restore_committed_state_parts(
         campaign_start_configuration,
         termination_events,
         termination_store,
+        public_events,
     };
     if let Some(expected) = parts.committed_state_hash {
         let snapshot = committed

@@ -261,6 +261,16 @@ final class LiveRuntimeNativeTransportV1 implements LiveRuntimeClientV1.Transpor
   }
 
   @Override
+  public String recordPublicEvent(long handleId, String requestJson) {
+    return SectorBourseNativeBridge.recordPublicEventLiveCashStock(handleId, requestJson);
+  }
+
+  @Override
+  public String readPendingPublicEvents(long handleId, String requestJson) {
+    return SectorBourseNativeBridge.readPendingPublicEventsLiveCashStock(handleId, requestJson);
+  }
+
+  @Override
   public String exportCommittedSnapshot(long handleId) {
     return SectorBourseNativeBridge.exportCommittedSnapshotLiveCashStock(handleId);
   }

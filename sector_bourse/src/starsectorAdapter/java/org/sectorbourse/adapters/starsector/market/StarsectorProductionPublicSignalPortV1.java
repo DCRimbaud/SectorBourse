@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GamePublicEventObservation;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
@@ -20,6 +21,8 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 
 /** 生产公开事件与经济事实的组合端口。 */
 public final class StarsectorProductionPublicSignalPortV1 implements ProductionPublicSignalPortV1 {
+  private static final Logger LOG = Logger.getLogger(StarsectorProductionPublicSignalPortV1.class);
+
   private final StarsectorPublicMarketSignalObserver eventObserver;
   private final StarsectorPublicMarketSignalAdapter signalAdapter;
   private final StarsectorCampaignEventJournalV1 campaignEventJournal;
@@ -63,8 +66,12 @@ public final class StarsectorProductionPublicSignalPortV1 implements ProductionP
     for (GamePublicEventObservation event : managedEvents) {
       merged.put(event.sourceHash(), event);
     }
-    for (GamePublicEventObservation event : campaignEventJournal.observationsForSignal(gameDay)) {
-      merged.put(event.sourceHash(), event);
+    try {
+      for (GamePublicEventObservation event : campaignEventJournal.observationsForSignal(gameDay)) {
+        merged.put(event.sourceHash(), event);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("Sector Bourse skipped persisted public events because the read failed.", failure);
     }
     return signalAdapter.adapt(economy, projections, gameDay, merged.values());
   }

@@ -7,12 +7,16 @@ package org.sectorbourse.adapters.starsector.observation;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.persistence.memory.StrictJson;
 
 class StarsectorCampaignEventListenerLifecycleV1Test {
   @Test
@@ -73,36 +77,87 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
   }
 
   @Test
-  void journalDeduplicatesBySourceAndExpiresAfterOnePreviousDay() {
-    StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(2);
+  void journalForwardsRecordRequestAndReturnsOnlyPersistedChanges() {
+    FakePort port = new FakePort();
+    StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(port);
     GamePublicEventObservation event = event("listener.player_market_transaction", "event-a");
+    port.recordOutcome =
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", event.sourceHash());
 
-    assertTrue(journal.record(10L, false, event));
     assertTrue(journal.record(10L, true, event));
+    Map<String, Object> request = StrictJson.parseObject(port.capturedRecordRequest);
+    assertEquals(10L, request.get("gameDay"));
+    assertEquals(Boolean.TRUE, request.get("signalEligible"));
+    assertEquals("listener.player_market_transaction", request.get("eventType"));
+    assertEquals("event-a", request.get("eventId"));
+    assertEquals("signal_attention", request.get("stage"));
+    assertEquals("hegemony", request.get("factionId"));
+
+    port.recordOutcome =
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("DUPLICATE", event.sourceHash());
     assertFalse(journal.record(10L, true, event));
-    assertEquals(1, journal.size());
-    assertEquals(Collections.singletonList(event), journal.observationsForSignal(10L));
-    assertEquals(Collections.singletonList(event), journal.observationsForSignal(11L));
-    assertTrue(journal.observationsForSignal(12L).isEmpty());
+    int callsBeforeDiagnostic = port.recordCalls;
+    assertFalse(journal.record(10L, false, event));
+    assertEquals(callsBeforeDiagnostic, port.recordCalls);
+
+    port.recordOutcome =
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", "0".repeat(64));
+    assertThrows(IllegalStateException.class, () -> journal.record(10L, true, event));
   }
 
   @Test
-  void journalEvictsOldestWhenCapacityIsReached() {
-    StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(1);
+  void journalReturnsRustWindowOrderWithoutLocalStorage() {
+    FakePort port = new FakePort();
+    StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(port);
     GamePublicEventObservation first = event("listener.player_market_opened", "event-open");
     GamePublicEventObservation second = event("listener.player_battle_finished", "event-battle");
+    List<GamePublicEventObservation> rustOrdered = Arrays.asList(second, first);
+    port.readWindow = new StarsectorCampaignEventJournalV1.ReadWindowV1(10L, rustOrdered);
 
-    journal.record(1L, false, first);
-    journal.record(2L, true, second);
+    assertEquals(rustOrdered, journal.observationsForSignal(10L));
+    assertEquals(10L, port.capturedReadDay);
 
-    assertEquals(1, journal.size());
-    assertEquals(Collections.singletonList(second), journal.recent(1));
-    assertEquals(Collections.singletonList(second), journal.observationsForSignal(2L));
+    port.readWindow = null;
+    assertTrue(journal.observationsForSignal(11L).isEmpty());
+    assertEquals(11L, port.capturedReadDay);
+
+    port.readWindow = new StarsectorCampaignEventJournalV1.ReadWindowV1(12L, rustOrdered);
+    assertThrows(IllegalStateException.class, () -> journal.observationsForSignal(11L));
+  }
+
+  @Test
+  void unboundJournalFailsOpenWithoutLocalBuffering() {
+    StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1();
+    GamePublicEventObservation event = event("listener.player_market_transaction", "event-a");
+
+    assertFalse(journal.record(10L, true, event));
+    assertTrue(journal.observationsForSignal(10L).isEmpty());
   }
 
   private static GamePublicEventObservation event(String type, String id) {
     return new GamePublicEventObservation(
         type, id, "signal_attention", "", "hegemony", Collections.<String>emptyList());
+  }
+
+  private static final class FakePort implements StarsectorCampaignEventJournalV1.PortV1 {
+    private String capturedRecordRequest;
+    private long capturedReadDay = Long.MIN_VALUE;
+    private int recordCalls;
+    private StarsectorCampaignEventJournalV1.RecordOutcomeV1 recordOutcome;
+    private StarsectorCampaignEventJournalV1.ReadWindowV1 readWindow;
+
+    @Override
+    public StarsectorCampaignEventJournalV1.RecordOutcomeV1 record(String requestJson) {
+      recordCalls++;
+      capturedRecordRequest = requestJson;
+      return recordOutcome;
+    }
+
+    @Override
+    public StarsectorCampaignEventJournalV1.ReadWindowV1 readPending(long currentDay) {
+      capturedReadDay = currentDay;
+      return readWindow;
+    }
   }
 
   private static final class FakeRegistry

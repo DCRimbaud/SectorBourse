@@ -26,7 +26,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, value::RawValue};
-use sxb_application::encode_live_market_state;
+use sxb_application::{encode_live_market_state, pending_public_events::PublicEventStoreV1};
 use sxb_corporate::{
     encode_company_catalog, encode_company_day_snapshot, encode_dividend_runtime_snapshot,
 };
@@ -66,6 +66,8 @@ struct CommittedSnapshotDocument {
     termination_store: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     campaign_start_configuration: Option<Box<RawValue>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    public_events: Option<Box<RawValue>>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -227,6 +229,17 @@ fn encode_committed_document(
             )
         })
         .transpose()?;
+    let public_events_json = committed
+        .public_events
+        .as_deref()
+        .map(PublicEventStoreV1::encode_snapshot)
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-PUBLIC-EVENT",
+                format!("snapshot public events: {error}"),
+            )
+        })?;
     let document = CommittedSnapshotDocument {
         schema_version: COMMITTED_SNAPSHOT_SCHEMA_VERSION,
         observation: CommittedSnapshotObservation {
@@ -266,6 +279,9 @@ fn encode_committed_document(
             .map(|source| parse_raw(source, "SXB-LIVE-SNAPSHOT", "termination store"))
             .transpose()?,
         campaign_start_configuration,
+        public_events: public_events_json
+            .map(|source| parse_raw(source, "SXB-LIVE-SNAPSHOT", "public events"))
+            .transpose()?,
     };
     serde_json::to_string(&document)
         .map_err(|error| canonical_failure("committed snapshot document", error))
@@ -337,6 +353,7 @@ fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, L
             .campaign_start_configuration
             .as_deref()
             .map(RawValue::get),
+        public_events_json: document.public_events.as_deref().map(RawValue::get),
     };
     let committed = restore_committed_state_parts(&parts)?;
     let actual_observation =

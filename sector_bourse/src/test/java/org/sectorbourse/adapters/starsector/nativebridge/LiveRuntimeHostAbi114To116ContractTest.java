@@ -96,6 +96,8 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertEquals(
         124, bridge.getField("LIVE_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY").getInt(null));
     assertEquals(130, bridge.getField("LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION").getInt(null));
+    assertEquals(132, bridge.getField("LIVE_OPERATION_RECORD_PUBLIC_EVENT").getInt(null));
+    assertEquals(133, bridge.getField("LIVE_OPERATION_READ_PENDING_PUBLIC_EVENTS").getInt(null));
 
     Method bootstrap = bridge.getMethod("bootstrapHostRuntimeBuffered", String.class);
     Method readView =
@@ -118,6 +120,10 @@ class LiveRuntimeHostAbi114To116ContractTest {
         bridge.getMethod("readHostRuntimePriceHistoryLiveCashStock", long.class, String.class);
     Method campaignStartConfiguration =
         bridge.getMethod("resolveCampaignStartConfiguration", String.class);
+    Method recordPublicEvent =
+        bridge.getMethod("recordPublicEventLiveCashStock", long.class, String.class);
+    Method readPendingPublicEvents =
+        bridge.getMethod("readPendingPublicEventsLiveCashStock", long.class, String.class);
     assertTrue(bootstrap.getReturnType().equals(String.class));
     assertTrue(readView.getReturnType().equals(String.class));
     assertTrue(observe.getReturnType().equals(String.class));
@@ -130,6 +136,8 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertTrue(executeNpcTermination.getReturnType().equals(String.class));
     assertTrue(readHostHistory.getReturnType().equals(String.class));
     assertTrue(campaignStartConfiguration.getReturnType().equals(String.class));
+    assertTrue(recordPublicEvent.getReturnType().equals(String.class));
+    assertTrue(readPendingPublicEvents.getReturnType().equals(String.class));
     Class<?> handle =
         Class.forName(
             "org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge$LiveCashStockHandle",
