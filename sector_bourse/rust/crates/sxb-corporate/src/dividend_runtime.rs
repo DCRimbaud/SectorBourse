@@ -4,11 +4,12 @@
 //!
 //! 职责：
 //!   在现有 `DividendRegistryV1` 上协调服务日推进、记录日持仓冻结、支付批次、
-//!   外部结算回执、action 支付终态和运行时规范状态。
+//!   外部结算回执、action 支付终态、自动月报/显式分红唯一入账域 claim 和运行时规范状态。
 //!
 //! 边界与不变量：
 //!   不复制 action/claim 公式；记录日只能消费当时冻结输入；空头生成 payable，
-//!   多头生成 receivable；缺失外部交易身份不能标记已支付；不读取游戏、UI 或账本。
+//!   多头生成 receivable；缺失外部交易身份不能标记已支付；同一 `(account, instrument, period)`
+//!   只能属于一个可支付域；周期与月末归属只由本模块的固定历法函数计算，不读取游戏、UI 或账本。
 //!
 //! 失败恢复：
 //!   所有写操作先修改候选 owner，全部校验通过后才替换；支付失败和部分支付保留可重试回执，
@@ -18,14 +19,14 @@
 //!   当前支付回执只保留每 claim 最新聚合状态，完整账本历史仍由外层账本 owner 保存；
 //!   live runtime 必须把外部交易身份、账本提交和本快照保存纳入同一提交围栏。
 //!
-//! 最近修改：2026-12-20 16:36:00 +08:00
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 
 use sxb_canonical::CanonicalWriter;
-use sxb_types::Money;
+use sxb_types::{Money, Price};
 
 use crate::dividend::{
     DividendActionStatusV1, DividendActionV1, DividendClaimStatusV1, DividendClaimV1,
@@ -33,7 +34,11 @@ use crate::dividend::{
 };
 
 /// 分红运行时快照 schema。
-pub const DIVIDEND_RUNTIME_SCHEMA_VERSION: u32 = 1;
+pub const DIVIDEND_RUNTIME_SCHEMA_VERSION: u32 = 2;
+/// 自动月报域领取收益的稳定 owner 身份。
+pub const MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1: &str = "starsector.monthly-report-income-v1";
+/// 显式公告域 claim 的策略版本。
+pub const EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1: &str = "explicit-dividend-action-v1";
 /// 单 owner 允许的最大公告数量。
 pub const MAX_DIVIDEND_ACTIONS_V1: usize = 4_096;
 /// 单 owner 允许的最大 claim 数量。
@@ -43,7 +48,11 @@ pub const MAX_DIVIDEND_PAYMENT_RECEIPTS_V1: usize = 100_000;
 /// 单 owner 允许的最大快照字节数。
 pub const MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1: usize = 32 * 1024 * 1024;
 
-const RUNTIME_STATE_DOMAIN: &str = "SXB_DIVIDEND_RUNTIME_V1";
+pub(crate) const LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION: u32 = 1;
+const GAME_DAYS_PER_DIVIDEND_PERIOD_V1: u64 = 30;
+const RUNTIME_STATE_DOMAIN: &str = "SXB_DIVIDEND_RUNTIME_V2";
+const LEGACY_RUNTIME_STATE_DOMAIN: &str = "SXB_DIVIDEND_RUNTIME_V1";
+const DOMAIN_CLAIM_HASH_DOMAIN: &str = "SXB_DIVIDEND_INCOME_DOMAIN_CLAIM_V1";
 const RECORD_INPUT_DOMAIN: &str = "SXB_DIVIDEND_RECORD_INPUT_V1";
 const RECORD_RECEIPT_DOMAIN: &str = "SXB_DIVIDEND_RECORD_RECEIPT_V1";
 const PAYMENT_RECEIPT_DOMAIN: &str = "SXB_DIVIDEND_PAYMENT_RECEIPT_V1";
@@ -51,6 +60,503 @@ const PAYMENT_BATCH_DOMAIN: &str = "SXB_DIVIDEND_PAYMENT_BATCH_V1";
 
 /// 按 `instrumentId -> accountId -> signedUnits` 表示的一份记录日持仓输入。
 pub type DividendPositionSnapshotV1 = BTreeMap<String, BTreeMap<String, i64>>;
+
+/// 单一权益某一奖金周期的唯一入账域类型。
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum DividendIncomeDomainKindV1 {
+    /// 原版 MonthlyReport 自动模拟月股息。
+    MonthlyReport,
+    /// Rust 显式公告或真实公司行动的分红支付。
+    ExplicitDividend,
+}
+
+impl DividendIncomeDomainKindV1 {
+    /// 返回稳定持久化名称。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::MonthlyReport => "MONTHLY_REPORT",
+            Self::ExplicitDividend => "EXPLICIT_DIVIDEND",
+        }
+    }
+}
+
+/// 分红入账域 claim 的严格键。
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct DividendIncomeDomainKeyV1 {
+    account_id: String,
+    instrument_id: String,
+    period: u64,
+}
+
+impl DividendIncomeDomainKeyV1 {
+    /// 创建经过标识与周期校验的域 claim 键。
+    pub fn new(
+        account_id: String,
+        instrument_id: String,
+        period: u64,
+    ) -> Result<Self, DividendRuntimeError> {
+        Ok(Self {
+            account_id: require_identifier(account_id, "domainClaim.accountId", 160)?,
+            instrument_id: require_identifier(instrument_id, "domainClaim.instrumentId", 128)?,
+            period: validate_period(period)?,
+        })
+    }
+
+    /// 返回账户身份。
+    #[must_use]
+    pub fn account_id(&self) -> &str {
+        &self.account_id
+    }
+
+    /// 返回标的身份。
+    #[must_use]
+    pub fn instrument_id(&self) -> &str {
+        &self.instrument_id
+    }
+
+    /// 返回零起算的月度周期序号。
+    #[must_use]
+    pub const fn period(&self) -> u64 {
+        self.period
+    }
+}
+
+/// 一次月报刷新相对当前宿主时钟的周期归属。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MonthlyReportPeriodResolutionV1 {
+    period: u64,
+    closes_month: bool,
+}
+
+impl MonthlyReportPeriodResolutionV1 {
+    /// 返回本次刷新归属的零起算月度周期。
+    #[must_use]
+    pub const fn period(self) -> u64 {
+        self.period
+    }
+
+    /// 返回本次刷新是否正在提交上一份月报。
+    #[must_use]
+    pub const fn closes_month(self) -> bool {
+        self.closes_month
+    }
+}
+
+/// 月度模拟股息在单个权益上的领取输入。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DividendMonthlyReportClaimLineV1 {
+    instrument_id: String,
+    signed_units: i64,
+    clean_mark_raw: i64,
+    amount_minor_units: i64,
+    payable: bool,
+}
+
+impl DividendMonthlyReportClaimLineV1 {
+    /// 创建一条已由 Rust 投影得到的月度股息领取输入。
+    pub fn new(
+        instrument_id: String,
+        signed_units: i64,
+        clean_mark_raw: i64,
+        amount_minor_units: i64,
+        payable: bool,
+    ) -> Result<Self, DividendRuntimeError> {
+        let instrument_id = require_identifier(instrument_id, "monthlyClaim.instrumentId", 128)?;
+        if signed_units == 0 || payable != (signed_units < 0) {
+            return Err(invalid_input(
+                "monthlyClaim.signedUnits",
+                "monthly claim direction does not match non-zero signed units",
+            ));
+        }
+        Price::from_raw(clean_mark_raw)
+            .map_err(|_| invalid_input("monthlyClaim.cleanMarkRaw", "clean mark is invalid"))?;
+        if amount_minor_units <= 0 {
+            return Err(invalid_input(
+                "monthlyClaim.amountMinorUnits",
+                "monthly claim amount must be positive",
+            ));
+        }
+        Ok(Self {
+            instrument_id,
+            signed_units,
+            clean_mark_raw,
+            amount_minor_units,
+            payable,
+        })
+    }
+
+    /// 返回标的身份。
+    #[must_use]
+    pub fn instrument_id(&self) -> &str {
+        &self.instrument_id
+    }
+
+    /// 返回带符号净持仓。
+    #[must_use]
+    pub const fn signed_units(&self) -> i64 {
+        self.signed_units
+    }
+
+    /// 返回洁净收盘价原始单位。
+    #[must_use]
+    pub const fn clean_mark_raw(&self) -> i64 {
+        self.clean_mark_raw
+    }
+
+    /// 返回正数金额最小货币单位。
+    #[must_use]
+    pub const fn amount_minor_units(&self) -> i64 {
+        self.amount_minor_units
+    }
+
+    /// 返回空头应付方向。
+    #[must_use]
+    pub const fn payable(&self) -> bool {
+        self.payable
+    }
+}
+
+/// 单条分红入账域 claim 的持久化闭合记录。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DividendIncomeDomainClaimV1 {
+    domain: DividendIncomeDomainKindV1,
+    account_id: String,
+    instrument_id: String,
+    period: u64,
+    owner_id: String,
+    record_day: u64,
+    pay_day: u64,
+    signed_units: i64,
+    clean_mark_raw: i64,
+    amount_minor_units: i64,
+    payable: bool,
+    policy_version: String,
+    payload_hash: String,
+}
+
+impl DividendIncomeDomainClaimV1 {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts(
+        domain: DividendIncomeDomainKindV1,
+        account_id: String,
+        instrument_id: String,
+        period: u64,
+        owner_id: String,
+        record_day: u64,
+        pay_day: u64,
+        signed_units: i64,
+        clean_mark_raw: i64,
+        amount_minor_units: i64,
+        payable: bool,
+        policy_version: String,
+        payload_hash: String,
+    ) -> Result<Self, DividendRuntimeError> {
+        let period = validate_period(period)?;
+        require_java_long(record_day, "domainClaim.recordDay")?;
+        require_java_long(pay_day, "domainClaim.payDay")?;
+        if signed_units == 0 || payable != (signed_units < 0) || amount_minor_units <= 0 {
+            return Err(corrupted("dividend domain claim payload is invalid"));
+        }
+        match domain {
+            DividendIncomeDomainKindV1::MonthlyReport => {
+                Price::from_raw(clean_mark_raw)
+                    .map_err(|_| corrupted("monthly dividend domain claim mark is invalid"))?;
+            }
+            DividendIncomeDomainKindV1::ExplicitDividend => {
+                if clean_mark_raw != 0 {
+                    return Err(corrupted(
+                        "explicit dividend domain claim must not carry a valuation mark",
+                    ));
+                }
+            }
+        }
+        let value = Self {
+            domain,
+            account_id: require_identifier(account_id, "domainClaim.accountId", 160)?,
+            instrument_id: require_identifier(instrument_id, "domainClaim.instrumentId", 128)?,
+            period,
+            owner_id: require_identifier(owner_id, "domainClaim.ownerId", 128)?,
+            record_day,
+            pay_day,
+            signed_units,
+            clean_mark_raw,
+            amount_minor_units,
+            payable,
+            policy_version: require_identifier(policy_version, "domainClaim.policyVersion", 128)?,
+            payload_hash: require_hash(payload_hash, "domainClaim.payloadHash")?,
+        };
+        value.validate()?;
+        Ok(value)
+    }
+
+    fn monthly_report(
+        account_id: &str,
+        reporting_day: u64,
+        policy_version: &str,
+        line: &DividendMonthlyReportClaimLineV1,
+    ) -> Result<Self, DividendRuntimeError> {
+        let resolution = resolve_monthly_report_period(reporting_day)?;
+        if !resolution.closes_month {
+            return Err(invalid_day(
+                "monthlyClaim.reportingDay",
+                "monthly report claim requires a month-closing callback day",
+            ));
+        }
+        let mut value = Self {
+            domain: DividendIncomeDomainKindV1::MonthlyReport,
+            account_id: require_identifier(account_id.to_owned(), "domainClaim.accountId", 160)?,
+            instrument_id: line.instrument_id.clone(),
+            period: resolution.period,
+            owner_id: MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1.to_owned(),
+            record_day: reporting_day,
+            pay_day: reporting_day,
+            signed_units: line.signed_units,
+            clean_mark_raw: line.clean_mark_raw,
+            amount_minor_units: line.amount_minor_units,
+            payable: line.payable,
+            policy_version: require_identifier(
+                policy_version.to_owned(),
+                "domainClaim.policyVersion",
+                128,
+            )?,
+            payload_hash: String::new(),
+        };
+        value.payload_hash = value.compute_payload_hash()?;
+        Ok(value)
+    }
+
+    fn explicit_dividend(
+        action: &DividendActionV1,
+        claim: &DividendClaimV1,
+    ) -> Result<Self, DividendRuntimeError> {
+        let period = explicit_dividend_period(action.record_day())?;
+        let signed_units = match claim.direction() {
+            DividendEntitlementDirectionV1::Receivable => claim.quantity_units(),
+            DividendEntitlementDirectionV1::Payable => claim
+                .quantity_units()
+                .checked_neg()
+                .ok_or_else(|| corrupted("dividend claim quantity cannot be negated"))?,
+        };
+        let mut value = Self {
+            domain: DividendIncomeDomainKindV1::ExplicitDividend,
+            account_id: require_identifier(
+                claim.account_id().to_owned(),
+                "domainClaim.accountId",
+                160,
+            )?,
+            instrument_id: claim.instrument_id().to_owned(),
+            period,
+            owner_id: action.action_id().to_owned(),
+            record_day: claim.record_day(),
+            pay_day: action.pay_day(),
+            signed_units,
+            clean_mark_raw: 0,
+            amount_minor_units: claim.amount().minor_units(),
+            payable: claim.direction() == DividendEntitlementDirectionV1::Payable,
+            policy_version: EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1.to_owned(),
+            payload_hash: String::new(),
+        };
+        value.payload_hash = value.compute_payload_hash()?;
+        Ok(value)
+    }
+
+    fn rekeyed(&self, instrument_id: String) -> Result<Self, DividendRuntimeError> {
+        let mut claim = self.clone();
+        claim.instrument_id = require_identifier(instrument_id, "domainClaim.instrumentId", 128)?;
+        claim.payload_hash = claim.compute_payload_hash()?;
+        claim.validate()?;
+        Ok(claim)
+    }
+
+    /// 返回入账域类型。
+    #[must_use]
+    pub const fn domain(&self) -> DividendIncomeDomainKindV1 {
+        self.domain
+    }
+
+    /// 返回账户身份。
+    #[must_use]
+    pub fn account_id(&self) -> &str {
+        &self.account_id
+    }
+
+    /// 返回标的身份。
+    #[must_use]
+    pub fn instrument_id(&self) -> &str {
+        &self.instrument_id
+    }
+
+    /// 返回零起算的月度周期。
+    #[must_use]
+    pub const fn period(&self) -> u64 {
+        self.period
+    }
+
+    /// 返回稳定 owner 身份。
+    #[must_use]
+    pub fn owner_id(&self) -> &str {
+        &self.owner_id
+    }
+
+    /// 返回记录日或月报结算归属日。
+    #[must_use]
+    pub const fn record_day(&self) -> u64 {
+        self.record_day
+    }
+
+    /// 返回支付日或月报结算归属日。
+    #[must_use]
+    pub const fn pay_day(&self) -> u64 {
+        self.pay_day
+    }
+
+    /// 返回带符号持仓数量。
+    #[must_use]
+    pub const fn signed_units(&self) -> i64 {
+        self.signed_units
+    }
+
+    /// 返回自动月报使用的洁净价；显式公告为 0。
+    #[must_use]
+    pub const fn clean_mark_raw(&self) -> i64 {
+        self.clean_mark_raw
+    }
+
+    /// 返回正数金额最小货币单位。
+    #[must_use]
+    pub const fn amount_minor_units(&self) -> i64 {
+        self.amount_minor_units
+    }
+
+    /// 返回空头应付方向。
+    #[must_use]
+    pub const fn payable(&self) -> bool {
+        self.payable
+    }
+
+    /// 返回策略版本。
+    #[must_use]
+    pub fn policy_version(&self) -> &str {
+        &self.policy_version
+    }
+
+    /// 返回闭合载荷哈希。
+    #[must_use]
+    pub fn payload_hash(&self) -> &str {
+        &self.payload_hash
+    }
+
+    pub(crate) fn key(&self) -> Result<DividendIncomeDomainKeyV1, DividendRuntimeError> {
+        DividendIncomeDomainKeyV1::new(
+            self.account_id.clone(),
+            self.instrument_id.clone(),
+            self.period,
+        )
+    }
+
+    fn validate(&self) -> Result<(), DividendRuntimeError> {
+        require_identifier(self.account_id.clone(), "domainClaim.accountId", 160)?;
+        require_identifier(self.instrument_id.clone(), "domainClaim.instrumentId", 128)?;
+        validate_period(self.period)?;
+        require_identifier(self.owner_id.clone(), "domainClaim.ownerId", 128)?;
+        require_java_long(self.record_day, "domainClaim.recordDay")?;
+        require_java_long(self.pay_day, "domainClaim.payDay")?;
+        require_identifier(
+            self.policy_version.clone(),
+            "domainClaim.policyVersion",
+            128,
+        )?;
+        require_hash(self.payload_hash.clone(), "domainClaim.payloadHash")?;
+        if self.compute_payload_hash()? != self.payload_hash {
+            return Err(corrupted("dividend domain claim payload hash mismatch"));
+        }
+        Ok(())
+    }
+
+    fn compute_payload_hash(&self) -> Result<String, DividendRuntimeError> {
+        let mut writer = new_writer(DOMAIN_CLAIM_HASH_DOMAIN)?;
+        hash_text(&mut writer, self.domain.persisted_name())?;
+        hash_text(&mut writer, &self.account_id)?;
+        hash_text(&mut writer, &self.instrument_id)?;
+        hash_day(&mut writer, self.period, "period")?;
+        hash_text(&mut writer, &self.owner_id)?;
+        hash_day(&mut writer, self.record_day, "recordDay")?;
+        hash_day(&mut writer, self.pay_day, "payDay")?;
+        hash_long(&mut writer, self.signed_units, "signedUnits")?;
+        hash_long(&mut writer, self.clean_mark_raw, "cleanMarkRaw")?;
+        hash_long(&mut writer, self.amount_minor_units, "amountMinorUnits")?;
+        hash_text(
+            &mut writer,
+            if self.payable {
+                "PAYABLE"
+            } else {
+                "RECEIVABLE"
+            },
+        )?;
+        hash_text(&mut writer, &self.policy_version)?;
+        Ok(writer.finish_hex())
+    }
+}
+
+/// 一次月报域领取写入结果。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DividendMonthlyReportDomainResultV1 {
+    period: u64,
+    reporting_day: u64,
+    outcome: DividendRuntimeOutcomeV1,
+}
+
+impl DividendMonthlyReportDomainResultV1 {
+    /// 返回被领取或重放的月度周期。
+    #[must_use]
+    pub const fn period(self) -> u64 {
+        self.period
+    }
+
+    /// 返回用于归属周期的月末回调日。
+    #[must_use]
+    pub const fn reporting_day(self) -> u64 {
+        self.reporting_day
+    }
+
+    /// 返回首次应用或完全重放。
+    #[must_use]
+    pub const fn outcome(self) -> DividendRuntimeOutcomeV1 {
+        self.outcome
+    }
+}
+
+/// 按 Rust 单一日历公式解析月报刷新日所属周期。
+///
+/// 游戏历法每年 12 个等长月、每月 30 日，`game_day` 从 0 起算。原版经济步进器
+/// 在进入新月份时回调上一月最后 tick 并紧接月结，因此新月份首日（非零且能被 30 整除）
+/// 的月报回调归属上一个已关闭周期；其余回调归属当前周期，只作预投影、不产生 claim。
+pub fn resolve_monthly_report_period(
+    game_day: u64,
+) -> Result<MonthlyReportPeriodResolutionV1, DividendRuntimeError> {
+    require_java_long(game_day, "gameDay")?;
+    if game_day > 0 && game_day % GAME_DAYS_PER_DIVIDEND_PERIOD_V1 == 0 {
+        let closed_month_count = game_day / GAME_DAYS_PER_DIVIDEND_PERIOD_V1;
+        Ok(MonthlyReportPeriodResolutionV1 {
+            period: closed_month_count
+                .checked_sub(1)
+                .ok_or_else(|| invalid_day("gameDay", "monthly report boundary is invalid"))?,
+            closes_month: true,
+        })
+    } else {
+        Ok(MonthlyReportPeriodResolutionV1 {
+            period: game_day / GAME_DAYS_PER_DIVIDEND_PERIOD_V1,
+            closes_month: false,
+        })
+    }
+}
+
+/// 返回显式分红按其权益记录日归属的月度周期。
+pub fn explicit_dividend_period(record_day: u64) -> Result<u64, DividendRuntimeError> {
+    require_java_long(record_day, "recordDay")?;
+    validate_period(record_day / GAME_DAYS_PER_DIVIDEND_PERIOD_V1)
+}
 
 /// 运行时写操作结果。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -775,6 +1281,7 @@ pub struct DividendRuntimeOwnerV1 {
     last_payment_day: Option<u64>,
     record_receipts: BTreeMap<String, DividendRecordInputReceiptV1>,
     payment_receipts: BTreeMap<String, DividendPaymentReceiptV1>,
+    domain_claims: BTreeMap<DividendIncomeDomainKeyV1, DividendIncomeDomainClaimV1>,
     state_hash: String,
 }
 
@@ -818,6 +1325,7 @@ impl DividendRuntimeOwnerV1 {
             last_payment_day: None,
             record_receipts: BTreeMap::new(),
             payment_receipts: BTreeMap::new(),
+            domain_claims: BTreeMap::new(),
             state_hash: String::new(),
         };
         value.state_hash = value.compute_state_hash()?;
@@ -834,6 +1342,7 @@ impl DividendRuntimeOwnerV1 {
         last_payment_day: Option<u64>,
         record_receipts: BTreeMap<String, DividendRecordInputReceiptV1>,
         payment_receipts: BTreeMap<String, DividendPaymentReceiptV1>,
+        domain_claims: BTreeMap<DividendIncomeDomainKeyV1, DividendIncomeDomainClaimV1>,
         state_hash: String,
     ) -> Result<Self, DividendRuntimeError> {
         if schema_version != DIVIDEND_RUNTIME_SCHEMA_VERSION {
@@ -852,10 +1361,60 @@ impl DividendRuntimeOwnerV1 {
             last_payment_day,
             record_receipts,
             payment_receipts,
+            domain_claims,
             state_hash: require_hash(state_hash, "dividendRuntime.stateHash")?,
         };
         value.validate()?;
         Ok(value)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_legacy_v1_parts(
+        runtime_id: String,
+        registry: DividendRegistryV1,
+        service_day: Option<u64>,
+        last_record_day: Option<u64>,
+        last_payment_day: Option<u64>,
+        record_receipts: BTreeMap<String, DividendRecordInputReceiptV1>,
+        payment_receipts: BTreeMap<String, DividendPaymentReceiptV1>,
+        state_hash: String,
+    ) -> Result<Self, DividendRuntimeError> {
+        let legacy = Self {
+            schema_version: LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION,
+            runtime_id: require_identifier(runtime_id, "runtimeId", 128)?,
+            registry,
+            service_day,
+            last_record_day,
+            last_payment_day,
+            record_receipts,
+            payment_receipts,
+            domain_claims: BTreeMap::new(),
+            state_hash: require_hash(state_hash, "dividendRuntime.stateHash")?,
+        };
+        legacy.validate_common()?;
+        if legacy.compute_legacy_v1_state_hash()? != legacy.state_hash {
+            return Err(corrupted("legacy dividend runtime state hash mismatch"));
+        }
+        let mut domain_claims = BTreeMap::new();
+        for claim in legacy.registry.claims().values() {
+            let action = legacy
+                .registry
+                .action(claim.action_id())
+                .ok_or_else(|| corrupted("legacy dividend claim references a missing action"))?;
+            let domain_claim = DividendIncomeDomainClaimV1::explicit_dividend(action, claim)?;
+            let key = domain_claim.key()?;
+            if domain_claims.insert(key, domain_claim).is_some() {
+                return Err(corrupted(
+                    "legacy dividend claims collide on account, instrument and period",
+                ));
+            }
+        }
+        let mut migrated = legacy;
+        migrated.schema_version = DIVIDEND_RUNTIME_SCHEMA_VERSION;
+        migrated.domain_claims = domain_claims;
+        migrated.state_hash = migrated.compute_state_hash()?;
+        migrated.validate()?;
+        Ok(migrated)
     }
 
     /// 返回 schema 版本。
@@ -916,6 +1475,34 @@ impl DividendRuntimeOwnerV1 {
     #[must_use]
     pub const fn payment_receipts(&self) -> &BTreeMap<String, DividendPaymentReceiptV1> {
         &self.payment_receipts
+    }
+
+    /// 返回全部唯一入账域 claim。
+    #[must_use]
+    pub const fn domain_claims(
+        &self,
+    ) -> &BTreeMap<DividendIncomeDomainKeyV1, DividendIncomeDomainClaimV1> {
+        &self.domain_claims
+    }
+
+    pub(crate) fn domain_claims_for_encoding(
+        &self,
+    ) -> &BTreeMap<DividendIncomeDomainKeyV1, DividendIncomeDomainClaimV1> {
+        &self.domain_claims
+    }
+
+    /// 查询指定账户、标的与周期的唯一入账域 claim。
+    #[must_use]
+    pub fn domain_claim(
+        &self,
+        account_id: &str,
+        instrument_id: &str,
+        period: u64,
+    ) -> Option<&DividendIncomeDomainClaimV1> {
+        let key =
+            DividendIncomeDomainKeyV1::new(account_id.to_owned(), instrument_id.to_owned(), period)
+                .ok()?;
+        self.domain_claims.get(&key)
     }
 
     /// 返回运行时规范哈希。
@@ -1057,6 +1644,32 @@ impl DividendRuntimeOwnerV1 {
             }
         }
 
+        let mut domain_claims = BTreeMap::new();
+        for (legacy_key, legacy_claim) in &self.domain_claims {
+            let mapped_instrument = instrument_ids
+                .get(legacy_claim.instrument_id())
+                .cloned()
+                .ok_or_else(|| {
+                    corrupted(
+                        "missing company catalog mapping for dividend domain claim instrument",
+                    )
+                })?;
+            let mapped_claim = legacy_claim.rekeyed(mapped_instrument)?;
+            let mapped_key = mapped_claim.key()?;
+            if mapped_key.account_id() != legacy_key.account_id()
+                || mapped_key.period() != legacy_key.period()
+            {
+                return Err(corrupted(
+                    "dividend domain claim key changed outside instrument migration",
+                ));
+            }
+            if domain_claims.insert(mapped_key, mapped_claim).is_some() {
+                return Err(corrupted(
+                    "migrated dividend domain claims collide on account, instrument and period",
+                ));
+            }
+        }
+
         let candidate = Self {
             schema_version: self.schema_version,
             runtime_id: self.runtime_id.clone(),
@@ -1066,6 +1679,7 @@ impl DividendRuntimeOwnerV1 {
             last_payment_day: self.last_payment_day,
             record_receipts,
             payment_receipts,
+            domain_claims,
             state_hash: String::new(),
         };
         Ok(DividendRuntimeRekeyV1 {
@@ -1095,6 +1709,17 @@ impl DividendRuntimeOwnerV1 {
         if self.registry.actions().len() >= MAX_DIVIDEND_ACTIONS_V1 {
             return Err(limit_error("dividend action limit is exhausted"));
         }
+        let record_period = explicit_dividend_period(action.record_day())?;
+        if self.domain_claims.iter().any(|(key, claim)| {
+            claim.domain() == DividendIncomeDomainKindV1::MonthlyReport
+                && key.instrument_id() == action.instrument_id()
+                && key.period() == record_period
+        }) {
+            return Err(conflict(
+                "dividendAction",
+                "automatic monthly report already owns this instrument and entitlement period",
+            ));
+        }
         if self
             .service_day
             .is_some_and(|day| day > action.record_day())
@@ -1112,6 +1737,94 @@ impl DividendRuntimeOwnerV1 {
         *self = finalize(candidate)?;
         Ok(DividendActionMutationV1 {
             action,
+            outcome: DividendRuntimeOutcomeV1::Applied,
+        })
+    }
+
+    /// 在一个已关闭月度周期登记自动月报域；同载荷完全重放，其他差异整批拒绝。
+    ///
+    /// 该调用只冻结原版 `MonthlyReport` 的唯一入账权，不写现金账本；只有返回 `Applied`
+    /// 的调用者随后才可把同一投影写入月报。任何显式域占位或同周期载荷差异都不会修改 owner。
+    #[allow(clippy::too_many_arguments)]
+    pub fn claim_monthly_report_period(
+        &mut self,
+        account_id: &str,
+        reporting_day: u64,
+        policy_version: &str,
+        lines: &[DividendMonthlyReportClaimLineV1],
+    ) -> Result<DividendMonthlyReportDomainResultV1, DividendRuntimeError> {
+        let resolution = resolve_monthly_report_period(reporting_day)?;
+        if !resolution.closes_month {
+            return Err(invalid_day(
+                "monthlyClaim.reportingDay",
+                "monthly report claim requires a month-closing callback day",
+            ));
+        }
+        let account_id = require_identifier(account_id.to_owned(), "monthlyClaim.accountId", 160)?;
+        let policy_version =
+            require_identifier(policy_version.to_owned(), "monthlyClaim.policyVersion", 128)?;
+        let mut candidate_claims = BTreeMap::new();
+        for line in lines {
+            let claim = DividendIncomeDomainClaimV1::monthly_report(
+                &account_id,
+                reporting_day,
+                &policy_version,
+                line,
+            )?;
+            let key = claim.key()?;
+            if candidate_claims.insert(key, claim).is_some() {
+                return Err(invalid_input(
+                    "monthlyClaim.lines",
+                    "monthly report claim contains a duplicate instrument",
+                ));
+            }
+        }
+        for key in candidate_claims.keys() {
+            if let Some(existing) = self.domain_claims.get(key) {
+                if existing.domain() != DividendIncomeDomainKindV1::MonthlyReport {
+                    return Err(conflict(
+                        "dividendIncomeDomain",
+                        "explicit dividend already owns this account, instrument and period",
+                    ));
+                }
+            }
+        }
+        let existing_auto = self
+            .domain_claims
+            .iter()
+            .filter(|(_, claim)| {
+                claim.domain() == DividendIncomeDomainKindV1::MonthlyReport
+                    && claim.period() == resolution.period
+                    && claim.account_id() == account_id.as_str()
+            })
+            .map(|(key, claim)| (key.clone(), claim.clone()))
+            .collect::<BTreeMap<_, _>>();
+        if !existing_auto.is_empty() {
+            if existing_auto == candidate_claims {
+                return Ok(DividendMonthlyReportDomainResultV1 {
+                    period: resolution.period,
+                    reporting_day,
+                    outcome: DividendRuntimeOutcomeV1::Replayed,
+                });
+            }
+            return Err(conflict(
+                "dividendIncomeDomain",
+                "monthly report claims differ from the frozen payload for this period",
+            ));
+        }
+        if candidate_claims.is_empty() {
+            return Ok(DividendMonthlyReportDomainResultV1 {
+                period: resolution.period,
+                reporting_day,
+                outcome: DividendRuntimeOutcomeV1::Applied,
+            });
+        }
+        let mut candidate = self.clone();
+        candidate.domain_claims.extend(candidate_claims);
+        *self = finalize(candidate)?;
+        Ok(DividendMonthlyReportDomainResultV1 {
+            period: resolution.period,
+            reporting_day,
             outcome: DividendRuntimeOutcomeV1::Applied,
         })
     }
@@ -1211,15 +1924,15 @@ impl DividendRuntimeOwnerV1 {
         }
         let mut candidate = self.clone();
         let instrument_id = action.instrument_id().to_owned();
-        let action = candidate
+        let action_state = candidate
             .registry
             .action_mut(action_id)
             .ok_or_else(|| not_found("actionId", "dividend action does not exist"))?;
-        if action.status() == DividendActionStatusV1::Announced {
-            action
+        if action_state.status() == DividendActionStatusV1::Announced {
+            action_state
                 .mark_recorded(record_day)
                 .map_err(map_dividend_error)?;
-        } else if action.status() != DividendActionStatusV1::Recorded {
+        } else if action_state.status() != DividendActionStatusV1::Recorded {
             return Err(invalid_state(
                 "dividend action is not recordable in its current lifecycle",
             ));
@@ -1246,6 +1959,20 @@ impl DividendRuntimeOwnerV1 {
         }
         if candidate.registry.claims().len() > MAX_DIVIDEND_CLAIMS_V1 {
             return Err(limit_error("dividend claim limit is exhausted"));
+        }
+        for claim in &claims {
+            let domain_claim = DividendIncomeDomainClaimV1::explicit_dividend(&action, claim)?;
+            let key = domain_claim.key()?;
+            if let Some(existing) = candidate.domain_claims.get(&key) {
+                if existing != &domain_claim {
+                    return Err(conflict(
+                        "dividendIncomeDomain",
+                        "account, instrument and payment period already have another income domain",
+                    ));
+                }
+            } else {
+                candidate.domain_claims.insert(key, domain_claim);
+            }
         }
         let claim_ids = claims
             .iter()
@@ -1575,6 +2302,15 @@ impl DividendRuntimeOwnerV1 {
                 "unsupported dividend runtime state schema",
             ));
         }
+        self.validate_common()?;
+        self.validate_domain_claims()?;
+        if self.compute_state_hash()? != self.state_hash {
+            return Err(corrupted("dividend runtime state hash mismatch"));
+        }
+        Ok(())
+    }
+
+    fn validate_common(&self) -> Result<(), DividendRuntimeError> {
         require_identifier(self.runtime_id.clone(), "runtimeId", 128)?;
         if self.registry.actions().len() > MAX_DIVIDEND_ACTIONS_V1
             || self.registry.claims().len() > MAX_DIVIDEND_CLAIMS_V1
@@ -1601,9 +2337,6 @@ impl DividendRuntimeOwnerV1 {
         self.validate_claims()?;
         self.validate_record_receipts()?;
         self.validate_payment_receipts()?;
-        if self.compute_state_hash()? != self.state_hash {
-            return Err(corrupted("dividend runtime state hash mismatch"));
-        }
         Ok(())
     }
 
@@ -1662,6 +2395,69 @@ impl DividendRuntimeOwnerV1 {
                 .any(|claim| claim.action_id() == action_id)
             {
                 return Err(corrupted("unrecorded dividend action contains claims"));
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_domain_claims(&self) -> Result<(), DividendRuntimeError> {
+        let mut expected_explicit = BTreeMap::new();
+        for claim in self.registry.claims().values() {
+            let action = self
+                .registry
+                .action(claim.action_id())
+                .ok_or_else(|| corrupted("dividend domain claim references a missing action"))?;
+            let domain_claim = DividendIncomeDomainClaimV1::explicit_dividend(action, claim)?;
+            let key = domain_claim.key()?;
+            if expected_explicit.insert(key, domain_claim).is_some() {
+                return Err(corrupted(
+                    "explicit dividend claims collide on account, instrument and payment period",
+                ));
+            }
+        }
+        for (key, claim) in &self.domain_claims {
+            claim.validate()?;
+            if claim.key()? != *key {
+                return Err(corrupted(
+                    "dividend domain claim map key differs from its payload",
+                ));
+            }
+            match claim.domain() {
+                DividendIncomeDomainKindV1::MonthlyReport => {
+                    if claim.owner_id() != MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1
+                        || claim.record_day() != claim.pay_day()
+                    {
+                        return Err(corrupted(
+                            "monthly report domain claim has an invalid owner or settlement day",
+                        ));
+                    }
+                    let resolution = resolve_monthly_report_period(claim.record_day())?;
+                    if !resolution.closes_month
+                        || resolution.period != claim.period()
+                        || claim.clean_mark_raw() <= 0
+                    {
+                        return Err(corrupted(
+                            "monthly report domain claim does not close with its reporting day",
+                        ));
+                    }
+                }
+                DividendIncomeDomainKindV1::ExplicitDividend => {
+                    let expected = expected_explicit.get(key).ok_or_else(|| {
+                        corrupted("explicit dividend domain claim has no matching registry claim")
+                    })?;
+                    if claim != expected {
+                        return Err(corrupted(
+                            "explicit dividend domain claim differs from its registry claim",
+                        ));
+                    }
+                }
+            }
+        }
+        for (key, expected) in expected_explicit {
+            if self.domain_claims.get(&key) != Some(&expected) {
+                return Err(corrupted(
+                    "explicit dividend registry claim is missing its income domain ownership",
+                ));
             }
         }
         Ok(())
@@ -1888,29 +2684,50 @@ impl DividendRuntimeOwnerV1 {
 
     fn compute_state_hash(&self) -> Result<String, DividendRuntimeError> {
         let mut writer = new_writer(RUNTIME_STATE_DOMAIN)?;
-        hash_unsigned(&mut writer, self.schema_version, "schemaVersion")?;
-        hash_text(&mut writer, &self.runtime_id)?;
-        hash_optional_long(&mut writer, self.service_day, "serviceDay")?;
-        hash_optional_long(&mut writer, self.last_record_day, "lastRecordDay")?;
-        hash_optional_long(&mut writer, self.last_payment_day, "lastPaymentDay")?;
-        for (action_id, action) in self.registry.actions() {
-            hash_text(&mut writer, action_id)?;
-            hash_text(&mut writer, action.action_hash())?;
-            hash_text(&mut writer, action.status().persisted_name())?;
-        }
-        for (claim_id, claim) in self.registry.claims() {
-            hash_text(&mut writer, claim_id)?;
-            hash_text(&mut writer, claim.claim_hash())?;
-        }
-        for (action_id, receipt) in &self.record_receipts {
-            hash_text(&mut writer, action_id)?;
-            hash_text(&mut writer, receipt.receipt_hash())?;
-        }
-        for (claim_id, receipt) in &self.payment_receipts {
-            hash_text(&mut writer, claim_id)?;
-            hash_text(&mut writer, receipt.receipt_hash())?;
+        self.hash_state_fields(&mut writer, self.schema_version)?;
+        for (key, claim) in &self.domain_claims {
+            hash_text(&mut writer, key.account_id())?;
+            hash_text(&mut writer, key.instrument_id())?;
+            hash_day(&mut writer, key.period(), "period")?;
+            hash_text(&mut writer, claim.payload_hash())?;
         }
         Ok(writer.finish_hex())
+    }
+
+    fn compute_legacy_v1_state_hash(&self) -> Result<String, DividendRuntimeError> {
+        let mut writer = new_writer(LEGACY_RUNTIME_STATE_DOMAIN)?;
+        self.hash_state_fields(&mut writer, LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION)?;
+        Ok(writer.finish_hex())
+    }
+
+    fn hash_state_fields(
+        &self,
+        writer: &mut CanonicalWriter,
+        schema_version: u32,
+    ) -> Result<(), DividendRuntimeError> {
+        hash_unsigned(writer, schema_version, "schemaVersion")?;
+        hash_text(writer, &self.runtime_id)?;
+        hash_optional_long(writer, self.service_day, "serviceDay")?;
+        hash_optional_long(writer, self.last_record_day, "lastRecordDay")?;
+        hash_optional_long(writer, self.last_payment_day, "lastPaymentDay")?;
+        for (action_id, action) in self.registry.actions() {
+            hash_text(writer, action_id)?;
+            hash_text(writer, action.action_hash())?;
+            hash_text(writer, action.status().persisted_name())?;
+        }
+        for (claim_id, claim) in self.registry.claims() {
+            hash_text(writer, claim_id)?;
+            hash_text(writer, claim.claim_hash())?;
+        }
+        for (action_id, receipt) in &self.record_receipts {
+            hash_text(writer, action_id)?;
+            hash_text(writer, receipt.receipt_hash())?;
+        }
+        for (claim_id, receipt) in &self.payment_receipts {
+            hash_text(writer, claim_id)?;
+            hash_text(writer, receipt.receipt_hash())?;
+        }
+        Ok(())
     }
 }
 
@@ -2269,6 +3086,23 @@ fn require_hash(value: String, field: &'static str) -> Result<String, DividendRu
         ));
     }
     Ok(value)
+}
+
+fn validate_period(period: u64) -> Result<u64, DividendRuntimeError> {
+    if period > (i64::MAX as u64) / GAME_DAYS_PER_DIVIDEND_PERIOD_V1 {
+        return Err(invalid_day(
+            "domainClaim.period",
+            "dividend period exceeds the Java-long game-day calendar",
+        ));
+    }
+    Ok(period)
+}
+
+fn require_java_long(value: u64, field: &'static str) -> Result<(), DividendRuntimeError> {
+    if i64::try_from(value).is_err() {
+        return Err(invalid_day(field, "day exceeds Java signed-long range"));
+    }
+    Ok(())
 }
 
 fn invalid_input(field: &'static str, diagnostic: &'static str) -> DividendRuntimeError {

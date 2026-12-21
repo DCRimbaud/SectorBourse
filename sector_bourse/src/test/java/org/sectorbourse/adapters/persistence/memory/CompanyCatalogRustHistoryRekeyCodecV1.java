@@ -147,10 +147,10 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
       throw new IllegalArgumentException(
           "company catalog Rust HISTORY fund runtime must carry its derived fund book");
     }
-    if ((fundBookJson != null || fundRuntimeJson != null || dividendRuntimeJson != null)
+    if ((fundBookJson != null || fundRuntimeJson != null)
         && (productCatalogJson == null || productQuoteJson == null)) {
       throw new IllegalArgumentException(
-          "company catalog Rust HISTORY fund or dividend state requires product state");
+          "company catalog Rust HISTORY fund state requires product state");
     }
     return new DecodedResponseV1(
         historyEncodingVersion,

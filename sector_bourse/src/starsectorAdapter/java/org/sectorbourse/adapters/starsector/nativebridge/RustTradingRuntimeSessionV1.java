@@ -8,6 +8,7 @@ package org.sectorbourse.adapters.starsector.nativebridge;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -21,12 +22,14 @@ import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
+import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.risk.StockBorrowPoolViewV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
 
@@ -109,6 +112,17 @@ public final class RustTradingRuntimeSessionV1
     cachedSnapshot = snapshot;
     cachedSnapshotAccountId = requiredAccountId;
     return snapshot;
+  }
+
+  @Override
+  public Optional<MonthlyReportDividendClaimV1> claimMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    return Optional.of(
+        cashSession.claimMonthlyReportDividendIncome(
+            gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument));
   }
 
   /**

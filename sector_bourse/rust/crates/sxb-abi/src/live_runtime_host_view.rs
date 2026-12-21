@@ -684,7 +684,8 @@ fn dividend_runtime_view(
         .actions()
         .len()
         .saturating_add(shared.owner.registry().claims().len())
-        .saturating_add(shared.owner.payment_receipts().len());
+        .saturating_add(shared.owner.payment_receipts().len())
+        .saturating_add(shared.owner.domain_claims().len());
     let stale = shared
         .owner
         .service_day()

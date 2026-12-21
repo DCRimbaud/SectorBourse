@@ -182,6 +182,11 @@ $profiles = [ordered]@{
         lifecycle = 'Stateless adapter using fixed 360-day game calendar math and no persisted clock state.'
         failureSemantics = 'Negative timestamps and null clocks map to day or tick zero; invalid tick ranges or checked arithmetic overflow throw explicitly.'
     }
+    'monthly-report-listener' = [ordered]@{
+        threadModel = 'Campaign main thread EconomyTickListener callback; reads the bound committed snapshot and invokes the owner-thread Rust session.'
+        lifecycle = 'Listener instance is campaign-scoped and stateless except for public tick-index learning and throttled real-time failure logging.'
+        failureSemantics = 'Missing runtime, closed session, Rust rejection, domain conflict, or projection failure skips the host MonthlyReport write and never posts to the ledger.'
+    }
 }
 
 $profileByClass = @{
@@ -193,7 +198,7 @@ $profileByClass = @{
     'StarsectorMarketClockScript' = 'market-clock-script'
     'StarsectorMarketDayOpenSource' = 'market-day-open-source'
     'StarsectorMarketLiquidityBootstrapProjectionV1' = 'rust-projection-adapter'
-    'StarsectorMonthlyDividendIncomeProjectionV1' = 'rust-projection-adapter'
+    'StarsectorMonthlyDividendIncomeListenerV1' = 'monthly-report-listener'
     'StarsectorNpcEquityBootstrapClientV1' = 'rust-projection-adapter'
     'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'

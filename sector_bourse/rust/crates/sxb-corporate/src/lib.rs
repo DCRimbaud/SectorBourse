@@ -46,13 +46,17 @@ pub use dividend::{
     DividendEntitlementDirectionV1, DividendError, DividendRegistryV1,
 };
 pub use dividend_runtime::{
-    DividendActionMutationV1, DividendPaymentBatchV1, DividendPaymentItemV1,
-    DividendPaymentMutationV1, DividendPaymentReceiptV1, DividendPaymentStatusV1,
-    DividendPositionSnapshotV1, DividendRecordDayResultV1, DividendRecordInputReceiptV1,
-    DividendRuntimeError, DividendRuntimeErrorCodeV1, DividendRuntimeOutcomeV1,
-    DividendRuntimeOwnerV1, DividendRuntimeRekeyV1, DividendServiceAdvanceV1,
-    DIVIDEND_RUNTIME_SCHEMA_VERSION, MAX_DIVIDEND_ACTIONS_V1, MAX_DIVIDEND_CLAIMS_V1,
+    explicit_dividend_period, resolve_monthly_report_period, DividendActionMutationV1,
+    DividendIncomeDomainClaimV1, DividendIncomeDomainKeyV1, DividendIncomeDomainKindV1,
+    DividendMonthlyReportClaimLineV1, DividendMonthlyReportDomainResultV1, DividendPaymentBatchV1,
+    DividendPaymentItemV1, DividendPaymentMutationV1, DividendPaymentReceiptV1,
+    DividendPaymentStatusV1, DividendPositionSnapshotV1, DividendRecordDayResultV1,
+    DividendRecordInputReceiptV1, DividendRuntimeError, DividendRuntimeErrorCodeV1,
+    DividendRuntimeOutcomeV1, DividendRuntimeOwnerV1, DividendRuntimeRekeyV1,
+    DividendServiceAdvanceV1, MonthlyReportPeriodResolutionV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
+    EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1, MAX_DIVIDEND_ACTIONS_V1, MAX_DIVIDEND_CLAIMS_V1,
     MAX_DIVIDEND_PAYMENT_RECEIPTS_V1, MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1,
+    MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1,
 };
 pub use dividend_runtime_codec::{
     decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,

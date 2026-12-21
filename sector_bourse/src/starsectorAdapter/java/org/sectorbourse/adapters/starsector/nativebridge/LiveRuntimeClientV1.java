@@ -14,10 +14,11 @@
  * minor units、数量单位为 units，可选字段显式为 null，Java 只做 DTO 映射，不解析或重算规范交易 JSON/哈希。
  * 公司生命周期命令、只读读取与迁移以同一 camelCase typed 快照对象传输；Java 只映射既有 DTO，
  * 保留 Rust 返回的内部哈希与顺序，并核对随响应返回的顶层 state hash，不重新计算规范哈希。
+ * 月报股息命令只发原始持仓、洁净价与游戏日，由 Rust 判定月末周期并登记唯一入账域 claim。
  * 失败语义：未知/重复/缺失字段、类型错误或 long 越界均 fail closed，失败不更新本地 observation。
  * 边界：只传值型 JSON 与 handle id，不持有原生对象，也不拥有生产写权威或持久化。
  * 风险结果同时绑定 policyId 与 policyHash，并严格解析逐标的熔断证据，任一漂移均拒绝。
- * 最近修改：2026-12-21。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -149,6 +150,7 @@ import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.FillPositionEffectV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.settlement.SettlementCashflowV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionBatchV1;
 import org.sectorbourse.contracts.settlement.TerminationExecutionPlanV1;
@@ -1427,6 +1429,24 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   private static final Set<String> DIVIDEND_FREEZE_RESULT_FIELDS =
       keys("receiptHash", "claimIds", "outcome", "claimCount", "runtimeStateHash", "serviceDay");
 
+  private static final Set<String> DIVIDEND_MONTHLY_REPORT_RESULT_FIELDS =
+      keys(
+          "reportingDay",
+          "period",
+          "writeReport",
+          "outcome",
+          "policyVersion",
+          "monthlyYieldPpm",
+          "lines",
+          "totalIncomeMinorUnits",
+          "totalUpkeepMinorUnits",
+          "netMinorUnits",
+          "runtimeStateHash",
+          "serviceDay");
+
+  private static final Set<String> DIVIDEND_MONTHLY_REPORT_LINE_FIELDS =
+      keys("instrumentId", "signedUnits", "cleanMarkRaw", "amountMinorUnits", "payable");
+
   private static final Set<String> DIVIDEND_BATCH_RESULT_FIELDS =
       keys("batchId", "batchHash", "actionId", "items", "runtimeStateHash", "serviceDay");
 
@@ -1510,6 +1530,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       LiveRuntimeClientV1::parseDividendAdvanceResult;
   private static final DividendResponseParser<DividendFreezeResultV1> DIVIDEND_FREEZE_PARSER =
       LiveRuntimeClientV1::parseDividendFreezeResult;
+  private static final DividendResponseParser<MonthlyReportDividendClaimV1>
+      DIVIDEND_MONTHLY_REPORT_PARSER = LiveRuntimeClientV1::parseMonthlyReportDividendClaim;
   private static final DividendResponseParser<DividendPaymentBatchV1> DIVIDEND_BATCH_PARSER =
       LiveRuntimeClientV1::parseDividendPaymentBatch;
   private static final DividendResponseParser<DividendPaymentSettlementV1>
@@ -2152,12 +2174,12 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       String companyLifecycleJson,
       String companyCatalogJson) {
     String snapshot = requireRawJsonObject(snapshotJson, "snapshotJson");
-    if ((productQuoteJson != null || fundRuntimeJson != null || dividendRuntimeJson != null)
-        && productCatalogJson == null) {
-      throw new IllegalArgumentException("product quotes or fund state require a product catalog");
+    if ((productQuoteJson != null || fundRuntimeJson != null) && productCatalogJson == null) {
+      throw new IllegalArgumentException(
+          "product quotes or fund runtime require a product catalog");
     }
-    if ((fundRuntimeJson != null || dividendRuntimeJson != null) && productQuoteJson == null) {
-      throw new IllegalArgumentException("fund or dividend state requires product quotes");
+    if (fundRuntimeJson != null && productQuoteJson == null) {
+      throw new IllegalArgumentException("fund runtime requires product quotes");
     }
     if ((companyLifecycleJson == null) != (companyCatalogJson == null)) {
       throw new IllegalArgumentException(
@@ -2214,12 +2236,12 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     String terminationEventsJson = snapshot.terminationEventsJson().orElse(null);
     String terminationStoreJson = snapshot.terminationStoreJson().orElse(null);
     String marketStateJson = snapshot.marketStateJson().orElse(null);
-    if ((productQuoteJson != null || fundRuntimeJson != null || dividendRuntimeJson != null)
-        && productCatalogJson == null) {
-      throw new IllegalArgumentException("product quotes or fund state require a product catalog");
+    if ((productQuoteJson != null || fundRuntimeJson != null) && productCatalogJson == null) {
+      throw new IllegalArgumentException(
+          "product quotes or fund runtime require a product catalog");
     }
-    if ((fundRuntimeJson != null || dividendRuntimeJson != null) && productQuoteJson == null) {
-      throw new IllegalArgumentException("fund or dividend state requires product quotes");
+    if (fundRuntimeJson != null && productQuoteJson == null) {
+      throw new IllegalArgumentException("fund runtime requires product quotes");
     }
     if ((companyDayJson == null) != (companyLifecycleJson == null)
         || (companyDayJson == null) != (companyCatalogJson == null)) {
@@ -4187,6 +4209,56 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   /**
+   * 请 Rust 判定当前游戏日回调是否关闭月度周期，并在关闭时登记原版月报的唯一入账域。
+   *
+   * @param gameDay 非负宿主观察日
+   * @param accountId 月报所属账户
+   * @param signedUnitsByInstrument 按标的净持仓
+   * @param cleanMarksByInstrument 按标的已提交洁净价
+   * @return Rust 已计算的周期与投影
+   */
+  public MonthlyReportDividendClaimV1 claimMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    requireNonNegative(gameDay, "gameDay");
+    String checkedAccountId = requireText(accountId, "accountId");
+    Objects.requireNonNull(signedUnitsByInstrument, "signedUnitsByInstrument");
+    Objects.requireNonNull(cleanMarksByInstrument, "cleanMarksByInstrument");
+    List<Object> signedUnits = new ArrayList<Object>();
+    for (Map.Entry<String, Long> entry :
+        new TreeMap<String, Long>(signedUnitsByInstrument).entrySet()) {
+      Map<String, Object> item = new LinkedHashMap<String, Object>();
+      item.put(
+          "instrumentId",
+          requireVisibleIdentifierValue(
+              entry.getKey(), "instrumentId", 128, "monthly report positions"));
+      item.put("signedUnits", Objects.requireNonNull(entry.getValue(), "signedUnits"));
+      signedUnits.add(item);
+    }
+    List<Object> cleanMarks = new ArrayList<Object>();
+    for (Map.Entry<String, Price> entry :
+        new TreeMap<String, Price>(cleanMarksByInstrument).entrySet()) {
+      Price price = Objects.requireNonNull(entry.getValue(), "cleanMark");
+      Map<String, Object> item = new LinkedHashMap<String, Object>();
+      item.put(
+          "instrumentId",
+          requireVisibleIdentifierValue(
+              entry.getKey(), "instrumentId", 128, "monthly report clean marks"));
+      item.put("priceRaw", Long.valueOf(price.raw()));
+      cleanMarks.add(item);
+    }
+    Map<String, Object> body = new LinkedHashMap<String, Object>();
+    body.put("kind", "CLAIM_MONTHLY_REPORT_INCOME");
+    body.put("gameDay", Long.valueOf(gameDay));
+    body.put("accountId", checkedAccountId);
+    body.put("signedUnits", signedUnits);
+    body.put("cleanMarks", cleanMarks);
+    return executeDividendBody(body, currentSequence(), DIVIDEND_MONTHLY_REPORT_PARSER);
+  }
+
+  /**
    * 读取当前公告的支付批次；不提交账本。
    *
    * @param actionId 公告身份
@@ -4255,7 +4327,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       throw formatFailure("serviceDay must be non-negative when present");
     }
     long runtimeSchemaVersion = requiredPositiveU32(result, "runtimeSchemaVersion");
-    if (runtimeSchemaVersion != 1L) {
+    if (runtimeSchemaVersion != 2L) {
       throw formatFailure("dividend runtime schema version is unsupported");
     }
     return Optional.of(
@@ -4584,6 +4656,96 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             DividendOutcomeV1.class, requiredText(result, "outcome"), "dividend freeze outcome"),
         requiredSha256(result, "runtimeStateHash"),
         optionalNonNegativeDay(result, "serviceDay"));
+  }
+
+  private static MonthlyReportDividendClaimV1 parseMonthlyReportDividendClaim(
+      LiveRuntimeEnvelopeV1 response, long expectedSequence, ObservationV1 before) {
+    requireDividendAppliedOrUnchanged(response, "monthly report dividend claim");
+    Map<String, Object> result = requireDividendMutationResult(response);
+    requireExactKeys(result, DIVIDEND_MONTHLY_REPORT_RESULT_FIELDS, "monthly report claim result");
+    boolean changed = response.status == LiveRuntimeEnvelopeV1.StatusV1.DIVIDEND_COMMAND_APPLIED;
+    requireCatalogMutationObservation(before, response.observation, changed, expectedSequence);
+    requiredSha256(result, "runtimeStateHash");
+    long reportingDay = requiredNonNegativeLong(result, "reportingDay");
+    long period = requiredNonNegativeLong(result, "period");
+    boolean writeReport = requiredBoolean(result, "writeReport");
+    MonthlyReportDividendClaimV1.OutcomeV1 outcome =
+        enumValue(
+            MonthlyReportDividendClaimV1.OutcomeV1.class,
+            requiredText(result, "outcome"),
+            "monthly report claim outcome");
+    if (writeReport != (outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED)) {
+      throw formatFailure("monthly report claim writeReport disagrees with outcome");
+    }
+    String policyVersion =
+        requireVisibleIdentifier(result, "policyVersion", 128, "monthly report claim policy");
+    long monthlyYieldPpm = requiredPositiveLong(result, "monthlyYieldPpm");
+    if (monthlyYieldPpm > 1_000_000L) {
+      throw formatFailure("monthly report yield ppm exceeds its policy bound");
+    }
+    List<Map<String, Object>> encodedLines =
+        requiredObjectList(result, "lines", "monthly report claim lines");
+    List<MonthlyReportDividendClaimV1.IncomeLineV1> lines =
+        new ArrayList<MonthlyReportDividendClaimV1.IncomeLineV1>(encodedLines.size());
+    String previousInstrumentId = null;
+    for (Map<String, Object> encoded : encodedLines) {
+      requireExactKeys(encoded, DIVIDEND_MONTHLY_REPORT_LINE_FIELDS, "monthly report claim line");
+      String instrumentId =
+          requireVisibleIdentifier(encoded, "instrumentId", 128, "monthly report claim line");
+      if (previousInstrumentId != null && previousInstrumentId.compareTo(instrumentId) >= 0) {
+        throw formatFailure("monthly report claim lines are not uniquely sorted");
+      }
+      previousInstrumentId = instrumentId;
+      long signedUnits = requiredLong(encoded, "signedUnits");
+      if (signedUnits == 0L) {
+        throw formatFailure("monthly report claim line signedUnits must be non-zero");
+      }
+      long cleanMarkRaw = requiredPositiveLong(encoded, "cleanMarkRaw");
+      Price cleanMark;
+      try {
+        cleanMark = Price.ofRaw(cleanMarkRaw);
+      } catch (IllegalArgumentException failure) {
+        throw formatFailure("monthly report claim line cleanMarkRaw is invalid", failure);
+      }
+      Money amount = Money.ofMinorUnits(requiredPositiveLong(encoded, "amountMinorUnits"));
+      boolean payable = requiredBoolean(encoded, "payable");
+      if (payable != (signedUnits < 0L)) {
+        throw formatFailure("monthly report claim line direction disagrees with signedUnits");
+      }
+      lines.add(
+          new MonthlyReportDividendClaimV1.IncomeLineV1(
+              instrumentId, signedUnits, cleanMark, amount, payable));
+    }
+    Money totalIncome =
+        Money.ofMinorUnits(requiredNonNegativeLong(result, "totalIncomeMinorUnits"));
+    Money totalUpkeep =
+        Money.ofMinorUnits(requiredNonNegativeLong(result, "totalUpkeepMinorUnits"));
+    Money net = Money.ofMinorUnits(requiredLong(result, "netMinorUnits"));
+    try {
+      if (net.minorUnits()
+          != Math.subtractExact(totalIncome.minorUnits(), totalUpkeep.minorUnits())) {
+        throw formatFailure("monthly report claim net differs from income minus upkeep");
+      }
+    } catch (ArithmeticException failure) {
+      throw formatFailure("monthly report claim totals overflow", failure);
+    }
+    boolean expectsChange =
+        outcome == MonthlyReportDividendClaimV1.OutcomeV1.APPLIED && !lines.isEmpty();
+    if (changed != expectsChange) {
+      throw formatFailure("monthly report claim mutation status disagrees with its outcome");
+    }
+    optionalNonNegativeDay(result, "serviceDay");
+    return new MonthlyReportDividendClaimV1(
+        reportingDay,
+        period,
+        outcome,
+        writeReport,
+        policyVersion,
+        monthlyYieldPpm,
+        lines,
+        totalIncome,
+        totalUpkeep,
+        net);
   }
 
   private static DividendPaymentBatchV1 parseDividendPaymentBatch(
@@ -11025,9 +11187,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
               || terminationStoreJson != null
               || campaignStartConfigurationJson != null;
       boolean hasCommittedIdentity = hasSideDomain || primaryInstrumentId != null || marketMetadata;
-      if ((productQuoteJson != null || fundRuntimeJson != null || dividendRuntimeJson != null)
-              && productCatalogJson == null
-          || (fundRuntimeJson != null || dividendRuntimeJson != null) && productQuoteJson == null
+      if ((productQuoteJson != null || fundRuntimeJson != null) && productCatalogJson == null
+          || fundRuntimeJson != null && productQuoteJson == null
           || !hasCommittedIdentity && !runtimeStateHash.equals(committedStateHash)) {
         throw envelopeFailure("snapshot metadata domain closure is invalid");
       }
@@ -14167,8 +14328,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             requiredObject(value, "terminationStore", "host side domain terminationStore"),
             "terminationStore");
     if ((productQuotes.isBound() && !productCatalog.isBound())
-        || ((fundRuntime.isBound() || dividendRuntime.isBound())
-            && (!productCatalog.isBound() || !productQuotes.isBound()))) {
+        || (fundRuntime.isBound() && (!productCatalog.isBound() || !productQuotes.isBound()))) {
       throw envelopeFailure("host product side-domain dependencies are not bound");
     }
     boolean companyBound = companyDay.isBound();
@@ -17157,7 +17317,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       this.runtimeStateHash = requireSha256Text(runtimeStateHash, "runtimeStateHash");
       this.serviceDay =
           serviceDay == null ? OptionalLong.empty() : OptionalLong.of(serviceDay.longValue());
-      if (runtimeSchemaVersion != 1L) {
+      if (runtimeSchemaVersion != 2L) {
         throw new IllegalArgumentException("dividend runtime schema is unsupported");
       }
       this.runtimeSchemaVersion = runtimeSchemaVersion;

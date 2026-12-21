@@ -30,6 +30,7 @@ import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyLifecycleTerminalStatusReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
+import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 
 /** Rust 权威运行时向终端 UI 提供的只读会话端口。 */
@@ -83,6 +84,28 @@ public interface TradingRuntimeSessionV1
   default Optional<RiskAccountProjectionReadViewV1> riskAccountProjection(
       String accountId, String borrowInstrumentId) {
     Objects.requireNonNull(accountId, "accountId");
+    return Optional.empty();
+  }
+
+  /**
+   * 请求 Rust 判定本次游戏日回调是否关闭月度周期，并原子登记原版月报的自动股息域。
+   *
+   * <p>实现必须把原始净持仓与洁净价发送给 Rust；Java 不计算月度周期、收益率或金额，也不在未获 {@link
+   * MonthlyReportDividendClaimV1.OutcomeV1#APPLIED} 时写入原版月报。
+   *
+   * @param gameDay 宿主观察到的非负游戏日
+   * @param accountId 月报所属账户
+   * @param signedUnitsByInstrument 按标的净持仓
+   * @param cleanMarksByInstrument 按标的已提交洁净价
+   * @return Rust 权威领取结果；无写会话时为空
+   */
+  default Optional<MonthlyReportDividendClaimV1> claimMonthlyReportDividendIncome(
+      long gameDay,
+      String accountId,
+      Map<String, Long> signedUnitsByInstrument,
+      Map<String, Price> cleanMarksByInstrument) {
+    Objects.requireNonNull(signedUnitsByInstrument, "signedUnitsByInstrument");
+    Objects.requireNonNull(cleanMarksByInstrument, "cleanMarksByInstrument");
     return Optional.empty();
   }
 

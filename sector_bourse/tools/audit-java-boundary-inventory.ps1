@@ -183,7 +183,7 @@ function Get-JavaBoundaryDecision {
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.market') {
             if ($ClassName -eq 'StarsectorMonthlyDividendIncomeListenerV1') {
-                return New-Decision 'migrate-rust' 'WP4' 'Dividend holdings and entitlement calculation must move to Rust; the surviving listener may only perform one host MonthlyReport action.'
+                return New-Decision 'host-required' 'WP4' 'Campaign economy callback reads the committed Rust snapshot, requests the authoritative dividend-domain decision, and performs only the one host MonthlyReport write.'
             }
             if ($ClassName -eq 'ProductionPublicSignalPortV1') {
                 return New-Decision 'delete-legacy' 'WP6' 'Handwritten UI-to-runtime port is replaced by generated committed protocol/view-model access.'

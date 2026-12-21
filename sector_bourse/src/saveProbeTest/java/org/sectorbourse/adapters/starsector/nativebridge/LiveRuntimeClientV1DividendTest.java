@@ -14,6 +14,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -81,7 +82,7 @@ class LiveRuntimeClientV1DividendTest {
                 + HASH
                 + "\","
                 + "\"serviceDay\":4,"
-                + "\"runtimeSchemaVersion\":1"
+                + "\"runtimeSchemaVersion\":2"
                 + "}",
             0L);
     LiveRuntimeClientV1 client = client(null, snapshot, null);
@@ -91,7 +92,7 @@ class LiveRuntimeClientV1DividendTest {
       assertEquals("{}", view.runtimeJson());
       assertEquals(HASH, view.runtimeStateHash());
       assertEquals(4L, view.serviceDay().getAsLong());
-      assertEquals(1L, view.runtimeSchemaVersion());
+      assertEquals(2L, view.runtimeSchemaVersion());
     } finally {
       client.close();
     }
@@ -177,6 +178,70 @@ class LiveRuntimeClientV1DividendTest {
       @SuppressWarnings("unchecked")
       Map<String, Object> aaa = (Map<String, Object>) frozen.get("equity:aaa");
       assertEquals(Long.valueOf(100L), aaa.get("acct-a"));
+    } finally {
+      client.close();
+    }
+  }
+
+  @Test
+  void monthlyReportClaimSerializesRawPositionsAndParsesDeferredProjection() {
+    AtomicReference<String> request = new AtomicReference<String>();
+    String response =
+        envelope(
+            "UNCHANGED",
+            "{"
+                + "\"reportingDay\":29,"
+                + "\"period\":0,"
+                + "\"writeReport\":false,"
+                + "\"outcome\":\"DEFERRED\","
+                + "\"policyVersion\":\"monthly-dividend-value-yield-v1\","
+                + "\"monthlyYieldPpm\":1000,"
+                + "\"lines\":[{"
+                + "\"instrumentId\":\"equity:aaa\","
+                + "\"signedUnits\":10000,"
+                + "\"cleanMarkRaw\":10000000,"
+                + "\"amountMinorUnits\":100000000,"
+                + "\"payable\":false"
+                + "}],"
+                + "\"totalIncomeMinorUnits\":100000000,"
+                + "\"totalUpkeepMinorUnits\":0,"
+                + "\"netMinorUnits\":100000000,"
+                + "\"runtimeStateHash\":\""
+                + HASH
+                + "\","
+                + "\"serviceDay\":0"
+                + "}",
+            0L);
+    LiveRuntimeClientV1 client = client(null, null, response, request);
+    try {
+      Map<String, Long> positions = new LinkedHashMap<String, Long>();
+      positions.put("equity:bbb", Long.valueOf(0L));
+      positions.put("equity:aaa", Long.valueOf(10_000L));
+      Map<String, org.sectorbourse.contracts.market.Price> marks =
+          new LinkedHashMap<String, org.sectorbourse.contracts.market.Price>();
+      marks.put("equity:aaa", org.sectorbourse.contracts.market.Price.ofRaw(10_000_000L));
+      org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1 claim =
+          client.claimMonthlyReportDividendIncome(29L, "player", positions, marks);
+      assertEquals(
+          org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1.OutcomeV1.DEFERRED,
+          claim.outcome());
+      assertFalse(claim.writeReport());
+      assertEquals(29L, claim.reportingDay());
+      assertEquals(0L, claim.period());
+      assertEquals(1, claim.lines().size());
+      assertEquals(100_000_000L, claim.lines().get(0).amount().minorUnits());
+      Map<String, Object> encoded = StrictJson.parseObject(request.get());
+      assertEquals("CLAIM_MONTHLY_REPORT_INCOME", encoded.get("kind"));
+      assertEquals(Long.valueOf(29L), encoded.get("gameDay"));
+      assertEquals("player", encoded.get("accountId"));
+      @SuppressWarnings("unchecked")
+      List<Map<String, Object>> signedUnits =
+          (List<Map<String, Object>>) encoded.get("signedUnits");
+      assertEquals("equity:aaa", signedUnits.get(0).get("instrumentId"));
+      assertEquals("equity:bbb", signedUnits.get(1).get("instrumentId"));
+      @SuppressWarnings("unchecked")
+      List<Map<String, Object>> cleanMarks = (List<Map<String, Object>>) encoded.get("cleanMarks");
+      assertEquals(Long.valueOf(10_000_000L), cleanMarks.get(0).get("priceRaw"));
     } finally {
       client.close();
     }

@@ -201,111 +201,21 @@ fn build_owner(
     fund_runtime: Option<FundRuntimeOwnerV1>,
     dividend_runtime: Option<sxb_corporate::DividendRuntimeOwnerV1>,
 ) -> Result<RustAuthorityHistoryOwnerV1, String> {
-    let owner = match (
+    let fund_book = match (fund_book, fund_runtime.as_ref()) {
+        (None, Some(runtime)) => Some(runtime.book().clone()),
+        (book, _) => book,
+    };
+    RustAuthorityHistoryOwnerV1::new_with_side_domains(
+        generation_id,
+        live_runtime,
         product_catalog,
         product_quotes,
         fund_book,
         fund_runtime,
         dividend_runtime,
-    ) {
-        (None, None, None, None, None) => {
-            RustAuthorityHistoryOwnerV1::new(generation_id, live_runtime, None)
-        }
-        (Some(catalog), None, None, None, None) => {
-            RustAuthorityHistoryOwnerV1::new_with_product_catalog(
-                generation_id,
-                live_runtime,
-                catalog,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), None, None, None) => {
-            RustAuthorityHistoryOwnerV1::new_with_product_state(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), Some(book), None, None) => {
-            RustAuthorityHistoryOwnerV1::new_with_fund_book(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                book,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), Some(book), Some(runtime), None) => {
-            RustAuthorityHistoryOwnerV1::new_with_fund_runtime(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                book,
-                runtime,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), None, Some(runtime), None) => {
-            let book = runtime.book().clone();
-            RustAuthorityHistoryOwnerV1::new_with_fund_runtime(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                book,
-                runtime,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), None, None, Some(dividend)) => {
-            RustAuthorityHistoryOwnerV1::new_with_fund_runtime_and_dividend_runtime(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                None,
-                None,
-                dividend,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), Some(book), Some(runtime), Some(dividend)) => {
-            RustAuthorityHistoryOwnerV1::new_with_fund_runtime_and_dividend_runtime(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                Some(book),
-                Some(runtime),
-                dividend,
-                None,
-            )
-        }
-        (Some(catalog), Some(quotes), None, Some(runtime), Some(dividend)) => {
-            let book = runtime.book().clone();
-            RustAuthorityHistoryOwnerV1::new_with_fund_runtime_and_dividend_runtime(
-                generation_id,
-                live_runtime,
-                catalog,
-                quotes,
-                Some(book),
-                Some(runtime),
-                dividend,
-                None,
-            )
-        }
-        _ => {
-            return Err(
-                "HISTORY payload combination is not supported by RustLiveHistoryPartCodec"
-                    .to_owned(),
-            );
-        }
-    };
-    owner.map_err(|error| format!("HISTORY payload closure is invalid: {error}"))
+        None,
+    )
+    .map_err(|error| format!("HISTORY payload closure is invalid: {error}"))
 }
 
 fn error_json(diagnostic: &str) -> String {
@@ -334,7 +244,10 @@ mod tests {
     use sxb_application::{
         decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot, CompanyCatalogRustRekeyV1,
     };
-    use sxb_corporate::{encode_dividend_runtime_snapshot, DividendRuntimeOwnerV1};
+    use sxb_corporate::{
+        decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
+        DividendIncomeDomainKindV1, DividendMonthlyReportClaimLineV1, DividendRuntimeOwnerV1,
+    };
     use sxb_funds::{
         encode_fund_book, encode_fund_runtime_snapshot, FundCalendarPolicyV1, FundDefinitionV1,
         FundFeePolicyV1, FundQuotaPolicyV1, FundRuntimeOwnerV1,
@@ -382,6 +295,18 @@ mod tests {
         let quotes_json = encode_commodity_quotes(&quotes)?;
         let mut dividend = DividendRuntimeOwnerV1::new("abi-rekey-dividends".to_owned())?;
         dividend.advance_to(1)?;
+        dividend.claim_monthly_report_period(
+            "account-rekey",
+            30,
+            "monthly-dividend-value-yield-v1",
+            &[DividendMonthlyReportClaimLineV1::new(
+                "equity:aaa".to_owned(),
+                100,
+                10_000_000,
+                100_000,
+                false,
+            )?],
+        )?;
         let dividend_json = encode_dividend_runtime_snapshot(&dividend)?;
         let mapping = CompanyCatalogRustRekeyV1 {
             instrument_ids: BTreeMap::from([
@@ -411,6 +336,21 @@ mod tests {
         assert_eq!(migrated_snapshot.schema_version(), 2);
         assert!(migrated_live.contains("eq.portable.aaa"));
         assert!(!migrated_live.contains("\"equity:aaa\""));
+        let migrated_dividend = decode_dividend_runtime_snapshot(
+            response["dividendRuntimeJson"]
+                .as_str()
+                .ok_or("migrated dividend runtime is missing")?,
+        )?;
+        let migrated_domain = migrated_dividend
+            .domain_claim("account-rekey", "eq.portable.aaa", 0)
+            .ok_or("migrated dividend domain claim is missing")?;
+        assert_eq!(
+            migrated_domain.domain(),
+            DividendIncomeDomainKindV1::MonthlyReport
+        );
+        assert!(migrated_dividend
+            .domain_claim("account-rekey", "equity:aaa", 0)
+            .is_none());
 
         let mut missing = request.clone();
         missing["mapping"]["instrumentIds"] = json!({});

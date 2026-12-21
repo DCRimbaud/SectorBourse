@@ -20,7 +20,7 @@ use sxb_orders::{OrderSide, OrderSubmissionCommandV1, OrderType, TimeInForce};
 use sxb_types::Price;
 use sxb_types::{GenerationId, Money, Quantity};
 
-fn bootstrap(
+pub(crate) fn bootstrap(
     ticks_per_day: u32,
 ) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
     let request = json!({

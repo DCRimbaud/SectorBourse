@@ -3,17 +3,18 @@
 //! Crate：sxb-corporate
 //!
 //! 职责：
-//!   严格编解码 NPC 分红 runtime 快照，重建公告、claim、服务日、冻结输入回执和支付回执。
+//!   严格编解码 NPC 分红 runtime 快照，重建公告、claim、服务日、冻结输入回执、支付回执和入账域 claim。
 //!
 //! 边界与不变量：
 //!   DTO 不绕过 action/claim 构造器；解码要求版本、集合上限、哈希、claim 所属 action、
-//!   receipt 与 registry 闭合；未知字段、重复身份和非规范字节全部拒绝。
+//!   receipt 与 registry 闭合；规范的 v1 快照只读迁移并派生显式域 claim；未知字段、重复身份和
+//!   非规范字节全部拒绝。
 //!
 //! 已知风险：
 //!   当前快照保存完整 registry 和最新支付回执，不保存完整外部账本历史；外层必须负责
 //!   ledger journal、事务提交和物理保存顺序。
 //!
-//! 最近修改：2026-12-08 23:55:00 +08:00
+//! 最近修改：2026-12-22
 //! SXB-RUST-HEADER:END
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,9 +26,11 @@ use crate::dividend::{
     DividendRegistryV1,
 };
 use crate::dividend_runtime::{
-    map_dividend_error, runtime_bounds, runtime_snapshot_limit, DividendPaymentReceiptV1,
-    DividendPaymentStatusV1, DividendRecordInputReceiptV1, DividendRuntimeError,
-    DividendRuntimeErrorCodeV1, DividendRuntimeOwnerV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
+    map_dividend_error, runtime_bounds, runtime_snapshot_limit, DividendIncomeDomainClaimV1,
+    DividendIncomeDomainKindV1, DividendPaymentReceiptV1, DividendPaymentStatusV1,
+    DividendRecordInputReceiptV1, DividendRuntimeError, DividendRuntimeErrorCodeV1,
+    DividendRuntimeOwnerV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
+    LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION,
 };
 
 /// 编码分红运行时快照。
@@ -63,6 +66,13 @@ pub fn encode_dividend_runtime_snapshot(
             .values()
             .map(PaymentReceiptDocument::from)
             .collect(),
+        domain_claims: Some(
+            owner
+                .domain_claims_for_encoding()
+                .values()
+                .map(DomainClaimDocument::from)
+                .collect(),
+        ),
         state_hash: owner.state_hash(),
     };
     serde_json::to_string(&document).map_err(|failure| {
@@ -86,12 +96,35 @@ pub fn decode_dividend_runtime_snapshot(
     let document: DividendRuntimeDecodeDto = serde_json::from_str(source).map_err(|failure| {
         non_canonical(format!("dividend runtime JSON decoding failed: {failure}"))
     })?;
-    if document.schema_version != DIVIDEND_RUNTIME_SCHEMA_VERSION {
+    let is_legacy = document.schema_version == LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION;
+    if document.schema_version != DIVIDEND_RUNTIME_SCHEMA_VERSION && !is_legacy {
         return Err(DividendRuntimeError::new(
             DividendRuntimeErrorCodeV1::UnsupportedVersion,
             "dividendRuntimeSnapshot.schemaVersion",
             "dividend runtime snapshot schema is not supported",
         ));
+    }
+    if is_legacy && document.domain_claims.is_some() {
+        return Err(non_canonical(
+            "legacy dividend runtime snapshot cannot contain domainClaims",
+        ));
+    }
+    if !is_legacy && document.domain_claims.is_none() {
+        return Err(non_canonical(
+            "current dividend runtime snapshot requires domainClaims",
+        ));
+    }
+    if is_legacy {
+        let canonical_legacy = serde_json::to_string(&document).map_err(|failure| {
+            non_canonical(format!(
+                "legacy dividend runtime snapshot serialization failed: {failure}"
+            ))
+        })?;
+        if canonical_legacy != source {
+            return Err(non_canonical(
+                "legacy dividend runtime snapshot is not in canonical byte form",
+            ));
+        }
     }
     let (max_actions, max_claims, max_payment_receipts) = runtime_bounds();
     if document.actions.len() > max_actions
@@ -105,6 +138,23 @@ pub fn decode_dividend_runtime_snapshot(
     let registry = decode_registry(document.actions, document.claims)?;
     let record_receipts = decode_record_receipts(document.record_receipts)?;
     let payment_receipts = decode_payment_receipts(document.payment_receipts)?;
+    if is_legacy {
+        return DividendRuntimeOwnerV1::from_legacy_v1_parts(
+            document.runtime_id,
+            registry,
+            document.service_day,
+            document.last_record_day,
+            document.last_payment_day,
+            record_receipts,
+            payment_receipts,
+            document.state_hash,
+        );
+    }
+    let domain_claims = decode_domain_claims(
+        document
+            .domain_claims
+            .ok_or_else(|| non_canonical("current dividend runtime requires domainClaims"))?,
+    )?;
     let owner = DividendRuntimeOwnerV1::from_parts(
         document.schema_version,
         document.runtime_id,
@@ -114,6 +164,7 @@ pub fn decode_dividend_runtime_snapshot(
         document.last_payment_day,
         record_receipts,
         payment_receipts,
+        domain_claims,
         document.state_hash,
     )?;
     if encode_dividend_runtime_snapshot(&owner)? != source {
@@ -136,6 +187,7 @@ struct DividendRuntimeDocument<'a> {
     claims: Vec<ClaimDocument<'a>>,
     record_receipts: Vec<RecordReceiptDocument<'a>>,
     payment_receipts: Vec<PaymentReceiptDocument<'a>>,
+    domain_claims: Option<Vec<DomainClaimDocument<'a>>>,
     state_hash: &'a str,
 }
 
@@ -257,7 +309,45 @@ impl<'a> From<&'a DividendPaymentReceiptV1> for PaymentReceiptDocument<'a> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DomainClaimDocument<'a> {
+    domain: &'a str,
+    account_id: &'a str,
+    instrument_id: &'a str,
+    period: u64,
+    owner_id: &'a str,
+    record_day: u64,
+    pay_day: u64,
+    signed_units: i64,
+    clean_mark_raw: i64,
+    amount_minor_units: i64,
+    payable: bool,
+    policy_version: &'a str,
+    payload_hash: &'a str,
+}
+
+impl<'a> From<&'a DividendIncomeDomainClaimV1> for DomainClaimDocument<'a> {
+    fn from(value: &'a DividendIncomeDomainClaimV1) -> Self {
+        Self {
+            domain: value.domain().persisted_name(),
+            account_id: value.account_id(),
+            instrument_id: value.instrument_id(),
+            period: value.period(),
+            owner_id: value.owner_id(),
+            record_day: value.record_day(),
+            pay_day: value.pay_day(),
+            signed_units: value.signed_units(),
+            clean_mark_raw: value.clean_mark_raw(),
+            amount_minor_units: value.amount_minor_units(),
+            payable: value.payable(),
+            policy_version: value.policy_version(),
+            payload_hash: value.payload_hash(),
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct DividendRuntimeDecodeDto {
     schema_version: u32,
@@ -269,10 +359,12 @@ struct DividendRuntimeDecodeDto {
     claims: Vec<ClaimDecodeDto>,
     record_receipts: Vec<RecordReceiptDecodeDto>,
     payment_receipts: Vec<PaymentReceiptDecodeDto>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    domain_claims: Option<Vec<DomainClaimDecodeDto>>,
     state_hash: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ActionDecodeDto {
     action_id: String,
@@ -287,7 +379,7 @@ struct ActionDecodeDto {
     action_hash: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ClaimDecodeDto {
     claim_id: String,
@@ -301,7 +393,7 @@ struct ClaimDecodeDto {
     claim_hash: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RecordReceiptDecodeDto {
     action_id: String,
@@ -311,7 +403,7 @@ struct RecordReceiptDecodeDto {
     receipt_hash: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PaymentReceiptDecodeDto {
     claim_id: String,
@@ -324,6 +416,24 @@ struct PaymentReceiptDecodeDto {
     remaining_minor_units: i64,
     observed_day: u64,
     receipt_hash: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DomainClaimDecodeDto {
+    domain: String,
+    account_id: String,
+    instrument_id: String,
+    period: u64,
+    owner_id: String,
+    record_day: u64,
+    pay_day: u64,
+    signed_units: i64,
+    clean_mark_raw: i64,
+    amount_minor_units: i64,
+    payable: bool,
+    policy_version: String,
+    payload_hash: String,
 }
 
 fn decode_registry(
@@ -486,6 +596,39 @@ fn decode_payment_receipts(
     Ok(receipts)
 }
 
+fn decode_domain_claims(
+    values: Vec<DomainClaimDecodeDto>,
+) -> Result<
+    BTreeMap<crate::dividend_runtime::DividendIncomeDomainKeyV1, DividendIncomeDomainClaimV1>,
+    DividendRuntimeError,
+> {
+    let mut claims = BTreeMap::new();
+    for value in values {
+        let claim = DividendIncomeDomainClaimV1::from_parts(
+            parse_domain_kind(&value.domain)?,
+            value.account_id,
+            value.instrument_id,
+            value.period,
+            value.owner_id,
+            value.record_day,
+            value.pay_day,
+            value.signed_units,
+            value.clean_mark_raw,
+            value.amount_minor_units,
+            value.payable,
+            value.policy_version,
+            value.payload_hash,
+        )?;
+        let key = claim.key()?;
+        if claims.insert(key, claim).is_some() {
+            return Err(corrupted(
+                "duplicate dividend income domain claim account, instrument and period",
+            ));
+        }
+    }
+    Ok(claims)
+}
+
 fn parse_action_status(value: &str) -> Result<DividendActionStatusV1, DividendRuntimeError> {
     match value {
         "ANNOUNCED" => Ok(DividendActionStatusV1::Announced),
@@ -511,6 +654,14 @@ fn parse_payment_status(value: &str) -> Result<DividendPaymentStatusV1, Dividend
         "PARTIALLY_PAID" => Ok(DividendPaymentStatusV1::PartiallyPaid),
         "PAID" => Ok(DividendPaymentStatusV1::Paid),
         _ => Err(corrupted("unknown dividend payment status")),
+    }
+}
+
+fn parse_domain_kind(value: &str) -> Result<DividendIncomeDomainKindV1, DividendRuntimeError> {
+    match value {
+        "MONTHLY_REPORT" => Ok(DividendIncomeDomainKindV1::MonthlyReport),
+        "EXPLICIT_DIVIDEND" => Ok(DividendIncomeDomainKindV1::ExplicitDividend),
+        _ => Err(corrupted("unknown dividend income domain kind")),
     }
 }
 

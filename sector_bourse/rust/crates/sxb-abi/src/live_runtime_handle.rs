@@ -1804,22 +1804,18 @@ fn restore_committed_state_parts(
             })
         })?;
     let market = Arc::new(market_state);
-    if (parts.product_quote_json.is_some()
-        || parts.fund_runtime_json.is_some()
-        || parts.dividend_runtime_json.is_some())
+    if (parts.product_quote_json.is_some() || parts.fund_runtime_json.is_some())
         && parts.product_catalog_json.is_none()
     {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
-            "committed snapshot side domains require a product catalog",
+            "committed snapshot product quotes or fund runtime require a product catalog",
         ));
     }
-    if (parts.fund_runtime_json.is_some() || parts.dividend_runtime_json.is_some())
-        && parts.product_quote_json.is_none()
-    {
+    if parts.fund_runtime_json.is_some() && parts.product_quote_json.is_none() {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
-            "committed fund or dividend state requires product quotes",
+            "committed fund runtime requires product quotes",
         ));
     }
     let runtime = LiveCashStockRuntimeV1::restore_canonical_snapshot(

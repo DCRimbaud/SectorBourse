@@ -261,9 +261,6 @@ public final class SectorBourseNativeBridge {
   /** 计算公司目录公开主体资格与稳定分组键。 */
   public static final int LIVE_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY = 75;
 
-  /** 计算月度模拟股息收入、空头应付和逐标的行。 */
-  public static final int LIVE_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME = 76;
-
   /** 投影风险、市场和订单生命周期事件时间线。 */
   public static final int LIVE_OPERATION_PROJECT_RISK_EVENT_TIMELINE = 77;
 
@@ -1499,17 +1496,6 @@ public final class SectorBourseNativeBridge {
   public static String projectCompanyCatalogEligibility(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY, requestJson);
-  }
-
-  /**
-   * 以纯值方式计算月度模拟股息投影。
-   *
-   * @param requestJson 严格 camelCase 的净持仓、收盘价和月度收益率
-   * @return 多空合计、净额、逐标的行或稳定诊断
-   */
-  public static String projectMonthlyDividendIncome(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME, requestJson);
   }
 
   /**
