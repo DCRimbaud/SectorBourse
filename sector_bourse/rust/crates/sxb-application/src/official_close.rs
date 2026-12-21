@@ -23,14 +23,15 @@
 //!   当前策略只覆盖单 runtime 内每标的一日一报价序列；多市场加权认证仍需独立输入域。
 //!   认证历史随运行时长增长，内存与单份快照字节预算由持久化层和实机大档验收负责；本模块
 //!   不按业务日数或条数静默淘汰已认证快照。
-//!   历史映射使用写时复制的共享所有权，避免每个 tick 深拷贝整年快照；批量报价只在整批
-//!   校验通过后刷新一次哈希，逐条公共入口仍保留单条幂等语义。
+//!   历史按标的共享写时复制快照页，每个认证快照只编码一次状态哈希记录；批量报价只在整批
+//!   校验通过后通过流式 SHA-256 刷新一次状态哈希，逐条公共入口仍保留单条幂等语义。
 //!
-//! 最近修改：2026-12-09 21:12:00 +08:00
+//! 最近修改：2026-12-22 07:04:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::CompanyCatalogRustRekeyV1;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
@@ -50,10 +51,12 @@ const OFFICIAL_CLOSE_SOURCE_HASH_DOMAIN: &str = "SXB_OFFICIAL_CLOSE_DAY_V1";
 const CLOSE_PHASE: &str = "DAY_CLOSE";
 const WEIGHT_RULE: &str = "EQUAL_COMMITTED_TICK";
 const MEDIAN_RULE: &str = "LOWER_CENTER";
+// 仅控制哈希记录的共享和流式更新粒度，不限制认证历史容量。
+const SNAPSHOT_HASH_CHUNK_RECORDS: usize = 32;
 
 type OfficialCloseObservationsV1 =
     BTreeMap<String, BTreeMap<u64, BTreeMap<u64, OfficialCloseTickV1>>>;
-type OfficialCloseSnapshotsV1 = BTreeMap<String, BTreeMap<u64, OfficialCloseSnapshotV1>>;
+type OfficialCloseSnapshotsV1 = BTreeMap<String, Arc<InstrumentOfficialCloseSnapshotsV1>>;
 
 /// 官方收盘认证的稳定错误。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -401,6 +404,162 @@ impl OfficialCloseSnapshotV1 {
     }
 }
 
+#[derive(Clone, Debug)]
+struct OfficialCloseSnapshotEntryV1 {
+    snapshot: OfficialCloseSnapshotV1,
+    state_hash_record: Box<[u8]>,
+}
+
+impl OfficialCloseSnapshotEntryV1 {
+    fn new(snapshot: OfficialCloseSnapshotV1) -> Result<Self, OfficialCloseErrorV1> {
+        let state_hash_record = encode_snapshot_state_hash_record(&snapshot)?;
+        Ok(Self {
+            snapshot,
+            state_hash_record,
+        })
+    }
+}
+
+impl PartialEq for OfficialCloseSnapshotEntryV1 {
+    fn eq(&self, other: &Self) -> bool {
+        self.snapshot == other.snapshot
+    }
+}
+
+impl Eq for OfficialCloseSnapshotEntryV1 {}
+
+#[derive(Debug, Default, Eq, PartialEq)]
+struct InstrumentOfficialCloseSnapshotsV1 {
+    entries: Vec<Arc<OfficialCloseSnapshotEntryV1>>,
+    state_hash_chunks: Vec<Arc<OfficialCloseSnapshotHashChunkV1>>,
+}
+
+impl Clone for InstrumentOfficialCloseSnapshotsV1 {
+    fn clone(&self) -> Self {
+        // 已封存哈希块以 Arc 共享；生产批量推进只会在首次追加时复制最后一块未满缓存，
+        // 不会随认证历史变长而复制所有已编码记录。
+        let entry_capacity = self.entries.len().saturating_add(8);
+        let mut entries = Vec::with_capacity(entry_capacity);
+        entries.extend_from_slice(&self.entries);
+        let mut state_hash_chunks =
+            Vec::with_capacity(self.state_hash_chunks.len().saturating_add(1));
+        state_hash_chunks.extend_from_slice(&self.state_hash_chunks);
+        Self {
+            entries,
+            state_hash_chunks,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct OfficialCloseSnapshotHashChunkV1 {
+    record_count: usize,
+    bytes: Vec<u8>,
+}
+
+impl OfficialCloseSnapshotHashChunkV1 {
+    fn push(&mut self, record: &[u8]) {
+        self.record_count = self.record_count.saturating_add(1);
+        self.bytes.extend_from_slice(record);
+    }
+}
+
+impl InstrumentOfficialCloseSnapshotsV1 {
+    fn from_entries(
+        mut entries: Vec<Arc<OfficialCloseSnapshotEntryV1>>,
+    ) -> Result<Self, OfficialCloseErrorV1> {
+        entries.sort_by_key(|entry| entry.snapshot.game_day());
+        for pair in entries.windows(2) {
+            if pair.first().map(|entry| entry.snapshot.game_day())
+                == pair.get(1).map(|entry| entry.snapshot.game_day())
+            {
+                return Err(OfficialCloseErrorV1::new(
+                    "official close history has a duplicate daily snapshot",
+                ));
+            }
+        }
+        let mut value = Self {
+            entries,
+            state_hash_chunks: Vec::new(),
+        };
+        value.rebuild_state_hash_chunks();
+        Ok(value)
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    fn snapshot(&self, game_day: u64) -> Option<&OfficialCloseSnapshotV1> {
+        self.entries
+            .binary_search_by_key(&game_day, |entry| entry.snapshot.game_day())
+            .ok()
+            .and_then(|index| self.entries.get(index))
+            .map(|entry| &entry.snapshot)
+    }
+
+    fn insert(&mut self, entry: Arc<OfficialCloseSnapshotEntryV1>) -> bool {
+        let game_day = entry.snapshot.game_day();
+        match self
+            .entries
+            .binary_search_by_key(&game_day, |existing| existing.snapshot.game_day())
+        {
+            Ok(_) => false,
+            Err(index) => {
+                let append = index == self.entries.len();
+                let record = if append {
+                    Some(Arc::clone(&entry))
+                } else {
+                    None
+                };
+                self.entries.insert(index, entry);
+                if append {
+                    if let Some(inserted) = record {
+                        self.append_state_hash_record(&inserted.state_hash_record);
+                    }
+                } else {
+                    self.rebuild_state_hash_chunks();
+                }
+                true
+            }
+        }
+    }
+
+    fn append_state_hash_record(&mut self, record: &[u8]) {
+        append_snapshot_hash_record(&mut self.state_hash_chunks, record);
+    }
+
+    fn rebuild_state_hash_chunks(&mut self) {
+        let mut chunks = Vec::new();
+        for entry in &self.entries {
+            append_snapshot_hash_record(&mut chunks, &entry.state_hash_record);
+        }
+        self.state_hash_chunks = chunks;
+    }
+}
+
+fn append_snapshot_hash_record(
+    chunks: &mut Vec<Arc<OfficialCloseSnapshotHashChunkV1>>,
+    record: &[u8],
+) {
+    let has_space = chunks
+        .last()
+        .is_some_and(|chunk| chunk.record_count < SNAPSHOT_HASH_CHUNK_RECORDS);
+    if has_space {
+        if let Some(chunk) = chunks.last_mut() {
+            Arc::make_mut(chunk).push(record);
+            return;
+        }
+    }
+    let mut chunk = OfficialCloseSnapshotHashChunkV1::default();
+    chunk.push(record);
+    chunks.push(Arc::new(chunk));
+}
+
 /// 官方收盘观测与认证历史 owner。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OfficialCloseHistoryV1 {
@@ -519,17 +678,27 @@ impl OfficialCloseHistoryV1 {
                 ticks,
                 ticks_per_day,
             )?;
-            let by_day = snapshots.entry(instrument_id).or_default();
-            if let Some(existing) = by_day.get(&game_day) {
+            if let Some(existing) = snapshots
+                .get(&instrument_id)
+                .and_then(|instrument| instrument.snapshot(game_day))
+            {
                 if existing != &snapshot {
                     return Err(OfficialCloseErrorV1::new(
                         "official close day already has a different snapshot",
                     ));
                 }
-            } else {
-                by_day.insert(game_day, snapshot);
-                certified = certified.saturating_add(1);
+                continue;
             }
+            let entry = Arc::new(OfficialCloseSnapshotEntryV1::new(snapshot)?);
+            let instrument = snapshots
+                .entry(instrument_id)
+                .or_insert_with(|| Arc::new(InstrumentOfficialCloseSnapshotsV1::default()));
+            if !Arc::make_mut(instrument).insert(entry) {
+                return Err(OfficialCloseErrorV1::new(
+                    "official close day already has a different snapshot",
+                ));
+            }
+            certified = certified.saturating_add(1);
         }
         observations.retain(|_, days| !days.is_empty());
         self.refresh_hash()?;
@@ -551,20 +720,27 @@ impl OfficialCloseHistoryV1 {
         let Some(values) = self.snapshots.get(instrument_id) else {
             return Ok(Vec::new());
         };
-        let mut result = values
-            .range(..=through_game_day)
-            .rev()
-            .take(target_window_days)
-            .map(|(_, value)| value.clone())
+        let end = values
+            .entries
+            .partition_point(|entry| entry.snapshot.game_day() <= through_game_day);
+        let start = end.saturating_sub(target_window_days);
+        let result = values
+            .entries
+            .get(start..end)
+            .ok_or_else(|| OfficialCloseErrorV1::new("official close history range invalid"))?
+            .iter()
+            .map(|entry| entry.snapshot.clone())
             .collect::<Vec<_>>();
-        result.reverse();
         Ok(result)
     }
 
     /// 返回所有认证快照数量。
     #[must_use]
     pub fn snapshot_count(&self) -> usize {
-        self.snapshots.values().map(BTreeMap::len).sum()
+        self.snapshots
+            .values()
+            .map(|instrument| instrument.len())
+            .sum()
     }
 
     /// 判断当前是否没有任何待封存观测或认证快照。
@@ -595,23 +771,25 @@ impl OfficialCloseHistoryV1 {
                 )));
             }
         }
-        let mut snapshots = BTreeMap::new();
+        let mut mapped_entries = BTreeMap::<String, Vec<Arc<OfficialCloseSnapshotEntryV1>>>::new();
         for (legacy_instrument, days) in self.snapshots.iter() {
             let instrument = rekey
                 .rekey_instrument_id(legacy_instrument)
                 .map_err(|error| OfficialCloseErrorV1::new(error.to_string()))?;
-            if snapshots.contains_key(&instrument) {
+            if mapped_entries.contains_key(&instrument) {
                 return Err(OfficialCloseErrorV1::new(format!(
                     "company catalog migration collides official close instrument {instrument}"
                 )));
             }
-            let mut mapped_days = BTreeMap::new();
-            for (game_day, snapshot) in days {
+            let mut entries = Vec::with_capacity(days.entries.len());
+            for entry in &days.entries {
+                let snapshot = &entry.snapshot;
+                let game_day = snapshot.game_day();
                 let ticks_per_day = u32::try_from(snapshot.selected_ticks().len())
                     .map_err(|_| OfficialCloseErrorV1::new("official close tick count overflow"))?;
                 let mapped = OfficialCloseSnapshotV1::certify(
                     instrument.clone(),
-                    *game_day,
+                    game_day,
                     snapshot.selected_ticks().to_vec(),
                     ticks_per_day,
                 )?;
@@ -620,13 +798,19 @@ impl OfficialCloseHistoryV1 {
                         "official close certification changed under company migration",
                     ));
                 }
-                if mapped_days.insert(*game_day, mapped).is_some() {
-                    return Err(OfficialCloseErrorV1::new(
-                        "company catalog migration duplicated an official close day",
-                    ));
-                }
+                entries.push(Arc::new(OfficialCloseSnapshotEntryV1::new(mapped)?));
             }
-            snapshots.insert(instrument, mapped_days);
+            mapped_entries.insert(instrument, entries);
+        }
+        let mut snapshots = BTreeMap::new();
+        for (instrument, entries) in mapped_entries {
+            let snapshots_for_instrument =
+                InstrumentOfficialCloseSnapshotsV1::from_entries(entries).map_err(|_| {
+                    OfficialCloseErrorV1::new(
+                        "company catalog migration duplicated an official close day",
+                    )
+                })?;
+            snapshots.insert(instrument, Arc::new(snapshots_for_instrument));
         }
         let mut mapped = Self {
             observations: Arc::new(observations),
@@ -658,11 +842,11 @@ impl OfficialCloseHistoryV1 {
     pub fn validate(&self) -> Result<(), OfficialCloseErrorV1> {
         self.validate_shape()?;
         for days in self.snapshots.values() {
-            for snapshot in days.values() {
-                snapshot.validate()?;
+            for entry in &days.entries {
+                entry.snapshot.validate()?;
             }
         }
-        if compute_state_hash(self.observations.as_ref(), self.snapshots.as_ref())?
+        if compute_state_hash_uncached(self.observations.as_ref(), self.snapshots.as_ref())?
             != self.state_hash
         {
             return Err(OfficialCloseErrorV1::new(
@@ -699,18 +883,27 @@ impl OfficialCloseHistoryV1 {
                     "official close snapshot day map must not be empty",
                 ));
             }
-            for (day, snapshot) in days {
-                if *day != snapshot.game_day() || snapshot.instrument_id() != instrument_id {
+            let mut previous = None;
+            for entry in &days.entries {
+                let snapshot = &entry.snapshot;
+                let day = snapshot.game_day();
+                if previous.is_some_and(|previous_day| previous_day >= day) {
+                    return Err(OfficialCloseErrorV1::new(
+                        "official close snapshot days are not strictly increasing",
+                    ));
+                }
+                previous = Some(day);
+                if snapshot.instrument_id() != instrument_id {
                     return Err(OfficialCloseErrorV1::new(
                         "official close snapshot key differs from its payload",
                     ));
                 }
             }
-            if let Some(latest) = days.keys().next_back() {
+            if let Some(latest) = days.entries.last().map(|entry| entry.snapshot.game_day()) {
                 if self
                     .observations
                     .get(instrument_id)
-                    .is_some_and(|pending| pending.keys().any(|day| day <= latest))
+                    .is_some_and(|pending| pending.keys().any(|day| *day <= latest))
                 {
                     return Err(OfficialCloseErrorV1::new(
                         "official close has pending observations at or before a certified day",
@@ -753,8 +946,9 @@ impl OfficialCloseHistoryV1 {
             }
         }
         for (instrument_id, days) in self.snapshots.iter() {
-            for (day, snapshot) in days {
-                if *day >= current_day
+            for entry in &days.entries {
+                let snapshot = &entry.snapshot;
+                if snapshot.game_day() >= current_day
                     || snapshot.captured_tick() != u64::from(ticks_per_day.saturating_sub(1))
                 {
                     return Err(OfficialCloseErrorV1::new(format!(
@@ -799,9 +993,10 @@ impl OfficialCloseHistoryV1 {
             }
         }
         for (instrument_id, days) in self.snapshots.iter() {
-            for (day, snapshot) in days {
-                if *day > current_day
-                    || (*day == current_day && !closed)
+            for entry in &days.entries {
+                let snapshot = &entry.snapshot;
+                if snapshot.game_day() > current_day
+                    || (snapshot.game_day() == current_day && !closed)
                     || snapshot.captured_tick() != u64::from(ticks_per_day.saturating_sub(1))
                 {
                     return Err(OfficialCloseErrorV1::new(format!(
@@ -840,7 +1035,7 @@ impl OfficialCloseHistoryV1 {
     }
 
     fn refresh_hash(&mut self) -> Result<(), OfficialCloseErrorV1> {
-        self.state_hash = compute_state_hash(&self.observations, &self.snapshots)?;
+        self.state_hash = compute_state_hash_streaming(&self.observations, &self.snapshots)?;
         Ok(())
     }
 }
@@ -914,9 +1109,9 @@ impl From<&OfficialCloseHistoryV1> for OfficialCloseHistoryDocumentV1 {
             }
         }
         let mut snapshots = Vec::new();
-        for days in value.snapshots.values() {
-            for snapshot in days.values() {
-                snapshots.push(snapshot.into());
+        for instrument in value.snapshots.values() {
+            for entry in &instrument.entries {
+                snapshots.push((&entry.snapshot).into());
             }
         }
         Self {
@@ -996,7 +1191,7 @@ fn decode_canonical_inner(source: &str) -> Result<OfficialCloseHistoryV1, Offici
             ));
         }
     }
-    let mut snapshots = OfficialCloseSnapshotsV1::new();
+    let mut raw_snapshots = BTreeMap::<String, BTreeMap<u64, OfficialCloseSnapshotV1>>::new();
     for value in document.snapshots {
         let snapshot = OfficialCloseSnapshotV1 {
             snapshot_id: value.snapshot_id,
@@ -1028,7 +1223,7 @@ fn decode_canonical_inner(source: &str) -> Result<OfficialCloseHistoryV1, Offici
         };
         let instrument_id = snapshot.instrument_id.clone();
         let game_day = snapshot.game_day;
-        if snapshots
+        if raw_snapshots
             .entry(instrument_id)
             .or_default()
             .insert(game_day, snapshot)
@@ -1038,6 +1233,18 @@ fn decode_canonical_inner(source: &str) -> Result<OfficialCloseHistoryV1, Offici
                 "official close history has a duplicate daily snapshot",
             ));
         }
+    }
+    let mut snapshots = BTreeMap::new();
+    for (instrument_id, days) in raw_snapshots {
+        let mut entries = Vec::with_capacity(days.len());
+        for snapshot in days.into_values() {
+            snapshot.validate()?;
+            entries.push(Arc::new(OfficialCloseSnapshotEntryV1::new(snapshot)?));
+        }
+        snapshots.insert(
+            instrument_id,
+            Arc::new(InstrumentOfficialCloseSnapshotsV1::from_entries(entries)?),
+        );
     }
     let value = OfficialCloseHistoryV1 {
         observations: Arc::new(observations),
@@ -1081,13 +1288,17 @@ fn source_hash(
     Ok(writer.finish_hex())
 }
 
-fn compute_state_hash(
-    observations: &OfficialCloseObservationsV1,
-    snapshots: &OfficialCloseSnapshotsV1,
-) -> Result<String, OfficialCloseErrorV1> {
-    let mut writer = CanonicalWriter::new(OFFICIAL_CLOSE_HISTORY_HASH_DOMAIN).map_err(|error| {
+fn history_hash_writer() -> Result<CanonicalWriter, OfficialCloseErrorV1> {
+    CanonicalWriter::new(OFFICIAL_CLOSE_HISTORY_HASH_DOMAIN).map_err(|error| {
         OfficialCloseErrorV1::new(format!("official close domain failed: {error}"))
-    })?;
+    })
+}
+
+fn write_history_state_hash_prefix(
+    writer: &mut CanonicalWriter,
+    observations: &OfficialCloseObservationsV1,
+    snapshot_count: usize,
+) -> Result<(), OfficialCloseErrorV1> {
     writer
         .signed_long(
             "schemaVersion",
@@ -1131,39 +1342,102 @@ fn compute_state_hash(
             }
         }
     }
-    let snapshot_count = snapshots.values().map(BTreeMap::len).sum::<usize>();
     writer
         .signed_long("snapshotCount", snapshot_count as i64)
+        .map_err(|error| OfficialCloseErrorV1::new(format!("official close hash failed: {error}")))
+}
+
+fn write_snapshot_state_hash_fields(
+    writer: &mut CanonicalWriter,
+    snapshot: &OfficialCloseSnapshotV1,
+) -> Result<(), OfficialCloseErrorV1> {
+    writer
+        .text(snapshot.instrument_id())
+        .and_then(|()| writer.signed_long("gameDay", snapshot.game_day() as i64))
+        .and_then(|()| writer.signed_long("officialCloseRaw", snapshot.official_close_raw()))
+        .and_then(|()| {
+            writer.signed_long("sourceStateVersion", snapshot.source_state_version as i64)
+        })
+        .and_then(|()| writer.hash_reference("sourceHash", snapshot.source_hash()))
+        .and_then(|()| {
+            writer.signed_long(
+                "eligibleObservationCount",
+                i64::from(snapshot.eligible_observation_count()),
+            )
+        })
+        .and_then(|()| writer.signed_long("capturedTick", snapshot.captured_tick() as i64))
         .map_err(|error| {
-            OfficialCloseErrorV1::new(format!("official close hash failed: {error}"))
+            OfficialCloseErrorV1::new(format!("official close snapshot hash failed: {error}"))
+        })
+}
+
+fn encode_snapshot_state_hash_record(
+    snapshot: &OfficialCloseSnapshotV1,
+) -> Result<Box<[u8]>, OfficialCloseErrorV1> {
+    let mut writer = history_hash_writer()?;
+    write_snapshot_state_hash_fields(&mut writer, snapshot)?;
+    let encoded = writer.into_bytes();
+    let domain_prefix_len = 4usize
+        .checked_add(OFFICIAL_CLOSE_HISTORY_HASH_DOMAIN.len())
+        .ok_or_else(|| {
+            OfficialCloseErrorV1::new("official close snapshot record prefix overflowed")
         })?;
-    for days in snapshots.values() {
-        for snapshot in days.values() {
-            writer
-                .text(snapshot.instrument_id())
-                .and_then(|()| writer.signed_long("gameDay", snapshot.game_day() as i64))
-                .and_then(|()| {
-                    writer.signed_long("officialCloseRaw", snapshot.official_close_raw())
-                })
-                .and_then(|()| {
-                    writer.signed_long("sourceStateVersion", snapshot.source_state_version as i64)
-                })
-                .and_then(|()| writer.hash_reference("sourceHash", snapshot.source_hash()))
-                .and_then(|()| {
-                    writer.signed_long(
-                        "eligibleObservationCount",
-                        i64::from(snapshot.eligible_observation_count()),
-                    )
-                })
-                .and_then(|()| writer.signed_long("capturedTick", snapshot.captured_tick() as i64))
-                .map_err(|error| {
-                    OfficialCloseErrorV1::new(format!(
-                        "official close snapshot hash failed: {error}"
-                    ))
-                })?;
+    let record = encoded
+        .get(domain_prefix_len..)
+        .ok_or_else(|| OfficialCloseErrorV1::new("official close snapshot record is incomplete"))?;
+    Ok(record.to_vec().into_boxed_slice())
+}
+
+fn compute_state_hash_streaming(
+    observations: &OfficialCloseObservationsV1,
+    snapshots: &OfficialCloseSnapshotsV1,
+) -> Result<String, OfficialCloseErrorV1> {
+    let snapshot_count = snapshots
+        .values()
+        .map(|instrument| instrument.len())
+        .sum::<usize>();
+    let mut prefix_writer = history_hash_writer()?;
+    write_history_state_hash_prefix(&mut prefix_writer, observations, snapshot_count)?;
+    let mut hasher = Sha256::new();
+    hasher.update(prefix_writer.into_bytes());
+    for instrument in snapshots.values() {
+        for chunk in &instrument.state_hash_chunks {
+            hasher.update(&chunk.bytes);
+        }
+    }
+    Ok(digest_to_hex(&hasher.finalize()))
+}
+
+fn compute_state_hash_uncached(
+    observations: &OfficialCloseObservationsV1,
+    snapshots: &OfficialCloseSnapshotsV1,
+) -> Result<String, OfficialCloseErrorV1> {
+    let snapshot_count = snapshots
+        .values()
+        .map(|instrument| instrument.len())
+        .sum::<usize>();
+    let mut writer = history_hash_writer()?;
+    write_history_state_hash_prefix(&mut writer, observations, snapshot_count)?;
+    for instrument in snapshots.values() {
+        for entry in &instrument.entries {
+            write_snapshot_state_hash_fields(&mut writer, &entry.snapshot)?;
         }
     }
     Ok(writer.finish_hex())
+}
+
+fn digest_to_hex(digest: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(digest.len().saturating_mul(2));
+    for byte in digest {
+        if let Some(high) = HEX.get(usize::from(byte >> 4)) {
+            output.push(char::from(*high));
+        }
+        if let Some(low) = HEX.get(usize::from(byte & 0x0f)) {
+            output.push(char::from(*low));
+        }
+    }
+    output
 }
 
 fn stable_id(prefix: &str, parts: &[&str]) -> String {
@@ -1211,7 +1485,11 @@ fn require_sha256(value: &str, label: &str) -> Result<(), OfficialCloseErrorV1> 
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
-    use super::OfficialCloseHistoryV1;
+    use super::{
+        compute_state_hash_streaming, compute_state_hash_uncached,
+        encode_snapshot_state_hash_record, OfficialCloseHistoryV1, OfficialCloseSnapshotV1,
+    };
+    use sha2::{Digest, Sha256};
     use sxb_market::LiquiditySnapshot;
     use sxb_types::{GenerationId, Price, Quantity, RateBps};
 
@@ -1306,15 +1584,196 @@ mod tests {
         );
     }
 
+    #[test]
+    fn streaming_hash_and_incremental_records_match_full_reference_after_every_mutation(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut history = OfficialCloseHistoryV1::empty()?;
+        assert_hashes_match_reference(&history)?;
+        for day in 0_u64..4_u64 {
+            for tick in 0_u64..2_u64 {
+                for (index, instrument) in ["equity:a", "equity:b", "equity:c"].iter().enumerate() {
+                    let price = fixture_price(10_000, day, tick, index)?;
+                    let hash_byte = fixture_hash_byte(day, tick, index)?;
+                    history.observe(&quote_for(instrument, price, day, tick, hash_byte)?)?;
+                    assert_hashes_match_reference(&history)?;
+                }
+            }
+            assert_eq!(history.certify_day(day, 2)?, 3);
+            assert_hashes_match_reference(&history)?;
+        }
+        let encoded = history.encode_canonical()?;
+        let decoded = OfficialCloseHistoryV1::decode_canonical(&encoded)?;
+        assert_eq!(decoded, history);
+        assert_hashes_match_reference(&decoded)?;
+
+        history.observe(&quote_for("equity:a", 30_000, 4, 0, b'a')?)?;
+        assert_hashes_match_reference(&history)?;
+        let conflict = quote_for("equity:a", 99_999, 4, 0, b'f')?;
+        let before = history.clone();
+        assert!(history.observe(&conflict).is_err());
+        assert_eq!(history, before);
+        assert_hashes_match_reference(&history)?;
+
+        let branch_base = history.clone();
+        let branch_base_json = branch_base.encode_canonical()?;
+        let mut branch = history.clone();
+        branch.observe(&quote_for("equity:a", 30_010, 4, 1, b'b')?)?;
+        assert_hashes_match_reference(&branch)?;
+        assert_eq!(branch.certify_day(4, 2)?, 1);
+        assert_hashes_match_reference(&branch)?;
+        assert_eq!(history, branch_base);
+        assert_eq!(history.encode_canonical()?, branch_base_json);
+        assert_ne!(branch.state_hash(), history.state_hash());
+        Ok(())
+    }
+
+    #[test]
+    fn out_of_order_day_certification_rebuilds_sorted_hash_records_exactly(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut history = OfficialCloseHistoryV1::empty()?;
+        history.observe(&quote_for("equity:a", 50_000, 5, 0, b'a')?)?;
+        history.observe(&quote_for("equity:a", 10_000, 1, 0, b'b')?)?;
+        assert_eq!(history.certify_day(5, 1)?, 1);
+        assert_hashes_match_reference(&history)?;
+        assert_eq!(history.certify_day(1, 1)?, 1);
+        assert_hashes_match_reference(&history)?;
+        let values = history.history("equity:a", 10, 10)?;
+        assert_eq!(
+            values
+                .iter()
+                .map(OfficialCloseSnapshotV1::game_day)
+                .collect::<Vec<_>>(),
+            vec![1, 5]
+        );
+        let encoded = history.encode_canonical()?;
+        assert_eq!(OfficialCloseHistoryV1::decode_canonical(&encoded)?, history);
+        Ok(())
+    }
+
+    #[test]
+    fn cached_hash_and_canonical_json_match_pinned_fixture(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut history = OfficialCloseHistoryV1::empty()?;
+        for day in 0_u64..3_u64 {
+            for tick in 0_u64..2_u64 {
+                for (index, instrument) in ["equity:a", "equity:b", "equity:c"].iter().enumerate() {
+                    let price = fixture_price(20_000, day, tick, index)?;
+                    let hash_byte = fixture_hash_byte(day, tick, index)?;
+                    history.observe(&quote_for(instrument, price, day, tick, hash_byte)?)?;
+                }
+            }
+            assert_eq!(history.certify_day(day, 2)?, 3);
+        }
+        let encoded = history.encode_canonical()?;
+        let encoded_digest = Sha256::digest(encoded.as_bytes());
+        let encoded_hash = hex_digest(&encoded_digest);
+        assert_eq!(
+            history.state_hash(),
+            "707d40dc7ae926ab499235e99729afabeda8b70157d3c901c5c44c10029e894a"
+        );
+        assert_eq!(encoded.len(), 7_062);
+        assert_eq!(
+            encoded_hash,
+            "b84cb925980d44aea3f6f19bcb7d6447d09a9375c92cdbd5f27e24c359d96690"
+        );
+        assert_eq!(OfficialCloseHistoryV1::decode_canonical(&encoded)?, history);
+        Ok(())
+    }
+
+    fn assert_hashes_match_reference(
+        history: &OfficialCloseHistoryV1,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let reference =
+            compute_state_hash_uncached(history.observations.as_ref(), history.snapshots.as_ref())?;
+        let streaming = compute_state_hash_streaming(
+            history.observations.as_ref(),
+            history.snapshots.as_ref(),
+        )?;
+        assert_eq!(streaming, reference);
+        assert_eq!(history.state_hash(), reference);
+        for instrument in history.snapshots.values() {
+            let mut expected_records = Vec::new();
+            for entry in &instrument.entries {
+                expected_records
+                    .extend_from_slice(&encode_snapshot_state_hash_record(&entry.snapshot)?);
+            }
+            let actual_records = instrument
+                .state_hash_chunks
+                .iter()
+                .flat_map(|chunk| chunk.bytes.iter().copied())
+                .collect::<Vec<_>>();
+            assert_eq!(actual_records, expected_records);
+        }
+        Ok(())
+    }
+
+    fn hex_digest(digest: &[u8]) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut output = String::with_capacity(digest.len().saturating_mul(2));
+        for byte in digest {
+            if let Some(high) = HEX.get(usize::from(byte >> 4)) {
+                output.push(char::from(*high));
+            }
+            if let Some(low) = HEX.get(usize::from(byte & 0x0f)) {
+                output.push(char::from(*low));
+            }
+        }
+        output
+    }
+
+    fn fixture_price(
+        base: i64,
+        day: u64,
+        tick: u64,
+        instrument: usize,
+    ) -> Result<i64, Box<dyn std::error::Error>> {
+        let day_offset = i64::try_from(day)?
+            .checked_mul(100)
+            .ok_or("fixture day offset overflow")?;
+        let tick_offset = i64::try_from(tick)?
+            .checked_mul(10)
+            .ok_or("fixture tick offset overflow")?;
+        let instrument_offset = i64::try_from(instrument)?;
+        base.checked_add(day_offset)
+            .and_then(|value| value.checked_add(tick_offset))
+            .and_then(|value| value.checked_add(instrument_offset))
+            .ok_or_else(|| "fixture price overflow".into())
+    }
+
+    fn fixture_hash_byte(
+        day: u64,
+        tick: u64,
+        instrument: usize,
+    ) -> Result<u8, Box<dyn std::error::Error>> {
+        let combined = day
+            .checked_add(tick)
+            .and_then(|value| value.checked_add(u64::try_from(instrument).ok()?))
+            .ok_or("fixture hash index overflow")?;
+        let offset = u8::try_from(combined % 6)?;
+        b'a'.checked_add(offset)
+            .ok_or_else(|| "fixture hash byte overflow".into())
+    }
+
     fn quote(
         price: i64,
         day: u64,
         tick: u64,
     ) -> Result<LiquiditySnapshot, Box<dyn std::error::Error>> {
+        quote_for("equity:a", price, day, tick, b'a')
+    }
+
+    fn quote_for(
+        instrument_id: &str,
+        price: i64,
+        day: u64,
+        tick: u64,
+        hash_byte: u8,
+    ) -> Result<LiquiditySnapshot, Box<dyn std::error::Error>> {
+        let quote_hash = char::from(hash_byte).to_string().repeat(64);
         Ok(LiquiditySnapshot::new(
             1,
             1,
-            "equity:a".to_owned(),
+            instrument_id.to_owned(),
             tick,
             day,
             GenerationId::parse("0000000001")?.to_string(),
@@ -1334,7 +1793,7 @@ mod tests {
             RateBps::default(),
             RateBps::from_minor_units(100)?,
             1,
-            "a".repeat(64),
+            quote_hash,
             1,
             "b".repeat(64),
             "c".repeat(64),
