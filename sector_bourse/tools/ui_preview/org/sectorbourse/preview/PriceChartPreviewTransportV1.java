@@ -1,7 +1,7 @@
 /*
- * 文件职责：为离线 Java2D 预览提供与 ABI135 协议一致的图表纯计算传输夹具。
- * 边界：只存在于 tools/ui_preview，不进入生产 Java 或游戏运行时；请求按 ABI135 JSON 字段读取，
- * 响应按相同 protocol 形状输出，右轴比例的 f32 位模式与 Rust 冻结向量一致。
+ * 文件职责：为离线 Java2D 预览同时提供 ABI135 基础计算与 ABI136 投影传输夹具。
+ * 边界：只存在于 tools/ui_preview，不进入生产 Java 或游戏运行时；请求和响应保持严格
+ * camelCase 协议形状，数值与 Rust 冻结向量一致。
  * 线程与生命周期：静态绑定进程级预览入口；每次调用只读取请求并返回局部响应，不持有业务状态。
  * 失败语义：协议字段错误返回 INVALID_INPUT 与稳定诊断，领域失败不返回部分结果。
  * 最近修改：2026-12-23。
@@ -17,8 +17,9 @@ import java.util.Objects;
 import java.util.Set;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.ui.PriceChartCalculationTransportV1;
+import org.sectorbourse.ui.PriceChartProjectionTransportV1;
 
-/** 离线预览专用 ABI135 图表计算夹具。 */
+/** 离线预览专用 ABI135/136 图表计算夹具入口。 */
 final class PriceChartPreviewTransportV1 {
   private static final int MAX_TICKS = 32;
   private static final Set<String> MOVING_AVERAGE_FIELDS = fields("operation", "values", "period");
@@ -34,6 +35,7 @@ final class PriceChartPreviewTransportV1 {
   /** 把预览夹具注入主源码集的无状态传输端口。 */
   static void install() {
     PriceChartCalculationTransportV1.bind(PriceChartPreviewTransportV1::calculateJson);
+    PriceChartProjectionTransportV1.bind(PriceChartProjectionPreviewTransportV1::calculateJson);
   }
 
   /** 按 ABI135 协议计算一次预览请求。 */

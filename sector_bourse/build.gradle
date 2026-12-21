@@ -121,9 +121,20 @@ sourceSets {
     runtimeClasspath += sourceSets.uiFramework.output
     runtimeClasspath += sourceSets.starsectorAdapter.compileClasspath
   }
+  priceChartProjectionFixture {
+    java.srcDir 'tools/ui_preview'
+    java.include 'org/sectorbourse/preview/PriceChartProjectionPreviewTransportV1.java'
+    compileClasspath += sourceSets.main.output
+    runtimeClasspath += output
+    runtimeClasspath += sourceSets.main.output
+  }
 }
 
 sourceSets.test.java.exclude 'org/sectorbourse/adapters/starsector/ui/framework/**'
+sourceSets.test.compileClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.test.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.uiFrameworkTest.compileClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.uiFrameworkTest.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
 
 // The probe source is conditional so the default build remains independent of the game install.
 // Supplying the API property activates the real Starsector compile probe and its bytecode gate.

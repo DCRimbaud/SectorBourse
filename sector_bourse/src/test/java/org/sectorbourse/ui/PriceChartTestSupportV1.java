@@ -1,6 +1,6 @@
 /*
- * 测试职责：为图表协议测试提供严格响应夹具，并为渲染序列测试提供不含业务公式的确定性传输桩。
- * 边界：只构造协议对象或直接从请求输入派生形状，不实现移动平均、MACD、KDJ 或整档算法。
+ * 测试职责：为图表协议测试绑定 ABI135 基础桩与 ABI136 完整投影预览夹具。
+ * 边界：夹具只来自测试或 tools/ui_preview；生产源码不依赖测试或预览实现。
  */
 package org.sectorbourse.ui;
 
@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
+import org.sectorbourse.preview.PriceChartProjectionPreviewTransportV1;
 
 final class PriceChartTestSupportV1 {
   private PriceChartTestSupportV1() {}
@@ -32,6 +33,7 @@ final class PriceChartTestSupportV1 {
 
   static void installRenderSeriesStub() {
     PriceChartCalculationTransportV1.bind(PriceChartTestSupportV1::respond);
+    PriceChartProjectionPreviewTransportV1.bind();
   }
 
   private static String respond(String request) {

@@ -106,7 +106,11 @@ pub mod pending_public_events;
 mod player_numeric_input;
 mod player_settings_policy;
 mod price_chart_calculations;
+mod price_chart_overlays;
+mod price_chart_projected_series;
+mod price_chart_render_series;
 mod price_chart_trade_summary_projection;
+mod price_chart_viewports;
 mod price_direction_color_convention;
 mod product_index_definition_planner;
 mod public_market_signal_interpreter;
@@ -431,9 +435,36 @@ pub use price_chart_calculations::{
     PriceChartAxisModelCandleV1, PriceChartAxisModelTickV1, PriceChartAxisTickV1,
     PriceChartCalculationErrorV1, PriceChartKdjSeriesV1, PriceChartMacdSeriesV1,
 };
+pub use price_chart_overlays::{
+    project_price_chart_event_markers, project_price_chart_overlays, PriceChartEventMarkerCandleV1,
+    PriceChartEventMarkerErrorV1, PriceChartEventMarkerInputV1, PriceChartEventMarkerV1,
+    PriceChartOverlayInputV1, PriceChartOverlayKindV1, PriceChartOverlayProjectionErrorV1,
+    PriceChartOverlayV1,
+};
+pub use price_chart_projected_series::{
+    project_price_chart_series, PriceChartCandleV1, PriceChartExtremumV1, PriceChartPeriodV1,
+    PriceChartProjectedSeriesErrorV1, PriceChartSampleV1,
+};
+pub use price_chart_render_series::{
+    build_price_chart_render_series, build_visible_price_chart_render_series,
+    PriceChartIndicatorV1, PriceChartRenderCandleV1, PriceChartRenderSeriesErrorV1,
+    PriceChartRenderSeriesV1,
+};
 pub use price_chart_trade_summary_projection::{
     price_chart_trade_summaries, PriceChartTradeEffectV1, PriceChartTradeInputV1,
     PriceChartTradeSideV1, PriceChartTradeSummaryErrorV1, PriceChartTradeSummaryV1,
+};
+pub use price_chart_viewports::{
+    price_chart_price_viewport_apply, price_chart_price_viewport_from_state,
+    price_chart_price_viewport_initial, price_chart_price_viewport_zoom_at,
+    price_chart_viewport_create, price_chart_viewport_follow_latest, price_chart_viewport_initial,
+    price_chart_viewport_pan_newer, price_chart_viewport_pan_older, price_chart_viewport_preset,
+    price_chart_viewport_reset, price_chart_viewport_with_total_points,
+    price_chart_viewport_zoom_at, price_chart_viewport_zoom_in, price_chart_viewport_zoom_out,
+    PriceChartPriceRangeV1, PriceChartPriceViewportV1, PriceChartViewportErrorV1,
+    PriceChartViewportRangeV1, PriceChartViewportV1, PRICE_CHART_PRICE_VIEWPORT_MAX_ZOOM,
+    PRICE_CHART_PRICE_VIEWPORT_MIN_ZOOM, PRICE_CHART_VIEWPORT_DEFAULT_VISIBLE_POINTS,
+    PRICE_CHART_VIEWPORT_MIN_VISIBLE_POINTS,
 };
 pub use price_direction_color_convention::PriceDirectionColorConventionV1;
 pub use product_index_definition_planner::{

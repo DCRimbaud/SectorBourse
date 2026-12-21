@@ -7,12 +7,19 @@ package org.sectorbourse.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.Price;
 
 class PriceChartViewportPresetV1Test {
+  @BeforeAll
+  static void installProjectionTransport() {
+    PriceChartTestSupportV1.installRenderSeriesStub();
+  }
+
   @Test
   void dailyPresetsWindowTheLatestThirtyNinetyAndThreeSixtyDays() {
     List<PriceChartProjectedSeriesV1.CandleV1> daily = project(400, PriceChartPeriodV1.DAY);
@@ -57,6 +64,25 @@ class PriceChartViewportPresetV1Test {
 
     assertEquals(0, viewport.totalPoints());
     assertEquals(0, viewport.visiblePointCount());
+  }
+
+  @Test
+  void shortHistoryBeforeMonthSpanKeepsEveryAvailableCandle() {
+    List<PriceChartProjectedSeriesV1.CandleV1> daily =
+        PriceChartProjectedSeriesV1.project(
+            Arrays.asList(
+                new PriceChartProjectedSeriesV1.SampleV1(0L, 0L, 100L),
+                new PriceChartProjectedSeriesV1.SampleV1(1L, 0L, 101L),
+                new PriceChartProjectedSeriesV1.SampleV1(2L, 0L, 102L)),
+            PriceChartPeriodV1.DAY,
+            10);
+
+    PriceChartViewportV1 viewport =
+        PriceChartViewportPresetV1.resolve(daily, PriceChartViewportPresetV1.RangeV1.ONE_MONTH);
+
+    assertEquals(3, viewport.visiblePointCount());
+    assertEquals(0, viewport.startIndex());
+    assertEquals(3, viewport.endExclusive());
   }
 
   private static List<PriceChartProjectedSeriesV1.CandleV1> project(

@@ -114,17 +114,25 @@ function Get-JavaBoundaryDecision {
             if ($abi135Protocol -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP6' 'Strict ABI135 request serialization, native call binding, response parsing, and immutable DTO reconstruction only; all chart formulas live in Rust.'
             }
-            $businessUi = @(
-                'MarketPerformancePeriodV1',
+            $abi136Protocol = @(
                 'PriceChartEventMarkerProjectionV1',
-                'PriceChartIndicatorV1',
                 'PriceChartOverlayProjectionV1',
-                'PriceChartPeriodV1',
                 'PriceChartPriceViewportV1',
                 'PriceChartProjectedSeriesV1',
+                'PriceChartProjectionNativeAdapterV1',
+                'PriceChartProjectionStrictJsonParserV1',
+                'PriceChartProjectionTransportV1',
                 'PriceChartRenderSeriesV1',
                 'PriceChartViewportPresetV1',
-                'PriceChartViewportV1',
+                'PriceChartViewportV1'
+            )
+            if ($abi136Protocol -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP6' 'Strict ABI136 request serialization, native call binding, response parsing, and immutable DTO reconstruction only; all chart projection and series formulas live in Rust.'
+            }
+            $businessUi = @(
+                'MarketPerformancePeriodV1',
+                'PriceChartIndicatorV1',
+                'PriceChartPeriodV1',
                 'RuntimeSnapshotDisplayPolicyV1'
             )
             if ($businessUi -contains $ClassName) {

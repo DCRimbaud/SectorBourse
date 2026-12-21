@@ -1,19 +1,27 @@
 /*
- * 测试职责：直接核对预览 ABI135 夹具与 Rust 冻结向量，并经过生产 Java 薄适配器验证解析闭环。
+ * 测试职责：直接核对预览 ABI135/136 夹具与 Rust 冻结向量，并经过生产 Java 薄适配器验证解析闭环。
  * 边界：只编译并运行于 tools/ui_preview，不加载 DLL、不启动游戏、不写任何预览 PNG。
  */
 package org.sectorbourse.preview;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.OptionalLong;
 import org.sectorbourse.ui.PriceChartAxisModelV1;
 import org.sectorbourse.ui.PriceChartAxisScaleV1;
+import org.sectorbourse.ui.PriceChartEventMarkerProjectionV1;
+import org.sectorbourse.ui.PriceChartIndicatorV1;
 import org.sectorbourse.ui.PriceChartMovingAverageV1;
+import org.sectorbourse.ui.PriceChartOverlayProjectionV1;
 import org.sectorbourse.ui.PriceChartPeriodV1;
+import org.sectorbourse.ui.PriceChartPriceViewportV1;
 import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
+import org.sectorbourse.ui.PriceChartRenderSeriesV1;
 import org.sectorbourse.ui.PriceChartTechnicalIndicatorsV1;
+import org.sectorbourse.ui.PriceChartViewportPresetV1;
+import org.sectorbourse.ui.PriceChartViewportV1;
 
 /** 预览图表传输的独立定向自检入口。 */
 public final class PriceChartPreviewTransportSelfTestV1 {
@@ -29,6 +37,12 @@ public final class PriceChartPreviewTransportSelfTestV1 {
     verifyKdj();
     verifyAxisScale();
     verifyAxisModel();
+    verifyProjectedSeries();
+    verifyViewports();
+    verifyPriceViewport();
+    verifyOverlaysAndEventMarkers();
+    verifyRenderSeries();
+    verifyProjectionRequestFailures();
     System.out.println("PREVIEW_CHART_TRANSPORT_SELF_TEST=PASS checks=" + checks);
   }
 
@@ -239,6 +253,202 @@ public final class PriceChartPreviewTransportSelfTestV1 {
                 + "\"startIndex\":0,\"endExclusive\":2,\"maximumTicks\":2}"));
   }
 
+  private static void verifyProjectedSeries() {
+    String projected =
+        PriceChartProjectionPreviewTransportV1.calculateJson(
+            "{\"operation\":\"PROJECTED_SERIES\",\"samples\":["
+                + "{\"dayId\":1,\"tick\":0,\"priceRaw\":10,\"marketActivityVolumeUnits\":100},"
+                + "{\"dayId\":1,\"tick\":1,\"priceRaw\":12,\"marketActivityVolumeUnits\":200},"
+                + "{\"dayId\":2,\"tick\":0,\"priceRaw\":13,\"marketActivityVolumeUnits\":0}],"
+                + "\"extremes\":[{\"dayId\":2,\"tick\":0,\"priceRaw\":15}],"
+                + "\"period\":\"DAY\",\"maximumPoints\":10}");
+    assertEquals(
+        "{\"schemaVersion\":1,\"status\":\"CALCULATED\",\"operation\":\"PROJECTED_SERIES\","
+            + "\"diagnosticCode\":null,\"result\":{\"kind\":\"PROJECTED_SERIES\",\"candles\":["
+            + "{\"startDayId\":1,\"startTick\":0,\"endDayId\":1,\"endTick\":1,"
+            + "\"open\":10,\"high\":12,\"low\":10,\"close\":12,\"volumeUnits\":300},"
+            + "{\"startDayId\":2,\"startTick\":0,\"endDayId\":2,\"endTick\":0,"
+            + "\"open\":12,\"high\":15,\"low\":12,\"close\":13,\"volumeUnits\":0}]}}",
+        projected);
+
+    List<PriceChartProjectedSeriesV1.CandleV1> candles =
+        PriceChartProjectedSeriesV1.projectWithExtremes(
+            Arrays.asList(
+                new PriceChartProjectedSeriesV1.SampleV1(1L, 0L, 10L, 100L),
+                new PriceChartProjectedSeriesV1.SampleV1(1L, 1L, 12L, 200L),
+                new PriceChartProjectedSeriesV1.SampleV1(2L, 0L, 13L, 0L)),
+            Collections.singletonList(new PriceChartProjectedSeriesV1.ExtremumV1(2L, 0L, 15L)),
+            PriceChartPeriodV1.DAY,
+            10);
+    assertEquals(2, candles.size());
+    assertEquals(300L, candles.get(0).volumeUnits());
+    assertEquals(15L, candles.get(1).high());
+    assertEquals(12L, candles.get(1).open());
+  }
+
+  private static void verifyViewports() {
+    String created =
+        PriceChartProjectionPreviewTransportV1.calculateJson(
+            "{\"operation\":\"VIEWPORT_CREATE\","
+                + "\"totalPoints\":120,\"preferredVisiblePoints\":40}");
+    assertEquals(
+        "{\"schemaVersion\":1,\"status\":\"CALCULATED\",\"operation\":\"VIEWPORT_CREATE\","
+            + "\"diagnosticCode\":null,\"result\":{\"kind\":\"VIEWPORT\","
+            + "\"totalPoints\":120,\"configuredVisiblePoints\":40,\"visiblePointCount\":40,"
+            + "\"startIndex\":80,\"endExclusive\":120,\"atLatest\":true,"
+            + "\"canPanOlder\":true,\"canPanNewer\":false,\"canZoomIn\":true,"
+            + "\"canZoomOut\":true}}",
+        created);
+
+    PriceChartViewportV1 createdViewport = PriceChartViewportV1.create(120, 40);
+    PriceChartViewportV1 zoomed = createdViewport.zoomAt(0.25f, true);
+    assertEquals(36, zoomed.visiblePointCount());
+    assertEquals(81, zoomed.startIndex());
+    assertEquals(117, zoomed.endExclusive());
+    assertTrue(!zoomed.isAtLatest());
+
+    List<PriceChartProjectedSeriesV1.CandleV1> daily = dailyCandles(400);
+    assertEquals(
+        30,
+        PriceChartViewportPresetV1.resolve(daily, PriceChartViewportPresetV1.RangeV1.ONE_MONTH)
+            .visiblePointCount());
+    assertEquals(
+        360,
+        PriceChartViewportPresetV1.resolve(daily, PriceChartViewportPresetV1.RangeV1.ONE_YEAR)
+            .visiblePointCount());
+  }
+
+  private static void verifyPriceViewport() {
+    String initial =
+        PriceChartProjectionPreviewTransportV1.calculateJson(
+            "{\"operation\":\"PRICE_VIEWPORT_INITIAL\"}");
+    assertEquals(
+        "{\"schemaVersion\":1,\"status\":\"CALCULATED\","
+            + "\"operation\":\"PRICE_VIEWPORT_INITIAL\",\"diagnosticCode\":null,"
+            + "\"result\":{\"kind\":\"PRICE_VIEWPORT\","
+            + "\"zoomBits\":4607182418800017408,\"centerOffsetBits\":0,"
+            + "\"automatic\":true}}",
+        initial);
+
+    PriceChartPriceViewportV1 viewport = PriceChartPriceViewportV1.initial();
+    PriceChartPriceViewportV1 zoomed = viewport.zoomAt(0.25f, true, 10_000L, 20_000L);
+    PriceChartPriceViewportV1.RangeV1 range = zoomed.apply(10_000L, 20_000L);
+    assertEquals(10_326L, range.minimum());
+    assertEquals(19_022L, range.maximum());
+    assertEquals(8_696L, range.span());
+
+    String zoomedJson =
+        PriceChartProjectionPreviewTransportV1.calculateJson(
+            "{\"operation\":\"PRICE_VIEWPORT_ZOOM_AT\","
+                + "\"zoomBits\":4607182418800017408,\"centerOffsetBits\":0,"
+                + "\"anchorRatioBits\":1048576000,\"zoomIn\":true,"
+                + "\"baseMinimum\":10000,\"baseMaximum\":20000}");
+    assertTrue(zoomedJson.contains("\"zoomBits\":4607857958744122982"));
+    assertTrue(zoomedJson.contains("\"centerOffsetBits\":-4638511807512159977"));
+  }
+
+  private static void verifyOverlaysAndEventMarkers() {
+    List<PriceChartOverlayProjectionV1.OverlayV1> overlays =
+        PriceChartOverlayProjectionV1.project(
+            "eq.current",
+            1L,
+            20L,
+            Arrays.asList(
+                new PriceChartOverlayProjectionV1.InputV1(
+                    "eq.current", PriceChartOverlayProjectionV1.Kind.BUY_FILL, 101L, 1L, 20L, "b"),
+                new PriceChartOverlayProjectionV1.InputV1(
+                    "eq.current", PriceChartOverlayProjectionV1.Kind.BUY_FILL, 100L, 1L, 19L, "a"),
+                new PriceChartOverlayProjectionV1.InputV1(
+                    "eq.current",
+                    PriceChartOverlayProjectionV1.Kind.LIMIT_SELL,
+                    120L,
+                    -1L,
+                    -1L,
+                    "sell"),
+                new PriceChartOverlayProjectionV1.InputV1(
+                    "eq.current",
+                    PriceChartOverlayProjectionV1.Kind.LIMIT_BUY,
+                    90L,
+                    -1L,
+                    -1L,
+                    "buy"),
+                new PriceChartOverlayProjectionV1.InputV1(
+                    "eq.current",
+                    PriceChartOverlayProjectionV1.Kind.CURRENT_PRICE,
+                    105L,
+                    -1L,
+                    -1L,
+                    "mark")));
+    assertEquals(5, overlays.size());
+    assertEquals("mark", overlays.get(0).sourceId());
+    assertEquals("buy", overlays.get(1).sourceId());
+    assertEquals("sell", overlays.get(2).sourceId());
+    assertEquals("a", overlays.get(3).sourceId());
+    assertEquals(OptionalLong.of(0L), overlays.get(4).ageTicks());
+
+    List<PriceChartProjectedSeriesV1.CandleV1> candles =
+        PriceChartProjectedSeriesV1.project(
+            Arrays.asList(
+                new PriceChartProjectedSeriesV1.SampleV1(10L, 0L, 100L, 1L),
+                new PriceChartProjectedSeriesV1.SampleV1(11L, 0L, 101L, 1L),
+                new PriceChartProjectedSeriesV1.SampleV1(12L, 0L, 102L, 1L)),
+            PriceChartPeriodV1.DAY,
+            8);
+    List<PriceChartEventMarkerProjectionV1.MarkerV1> markers =
+        PriceChartEventMarkerProjectionV1.project(
+            candles,
+            Arrays.asList(
+                new PriceChartEventMarkerProjectionV1.InputV1(10L, 20L, "news-a"),
+                new PriceChartEventMarkerProjectionV1.InputV1(12L, -5L, "news-b"),
+                new PriceChartEventMarkerProjectionV1.InputV1(12L, 15L, "news-c")));
+    assertEquals(2, markers.size());
+    assertEquals(2, markers.get(1).count());
+    assertEquals(10L, markers.get(1).netPressureBps());
+  }
+
+  private static void verifyRenderSeries() {
+    List<PriceChartProjectedSeriesV1.CandleV1> candles = sequentialCandles(25);
+    PriceChartRenderSeriesV1 series =
+        PriceChartRenderSeriesV1.build(candles, PriceChartIndicatorV1.NONE);
+    assertEquals(25, series.closes().size());
+    assertEquals(100L, series.minimumRaw());
+    assertEquals(124L, series.maximumRaw());
+    assertEquals(62L, series.renderMinimumRaw());
+    assertEquals(162L, series.renderMaximumRaw());
+    assertEquals(100L, series.priceSpanRaw());
+    assertTrue(series.macd() == null);
+    assertTrue(series.kdj() == null);
+
+    PriceChartRenderSeriesV1 macd =
+        PriceChartRenderSeriesV1.build(candles, PriceChartIndicatorV1.MACD);
+    assertTrue(macd.macd() != null);
+    assertTrue(macd.kdj() == null);
+
+    PriceChartRenderSeriesV1 visible =
+        PriceChartRenderSeriesV1.buildVisible(
+            sequentialCandles(40), 20, 30, PriceChartIndicatorV1.NONE);
+    assertEquals(10, visible.closes().size());
+    assertTrue(visible.movingAverage20().get(0).isPresent());
+  }
+
+  private static void verifyProjectionRequestFailures() {
+    assertEquals(
+        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
+            + "\"operation\":\"PROJECTED_SERIES\","
+            + "\"diagnosticCode\":\"SXB-PRICE-CHART-PROJECTION-SAMPLES-NULL\","
+            + "\"result\":null}",
+        PriceChartProjectionPreviewTransportV1.calculateJson(
+            "{\"operation\":\"PROJECTED_SERIES\",\"samples\":null,"
+                + "\"extremes\":[],\"period\":\"DAY\",\"maximumPoints\":1}"));
+    assertEquals(
+        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"operation\":null,"
+            + "\"diagnosticCode\":\"SXB-PRICE-CHART-PROJECTION-REQUEST\","
+            + "\"result\":null}",
+        PriceChartProjectionPreviewTransportV1.calculateJson(
+            "{\"operation\":\"PROJECTED_SERIES\",\"extremes\":[],"
+                + "\"period\":\"DAY\",\"maximumPoints\":1}"));
+  }
+
   private static List<Long> increasing(int count) {
     List<Long> result = new ArrayList<Long>(count);
     for (int index = 1; index <= count; index++) {
@@ -253,6 +463,24 @@ public final class PriceChartPreviewTransportSelfTestV1 {
     for (int index = 0; index < count; index++) {
       samples.add(
           new PriceChartProjectedSeriesV1.SampleV1(7200L + index, index % 3, 10_000L + index));
+    }
+    return PriceChartProjectedSeriesV1.project(samples, PriceChartPeriodV1.DAY, count);
+  }
+
+  private static List<PriceChartProjectedSeriesV1.CandleV1> dailyCandles(int count) {
+    List<PriceChartProjectedSeriesV1.SampleV1> samples =
+        new ArrayList<PriceChartProjectedSeriesV1.SampleV1>(count);
+    for (int index = 0; index < count; index++) {
+      samples.add(new PriceChartProjectedSeriesV1.SampleV1(7200L + index, 0L, 10_000L + index));
+    }
+    return PriceChartProjectedSeriesV1.project(samples, PriceChartPeriodV1.DAY, count);
+  }
+
+  private static List<PriceChartProjectedSeriesV1.CandleV1> sequentialCandles(int count) {
+    List<PriceChartProjectedSeriesV1.SampleV1> samples =
+        new ArrayList<PriceChartProjectedSeriesV1.SampleV1>(count);
+    for (int index = 0; index < count; index++) {
+      samples.add(new PriceChartProjectedSeriesV1.SampleV1(index, 0L, 100L + index));
     }
     return PriceChartProjectedSeriesV1.project(samples, PriceChartPeriodV1.DAY, count);
   }

@@ -10,9 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class PriceChartEventMarkerProjectionV1Test {
+  @BeforeAll
+  static void installProjectionTransport() {
+    PriceChartTestSupportV1.installRenderSeriesStub();
+  }
+
   @Test
   void eventsAggregateIntoTheirDailyBuckets() {
     List<PriceChartEventMarkerProjectionV1.MarkerV1> markers =

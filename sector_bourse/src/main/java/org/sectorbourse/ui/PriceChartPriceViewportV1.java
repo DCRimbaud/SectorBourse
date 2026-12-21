@@ -1,87 +1,58 @@
 /*
- * 职责：维护价格轴的独立缩放倍率和围绕鼠标价格锚点的可见范围。
- * 边界：只处理价格范围，不读取行情、时间轴、UI 或游戏对象。
- * 失败语义：非法范围按稳定下限修正；所有结果保持在 Price raw 合法区间。
- * 最近修改：2026-12-13。
+ * 文件职责：承载 Rust ABI136 计算的价格轴缩放状态与规范化价格范围 DTO。
+ * 边界与不变量：缩放倍率、中心偏移、锚点缩放、自动状态与 Math.round 语义全部由 Rust 持有；
+ * 本类只保存双精度位状态和协议返回的范围字段。
+ * 失败语义：原生失败或畸形响应立即抛出异常，不生成局部结果或替代公式。
+ * 线程与生命周期：实例和 RangeV1 均不可变，可跨线程安全读取。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.ui;
 
 import java.util.Objects;
-import org.sectorbourse.contracts.market.Price;
 
 /** 交易图表价格轴的不可变缩放状态。 */
 public final class PriceChartPriceViewportV1 {
   public static final double MIN_ZOOM = 0.5d;
   public static final double MAX_ZOOM = 8.0d;
-  private static final double ZOOM_STEP = 1.15d;
-  private static final double MAX_CENTER_OFFSET_RATIO = 4.0d;
 
   private final double zoom;
   private final double centerOffsetRatio;
+  private final boolean automatic;
 
-  private PriceChartPriceViewportV1(double zoom, double centerOffsetRatio) {
-    this.zoom = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
-    this.centerOffsetRatio =
-        clamp(centerOffsetRatio, -MAX_CENTER_OFFSET_RATIO, MAX_CENTER_OFFSET_RATIO);
+  PriceChartPriceViewportV1(double zoom, double centerOffsetRatio, boolean automatic) {
+    this.zoom = zoom;
+    this.centerOffsetRatio = centerOffsetRatio;
+    this.automatic = automatic;
   }
 
   public static PriceChartPriceViewportV1 initial() {
-    return new PriceChartPriceViewportV1(1d, 0d);
+    return PriceChartProjectionNativeAdapterV1.priceViewportInitial();
   }
 
-  /**
-   * 以鼠标纵向相对位置为锚点调整价格轴缩放。
-   *
-   * @param anchorRatio 0 表示绘图区底部，1 表示顶部
-   * @param zoomIn true 放大价格范围细节
-   * @param baseMinimum 自动价格范围下限
-   * @param baseMaximum 自动价格范围上限
-   */
+  /** 以鼠标纵向相对位置为锚点调整价格轴缩放。 */
   public PriceChartPriceViewportV1 zoomAt(
       float anchorRatio, boolean zoomIn, long baseMinimum, long baseMaximum) {
-    RangeV1 base = normalize(baseMinimum, baseMaximum);
-    RangeV1 current = apply(base.minimum, base.maximum);
-    float anchor = Math.max(0f, Math.min(1f, anchorRatio));
-    double nextZoom =
-        zoomIn ? Math.min(MAX_ZOOM, zoom * ZOOM_STEP) : Math.max(MIN_ZOOM, zoom / ZOOM_STEP);
-    if (Math.abs(nextZoom - zoom) < 1.0e-9d) {
-      return this;
-    }
-    double anchorPrice = current.minimum + current.span() * anchor;
-    double nextSpan = base.span() / nextZoom;
-    double nextCenter = anchorPrice + (0.5d - anchor) * nextSpan;
-    double baseCenter = base.minimum + base.span() * 0.5d;
-    return new PriceChartPriceViewportV1(nextZoom, (nextCenter - baseCenter) / base.span());
+    PriceChartPriceViewportV1 next =
+        PriceChartProjectionNativeAdapterV1.priceViewportZoomAt(
+            this, anchorRatio, zoomIn, baseMinimum, baseMaximum);
+    return next.equals(this) ? this : next;
   }
 
+  /** 应用当前缩放与中心偏移。 */
   public RangeV1 apply(long baseMinimum, long baseMaximum) {
-    RangeV1 base = normalize(baseMinimum, baseMaximum);
-    double targetSpan = base.span() / zoom;
-    double baseCenter = base.minimum + base.span() * 0.5d;
-    double center = baseCenter + centerOffsetRatio * base.span();
-    double requestedMinimum = center - targetSpan * 0.5d;
-    double requestedMaximum = requestedMinimum + targetSpan;
-    long minimum = Math.max(1L, Math.min(Price.MAX_RAW - 1L, Math.round(requestedMinimum)));
-    long maximum = Math.max(minimum + 1L, Math.min(Price.MAX_RAW, Math.round(requestedMaximum)));
-    if (maximum - minimum < 1L) {
-      maximum = Math.min(Price.MAX_RAW, minimum + 1L);
-      minimum = Math.max(1L, maximum - 1L);
-    }
-    return new RangeV1(minimum, maximum);
+    return PriceChartProjectionNativeAdapterV1.priceViewportApply(this, baseMinimum, baseMaximum);
   }
 
   public boolean isAutomatic() {
-    return Math.abs(zoom - 1d) < 1.0e-9d && Math.abs(centerOffsetRatio) < 1.0e-9d;
+    return automatic;
   }
 
-  private static RangeV1 normalize(long minimum, long maximum) {
-    long checkedMinimum = Math.max(1L, Math.min(Price.MAX_RAW - 1L, minimum));
-    long checkedMaximum = Math.max(checkedMinimum + 1L, Math.min(Price.MAX_RAW, maximum));
-    return new RangeV1(checkedMinimum, checkedMaximum);
+  double zoomValue() {
+    return zoom;
   }
 
-  private static double clamp(double value, double minimum, double maximum) {
-    return Math.max(minimum, Math.min(maximum, value));
+  double centerOffsetRatioValue() {
+    return centerOffsetRatio;
   }
 
   @Override
@@ -106,10 +77,12 @@ public final class PriceChartPriceViewportV1 {
   public static final class RangeV1 {
     private final long minimum;
     private final long maximum;
+    private final long span;
 
-    private RangeV1(long minimum, long maximum) {
+    RangeV1(long minimum, long maximum, long span) {
       this.minimum = minimum;
       this.maximum = maximum;
+      this.span = span;
     }
 
     public long minimum() {
@@ -121,7 +94,7 @@ public final class PriceChartPriceViewportV1 {
     }
 
     public long span() {
-      return maximum - minimum;
+      return span;
     }
   }
 }
