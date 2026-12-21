@@ -164,8 +164,8 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'migrate-rust' 'WP1' 'Configuration parsing, display-name policy, company policy, or stock-only scope decision moves to Rust runtime-policy/campaign-start validation.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector') {
-            if ($ClassName -eq 'SectorBourseModPlugin' -or $ClassName -eq 'StarsectorBootstrapRetryScript' -or $ClassName -eq 'StarsectorCampaignTime' -or $ClassName -eq 'package-info') {
-                return New-Decision 'host-required' 'WP1/WP5' 'Campaign lifecycle, bootstrap scheduling, or host clock access is a thin Starsector boundary object.'
+            if ($ClassName -eq 'SectorBourseModPlugin' -or $ClassName -eq 'StarsectorCampaignSessionV1' -or $ClassName -eq 'StarsectorBootstrapRetryScript' -or $ClassName -eq 'StarsectorCampaignTime' -or $ClassName -eq 'package-info') {
+                return New-Decision 'host-required' 'WP1/WP5' 'Campaign lifecycle, transient per-Sector session ownership, bootstrap scheduling, or host clock access is a thin Starsector boundary object.'
             }
             $hostPlayerSettings = @(
                 'StarsectorCampaignStartSettings',

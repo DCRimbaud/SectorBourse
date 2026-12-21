@@ -1,0 +1,88 @@
+/*
+ * 职责：保存单个 Campaign sector 内的运行时、持久化、钱包、产品观察节流和事件 journal 状态。
+ * 生命周期：由 ListenerManager 以 transient listener 持有；切换战役、读档或 F8 重载时整体替换并关闭旧 authority。
+ * 边界：不实现游戏回调，不写存档，不跨 sector 共享；静态 UI 入口只按当前 Global.getSector() 查找该对象。
+ */
+package org.sectorbourse.adapters.starsector;
+
+import com.fs.starfarer.api.campaign.SectorAPI;
+import java.util.Objects;
+import java.util.UUID;
+import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
+import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1.RustWalletShortTransactionExecutorV1;
+import org.sectorbourse.adapters.starsector.nativebridge.RustHostRuntimePersistenceV1;
+import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
+import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
+import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnapshotStoreV1;
+import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
+import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
+import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
+
+/** 单个 Campaign sector 独占的进程内会话状态。 */
+final class StarsectorCampaignSessionV1 {
+  /** 会话所属 sector；用于证明生命周期与当前战役一致。 */
+  final SectorAPI sector;
+
+  /** 当前战役加载的进程内身份，不写入业务状态或存档。 */
+  final String campaignSessionId;
+
+  /** 关闭后的会话不允许再被静态入口命中，也不允许重新绑定 authority。 */
+  boolean closed;
+
+  /** 供 UI 读取的最新轻量持久化观察。 */
+  PersistenceStatusSummaryV1 persistenceStatus =
+      PersistenceStatusSummaryV1.unavailable(SectorBourseModPlugin.PERSISTENCE_NOT_BOUND);
+
+  /** 当前战役绑定的唯一单 key 物理存储。 */
+  StarsectorSingleKeySnapshotStoreV1 snapshotStore;
+
+  /** 当前战役的 ABI114/120/121 宿主持久化边界。 */
+  RustHostRuntimePersistenceV1 hostRuntimePersistence;
+
+  /** Rust 生产交易权威；未加载或迁移失败时为空。 */
+  RustTradingAuthorityV1 rustTradingAuthority;
+
+  /** 当前战役唯一原始日开观察来源，不拥有已提交市场状态。 */
+  StarsectorMarketDayOpenSource activeMarketDayOpenSource;
+
+  /** 当前战役冻结开局配置的只读显示快照。 */
+  CampaignStartConfigurationV1 activeCampaignStartConfiguration;
+
+  /** 产品目录观察的最近成功日与尝试日。 */
+  long lastProductCatalogObservationDay = Long.MIN_VALUE;
+
+  long lastProductCatalogObservationAttemptDay = Long.MIN_VALUE;
+
+  /** 商品报价观察的最近游戏日与 tick。 */
+  long lastProductQuoteObservationDay = Long.MIN_VALUE;
+
+  long lastProductQuoteObservationTick = Long.MIN_VALUE;
+
+  /** 基金服务延迟 bootstrap 的最近失败日。 */
+  long lastFundServiceDeferredDay = Long.MIN_VALUE;
+
+  /** 绑定同一 Rust live handle 的钱包短事务执行器。 */
+  RustWalletShortTransactionExecutorV1 walletTransactions;
+
+  /** 关闭 authority 后保留的唯一只读钱包恢复证据。 */
+  WalletRecoverySnapshotV1 walletRecoverySnapshot =
+      WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
+
+  /** UI 读取空 authority 时的重绑节流与终态一次性日志标记。 */
+  long lastUiAuthorityRebindNanos = Long.MIN_VALUE;
+
+  boolean rustAuthorityRebindTerminal;
+
+  boolean rustAuthorityTerminalLogged;
+
+  /** 新游戏引导是否正在等待玩家钱包出现。 */
+  boolean freshBootstrapDeferred;
+
+  /** 当前战役的离散 Campaign listener journal；不进入存档。 */
+  StarsectorCampaignEventJournalV1 campaignEventJournal;
+
+  StarsectorCampaignSessionV1(SectorAPI sector) {
+    this.sector = Objects.requireNonNull(sector, "sector");
+    this.campaignSessionId = UUID.randomUUID().toString();
+  }
+}

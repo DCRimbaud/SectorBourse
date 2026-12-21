@@ -152,6 +152,11 @@ $profiles = [ordered]@{
         lifecycle = 'Composition root for campaign registration, persistence facade, runtime, save bridge, terminal ability, clock, and listener lifecycle.'
         failureSemantics = 'A rejected command retains authority; transport, protocol, recovery, or publication uncertainty is surfaced and locks unsafe trading rather than pretending saved.'
     }
+    'campaign-session-owner' = [ordered]@{
+        threadModel = 'Starsector campaign lifecycle thread; one session object per SectorAPI is looked up through its transient ListenerManager.'
+        lifecycle = 'Created on load, new campaign, or F8 reload; replacement closes the previous authority, wallet bindings, journal, and observation state before installing a non-serialized session.'
+        failureSemantics = 'Install failure closes the partial session; closed sessions are never returned by lookup; missing or rejected bindings fail closed without retaining cross-campaign state.'
+    }
     'settings-overlay' = [ordered]@{
         threadModel = 'Game startup/caller thread merges optional external settings into the shared JSON configuration read path.'
         lifecycle = 'Produces a process-level read snapshot over the JSON base; never writes save schema, ledger, or runtime state.'
@@ -224,6 +229,7 @@ $profileByClass = @{
     'StarsectorPlayerWalletObserver' = 'wallet-observation'
     'StarsectorStableIdentityV1' = 'stable-identity-encoding'
     'SectorBourseModPlugin' = 'plugin-owner'
+    'StarsectorCampaignSessionV1' = 'campaign-session-owner'
     'LunaSettingsBridge' = 'settings-overlay'
     'LunaSettingsForeignEntryGuardV1' = 'foreign-entry-guard'
     'LunaSettingsRegistrar' = 'settings-registrar'

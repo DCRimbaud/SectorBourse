@@ -503,8 +503,8 @@ class GameEntryContractTest {
     assertTrue(authority.contains("cashSession.advanceMarketSession("));
     assertTrue(authority.contains("cashSession.committedSnapshot()"));
     assertTrue(authority.contains("public static boolean isTerminalRecoveryFailure"));
-    assertTrue(plugin.contains("if (rustAuthorityRebindTerminal)"));
-    assertTrue(plugin.contains("adoptRustTradingAuthority(authority)"));
+    assertTrue(plugin.contains("campaignSession.rustAuthorityRebindTerminal"));
+    assertTrue(plugin.contains("adoptRustTradingAuthority(session, authority)"));
     assertTrue(plugin.contains("refreshRustAuthoritySnapshotCache(authority)"));
     assertTrue(plugin.contains("RustWalletShortTransactionExecutorV1"));
     assertTrue(plugin.contains("Optional<WalletShortTransactionResultV1>"));
@@ -781,7 +781,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("navigation.current() != WorkspaceId.DIAGNOSTICS"));
     assertTrue(launcher.contains("StarsectorTerminalTestTools.load("));
     assertTrue(plugin.contains("public static String campaignSessionId()"));
-    assertTrue(plugin.contains("beginCampaignSession()"));
+    assertTrue(plugin.contains("replaceCampaignSession();"));
   }
 
   @Test
@@ -4087,8 +4087,34 @@ class GameEntryContractTest {
     assertTrue(lifecycle.contains("RegistrationResultV1.REPAIRED"));
     assertTrue(plugin.contains("resetCampaignEventJournalBinding();"));
     assertTrue(plugin.contains("StarsectorCampaignEventListenerLifecycleV1.ensureRegistered("));
-    assertTrue(plugin.contains("new StarsectorProductionPublicSignalPortV1(campaignEventJournal)"));
+    assertTrue(
+        plugin.contains(
+            "new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal)"));
     assertTrue(port.contains("campaignEventJournal.observationsForSignal(gameDay)"));
+  }
+
+  @Test
+  void campaignRuntimeStateIsOwnedByTransientPerSectorSession() throws IOException {
+    String plugin =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+                + "SectorBourseModPlugin.java");
+    String session =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
+                + "StarsectorCampaignSessionV1.java");
+
+    assertTrue(plugin.contains("private StarsectorCampaignSessionV1 activeSession;"));
+    assertTrue(plugin.contains("manager.getListeners(StarsectorCampaignSessionV1.class)"));
+    assertTrue(plugin.contains("manager.addListener(created, true);"));
+    assertTrue(plugin.contains("closeAndDetachCampaignSession(previous);"));
+    assertTrue(plugin.contains("session != null && !session.closed && session.sector == sector"));
+    assertTrue(session.contains("boolean closed;"));
+    assertTrue(session.contains("this.campaignSessionId = UUID.randomUUID().toString();"));
+    assertFalse(plugin.contains("private static volatile"));
+    assertFalse(plugin.contains("activePlugin"));
+    assertFalse(plugin.contains("beginCampaignSession()"));
+    assertFalse(session.contains("static volatile"));
   }
 
   @Test
