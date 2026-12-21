@@ -107,6 +107,7 @@ mod price_chart_trade_summary_projection;
 mod price_direction_color_convention;
 mod product_index_definition_planner;
 mod public_market_signal_interpreter;
+mod public_market_signal_sources;
 mod risk_event_timeline_projection;
 mod runtime_composition_identity;
 mod runtime_fill_portfolio_snapshot;
@@ -431,6 +432,14 @@ pub use product_index_definition_planner::{
 pub use public_market_signal_interpreter::{
     interpret_public_market_signal, PublicMarketSignalBatchInputV1, PublicMarketSignalEventV1,
     PublicMarketSignalInputV1, PublicMarketSignalInterpreterErrorV1,
+};
+pub use public_market_signal_sources::{
+    adapt_public_market_signal_sources, PublicMarketClassificationInputV1,
+    PublicMarketCommodityInputV1, PublicMarketCompanyInputV1, PublicMarketCompanySourceInputV1,
+    PublicMarketConditionInputV1, PublicMarketEventInputV1, PublicMarketIndustryInputV1,
+    PublicMarketObservationInputV1, PublicMarketPriceUpdateInputV1,
+    PublicMarketSignalBatchOutputV1, PublicMarketSignalKindV1, PublicMarketSignalOutputV1,
+    PublicMarketSignalSourcesErrorV1, PublicMarketSignalSourcesRequestV1, PublicPriceUpdateStateV1,
 };
 pub use risk_event_timeline_projection::{
     project_risk_event_timeline, RiskEventKindV1, RiskEventMarketInputV1,

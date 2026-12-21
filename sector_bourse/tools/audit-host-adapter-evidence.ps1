@@ -207,6 +207,7 @@ $profileByClass = @{
     'StarsectorNpcEquityBootstrapClientV1' = 'rust-projection-adapter'
     'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'
+    'StarsectorPublicMarketSignalAdapter' = 'rust-projection-adapter'
     'StarsectorPlayerSettingsPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorCampaignStartConfigurationProjectionV1' = 'rust-projection-adapter'
     'StarsectorCampaignStartSettings' = 'rust-projection-adapter'

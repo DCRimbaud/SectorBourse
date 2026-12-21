@@ -220,11 +220,13 @@ function Get-JavaBoundaryDecision {
                 'StarsectorCompanyLifecycleObserver',
                 'StarsectorEconomyClassifierAdapter',
                 'StarsectorMarketConditionObserver',
-                'StarsectorPublicMarketSignalAdapter',
                 'StarsectorPublicMarketSignalObserver'
             )
             if ($businessObservation -contains $ClassName) {
                 return New-Decision 'migrate-rust' 'WP1' 'Company lifecycle, economic classification, public condition signal, or observer rule computation belongs in Rust even when the raw input originates from a Starsector callback.'
+            }
+            if ($ClassName -eq 'StarsectorPublicMarketSignalAdapter') {
+                return New-Decision 'host-required' 'WP1' 'Serializes immutable economy, company and event input fields, calls stateless ABI131, and strictly maps Rust public market signal batches; no local signal rules remain.'
             }
             $generatedDto = @(
                 'GameCommodityObservation',
