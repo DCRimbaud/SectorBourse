@@ -143,6 +143,8 @@ mod product_index_definition_planner;
 mod product_quotes;
 #[path = "live_runtime_public_market_signal_interpreter.rs"]
 mod public_market_signal_interpreter;
+#[path = "live_runtime_public_market_signal_sources.rs"]
+mod public_market_signal_sources;
 #[path = "live_runtime_read_view.rs"]
 mod read_view;
 #[path = "live_runtime_risk.rs"]
@@ -219,6 +221,7 @@ pub(super) use product_quotes::{
     read_product_quote_snapshot, read_product_quotes,
 };
 pub(crate) use public_market_signal_interpreter::interpret_json as interpret_public_market_signal_json;
+pub(crate) use public_market_signal_sources::adapt_json as adapt_public_market_signal_sources_json;
 pub(crate) use risk_event_timeline_projection::project_json as project_risk_event_timeline_json;
 pub(super) use short::preview_open_short;
 pub(crate) use stock_liquidation_price::estimate_json as estimate_stock_liquidation_price_json;

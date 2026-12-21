@@ -17,6 +17,7 @@
 //!   ABI126 以无状态单入口统一承载 NPC equity bootstrap 计划、fallback 和冻结策略读取。
 //!   ABI129 以无状态单入口统一归一玩家运行时设置并返回逐项回退诊断。
 //!   ABI130 以无状态单入口统一冻结、规范编解码开局配置并核对估值政策版本与哈希。
+//!   ABI131 以无状态单入口把经济快照、公司投影与公开事件合成为公开市场信号批次。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -204,6 +205,8 @@ pub const LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT: jint = 128;
 pub const LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY: jint = 129;
 /// ABI130：无状态冻结、规范编解码战役开局配置并核对估值政策版本与哈希。
 pub const LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION: jint = 130;
+/// ABI131：无状态把经济快照、公司投影与公开事件观察合成为按标的分组的公开市场信号批次。
+pub const LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES: jint = 131;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1097,6 +1100,12 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES if handle_id == 0 => {
+            Ok(live_runtime_handle::adapt_public_market_signal_sources_json(request))
+        }
+        LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1272,6 +1281,7 @@ mod tests {
     use super::{
         is_mutating_live_operation, shadow_settlement, sxb_abi_version, ABI_VERSION,
         LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE, LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY,
+        LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
         LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES,
         LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION,
         LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC,
@@ -1688,6 +1698,40 @@ mod tests {
         )
         .expect("unknown operation response");
         assert!(unknown_operation.contains("\"diagnosticCode\":\"SXB-CAMPAIGN-START-REQUEST\""));
+    }
+
+    #[test]
+    fn public_market_signal_sources_use_stateless_abi_131() {
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
+            131
+        );
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
+            r#"{"currentDay":0,"markets":[],"classifications":[],"companies":[],"events":[]}"#,
+        )
+        .expect("public signal response");
+        assert!(response.contains("\"status\":\"ADAPTED\""));
+        assert!(response.contains("\"batches\":[]"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
+            "{}",
+        )
+        .expect("invalid request response");
+        assert!(invalid.contains("\"diagnosticCode\":\"SXB-PUBLIC-SIGNAL-SOURCE-REQUEST\""));
     }
 
     #[test]

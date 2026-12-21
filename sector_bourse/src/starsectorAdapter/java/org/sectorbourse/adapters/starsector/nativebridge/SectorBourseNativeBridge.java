@@ -3,7 +3,8 @@
  * 关键输入输出：DLL 绝对路径与 UTF-8 JSON/direct-buffer 输入；稳定 ProbeResult、响应长度和错误码。
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
  * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 承载无状态 NPC equity bootstrap 计划与策略读取，
- * ABI127/128 承载钱包信用额度策略，ABI129 承载玩家运行时设置归一，ABI130 承载开局配置冻结与规范编解码。
+ * ABI127/128 承载钱包信用额度策略，ABI129 承载玩家运行时设置归一，ABI130 承载开局配置冻结与规范编解码，
+ * ABI131 承载公开市场信号来源的无状态批次投影。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-22。
@@ -412,6 +413,9 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态冻结、规范编解码开局配置并核对估值政策的 ABI130。 */
   public static final int LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION = 130;
+
+  /** 无状态把经济快照、公司投影与公开事件合成为公开市场信号批次的 ABI131。 */
+  public static final int LIVE_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES = 131;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1265,6 +1269,17 @@ public final class SectorBourseNativeBridge {
   public static String resolveCampaignStartConfiguration(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION, requestJson);
+  }
+
+  /**
+   * 以纯值方式把经济快照、公司投影与公开事件合成为公开市场信号批次。
+   *
+   * @param requestJson 严格 camelCase 的 ABI131 无状态请求
+   * @return 闭合信号批次、空批次集合或稳定诊断
+   */
+  public static String adaptPublicMarketSignalSources(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES, requestJson);
   }
 
   /**
