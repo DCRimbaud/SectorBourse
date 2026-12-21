@@ -82,6 +82,178 @@ fn mixed_long_and_short_projection_freezes_exact_candidates_in_business_order(
     Ok(())
 }
 
+// 固定 seed 批次必须逐行保持方向与正金额语义，多空合计和净额闭合，并在总计被篡改时整体拒绝。
+#[test]
+fn monthly_dividend_fixed_seed_batches_close_direction_amount_and_totals(
+) -> Result<(), Box<dyn Error>> {
+    for seed in 0_u64..24 {
+        let mut rng = FixedSeedRngV1::new(seed ^ 0x6d6f_6e74_686c_7901);
+        let line_count = usize::try_from(
+            rng.bounded(8)?
+                .checked_add(1)
+                .ok_or("line count overflow")?,
+        )?;
+        let mut positions = Vec::with_capacity(line_count);
+        let mut marks = Vec::with_capacity(line_count);
+        for index in 0..line_count {
+            let instrument_id = format!("eq.property.{seed:02x}.{index:02x}");
+            let magnitude = i64::try_from(
+                rng.bounded(10_000)?
+                    .checked_add(1)
+                    .ok_or("position magnitude overflow")?,
+            )?;
+            let signed_units = if rng.bounded(2)? == 0 {
+                magnitude
+            } else {
+                magnitude
+                    .checked_neg()
+                    .ok_or("position negation overflow")?
+            };
+            let price_raw = i64::try_from(
+                rng.bounded(20_000_000)?
+                    .checked_add(100_000)
+                    .ok_or("mark overflow")?,
+            )?;
+            positions.push(MonthlyDividendPositionInputV1 {
+                instrument_id: instrument_id.clone(),
+                signed_units,
+            });
+            marks.push(MonthlyDividendMarkInputV1 {
+                instrument_id,
+                price_raw,
+            });
+        }
+
+        let projection = default_monthly_dividend_income_projection(&positions, &marks)
+            .map_err(|error| error.diagnostic_code().to_owned())?;
+        let attempt_number = u32::try_from(
+            seed.checked_rem(5)
+                .ok_or("attempt remainder overflow")?
+                .checked_add(1)
+                .ok_or("attempt overflow")?,
+        )?;
+        let actual = freeze_monthly_dividend_wallet_candidates(
+            &projection,
+            PERIOD_KEY,
+            ACCOUNT_ID,
+            attempt_number,
+        )?;
+        let replay = freeze_monthly_dividend_wallet_candidates(
+            &projection,
+            PERIOD_KEY,
+            ACCOUNT_ID,
+            attempt_number,
+        )?;
+        assert_eq!(actual, replay);
+        assert_eq!(actual.len(), projection.lines.len());
+
+        let mut expected = Vec::with_capacity(projection.lines.len());
+        let mut business_keys = BTreeSet::new();
+        let mut income = Money::zero();
+        let mut upkeep = Money::zero();
+        for line in &projection.lines {
+            assert_ne!(line.signed_units, 0);
+            assert!(line.amount_minor_units > 0);
+            assert_eq!(line.payable, line.signed_units < 0);
+            let direction = if line.payable {
+                WalletEffectDirectionV1::DebitWallet
+            } else {
+                WalletEffectDirectionV1::CreditWallet
+            };
+            let amount = Money::from_minor_units(line.amount_minor_units);
+            if line.payable {
+                upkeep = upkeep.checked_add(amount)?;
+            } else {
+                income = income.checked_add(amount)?;
+            }
+            let candidate = WalletEffectCandidateSourceV1::MonthlyReportDividend {
+                period_key: PERIOD_KEY.to_owned(),
+                instrument_id: line.instrument_id.clone(),
+                account_id: ACCOUNT_ID.to_owned(),
+                direction,
+                amount,
+                attempt_number,
+            }
+            .into_request()?
+            .freeze()?;
+            assert_eq!(candidate.kind(), WalletEffectKindV1::MonthlyReportDividend);
+            assert_eq!(candidate.direction(), direction);
+            assert_eq!(candidate.amount(), amount);
+            assert_eq!(candidate.account_id(), ACCOUNT_ID);
+            assert_eq!(candidate.attempt_number(), attempt_number);
+            assert_eq!(candidate.posting_domain(), WALLET_EFFECT_POSTING_DOMAIN_V1);
+            assert!(business_keys.insert(candidate.business_key().to_owned()));
+            expected.push(candidate);
+        }
+        expected.sort_unstable_by(|left, right| left.business_key().cmp(right.business_key()));
+        assert_eq!(actual, expected);
+        assert!(actual
+            .windows(2)
+            .all(|window| window[0].business_key() <= window[1].business_key()));
+
+        let net = income.checked_sub(upkeep)?;
+        assert_eq!(projection.total_income_minor_units, income.minor_units());
+        assert_eq!(projection.total_upkeep_minor_units, upkeep.minor_units());
+        assert_eq!(projection.net_minor_units, net.minor_units());
+
+        let mut reversed = projection.clone();
+        reversed.lines.reverse();
+        assert_eq!(
+            freeze_monthly_dividend_wallet_candidates(
+                &reversed,
+                PERIOD_KEY,
+                ACCOUNT_ID,
+                attempt_number
+            )?,
+            actual
+        );
+
+        let mut wrong_income = projection.clone();
+        wrong_income.total_income_minor_units = wrong_income
+            .total_income_minor_units
+            .checked_add(1)
+            .ok_or("income total overflow")?;
+        assert_eq!(
+            freeze_monthly_dividend_wallet_candidates(
+                &wrong_income,
+                PERIOD_KEY,
+                ACCOUNT_ID,
+                attempt_number
+            ),
+            Err(MonthlyDividendWalletCandidateErrorV1::InconsistentTotals)
+        );
+        let mut wrong_upkeep = projection.clone();
+        wrong_upkeep.total_upkeep_minor_units = wrong_upkeep
+            .total_upkeep_minor_units
+            .checked_add(1)
+            .ok_or("upkeep total overflow")?;
+        assert_eq!(
+            freeze_monthly_dividend_wallet_candidates(
+                &wrong_upkeep,
+                PERIOD_KEY,
+                ACCOUNT_ID,
+                attempt_number
+            ),
+            Err(MonthlyDividendWalletCandidateErrorV1::InconsistentTotals)
+        );
+        let mut wrong_net = projection;
+        wrong_net.net_minor_units = wrong_net
+            .net_minor_units
+            .checked_add(1)
+            .ok_or("net total overflow")?;
+        assert_eq!(
+            freeze_monthly_dividend_wallet_candidates(
+                &wrong_net,
+                PERIOD_KEY,
+                ACCOUNT_ID,
+                attempt_number
+            ),
+            Err(MonthlyDividendWalletCandidateErrorV1::InconsistentTotals)
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn input_line_order_does_not_change_frozen_batch() -> Result<(), Box<dyn Error>> {
     let projection = mixed_projection()?;
@@ -378,5 +550,33 @@ fn overflow_line(instrument_id: &str) -> MonthlyDividendIncomeLineV1 {
         clean_mark_raw: 1,
         amount_minor_units: i64::MAX,
         payable: false,
+    }
+}
+
+/// 测试专用的固定 seed SplitMix64，只生成可重复序列，不读取系统随机源。
+struct FixedSeedRngV1 {
+    state: u64,
+}
+
+impl FixedSeedRngV1 {
+    const GAMMA: u64 = 0x9e37_79b9_7f4a_7c15;
+
+    const fn new(seed: u64) -> Self {
+        Self { state: seed }
+    }
+
+    fn bounded(&mut self, upper: u64) -> Result<u64, Box<dyn Error>> {
+        if upper == 0 {
+            return Err("bounded generator upper limit must be nonzero".into());
+        }
+        Ok(self.next_u64() % upper)
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(Self::GAMMA);
+        let mut value = self.state;
+        value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        value ^ (value >> 31)
     }
 }

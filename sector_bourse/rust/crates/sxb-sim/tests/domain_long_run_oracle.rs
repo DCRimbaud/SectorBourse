@@ -493,6 +493,56 @@ fn domain_oracle_rejects_mismatched_transition_and_accepts_idempotent_replay(
     Ok(())
 }
 
+// 固定 seed 的随机订单与现金调整序列必须在受控时钟下逐步保持现金/预占守恒，并在回放后完全一致。
+#[test]
+fn fixed_seed_order_and_cash_property_preserves_conservation_on_replay(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let seeds = [
+        0x6f72_6465_7200_0001_u64,
+        0x6f72_6465_7200_0002,
+        0x6f72_6465_7200_0003,
+        0x6f72_6465_7200_0004,
+    ];
+    for seed in seeds {
+        let commands = make_script(seed, 48)?;
+        let replay_commands = make_script(seed, 48)?;
+        assert_eq!(commands, replay_commands);
+
+        let baseline = run_baseline(seed, &commands, MATRIX_CHECKPOINT_INTERVAL)?;
+        let replay = run_baseline(seed, &replay_commands, MATRIX_CHECKPOINT_INTERVAL)?;
+        assert_eq!(baseline.state_hash, replay.state_hash);
+        assert_eq!(baseline.trajectory_hash, replay.trajectory_hash);
+        assert_eq!(baseline.fills, replay.fills);
+
+        let config = DomainSimulationConfig::deterministic(Seed::new(seed))?;
+        let state = LiveDomainState::initialize(config)?;
+        let mut simulator = Simulator::new(
+            Seed::new(seed),
+            ControlledClock::new(0),
+            state,
+            FaultPlan::new(),
+        )?;
+        let oracle = LiveDomainOracle::new();
+        for (index, command) in commands.iter().enumerate() {
+            advance_clock_to(&mut simulator, target_clock(index)?)?;
+            let _receipt = simulator.execute_checked(command.clone(), &oracle)?;
+            LiveDomainOracle::verify_committed_snapshot(
+                simulator.state().snapshot(),
+                simulator.state().market(),
+            )?;
+        }
+
+        let metrics = simulator.state().metrics();
+        assert_eq!(metrics.active_orders, 0);
+        assert_eq!(metrics.held_reservations, 0);
+        assert_eq!(simulator.state_hash(), baseline.state_hash);
+        assert_eq!(simulator.trajectory_hash(), baseline.trajectory_hash);
+        assert_eq!(metrics.fills, baseline.fills);
+        assert!(metrics.fills > 0);
+    }
+    Ok(())
+}
+
 #[test]
 fn domain_commands_are_canonical_and_fixed_seed_replays_identically(
 ) -> Result<(), Box<dyn std::error::Error>> {
