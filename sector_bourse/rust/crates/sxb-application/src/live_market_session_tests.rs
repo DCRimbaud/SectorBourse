@@ -1,4 +1,4 @@
-//! 单一市场 owner 与执行 runtime 拆离后的定向应用测试。
+//! 单一市场 owner 与执行 runtime 拆离后的定向应用测试，覆盖大账户集合的保证金容量快照往返。
 
 use crate::{
     advance_live_market_session, decode_host_runtime_bootstrap_json,
@@ -17,12 +17,34 @@ use sxb_market::{
     MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneFactsV1, MarketDayOpenLaneInputV1,
 };
 use sxb_orders::{OrderSide, OrderSubmissionCommandV1, OrderType, TimeInForce};
+use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1};
 use sxb_types::Price;
 use sxb_types::{GenerationId, Money, Quantity};
 
 fn bootstrap(
     ticks_per_day: u32,
 ) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
+    bootstrap_with_account_count(ticks_per_day, 1)
+}
+
+fn bootstrap_with_account_count(
+    ticks_per_day: u32,
+    account_count: usize,
+) -> Result<crate::HostRuntimeBootstrapResultV1, Box<dyn std::error::Error>> {
+    let accounts = (0..account_count)
+        .map(|index| {
+            let account_id = if account_count == 1 {
+                "acct-alpha".to_owned()
+            } else {
+                format!("acct-{index:05}")
+            };
+            json!({
+                "accountId": account_id,
+                "cashMinorUnits": 20000000,
+                "positions": []
+            })
+        })
+        .collect::<Vec<_>>();
     let request = json!({
         "schemaVersion": 1,
         "runtimeId": "runtime-market-cutover-test",
@@ -80,11 +102,7 @@ fn bootstrap(
                 "tickShareFactorPpm": 1000000
             }
         }],
-        "accounts": [{
-            "accountId": "acct-alpha",
-            "cashMinorUnits": 20000000,
-            "positions": []
-        }]
+        "accounts": accounts
     });
     Ok(decode_host_runtime_bootstrap_json(&request.to_string())?)
 }
@@ -205,6 +223,61 @@ fn execution_snapshot_and_market_codec_round_trip_and_bind_v3_hash(
 
     let tampered = market_json.replacen(result.market_state.state_hash(), &"0".repeat(64), 1);
     assert!(decode_live_market_state(&tampered).is_err());
+    Ok(())
+}
+
+#[test]
+fn snapshot_round_trip_preserves_margin_capacity_beyond_1024_accounts(
+) -> Result<(), Box<dyn std::error::Error>> {
+    const ACCOUNT_COUNT: usize = 1_025;
+    let mut result = bootstrap_with_account_count(2, ACCOUNT_COUNT)?;
+
+    // 固定覆盖四位数账户规模，确保每个账户的容量 journal 与状态哈希都完整往返。
+    for index in 0..ACCOUNT_COUNT {
+        let account_id = format!("acct-{index:05}");
+        let request = ReserveRequestV1::new(
+            format!("res-{index:05}"),
+            format!("order-{index:05}"),
+            "equity:aaa".to_owned(),
+            Money::from_minor_units(1_000),
+            0,
+            0,
+            format!("reserve-{index:05}"),
+        )?;
+        let reserved = result.runtime.reserve_margin_capacity(
+            &account_id,
+            &request,
+            result.market_state.view(),
+        )?;
+        assert_eq!(reserved.status(), MarginCapacityReserveStatusV1::Reserved);
+    }
+    assert_eq!(
+        result.runtime.margin_capacity().journals().len(),
+        ACCOUNT_COUNT
+    );
+
+    let before = result.runtime.capture_snapshot()?;
+    let encoded = encode_live_cash_stock_snapshot(&before)?;
+    let decoded = decode_live_cash_stock_snapshot(&encoded)?;
+    assert_eq!(decoded, before);
+
+    let restored = crate::LiveCashStockRuntimeV1::restore(decoded, result.market_state.view())?;
+    assert_eq!(restored.margin_capacity().journals().len(), ACCOUNT_COUNT);
+    for (account_id, journal) in before.margin_capacity().journals() {
+        assert_eq!(
+            restored
+                .margin_capacity()
+                .journal(account_id)
+                .map(|value| value.state_hash()),
+            Some(journal.state_hash())
+        );
+    }
+    let restored_snapshot = restored.capture_snapshot()?;
+    assert_eq!(restored_snapshot, before);
+    assert_eq!(
+        encode_live_cash_stock_snapshot(&restored_snapshot)?,
+        encoded
+    );
     Ok(())
 }
 
