@@ -4208,6 +4208,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
    * 请 Rust 判定当前游戏日回调是否关闭月度周期，并在关闭时登记原版月报的唯一入账域。
    *
    * @param gameDay 非负宿主观察日
+   * @param monthBoundaryObserved 本次刷新是否首次观察到宿主周期或月份切换
    * @param accountId 月报所属账户
    * @param signedUnitsByInstrument 按标的净持仓
    * @param cleanMarksByInstrument 按标的已提交洁净价
@@ -4215,6 +4216,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
    */
   public MonthlyReportDividendClaimV1 claimMonthlyReportDividendIncome(
       long gameDay,
+      boolean monthBoundaryObserved,
       String accountId,
       Map<String, Long> signedUnitsByInstrument,
       Map<String, Price> cleanMarksByInstrument) {
@@ -4248,6 +4250,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     Map<String, Object> body = new LinkedHashMap<String, Object>();
     body.put("kind", "CLAIM_MONTHLY_REPORT_INCOME");
     body.put("gameDay", Long.valueOf(gameDay));
+    body.put("monthBoundaryObserved", Boolean.valueOf(monthBoundaryObserved));
     body.put("accountId", checkedAccountId);
     body.put("signedUnits", signedUnits);
     body.put("cleanMarks", cleanMarks);

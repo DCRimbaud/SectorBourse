@@ -298,6 +298,7 @@ mod tests {
         dividend.claim_monthly_report_period(
             "account-rekey",
             30,
+            true,
             "monthly-dividend-value-yield-v1",
             &[DividendMonthlyReportClaimLineV1::new(
                 "equity:aaa".to_owned(),

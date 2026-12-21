@@ -94,6 +94,7 @@ public interface TradingRuntimeSessionV1
    * MonthlyReportDividendClaimV1.OutcomeV1#APPLIED} 时写入原版月报。
    *
    * @param gameDay 宿主观察到的非负游戏日
+   * @param monthBoundaryObserved 本次刷新是否首次观察到宿主周期或月份切换
    * @param accountId 月报所属账户
    * @param signedUnitsByInstrument 按标的净持仓
    * @param cleanMarksByInstrument 按标的已提交洁净价
@@ -101,6 +102,7 @@ public interface TradingRuntimeSessionV1
    */
   default Optional<MonthlyReportDividendClaimV1> claimMonthlyReportDividendIncome(
       long gameDay,
+      boolean monthBoundaryObserved,
       String accountId,
       Map<String, Long> signedUnitsByInstrument,
       Map<String, Price> cleanMarksByInstrument) {

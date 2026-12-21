@@ -420,13 +420,14 @@ public final class RustAuthoritativeCashSessionV1
   /** 请求 Rust 判定月报回调归属并原子领取自动月报域。 */
   public MonthlyReportDividendClaimV1 claimMonthlyReportDividendIncome(
       long gameDay,
+      boolean monthBoundaryObserved,
       String accountId,
       Map<String, Long> signedUnitsByInstrument,
       Map<String, Price> cleanMarksByInstrument) {
     requireOwnerThread();
     requireOpen();
     return client.claimMonthlyReportDividendIncome(
-        gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
+        gameDay, monthBoundaryObserved, accountId, signedUnitsByInstrument, cleanMarksByInstrument);
   }
 
   /** 注册分红公告。 */

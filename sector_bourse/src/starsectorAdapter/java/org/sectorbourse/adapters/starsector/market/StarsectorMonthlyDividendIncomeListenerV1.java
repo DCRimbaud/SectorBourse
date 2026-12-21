@@ -1,6 +1,6 @@
 /*
  * 职责：在原版月度报告结算前，把 Rust 已领取月报域的模拟股息写入当前月报收入和支出。
- * 输入/输出：经济 tick 读取公开回调索引与宿主游戏日，由 Rust 判定月末归属、登记 claim 并返回投影。
+ * 输入/输出：经济 tick 读取公开回调索引、宿主绝对月份与游戏日，由 Rust 判定月末归属、登记 claim 并返回投影。
  * 刷新契约：公开回调不暴露引擎固化的月迭代数；首个完整周期刷新每个 tick，观察到下月索引 0 后只刷新上一月最后索引，避免读取可变设置造成漏写。
  * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；只有 Rust 返回 APPLIED 才对原版月报执行一次覆盖写。
  * 失败语义：缺少运行时、Rust 拒绝、域冲突或返回重放时均不写月报，避免陈旧或重复股息进入原版结算。
@@ -9,6 +9,7 @@
 package org.sectorbourse.adapters.starsector.market;
 
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.CampaignClockAPI;
 import com.fs.starfarer.api.campaign.econ.MonthlyReport;
 import com.fs.starfarer.api.campaign.econ.MonthlyReport.FDNode;
 import com.fs.starfarer.api.campaign.listeners.EconomyTickListener;
@@ -51,14 +52,21 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   private static final long FAILURE_LOG_INTERVAL_NANOS = 30_000_000_000L;
 
   private long lastFailureLogNanos = Long.MIN_VALUE;
+  private final ObservedMonthBoundaryV1 observedMonthBoundary = new ObservedMonthBoundaryV1();
   private final RefreshScheduleV1 refreshSchedule = new RefreshScheduleV1();
 
   @Override
   public void reportEconomyTick(int iterIndex) {
-    if (!refreshSchedule.shouldRefresh(iterIndex)) {
-      return;
-    }
     try {
+      if (Global.getSector() == null || Global.getSector().getClock() == null) {
+        return;
+      }
+      CampaignClockAPI clock = Global.getSector().getClock();
+      boolean monthBoundaryObserved =
+          observedMonthBoundary.observe(clock.getCycle(), clock.getMonth());
+      if (!refreshSchedule.shouldRefresh(iterIndex)) {
+        return;
+      }
       Optional<TradingRuntimeSessionV1> runtimeOptional =
           SectorBourseModPlugin.tradingRuntimeSession();
       if (!runtimeOptional.isPresent() || runtimeOptional.get().isClosed()) {
@@ -68,12 +76,10 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
       TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot =
           runtime.readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       Map<String, Long> signedPositions = signedPositions(snapshot);
-      if (Global.getSector() == null || Global.getSector().getClock() == null) {
-        return;
-      }
-      long gameDay = StarsectorCampaignTime.gameDay(Global.getSector().getClock());
+      long gameDay = StarsectorCampaignTime.gameDay(clock);
       Optional<MonthlyReportDividendClaimV1> claimOptional =
-          authoritativeReportClaim(runtime, gameDay, signedPositions, cleanMarks(snapshot));
+          authoritativeReportClaim(
+              runtime, gameDay, monthBoundaryObserved, signedPositions, cleanMarks(snapshot));
       if (!claimOptional.isPresent()) {
         return;
       }
@@ -97,11 +103,13 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   static Optional<MonthlyReportDividendClaimV1> authoritativeReportClaim(
       TradingRuntimeSessionV1 runtime,
       long gameDay,
+      boolean monthBoundaryObserved,
       Map<String, Long> signedPositions,
       Map<String, Price> cleanMarks) {
     Optional<MonthlyReportDividendClaimV1> claim =
         runtime.claimMonthlyReportDividendIncome(
             gameDay,
+            monthBoundaryObserved,
             StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
             signedPositions,
             cleanMarks);
@@ -263,6 +271,28 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
         maximumObservedIteration = iterIndex;
       }
       return true;
+    }
+  }
+
+  /** 用宿主周期和月份共同识别月份切换，避免跨整年观察时丢失边界。 */
+  static final class ObservedMonthBoundaryV1 {
+    private boolean observed;
+    private int lastCycle;
+    private int lastMonth;
+
+    ObservedMonthBoundaryV1() {}
+
+    boolean observe(int cycle, int month) {
+      if (!observed) {
+        observed = true;
+        lastCycle = cycle;
+        lastMonth = month;
+        return false;
+      }
+      boolean changed = cycle != lastCycle || month != lastMonth;
+      lastCycle = cycle;
+      lastMonth = month;
+      return changed;
     }
   }
 
