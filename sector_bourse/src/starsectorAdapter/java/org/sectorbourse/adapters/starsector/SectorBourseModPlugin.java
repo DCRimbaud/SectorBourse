@@ -1,6 +1,6 @@
 /*
  * 职责：Starsector 生命周期组合根，绑定战役物理持久化 façade、运行时、保存桥和钱包短事务，并注册终端能力/时钟及月报股息监听器。
- * 线程：游戏 API、市场观察和保存回调只在战役主线程访问；跨静态入口只共享不可变状态或窄命令桥。
+ * 线程：游戏 API、市场观察和保存回调只在战役主线程访问；静态入口按当前 sector 的 transient listener 查找会话。
  * 持久化：保存把 ABI120 不透明单 key 快照写入唯一 sector_bourse.save；恢复由 ABI121 原子重建同一 live handle。
  * 失败语义：命令级 native 拒绝只拒绝当前动作并保留 authority；传输、协议、恢复或发布状态不可证明时才锁定交易入口。
  * 市场推进：Java 只规划原始日开事实与公司日观察；tick/day、冲击、闭市、开盘与恢复由 ABI117 单一 committed owner 提交。
@@ -23,7 +23,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
-import java.util.UUID;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
@@ -95,80 +94,22 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   private static final Logger LOG = Global.getLogger(SectorBourseModPlugin.class);
 
-  /** 当前应用内生命周期实例；只供玩家主动确认迁移后恢复同一运行时。 */
-  private static volatile SectorBourseModPlugin activePlugin;
-
-  /** 供 UI 读取的最新轻量持久化观察。 */
-  private static volatile PersistenceStatusSummaryV1 persistenceStatus =
-      PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
-
-  /** 当前战役绑定的唯一单 key 物理存储；未绑定时为 {@code null}。 */
-  private static volatile StarsectorSingleKeySnapshotStoreV1 snapshotStore;
-
-  /** 当前战役的 ABI114/120/121 宿主持久化边界；未绑定时为 {@code null}。 */
-  private static volatile RustHostRuntimePersistenceV1 hostRuntimePersistence;
-
-  /** Rust 生产交易权威；未加载或迁移失败时为 {@code null}。 */
-  private static volatile RustTradingAuthorityV1 rustTradingAuthority;
-
-  /** 当前战役唯一原始日开观察来源，不拥有任何已提交市场状态。 */
-  private static volatile StarsectorMarketDayOpenSource activeMarketDayOpenSource;
-
-  /** 当前战役开局配置的只读显示快照；业务策略仍以 Rust committed 状态为准。 */
-  private static volatile CampaignStartConfigurationV1 activeCampaignStartConfiguration;
-
   private static final StarsectorProductCatalogObservationAdapterV1
       PRODUCT_CATALOG_OBSERVATION_ADAPTER = new StarsectorProductCatalogObservationAdapterV1();
   private static final StarsectorCommodityQuoteObservationAdapterV1
       COMMODITY_QUOTE_OBSERVATION_ADAPTER = new StarsectorCommodityQuoteObservationAdapterV1();
-  private static volatile long lastProductCatalogObservationDay = Long.MIN_VALUE;
-  private static volatile long lastProductCatalogObservationAttemptDay = Long.MIN_VALUE;
-  private static volatile long lastProductQuoteObservationDay = Long.MIN_VALUE;
-  private static volatile long lastProductQuoteObservationTick = Long.MIN_VALUE;
-  private static volatile long lastFundServiceDeferredDay = Long.MIN_VALUE;
 
   /** 当前阶段只让股票链路参与运行时启动；非股票服务失败不得关闭股票权威。 */
   private static final boolean STOCK_ONLY_PRODUCT_SCOPE = StockOnlyProductScopeV1.enabled();
 
-  /** 绑定同一 Rust live handle 的钱包短事务执行器；未绑定时为 {@code null}。 */
-  private static volatile RustWalletShortTransactionExecutorV1 walletTransactions;
-
-  /** 关闭恢复中的 authority 后仍保留唯一只读钱包恢复证据。 */
-  private static volatile WalletRecoverySnapshotV1 walletRecoverySnapshot =
-      WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
-
-  /**
-   * 当前战役加载的进程内身份。
-   *
-   * <p>仅用于可选保存/重载验收，区分终端重新打开与真正重载；绝不写入生产运行时或业务哈希。
-   */
-  private static volatile String campaignSessionId = "unloaded";
-
-  /** UI 读取空 authority 时的重绑节流，避免每帧重建 native 会话。 */
-  private static volatile long lastUiAuthorityRebindNanos = Long.MIN_VALUE;
-
-  /** 当前战役状态对已被证明无法通过同一快照恢复时，禁止 UI 周期重绑。 */
-  private static volatile boolean rustAuthorityRebindTerminal;
-
-  /** 终态恢复失败只记录一次，避免 UI 刷新刷日志。 */
-  private static volatile boolean rustAuthorityTerminalLogged;
-
-  /** 新游戏引导是否正在等待玩家钱包出现。 */
-  private volatile boolean freshBootstrapDeferred;
-
-  /** 当前战役的离散 Campaign listener journal；不进入存档。 */
-  private StarsectorCampaignEventJournalV1 campaignEventJournal;
-
-  /** journal 所属 sector；切换战役时用于丢弃旧绑定。 */
-  private SectorAPI campaignEventJournalSector;
+  /** 插件实例仅保存当前会话引用，以便在下一 Campaign 安装前显式关闭旧 authority。 */
+  private StarsectorCampaignSessionV1 activeSession;
 
   /** 命令提交前最多执行的有界追赶轮数；每轮受 maximumCatchUpTicksPerFrame 限制。 */
   private static final int MAX_UI_COMMAND_CLOCK_ALIGNMENT_ROUNDS = 256;
 
   @Override
   public void onApplicationLoad() {
-    rememberActivePlugin(this);
-    beginCampaignSession();
     LunaSettingsRegistrar.register();
     SectorBourseDiagnosticLog.configureFromSettings();
     loadBundledNativeRuntime();
@@ -178,8 +119,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   @Override
   public void onGameLoad(boolean newGame) {
-    rememberActivePlugin(this);
-    beginCampaignSession();
+    replaceCampaignSession();
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-GAME-LOAD", "newGame=" + newGame);
     resetCampaignEventJournalBinding();
     ensureCampaignEventListener();
@@ -193,11 +133,12 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   @Override
   public void onNewGameAfterEconomyLoad() {
-    rememberActivePlugin(this);
+    StarsectorCampaignSessionV1 session = ensureCampaignSession();
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-GAME-LOAD", "new game after economy load");
     ensureCampaignEventListener();
     ensureMonthlyDividendIncomeListener();
-    if (snapshotStore == null || hostRuntimePersistence == null) {
+    if (session != null
+        && (session.snapshotStore == null || session.hostRuntimePersistence == null)) {
       bindPersistenceState();
     }
     restoreRuntimeSession();
@@ -208,14 +149,13 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   @Override
   public void onDevModeF8Reload() {
-    rememberActivePlugin(this);
     SectorBourseDiagnosticLog.configureFromSettings();
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-RELOAD", "F8 reload");
-    beginCampaignSession();
+    replaceCampaignSession();
     resetCampaignEventJournalBinding();
     ensureCampaignEventListener();
     ensureMonthlyDividendIncomeListener();
-    closeRuntimeSession();
+    closeRuntimeSession(currentSession());
     bindPersistenceState();
     restoreRuntimeSession();
     ensureTerminalAbility();
@@ -223,28 +163,130 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     ensureBootstrapRetryScript();
   }
 
-  private static void rememberActivePlugin(SectorBourseModPlugin plugin) {
-    activePlugin = plugin;
+  private static synchronized StarsectorCampaignSessionV1 currentSession() {
+    SectorAPI sector = Global.getSector();
+    if (sector == null) {
+      return null;
+    }
+    ListenerManagerAPI manager = sector.getListenerManager();
+    if (manager == null) {
+      return null;
+    }
+    List<StarsectorCampaignSessionV1> sessions =
+        manager.getListeners(StarsectorCampaignSessionV1.class);
+    for (StarsectorCampaignSessionV1 session : sessions) {
+      if (session != null && !session.closed && session.sector == sector) {
+        return session;
+      }
+    }
+    return null;
+  }
+
+  private static RustTradingAuthorityV1 currentTradingAuthority() {
+    StarsectorCampaignSessionV1 session = currentSession();
+    return session == null ? null : session.rustTradingAuthority;
+  }
+
+  private StarsectorCampaignSessionV1 ensureCampaignSession() {
+    SectorAPI sector = Global.getSector();
+    if (sector == null) {
+      return null;
+    }
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session != null && session == activeSession) {
+      return session;
+    }
+    return replaceCampaignSession();
+  }
+
+  private StarsectorCampaignSessionV1 replaceCampaignSession() {
+    SectorAPI sector = Global.getSector();
+    StarsectorCampaignSessionV1 previous = activeSession;
+    activeSession = null;
+    if (previous != null) {
+      closeAndDetachCampaignSession(previous);
+    }
+    if (sector == null) {
+      return null;
+    }
+    ListenerManagerAPI manager = sector.getListenerManager();
+    if (manager == null) {
+      return null;
+    }
+    for (StarsectorCampaignSessionV1 stale :
+        manager.getListeners(StarsectorCampaignSessionV1.class)) {
+      if (stale != previous) {
+        closeAndDetachCampaignSession(stale);
+      }
+    }
+    StarsectorCampaignSessionV1 created = new StarsectorCampaignSessionV1(sector);
+    try {
+      manager.addListener(created, true);
+    } catch (RuntimeException | LinkageError failure) {
+      closeCampaignSession(created);
+      SectorBourseDiagnosticLog.warn(
+          LOG, "SXB-CAMPAIGN-SESSION-INSTALL", "install transient campaign session", failure);
+      return null;
+    }
+    activeSession = created;
+    return created;
+  }
+
+  private static synchronized void closeAndDetachCampaignSession(
+      StarsectorCampaignSessionV1 session) {
+    if (session == null) {
+      return;
+    }
+    closeCampaignSession(session);
+    SectorAPI owner = session.sector;
+    if (owner == null) {
+      return;
+    }
+    try {
+      ListenerManagerAPI manager = owner.getListenerManager();
+      if (manager != null) {
+        manager.removeListener(session);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      SectorBourseDiagnosticLog.warn(
+          LOG, "SXB-CAMPAIGN-SESSION-DETACH", "detach campaign session listener", failure);
+    }
+  }
+
+  private static synchronized void closeCampaignSession(StarsectorCampaignSessionV1 session) {
+    if (session == null || session.closed) {
+      return;
+    }
+    session.closed = true;
+    closeRuntimeSession(session);
+    session.snapshotStore = null;
+    session.hostRuntimePersistence = null;
+    session.campaignEventJournal = null;
+    session.persistenceStatus = PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
   }
 
   @Override
   public void beforeGameSave() {
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-SAVE", "beforeGameSave");
-    String diagnostic = saveRuntimeSession();
-    observePersistenceState("BEFORE_SAVE", PersistenceSaveEventV1.BEFORE_SAVE, diagnostic);
+    StarsectorCampaignSessionV1 session = currentSession();
+    String diagnostic = saveRuntimeSession(session);
+    observePersistenceState(session, "BEFORE_SAVE", PersistenceSaveEventV1.BEFORE_SAVE, diagnostic);
   }
 
   @Override
   public void afterGameSave() {
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-SAVE", "afterGameSave");
-    String diagnostic = recordAfterGameSave();
-    observePersistenceState("AFTER_SAVE", PersistenceSaveEventV1.AFTER_SAVE_CALLBACK, diagnostic);
+    StarsectorCampaignSessionV1 session = currentSession();
+    String diagnostic = recordAfterGameSave(session);
+    observePersistenceState(
+        session, "AFTER_SAVE", PersistenceSaveEventV1.AFTER_SAVE_CALLBACK, diagnostic);
   }
 
   @Override
   public void onGameSaveFailed() {
-    String diagnostic = recordGameSaveFailed("SXB-SAVE-CALLBACK-FAILED");
-    observePersistenceState("SAVE_FAILED", PersistenceSaveEventV1.SAVE_FAILED, diagnostic);
+    StarsectorCampaignSessionV1 session = currentSession();
+    String diagnostic = recordGameSaveFailed(session, "SXB-SAVE-CALLBACK-FAILED");
+    observePersistenceState(session, "SAVE_FAILED", PersistenceSaveEventV1.SAVE_FAILED, diagnostic);
   }
 
   @Override
@@ -261,7 +303,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       value = "MS_EXPOSE_REP",
       justification = "PersistenceStatusSummaryV1 is deeply immutable.")
   public static PersistenceStatusSummaryV1 persistenceStatus() {
-    return persistenceStatus;
+    StarsectorCampaignSessionV1 session = currentSession();
+    return session == null
+        ? PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND)
+        : session.persistenceStatus;
   }
 
   /**
@@ -276,6 +321,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     if (command == DiagnosticCommandV1.HELP) {
       return DiagnosticCommandV1.usage();
     }
+    StarsectorCampaignSessionV1 session = currentSession();
+    PersistenceStatusSummaryV1 persistenceStatus =
+        session == null
+            ? PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND)
+            : session.persistenceStatus;
     String report = DiagnosticReportV1.render(command, persistenceStatus);
     if (!command.writesReport()) {
       return report;
@@ -296,7 +346,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * <p>真正重载后值会变化，且有意不持久化为游戏状态，仅供可选的保存/重载验收使用。
    */
   public static String campaignSessionId() {
-    return campaignSessionId;
+    StarsectorCampaignSessionV1 session = currentSession();
+    return session == null ? "unloaded" : session.campaignSessionId;
   }
 
   /**
@@ -317,7 +368,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * <p>估值区间、估值政策哈希和 bootstrap 股本均来自该快照，不读取中途可改的显示或杠杆配置。
    */
   public static synchronized Optional<CampaignStartConfigurationV1> campaignStartConfiguration() {
-    return Optional.ofNullable(activeCampaignStartConfiguration);
+    StarsectorCampaignSessionV1 session = currentSession();
+    return Optional.ofNullable(session == null ? null : session.activeCampaignStartConfiguration);
   }
 
   /**
@@ -328,11 +380,13 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * @return 可写 Rust 组合会话；不可用时为空
    */
   public static synchronized Optional<TradingRuntimeSessionV1> tradingRuntimeSession() {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    StarsectorCampaignSessionV1 campaignSession = currentSession();
+    RustTradingAuthorityV1 authority =
+        campaignSession == null ? null : campaignSession.rustTradingAuthority;
     if (authority == null) {
-      if (rustAuthorityRebindTerminal) {
-        if (!rustAuthorityTerminalLogged) {
-          rustAuthorityTerminalLogged = true;
+      if (campaignSession != null && campaignSession.rustAuthorityRebindTerminal) {
+        if (!campaignSession.rustAuthorityTerminalLogged) {
+          campaignSession.rustAuthorityTerminalLogged = true;
           SectorBourseDiagnosticLog.warn(
               LOG, "SXB-RUNTIME-AUTHORITY", "terminal-recovery-failure; reload required");
         }
@@ -353,7 +407,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       SectorBourseDiagnosticLog.warnWithReason(
           LOG, "SXB-RUNTIME-SESSION-READ", "trading-session", failure);
       handleRustOrderCommandFailure(
-          "[SXB][RUST] Rust trading session is unavailable; trading is fail-closed.", failure);
+          authority,
+          "[SXB][RUST] Rust trading session is unavailable; trading is fail-closed.",
+          failure);
       return Optional.empty();
     }
   }
@@ -365,7 +421,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * @return Rust 基金视图；权威不可用时为空
    */
   public static synchronized Optional<LiveRuntimeClientV1.FundViewV1> fundView(String orderId) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -373,7 +429,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return authority.fundView(orderId);
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund view failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -386,7 +442,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    */
   public static synchronized Optional<LiveRuntimeClientV1.FundCommandResultV1> executeFundCommand(
       String commandBody) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -394,7 +450,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.executeFundCommand(commandBody));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund command failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -403,7 +459,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static synchronized Optional<LiveRuntimeClientV1.FundCommandResultV1>
       submitFundSubscription(
           String fundId, String accountId, String clientRequestId, long amountMinorUnits) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -412,7 +468,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           authority.submitFundSubscription(fundId, accountId, clientRequestId, amountMinorUnits));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund subscription failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -420,7 +476,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 提交基金赎回的窄组合根入口。 */
   public static synchronized Optional<LiveRuntimeClientV1.FundCommandResultV1> submitFundRedemption(
       String fundId, String accountId, String clientRequestId, long units) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -428,7 +484,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.submitFundRedemption(fundId, accountId, clientRequestId, units));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund redemption failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -436,7 +492,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 撤销基金订单的窄组合根入口。 */
   public static synchronized Optional<LiveRuntimeClientV1.FundCommandResultV1> cancelFundOrder(
       String orderId, String reasonCode) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -444,7 +500,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.cancelFundOrder(orderId, reasonCode));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund cancellation failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -452,7 +508,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 准备基金结算 intent 的窄组合根入口；不会调用 MARK_SETTLED。 */
   public static synchronized Optional<LiveRuntimeClientV1.FundCommandResultV1>
       prepareFundSettlement(String orderId) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -460,7 +516,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.prepareFundSettlement(orderId));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund settlement preparation failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -471,7 +527,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * <p>交互对话框会占用 Campaign 的脚本调度槽；UI 通过窄时钟端口复用相同的有界推进逻辑， 不直接读写市场或订单对象。
    */
   public static synchronized boolean advanceMarketClockForUi(long timestamp) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     CampaignClockAPI clock = Global.getSector() == null ? null : Global.getSector().getClock();
     if (authority == null || clock == null) {
       return false;
@@ -496,7 +552,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-RUST-CLOCK-UI", "advance Rust market clock", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return false;
     }
   }
@@ -525,65 +581,80 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    */
   public static synchronized Optional<WalletShortTransactionResultV1> executeWalletTransaction(
       WalletShortTransactionModeV1 mode, Money amount, String requestId) {
-    RustWalletShortTransactionExecutorV1 executor = walletTransactions;
-    if (rustTradingAuthority == null || executor == null || !writableRuntimeForWallet()) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    RustWalletShortTransactionExecutorV1 executor =
+        session == null ? null : session.walletTransactions;
+    if (session == null
+        || session.rustTradingAuthority == null
+        || executor == null
+        || !writableRuntimeForWallet(session)) {
       return Optional.empty();
     }
     try {
       WalletShortTransactionResultV1 result = executor.execute(mode, amount, requestId);
       if (result.recoveryRequired()) {
-        captureWalletRecoverySnapshot(executor);
-        disableRustTradingAuthority();
+        captureWalletRecoverySnapshot(session, executor);
+        disableRustTradingAuthority(session);
       }
       return Optional.of(result);
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][WALLET] Wallet short transaction failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthority(session);
       return Optional.empty();
     }
   }
 
   /** 只读返回阻塞账户的钱包恢复项，不修改钱包或账本状态。 */
   public static synchronized WalletRecoverySnapshotV1 walletRecoverySnapshot() {
-    if (rustTradingAuthority == null) {
-      if (walletRecoverySnapshot.available() && !walletRecoverySnapshot.statuses().isEmpty()) {
-        return walletRecoverySnapshot;
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null) {
+      return WalletRecoverySnapshotV1.unavailable("rust-authority-unavailable");
+    }
+    if (session.rustTradingAuthority == null) {
+      if (session.walletRecoverySnapshot.available()
+          && !session.walletRecoverySnapshot.statuses().isEmpty()) {
+        return session.walletRecoverySnapshot;
       }
       return WalletRecoverySnapshotV1.unavailable("rust-authority-unavailable");
     }
-    RustWalletShortTransactionExecutorV1 executor = walletTransactions;
-    if (executor == null || !writableRuntimeForWallet()) {
+    RustWalletShortTransactionExecutorV1 executor = session.walletTransactions;
+    if (executor == null || !writableRuntimeForWallet(session)) {
       return WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
     }
     try {
       WalletRecoverySnapshotV1 snapshot = executor.recoverySnapshot();
       if (snapshot.available()) {
-        walletRecoverySnapshot = snapshot;
+        session.walletRecoverySnapshot = snapshot;
       }
       return snapshot;
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][WALLET] Recovery status read failed closed.", failure);
-      disableRustTradingAuthority();
-      return walletRecoverySnapshot.available() && !walletRecoverySnapshot.statuses().isEmpty()
-          ? walletRecoverySnapshot
+      disableRustTradingAuthority(session);
+      return session.walletRecoverySnapshot.available()
+              && !session.walletRecoverySnapshot.statuses().isEmpty()
+          ? session.walletRecoverySnapshot
           : WalletRecoverySnapshotV1.unavailable("wallet-recovery-projection-failed");
     }
   }
 
   /** 钱包写入必须绑定同一活动 Rust 权威。 */
-  private static boolean writableRuntimeForWallet() {
-    return rustTradingAuthority != null && walletTransactions != null;
+  private static boolean writableRuntimeForWallet(StarsectorCampaignSessionV1 session) {
+    return session != null
+        && session.rustTradingAuthority != null
+        && session.walletTransactions != null;
   }
 
-  private static void captureWalletRecoverySnapshot(RustWalletShortTransactionExecutorV1 executor) {
+  private static void captureWalletRecoverySnapshot(
+      StarsectorCampaignSessionV1 session, RustWalletShortTransactionExecutorV1 executor) {
     try {
       WalletRecoverySnapshotV1 snapshot = executor.recoverySnapshot();
       if (snapshot.available()) {
-        walletRecoverySnapshot = snapshot;
+        session.walletRecoverySnapshot = snapshot;
       }
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][WALLET] Recovery status capture failed closed.", failure);
-      walletRecoverySnapshot = WalletRecoverySnapshotV1.unavailable("wallet-recovery-unavailable");
+      session.walletRecoverySnapshot =
+          WalletRecoverySnapshotV1.unavailable("wallet-recovery-unavailable");
     }
   }
 
@@ -606,11 +677,12 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   /** 命令级拒绝保留 authority；只有不可证明未发布状态的失败才关闭整个交易入口。 */
-  private static OrderReasonCode handleRustOrderCommandFailure(String message, Throwable failure) {
+  private static OrderReasonCode handleRustOrderCommandFailure(
+      RustTradingAuthorityV1 authority, String message, Throwable failure) {
     SectorBourseDiagnosticLog.warnWithReason(LOG, "SXB-ORDER-COMMAND", message, failure);
     OrderReasonCode reason = recoverableOrderReason(failure);
     if (reason == null) {
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
     }
     return reason;
   }
@@ -618,7 +690,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 对活动运行时预览一条 UI 订单；没有可写运行时绑定时返回空。 */
   public static synchronized Optional<OrderPreviewV1> previewOrder(
       OrderSubmissionCommandV1 command) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -640,7 +712,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(preview);
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
-          handleRustOrderCommandFailure("[SXB][RUST] Order preview failed closed.", failure);
+          handleRustOrderCommandFailure(
+              authority, "[SXB][RUST] Order preview failed closed.", failure);
       return reason == null
           ? Optional.<OrderPreviewV1>empty()
           : Optional.of(new OrderPreviewV1(false, null, reason));
@@ -650,7 +723,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 对活动运行时预览一条保证金多头订单；没有可写运行时绑定时返回空。 */
   public static synchronized Optional<OrderPreviewV1> previewMarginLongOrder(
       OrderSubmissionCommandV1 command) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -659,7 +732,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
           handleRustOrderCommandFailure(
-              "[SXB][RUST] Margin-long order preview failed closed.", failure);
+              authority, "[SXB][RUST] Margin-long order preview failed closed.", failure);
       return reason == null
           ? Optional.<OrderPreviewV1>empty()
           : Optional.of(new OrderPreviewV1(false, null, reason));
@@ -669,14 +742,15 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 对活动运行时预览一条股票空头开仓；没有可写运行时绑定时返回空。 */
   public static synchronized Optional<StockShortPreviewV1> previewOpenShortOrder(
       OrderSubmissionCommandV1 command) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
     try {
       return Optional.of(authority.previewOpenShort(command));
     } catch (RuntimeException | LinkageError failure) {
-      handleRustOrderCommandFailure("[SXB][RUST] Open-short preview failed closed.", failure);
+      handleRustOrderCommandFailure(
+          authority, "[SXB][RUST] Open-short preview failed closed.", failure);
       return Optional.empty();
     }
   }
@@ -684,7 +758,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 对活动运行时预览一条股票空头买入回补；没有可写运行时绑定时返回空。 */
   public static synchronized Optional<OrderPreviewV1> previewCloseShortOrder(
       OrderSubmissionCommandV1 command) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -692,7 +766,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.previewCloseShort(command));
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
-          handleRustOrderCommandFailure("[SXB][RUST] Short-cover preview failed closed.", failure);
+          handleRustOrderCommandFailure(
+              authority, "[SXB][RUST] Short-cover preview failed closed.", failure);
       return reason == null
           ? Optional.<OrderPreviewV1>empty()
           : Optional.of(new OrderPreviewV1(false, null, reason));
@@ -703,7 +778,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static synchronized Optional<OrderResultV1> submitAndExecuteOrder(
       OrderSubmissionCommandV1 command, String executionId) {
     Objects.requireNonNull(executionId, "executionId");
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -724,7 +799,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(result);
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
-          handleRustOrderCommandFailure("[SXB][RUST] Order submission failed closed.", failure);
+          handleRustOrderCommandFailure(
+              authority, "[SXB][RUST] Order submission failed closed.", failure);
       return reason == null
           ? Optional.<OrderResultV1>empty()
           : Optional.of(OrderResultV1.rejected(reason));
@@ -735,7 +811,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static synchronized Optional<OrderResultV1> submitMarginLongOrder(
       OrderSubmissionCommandV1 command, String executionId) {
     Objects.requireNonNull(executionId, "executionId");
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -746,7 +822,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
           handleRustOrderCommandFailure(
-              "[SXB][RUST] Margin-long order submission failed closed.", failure);
+              authority, "[SXB][RUST] Margin-long order submission failed closed.", failure);
       return reason == null
           ? Optional.<OrderResultV1>empty()
           : Optional.of(OrderResultV1.rejected(reason));
@@ -757,7 +833,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static synchronized Optional<OrderResultV1> submitOpenShortOrder(
       OrderSubmissionCommandV1 command, String executionId) {
     Objects.requireNonNull(executionId, "executionId");
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -768,7 +844,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
           handleRustOrderCommandFailure(
-              "[SXB][RUST] Open-short submission failed closed.", failure);
+              authority, "[SXB][RUST] Open-short submission failed closed.", failure);
       return reason == null
           ? Optional.<OrderResultV1>empty()
           : Optional.of(OrderResultV1.rejected(reason));
@@ -779,7 +855,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static synchronized Optional<OrderResultV1> submitCloseShortOrder(
       OrderSubmissionCommandV1 command, String executionId) {
     Objects.requireNonNull(executionId, "executionId");
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -790,7 +866,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
           handleRustOrderCommandFailure(
-              "[SXB][RUST] Short-cover submission failed closed.", failure);
+              authority, "[SXB][RUST] Short-cover submission failed closed.", failure);
       return reason == null
           ? Optional.<OrderResultV1>empty()
           : Optional.of(OrderResultV1.rejected(reason));
@@ -800,7 +876,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 召回活动账户的借券合同；失败关闭交易 authority，不自动重试。 */
   public static synchronized Optional<LiveRuntimeClientV1.BorrowRecallResultV1> recallBorrow(
       String accountId, String borrowId, long recallTick, long buyInWindowTicks) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -808,7 +884,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.recallBorrow(accountId, borrowId, recallTick, buyInWindowTicks));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Borrow recall failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -816,7 +892,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 执行已到期召回合同的强制买券；失败关闭交易 authority，不自动重试。 */
   public static synchronized Optional<LiveRuntimeClientV1.BuyInResultV1> executeBuyIn(
       String accountId, String borrowId, String evidenceHash, long executionTick) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -824,7 +900,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.executeBuyIn(accountId, borrowId, evidenceHash, executionTick));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Forced buy-in failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -832,7 +908,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 为一个活动借券合同计提当前游戏日费用；失败关闭交易 authority，不自动重试。 */
   public static synchronized Optional<LiveRuntimeClientV1.BorrowFeeAccrualResultV1> accrueBorrowFee(
       String accountId, String borrowId, long gameDay) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -840,7 +916,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.accrueBorrowFee(accountId, borrowId, gameDay));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Borrow-fee accrual failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -848,7 +924,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 预览玩家账户商品 LONG 开仓；失败关闭 authority，不返回乐观预览。 */
   public static synchronized Optional<LiveRuntimeClientV1.CommodityTradePreviewV1>
       previewCommodityOpen(String sourceModId, String commodityId, long quantityUnits) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -856,7 +932,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.previewCommodityOpen(sourceModId, commodityId, quantityUnits));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity-open preview failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -864,7 +940,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 预览玩家账户商品 LONG FIFO 平仓；失败关闭 authority。 */
   public static synchronized Optional<LiveRuntimeClientV1.CommodityTradePreviewV1>
       previewCommodityClose(String contractInstrumentId, long quantityUnits) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -872,7 +948,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.previewCommodityClose(contractInstrumentId, quantityUnits));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity-close preview failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -881,7 +957,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   public static synchronized Optional<LiveRuntimeClientV1.CommodityTradeResultV1>
       openCommodityPosition(
           String requestId, String sourceModId, String commodityId, long quantityUnits) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -890,7 +966,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           authority.openCommodityPosition(requestId, sourceModId, commodityId, quantityUnits));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity open failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -898,7 +974,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 提交玩家账户商品 LONG FIFO 平仓；失败关闭 authority。 */
   public static synchronized Optional<LiveRuntimeClientV1.CommodityTradeResultV1>
       closeCommodityPosition(String requestId, String contractInstrumentId, long quantityUnits) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -907,7 +983,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           authority.closeCommodityPosition(requestId, contractInstrumentId, quantityUnits));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity close failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -915,7 +991,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 使用当前已提交报价标记玩家持有商品合约；失败关闭 authority。 */
   public static synchronized Optional<LiveRuntimeClientV1.CommodityMarkResultV1>
       markCommodityContracts(List<String> contractInstrumentIds) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -923,7 +999,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.markCommodityContracts(contractInstrumentIds));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity mark failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -931,7 +1007,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 结算一个到期商品合约；失败关闭 authority。 */
   public static synchronized Optional<LiveRuntimeClientV1.CommodityExpiryResultV1>
       settleCommodityExpiry(String requestId, String contractInstrumentId) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -939,7 +1015,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.settleCommodityExpiry(requestId, contractInstrumentId));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity expiry settlement failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
@@ -947,7 +1023,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 读取活动玩家账户的商品 book；只允许当前绑定账户。 */
   public static synchronized Optional<LiveRuntimeClientV1.CommodityBookViewV1> readCommodityBook(
       String accountId, String contractInstrumentId) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null || !StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID.equals(accountId)) {
       return Optional.empty();
     }
@@ -955,14 +1031,14 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.commodityBook(contractInstrumentId));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] Commodity book read failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
 
   /** 对活动运行时取消一条 UI 订单；没有可写运行时绑定时返回空。 */
   public static synchronized Optional<OrderResultV1> cancelOrder(OrderCancelCommandV1 command) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -976,7 +1052,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(result);
     } catch (RuntimeException | LinkageError failure) {
       OrderReasonCode reason =
-          handleRustOrderCommandFailure("[SXB][RUST] Order cancellation failed closed.", failure);
+          handleRustOrderCommandFailure(
+              authority, "[SXB][RUST] Order cancellation failed closed.", failure);
       return reason == null
           ? Optional.<OrderResultV1>empty()
           : Optional.of(OrderResultV1.rejected(reason));
@@ -986,7 +1063,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 对活动运行时执行一次 NPC 终止结算；没有可写运行时绑定时返回空。 */
   public static synchronized Optional<TerminationSettlementResultV1> settleNpcTermination(
       String accountId, String instrumentId, String idempotencyKey) {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
+    RustTradingAuthorityV1 authority = currentTradingAuthority();
     if (authority == null) {
       return Optional.empty();
     }
@@ -994,13 +1071,16 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return Optional.of(authority.settleNpcTermination(accountId, instrumentId, idempotencyKey));
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][RUST] NPC termination failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthorityFor(authority);
       return Optional.empty();
     }
   }
 
-  private static synchronized void setPersistenceStatus(PersistenceStatusSummaryV1 status) {
-    persistenceStatus = status;
+  private static synchronized void setPersistenceStatus(
+      StarsectorCampaignSessionV1 session, PersistenceStatusSummaryV1 status) {
+    if (session != null) {
+      session.persistenceStatus = status;
+    }
   }
 
   /** 从当前 Mod 目录加载并探测唯一 Rust 生产 DLL。 */
@@ -1032,10 +1112,15 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   /** 激活已经创建但尚未接入插件回调的 Rust 权威。 */
-  private static synchronized void adoptRustTradingAuthority(RustTradingAuthorityV1 authority) {
+  private static synchronized void adoptRustTradingAuthority(
+      StarsectorCampaignSessionV1 session, RustTradingAuthorityV1 authority) {
+    Objects.requireNonNull(session, "session");
     Objects.requireNonNull(authority, "authority");
+    if (session.closed) {
+      throw new IllegalStateException("campaign session is closed");
+    }
     try {
-      rustTradingAuthority = authority;
+      session.rustTradingAuthority = authority;
       LOG.info(
           "[SXB][RUST] Production trading authority bound: generation="
               + authority.observation().generationId().value()
@@ -1053,7 +1138,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + " tick="
               + authority.observation().tick());
     } catch (RuntimeException | LinkageError failure) {
-      disableRustTradingAuthority();
+      disableRustTradingAuthority(session);
       throw failure;
     }
   }
@@ -1063,16 +1148,32 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     // 单 key committed 快照只在保存回调导出，市场 tick 不再复制 Java 侧持久缓存。
   }
 
-  /** 关闭并清空 Rust 写权威；任何失败都不回退到本地写入。 */
-  private static synchronized void disableRustTradingAuthority() {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
-    rustTradingAuthority = null;
-    walletTransactions = null;
-    lastProductCatalogObservationDay = Long.MIN_VALUE;
-    lastProductCatalogObservationAttemptDay = Long.MIN_VALUE;
-    lastProductQuoteObservationDay = Long.MIN_VALUE;
-    lastProductQuoteObservationTick = Long.MIN_VALUE;
-    lastFundServiceDeferredDay = Long.MIN_VALUE;
+  /** 仅当 authority 仍属于当前会话时关闭它，避免旧调用失败误伤新会话。 */
+  private static synchronized void disableRustTradingAuthorityFor(
+      RustTradingAuthorityV1 authority) {
+    if (authority == null) {
+      return;
+    }
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session != null && session.rustTradingAuthority == authority) {
+      disableRustTradingAuthority(session);
+    }
+  }
+
+  /** 关闭指定会话的 Rust 写权威；任何失败都不回退到本地写入。 */
+  private static synchronized void disableRustTradingAuthority(
+      StarsectorCampaignSessionV1 session) {
+    if (session == null) {
+      return;
+    }
+    RustTradingAuthorityV1 authority = session.rustTradingAuthority;
+    session.rustTradingAuthority = null;
+    session.walletTransactions = null;
+    session.lastProductCatalogObservationDay = Long.MIN_VALUE;
+    session.lastProductCatalogObservationAttemptDay = Long.MIN_VALUE;
+    session.lastProductQuoteObservationDay = Long.MIN_VALUE;
+    session.lastProductQuoteObservationTick = Long.MIN_VALUE;
+    session.lastFundServiceDeferredDay = Long.MIN_VALUE;
     if (authority == null) {
       return;
     }
@@ -1089,7 +1190,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   /** 每个游戏日最多向 Rust 提交一次完整 EconomyAPI 商品观测。 */
   private static synchronized void refreshRustProductCatalog(RustTradingAuthorityV1 authority) {
-    if (authority == null || Global.getSector() == null) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null
+        || authority == null
+        || session.rustTradingAuthority != authority
+        || Global.getSector() == null) {
       return;
     }
     try {
@@ -1098,18 +1203,18 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           || day != StarsectorCampaignTime.gameDay(Global.getSector().getClock())) {
         return;
       }
-      if (day <= lastProductCatalogObservationDay
-          || day <= lastProductCatalogObservationAttemptDay) {
+      if (day <= session.lastProductCatalogObservationDay
+          || day <= session.lastProductCatalogObservationAttemptDay) {
         return;
       }
-      lastProductCatalogObservationAttemptDay = day;
+      session.lastProductCatalogObservationAttemptDay = day;
       String previousCatalog = authority.canonicalProductCatalogJson();
       boolean catalogAvailable = previousCatalog != null;
       try {
         String body =
             PRODUCT_CATALOG_OBSERVATION_ADAPTER.observe(Global.getSector(), previousCatalog, day);
         authority.observeProductCatalog(body);
-        lastProductCatalogObservationDay = day;
+        session.lastProductCatalogObservationDay = day;
         catalogAvailable = true;
       } catch (RuntimeException | LinkageError failure) {
         LOG.warn("[SXB][PRODUCT] EconomyAPI product catalog refresh failed.", failure);
@@ -1175,16 +1280,20 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    *
    * <p>分红入账域独立于商品目录和报价；不能因可选产品数据缺失而跳过，否则月报监听器无法在 Rust 中领取唯一入账域。基金 NAV 依赖目录与报价，仍按游戏日延迟提示。
    */
-  private static void initializeRustDividendAndOptionalFunds(RustTradingAuthorityV1 authority) {
+  private static void initializeRustDividendAndOptionalFunds(
+      StarsectorCampaignSessionV1 session, RustTradingAuthorityV1 authority) {
+    if (session == null || authority == null || session.rustTradingAuthority != authority) {
+      return;
+    }
     String runtimeId = authority.observation().generationId().value();
     if (!authority.dividendSnapshot().isPresent()) {
-      initializeRustDividendState(authority, runtimeId);
+      initializeRustDividendState(session, authority, runtimeId);
     }
     if (authority.canonicalProductCatalogJson() == null
         || authority.canonicalProductQuoteJson() == null) {
       long day = authority.observation().dayId();
-      if (day > lastFundServiceDeferredDay) {
-        lastFundServiceDeferredDay = day;
+      if (day > session.lastFundServiceDeferredDay) {
+        session.lastFundServiceDeferredDay = day;
         LOG.warn(
             "[SXB][FUND] Fund initialization deferred until product catalog and quotes are "
                 + "available: day="
@@ -1193,12 +1302,13 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return;
     }
     if (!authority.fundSnapshot().isPresent()) {
-      initializeRustFundState(authority, runtimeId);
+      initializeRustFundState(session, authority, runtimeId);
     }
   }
 
   /** 恢复或创建 Stage 5 基金 runtime。 */
-  private static void initializeRustFundState(RustTradingAuthorityV1 authority, String runtimeId) {
+  private static void initializeRustFundState(
+      StarsectorCampaignSessionV1 session, RustTradingAuthorityV1 authority, String runtimeId) {
     try {
       LiveRuntimeClientV1.FundCommandResultV1 result =
           authority.initializeStage5FundRuntime(runtimeId + "-fund-runtime-v1");
@@ -1212,14 +1322,14 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       authority.synchronizeFundStateAfterRuntimeReady();
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][FUND] Fund state initialization failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthority(session);
       throw failure;
     }
   }
 
   /** 创建当前权威缺失的分红 runtime，并写入生成代际与已提交服务日。 */
   private static void initializeRustDividendState(
-      RustTradingAuthorityV1 authority, String runtimeId) {
+      StarsectorCampaignSessionV1 session, RustTradingAuthorityV1 authority, String runtimeId) {
     try {
       LiveRuntimeClientV1.DividendRuntimeMutationV1 result =
           authority.initializeDividendRuntime(
@@ -1231,7 +1341,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + result.runtimeStateHash());
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][DIVIDEND] Dividend state initialization failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthority(session);
       throw failure;
     }
   }
@@ -1242,7 +1352,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * <p>报价必须绑定当前 canonical 产品目录；读取失败或目录尚未安装时保留旧报价，不生成空值。
    */
   private static synchronized void refreshRustProductQuotes(RustTradingAuthorityV1 authority) {
-    if (authority == null || Global.getSector() == null) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null
+        || authority == null
+        || session.rustTradingAuthority != authority
+        || Global.getSector() == null) {
       return;
     }
     try {
@@ -1251,7 +1365,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
       long day = authority.observation().dayId();
       long tick = authority.observation().tick();
-      if (day == lastProductQuoteObservationDay && tick == lastProductQuoteObservationTick) {
+      if (day == session.lastProductQuoteObservationDay
+          && tick == session.lastProductQuoteObservationTick) {
         return;
       }
       String catalog = authority.canonicalProductCatalogJson();
@@ -1262,8 +1377,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           COMMODITY_QUOTE_OBSERVATION_ADAPTER.observe(Global.getSector(), catalog, day, tick);
       LiveRuntimeClientV1.ProductQuoteMutationResultV1 result =
           authority.observeProductQuotes(body);
-      lastProductQuoteObservationDay = day;
-      lastProductQuoteObservationTick = tick;
+      session.lastProductQuoteObservationDay = day;
+      session.lastProductQuoteObservationTick = tick;
       LOG.info(
           "[SXB][PRODUCT] Commodity quotes synchronized: day="
               + day
@@ -1277,7 +1392,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + result.quoteStateHash());
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][PRODUCT] Commodity quote refresh failed closed.", failure);
-      disableRustTradingAuthority();
+      disableRustTradingAuthority(session);
     }
   }
 
@@ -1296,31 +1411,22 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   /** Rust committed 市场 owner 是否与当前 Campaign 日及日历 tick 完全一致。 */
   private static boolean runtimeClockAlignedWithCampaignClock() {
-    return rustClockAlignedWithCampaignClock(rustTradingAuthority);
-  }
-
-  private static void beginCampaignSession() {
-    campaignSessionId = UUID.randomUUID().toString();
-    lastUiAuthorityRebindNanos = Long.MIN_VALUE;
-    rustAuthorityRebindTerminal = false;
-    rustAuthorityTerminalLogged = false;
+    return rustClockAlignedWithCampaignClock(currentTradingAuthority());
   }
 
   /** 建立唯一 Campaign listener，并在重复 game load 或 F8 reload 后重绑当前 journal。 */
   private void ensureCampaignEventListener() {
-    SectorAPI sector = Global.getSector();
-    if (sector == null) {
-      campaignEventJournal = null;
-      campaignEventJournalSector = null;
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null) {
       return;
     }
-    if (campaignEventJournal == null || campaignEventJournalSector != sector) {
-      campaignEventJournal = new StarsectorCampaignEventJournalV1();
-      campaignEventJournalSector = sector;
+    if (session.campaignEventJournal == null) {
+      session.campaignEventJournal = new StarsectorCampaignEventJournalV1();
     }
     try {
       StarsectorCampaignEventListenerLifecycleV1.RegistrationResultV1 result =
-          StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(sector, campaignEventJournal);
+          StarsectorCampaignEventListenerLifecycleV1.ensureRegistered(
+              session.sector, session.campaignEventJournal);
       SectorBourseDiagnosticLog.developer(
           LOG,
           "SXB-DEV-CAMPAIGN-LISTENER",
@@ -1336,8 +1442,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   /** 丢弃旧战役 journal；已持久 listener 会在下一次 ensure 时重绑。 */
   private void resetCampaignEventJournalBinding() {
-    campaignEventJournal = null;
-    campaignEventJournalSector = null;
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session != null) {
+      session.campaignEventJournal = null;
+    }
   }
 
   /** 注册一次原版经济月末收入监听；实例只读取当前活动运行时，不持有旧缺口。 */
@@ -1358,23 +1466,20 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   private void bindPersistenceState() {
+    StarsectorCampaignSessionV1 session = ensureCampaignSession();
     SectorAPI sector = Global.getSector();
-    if (sector == null) {
-      snapshotStore = null;
-      hostRuntimePersistence = null;
-      setPersistenceStatus(
-          PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND)
-              .withSaveEvent(PersistenceSaveEventV1.NOT_OBSERVED, null));
+    if (session == null || sector == null) {
       return;
     }
     try {
-      snapshotStore = new StarsectorSingleKeySnapshotStoreV1(sector);
-      hostRuntimePersistence = new RustHostRuntimePersistenceV1(snapshotStore);
-      observePersistenceState("GAME_LOAD", PersistenceSaveEventV1.NOT_OBSERVED, null);
+      session.snapshotStore = new StarsectorSingleKeySnapshotStoreV1(sector);
+      session.hostRuntimePersistence = new RustHostRuntimePersistenceV1(session.snapshotStore);
+      observePersistenceState(session, "GAME_LOAD", PersistenceSaveEventV1.NOT_OBSERVED, null);
     } catch (RuntimeException | LinkageError failure) {
-      snapshotStore = null;
-      hostRuntimePersistence = null;
+      session.snapshotStore = null;
+      session.hostRuntimePersistence = null;
       setPersistenceStatus(
+          session,
           PersistenceStatusSummaryV1.unavailable(PERSISTENCE_BINDING_FAILED)
               .withSaveEvent(PersistenceSaveEventV1.NOT_OBSERVED, null));
       SectorBourseDiagnosticLog.warn(
@@ -1383,16 +1488,23 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   private void observePersistenceState(
-      String event, PersistenceSaveEventV1 saveEvent, String saveEventDiagnostic) {
-    if (snapshotStore == null || hostRuntimePersistence == null) {
+      StarsectorCampaignSessionV1 session,
+      String event,
+      PersistenceSaveEventV1 saveEvent,
+      String saveEventDiagnostic) {
+    if (session == null) {
+      return;
+    }
+    if (session.snapshotStore == null || session.hostRuntimePersistence == null) {
       setPersistenceStatus(
+          session,
           PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND)
               .withSaveEvent(saveEvent, saveEventDiagnostic));
       return;
     }
     try {
       PersistenceStatusSummaryV1 observed;
-      RustTradingAuthorityV1 authority = rustTradingAuthority;
+      RustTradingAuthorityV1 authority = session.rustTradingAuthority;
       if (authority == null) {
         observed =
             PersistenceStatusSummaryV1.unavailable("SXB-RUNTIME-NOT-BOUND")
@@ -1404,7 +1516,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                     observation.generationId().value(), observation.sequence(), true)
                 .withSaveEvent(saveEvent, saveEventDiagnostic);
       }
-      setPersistenceStatus(observed);
+      setPersistenceStatus(session, observed);
       SectorBourseDiagnosticLog.developer(
           LOG,
           "SXB-DEV-PERSISTENCE",
@@ -1437,6 +1549,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + observed.saveEventDiagnosticCode().orElse("none"));
     } catch (RuntimeException | LinkageError failure) {
       setPersistenceStatus(
+          session,
           PersistenceStatusSummaryV1.unavailable(PERSISTENCE_BINDING_FAILED)
               .withSaveEvent(saveEvent, saveEventDiagnostic));
       SectorBourseDiagnosticLog.warn(LOG, "SXB-SAVE-OBSERVE-FAILED", event, failure);
@@ -1450,10 +1563,14 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    * 任一步失败都关闭本次会话并清空桥，绝不保留半恢复的旧对象。
    */
   private void restoreRuntimeSession() {
-    closeRuntimeSession();
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null) {
+      return;
+    }
+    closeRuntimeSession(session);
     ensureCampaignEventListener();
-    freshBootstrapDeferred = false;
-    RustHostRuntimePersistenceV1 persistence = hostRuntimePersistence;
+    session.freshBootstrapDeferred = false;
+    RustHostRuntimePersistenceV1 persistence = session.hostRuntimePersistence;
     if (persistence == null) {
       return;
     }
@@ -1468,6 +1585,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
       if (restored.status() == RustHostRuntimePersistenceV1.RestoreStatusV1.REJECTED) {
         setPersistenceStatus(
+            session,
             PersistenceStatusSummaryV1.unavailable(
                     restored.diagnosticCode().orElse("SXB-SAVE-RESTORE-REJECTED"))
                 .withSaveEvent(
@@ -1481,7 +1599,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       }
       if (restored.status() == RustHostRuntimePersistenceV1.RestoreStatusV1.ABSENT) {
         if (!playerWalletReady()) {
-          freshBootstrapDeferred = true;
+          session.freshBootstrapDeferred = true;
           LOG.info("[SXB][SAVE] Fresh runtime bootstrap deferred until the player wallet exists.");
           return;
         }
@@ -1491,7 +1609,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           freshPlan =
               StarsectorFreshSessionBootstrap.prepare(
                   Global.getSector(),
-                  new StarsectorProductionPublicSignalPortV1(campaignEventJournal));
+                  new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal));
         } finally {
           recordPersistenceStage(
               RuntimePersistenceStageV1.BOOTSTRAP, System.nanoTime() - bootstrapStartedNanos);
@@ -1500,6 +1618,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
             persistence.bootstrap(freshPlan.requestJson());
         if (bootstrapped.status() == RustHostRuntimePersistenceV1.BootstrapStatusV1.REJECTED) {
           setPersistenceStatus(
+              session,
               PersistenceStatusSummaryV1.unavailable(
                       bootstrapped.diagnosticCode().orElse("SXB-HOST-BOOTSTRAP-REJECTED"))
                   .withSaveEvent(
@@ -1512,19 +1631,20 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                   + bootstrapped.diagnostic().orElse("none"));
           return;
         }
-        activeCampaignStartConfiguration = freshPlan.campaignStartConfiguration();
-        activeMarketDayOpenSource = freshPlan.marketDayOpenSource();
+        session.activeCampaignStartConfiguration = freshPlan.campaignStartConfiguration();
+        session.activeMarketDayOpenSource = freshPlan.marketDayOpenSource();
         RustTradingAuthorityV1 authority =
             RustTradingAuthorityV1.fromLiveRuntimeClient(
                 bootstrapped.client().get(),
                 StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
                 freshPlan.riskPolicyId(),
-                activeMarketDayOpenSource);
-        adoptRustTradingAuthority(authority);
-        initializeRustDividendAndOptionalFunds(authority);
-        bindWalletSession();
-        freshBootstrapDeferred = false;
-        observePersistenceState("RUNTIME_READY", PersistenceSaveEventV1.NOT_OBSERVED, null);
+                session.activeMarketDayOpenSource);
+        adoptRustTradingAuthority(session, authority);
+        initializeRustDividendAndOptionalFunds(session, authority);
+        bindWalletSession(session);
+        session.freshBootstrapDeferred = false;
+        observePersistenceState(
+            session, "RUNTIME_READY", PersistenceSaveEventV1.NOT_OBSERVED, null);
         LOG.info(
             "[SXB][SAVE] Fresh single-key runtime session created: generation="
                 + bootstrapped.observation().get().generation());
@@ -1551,20 +1671,20 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               Global.getSector(),
               restoredGeneration,
               configuration,
-              new StarsectorProductionPublicSignalPortV1(campaignEventJournal));
-      activeCampaignStartConfiguration = configuration;
-      activeMarketDayOpenSource = restoredDayOpenSource;
+              new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal));
+      session.activeCampaignStartConfiguration = configuration;
+      session.activeMarketDayOpenSource = restoredDayOpenSource;
       RustTradingAuthorityV1 authority =
           RustTradingAuthorityV1.fromLiveRuntimeClient(
               restoredClient,
               StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
               StockRiskPolicyV1.currentRetailDefault().policyId(),
               restoredDayOpenSource);
-      adoptRustTradingAuthority(authority);
-      initializeRustDividendAndOptionalFunds(authority);
-      bindWalletSession();
-      freshBootstrapDeferred = false;
-      observePersistenceState("RUNTIME_READY", PersistenceSaveEventV1.NOT_OBSERVED, null);
+      adoptRustTradingAuthority(session, authority);
+      initializeRustDividendAndOptionalFunds(session, authority);
+      bindWalletSession(session);
+      session.freshBootstrapDeferred = false;
+      observePersistenceState(session, "RUNTIME_READY", PersistenceSaveEventV1.NOT_OBSERVED, null);
       LOG.info(
           "[SXB][SAVE] Single-key runtime session restored: generation="
               + observation.generation()
@@ -1580,8 +1700,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + ";sequence="
               + observation.sequence());
     } catch (RuntimeException | LinkageError failure) {
-      freshBootstrapDeferred = false;
-      closeRuntimeSession();
+      session.freshBootstrapDeferred = false;
+      closeRuntimeSession(session);
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-SAVE-RESTORE-FAILED", "runtime session restore", failure);
     }
@@ -1650,9 +1770,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    *
    * <p>只有 ABI120 成功返回已提交快照并完成唯一 key 写入后才报告成功；无运行时、拒绝或异常都返回稳定诊断， 不把尝试当作已保存。
    */
-  private String saveRuntimeSession() {
-    RustTradingAuthorityV1 authority = rustTradingAuthority;
-    RustHostRuntimePersistenceV1 persistence = hostRuntimePersistence;
+  private String saveRuntimeSession(StarsectorCampaignSessionV1 session) {
+    RustTradingAuthorityV1 authority = session == null ? null : session.rustTradingAuthority;
+    RustHostRuntimePersistenceV1 persistence =
+        session == null ? null : session.hostRuntimePersistence;
     if (authority == null || persistence == null) {
       LOG.info("[SXB][SAVE] Runtime session save skipped: no writable runtime.");
       return "SXB-SAVE-NO-RUNTIME";
@@ -1683,16 +1804,18 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  private String recordAfterGameSave() {
-    return rustTradingAuthority == null ? "SXB-SAVE-NO-ATTEMPT" : null;
+  private String recordAfterGameSave(StarsectorCampaignSessionV1 session) {
+    return session == null || session.rustTradingAuthority == null ? "SXB-SAVE-NO-ATTEMPT" : null;
   }
 
-  private String recordGameSaveFailed(String failureCode) {
-    return rustTradingAuthority == null ? "SXB-SAVE-NO-ATTEMPT" : failureCode;
+  private String recordGameSaveFailed(StarsectorCampaignSessionV1 session, String failureCode) {
+    return session == null || session.rustTradingAuthority == null
+        ? "SXB-SAVE-NO-ATTEMPT"
+        : failureCode;
   }
 
   private static boolean hasWritableRuntimeSession() {
-    return rustTradingAuthority != null;
+    return currentTradingAuthority() != null;
   }
 
   private static boolean playerWalletReady() {
@@ -1704,7 +1827,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   private void ensureBootstrapRetryScript() {
-    if (!freshBootstrapDeferred) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null || !session.freshBootstrapDeferred) {
       return;
     }
     SectorAPI sector = Global.getSector();
@@ -1716,55 +1840,67 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   private boolean retryDeferredBootstrap() {
-    if (!freshBootstrapDeferred) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (session == null || !session.freshBootstrapDeferred) {
       return true;
     }
-    if (rustTradingAuthority != null) {
-      freshBootstrapDeferred = false;
+    if (session.rustTradingAuthority != null) {
+      session.freshBootstrapDeferred = false;
       return true;
     }
     if (!playerWalletReady()) {
       return false;
     }
     restoreRuntimeSession();
-    if (rustTradingAuthority != null) {
+    if (session.rustTradingAuthority != null) {
       ensureTerminalAbility();
       ensureMarketClockScript();
       return true;
     }
-    return !freshBootstrapDeferred;
+    return !session.freshBootstrapDeferred;
   }
 
-  private void closeRuntimeSession() {
-    disableRustTradingAuthority();
-    clearWalletSession();
-    activeMarketDayOpenSource = null;
-    activeCampaignStartConfiguration = null;
+  private static void closeRuntimeSession(StarsectorCampaignSessionV1 session) {
+    if (session == null) {
+      return;
+    }
+    disableRustTradingAuthority(session);
+    clearWalletSession(session);
+    session.activeMarketDayOpenSource = null;
+    session.activeCampaignStartConfiguration = null;
   }
 
-  private static synchronized void clearWalletSession() {
-    walletTransactions = null;
-    walletRecoverySnapshot = WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
+  private static synchronized void clearWalletSession(StarsectorCampaignSessionV1 session) {
+    if (session == null) {
+      return;
+    }
+    session.walletTransactions = null;
+    session.walletRecoverySnapshot =
+        WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
   }
 
-  private static synchronized void bindWalletSession() {
-    walletTransactions = null;
-    walletRecoverySnapshot = WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
-    if (rustTradingAuthority == null || Global.getSector() == null) {
+  private static synchronized void bindWalletSession(StarsectorCampaignSessionV1 session) {
+    if (session == null) {
+      return;
+    }
+    session.walletTransactions = null;
+    session.walletRecoverySnapshot =
+        WalletRecoverySnapshotV1.unavailable("wallet-session-unavailable");
+    if (session.rustTradingAuthority == null || Global.getSector() == null) {
       return;
     }
     try {
       String accountId = StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID;
-      walletTransactions =
+      session.walletTransactions =
           new RustWalletShortTransactionExecutorV1(
-              rustTradingAuthority.cashSession(),
+              session.rustTradingAuthority.cashSession(),
               new StarsectorWalletPort(
                   Global.getSector(), accountId, StarsectorWalletCreditLimitSettings.load()),
               accountId);
       SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-WALLET", "bound account=" + accountId);
       LOG.info("[SXB][WALLET] Owner-thread wallet short transactions bound to Rust.");
     } catch (RuntimeException | LinkageError failure) {
-      walletTransactions = null;
+      session.walletTransactions = null;
       LOG.warn("[SXB][WALLET] Wallet short transaction binding failed.", failure);
     }
   }
@@ -1834,7 +1970,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 sector, StarsectorCompanySettings.loadProjectionPolicy());
         sector.addTransientScript(
             new StarsectorMarketClockScript(
-                () -> Optional.ofNullable(rustTradingAuthority),
+                () -> Optional.ofNullable(currentTradingAuthority()),
                 maximumCatchUpTicksPerFrame,
                 companyLifecycleObserver::prepareObservationJson,
                 SectorBourseModPlugin::afterRustMarketAdvance));
