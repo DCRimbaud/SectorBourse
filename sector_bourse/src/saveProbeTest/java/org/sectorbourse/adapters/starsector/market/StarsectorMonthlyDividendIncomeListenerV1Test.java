@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证月度股息写入原版月报后只计入一次，重复写入保持幂等。
+ * 测试职责：验证月度股息写入原版月报后只计入一次，并校验月初索引学习和月末刷新判定。
  * 边界：使用真实 MonthlyReport API 形状但不启动游戏、不读取存档、不修改钱包。
  */
 package org.sectorbourse.adapters.starsector.market;
@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.market;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fs.starfarer.api.campaign.econ.MonthlyReport;
 import com.fs.starfarer.api.campaign.econ.MonthlyReport.FDNode;
@@ -66,6 +67,48 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
             .getRoot()
             .getChildren()
             .containsKey(StarsectorMonthlyDividendIncomeListenerV1.GROUP_KEY));
+  }
+
+  @Test
+  void refreshScheduleLearnsActualMonthBoundaryFromPublicTickIndex() {
+    StarsectorMonthlyDividendIncomeListenerV1.RefreshScheduleV1 schedule =
+        new StarsectorMonthlyDividendIncomeListenerV1.RefreshScheduleV1();
+
+    assertTrue(schedule.shouldRefresh(7));
+    assertTrue(schedule.shouldRefresh(8));
+    assertTrue(schedule.shouldRefresh(9));
+    assertTrue(schedule.shouldRefresh(0));
+    for (int iterIndex = 1; iterIndex < 9; iterIndex++) {
+      assertFalse(schedule.shouldRefresh(iterIndex));
+    }
+    assertTrue(schedule.shouldRefresh(9));
+    assertFalse(schedule.shouldRefresh(0));
+    assertFalse(schedule.shouldRefresh(-1));
+    assertTrue(schedule.shouldRefresh(9));
+  }
+
+  @Test
+  void refreshScheduleUsesObservedMaximumUntilMonthBoundaryIsConfirmed() {
+    StarsectorMonthlyDividendIncomeListenerV1.RefreshScheduleV1 schedule =
+        new StarsectorMonthlyDividendIncomeListenerV1.RefreshScheduleV1();
+
+    assertTrue(schedule.shouldRefresh(4));
+    assertTrue(schedule.shouldRefresh(4));
+    assertTrue(schedule.shouldRefresh(3));
+    assertTrue(schedule.shouldRefresh(9));
+    assertTrue(schedule.shouldRefresh(0));
+    assertFalse(schedule.shouldRefresh(3));
+    assertTrue(schedule.shouldRefresh(9));
+  }
+
+  @Test
+  void refreshScheduleSupportsOneIterationMonths() {
+    StarsectorMonthlyDividendIncomeListenerV1.RefreshScheduleV1 schedule =
+        new StarsectorMonthlyDividendIncomeListenerV1.RefreshScheduleV1();
+
+    assertTrue(schedule.shouldRefresh(0));
+    assertTrue(schedule.shouldRefresh(0));
+    assertTrue(schedule.shouldRefresh(0));
   }
 
   private static String projectedResponse() {

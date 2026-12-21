@@ -159,6 +159,7 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
 
   @Override
   public int hashCode() {
-    return Objects.hash(dayId, tick, price, marketActivityVolumeUnits, sessionHighRaw, sessionLowRaw);
+    return Objects.hash(
+        dayId, tick, price, marketActivityVolumeUnits, sessionHighRaw, sessionLowRaw);
   }
 }

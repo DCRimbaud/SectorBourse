@@ -1,8 +1,10 @@
 /*
  * 职责：在原版月度报告结算前，把玩家已提交净持仓的模拟股息写入当前月报收入和支出。
- * 输入/输出：月末经济 tick 读取活动运行时同一提交快照，输出一个原版 MonthlyReport 分组及逐标的行。
+ * 输入/输出：经济 tick 读取公开回调索引驱动月末刷新，活动运行时输出一个原版 MonthlyReport 分组及逐标的行。
+ * 刷新契约：公开回调不暴露引擎固化的月迭代数；首个完整周期刷新每个 tick，观察到下月索引 0 后只刷新上一月最后索引，避免读取可变设置造成漏写。
  * 边界：不创建领取按钮、不写入 Rust 内部账本，也不凭空修改玩家现金；原版月报负责唯一一次入账。
  * 失败语义：缺少运行时、持仓价格或规范输入时不写月报；重复触发覆盖同一节点，不累计重复发钱。
+ * 最近修改：2026-12-21 22:55:25 +08:00。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -48,10 +50,11 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   private static final long FAILURE_LOG_INTERVAL_NANOS = 30_000_000_000L;
 
   private long lastFailureLogNanos = Long.MIN_VALUE;
+  private final RefreshScheduleV1 refreshSchedule = new RefreshScheduleV1();
 
   @Override
   public void reportEconomyTick(int iterIndex) {
-    if (!isLastEconomyIteration(iterIndex)) {
+    if (!refreshSchedule.shouldRefresh(iterIndex)) {
       return;
     }
     try {
@@ -89,20 +92,6 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
   @Override
   public void reportEconomyMonthEnd() {
     // 月报节点必须在 CoreScript.reportEconomyMonthEnd 读取并结算当前报告前写入。
-  }
-
-  private static boolean isLastEconomyIteration(int iterIndex) {
-    if (Global.getSettings() == null || iterIndex < 0) {
-      return false;
-    }
-    float configuredIterations = Global.getSettings().getFloat("economyIterPerMonth");
-    if (Float.isNaN(configuredIterations)
-        || Float.isInfinite(configuredIterations)
-        || configuredIterations < 1f) {
-      return false;
-    }
-    int iterationsPerMonth = (int) configuredIterations;
-    return iterationsPerMonth > 0 && iterIndex == iterationsPerMonth - 1;
   }
 
   private static Map<String, Long> signedPositions(
@@ -232,6 +221,33 @@ public final class StarsectorMonthlyDividendIncomeListenerV1 implements EconomyT
 
   private static float credits(long minorUnits) {
     return minorUnits / (float) Money.MONEY_SCALE;
+  }
+
+  // 根据公开 tick 索引学习真实月末索引；首个完整周期每 tick 刷新，观察到下月 0 后只刷新上月最大索引。
+  static final class RefreshScheduleV1 {
+    private int learnedLastIteration = -1;
+    private int maximumObservedIteration = Integer.MIN_VALUE;
+    private boolean observedAny;
+
+    RefreshScheduleV1() {}
+
+    boolean shouldRefresh(int iterIndex) {
+      if (iterIndex < 0) {
+        return false;
+      }
+      if (learnedLastIteration >= 0) {
+        return iterIndex == learnedLastIteration;
+      }
+      if (iterIndex == 0 && observedAny) {
+        learnedLastIteration = maximumObservedIteration;
+        return true;
+      }
+      observedAny = true;
+      if (iterIndex > maximumObservedIteration) {
+        maximumObservedIteration = iterIndex;
+      }
+      return true;
+    }
   }
 
   private void logFailureThrottled(Throwable failure) {

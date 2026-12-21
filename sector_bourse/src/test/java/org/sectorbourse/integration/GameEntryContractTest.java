@@ -3434,7 +3434,8 @@ class GameEntryContractTest {
     assertTrue(listener.contains("group.income = 0f"));
     assertTrue(listener.contains("group.upkeep = 0f"));
     assertTrue(listener.contains("replaceDividendAmounts("));
-    assertTrue(listener.contains("economyIterPerMonth"));
+    assertFalse(listener.contains("economyIterPerMonth"));
+    assertTrue(listener.contains("RefreshScheduleV1"));
     assertFalse(listener.contains("settleDividendPayment("));
     assertFalse(listener.contains("executeWalletSaga"));
     assertFalse(listener.contains("getCredits().set"));
