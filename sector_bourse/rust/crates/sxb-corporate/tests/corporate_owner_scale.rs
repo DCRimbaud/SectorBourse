@@ -3,7 +3,7 @@
 //! Crate：sxb-corporate
 //!
 //! 职责：
-//!   构造至少 100 个公司状态和 50 条终止事件，验证 Corporate owner part 的排序、去重、引用闭包、容量上限和性能 smoke。
+//!   构造基准规模与超过旧 10,000 状态边界的公司快照，验证 Corporate owner part 的排序、去重、引用闭包和性能 smoke。
 //!
 //! 边界与不变量：
 //!   测试使用离线规范 fixture，不写 StateStore、不访问游戏或 JNI。
@@ -13,7 +13,7 @@
 //!
 //! 最近修改：2026-12-05 22:00:30 +08:00
 //! SXB-RUST-FILE-HEADER:END
-//! Corporate owner part 的规模与容量 smoke 测试。
+//! Corporate owner part 的规模与引用闭包 smoke 测试。
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -24,8 +24,7 @@ use sxb_corporate::{
     CompanyLifecycleReasonCodeV1, CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1,
     CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility,
     CorporateOwnerPartSetV1, HistoryMaturity, InstrumentLifecycle, MarketExistence,
-    ObservationQuality, OwnershipReview, MAX_COMPANY_OBJECTS_V1, MAX_COMPANY_STATES_V1,
-    MAX_TERMINATION_EVENTS_V1,
+    ObservationQuality, OwnershipReview,
 };
 use sxb_settlement::{
     decode_termination_event_snapshot, decode_termination_store_snapshot,
@@ -90,14 +89,6 @@ fn hundred_company_owner_parts_are_canonical_fast_and_reference_closed(
         document.settlement_entries,
         store.settlement_entries().len()
     );
-    assert!(companies.states().len() <= MAX_COMPANY_STATES_V1);
-    assert!(events.events().len() <= MAX_TERMINATION_EVENTS_V1);
-    let company_objects = companies
-        .states()
-        .len()
-        .saturating_add(companies.events().len())
-        .saturating_add(companies.batches().len());
-    assert!(company_objects <= MAX_COMPANY_OBJECTS_V1);
     assert_eq!(
         encode_company_lifecycle_snapshot(&companies)?,
         document.companies_json
@@ -157,6 +148,35 @@ fn hundred_company_owner_parts_are_canonical_fast_and_reference_closed(
     assert!(
         elapsed <= MAX_SMOKE_DURATION,
         "scale smoke exceeded {MAX_SMOKE_DURATION:?}: {elapsed:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn company_owner_part_accepts_more_than_legacy_ten_thousand_states(
+) -> Result<(), Box<dyn std::error::Error>> {
+    const STATE_COUNT: usize = 10_001;
+    let mut states = Vec::with_capacity(STATE_COUNT);
+    for index in 0..STATE_COUNT {
+        states.push(company_state(
+            format!("faction-scale-{index:05}"),
+            "sector-scale".to_owned(),
+            format!("company.scale.{index:05}"),
+            format!("market-scale-{index:05}"),
+            2,
+            InstrumentLifecycle::Active,
+            Vec::new(),
+        )?);
+    }
+    let companies = CompanyLifecycleSnapshotV1::new(states, Vec::new(), Vec::new(), -1)?;
+    assert_eq!(companies.states().len(), STATE_COUNT);
+    let generation = GenerationId::parse("0000000001")?;
+    let events = TerminationEventSnapshotV1::new(Vec::new())?;
+    let store = TerminationStoreSnapshotV1::empty()?;
+    let set = CorporateOwnerPartSetV1::new(generation, &companies, &events, &store)?;
+    assert_eq!(
+        CorporateOwnerPartSetV1::from_state_store(generation, &set.to_state_store_parts())?,
+        set
     );
     Ok(())
 }
