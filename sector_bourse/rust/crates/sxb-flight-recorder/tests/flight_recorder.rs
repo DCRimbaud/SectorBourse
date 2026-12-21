@@ -12,7 +12,7 @@
 //! 已知风险：
 //!   集成测试通过公开 API 验证逻辑容量与计数；底层预留容量由 recorder 模块单元测试补充检查。
 //!
-//! 最近修改：2026-12-20 06:32:00 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use sxb_flight_recorder::{
@@ -83,6 +83,46 @@ fn overflow_is_bounded_and_dropped_count_is_exact() -> Result<(), Box<dyn std::e
     assert_eq!(snapshot.accepted_count(), 10);
     assert_eq!(snapshot.dropped_count(), 7);
     assert_eq!(retained_sequences.len(), 10);
+    Ok(())
+}
+
+#[test]
+fn sustained_flood_keeps_fixed_window_and_exact_backpressure_count(
+) -> Result<(), Box<dyn std::error::Error>> {
+    const CAPACITY: usize = 16;
+    const SAMPLES: u64 = 100_000;
+    let mut recorder = FlightRecorder::new(CAPACITY)?;
+    let mut last_receipt = None;
+    for sequence in 0_u64..SAMPLES {
+        let started = sequence.saturating_mul(4);
+        last_receipt =
+            Some(recorder.record(boundary(sequence, started, started.saturating_add(2)))?);
+    }
+    let receipt = last_receipt.ok_or("missing flood receipt")?;
+    assert_eq!(receipt.retained_count(), CAPACITY);
+    assert_eq!(receipt.accepted_count(), u128::from(SAMPLES));
+    assert_eq!(
+        receipt.dropped_count(),
+        u128::from(
+            SAMPLES
+                .checked_sub(CAPACITY as u64)
+                .ok_or("capacity exceeded samples")?
+        )
+    );
+    let snapshot = recorder.snapshot()?;
+    assert_eq!(snapshot.len(), CAPACITY);
+    assert_eq!(
+        snapshot.records().first().map(|record| record.sequence()),
+        Some(
+            SAMPLES
+                .checked_sub(CAPACITY as u64)
+                .ok_or("invalid first sequence")?
+        )
+    );
+    assert_eq!(
+        snapshot.records().last().map(|record| record.sequence()),
+        Some(SAMPLES.checked_sub(1).ok_or("invalid last sequence")?)
+    );
     Ok(())
 }
 
@@ -219,6 +259,18 @@ fn zero_capacity_and_invalid_identifiers_are_rejected_without_panicking(
     );
     assert_eq!(
         Identifier::new("line\nbreak"),
+        Err(IdentifierError::ControlOrWhitespace)
+    );
+    assert_eq!(
+        Identifier::new("op\u{202e}spoof"),
+        Err(IdentifierError::ControlOrWhitespace)
+    );
+    assert_eq!(
+        Identifier::new("op\u{200b}hidden"),
+        Err(IdentifierError::ControlOrWhitespace)
+    );
+    assert_eq!(
+        Identifier::new("op\u{2066}isolate"),
         Err(IdentifierError::ControlOrWhitespace)
     );
     assert_eq!(Identifier::new(&"x".repeat(160))?.as_str().len(), 160);

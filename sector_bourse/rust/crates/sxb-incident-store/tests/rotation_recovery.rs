@@ -12,7 +12,7 @@
 //! 失败语义：
 //!   文件数、记录集合、错误类别、摘要、索引或离线校验任一漂移都会使测试失败。
 //!
-//! 最近修改：2026-12-19 22:06:27 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 #![allow(clippy::arithmetic_side_effects)]
@@ -26,13 +26,13 @@ use sxb_incident_store::{IncidentStore, IndexCorruption, StoreError, StorePolicy
 const ROOT: &str = "memory-rotation-store";
 
 #[test]
-fn repeated_count_rotation_keeps_file_count_bounded_and_old_records_valid() -> TestResult {
+fn thousand_incident_flood_rotation_keeps_file_count_bounded_and_records_valid() -> TestResult {
     let policy = StorePolicy::new(3, 1024 * 1024)?;
     let memory = MemoryFileSystem::new();
     let handle = memory.clone();
     let mut store = IncidentStore::open(memory, ROOT, policy)?;
 
-    for tag in 1_u64..=64_u64 {
+    for tag in 1_u64..=1_000_u64 {
         let detail_len = usize::try_from(tag % 17)?;
         let bytes = package_bytes(tag, detail_len)?;
         let summary = store.publish(&bytes)?;
@@ -49,7 +49,7 @@ fn repeated_count_rotation_keeps_file_count_bounded_and_old_records_valid() -> T
     }
 
     let sequences: Vec<u64> = store.records().iter().map(|item| item.sequence()).collect();
-    assert_eq!(sequences, vec![62, 63, 64]);
+    assert_eq!(sequences, vec![998, 999, 1_000]);
     let names = handle.file_names()?;
     assert_eq!(
         names.iter().filter(|name| name.ends_with(".sxbi")).count(),
@@ -70,7 +70,7 @@ fn repeated_count_rotation_keeps_file_count_bounded_and_old_records_valid() -> T
             .iter()
             .map(|item| item.sequence())
             .collect::<Vec<_>>(),
-        vec![62, 63, 64]
+        vec![998, 999, 1_000]
     );
     Ok(())
 }

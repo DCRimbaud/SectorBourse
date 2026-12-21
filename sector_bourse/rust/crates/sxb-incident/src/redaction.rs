@@ -6,7 +6,7 @@
 //!   提供诊断专用脱敏文本、安全机器标识，以及明确禁止复制正式存档的策略类型。
 //!
 //! 边界与不变量：
-//!   拒绝控制字符和双向控制字符；敏感赋值与用户目录路径在写入模型前遮蔽；
+//!   拒绝控制字符、双向控制和零宽格式字符；敏感赋值与用户目录路径在写入模型前遮蔽；
 //!   文本和标识超长时拒绝而不是截断，正式存档复制策略只有 `Excluded` 一个可编码值。
 //!
 //! 失败语义：
@@ -15,7 +15,7 @@
 //! 已知风险：
 //!   脱敏是诊断字段的保守兜底，不替代调用方禁止传入正式存档、密码或第三方私有载荷。
 //!
-//! 最近修改：2026-12-20 07:33:53 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::error::IncidentCodecError;
@@ -32,36 +32,45 @@ const REDACTION_MARKER: &str = "[REDACTED]";
 const USERPROFILE_MARKER: &str = "%USERPROFILE%";
 const HOME_MARKER: &str = "$HOME";
 
+// 键名先忽略大小写并移除下划线、连字符和点后比较，使 snake_case、camelCase 与 header 形式
+// 使用同一份白名单；列表只保存归一化后的 ASCII 字符。
 const SENSITIVE_KEYS: &[&str] = &[
     "authorization",
+    "proxyauthorization",
     "password",
     "passwd",
     "secret",
     "token",
-    "api_key",
+    "accesstoken",
+    "refreshtoken",
+    "idtoken",
+    "authtoken",
+    "sessiontoken",
+    "bearertoken",
     "apikey",
+    "xapikey",
     "cookie",
-    "private_key",
+    "setcookie",
+    "privatekey",
+    "secretkey",
+    "accesskey",
+    "accesskeyid",
     "credential",
     "credentials",
-    "session_key",
-    "save_path",
+    "sessionkey",
+    "clientsecret",
     "savepath",
-    "saves_path",
-    "campaign_path",
+    "savespath",
     "campaignpath",
-    "player_path",
     "playerpath",
-    "player_name",
     "playername",
-    "user_name",
     "username",
-    "formal_save",
-    "save_payload",
-    "save_data",
-    "save_content",
-    "persistent_data",
-    "sector_bourse.save",
+    "formalsave",
+    "savepayload",
+    "savedata",
+    "savecontent",
+    "persistentdata",
+    "sectorboursesave",
 ];
 
 /// 已按诊断策略脱敏且通过控制字符检查的文本。
@@ -287,7 +296,12 @@ fn is_forbidden_text_character(character: char) -> bool {
     character.is_control()
         || matches!(
             character,
-            '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
+            '\u{061c}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
         )
 }
 
@@ -299,7 +313,7 @@ fn redact_text(raw: &str, field: &'static str) -> Result<String, IncidentCodecEr
             .get(cursor..)
             .ok_or(IncidentCodecError::InvalidUtf8 { field })?;
 
-        if let Some((value_start, value_end)) = sensitive_assignment(remainder, raw, cursor) {
+        if let Some((value_start, value_end)) = sensitive_assignment(raw, cursor) {
             let prefix = raw
                 .get(cursor..value_start)
                 .ok_or(IncidentCodecError::InvalidUtf8 { field })?;
@@ -334,27 +348,50 @@ fn redact_text(raw: &str, field: &'static str) -> Result<String, IncidentCodecEr
     Ok(output)
 }
 
-fn sensitive_assignment(remainder: &str, full: &str, cursor: usize) -> Option<(usize, usize)> {
+fn sensitive_assignment(full: &str, cursor: usize) -> Option<(usize, usize)> {
     if !is_word_boundary(full, cursor) {
         return None;
     }
-    let remainder_bytes = remainder.as_bytes();
-    for key in SENSITIVE_KEYS {
-        let key_end = cursor.checked_add(key.len())?;
-        let candidate = remainder_bytes.get(..key.len())?;
-        if !candidate.eq_ignore_ascii_case(key.as_bytes()) {
-            continue;
+    let bytes = full.as_bytes();
+    let mut key_end = cursor;
+    while let Some(byte) = bytes.get(key_end) {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.') {
+            key_end = key_end.checked_add(1)?;
+        } else {
+            break;
         }
-        let after_key = skip_spaces(full.as_bytes(), key_end)?;
-        let separator = *full.as_bytes().get(after_key)?;
-        if !matches!(separator, b'=' | b':') {
-            continue;
-        }
-        let value_start = skip_spaces(full.as_bytes(), after_key.checked_add(1)?)?;
-        let value_end = assignment_value_end(full.as_bytes(), value_start)?;
-        return Some((value_start, value_end));
     }
-    None
+    if key_end == cursor {
+        return None;
+    }
+    let after_key = skip_spaces(bytes, key_end)?;
+    let separator = *bytes.get(after_key)?;
+    if !matches!(separator, b'=' | b':') {
+        return None;
+    }
+    let key = full.get(cursor..key_end)?;
+    if !is_sensitive_key(key) {
+        return None;
+    }
+    let value_start = skip_spaces(bytes, after_key.checked_add(1)?)?;
+    let value_end = assignment_value_end(bytes, value_start)?;
+    Some((value_start, value_end))
+}
+
+fn is_sensitive_key(value: &str) -> bool {
+    SENSITIVE_KEYS.iter().any(|candidate| {
+        let mut normalized = value
+            .bytes()
+            .filter(|byte| !matches!(byte, b'_' | b'-' | b'.'));
+        let mut expected = candidate.bytes();
+        loop {
+            match (normalized.next(), expected.next()) {
+                (None, None) => return true,
+                (Some(actual), Some(wanted)) if actual.eq_ignore_ascii_case(&wanted) => {}
+                _ => return false,
+            }
+        }
+    })
 }
 
 fn skip_spaces(bytes: &[u8], mut index: usize) -> Option<usize> {

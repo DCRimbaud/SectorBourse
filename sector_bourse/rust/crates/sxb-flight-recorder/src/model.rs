@@ -6,13 +6,14 @@
 //!   定义 flight recorder 的不可变输入、保留记录、异常标记、业务坐标和快照视图。
 //!
 //! 边界与不变量：
-//!   时间戳只表示调用方注入的单调 tick，不绑定 wall clock；标识符和状态哈希使用定长内联存储。
+//!   时间戳只表示调用方注入的单调 tick，不绑定 wall clock；标识符和状态哈希使用定长内联存储；
+//!   标识符拒绝空白、控制字符和可用于日志欺骗的双向或零宽格式字符。
 //!   `elapsed_ticks` 在结束时间不早于开始时间时给出精确差值，否则为空并带异常标记。
 //!
 //! 已知风险：
 //!   单个标识符上限为 160 个 UTF-8 字节；超长值必须在进入 recorder 前被调用方拒绝或截断为稳定摘要。
 //!
-//! 最近修改：2026-12-19 21:30:41 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::error::Error;
@@ -134,7 +135,7 @@ pub struct Identifier {
 }
 
 impl Identifier {
-    /// 校验并复制一个不含控制字符和空白字符的标识符。
+    /// 校验并复制一个不含控制字符、不可见格式字符和空白字符的标识符。
     pub fn new(value: &str) -> Result<Self, IdentifierError> {
         let bytes = value.as_bytes();
         if bytes.is_empty() {
@@ -143,9 +144,7 @@ impl Identifier {
         if bytes.len() > MAX_IDENTIFIER_BYTES {
             return Err(IdentifierError::TooLong);
         }
-        if value.chars().any(char::is_control)
-            || value.chars().any(|character| character.is_whitespace())
-        {
+        if value.chars().any(is_forbidden_identifier_character) {
             return Err(IdentifierError::ControlOrWhitespace);
         }
         let len = match u8::try_from(bytes.len()) {
@@ -192,6 +191,20 @@ impl Identifier {
     }
 }
 
+fn is_forbidden_identifier_character(character: char) -> bool {
+    character.is_control()
+        || character.is_whitespace()
+        || matches!(
+            character,
+            '\u{061c}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+        )
+}
+
 impl std::fmt::Debug for Identifier {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         formatter
@@ -208,7 +221,7 @@ pub enum IdentifierError {
     Empty,
     /// UTF-8 字节数超过 [`MAX_IDENTIFIER_BYTES`]。
     TooLong,
-    /// 标识符包含控制字符或空白字符。
+    /// 标识符包含控制字符、不可见格式字符或空白字符。
     ControlOrWhitespace,
     /// 线上字节不是合法 UTF-8。
     InvalidUtf8,
@@ -219,9 +232,9 @@ impl Display for IdentifierError {
         match self {
             Self::Empty => formatter.write_str("identifier must not be empty"),
             Self::TooLong => formatter.write_str("identifier exceeds 160 UTF-8 bytes"),
-            Self::ControlOrWhitespace => {
-                formatter.write_str("identifier contains a control or whitespace character")
-            }
+            Self::ControlOrWhitespace => formatter.write_str(
+                "identifier contains a forbidden formatting, control, or whitespace character",
+            ),
             Self::InvalidUtf8 => formatter.write_str("identifier is not valid UTF-8"),
         }
     }
