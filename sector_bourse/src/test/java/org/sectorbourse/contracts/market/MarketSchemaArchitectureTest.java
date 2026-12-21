@@ -32,7 +32,6 @@ class MarketSchemaArchitectureTest {
           "CashMath.java",
           "DataQuality.java",
           "FixedPointMath.java",
-          "FundamentalPriceAnchorPortV1.java",
           "ImpactState.java",
           "InstrumentAvailability.java",
           "InstrumentKind.java",
