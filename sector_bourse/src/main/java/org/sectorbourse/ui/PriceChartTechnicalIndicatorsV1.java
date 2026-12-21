@@ -1,16 +1,19 @@
 /*
- * 职责：从已提交收盘价计算 MACD 与 KDJ。
- * 边界：纯整数计算；窗口不足时输出空值，不补零、不生成未来数据。
+ * 文件职责：承载 Rust ABI135 计算的 MACD/KDJ 不可变序列 DTO 与严格的协议入口。
+ * 边界与不变量：EMA 整数除法、二倍柱、KDJ 窗口与 5000 基准全部由 Rust 计算；Java 只重建不可变集合，
+ * 保留窗口不足位置的空值以及 slice 的边界异常和独立副本语义。
+ * 失败语义：原生拒绝、畸形响应或非正/空收盘价立即失败，不返回部分序列。
+ * 线程与生命周期：静态入口无状态；DTO 构造后不可变，可跨线程安全读取。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.ui;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.OptionalLong;
 
-/** 图表 MACD/KDJ 的确定性整数计算。 */
+/** 图表 MACD/KDJ 的确定性协议入口与不可变结果 DTO。 */
 public final class PriceChartTechnicalIndicatorsV1 {
   private PriceChartTechnicalIndicatorsV1() {}
 
@@ -18,102 +21,20 @@ public final class PriceChartTechnicalIndicatorsV1 {
    * 计算标准 12/26/9 MACD。
    *
    * @param closes 从旧到新的正收盘价 raw
-   * @return 与输入等长的 DIF/DEA/HIST 序列
+   * @return 与输入等长的 DIF/DEA/HIST 不可变序列
    */
   public static MacdSeries macd(List<Long> closes) {
-    List<Long> values = validate(closes);
-    List<Long> ema12 = ema(values, 12);
-    List<Long> ema26 = ema(values, 26);
-    List<Long> dif = new ArrayList<Long>(values.size());
-    for (int index = 0; index < values.size(); index++) {
-      dif.add(ema12.get(index) - ema26.get(index));
-    }
-    List<Long> dea = ema(dif, 9);
-    List<OptionalLong> difResult = new ArrayList<OptionalLong>(values.size());
-    List<OptionalLong> deaResult = new ArrayList<OptionalLong>(values.size());
-    List<OptionalLong> histogramResult = new ArrayList<OptionalLong>(values.size());
-    for (int index = 0; index < values.size(); index++) {
-      if (index < 25) {
-        difResult.add(OptionalLong.empty());
-        deaResult.add(OptionalLong.empty());
-        histogramResult.add(OptionalLong.empty());
-      } else {
-        long checkedDif = dif.get(index);
-        long checkedDea = dea.get(index);
-        difResult.add(OptionalLong.of(checkedDif));
-        deaResult.add(OptionalLong.of(checkedDea));
-        histogramResult.add(OptionalLong.of(Math.multiplyExact(2L, checkedDif - checkedDea)));
-      }
-    }
-    return new MacdSeries(difResult, deaResult, histogramResult);
+    return PriceChartCalculationNativeAdapterV1.macd(closes);
   }
 
   /**
-   * 计算标准 9,3,3 KDJ，K/D 使用 10000 表示 100。
+   * 计算标准 9/3/3 KDJ，K/D 使用 10000 表示 100。
    *
    * @param closes 从旧到新的正收盘价 raw
-   * @return 与输入等长的 K/D/J 序列
+   * @return 与输入等长的 K/D/J 不可变序列
    */
   public static KdjSeries kdj(List<Long> closes) {
-    List<Long> values = validate(closes);
-    List<OptionalLong> kValues = new ArrayList<OptionalLong>(values.size());
-    List<OptionalLong> dValues = new ArrayList<OptionalLong>(values.size());
-    List<OptionalLong> jValues = new ArrayList<OptionalLong>(values.size());
-    long previousK = 5_000L;
-    long previousD = 5_000L;
-    for (int index = 0; index < values.size(); index++) {
-      if (index < 8) {
-        kValues.add(OptionalLong.empty());
-        dValues.add(OptionalLong.empty());
-        jValues.add(OptionalLong.empty());
-        continue;
-      }
-      long highest = values.get(index);
-      long lowest = values.get(index);
-      for (int window = index - 8; window <= index; window++) {
-        highest = Math.max(highest, values.get(window));
-        lowest = Math.min(lowest, values.get(window));
-      }
-      long spread = highest - lowest;
-      long rsv =
-          spread == 0L ? 5_000L : ((values.get(index) - lowest) * 10_000L + spread / 2L) / spread;
-      long k = (previousK * 2L + rsv) / 3L;
-      long d = (previousD * 2L + k) / 3L;
-      long j = 3L * k - 2L * d;
-      kValues.add(OptionalLong.of(k));
-      dValues.add(OptionalLong.of(d));
-      jValues.add(OptionalLong.of(j));
-      previousK = k;
-      previousD = d;
-    }
-    return new KdjSeries(kValues, dValues, jValues);
-  }
-
-  private static List<Long> validate(List<Long> closes) {
-    Objects.requireNonNull(closes, "closes");
-    List<Long> copied = new ArrayList<Long>(closes.size());
-    for (Long close : closes) {
-      long value = Objects.requireNonNull(close, "close");
-      if (value <= 0L) {
-        throw new IllegalArgumentException("closes must be positive");
-      }
-      copied.add(value);
-    }
-    return copied;
-  }
-
-  private static List<Long> ema(List<Long> values, int period) {
-    if (values.isEmpty()) {
-      return Collections.emptyList();
-    }
-    List<Long> result = new ArrayList<Long>(values.size());
-    long current = values.get(0);
-    result.add(current);
-    for (int index = 1; index < values.size(); index++) {
-      current = (values.get(index) * 2L + current * (period - 1L)) / (period + 1L);
-      result.add(current);
-    }
-    return result;
+    return PriceChartCalculationNativeAdapterV1.kdj(closes);
   }
 
   /** MACD 三线序列。 */
@@ -122,8 +43,7 @@ public final class PriceChartTechnicalIndicatorsV1 {
     private final List<OptionalLong> dea;
     private final List<OptionalLong> histogram;
 
-    private MacdSeries(
-        List<OptionalLong> dif, List<OptionalLong> dea, List<OptionalLong> histogram) {
+    MacdSeries(List<OptionalLong> dif, List<OptionalLong> dea, List<OptionalLong> histogram) {
       this.dif = Collections.unmodifiableList(new ArrayList<OptionalLong>(dif));
       this.dea = Collections.unmodifiableList(new ArrayList<OptionalLong>(dea));
       this.histogram = Collections.unmodifiableList(new ArrayList<OptionalLong>(histogram));
@@ -159,7 +79,7 @@ public final class PriceChartTechnicalIndicatorsV1 {
     private final List<OptionalLong> d;
     private final List<OptionalLong> j;
 
-    private KdjSeries(List<OptionalLong> k, List<OptionalLong> d, List<OptionalLong> j) {
+    KdjSeries(List<OptionalLong> k, List<OptionalLong> d, List<OptionalLong> j) {
       this.k = Collections.unmodifiableList(new ArrayList<OptionalLong>(k));
       this.d = Collections.unmodifiableList(new ArrayList<OptionalLong>(d));
       this.j = Collections.unmodifiableList(new ArrayList<OptionalLong>(j));

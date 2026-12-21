@@ -105,6 +105,7 @@ mod participant_signal_selection;
 pub mod pending_public_events;
 mod player_numeric_input;
 mod player_settings_policy;
+mod price_chart_calculations;
 mod price_chart_trade_summary_projection;
 mod price_direction_color_convention;
 mod product_index_definition_planner;
@@ -423,6 +424,12 @@ pub use player_settings_policy::{
     MarketRuntimeSettingsResolutionV1, OrderSettingsInputV1, OrderSettingsPolicyV1,
     ProductIndexSettingsInputV1, ProductIndexSettingsPolicyV1, TerminalTimeInForceV1,
     TerminalTradingSettingsInputV1, TerminalTradingSettingsPolicyV1,
+};
+pub use price_chart_calculations::{
+    calculate_price_chart_axis_ticks, calculate_price_chart_kdj, calculate_price_chart_macd,
+    calculate_price_chart_moving_average, price_chart_nice_step, project_price_chart_axis_model,
+    PriceChartAxisModelCandleV1, PriceChartAxisModelTickV1, PriceChartAxisTickV1,
+    PriceChartCalculationErrorV1, PriceChartKdjSeriesV1, PriceChartMacdSeriesV1,
 };
 pub use price_chart_trade_summary_projection::{
     price_chart_trade_summaries, PriceChartTradeEffectV1, PriceChartTradeInputV1,
