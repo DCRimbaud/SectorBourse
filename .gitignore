@@ -1,4 +1,5 @@
 # Machine-local Codex, editor, and Obsidian state.
+AGENTS.md
 .codex/
 .vscode/
 **/.obsidian/
