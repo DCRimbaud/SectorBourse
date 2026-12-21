@@ -8,7 +8,7 @@
 //! 本 crate 不检查实时游戏市场、不执行结算、不写 StateStore；物理保存和游戏进程恢复仍由外层
 //! 适配器负责。
 //!
-//! 最近修改：2026-12-05 22:00:30 +08:00
+//! 最近修改：2026-12-21
 
 #![deny(missing_docs)]
 
@@ -1606,6 +1606,14 @@ impl CompanyObservationBatchV1 {
     #[must_use]
     pub fn observations(&self) -> &[CompanyMarketObservationV1] {
         &self.observations
+    }
+
+    /// 返回用于批次哈希复核与精确重编码的持久化观测顺序。
+    #[must_use]
+    pub fn source_observations_for_persistence(&self) -> &[CompanyMarketObservationV1] {
+        self.hash_observations
+            .as_deref()
+            .unwrap_or(self.observations.as_slice())
     }
 
     /// 返回 deletion-证据市场身份在稳定订单。

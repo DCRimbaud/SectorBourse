@@ -3,8 +3,8 @@
 //! Crate：sxb-abi
 //!
 //! 职责：
-//!   在 live handle 上承载公司生命周期状态机的观察、所有权复核、结算暂存与发布命令，并读取
-//!   规范快照。
+//!   在 live handle 上承载公司生命周期状态机的观察、所有权复核、结算暂存与发布命令，并以
+//!   单一 camelCase typed 对象返回完整快照；Java 只做 DTO 映射，不解析规范 JSON 或重算哈希。
 //!
 //! 边界与不变量：
 //!   所有命令都必须通过 generation/sequence 栅栏；公司目录在首次安装或恢复后保持固定，
@@ -14,7 +14,7 @@
 //!   非法请求、目录不一致、状态机拒绝或快照编码失败都返回稳定错误；未提交的候选和暂存
 //!   结算不得改变已提交状态哈希。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
 
 use super::{
@@ -22,19 +22,19 @@ use super::{
     parse_request, run_handle, share_company_day_domain, HandleEntry, LiveCommittedStateV1,
     LiveFailure, LiveHandleResponse, Observation,
 };
+use crate::live_runtime_company_lifecycle_wire::{
+    to_json_value as company_lifecycle_wire, CompanyLifecycleSnapshotWireV1,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sxb_corporate::{
-    decode_company_catalog, decode_company_lifecycle_snapshot, encode_company_lifecycle_snapshot,
-    CompanyDayDomainV1, CompanyDayError, CompanyDaySnapshotV1, CompanyError,
-    CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1, CompanyLifecyclePolicyV1,
-    CompanyLifecycleReasonCodeV1, CompanyMarketObservationV1, CompanyMarketOwnership,
-    CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
+    decode_company_catalog, CompanyDayDomainV1, CompanyDayError, CompanyDaySnapshotV1,
+    CompanyError, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
+    CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1, CompanyMarketObservationV1,
+    CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
     CompanySettlementCandidateV1,
 };
 use sxb_types::RatePpm;
-
-const MAX_COMPANY_LIFECYCLE_JSON_BYTES: usize = 96 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -43,7 +43,7 @@ struct FencedCompanyLifecycleCommandRequest {
     expected_sequence: u64,
     kind: String,
     catalog_json: Option<String>,
-    snapshot_json: Option<String>,
+    snapshot: Option<CompanyLifecycleSnapshotWireV1>,
     batch: Option<CompanyObservationBatchRequest>,
     policy: Option<CompanyLifecyclePolicyRequest>,
     company_id: Option<String>,
@@ -288,15 +288,15 @@ pub(crate) fn read_company_lifecycle_snapshot(handle_id: u64, source: &str) -> S
             )?;
             let result = match entry.committed.company_day.as_deref() {
                 Some(shared) => {
-                    let (snapshot_json, state_hash) =
+                    let (snapshot, state_hash) =
                         encode_engine_snapshot(shared.domain.lifecycle(), &before)?;
                     json!({
-                        "snapshotJson": snapshot_json,
+                        "snapshot": snapshot,
                         "stateHash": state_hash,
                     })
                 }
                 None => json!({
-                    "snapshotJson": null,
+                    "snapshot": null,
                     "stateHash": null,
                 }),
             };
@@ -339,17 +339,21 @@ fn install_snapshot(
     request: &FencedCompanyLifecycleCommandRequest,
     before: &Observation,
 ) -> Result<CommandOutcome, LiveFailure> {
-    let snapshot_json = required_string(request.snapshot_json.as_deref(), "snapshotJson", before)?;
+    let snapshot_wire = request
+        .snapshot
+        .as_ref()
+        .ok_or_else(|| invalid_request("snapshot is required", before))?;
     let catalog_json = required_string(request.catalog_json.as_deref(), "catalogJson", before)?;
-    let snapshot = decode_company_lifecycle_snapshot(snapshot_json)
-        .map_err(|error| company_failure(error, before))?;
+    let snapshot = snapshot_wire
+        .try_into_domain()
+        .map_err(|message| invalid_request(message, before))?;
     let catalog =
         decode_company_catalog(catalog_json).map_err(|error| company_failure(error, before))?;
     let day_snapshot = CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(snapshot.clone())
         .map_err(|error| company_day_failure(error, before))?;
     let domain = CompanyDayDomainV1::restore(day_snapshot, catalog.clone())
         .map_err(|error| company_day_failure(error, before))?;
-    let (canonical_snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let (snapshot_wire, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     let existing_matches = entry
         .committed
         .company_day
@@ -366,14 +370,7 @@ fn install_snapshot(
         });
     if existing_matches {
         return Ok(CommandOutcome {
-            result: command_result(
-                "UNCHANGED",
-                None,
-                &[],
-                &canonical_snapshot_json,
-                &state_hash,
-                None,
-            ),
+            result: command_result("UNCHANGED", None, &[], snapshot_wire, &state_hash, None),
             candidate: None,
             settlement_update: None,
         });
@@ -395,14 +392,7 @@ fn install_snapshot(
     committed.company_day = Some(shared);
     entry.company_settlements.clear();
     Ok(CommandOutcome {
-        result: command_result(
-            "APPLIED",
-            None,
-            &[],
-            &canonical_snapshot_json,
-            &state_hash,
-            None,
-        ),
+        result: command_result("APPLIED", None, &[], snapshot_wire, &state_hash, None),
         candidate: Some(committed),
         settlement_update: None,
     })
@@ -426,19 +416,19 @@ fn observe(
     let (mut domain, _) = candidate_domain(entry, request.catalog_json.as_deref(), before)?;
     let mutation = domain.lifecycle_mut().observe(&batch, &policy);
     if mutation.status().persisted_name() == "APPLIED" {
-        let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+        let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
         let shared = share_company_day_domain(domain)?;
         let mut committed = entry.committed.clone();
         committed.company_day = Some(shared);
         return Ok(CommandOutcome {
-            result: mutation_result_json(&mutation, &snapshot_json, &state_hash, None),
+            result: mutation_result_json(&mutation, snapshot, &state_hash, None),
             candidate: Some(committed),
             settlement_update: None,
         });
     }
-    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     Ok(CommandOutcome {
-        result: mutation_result_json(&mutation, &snapshot_json, &state_hash, None),
+        result: mutation_result_json(&mutation, snapshot, &state_hash, None),
         candidate: None,
         settlement_update: None,
     })
@@ -536,14 +526,14 @@ fn prepare_settled(
     let next_id = candidate_id
         .checked_add(1)
         .ok_or_else(|| invalid_request("company settlement candidate id overflow", before))?;
-    let (snapshot_json, state_hash) = encode_engine_snapshot(engine, before)?;
+    let (snapshot, state_hash) = encode_engine_snapshot(engine, before)?;
     entry.next_company_settlement_id = next_id;
     Ok(CommandOutcome {
         result: command_result(
             "PREPARED",
             None,
             &[],
-            &snapshot_json,
+            snapshot,
             &state_hash,
             Some(candidate_id),
         ),
@@ -570,13 +560,13 @@ fn publish_prepared(
         .publish_prepared(&mut candidate)
         .map_err(|error| company_failure(error, before))?;
     if candidate.is_published() == stored.is_published() {
-        let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+        let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
         return Ok(CommandOutcome {
             result: command_result(
                 "UNCHANGED",
                 None,
                 &[],
-                &snapshot_json,
+                snapshot,
                 &state_hash,
                 Some(candidate_id),
             ),
@@ -584,7 +574,7 @@ fn publish_prepared(
             settlement_update: Some((candidate_id, candidate)),
         });
     }
-    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     let shared = share_company_day_domain(domain)?;
     let mut committed = entry.committed.clone();
     committed.company_day = Some(shared);
@@ -593,7 +583,7 @@ fn publish_prepared(
             "PUBLISHED",
             None,
             &[],
-            &snapshot_json,
+            snapshot,
             &state_hash,
             Some(candidate_id),
         ),
@@ -620,13 +610,13 @@ fn rollback_prepared(
         .rollback_prepared(&mut candidate)
         .map_err(|error| company_failure(error, before))?;
     if candidate.is_published() == stored.is_published() {
-        let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+        let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
         return Ok(CommandOutcome {
             result: command_result(
                 "UNCHANGED",
                 None,
                 &[],
-                &snapshot_json,
+                snapshot,
                 &state_hash,
                 Some(candidate_id),
             ),
@@ -634,7 +624,7 @@ fn rollback_prepared(
             settlement_update: Some((candidate_id, candidate)),
         });
     }
-    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     let shared = share_company_day_domain(domain)?;
     let mut committed = entry.committed.clone();
     committed.company_day = Some(shared);
@@ -643,7 +633,7 @@ fn rollback_prepared(
             "ROLLED_BACK",
             None,
             &[],
-            &snapshot_json,
+            snapshot,
             &state_hash,
             Some(candidate_id),
         ),
@@ -659,7 +649,7 @@ fn finish_domain_mutation(
     before: &Observation,
 ) -> Result<CommandOutcome, LiveFailure> {
     let changed = mutation.status().persisted_name() == "APPLIED";
-    let (snapshot_json, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
+    let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
     let candidate = if changed {
         let shared = share_company_day_domain(domain)?;
         let mut committed = entry.committed.clone();
@@ -669,7 +659,7 @@ fn finish_domain_mutation(
         None
     };
     Ok(CommandOutcome {
-        result: mutation_result_json(mutation, &snapshot_json, &state_hash, None),
+        result: mutation_result_json(mutation, snapshot, &state_hash, None),
         candidate,
         settlement_update: None,
     })
@@ -720,24 +710,20 @@ fn require_domain<'a>(
 fn encode_engine_snapshot(
     engine: &CompanyLifecycleEngineV1,
     before: &Observation,
-) -> Result<(String, String), LiveFailure> {
+) -> Result<(Value, String), LiveFailure> {
     let snapshot = engine
         .capture_snapshot()
         .map_err(|error| company_failure(error, before))?;
-    let encoded = encode_company_lifecycle_snapshot(&snapshot)
-        .map_err(|error| company_failure(error, before))?;
-    if encoded.len() > MAX_COMPANY_LIFECYCLE_JSON_BYTES {
-        return Err(invalid_request(
-            "company lifecycle snapshot exceeds 96 MiB",
-            before,
-        ));
-    }
-    Ok((encoded, snapshot.state_hash().to_owned()))
+    let value = company_lifecycle_wire(&snapshot).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-COMPANY-LIFECYCLE", before.clone())
+            .diagnostic_with(format!("company lifecycle wire projection failed: {error}"))
+    })?;
+    Ok((value, snapshot.state_hash().to_owned()))
 }
 
 fn mutation_result_json(
     mutation: &CompanyLifecycleMutationResultV1,
-    snapshot_json: &str,
+    snapshot: Value,
     state_hash: &str,
     candidate_id: Option<u64>,
 ) -> Value {
@@ -752,7 +738,7 @@ fn mutation_result_json(
             .reason_code()
             .map(CompanyLifecycleReasonCodeV1::persisted_name),
         "eventKeys": event_keys,
-        "snapshotJson": snapshot_json,
+        "snapshot": snapshot,
         "snapshotStateHash": state_hash,
         "candidateId": candidate_id,
     })
@@ -762,7 +748,7 @@ fn command_result(
     status: &str,
     reason_code: Option<&str>,
     event_keys: &[String],
-    snapshot_json: &str,
+    snapshot: Value,
     state_hash: &str,
     candidate_id: Option<u64>,
 ) -> Value {
@@ -770,7 +756,7 @@ fn command_result(
         "status": status,
         "reasonCode": reason_code,
         "eventKeys": event_keys,
-        "snapshotJson": snapshot_json,
+        "snapshot": snapshot,
         "snapshotStateHash": state_hash,
         "candidateId": candidate_id,
     })
@@ -814,8 +800,9 @@ mod tests {
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::json;
     use sxb_corporate::{
-        encode_company_catalog, CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1,
-        CompanyIdentityV1, InstrumentLifecycle,
+        decode_company_lifecycle_snapshot, encode_company_catalog, CompanyCatalogEntryV1,
+        CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1, CompanyLifecycleSnapshotV1,
+        InstrumentLifecycle,
     };
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
@@ -826,6 +813,14 @@ mod tests {
         value["handleId"]
             .as_u64()
             .ok_or_else(|| "handleId is missing".into())
+    }
+
+    fn typed_snapshot(
+        value: &Value,
+    ) -> Result<CompanyLifecycleSnapshotV1, Box<dyn std::error::Error>> {
+        let wire: CompanyLifecycleSnapshotWireV1 = serde_json::from_value(value.clone())?;
+        wire.try_into_domain()
+            .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidData, message).into())
     }
 
     fn catalog_json() -> Result<String, Box<dyn std::error::Error>> {
@@ -981,13 +976,20 @@ mod tests {
             "expectedSequence": 2
         }))?;
         let snapshot_response = dispatch(handle_id, 101, &read_request)?;
-        let snapshot_json = snapshot_response["result"]["snapshotJson"]
-            .as_str()
-            .ok_or("snapshotJson is missing")?;
-        let before_handle_snapshot = response(&super::super::snapshot(handle_id))?;
+        let snapshot = typed_snapshot(&snapshot_response["result"]["snapshot"])?;
         assert_eq!(
-            before_handle_snapshot["result"]["companyLifecycleJson"].as_str(),
-            Some(snapshot_json)
+            snapshot_response["result"]["stateHash"].as_str(),
+            Some(snapshot.state_hash())
+        );
+        let before_handle_snapshot = response(&super::super::snapshot(handle_id))?;
+        let metadata_snapshot = decode_company_lifecycle_snapshot(
+            before_handle_snapshot["result"]["companyLifecycleJson"]
+                .as_str()
+                .ok_or("companyLifecycleJson is missing")?,
+        )?;
+        assert_eq!(
+            metadata_snapshot, snapshot,
+            "committed metadata and typed read must expose the same snapshot"
         );
         let restore_request =
             super::super::committed_restore_request_from_snapshot(&before_handle_snapshot)
@@ -1056,10 +1058,11 @@ mod tests {
         assert_eq!(first["result"]["status"], "APPLIED");
         assert_eq!(second["result"]["status"], "APPLIED");
         assert_eq!(third["result"]["status"], "APPLIED");
-        let snapshot_json = third["result"]["snapshotJson"]
-            .as_str()
-            .ok_or("snapshotJson is missing")?;
-        let snapshot = decode_company_lifecycle_snapshot(snapshot_json)?;
+        let snapshot = typed_snapshot(&third["result"]["snapshot"])?;
+        assert_eq!(
+            third["result"]["snapshotStateHash"].as_str(),
+            Some(snapshot.state_hash())
+        );
         let state = snapshot
             .states()
             .first()
@@ -1101,11 +1104,7 @@ mod tests {
         )?;
         assert_eq!(published["result"]["status"], "PUBLISHED");
         assert_eq!(published["sequence"], 4);
-        let settled_snapshot = decode_company_lifecycle_snapshot(
-            published["result"]["snapshotJson"]
-                .as_str()
-                .ok_or("published snapshot is missing")?,
-        )?;
+        let settled_snapshot = typed_snapshot(&published["result"]["snapshot"])?;
         assert_eq!(
             settled_snapshot.states()[0].instrument_lifecycle(),
             InstrumentLifecycle::Settled
@@ -1123,8 +1122,8 @@ mod tests {
         assert_eq!(rolled_back["result"]["status"], "ROLLED_BACK");
         assert_eq!(rolled_back["sequence"], 5);
         assert_eq!(
-            rolled_back["result"]["snapshotJson"].as_str(),
-            Some(snapshot_json)
+            rolled_back["result"]["snapshot"],
+            third["result"]["snapshot"]
         );
         let replayed = dispatch(
             handle_id,

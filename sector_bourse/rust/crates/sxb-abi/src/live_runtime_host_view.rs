@@ -6,7 +6,7 @@
 //! 边界：严格区分 `AVAILABLE/EMPTY/STALE/UNAVAILABLE/UNBOUND`；未绑定 side domain 不以空成功
 //! 代替。读取不推进 sequence，不访问 Java runtime、游戏 API 或文件。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-21
 
 use super::account_snapshot::LifecycleMarketRequest;
 use super::{
@@ -806,6 +806,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW, LIVE_BUFFER_OPERATION_RESTORE,
         LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
     };
+    use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
     use serde_json::{json, Value};
     use std::sync::MutexGuard;
     use sxb_corporate::{
@@ -1295,6 +1296,7 @@ mod tests {
         )?;
         assert_eq!(unknown_view["status"], "ERROR");
         assert_eq!(unknown_view["diagnosticCode"], "SXB-LIVE-REQUEST");
+        let empty_lifecycle = CompanyLifecycleSnapshotV1::empty()?;
         let failed_install = dispatch(
             handle,
             LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
@@ -1302,9 +1304,7 @@ mod tests {
                 "expectedGeneration": "0000000001",
                 "expectedSequence": 0,
                 "kind": "INSTALL_SNAPSHOT",
-                "snapshotJson": encode_company_lifecycle_snapshot(
-                    &CompanyLifecycleSnapshotV1::empty()?
-                )?
+                "snapshot": CompanyLifecycleSnapshotWireV1::from(&empty_lifecycle)
             })
             .to_string(),
         )?;
@@ -1342,6 +1342,7 @@ mod tests {
         assert_eq!(stale_read["sequence"], 0);
         assert_eq!(stale_read["stateHash"], bootstrapped["stateHash"]);
 
+        let empty_lifecycle = CompanyLifecycleSnapshotV1::empty()?;
         let installed = dispatch(
             handle,
             LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
@@ -1349,9 +1350,7 @@ mod tests {
                 "expectedGeneration": "0000000001",
                 "expectedSequence": 0,
                 "kind": "INSTALL_SNAPSHOT",
-                "snapshotJson": encode_company_lifecycle_snapshot(
-                    &CompanyLifecycleSnapshotV1::empty()?
-                )?,
+                "snapshot": CompanyLifecycleSnapshotWireV1::from(&empty_lifecycle),
                 "catalogJson": encode_company_catalog(&CompanyCatalogV1::empty())?
             })
             .to_string(),

@@ -1,6 +1,8 @@
 /*
- * 测试职责：验证 ABI110 严格 DTO 编码/响应解析、端口单次转发与 fail-closed 边界。
- * 边界：只使用不可变 DTO 和伪造原生调用，不加载 DLL、不读写存档。
+ * 测试职责：验证 ABI110 camelCase typed 快照请求/响应、端口单次转发与 fail-closed 边界。
+ * 边界：只使用不可变 DTO、typed 字段映射和伪造原生调用，不加载 DLL、不读写存档。
+ * 失败语义：字段漂移、错误哈希、非闭合映射或未知诊断都必须拒绝。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.application.company;
 
@@ -16,7 +18,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.persistence.memory.CompanyCatalogRustHistoryRekeyCodecV1;
-import org.sectorbourse.adapters.persistence.memory.CompanyLifecycleSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
@@ -51,7 +52,16 @@ class CompanyCatalogLifecycleMigrationV1Test {
 
     Map<String, Object> root = StrictJson.parseObject(encoded);
     assertEquals(Long.valueOf(1L), root.get("schemaVersion"));
-    assertEquals(CompanyLifecycleSnapshotCodec.encode(source), root.get("snapshotJson"));
+    Map<String, Object> snapshot = object(root.get("snapshot"));
+    assertEquals(Long.valueOf(1L), snapshot.get("schemaVersion"));
+    assertEquals(Long.valueOf(1L), snapshot.get("canonicalEncodingVersion"));
+    assertEquals(
+        Long.valueOf(source.environmentGeneration()), snapshot.get("environmentGeneration"));
+    assertEquals(source.stateHash(), snapshot.get("stateHash"));
+    Map<String, Object> state = object(array(snapshot.get("states")).get(0));
+    assertEquals(source.states().get(0).stateHash(), state.get("stateHash"));
+    Map<String, Object> event = object(array(snapshot.get("events")).get(0));
+    assertEquals(source.events().get(0).eventHash(), event.get("eventHash"));
     Map<String, Object> planObject = object(root.get("plan"));
     Map<String, Object> item = object(array(planObject.get("items")).get(0));
     assertEquals(plan.items().get(0).legacyCompanyId(), item.get("legacyCompanyId"));
@@ -142,7 +152,7 @@ class CompanyCatalogLifecycleMigrationV1Test {
         () -> CompanyCatalogRustHistoryRekeyCodecV1.decodeLifecycleMigrationResponse(unclosed));
 
     String error =
-        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"snapshotJson\":null,"
+        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"snapshot\":null,"
             + "\"snapshotStateHash\":null,\"stateHashesByLegacyHash\":null,"
             + "\"companyIdsByLegacyId\":null,\"eventHashesByLegacyHash\":null,"
             + "\"changedCompanies\":null,\"changedStates\":null,"
@@ -202,8 +212,8 @@ class CompanyCatalogLifecycleMigrationV1Test {
       String stateHashesJson,
       String companyIdsJson,
       String eventHashesJson) {
-    return "{\"schemaVersion\":1,\"status\":\"MIGRATED\",\"snapshotJson\":"
-        + quote(CompanyLifecycleSnapshotCodec.encode(snapshot))
+    return "{\"schemaVersion\":1,\"status\":\"MIGRATED\",\"snapshot\":"
+        + CompanyCatalogRustHistoryRekeyCodecV1.writeWireJson(snapshot.toAbiWireFields())
         + ",\"snapshotStateHash\":\""
         + snapshotStateHash
         + "\",\"stateHashesByLegacyHash\":"
@@ -347,27 +357,6 @@ class CompanyCatalogLifecycleMigrationV1Test {
   @SuppressWarnings("unchecked")
   private static java.util.List<Object> array(Object value) {
     return (java.util.List<Object>) value;
-  }
-
-  private static String quote(String value) {
-    StringBuilder result = new StringBuilder(value.length() + 16);
-    result.append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      if (character == '"' || character == '\\') {
-        result.append('\\').append(character);
-      } else if (character == '\n') {
-        result.append("\\n");
-      } else if (character == '\r') {
-        result.append("\\r");
-      } else if (character == '\t') {
-        result.append("\\t");
-      } else {
-        result.append(character);
-      }
-    }
-    result.append('"');
-    return result.toString();
   }
 
   private static String repeat(char value) {

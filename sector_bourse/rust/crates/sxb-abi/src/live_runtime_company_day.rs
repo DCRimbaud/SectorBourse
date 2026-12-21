@@ -5,6 +5,8 @@
 //!
 //! 边界：所有写入先通过 generation/sequence 栅栏和候选校验；拒绝、冲突或失败不得推进
 //! sequence，也不得发布半更新状态。
+//!
+//! 最近修改：2026-12-21。
 
 use super::company_lifecycle::{
     company_failure, CompanyLifecyclePolicyRequest, CompanyObservationBatchRequest,
@@ -223,10 +225,11 @@ fn invalid_request(message: impl Into<String>, before: &super::Observation) -> L
 mod tests {
     use super::*;
     use crate::dispatch_live_runtime_buffer_operation;
+    use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
     use serde_json::json;
     use sxb_corporate::{
-        decode_company_day_snapshot, encode_company_catalog, encode_company_lifecycle_snapshot,
-        CompanyCatalogV1, CompanyLifecycleSnapshotV1,
+        decode_company_day_snapshot, encode_company_catalog, CompanyCatalogV1,
+        CompanyLifecycleSnapshotV1,
     };
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
@@ -374,20 +377,19 @@ mod tests {
             "AVAILABLE"
         );
 
-        let legacy_install = json!({
+        let empty_lifecycle = CompanyLifecycleSnapshotV1::empty()?;
+        let install_request = json!({
             "expectedGeneration": "0000000001",
             "expectedSequence": 1,
             "kind": "INSTALL_SNAPSHOT",
-            "snapshotJson": encode_company_lifecycle_snapshot(
-                &CompanyLifecycleSnapshotV1::empty()?
-            )?,
+            "snapshot": CompanyLifecycleSnapshotWireV1::from(&empty_lifecycle),
             "catalogJson": catalog
         })
         .to_string();
         let rejected = dispatch(
             initialized_handle,
             crate::LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
-            &legacy_install,
+            &install_request,
         )?;
         assert_eq!(rejected["status"], "ERROR", "{rejected}");
         assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-COMPANY-DAY");

@@ -1,5 +1,7 @@
 // 公司观察批次幂等记录：绑定扫描身份、捕获顺序、观察日、状态和事件列表。
 // 批次哈希与记录哈希在构造时重算；事件引用必须来自同一生命周期快照。
+// 权威映射：fromAuthoritativeFields 原样保留 Rust wire 的 batchHash、事件顺序和 recordHash，不重算。
+// 最近修改：2026-12-21。
 package org.sectorbourse.contracts.company;
 
 import java.util.ArrayList;
@@ -43,6 +45,33 @@ public final class CompanyLifecycleBatchRecordV1 {
     }
     this.events = Collections.unmodifiableList(copied);
     this.recordHash = CompanyCanonicalHash.lifecycleBatchRecordHash(this);
+  }
+
+  private CompanyLifecycleBatchRecordV1(
+      CompanyObservationBatchV1 batch,
+      String batchHash,
+      String policyHash,
+      List<CompanyLifecycleEventV1> events,
+      String recordHash) {
+    this.batch = batch;
+    this.batchHash = batchHash;
+    this.policyHash = policyHash;
+    this.events = Collections.unmodifiableList(new ArrayList<CompanyLifecycleEventV1>(events));
+    this.recordHash = recordHash;
+  }
+
+  /**
+   * 按 Rust 权威 wire 原样重建批次记录。
+   *
+   * <p>本工厂保留事件输入顺序和两个显式哈希，不重算、不去重、不重复引用闭包校验。
+   */
+  public static CompanyLifecycleBatchRecordV1 fromAuthoritativeFields(
+      CompanyObservationBatchV1 batch,
+      String batchHash,
+      String policyHash,
+      List<CompanyLifecycleEventV1> events,
+      String recordHash) {
+    return new CompanyLifecycleBatchRecordV1(batch, batchHash, policyHash, events, recordHash);
   }
 
   /**

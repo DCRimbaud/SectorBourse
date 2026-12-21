@@ -1,7 +1,8 @@
 /*
- * 职责：把公司生命周期值型命令与规范快照映射到 live handle 传输，并严格校验返回结果。
- * 边界：不推导公司身份、政策或结算规则；只编码 DTO、调用统一边界并解码权威快照。
- * 失败语义：响应状态、规范快照、事件闭包或候选身份任一不一致立即失败。
+ * 职责：把公司生命周期值型命令与 typed wire 快照映射到 live handle 传输，并严格校验返回结果。
+ * 边界：不推导公司身份、政策或结算规则；不解析规范快照 JSON，只映射 Rust 已校验的 DTO 字段。
+ * 失败语义：响应状态、typed 快照、顶层 state hash、事件闭包或候选身份任一不一致立即失败。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -13,7 +14,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
-import org.sectorbourse.adapters.persistence.memory.CompanyLifecycleSnapshotCodec;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleAuthorityPortV1;
@@ -52,7 +52,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
   @Override
   public void installSnapshot(CompanyLifecycleSnapshotV1 snapshot, CompanyCatalogV1 catalog) {
     Map<String, Object> fields = new LinkedHashMap<String, Object>();
-    fields.put("snapshotJson", CompanyLifecycleSnapshotCodec.encode(snapshot));
+    fields.put("snapshot", LiveRuntimeClientV1.companyLifecycleSnapshotWireV1(snapshot));
     fields.put("catalogJson", catalogJson(catalog));
     CommandSnapshot parsed = execute("INSTALL_SNAPSHOT", fields);
     if (!(parsed.clientResult.status().equals("APPLIED")
@@ -71,12 +71,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     if (!result.isPresent()) {
       return Optional.empty();
     }
-    CompanyLifecycleSnapshotV1 snapshot =
-        CompanyLifecycleSnapshotCodec.decode(result.get().snapshotJson());
-    if (!snapshot.stateHash().equals(result.get().stateHash())) {
-      throw new IllegalStateException("company lifecycle snapshot state hash mismatch");
-    }
-    return Optional.of(snapshot);
+    return Optional.of(result.get().snapshot());
   }
 
   /** {@inheritDoc} */
@@ -167,11 +162,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
   private CommandSnapshot execute(String kind, Map<String, Object> fields) {
     LiveRuntimeClientV1.CompanyLifecycleCommandResultV1 result =
         client.companyLifecycleCommand(kind, fields);
-    CompanyLifecycleSnapshotV1 snapshot =
-        CompanyLifecycleSnapshotCodec.decode(result.snapshotJson());
-    if (!snapshot.stateHash().equals(result.snapshotStateHash())) {
-      throw new IllegalStateException("company lifecycle command snapshot state hash mismatch");
-    }
+    CompanyLifecycleSnapshotV1 snapshot = result.snapshot();
     return new CommandSnapshot(result, snapshot);
   }
 
@@ -225,11 +216,6 @@ public final class StarsectorCompanyLifecycleAuthorityV1
   /** 编码公司目录为跨边界规范对象文本。 */
   public static String encodeCatalog(CompanyCatalogV1 catalog) {
     return catalogJson(catalog);
-  }
-
-  /** 编码公司生命周期快照为跨边界规范对象文本。 */
-  public static String encodeSnapshot(CompanyLifecycleSnapshotV1 snapshot) {
-    return CompanyLifecycleSnapshotCodec.encode(Objects.requireNonNull(snapshot, "snapshot"));
   }
 
   private static String catalogJson(CompanyCatalogV1 catalog) {

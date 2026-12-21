@@ -12,6 +12,8 @@
  * COMMIT_LEDGER 在 Rust owner 校验 generation/sequence、tick 与平衡后推进 sequence。
  * Rust ABI 以 camelCase typed `ledgerTransaction`/`ledgerTransactions` 回传账本交易；金额单位为
  * minor units、数量单位为 units，可选字段显式为 null，Java 只做 DTO 映射，不解析或重算规范交易 JSON/哈希。
+ * 公司生命周期命令、只读读取与迁移以同一 camelCase typed 快照对象传输；Java 只映射既有 DTO，
+ * 保留 Rust 返回的内部哈希与顺序，并核对随响应返回的顶层 state hash，不重新计算规范哈希。
  * 失败语义：未知/重复/缺失字段、类型错误或 long 越界均 fail closed，失败不更新本地 observation。
  * 边界：只传值型 JSON 与 handle id，不持有原生对象，也不拥有生产写权威或持久化。
  * 风险结果同时绑定 policyId 与 policyHash，并严格解析逐标的熔断证据，任一漂移均拒绝。
@@ -72,6 +74,7 @@ import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
+import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
 import org.sectorbourse.contracts.company.CompanyMarketOwnership;
@@ -1803,10 +1806,10 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "shutdownFacilityCount");
 
   private static final Set<String> COMPANY_LIFECYCLE_COMMAND_RESULT_FIELDS =
-      keys("status", "reasonCode", "eventKeys", "snapshotJson", "snapshotStateHash", "candidateId");
+      keys("status", "reasonCode", "eventKeys", "snapshot", "snapshotStateHash", "candidateId");
 
   private static final Set<String> COMPANY_LIFECYCLE_SNAPSHOT_RESULT_FIELDS =
-      keys("snapshotJson", "stateHash");
+      keys("snapshot", "stateHash");
 
   private static final List<String> OFFICIAL_CLOSE_HISTORY_SNAPSHOT_FIELD_ORDER =
       Arrays.asList(
@@ -4306,7 +4309,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
    *
    * @param kind 稳定命令类型
    * @param fields 不含栅栏与命令类型的严格请求字段
-   * @return 变更状态、事件键与规范快照
+   * @return 变更状态、事件键与 Rust 已验证的 typed 快照
    */
   public CompanyLifecycleCommandResultV1 companyLifecycleCommand(
       String kind, Map<String, Object> fields) {
@@ -4352,12 +4355,13 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
       String reasonCode = nullableNonBlankText(result, "reasonCode");
       List<String> eventKeys = requiredStringList(result, "eventKeys");
-      String snapshotJson =
-          requireBoundedCanonicalJson(
-              result.get("snapshotJson"),
-              "snapshotJson",
-              SectorBourseNativeBridge.MAX_LIVE_RUNTIME_JSON_UTF8_BYTES);
+      CompanyLifecycleSnapshotV1 snapshot =
+          parseCompanyLifecycleSnapshotWireV1(
+              result.get("snapshot"), "company lifecycle command snapshot");
       String snapshotStateHash = requiredSha256(result, "snapshotStateHash");
+      if (!snapshot.stateHash().equals(snapshotStateHash)) {
+        throw formatFailure("company lifecycle command snapshot stateHash mismatch");
+      }
       Long candidateId = nullablePositiveLong(result, "candidateId");
       boolean changed =
           status.equals("APPLIED") || status.equals("PUBLISHED") || status.equals("ROLLED_BACK");
@@ -4368,7 +4372,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           status,
           reasonCode,
           eventKeys,
-          snapshotJson,
+          snapshot,
           snapshotStateHash,
           candidateId);
     } catch (RuntimeException failure) {
@@ -4382,7 +4386,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   /**
-   * 读取公司生命周期规范快照。
+   * 读取公司生命周期 typed 快照。
    *
    * @param expectedSequence 最后观察到的 sequence
    * @return 尚未安装时为空
@@ -4409,7 +4413,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     Map<String, Object> result = requireResult(response);
     requireExactKeys(
         result, COMPANY_LIFECYCLE_SNAPSHOT_RESULT_FIELDS, "company lifecycle snapshot result");
-    Object rawSnapshot = result.get("snapshotJson");
+    Object rawSnapshot = result.get("snapshot");
     Object rawStateHash = result.get("stateHash");
     if (rawSnapshot == null && rawStateHash == null) {
       return Optional.empty();
@@ -4417,12 +4421,46 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     if (rawSnapshot == null || rawStateHash == null) {
       throw formatFailure("company lifecycle snapshot and state hash must be paired");
     }
-    String snapshotJson =
-        requireBoundedCanonicalJson(
-            rawSnapshot, "snapshotJson", SectorBourseNativeBridge.MAX_LIVE_RUNTIME_JSON_UTF8_BYTES);
+    CompanyLifecycleSnapshotV1 snapshot =
+        parseCompanyLifecycleSnapshotWireV1(rawSnapshot, "company lifecycle snapshot");
     String stateHash = requiredSha256(result, "stateHash");
+    if (!snapshot.stateHash().equals(stateHash)) {
+      throw formatFailure("company lifecycle snapshot stateHash mismatch");
+    }
     return Optional.of(
-        new CompanyLifecycleSnapshotResultV1(response.observation, snapshotJson, stateHash));
+        new CompanyLifecycleSnapshotResultV1(response.observation, snapshot, stateHash));
+  }
+
+  /**
+   * 把不可变公司生命周期快照投影为 Rust ABI 使用的 camelCase typed 对象。
+   *
+   * <p>本方法只复制字段与原始顺序，不重排、不计算规范哈希，也不执行领域闭包校验。
+   *
+   * @param snapshot 已由 Rust 验证的公司生命周期快照
+   * @return 可由 {@link JsonWrite} 编码为 ABI 请求字段的 typed 对象
+   */
+  public static Map<String, Object> companyLifecycleSnapshotWireV1(
+      CompanyLifecycleSnapshotV1 snapshot) {
+    return Objects.requireNonNull(snapshot, "snapshot").toAbiWireFields();
+  }
+
+  /**
+   * 把 Rust 已校验的 camelCase typed 对象映射为既有不可变公司生命周期快照。
+   *
+   * <p>Java 只校验协议字段集合、类型与枚举名，不解析规范 JSON、不重排集合、不重算或重复校验 state/event/batch/record 哈希；顶层 state hash
+   * 由调用方与 Rust 随响应返回的哈希核对。
+   *
+   * @param raw Rust ABI 返回的 typed 对象
+   * @param label 失败诊断标签
+   * @return 保留 Rust 哈希与顺序的不可变快照
+   */
+  public static CompanyLifecycleSnapshotV1 parseCompanyLifecycleSnapshotWireV1(
+      Object raw, String label) {
+    try {
+      return CompanyLifecycleSnapshotV1.fromAbiWireFields(raw, label);
+    } catch (RuntimeException failure) {
+      throw formatFailure(label + " is not a valid company lifecycle snapshot wire", failure);
+    }
   }
 
   private <T> T executeDividendBody(
@@ -23624,13 +23662,13 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
   }
 
-  /** 一条公司生命周期命令的已验证结果。 */
+  /** 一条公司生命周期命令的已验证结果；snapshot 为 Rust typed wire 映射的不可变值。 */
   public static final class CompanyLifecycleCommandResultV1 {
     private final ObservationV1 observation;
     private final String status;
     private final String reasonCode;
     private final List<String> eventKeys;
-    private final String snapshotJson;
+    private final CompanyLifecycleSnapshotV1 snapshot;
     private final String snapshotStateHash;
     private final Long candidateId;
 
@@ -23639,14 +23677,14 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         String status,
         String reasonCode,
         List<String> eventKeys,
-        String snapshotJson,
+        CompanyLifecycleSnapshotV1 snapshot,
         String snapshotStateHash,
         Long candidateId) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.status = requireText(status, "status");
       this.reasonCode = reasonCode;
       this.eventKeys = Collections.unmodifiableList(new ArrayList<String>(eventKeys));
-      this.snapshotJson = requireText(snapshotJson, "snapshotJson");
+      this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
       this.snapshotStateHash = requireText(snapshotStateHash, "snapshotStateHash");
       this.candidateId = candidateId;
     }
@@ -23667,8 +23705,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       return Collections.unmodifiableList(new ArrayList<String>(eventKeys));
     }
 
-    public String snapshotJson() {
-      return snapshotJson;
+    /** 返回 Rust 已校验并已核对顶层 stateHash 的不可变快照。 */
+    public CompanyLifecycleSnapshotV1 snapshot() {
+      return snapshot;
     }
 
     public String snapshotStateHash() {
@@ -23680,16 +23719,16 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
   }
 
-  /** 公司生命周期规范快照读取结果。 */
+  /** 公司生命周期 typed 快照读取结果；snapshot 与 stateHash 来自同一 Rust 响应。 */
   public static final class CompanyLifecycleSnapshotResultV1 {
     private final ObservationV1 observation;
-    private final String snapshotJson;
+    private final CompanyLifecycleSnapshotV1 snapshot;
     private final String stateHash;
 
     private CompanyLifecycleSnapshotResultV1(
-        ObservationV1 observation, String snapshotJson, String stateHash) {
+        ObservationV1 observation, CompanyLifecycleSnapshotV1 snapshot, String stateHash) {
       this.observation = Objects.requireNonNull(observation, "observation");
-      this.snapshotJson = requireText(snapshotJson, "snapshotJson");
+      this.snapshot = Objects.requireNonNull(snapshot, "snapshot");
       this.stateHash = requireText(stateHash, "stateHash");
     }
 
@@ -23697,8 +23736,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       return observation;
     }
 
-    public String snapshotJson() {
-      return snapshotJson;
+    /** 返回保留 Rust 内部哈希与顺序的不可变快照。 */
+    public CompanyLifecycleSnapshotV1 snapshot() {
+      return snapshot;
     }
 
     public String stateHash() {

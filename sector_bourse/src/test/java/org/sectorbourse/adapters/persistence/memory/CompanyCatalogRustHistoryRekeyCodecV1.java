@@ -2,7 +2,8 @@
  * 职责：编码并严格解析公司目录 Rust HISTORY 重键和生命周期迁移值型协议。
  * 边界：只处理公开值型 JSON 与 DTO，不加载 DLL、不读取存档、不实现迁移公式或发布状态。
  * 失败语义：重复或未知字段、错误状态、缺失配对字段、非法哈希、映射不闭合或非规范诊断全部拒绝。
- * 最近修改：2026-12-20。
+ * 协议边界：ABI110 快照使用生产 typed camelCase 映射器，不在测试中实现规范快照编解码或哈希重算。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.persistence.memory;
 
@@ -175,11 +176,11 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
       CompanyLifecycleSnapshotV1 source, CompanyCatalogMigrationPlanV1 plan) {
     Objects.requireNonNull(source, "source");
     Objects.requireNonNull(plan, "plan");
-    String snapshotJson = CompanyLifecycleSnapshotCodec.encode(source);
-    StringBuilder result = new StringBuilder(snapshotJson.length() + 2048);
+    StringBuilder result = new StringBuilder(4096);
     result.append('{');
     appendLong(result, "schemaVersion", SCHEMA_VERSION, true);
-    appendString(result, "snapshotJson", snapshotJson, false);
+    appendKey(result, "snapshot", false);
+    result.append(writeWireJson(source.toAbiWireFields()));
     appendKey(result, "plan", false);
     result.append("{\"items\":[");
     boolean first = true;
@@ -211,7 +212,7 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
           keys(
               "schemaVersion",
               "status",
-              "snapshotJson",
+              "snapshot",
               "snapshotStateHash",
               "stateHashesByLegacyHash",
               "companyIdsByLegacyId",
@@ -288,7 +289,6 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
       throw new IllegalArgumentException(
           "company catalog lifecycle migration success must not carry diagnosticCode");
     }
-    String snapshotJson = nonEmptyStringField(root, "snapshotJson");
     String snapshotStateHash = sha256StringField(root, "snapshotStateHash");
     Map<String, String> stateHashes =
         lifecycleMapField(root.get("stateHashesByLegacyHash"), "stateHashesByLegacyHash", true);
@@ -298,7 +298,9 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
         lifecycleMapField(root.get("eventHashesByLegacyHash"), "eventHashesByLegacyHash", true);
     int changedCompanies = lifecycleCountField(root, "changedCompanies");
     int changedStates = lifecycleCountField(root, "changedStates");
-    CompanyLifecycleSnapshotV1 snapshot = CompanyLifecycleSnapshotCodec.decode(snapshotJson);
+    CompanyLifecycleSnapshotV1 snapshot =
+        CompanyLifecycleSnapshotV1.fromAbiWireFields(
+            root.get("snapshot"), "company catalog lifecycle migration snapshot");
     if (!snapshot.stateHash().equals(snapshotStateHash)) {
       throw new IllegalArgumentException(
           "company catalog lifecycle migration snapshot hash is inconsistent");
@@ -333,7 +335,7 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
   }
 
   private static void requireLifecycleInvalidPayloadShape(Map<String, Object> root) {
-    if (root.get("snapshotJson") != null
+    if (root.get("snapshot") != null
         || root.get("snapshotStateHash") != null
         || root.get("stateHashesByLegacyHash") != null
         || root.get("companyIdsByLegacyId") != null
@@ -528,6 +530,55 @@ public final class CompanyCatalogRustHistoryRekeyCodecV1 {
   private static void appendLong(StringBuilder result, String key, long value, boolean first) {
     appendKey(result, key, first);
     result.append(value);
+  }
+
+  /** 以通用 JSON 值写入测试传输中的 typed camelCase 对象，不解释领域字段或重算哈希。 */
+  public static String writeWireJson(Map<String, ?> value) {
+    StringBuilder result = new StringBuilder(4096);
+    appendJsonValue(result, value);
+    return result.toString();
+  }
+
+  private static void appendJsonValue(StringBuilder result, Object value) {
+    if (value == null) {
+      result.append("null");
+    } else if (value instanceof String) {
+      appendJsonString(result, (String) value);
+    } else if (value instanceof Boolean) {
+      result.append(((Boolean) value).booleanValue() ? "true" : "false");
+    } else if (value instanceof Integer || value instanceof Long) {
+      result.append(value);
+    } else if (value instanceof Map) {
+      result.append('{');
+      boolean first = true;
+      for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+        if (!(entry.getKey() instanceof String)) {
+          throw new IllegalArgumentException("typed wire map keys must be strings");
+        }
+        if (!first) {
+          result.append(',');
+        }
+        appendJsonString(result, (String) entry.getKey());
+        result.append(':');
+        appendJsonValue(result, entry.getValue());
+        first = false;
+      }
+      result.append('}');
+    } else if (value instanceof java.util.List) {
+      result.append('[');
+      boolean first = true;
+      for (Object item : (java.util.List<?>) value) {
+        if (!first) {
+          result.append(',');
+        }
+        appendJsonValue(result, item);
+        first = false;
+      }
+      result.append(']');
+    } else {
+      throw new IllegalArgumentException(
+          "typed wire value is not representable: " + value.getClass().getName());
+    }
   }
 
   private static void appendString(StringBuilder result, String key, String value, boolean first) {

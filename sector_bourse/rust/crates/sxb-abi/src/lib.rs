@@ -11,6 +11,7 @@
 //!   必须匹配。缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
 //!   ABI112 ledger snapshot digest 槽位不再分派，任何调用返回 STATUS_INVALID_OPERATION；
 //!   权威账本交易只通过 typed camelCase 对象回传，金额为 minor units、数量为 units。
+//!   公司生命周期命令、只读与迁移共享 camelCase typed 快照对象，由 Rust 重建并校验哈希闭包。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -33,6 +34,7 @@ use sxb_statestore::{
 };
 mod buffer_bridge;
 mod generation_assembly_shadow;
+mod live_runtime_company_lifecycle_wire;
 mod live_runtime_equity_valuation;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
