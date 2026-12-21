@@ -356,9 +356,7 @@ pub use npc_equity_bootstrap_valuation::{
 };
 pub use official_close::{
     OfficialCloseErrorV1, OfficialCloseHistoryV1, OfficialCloseSnapshotV1, OfficialCloseTickV1,
-    MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT, MAX_OFFICIAL_CLOSE_OBSERVATIONS,
-    MAX_OFFICIAL_CLOSE_SNAPSHOTS, MAX_OFFICIAL_CLOSE_TICKS_PER_DAY, OFFICIAL_CLOSE_POLICY_ID,
-    OFFICIAL_CLOSE_POLICY_VERSION,
+    MAX_OFFICIAL_CLOSE_TICKS_PER_DAY, OFFICIAL_CLOSE_POLICY_ID, OFFICIAL_CLOSE_POLICY_VERSION,
 };
 pub use opening_balance_bootstrap::{
     prepare_opening_balance_bootstrap, OpeningBalanceBootstrapErrorV1,

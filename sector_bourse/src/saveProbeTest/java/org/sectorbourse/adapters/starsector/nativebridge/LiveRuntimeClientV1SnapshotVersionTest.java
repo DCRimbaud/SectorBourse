@@ -124,6 +124,43 @@ class LiveRuntimeClientV1SnapshotVersionTest {
   }
 
   @Test
+  void v11AcceptsMoreThanLegacySixtyFourOfficialCloseDays() {
+    StringBuilder snapshots = new StringBuilder();
+    for (int day = 0; day < 66; day++) {
+      if (day > 0) {
+        snapshots.append(',');
+      }
+      snapshots
+          .append("{\"snapshotId\":\"official-close-")
+          .append(day)
+          .append("\",\"instrumentId\":\"equity:a\",\"gameDay\":")
+          .append(day)
+          .append(",\"closePhase\":\"DAY_CLOSE\",\"rawObservationCount\":2,")
+          .append("\"eligibleObservationCount\":2,\"weightRule\":\"EQUAL_COMMITTED_TICK\",")
+          .append("\"medianRule\":\"LOWER_CENTER\",\"officialCloseRaw\":100000,")
+          .append("\"policyId\":\"sxb-official-close-tick-median-v1\",")
+          .append("\"policyVersion\":1,\"sourceHash\":\"")
+          .append(repeat('c'))
+          .append("\",\"sourceStateVersion\":1,\"capturedTick\":1,\"selectedTicks\":[")
+          .append("{\"tick\":0,\"cleanMarkRaw\":100000,\"quoteStateVersion\":1,")
+          .append("\"quoteSnapshotHash\":\"")
+          .append(repeat('d'))
+          .append("\"},{\"tick\":1,\"cleanMarkRaw\":100000,\"quoteStateVersion\":1,")
+          .append("\"quoteSnapshotHash\":\"")
+          .append(repeat('d'))
+          .append("\"}]}");
+    }
+    String snapshot =
+        v11Snapshot()
+            .replace("\"day_id\":1,", "\"day_id\":100,")
+            .replace("\"quotes\":[]", "\"quotes\":[{\"instrument_id\":\"equity:a\"}]")
+            .replace(
+                "\"observations\":[],\"snapshots\":[]",
+                "\"observations\":[],\"snapshots\":[" + snapshots + "]");
+    LiveRuntimeClientV1.validateSnapshotDocumentForTest(snapshot, GENERATION, 100L, 0L, STATE_HASH);
+  }
+
+  @Test
   void v10SnapshotParserAcceptsCommodityOwnerAndRejectsBookHashDrift() {
     String snapshot = v10Snapshot();
     LiveRuntimeClientV1.validateSnapshotDocumentForTest(snapshot, GENERATION, 1L, 0L, STATE_HASH);

@@ -1378,11 +1378,12 @@ mod tests {
                 "expectedSequence": 1,
                 "instrumentId": "equity:aaa",
                 "throughGameDay": 1,
-                "targetWindowDays": 8
+                "targetWindowDays": 100
             })
             .to_string(),
         ))?;
         assert_eq!(history["status"], "OFFICIAL_CLOSE_HISTORY", "{history}");
+        assert_eq!(history["result"]["targetWindowDays"], 100);
         assert_eq!(history["result"]["availableCount"], 1);
         Ok(())
     }

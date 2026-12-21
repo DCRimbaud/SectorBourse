@@ -73,6 +73,29 @@ class LiveRuntimeClientV1OfficialCloseTest {
   }
 
   @Test
+  void acceptsWindowLargerThanLegacySixtyFourDayBound() throws Exception {
+    List<String> requests = new ArrayList<String>();
+    Map<String, String> responses = new LinkedHashMap<String, String>();
+    responses.put(
+        "readOfficialCloseHistory",
+        envelope(
+            "OFFICIAL_CLOSE_HISTORY",
+            resultForWindow("CERTIFIED_SAMPLES", 1, snapshot(4L), 70),
+            4L));
+    LiveRuntimeClientV1 client = client(responses, requests);
+    try {
+      LiveRuntimeClientV1.OfficialCloseHistoryViewV1 history =
+          client.readOfficialCloseHistory("equity:a", 5L, 70);
+      assertEquals(70, history.targetWindowDays());
+      assertEquals(1, history.snapshots().size());
+      Map<String, Object> request = StrictJson.parseObject(requests.get(0));
+      assertEquals(Long.valueOf(70L), request.get("targetWindowDays"));
+    } finally {
+      client.close();
+    }
+  }
+
+  @Test
   void rejectsUnorderedSnapshotsAndCountOrPolicyMismatches() throws Exception {
     assertRejected(result("CERTIFIED_SAMPLES", 1, snapshot(5L)).replace("100000", "-1"));
     assertRejected(result("CERTIFIED_SAMPLES", 2, snapshot(4L)));
@@ -144,9 +167,16 @@ class LiveRuntimeClientV1OfficialCloseTest {
   }
 
   private static String result(String availability, int availableCount, String snapshot) {
+    return resultForWindow(availability, availableCount, snapshot, 3);
+  }
+
+  private static String resultForWindow(
+      String availability, int availableCount, String snapshot, int targetWindowDays) {
     return "{\"policyId\":\"sxb-official-close-tick-median-v1\","
         + "\"policyVersion\":1,\"instrumentId\":\"equity:a\","
-        + "\"throughGameDay\":5,\"targetWindowDays\":3,"
+        + "\"throughGameDay\":5,\"targetWindowDays\":"
+        + targetWindowDays
+        + ","
         + "\"availability\":\""
         + availability
         + "\",\"availableCount\":"

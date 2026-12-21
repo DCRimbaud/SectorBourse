@@ -1168,10 +1168,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       Arrays.asList(
           "definitionHash", "indexId", "kind", "levelRaw", "missingComponentIds", "status");
 
-  private static final int MAX_OFFICIAL_CLOSE_WINDOW_DAYS = 64;
   private static final int MAX_OFFICIAL_CLOSE_TICKS_PER_DAY = 4_096;
-  private static final int MAX_OFFICIAL_CLOSE_OBSERVATIONS = 1_048_576;
-  private static final int MAX_OFFICIAL_CLOSE_SNAPSHOTS = 65_536;
   private static final String OFFICIAL_CLOSE_POLICY_ID = "sxb-official-close-tick-median-v1";
   private static final long OFFICIAL_CLOSE_POLICY_VERSION = 1L;
   private static final List<String> OFFICIAL_CLOSE_HISTORY_RESULT_FIELD_ORDER =
@@ -3446,11 +3443,11 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   /**
-   * 读取指定标的最多 64 个最新已认证官方日收盘。
+   * 读取指定标的最近一段已认证官方日收盘。
    *
    * @param instrumentId 稳定标的身份
    * @param throughGameDay 包含在内的截止游戏日
-   * @param targetWindowDays 1 至 64 的窗口大小
+   * @param targetWindowDays 任意正整数窗口大小
    * @return 严格排序的认证历史
    */
   public OfficialCloseHistoryViewV1 readOfficialCloseHistory(
@@ -3459,9 +3456,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     requireOpen();
     String checkedInstrument = requireVisibleText(instrumentId, "instrumentId", 128);
     requireNonNegative(throughGameDay, "throughGameDay");
-    if (targetWindowDays < 1 || targetWindowDays > MAX_OFFICIAL_CLOSE_WINDOW_DAYS) {
-      throw new IllegalArgumentException(
-          "targetWindowDays must be between 1 and " + MAX_OFFICIAL_CLOSE_WINDOW_DAYS);
+    if (targetWindowDays < 1) {
+      throw new IllegalArgumentException("targetWindowDays must be positive");
     }
     Map<String, Object> request = new LinkedHashMap<String, Object>();
     request.put("expectedGeneration", observation.generation.value());
@@ -11474,9 +11470,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
 
     List<Map<String, Object>> observations =
         requiredObjectList(history, "observations", "official close observations");
-    if (observations.size() > MAX_OFFICIAL_CLOSE_OBSERVATIONS) {
-      throw envelopeFailure("official close observations exceed their limit");
-    }
     String previousInstrument = null;
     long previousDay = -1L;
     long previousTick = -1L;
@@ -11516,9 +11509,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
 
     List<Map<String, Object>> dailySnapshots =
         requiredObjectList(history, "snapshots", "official close daily snapshots");
-    if (dailySnapshots.size() > MAX_OFFICIAL_CLOSE_SNAPSHOTS) {
-      throw envelopeFailure("official close daily snapshots exceed their limit");
-    }
     String previousSnapshotInstrument = null;
     long previousSnapshotDay = -1L;
     for (Map<String, Object> daily : dailySnapshots) {
@@ -11589,8 +11579,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
       java.util.TreeSet<Long> instrumentDays =
           snapshotDays.computeIfAbsent(instrument, ignored -> new java.util.TreeSet<Long>());
-      if (instrumentDays.size() >= MAX_OFFICIAL_CLOSE_WINDOW_DAYS
-          || !instrumentDays.add(Long.valueOf(gameDay))) {
+      if (!instrumentDays.add(Long.valueOf(gameDay))) {
         throw envelopeFailure("official close daily snapshot identity is duplicated");
       }
       java.util.TreeMap<Long, java.util.TreeSet<Long>> pendingDays = observedDays.get(instrument);
@@ -18185,9 +18174,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         List<OfficialCloseSnapshotViewV1> snapshots) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.instrumentId = requireText(instrumentId, "instrumentId");
-      if (throughGameDay < 0L
-          || targetWindowDays < 1
-          || targetWindowDays > MAX_OFFICIAL_CLOSE_WINDOW_DAYS) {
+      if (throughGameDay < 0L || targetWindowDays < 1) {
         throw new IllegalArgumentException("official close history window is invalid");
       }
       this.throughGameDay = throughGameDay;
