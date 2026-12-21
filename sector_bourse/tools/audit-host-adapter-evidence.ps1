@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$OutputPath = '',
+    [string]$InventoryPath = '',
+    [string]$Wp0Path = '',
     [switch]$VerifyOnly
 )
 
@@ -13,8 +15,14 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $repoRoot 'docs\verification\host-adapter-evidence.json'
 }
 
-$inventoryPath = Join-Path $repoRoot 'docs\verification\java-boundary-inventory.json'
-$wp0Path = Join-Path $repoRoot 'docs\verification\wp0-baseline.json'
+$inventoryPath = $InventoryPath
+if ([string]::IsNullOrWhiteSpace($inventoryPath)) {
+    $inventoryPath = Join-Path $repoRoot 'docs\verification\java-boundary-inventory.json'
+}
+$wp0Path = $Wp0Path
+if ([string]::IsNullOrWhiteSpace($wp0Path)) {
+    $wp0Path = Join-Path $repoRoot 'docs\verification\wp0-baseline.json'
+}
 if (
     $VerifyOnly -and
     -not $outputPathExplicit -and
@@ -214,8 +222,18 @@ $profileByClass = @{
     'PriceChartAxisScaleV1' = 'rust-projection-adapter'
     'PriceChartCalculationNativeAdapterV1' = 'rust-projection-adapter'
     'PriceChartCalculationTransportV1' = 'rust-port-delegation'
+    'PriceChartEventMarkerProjectionV1' = 'rust-projection-adapter'
     'PriceChartMovingAverageV1' = 'rust-projection-adapter'
+    'PriceChartOverlayProjectionV1' = 'rust-projection-adapter'
+    'PriceChartPriceViewportV1' = 'rust-projection-adapter'
+    'PriceChartProjectedSeriesV1' = 'rust-projection-adapter'
+    'PriceChartProjectionNativeAdapterV1' = 'rust-projection-adapter'
+    'PriceChartProjectionStrictJsonParserV1' = 'rust-projection-adapter'
+    'PriceChartProjectionTransportV1' = 'rust-port-delegation'
+    'PriceChartRenderSeriesV1' = 'rust-projection-adapter'
     'PriceChartTechnicalIndicatorsV1' = 'rust-projection-adapter'
+    'PriceChartViewportPresetV1' = 'rust-projection-adapter'
+    'PriceChartViewportV1' = 'rust-projection-adapter'
     'StarsectorPlayerSettingsPolicyProjectionV1' = 'rust-projection-adapter'
     'StarsectorCampaignStartConfigurationProjectionV1' = 'rust-projection-adapter'
     'StarsectorCampaignStartSettings' = 'rust-projection-adapter'

@@ -8,9 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class PriceChartPriceViewportV1Test {
+  @BeforeAll
+  static void installProjectionTransport() {
+    PriceChartTestSupportV1.installRenderSeriesStub();
+  }
+
   @Test
   void initialViewportKeepsTheAutomaticRange() {
     PriceChartPriceViewportV1 viewport = PriceChartPriceViewportV1.initial();

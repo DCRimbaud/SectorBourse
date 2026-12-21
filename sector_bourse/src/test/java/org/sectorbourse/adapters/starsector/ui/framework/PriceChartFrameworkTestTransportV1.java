@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
+import org.sectorbourse.preview.PriceChartProjectionPreviewTransportV1;
 import org.sectorbourse.ui.PriceChartCalculationTransportV1;
 
 final class PriceChartFrameworkTestTransportV1 {
@@ -15,6 +16,7 @@ final class PriceChartFrameworkTestTransportV1 {
 
   static void install() {
     PriceChartCalculationTransportV1.bind(PriceChartFrameworkTestTransportV1::respond);
+    PriceChartProjectionPreviewTransportV1.bind();
   }
 
   private static String respond(String request) {

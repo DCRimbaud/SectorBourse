@@ -1,69 +1,26 @@
 /*
- * 职责：把同标的当前价、持仓成本、强平估算、活动条件单和成交投影为确定性的图表覆盖层。
- * 边界：只处理不可变价格、游戏日和 tick 身份，不依赖 UI、游戏 API、账本写入或持久化。
- * 失败语义：负日期、负 tick、来源身份为空、成交缺少时间或线型带日期时拒绝整个输入。
- * 最近修改：2026-12-12。
+ * 文件职责：承载 Rust ABI136 过滤、过滤未来标记并稳定排序后的图表覆盖层 DTO。
+ * 边界与不变量：同标的筛选、时间窗口、排序和年龄计算全部由 Rust 持有；Java 仅保留输入 DTO
+ * 的结构约束、协议序列化和不可变结果读取。
+ * 失败语义：空身份、负时间、线/标记约束冲突或畸形响应立即失败。
+ * 线程与生命周期：DTO 构造后不可变，可跨线程读取。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.ui;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalLong;
 
-/** 交易图表覆盖层的纯选择、过滤和排序模型。 */
+/** 交易图表覆盖层的协议入口与不可变 DTO。 */
 public final class PriceChartOverlayProjectionV1 {
-  private static final Comparator<OverlayV1> ORDER =
-      Comparator.comparing((OverlayV1 value) -> Integer.valueOf(value.kind().ordinal()))
-          .thenComparingLong(value -> value.marker() ? value.dayId() : Long.MAX_VALUE)
-          .thenComparingLong(value -> value.marker() ? value.tick() : Long.MAX_VALUE)
-          .thenComparingLong(value -> Long.valueOf(value.priceRaw()))
-          .thenComparing(OverlayV1::sourceId);
-
   private PriceChartOverlayProjectionV1() {}
 
-  /**
-   * 投影当前标的可见覆盖层。
-   *
-   * @param instrumentId 当前标的
-   * @param currentDayId 当前已提交游戏日
-   * @param currentTick 当前已提交本地 tick
-   * @param inputs 候选覆盖层输入
-   * @return 已过滤并稳定排序的不可变覆盖层
-   */
+  /** 投影当前标的可见覆盖层。 */
   public static List<OverlayV1> project(
       String instrumentId, long currentDayId, long currentTick, List<InputV1> inputs) {
-    requireText(instrumentId, "instrumentId");
-    Objects.requireNonNull(inputs, "inputs");
-    if (currentDayId < 0L || currentTick < 0L) {
-      throw new IllegalArgumentException("currentDayId and currentTick must be non-negative");
-    }
-    List<OverlayV1> result = new ArrayList<OverlayV1>();
-    for (InputV1 input : inputs) {
-      InputV1 value = Objects.requireNonNull(input, "input");
-      if (!instrumentId.equals(value.instrumentId())) {
-        continue;
-      }
-      if (value.kind().marker()) {
-        if (value.dayId() > currentDayId
-            || value.dayId() == currentDayId && value.tick() > currentTick) {
-          continue;
-        }
-      }
-      result.add(
-          new OverlayV1(
-              value.kind(),
-              value.priceRaw(),
-              value.dayId(),
-              value.tick(),
-              value.sourceId(),
-              value.kind().marker()
-                  ? java.util.OptionalLong.of(currentTick - value.tick())
-                  : java.util.OptionalLong.empty()));
-    }
-    Collections.sort(result, ORDER);
-    return Collections.unmodifiableList(result);
+    return PriceChartProjectionNativeAdapterV1.overlayProject(
+        instrumentId, currentDayId, currentTick, inputs);
   }
 
   /** 图表覆盖层类别。 */
@@ -85,7 +42,6 @@ public final class PriceChartOverlayProjectionV1 {
       this.marker = marker;
     }
 
-    /** 返回该类别是否是时间点标记。 */
     public boolean marker() {
       return marker;
     }
@@ -100,16 +56,6 @@ public final class PriceChartOverlayProjectionV1 {
     private final long tick;
     private final String sourceId;
 
-    /**
-     * 创建候选输入。
-     *
-     * @param instrumentId 所属标的
-     * @param kind 覆盖层类别
-     * @param priceRaw 覆盖价格 raw
-     * @param dayId 游戏日；线型使用 -1
-     * @param tick 本地 tick；线型使用 -1
-     * @param sourceId 订单、成交或成本来源身份
-     */
     public InputV1(
         String instrumentId, Kind kind, long priceRaw, long dayId, long tick, String sourceId) {
       this.instrumentId = requireText(instrumentId, "instrumentId");
@@ -133,32 +79,26 @@ public final class PriceChartOverlayProjectionV1 {
       this.sourceId = requireText(sourceId, "sourceId");
     }
 
-    /** 返回所属标的。 */
     public String instrumentId() {
       return instrumentId;
     }
 
-    /** 返回覆盖层类别。 */
     public Kind kind() {
       return kind;
     }
 
-    /** 返回覆盖价格 raw。 */
     public long priceRaw() {
       return priceRaw;
     }
 
-    /** 返回覆盖层游戏日；线型为 -1。 */
     public long dayId() {
       return dayId;
     }
 
-    /** 返回成交 tick 或 -1。 */
     public long tick() {
       return tick;
     }
 
-    /** 返回稳定来源身份。 */
     public String sourceId() {
       return sourceId;
     }
@@ -171,15 +111,10 @@ public final class PriceChartOverlayProjectionV1 {
     private final long dayId;
     private final long tick;
     private final String sourceId;
-    private final java.util.OptionalLong ageTicks;
+    private final OptionalLong ageTicks;
 
-    private OverlayV1(
-        Kind kind,
-        long priceRaw,
-        long dayId,
-        long tick,
-        String sourceId,
-        java.util.OptionalLong ageTicks) {
+    OverlayV1(
+        Kind kind, long priceRaw, long dayId, long tick, String sourceId, OptionalLong ageTicks) {
       this.kind = kind;
       this.priceRaw = priceRaw;
       this.dayId = dayId;
@@ -188,38 +123,31 @@ public final class PriceChartOverlayProjectionV1 {
       this.ageTicks = ageTicks;
     }
 
-    /** 返回覆盖层类别。 */
     public Kind kind() {
       return kind;
     }
 
-    /** 返回覆盖价格 raw。 */
     public long priceRaw() {
       return priceRaw;
     }
 
-    /** 返回覆盖层游戏日；线型为 -1。 */
     public long dayId() {
       return dayId;
     }
 
-    /** 返回成交 tick 或 -1。 */
     public long tick() {
       return tick;
     }
 
-    /** 返回该覆盖层是否为成交时间点。 */
     public boolean marker() {
       return kind.marker();
     }
 
-    /** 返回稳定来源身份。 */
     public String sourceId() {
       return sourceId;
     }
 
-    /** 返回标记相对当前 tick 的年龄。 */
-    public java.util.OptionalLong ageTicks() {
+    public OptionalLong ageTicks() {
       return ageTicks;
     }
   }

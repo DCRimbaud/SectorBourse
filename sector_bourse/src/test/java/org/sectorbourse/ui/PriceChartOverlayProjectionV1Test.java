@@ -11,9 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class PriceChartOverlayProjectionV1Test {
+  @BeforeAll
+  static void installProjectionTransport() {
+    PriceChartTestSupportV1.installRenderSeriesStub();
+  }
+
   @Test
   void filtersOtherInstrumentsAndStaleFills() {
     List<PriceChartOverlayProjectionV1.OverlayV1> overlays =

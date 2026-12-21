@@ -1,16 +1,17 @@
 /*
- * 职责：把 1月/3月/1年/全部 纯显示范围映射为现有图表的可见窗口。
- * 边界：只读取已投影蜡烛日期并返回 PriceChartViewportV1，不生成新周期或改写价格样本。
- * 失败语义：空列表保持零窗口；负日期或未知范围拒绝执行。
+ * 文件职责：把 1月/3月/1年/全部显示范围委托为 ABI136 视口预设投影。
+ * 边界与不变量：范围到日期窗口及最终视口夹紧全部由 Rust 持有，本类只保留范围枚举和 DTO 入口。
+ * 失败语义：空/null 蜡烛列表、空范围或负最新日期由协议结果显式失败。
+ * 线程与生命周期：无状态静态入口。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.ui;
 
 import java.util.List;
-import java.util.Objects;
 
 /** 交易图表纯视口范围预设。 */
 public final class PriceChartViewportPresetV1 {
-  /** 可选显示范围；时间跨度按当前图表周期的蜡烛结束日计算。 */
+  /** 可选显示范围。 */
   public enum RangeV1 {
     ONE_MONTH(30L),
     THREE_MONTHS(90L),
@@ -30,28 +31,9 @@ public final class PriceChartViewportPresetV1 {
 
   private PriceChartViewportPresetV1() {}
 
-  /** 解析范围并始终贴合最新蜡烛；不足最小可读宽度时由视口模型自动夹紧。 */
+  /** 解析范围并始终贴合最新蜡烛。 */
   public static PriceChartViewportV1 resolve(
       List<PriceChartProjectedSeriesV1.CandleV1> candles, RangeV1 range) {
-    Objects.requireNonNull(candles, "candles");
-    Objects.requireNonNull(range, "range");
-    int total = candles.size();
-    if (total == 0) {
-      return PriceChartViewportV1.initial(0);
-    }
-    if (range == RangeV1.ALL) {
-      return PriceChartViewportV1.create(total, total);
-    }
-    long latestDay = candles.get(total - 1).endDayId();
-    if (latestDay < 0L) {
-      throw new IllegalArgumentException("candle end day must be non-negative");
-    }
-    long cutoff = Math.max(0L, latestDay - range.days() + 1L);
-    int start = 0;
-    while (start < total && candles.get(start).endDayId() < cutoff) {
-      start++;
-    }
-    int visible = Math.max(1, total - start);
-    return PriceChartViewportV1.create(total, visible);
+    return PriceChartProjectionNativeAdapterV1.viewportPreset(candles, range);
   }
 }

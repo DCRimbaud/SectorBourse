@@ -11,10 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.Price;
 
 class PriceChartAxisModelV1Test {
+  @BeforeAll
+  static void installProjectionTransport() {
+    PriceChartTestSupportV1.installRenderSeriesStub();
+  }
+
   @Test
   void serializesNullableCandlesAndRebuildsImmutableAxisTicks() {
     List<PriceChartProjectedSeriesV1.CandleV1> candles = candles(3);
