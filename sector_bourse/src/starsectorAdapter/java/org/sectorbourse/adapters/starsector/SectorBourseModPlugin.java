@@ -276,7 +276,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     if (command == DiagnosticCommandV1.HELP) {
       return DiagnosticCommandV1.usage();
     }
-    String report = DiagnosticReportV1.render(command, persistenceStatus, null);
+    String report = DiagnosticReportV1.render(command, persistenceStatus);
     if (!command.writesReport()) {
       return report;
     }
