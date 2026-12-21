@@ -63,9 +63,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeMap;
-import org.sectorbourse.adapters.persistence.memory.MarginCapacitySnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.RuntimeLedgerSnapshotCodec;
-import org.sectorbourse.adapters.persistence.memory.StockBorrowPoolSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
@@ -127,7 +125,6 @@ import org.sectorbourse.contracts.risk.MarginCapacityEntryStatusV1;
 import org.sectorbourse.contracts.risk.MarginCapacityEntryV1;
 import org.sectorbourse.contracts.risk.MarginCapacityReserveCommandV1;
 import org.sectorbourse.contracts.risk.MarginCapacitySettleCommandV1;
-import org.sectorbourse.contracts.risk.MarginCapacitySnapshotV1;
 import org.sectorbourse.contracts.risk.StockBorrowContractStatusV1;
 import org.sectorbourse.contracts.risk.StockBorrowContractViewV1;
 import org.sectorbourse.contracts.risk.StockBorrowPoolViewV1;
@@ -11348,54 +11345,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
     }
     List<String> accountIds = requiredStringList(snapshot, "account_ids");
-    if (canonicalEncoding >= 4L && snapshot.containsKey("margin_capacity")) {
-      List<Map<String, Object>> marginSnapshots =
-          requiredObjectList(snapshot, "margin_capacity", "snapshot margin capacity");
-      if (marginSnapshots.isEmpty() || marginSnapshots.size() > 1_024) {
-        throw envelopeFailure("snapshot margin capacity journal count is invalid");
-      }
-      for (Map<String, Object> marginSnapshot : marginSnapshots) {
-        MarginCapacitySnapshotV1 decoded;
-        try {
-          decoded = MarginCapacitySnapshotCodec.decodeObject(marginSnapshot);
-        } catch (RuntimeException exception) {
-          throw envelopeFailure("snapshot margin capacity journal is invalid", exception);
-        }
-        if (!decoded.generationId().equals(responseObservation.generation)
-            || !accountIds.contains(decoded.accountId())) {
-          throw envelopeFailure("snapshot margin capacity journal is outside its runtime");
-        }
-      }
-    }
-    if (canonicalEncoding >= 5L && snapshot.containsKey("stock_borrow_pools")) {
-      Set<String> quoteInstruments = new java.util.LinkedHashSet<String>();
-      for (Map<String, Object> quote : requiredObjectList(snapshot, "quotes", "snapshot quotes")) {
-        if (!quoteInstruments.add(requiredText(quote, "instrument_id"))) {
-          throw envelopeFailure("snapshot quote instrument is duplicated");
-        }
-      }
-      List<Map<String, Object>> borrowPools =
-          requiredObjectList(snapshot, "stock_borrow_pools", "snapshot stock borrow pools");
-      if (borrowPools.isEmpty() || borrowPools.size() > 1_024) {
-        throw envelopeFailure("snapshot stock borrow pool count is invalid");
-      }
-      Set<String> poolIds = new java.util.LinkedHashSet<String>();
-      Set<String> poolInstruments = new java.util.LinkedHashSet<String>();
-      for (Map<String, Object> borrowPool : borrowPools) {
-        StockBorrowPoolSnapshotCodec.ValidatedSnapshotV1 decoded;
-        try {
-          decoded = StockBorrowPoolSnapshotCodec.validateObject(borrowPool);
-        } catch (RuntimeException exception) {
-          throw envelopeFailure("snapshot stock borrow pool is invalid", exception);
-        }
-        if (!poolIds.add(decoded.poolId())
-            || !poolInstruments.add(decoded.instrumentId())
-            || !quoteInstruments.contains(decoded.instrumentId())
-            || !accountIds.containsAll(decoded.contractAccountIds())) {
-          throw envelopeFailure("snapshot stock borrow pool is outside its runtime");
-        }
-      }
-    }
     if (canonicalEncoding >= 6L && snapshot.containsKey("short_position_books")) {
       List<Map<String, Object>> shortBooks =
           requiredObjectList(snapshot, "short_position_books", "snapshot short position books");
@@ -11482,49 +11431,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
       for (Map<String, Object> receipt : receipts) {
         validateTerminationReceiptSnapshot(receipt, responseObservation.generation.value(), 11L);
-      }
-    }
-
-    if (snapshot.containsKey("margin_capacity")) {
-      List<Map<String, Object>> marginSnapshots =
-          requiredObjectList(snapshot, "margin_capacity", "snapshot margin capacity");
-      if (marginSnapshots.isEmpty()) {
-        throw envelopeFailure("snapshot margin capacity journal count is invalid");
-      }
-      for (Map<String, Object> marginSnapshot : marginSnapshots) {
-        MarginCapacitySnapshotV1 decoded;
-        try {
-          decoded = MarginCapacitySnapshotCodec.decodeObject(marginSnapshot);
-        } catch (RuntimeException exception) {
-          throw envelopeFailure("snapshot margin capacity journal is invalid", exception);
-        }
-        if (!decoded.generationId().equals(responseObservation.generation)
-            || !accountIds.contains(decoded.accountId())) {
-          throw envelopeFailure("snapshot margin capacity journal is outside its runtime");
-        }
-      }
-    }
-
-    if (snapshot.containsKey("stock_borrow_pools")) {
-      List<Map<String, Object>> borrowPools =
-          requiredObjectList(snapshot, "stock_borrow_pools", "snapshot stock borrow pools");
-      if (borrowPools.isEmpty()) {
-        throw envelopeFailure("snapshot stock borrow pool count is invalid");
-      }
-      Set<String> poolIds = new java.util.LinkedHashSet<String>();
-      Set<String> poolInstruments = new java.util.LinkedHashSet<String>();
-      for (Map<String, Object> borrowPool : borrowPools) {
-        StockBorrowPoolSnapshotCodec.ValidatedSnapshotV1 decoded;
-        try {
-          decoded = StockBorrowPoolSnapshotCodec.validateObject(borrowPool);
-        } catch (RuntimeException exception) {
-          throw envelopeFailure("snapshot stock borrow pool is invalid", exception);
-        }
-        if (!poolIds.add(decoded.poolId())
-            || !poolInstruments.add(decoded.instrumentId())
-            || !accountIds.containsAll(decoded.contractAccountIds())) {
-          throw envelopeFailure("snapshot stock borrow pool is outside its runtime");
-        }
       }
     }
 
