@@ -1,9 +1,12 @@
 //! 公司生命周期目录迁移的无状态 ABI110。
 //!
-//! 职责：严格解析生命周期快照与迁移计划，调用 `sxb-application` 单源迁移算法，返回闭合快照与重绑定映射。
-//! 边界：只处理值型 JSON，不访问 live handle、运行时、存档或游戏 API；失败不返回部分结果。
+//! 职责：严格解析 camelCase typed 生命周期快照与迁移计划，调用 `sxb-application` 单源迁移算法，
+//! 返回同一 typed 快照对象与重绑定映射；Java 只做 DTO 映射与顶层哈希核对。
+//! 边界：只处理值型 wire，不访问 live handle、运行时、存档或游戏 API；Rust 重建并校验哈希与闭包。
 //! 失败语义：未知/缺失字段、错误 schema、非法快照、计划或身份闭包失败均返回稳定诊断码。
+//! 最近修改：2026-12-21。
 
+use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
@@ -12,7 +15,6 @@ use sxb_application::{
     CompanyCatalogLifecycleMigrationStatusV1, CompanyCatalogLifecyclePlanItemV1,
     CompanyCatalogLifecyclePlanV1,
 };
-use sxb_corporate::{decode_company_lifecycle_snapshot, encode_company_lifecycle_snapshot};
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-COMPANY-MIGRATION-REQUEST";
@@ -48,7 +50,7 @@ where
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Request {
     schema_version: u32,
-    snapshot_json: String,
+    snapshot: CompanyLifecycleSnapshotWireV1,
     plan: PlanRequest,
 }
 
@@ -92,7 +94,7 @@ struct AliasRequest {
 struct Response {
     schema_version: u32,
     status: &'static str,
-    snapshot_json: Option<String>,
+    snapshot: Option<CompanyLifecycleSnapshotWireV1>,
     snapshot_state_hash: Option<String>,
     state_hashes_by_legacy_hash: Option<BTreeMap<String, String>>,
     company_ids_by_legacy_id: Option<BTreeMap<String, String>>,
@@ -107,7 +109,7 @@ impl Response {
         Self {
             schema_version: SCHEMA_VERSION,
             status: "INVALID_INPUT",
-            snapshot_json: None,
+            snapshot: None,
             snapshot_state_hash: None,
             state_hashes_by_legacy_hash: None,
             company_ids_by_legacy_id: None,
@@ -137,7 +139,9 @@ pub(crate) fn evaluate_json(source: &str) -> String {
 }
 
 fn evaluate(request: &Request) -> Result<Response, Diagnostic> {
-    let snapshot = decode_company_lifecycle_snapshot(&request.snapshot_json)
+    let snapshot = request
+        .snapshot
+        .try_into_domain()
         .map_err(|_| SNAPSHOT_DIAGNOSTIC)?;
     let plan = CompanyCatalogLifecyclePlanV1 {
         items: request
@@ -165,13 +169,12 @@ fn evaluate(request: &Request) -> Result<Response, Diagnostic> {
     };
     let result = migrate_company_catalog_lifecycle(&snapshot, &plan)
         .map_err(|error| error.diagnostic_code())?;
-    let snapshot_json =
-        encode_company_lifecycle_snapshot(result.snapshot()).map_err(|_| SNAPSHOT_DIAGNOSTIC)?;
+    let snapshot = CompanyLifecycleSnapshotWireV1::from(result.snapshot());
     Ok(Response {
         schema_version: SCHEMA_VERSION,
         status: "MIGRATED",
         snapshot_state_hash: Some(result.snapshot().state_hash().to_owned()),
-        snapshot_json: Some(snapshot_json),
+        snapshot: Some(snapshot),
         state_hashes_by_legacy_hash: Some(result.state_hashes_by_legacy_hash().clone()),
         company_ids_by_legacy_id: Some(result.company_ids_by_legacy_id().clone()),
         event_hashes_by_legacy_hash: Some(result.event_hashes_by_legacy_hash().clone()),
@@ -199,7 +202,7 @@ const fn map_status(status: StatusRequest) -> CompanyCatalogLifecycleMigrationSt
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         serde_json::to_string(&Response::invalid(SERIALIZE_DIAGNOSTIC)).unwrap_or_else(|_| {
-            "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"snapshotJson\":null,\"snapshotStateHash\":null,\"stateHashesByLegacyHash\":null,\"companyIdsByLegacyId\":null,\"eventHashesByLegacyHash\":null,\"changedCompanies\":null,\"changedStates\":null,\"diagnosticCode\":\"SXB-COMPANY-MIGRATION-SERIALIZE\"}".to_owned()
+            "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"snapshot\":null,\"snapshotStateHash\":null,\"stateHashesByLegacyHash\":null,\"companyIdsByLegacyId\":null,\"eventHashesByLegacyHash\":null,\"changedCompanies\":null,\"changedStates\":null,\"diagnosticCode\":\"SXB-COMPANY-MIGRATION-SERIALIZE\"}".to_owned()
         })
     })
 }
@@ -207,6 +210,7 @@ fn serialize(response: Response) -> String {
 #[cfg(test)]
 mod tests {
     use super::evaluate_json;
+    use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
     use serde_json::{json, Value};
     use sxb_corporate::decode_company_lifecycle_snapshot;
 
@@ -232,9 +236,11 @@ mod tests {
         "eq.company.v1.e69c9ecf676f5f9d3570b647b22f60264472b85628cc0b7c9d";
 
     fn request() -> Value {
+        let source = decode_company_lifecycle_snapshot(SOURCE_JSON.trim_end_matches(['\r', '\n']))
+            .expect("source lifecycle fixture");
         json!({
             "schemaVersion": 1,
-            "snapshotJson": SOURCE_JSON.trim_end_matches(['\r', '\n']),
+            "snapshot": CompanyLifecycleSnapshotWireV1::from(&source),
             "plan": {
                 "items": [{
                     "legacyCompanyId": LEGACY_COMPANY_ID,
@@ -279,11 +285,9 @@ mod tests {
             response["eventHashesByLegacyHash"][LEGACY_EVENT_HASH],
             PORTABLE_EVENT_HASH
         );
-        let snapshot = decode_company_lifecycle_snapshot(
-            response["snapshotJson"]
-                .as_str()
-                .ok_or("snapshotJson is missing")?,
-        )?;
+        let snapshot_wire: CompanyLifecycleSnapshotWireV1 =
+            serde_json::from_value(response["snapshot"].clone())?;
+        let snapshot = snapshot_wire.try_into_domain()?;
         assert_eq!(snapshot.state_hash(), PORTABLE_SNAPSHOT_HASH);
         assert_eq!(snapshot.states()[0].state_hash(), PORTABLE_STATE_HASH);
         assert_eq!(snapshot.events()[0].event_hash(), PORTABLE_EVENT_HASH);
@@ -307,7 +311,7 @@ mod tests {
         let rejected = parse(&evaluate_json(&unknown.to_string()));
         assert_eq!(rejected["status"], "INVALID_INPUT");
         assert_eq!(rejected["diagnosticCode"], "SXB-COMPANY-MIGRATION-REQUEST");
-        assert!(rejected["snapshotJson"].is_null());
+        assert!(rejected["snapshot"].is_null());
 
         let mut missing_alias = request();
         missing_alias["plan"]["items"][0]
@@ -318,7 +322,7 @@ mod tests {
         assert_eq!(rejected["diagnosticCode"], "SXB-COMPANY-MIGRATION-REQUEST");
 
         let mut bad_snapshot = request();
-        bad_snapshot["snapshotJson"] = json!("{}");
+        bad_snapshot["snapshot"]["stateHash"] = json!("f".repeat(64));
         let rejected = parse(&evaluate_json(&bad_snapshot.to_string()));
         assert_eq!(rejected["diagnosticCode"], "SXB-COMPANY-MIGRATION-SNAPSHOT");
 

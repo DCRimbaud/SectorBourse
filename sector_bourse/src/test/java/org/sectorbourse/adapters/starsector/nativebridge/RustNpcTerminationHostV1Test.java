@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.CompanyLifecycleSnapshotCodec;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
@@ -1304,7 +1303,8 @@ class RustNpcTerminationHostV1Test {
               Collections.emptyList(),
               Collections.emptyList(),
               1L);
-      companySnapshotJson = CompanyLifecycleSnapshotCodec.encode(snapshot);
+      // side domain 载荷在 Java 层保持不透明；本 fake 只验证协议封套与对应 stateHash。
+      companySnapshotJson = "{}";
       companyId = companyState.identity().companyId();
       instrumentId = EquityInstrumentIdentityV1.forCompany(companyState.identity());
       feePolicy =

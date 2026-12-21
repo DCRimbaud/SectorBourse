@@ -1,5 +1,7 @@
 // 公司生命周期追加事件：记录前后状态、观察日、来源证据、策略和事件哈希。
 // 事件身份与幂等键唯一，前后状态必须属于同一公司并闭合到快照事件链。
+// 权威映射：fromAuthoritativeFields 原样保留 Rust wire 字段与 eventHash，不重新计算或校验闭包。
+// 最近修改：2026-12-21。
 package org.sectorbourse.contracts.company;
 
 import java.util.Objects;
@@ -64,6 +66,54 @@ public final class CompanyLifecycleEventV1 {
       throw new IllegalArgumentException("lifecycle event policy hash does not close");
     }
     this.eventHash = CompanyCanonicalHash.eventHash(this);
+  }
+
+  private CompanyLifecycleEventV1(
+      String eventId,
+      String idempotencyKey,
+      String companyId,
+      Optional<CompanyLifecycleStateV1> beforeState,
+      CompanyLifecycleStateV1 afterState,
+      long gameDay,
+      String sourceObservationHash,
+      CompanyLifecycleReasonCodeV1 reasonCode,
+      String policyHash,
+      String eventHash) {
+    this.eventId = eventId;
+    this.idempotencyKey = idempotencyKey;
+    this.companyId = companyId;
+    this.beforeState = beforeState;
+    this.afterState = afterState;
+    this.gameDay = gameDay;
+    this.sourceObservationHash = sourceObservationHash;
+    this.reasonCode = reasonCode;
+    this.policyHash = policyHash;
+    this.eventHash = eventHash;
+  }
+
+  /** 原样映射 Rust 已校验事件字段，不重算 eventHash 或重复状态闭包校验。 */
+  public static CompanyLifecycleEventV1 fromAuthoritativeFields(
+      String eventId,
+      String idempotencyKey,
+      String companyId,
+      Optional<CompanyLifecycleStateV1> beforeState,
+      CompanyLifecycleStateV1 afterState,
+      long gameDay,
+      String sourceObservationHash,
+      CompanyLifecycleReasonCodeV1 reasonCode,
+      String policyHash,
+      String eventHash) {
+    return new CompanyLifecycleEventV1(
+        eventId,
+        idempotencyKey,
+        companyId,
+        beforeState,
+        afterState,
+        gameDay,
+        sourceObservationHash,
+        reasonCode,
+        policyHash,
+        eventHash);
   }
 
   /**

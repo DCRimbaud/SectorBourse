@@ -2,7 +2,7 @@
  * 测试职责：以包内 fake LiveRuntimeClientV1.Transport 覆盖 ABI114/115/120/121 核心路径、
  * 同一 observation/fence 闭合、公司/新闻/停产投影、关闭句柄与非法响应拒绝。
  * 边界：标准 test source set 只加载已编译适配器类并注入内存 transport，不加载 DLL。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -36,7 +36,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.CompanyLifecycleSnapshotCodec;
 import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
@@ -45,7 +44,6 @@ import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleEventV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleHashV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
 import org.sectorbourse.contracts.company.CompanyMarketOwnership;
@@ -569,14 +567,7 @@ class RustHostRuntimeCoreContractTest {
               repeat('b'),
               CompanyLifecycleReasonCodeV1.COMPANY_REGISTERED,
               repeat('a'));
-      CompanyLifecycleSnapshotV1 lifecycle =
-          new CompanyLifecycleSnapshotV1(
-              Collections.singletonList(companyState),
-              Collections.singletonList(lifecycleEvent),
-              Collections
-                  .<org.sectorbourse.contracts.company.CompanyLifecycleBatchRecordV1>emptyList(),
-              1L);
-      String lifecycleJson = CompanyLifecycleSnapshotCodec.encode(lifecycle);
+      String lifecycleJson = "{}";
       IndustryDisruptionLedgerSnapshotV1 ledger =
           new IndustryDisruptionLedgerSnapshotV1(
               1L,

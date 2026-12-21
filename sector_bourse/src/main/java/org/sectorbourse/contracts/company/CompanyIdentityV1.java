@@ -2,6 +2,8 @@
 // 不变量：财团形式不得绑定独立市场，独立公司必须绑定市场身份；生成编号非负；展示键是资源键而非用户可见文本。
 // 不可变且线程安全；withGeneration 在保持业务身份不变的前提下派生新代际身份。
 // 构造失败语义：必需参数为空或格式非法时抛出异常，绝不产生带空哈希的半成品身份。
+// 权威映射：fromAuthoritativeFields 原样保留 Rust 已校验的公司身份字段，不重复派生或闭包校验。
+// 最近修改：2026-12-21。
 
 package org.sectorbourse.contracts.company;
 
@@ -113,6 +115,48 @@ public final class CompanyIdentityV1 {
             ? CompanyCanonicalHash.companyId(
                 aggregationKind, this.factionId, this.normalizedSector, this.independentMarketId)
             : requireCanonicalCompanyId(explicitCompanyId, aggregationKind);
+  }
+
+  private CompanyIdentityV1(
+      String companyId,
+      CompanyAggregationKindV1 aggregationKind,
+      String factionId,
+      String normalizedSector,
+      Optional<String> independentMarketId,
+      long generation,
+      String displayNameKey,
+      Optional<CompanyCatalogOriginV1> catalogOrigin,
+      boolean authoritative) {
+    this.companyId = companyId;
+    this.aggregationKind = aggregationKind;
+    this.factionId = factionId;
+    this.normalizedSector = normalizedSector;
+    this.independentMarketId = independentMarketId;
+    this.generation = generation;
+    this.displayNameKey = displayNameKey;
+    this.catalogOrigin = catalogOrigin;
+  }
+
+  /** 原样映射 Rust 已校验的公司身份字段，不重新派生 companyId 或执行身份闭包校验。 */
+  public static CompanyIdentityV1 fromAuthoritativeFields(
+      String companyId,
+      CompanyAggregationKindV1 aggregationKind,
+      String factionId,
+      String normalizedSector,
+      Optional<String> independentMarketId,
+      long generation,
+      String displayNameKey,
+      Optional<CompanyCatalogOriginV1> catalogOrigin) {
+    return new CompanyIdentityV1(
+        companyId,
+        aggregationKind,
+        factionId,
+        normalizedSector,
+        independentMarketId,
+        generation,
+        displayNameKey,
+        catalogOrigin,
+        true);
   }
 
   /** 从正式目录来源身份创建可移植目录公司身份。 */
