@@ -2,6 +2,7 @@
 //!
 //! 职责：严格解析政策、分类批次、目录和公司身份，调用 `sxb-application`，并返回闭合 DTO。
 //! 边界：不读取运行时句柄、游戏 API、文件或存档；所有业务规则和规范哈希由 Rust owner 产出。
+//! 最近修改：2026-12-21。
 
 use serde::{Deserialize, Serialize};
 use sxb_application::{
@@ -14,7 +15,8 @@ use sxb_application::{
     EconomyCompanyProjectionObservationFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
     EconomyCompanyProjectionPolicyFactV1, EconomyCompanyProjectionPolicyV1,
     EconomyCompanyProjectionSourceV1, EconomyCompanyProjectionV1, EconomyIndustryKindV1,
-    EconomyMetricAggregateV1, EquityInstrumentLinkV1,
+    EconomyMetricAggregateV1, EquityInstrumentLinkV1, IndustryDisruptionClassificationV1,
+    IndustryDisruptionObservationV1,
 };
 use sxb_application::{
     EconomyAggregationKindV1, EconomyClassificationStatusV1, EconomySectorRoleV1,
@@ -58,7 +60,7 @@ enum ProjectionRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct PolicyRequest {
+pub(crate) struct PolicyRequest {
     policy_version: String,
     eligible_roles: Vec<String>,
     eligible_kinds: Vec<String>,
@@ -70,7 +72,7 @@ struct PolicyRequest {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ClassificationBatchRequest {
+pub(crate) struct ClassificationBatchRequest {
     classification_hash: String,
     results: Vec<ClassificationRequest>,
 }
@@ -113,12 +115,14 @@ struct ObservationRequest {
     income_minor_units: Option<i64>,
     upkeep_minor_units: Option<i64>,
     disrupted_days_milli: Option<i64>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
     observation_hash: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CatalogEntryRequest {
+pub(crate) struct CatalogEntryRequest {
     company_id: String,
     profile_id: String,
     source_mod_id: String,
@@ -506,7 +510,7 @@ impl ProjectionInstrumentView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct InstrumentLinkView {
+pub(crate) struct InstrumentLinkView {
     company: CompanyView,
     instrument_spec: InstrumentSpecView,
     listing_game_day: i64,
@@ -514,7 +518,7 @@ struct InstrumentLinkView {
 }
 
 impl InstrumentLinkView {
-    fn try_from_link(
+    pub(crate) fn try_from_link(
         link: &EquityInstrumentLinkV1,
     ) -> Result<Self, EconomyCompanyProjectionErrorV1> {
         Ok(Self {
@@ -665,7 +669,7 @@ fn evaluate(
     }
 }
 
-fn prepare_policy(
+pub(crate) fn prepare_policy(
     request: PolicyRequest,
 ) -> Result<EconomyCompanyProjectionPolicyFactV1, EconomyCompanyProjectionErrorV1> {
     let eligible_roles = request
@@ -692,23 +696,46 @@ fn prepare_policy(
     })
 }
 
+pub(crate) fn prepare_classification_batch_with_disruptions(
+    request: ClassificationBatchRequest,
+) -> Result<
+    (
+        EconomyCompanyProjectionClassificationBatchFactV1,
+        Vec<IndustryDisruptionClassificationV1>,
+    ),
+    EconomyCompanyProjectionErrorV1,
+> {
+    let mut results = Vec::with_capacity(request.results.len());
+    let mut disruptions = Vec::with_capacity(request.results.len());
+    for result in request.results {
+        let (fact, disruption) = prepare_classification(result)?;
+        results.push(fact);
+        disruptions.push(disruption);
+    }
+    Ok((
+        EconomyCompanyProjectionClassificationBatchFactV1 {
+            classification_hash: request.classification_hash,
+            results,
+        },
+        disruptions,
+    ))
+}
+
 fn prepare_classification_batch(
     request: ClassificationBatchRequest,
 ) -> Result<EconomyCompanyProjectionClassificationBatchFactV1, EconomyCompanyProjectionErrorV1> {
-    let results = request
-        .results
-        .into_iter()
-        .map(prepare_classification)
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(EconomyCompanyProjectionClassificationBatchFactV1 {
-        classification_hash: request.classification_hash,
-        results,
-    })
+    prepare_classification_batch_with_disruptions(request).map(|(batch, _)| batch)
 }
 
 fn prepare_classification(
     request: ClassificationRequest,
-) -> Result<EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1> {
+) -> Result<
+    (
+        EconomyCompanyProjectionClassificationFactV1,
+        IndustryDisruptionClassificationV1,
+    ),
+    EconomyCompanyProjectionErrorV1,
+> {
     let status = match request.status.as_str() {
         "CLASSIFIED" => EconomyClassificationStatusV1::Classified,
         "UNCLASSIFIED" => EconomyClassificationStatusV1::Unclassified,
@@ -723,41 +750,58 @@ fn prepare_classification(
         _ => return Err(EconomyCompanyProjectionErrorV1::InvalidInput),
     };
     let observation = request.observation;
-    Ok(EconomyCompanyProjectionClassificationFactV1 {
-        classification_hash: request.classification_hash,
-        status,
-        role,
-        aggregation_key: EconomyCompanyProjectionAggregationKeyFactV1 {
-            kind: aggregation_kind,
-            faction_id: request.aggregation_key.faction_id,
-            normalized_faction_id: request.aggregation_key.normalized_faction_id,
-            aggregation_identity: request.aggregation_key.aggregation_identity,
-            key_hash: request.aggregation_key.key_hash,
-        },
-        observation: EconomyCompanyProjectionObservationFactV1 {
-            market_id: observation.market_id,
-            faction_id: observation.faction_id,
-            normalized_faction_id: observation.normalized_faction_id,
-            industry_id: observation.industry_id,
-            normalized_industry_id: observation.normalized_industry_id,
-            source_quantity: observation.source_quantity,
-            kind: parse_industry_kind(&observation.kind)?,
-            operational_evidence: EconomyCompanyProjectionOperationalEvidenceFactV1 {
-                player_owned: observation.player_owned,
-                functional: observation.functional,
-                disrupted: observation.disrupted,
-                building: observation.building,
-                upgrading: observation.upgrading,
+    let disruption_observation = IndustryDisruptionObservationV1 {
+        market_id: observation.market_id.clone(),
+        industry_id: observation.industry_id.clone(),
+        monthly_income_minor_units: observation.income_minor_units,
+        remaining_disrupted_days_milli: observation.disrupted_days_milli,
+        permanent_damage_minor_units: observation.permanent_damage_minor_units,
+        restart_cost_minor_units: observation.restart_cost_minor_units,
+        functional: observation.functional,
+        disrupted: observation.disrupted,
+    };
+    let classification_hash = request.classification_hash;
+    Ok((
+        EconomyCompanyProjectionClassificationFactV1 {
+            classification_hash: classification_hash.clone(),
+            status,
+            role,
+            aggregation_key: EconomyCompanyProjectionAggregationKeyFactV1 {
+                kind: aggregation_kind,
+                faction_id: request.aggregation_key.faction_id,
+                normalized_faction_id: request.aggregation_key.normalized_faction_id,
+                aggregation_identity: request.aggregation_key.aggregation_identity,
+                key_hash: request.aggregation_key.key_hash,
             },
-            income_minor_units: observation.income_minor_units,
-            upkeep_minor_units: observation.upkeep_minor_units,
-            disrupted_days_milli: observation.disrupted_days_milli,
-            observation_hash: observation.observation_hash,
+            observation: EconomyCompanyProjectionObservationFactV1 {
+                market_id: observation.market_id,
+                faction_id: observation.faction_id,
+                normalized_faction_id: observation.normalized_faction_id,
+                industry_id: observation.industry_id,
+                normalized_industry_id: observation.normalized_industry_id,
+                source_quantity: observation.source_quantity,
+                kind: parse_industry_kind(&observation.kind)?,
+                operational_evidence: EconomyCompanyProjectionOperationalEvidenceFactV1 {
+                    player_owned: observation.player_owned,
+                    functional: observation.functional,
+                    disrupted: observation.disrupted,
+                    building: observation.building,
+                    upgrading: observation.upgrading,
+                },
+                income_minor_units: observation.income_minor_units,
+                upkeep_minor_units: observation.upkeep_minor_units,
+                disrupted_days_milli: observation.disrupted_days_milli,
+                observation_hash: observation.observation_hash,
+            },
         },
-    })
+        IndustryDisruptionClassificationV1 {
+            classification_hash,
+            observation: disruption_observation,
+        },
+    ))
 }
 
-fn prepare_catalog(
+pub(crate) fn prepare_catalog(
     request: Vec<CatalogEntryRequest>,
 ) -> Result<Vec<CompanyCatalogEntryV1>, EconomyCompanyProjectionErrorV1> {
     request

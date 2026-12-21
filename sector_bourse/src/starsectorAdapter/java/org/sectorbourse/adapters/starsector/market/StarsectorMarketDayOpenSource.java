@@ -1,8 +1,9 @@
 /*
  * 职责：从主线程实时经济观察采集 ABI117 原始日开输入和参与者证据。
  * 输入：当前日、精确 instrument 集合、generation、tick 节奏、流动性和公司策略。
- * 边界：只输出原始 OBSERVED/FROZEN lane，不构造最终报价、预算、哈希或 lane 状态；
+ * 边界：只输出原始 OBSERVED/FROZEN lane，不选择或重排、不构造最终报价、预算、哈希或 lane 状态；
  * 旧完整开盘包入口保持 fail closed，最终市场状态只能由 Rust live handle 提交。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -17,24 +18,17 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.starsector.StarsectorCompanySettings;
-import org.sectorbourse.adapters.starsector.StarsectorMarketRuntimeSettings;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorConflictAdaptationEngineV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorParticipantFlowCalculatorV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorParticipantMarketDayPlanPortV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
+import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanV1;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanner;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapValuationPortV1;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1.IndustryDisruptionValuationPortV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -50,6 +44,8 @@ import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.ProjectionPortV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 
@@ -60,17 +56,6 @@ import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
  */
 public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV1 {
   private static final Logger LOG = Logger.getLogger(StarsectorMarketDayOpenSource.class);
-  private static final ProductionPublicSignalPortV1 NO_PUBLIC_SIGNALS =
-      new ProductionPublicSignalPortV1() {
-        @Override
-        public Map<String, PublicMarketSignalBatchV1> observe(
-            SectorAPI sector,
-            GameEconomySnapshot economy,
-            org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1 projections,
-            long gameDay) {
-          return Collections.emptyMap();
-        }
-      };
   private static final long RAW_TICK_ALLOCATION_POLICY_VERSION = 1L;
   private static final long RAW_TICK_SHARE_FACTOR_PPM = 1_000_000L;
   private static final StarsectorMarketLiquidityBootstrapProjectionV1
@@ -78,6 +63,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
 
   private final SectorAPI sector;
   private final GenerationId generationId;
+  private final CampaignStartConfigurationV1 campaignStartConfiguration;
   private final int ticksPerDay;
   private final StarsectorEconomyObserver economyObserver;
   private final ProjectionPortV1 projectionPort;
@@ -85,9 +71,9 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final long bootstrapSharesOutstandingUnits;
   private final Price bootstrapFallbackPrice;
-  private final NpcEquityBootstrapPlanner bootstrapPlanner;
+  private final NpcEquityBootstrapValuationPolicyV1 bootstrapValuationPolicy;
+  private final StarsectorNpcEquityBootstrapClientV1 bootstrapClient;
   private final ProductionPublicSignalPortV1 publicSignalPort;
-  private final IndustryDisruptionValuationPortV1 industryDisruptionValuation;
   private final ParticipantMarketBootstrapServiceV1 participantBootstrapService =
       new ParticipantMarketBootstrapServiceV1(
           StarsectorPublicMarketSignalInterpreterPortV1.INSTANCE,
@@ -95,248 +81,28 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
           StarsectorConflictAdaptationEngineV1.INSTANCE,
           StarsectorParticipantMarketDayPlanPortV1.INSTANCE);
 
-  /** 创建实时开日来源；所需依赖不能为空，且 {@code ticksPerDay} 必须有效。 */
-  public StarsectorMarketDayOpenSource(
-      SectorAPI sector, GenerationId generationId, int ticksPerDay) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        StarsectorCompanySettings.loadProjectionPolicy(),
-        StarsectorCompanySettings.loadBootstrapSharesOutstanding(),
-        StarsectorCompanySettings.loadBootstrapFallbackPrice(),
-        StarsectorCompanySettings.loadBootstrapValuationPolicy(),
-        StarsectorMarketRuntimeSettings.loadBoardLotSize());
-  }
-
-  /** 使用当前会话精确公司配置创建实时开日来源。 */
-  public StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      long bootstrapSharesOutstandingUnits,
-      Price bootstrapFallbackPrice) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        projectionPolicy,
-        bootstrapSharesOutstandingUnits,
-        bootstrapFallbackPrice,
-        StarsectorCompanySettings.loadBootstrapValuationPolicy(),
-        StarsectorMarketRuntimeSettings.loadBoardLotSize());
-  }
-
-  /** 使用当前会话精确公司、面值与 board lot 配置创建实时开日来源。 */
-  public StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      long bootstrapSharesOutstandingUnits,
-      Price bootstrapFallbackPrice,
-      NpcEquityBootstrapValuationPortV1 bootstrapValuationPolicy,
-      long boardLotSize) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        new StarsectorEconomyObserver(),
-        StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
-        new NpcEquityBootstrapPlanner(
-            StarsectorEquityValuationPortV1.INSTANCE,
-            StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
-            boardLotSize,
-            bootstrapValuationPolicy,
-            CompanyCatalogSettings.load(),
-            StarsectorEquityMarketLiquidityPolicyProjectionV1.INSTANCE,
-            StarsectorCompanyObservationFactoryV1.INSTANCE),
-        projectionPolicy,
-        bootstrapSharesOutstandingUnits,
-        bootstrapFallbackPrice,
-        bootstrapValuationPolicy,
-        boardLotSize,
-        CompanyCatalogSettings.load(),
-        NO_PUBLIC_SIGNALS);
-  }
-
-  /** 创建带生产公开信号来源的实时开日来源。 */
-  public StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      long bootstrapSharesOutstandingUnits,
-      Price bootstrapFallbackPrice,
-      NpcEquityBootstrapValuationPortV1 bootstrapValuationPolicy,
-      long boardLotSize,
-      ProductionPublicSignalPortV1 publicSignalPort) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        new StarsectorEconomyObserver(),
-        StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
-        new NpcEquityBootstrapPlanner(
-            StarsectorEquityValuationPortV1.INSTANCE,
-            StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE,
-            boardLotSize,
-            bootstrapValuationPolicy,
-            CompanyCatalogSettings.load(),
-            StarsectorEquityMarketLiquidityPolicyProjectionV1.INSTANCE,
-            StarsectorCompanyObservationFactoryV1.INSTANCE),
-        projectionPolicy,
-        bootstrapSharesOutstandingUnits,
-        bootstrapFallbackPrice,
-        bootstrapValuationPolicy,
-        boardLotSize,
-        CompanyCatalogSettings.load(),
-        publicSignalPort);
-  }
-
   /** 仅使用存档冻结开局配置创建后续开盘来源，当前设置不参与参数重建。 */
   public StarsectorMarketDayOpenSource(
       SectorAPI sector,
       GenerationId generationId,
       CampaignStartConfigurationV1 configuration,
       ProductionPublicSignalPortV1 publicSignalPort) {
-    this(
-        sector,
-        generationId,
-        configuration.ticksPerDay(),
-        configuration.companyProjectionPolicy(),
-        configuration.bootstrapSharesOutstandingUnits(),
-        configuration.bootstrapFallbackPrice(),
-        org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings.resolveValuationPolicy(
-            configuration),
-        configuration.boardLotSize(),
-        publicSignalPort);
-  }
-
-  /** 为测试和未来适配器注入纯规划依赖。 */
-  StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      StarsectorEconomyObserver economyObserver,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapPlanner bootstrapPlanner) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        economyObserver,
-        projectionPort,
-        bootstrapPlanner,
-        EconomyCompanyProjectionPolicyV1.defaultPolicy(),
-        NpcEquityBootstrapPlanner.BOOTSTRAP_SHARES_OUTSTANDING_UNITS,
-        Price.ofRaw(10_000L),
-        new StarsectorNpcEquityBootstrapValuationPortV1(),
-        1L);
-  }
-
-  StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      StarsectorEconomyObserver economyObserver,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapPlanner bootstrapPlanner,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      long bootstrapSharesOutstandingUnits,
-      Price bootstrapFallbackPrice,
-      NpcEquityBootstrapValuationPortV1 bootstrapValuationPolicy,
-      long boardLotSize) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        economyObserver,
-        projectionPort,
-        bootstrapPlanner,
-        projectionPolicy,
-        bootstrapSharesOutstandingUnits,
-        bootstrapFallbackPrice,
-        bootstrapValuationPolicy,
-        boardLotSize,
-        CompanyCatalogV1.empty(),
-        NO_PUBLIC_SIGNALS);
-  }
-
-  StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      StarsectorEconomyObserver economyObserver,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapPlanner bootstrapPlanner,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      long bootstrapSharesOutstandingUnits,
-      Price bootstrapFallbackPrice,
-      NpcEquityBootstrapValuationPortV1 bootstrapValuationPolicy,
-      long boardLotSize,
-      CompanyCatalogV1 companyCatalog,
-      ProductionPublicSignalPortV1 publicSignalPort) {
-    this(
-        sector,
-        generationId,
-        ticksPerDay,
-        economyObserver,
-        projectionPort,
-        bootstrapPlanner,
-        projectionPolicy,
-        bootstrapSharesOutstandingUnits,
-        bootstrapFallbackPrice,
-        bootstrapValuationPolicy,
-        boardLotSize,
-        companyCatalog,
-        publicSignalPort,
-        StarsectorIndustryDisruptionValuationPortV1.INSTANCE);
-  }
-
-  StarsectorMarketDayOpenSource(
-      SectorAPI sector,
-      GenerationId generationId,
-      int ticksPerDay,
-      StarsectorEconomyObserver economyObserver,
-      ProjectionPortV1 projectionPort,
-      NpcEquityBootstrapPlanner bootstrapPlanner,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      long bootstrapSharesOutstandingUnits,
-      Price bootstrapFallbackPrice,
-      NpcEquityBootstrapValuationPortV1 bootstrapValuationPolicy,
-      long boardLotSize,
-      CompanyCatalogV1 companyCatalog,
-      ProductionPublicSignalPortV1 publicSignalPort,
-      IndustryDisruptionValuationPortV1 industryDisruptionValuation) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
-    if (ticksPerDay < 1 || ticksPerDay > 4096) {
-      throw new IllegalArgumentException("ticksPerDay must be between 1 and 4096");
-    }
-    this.ticksPerDay = ticksPerDay;
-    this.economyObserver = Objects.requireNonNull(economyObserver, "economyObserver");
-    this.projectionPort = Objects.requireNonNull(projectionPort, "projectionPort");
-    this.companyCatalog = Objects.requireNonNull(companyCatalog, "companyCatalog");
-    this.projectionPolicy = Objects.requireNonNull(projectionPolicy, "projectionPolicy");
-    if (bootstrapSharesOutstandingUnits <= 0L) {
-      throw new IllegalArgumentException("bootstrapSharesOutstandingUnits must be positive");
-    }
-    this.bootstrapSharesOutstandingUnits = bootstrapSharesOutstandingUnits;
-    this.bootstrapFallbackPrice =
-        Objects.requireNonNull(bootstrapFallbackPrice, "bootstrapFallbackPrice");
-    if (bootstrapFallbackPrice.raw() <= 0L) {
-      throw new IllegalArgumentException("bootstrapFallbackPrice must be positive");
-    }
-    if (boardLotSize <= 0L) {
-      throw new IllegalArgumentException("boardLotSize must be positive");
-    }
-    Objects.requireNonNull(bootstrapValuationPolicy, "bootstrapValuationPolicy");
-    this.bootstrapPlanner = Objects.requireNonNull(bootstrapPlanner, "bootstrapPlanner");
+    this.campaignStartConfiguration = Objects.requireNonNull(configuration, "configuration");
+    this.ticksPerDay = configuration.ticksPerDay();
+    this.economyObserver = new StarsectorEconomyObserver();
+    this.projectionPort = StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE;
+    this.companyCatalog = CompanyCatalogSettings.load();
+    this.projectionPolicy =
+        Objects.requireNonNull(configuration.companyProjectionPolicy(), "companyProjectionPolicy");
+    this.bootstrapSharesOutstandingUnits = configuration.bootstrapSharesOutstandingUnits();
+    this.bootstrapFallbackPrice = configuration.bootstrapFallbackPrice();
+    this.bootstrapValuationPolicy =
+        org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings.resolveValuationPolicy(
+            configuration);
+    this.bootstrapClient = StarsectorNpcEquityBootstrapClientV1.INSTANCE;
     this.publicSignalPort = Objects.requireNonNull(publicSignalPort, "publicSignalPort");
-    this.industryDisruptionValuation =
-        Objects.requireNonNull(industryDisruptionValuation, "industryDisruptionValuation");
   }
 
   /** 已退役的完整下一日交易包入口；生产调用 fail closed，改用 {@link #observeRawNextDay}。 */
@@ -358,7 +124,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
    * 为下一市场日收集原始观察和冻结策略输入，不构造任何最终报价、预算、哈希或 lane 状态。
    *
    * @param currentDayId 当前已提交市场日
-   * @param currentMarkets 当前已提交 lane 投影，仅用于参与者上下文和前一快照身份
+   * @param currentMarkets 按工具身份排序的当前已提交 lane 投影，仅用于参与者上下文和前一快照身份
    * @return 可直接放入 ABI117 请求的严格原始观察
    */
   public RawDayOpenPlanV1 observeRawNextDay(
@@ -369,38 +135,45 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     }
     long targetDay = Math.addExact(currentDayId, 1L);
     List<String> instrumentIds = new ArrayList<String>(currentMarkets.keySet());
-    Collections.sort(instrumentIds);
-    return observeRawDay(targetDay, instrumentIds, currentMarkets);
+    return observeRawDay(targetDay, instrumentIds, currentMarkets, null);
   }
 
   /**
    * 为新存档首个市场日收集与下一日相同格式的原始观察，不构造最终报价、预算、哈希或 lane 状态。
    *
    * @param dayId 首日市场日
-   * @param instrumentIds 已选定的初始股票工具
+   * @param bootstrapMarkets Rust ABI126 已截取、排序并附带证据的初始市场列表
    * @return 可直接提交给 Rust 首日 bootstrap 的原始观察
    */
-  public RawDayOpenPlanV1 observeRawInitialDay(long dayId, List<String> instrumentIds) {
-    Objects.requireNonNull(instrumentIds, "instrumentIds");
-    if (dayId < 0L || instrumentIds.isEmpty()) {
+  public RawDayOpenPlanV1 observeRawInitialDay(
+      long dayId, List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets) {
+    Objects.requireNonNull(bootstrapMarkets, "bootstrapMarkets");
+    if (dayId < 0L || bootstrapMarkets.isEmpty()) {
       throw new IllegalArgumentException("dayId must be non-negative and instruments non-empty");
     }
-    List<String> sortedInstrumentIds = new ArrayList<String>(instrumentIds);
-    Collections.sort(sortedInstrumentIds);
+    List<String> instrumentIds = new ArrayList<String>(bootstrapMarkets.size());
+    Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections =
+        new LinkedHashMap<String, NpcEquityBootstrapPlanV1.SelectionV1>();
+    for (NpcEquityBootstrapPlanV1.SelectionV1 selection : bootstrapMarkets) {
+      instrumentIds.add(selection.instrumentId());
+      selections.put(selection.instrumentId(), selection);
+    }
     return observeRawDay(
         dayId,
-        sortedInstrumentIds,
-        java.util.Collections.<String, FillStagedCommitMarketStateV1>emptyMap());
+        instrumentIds,
+        java.util.Collections.<String, FillStagedCommitMarketStateV1>emptyMap(),
+        selections);
   }
 
   private RawDayOpenPlanV1 observeRawDay(
       long targetDay,
       List<String> instrumentIds,
-      Map<String, FillStagedCommitMarketStateV1> currentMarkets) {
-    DayInputs inputs = collectDayInputs(targetDay, instrumentIds);
+      Map<String, FillStagedCommitMarketStateV1> currentMarkets,
+      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
+    DayInputs inputs = collectDayInputs(targetDay, instrumentIds, initialSelections);
     List<Object> lanes = new ArrayList<Object>();
-    TreeMap<String, ParticipantMarketContextV1> contexts =
-        new TreeMap<String, ParticipantMarketContextV1>();
+    Map<String, ParticipantMarketContextV1> contexts =
+        new LinkedHashMap<String, ParticipantMarketContextV1>();
     for (String instrumentId : instrumentIds) {
       NpcEquityBootstrapPlanV1.SelectionV1 selection = inputs.selections.get(instrumentId);
       FillStagedCommitMarketStateV1 current = currentMarkets.get(instrumentId);
@@ -428,7 +201,10 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         targetDay, LiveRuntimeJsonWriteV1.write(root), Collections.unmodifiableMap(contexts));
   }
 
-  private DayInputs collectDayInputs(long targetDay, List<String> currentInstrumentIds) {
+  private DayInputs collectDayInputs(
+      long targetDay,
+      List<String> currentInstrumentIds,
+      Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
     boolean catalogMode =
         !companyCatalog.entries().isEmpty()
             && CompanyCatalogIdentityModeV1.catalogMarketSet(currentInstrumentIds);
@@ -437,24 +213,30 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     EconomyCompanyProjectionBatchV1 projections =
         projectionPort.project(
             economy.classification(), projectionPolicy, activeCatalog, targetDay);
-    Map<String, IndustryDisruptionProjectionV1> disruptionsByInstrument =
-        industryDisruptionValuation.projectForCompanies(projections, economy.classification());
-    NpcEquityBootstrapPlanV1 plan =
-        bootstrapPlanner.plan(
-            projections,
-            disruptionsByInstrument,
-            targetDay,
-            bootstrapFallbackPrice,
-            bootstrapSharesOutstandingUnits);
+    Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections =
+        new LinkedHashMap<String, NpcEquityBootstrapPlanV1.SelectionV1>();
+    if (initialSelections != null) {
+      selections.putAll(initialSelections);
+    } else {
+      NpcEquityBootstrapPlanV1 plan =
+          bootstrapClient
+              .plan(
+                  economy.classification(),
+                  projectionPolicy,
+                  activeCatalog,
+                  targetDay,
+                  bootstrapValuationPolicy,
+                  bootstrapFallbackPrice,
+                  campaignStartConfiguration)
+              .plan();
+      for (NpcEquityBootstrapPlanV1.SelectionV1 selection : plan.selections()) {
+        selections.put(selection.instrumentId(), selection);
+      }
+    }
     Map<String, PublicMarketSignalBatchV1> signalBatches =
         Objects.requireNonNull(
             publicSignalPort.observe(sector, economy, projections, targetDay),
             "publicSignalBatches");
-    Map<String, NpcEquityBootstrapPlanV1.SelectionV1> selections =
-        new LinkedHashMap<String, NpcEquityBootstrapPlanV1.SelectionV1>();
-    for (NpcEquityBootstrapPlanV1.SelectionV1 selection : plan.selections()) {
-      selections.put(selection.instrumentId(), selection);
-    }
     return new DayInputs(selections, signalBatches);
   }
 
@@ -725,7 +507,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       return dayJson;
     }
 
-    /** 返回下一轮参与者规划需要的上下文，按标的排序。 */
+    /** 返回与 Rust 已排序原始 lanes 同序的下一轮参与者规划上下文。 */
     public Map<String, ParticipantMarketContextV1> participantContexts() {
       return contexts;
     }

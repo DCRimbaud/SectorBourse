@@ -1,7 +1,7 @@
 /*
  * 职责：静态验证可加载 Mod 入口、Ability/Plugin、adapter 窄边界和本地化目录契约。
  * 边界：测试只读取源码与资源，不启动游戏或访问正式存档；任一入口或键集合漂移都应在此失败。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.integration;
 
@@ -98,6 +98,50 @@ class GameEntryContractTest {
                 "org/sectorbourse/bootstrap/runtime/CompanyCatalogMigrationUiLogic.java")));
     assertNoLegacyCompanyCatalogMigrationPath(coreRoot);
     assertNoLegacyCompanyCatalogMigrationPath(PROJECT_ROOT.resolve("src/starsectorAdapter/java"));
+  }
+
+  @Test
+  void legacyNpcEquityPlannerAndIndependentPortsStayDeleted() throws IOException {
+    String[] removed =
+        new String[] {
+          "src/main/java/org/sectorbourse/bootstrap/runtime/NpcEquityBootstrapPlanner.java",
+          "src/main/java/org/sectorbourse/bootstrap/runtime/NpcEquityBootstrapPlanV1.java",
+          "src/main/java/org/sectorbourse/bootstrap/runtime/NpcEquityBootstrapValuationPortV1.java",
+          "src/main/java/org/sectorbourse/bootstrap/runtime/SessionRuntimeDigest.java",
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+              + "StarsectorEquityValuationPortV1.java",
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+              + "StarsectorNpcEquityBootstrapValuationPortV1.java",
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+              + "StarsectorEquityMarketLiquidityPolicyProjectionV1.java",
+          "src/test/java/org/sectorbourse/bootstrap/runtime/NpcEquityBootstrapPlannerTest.java"
+        };
+    for (String relative : removed) {
+      assertTrue(Files.notExists(PROJECT_ROOT.resolve(relative)), relative);
+    }
+    assertTrue(
+        Files.exists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                    + "StarsectorNpcEquityBootstrapClientV1.java")));
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
+    assertTrue(bridge.contains("LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP = 126"));
+    assertFalse(bridge.contains("LIVE_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY"));
+    assertFalse(bridge.contains("LIVE_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION"));
+    assertFalse(bridge.contains("LIVE_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY"));
+    assertFalse(bridge.contains("LIVE_OPERATION_EVALUATE_EQUITY_VALUATION"));
+    String[] retiredRustAbi =
+        new String[] {
+          "rust/crates/sxb-abi/src/live_runtime_equity_valuation.rs",
+          "rust/crates/sxb-abi/src/live_runtime_equity_market_liquidity_policy.rs",
+          "rust/crates/sxb-abi/src/live_runtime_npc_equity_bootstrap.rs"
+        };
+    for (String relative : retiredRustAbi) {
+      assertTrue(Files.notExists(PROJECT_ROOT.resolve(relative)), relative);
+    }
   }
 
   @Test
@@ -3242,7 +3286,7 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/persistence/"
                 + "StarsectorFreshSessionBootstrap.java");
 
-    assertTrue(bootstrap.contains("NpcEquityBootstrapPlanner"));
+    assertTrue(bootstrap.contains("StarsectorNpcEquityBootstrapClientV1"));
     assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
     assertTrue(
         bootstrap.contains("CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load()"));
@@ -3299,10 +3343,10 @@ class GameEntryContractTest {
     assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project"));
     assertTrue(bootstrap.contains("companyPolicy, companyCatalog, day"));
     assertTrue(dayOpen.contains("CampaignStartConfigurationV1 configuration"));
-    assertTrue(dayOpen.contains("StarsectorCompanySettings.loadProjectionPolicy()"));
-    assertTrue(dayOpen.contains("StarsectorCompanySettings.loadBootstrapSharesOutstanding()"));
-    assertTrue(dayOpen.contains("StarsectorCompanySettings.loadBootstrapFallbackPrice()"));
-    assertTrue(dayOpen.contains("StarsectorCompanySettings.loadBootstrapValuationPolicy()"));
+    assertTrue(dayOpen.contains("configuration.companyProjectionPolicy()"));
+    assertTrue(dayOpen.contains("configuration.bootstrapSharesOutstandingUnits()"));
+    assertTrue(dayOpen.contains("configuration.bootstrapFallbackPrice()"));
+    assertTrue(dayOpen.contains("resolveValuationPolicy("));
     assertTrue(dayOpen.contains("projectionPolicy"));
   }
 
@@ -3717,8 +3761,12 @@ class GameEntryContractTest {
     assertFalse(source.contains("EconomyCompanyProjectionService"));
     assertTrue(source.contains("CompanyCatalogIdentityModeV1.catalogMarketSet"));
     assertTrue(source.contains("CompanyCatalogV1 activeCatalog"));
-    assertTrue(source.contains("NpcEquityBootstrapPlanner"));
+    assertTrue(source.contains("StarsectorNpcEquityBootstrapClientV1"));
     assertTrue(source.contains("currentInstrumentIds"));
+    assertTrue(source.contains("campaignStartConfiguration"));
+    assertTrue(source.contains("bootstrapClient"));
+    assertFalse(source.contains("Collections.sort"));
+    assertFalse(source.contains("Comparator"));
     assertTrue(source.contains("new RawDayOpenPlanV1("));
     assertFalse(source.contains("new MarketDayOpenBundleV1("));
     assertFalse(source.contains("CoreSessionRuntimeBootstrapFactory"));
@@ -3730,6 +3778,11 @@ class GameEntryContractTest {
     assertFalse(source.contains("frozenStatusFor("));
     assertFalse(source.contains("new LiquiditySnapshot("));
     assertTrue(bootstrap.contains("new StarsectorMarketDayOpenSource("));
+    assertTrue(bootstrap.contains("bootstrapPlan.bootstrapMarkets()"));
+    assertTrue(bootstrap.contains("fallback.bootstrapMarkets()"));
+    assertFalse(bootstrap.contains("Collections.sort"));
+    assertFalse(bootstrap.contains("selectBootstrapMarkets"));
+    assertFalse(bootstrap.contains("Comparator"));
     assertTrue(plugin.contains("new StarsectorMarketDayOpenSource("));
     String restore = methodBody(plugin, "private void restoreRuntimeSession(");
     assertTrue(restore.contains("persistence.restoreIfPresent()"));
@@ -4217,9 +4270,16 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
                 + "StarsectorEconomyClassifierAdapter.java");
-    String planner =
+    String bootstrapClient =
         read(
-            "src/main/java/org/sectorbourse/bootstrap/runtime/" + "NpcEquityBootstrapPlanner.java");
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorNpcEquityBootstrapClientV1.java");
+    String projectionAdapter =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorEconomyCompanyProjectionAdapterV1.java");
+    String rustApplication = read("rust/crates/sxb-application/src/npc_equity_bootstrap.rs");
+    String rustAbi = read("rust/crates/sxb-abi/src/live_runtime_npc_equity_bootstrap_plan.rs");
     String marketOpen =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
@@ -4234,18 +4294,21 @@ class GameEntryContractTest {
     assertTrue(observer.contains("disruptionEvidence.restartCostMinorUnits()"));
     assertTrue(classifier.contains("industry.permanentDamageMinorUnits()"));
     assertTrue(classifier.contains("industry.restartCostMinorUnits()"));
-    assertTrue(planner.contains("NpcEquityBootstrapValuationPortV1 valuationPort"));
-    assertTrue(planner.contains("EquityValuationPortV1 equityValuationPort"));
-    assertFalse(planner.contains("new EquityValuationService"));
-    assertFalse(planner.contains("ValuationCanonicalHash"));
-    assertFalse(planner.contains("new IndustryDisruptionRepricingPolicyV1()"));
-    assertTrue(planner.contains("disruptionsByInstrument"));
-    assertTrue(marketOpen.contains("StarsectorEquityValuationPortV1.INSTANCE"));
-    assertTrue(freshBootstrap.contains("StarsectorEquityValuationPortV1.INSTANCE"));
-    assertTrue(marketOpen.contains("projectForCompanies(projections, economy.classification())"));
-    assertTrue(freshBootstrap.contains("StarsectorIndustryDisruptionValuationPortV1.INSTANCE"));
-    assertTrue(freshBootstrap.contains("projectForCompanies("));
-    assertTrue(freshBootstrap.contains("companyProjections, economy.classification())"));
+    assertTrue(bootstrapClient.contains("operation\", \"PLAN\""));
+    assertTrue(bootstrapClient.contains("operation\", \"FALLBACK\""));
+    assertTrue(projectionAdapter.contains("permanentDamageMinorUnits"));
+    assertTrue(projectionAdapter.contains("restartCostMinorUnits"));
+    assertTrue(rustApplication.contains("NpcEquityBootstrapDisruptionEvidenceV1"));
+    assertTrue(rustApplication.contains("plan_npc_equity_bootstrap_v1"));
+    assertTrue(rustApplication.contains("fallback_npc_equity_bootstrap_v1"));
+    assertTrue(rustApplication.contains("select_npc_equity_bootstrap_host_markets_v1"));
+    assertTrue(rustAbi.contains("project_industry_disruption_for_companies_v1"));
+    assertTrue(rustAbi.contains("bootstrap_markets"));
+    assertTrue(bootstrapClient.contains("bootstrapMarkets"));
+    assertFalse(marketOpen.contains("projectForCompanies("));
+    assertFalse(freshBootstrap.contains("projectForCompanies("));
+    assertTrue(marketOpen.contains("bootstrapClient"));
+    assertTrue(freshBootstrap.contains("bootstrapClient.plan("));
   }
 
   private static void collectCallActions(String source, String marker, Set<String> actions) {

@@ -5,7 +5,7 @@
  * 线程/生命周期：游戏对象、输入、布局和绘制只在战役主线程操作；对话框关闭后不得保留全局 UI 状态。
  * 持久化/ABI：不直接写存档或账本；只通过命令端口和只读 provider 接触运行时与保存状态。
  * 已知限制：原生工作站失败时必须回退文本选项；完整 GL 裁剪、输入法和实机焦点仍需后端门禁验证。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -119,7 +119,6 @@ import org.sectorbourse.adapters.starsector.ui.framework.WatchlistToggleViewV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorUiRenderContext;
 import org.sectorbourse.application.trading.CashOrderTicketFactoryV1;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapValuationPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
@@ -190,6 +189,7 @@ import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.MarketPeriodReferencePricePortV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1;
@@ -12329,9 +12329,8 @@ public final class TradingTerminalDialogPlugin
       return companyValuationCache;
     }
     try {
-      NpcEquityBootstrapValuationPortV1 valuationPort =
+      NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
           StarsectorCampaignStartSettings.resolveValuationPolicy(configuration.get());
-      NpcEquityBootstrapValuationPortV1.PolicyV1 valuationPolicy = valuationPort.policy();
       CompanyValuationQueryV1 query =
           new CompanyValuationQueryV1(
               projectionOptional.get(),

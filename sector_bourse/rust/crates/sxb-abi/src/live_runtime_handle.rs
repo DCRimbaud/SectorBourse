@@ -75,13 +75,11 @@ mod dividend_ui_view_projection;
 #[path = "live_runtime_dividends.rs"]
 mod dividends;
 #[path = "live_runtime_economy_company_projection.rs"]
-mod economy_company_projection;
+pub(crate) mod economy_company_projection;
 #[path = "live_runtime_economy_metric_allocation.rs"]
 mod economy_metric_allocation;
 #[path = "live_runtime_economy_sector_classifier.rs"]
 mod economy_sector_classifier;
-#[path = "live_runtime_equity_market_liquidity_policy.rs"]
-mod equity_market_liquidity_policy;
 #[path = "live_runtime_error_contract.rs"]
 mod error_contract;
 #[path = "live_runtime_fundamental_price_anchor.rs"]
@@ -110,8 +108,6 @@ mod market_price_transition;
 mod market_return_presentation;
 #[path = "live_runtime_monthly_dividend_income_projection.rs"]
 mod monthly_dividend_income_projection;
-#[path = "live_runtime_npc_equity_bootstrap.rs"]
-mod npc_equity_bootstrap;
 #[path = "live_runtime_official_close.rs"]
 mod official_close;
 #[path = "live_runtime_opening_balance_bootstrap.rs"]
@@ -193,7 +189,6 @@ pub(super) use dividends::{dividend_command, read_dividend_snapshot, read_divide
 pub(crate) use economy_company_projection::evaluate_json as project_economy_company_json;
 pub(crate) use economy_metric_allocation::allocate_json as allocate_economy_metric_json;
 pub(crate) use economy_sector_classifier::classify_json as classify_economy_sectors_json;
-pub(crate) use equity_market_liquidity_policy::project_json as project_equity_market_liquidity_json;
 use error_contract::attach_error_contract;
 pub(crate) use fundamental_price_anchor::converge_fundamental_price_json;
 pub(super) use funds::{fund_command, read_fund_snapshot, read_fund_view};
@@ -206,7 +201,6 @@ pub(crate) use market_period_return::reference_price_json;
 pub(crate) use market_price_transition::evaluate_json as transition_market_price_json;
 pub(crate) use market_return_presentation::project_json as project_market_return_presentation_json;
 pub(crate) use monthly_dividend_income_projection::project_json as project_monthly_dividend_income_json;
-pub(crate) use npc_equity_bootstrap::{evaluate_json, read_policy_json};
 pub(crate) use participant_attribution::project_json as project_participant_attribution_json;
 pub(crate) use participant_day_accumulator::accumulate_json as accumulate_participant_day_json;
 pub(crate) use participant_deterministic_signal::project_json as project_participant_signal_json;

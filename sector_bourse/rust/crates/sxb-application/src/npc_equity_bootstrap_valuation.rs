@@ -4,10 +4,11 @@
 //! 并按完整停产暴露扣减模型市值。
 //!
 //! 边界：不读取势力身份、UI、游戏 API 或持久化；相同输入必须得到相同市值、价格和策略哈希。
+//! 最近修改：2026-12-21。
 
 use crate::company_valuation_gap::{CompanyValuationMetricV1, CompanyValuationSectorRoleV1};
 use sha2::{Digest, Sha256};
-use sxb_types::{MAX_PRICE_RAW, PRICE_SCALE, RATE_PPM_UNIT_DENOMINATOR};
+use sxb_types::{Price, MAX_PRICE_RAW, PRICE_SCALE, RATE_PPM_UNIT_DENOMINATOR};
 
 /// 当前 bootstrap 估值政策版本。
 pub const NPC_EQUITY_BOOTSTRAP_POLICY_VERSION: &str = "npc-equity-market-cap-anchor-v4";
@@ -86,6 +87,12 @@ impl NpcEquityBootstrapValuationPolicyV1 {
         self.minimum_market_cap_credits
     }
 
+    /// 返回当前冻结政策版本。
+    #[must_use]
+    pub const fn policy_version(self) -> &'static str {
+        NPC_EQUITY_BOOTSTRAP_POLICY_VERSION
+    }
+
     /// 返回模型市值上限。
     #[must_use]
     pub const fn maximum_market_cap_credits(self) -> i64 {
@@ -114,6 +121,110 @@ impl NpcEquityBootstrapValuationPolicyV1 {
             self.maximum_market_cap_credits,
         )
     }
+}
+
+/// 单家公司 bootstrap 市值、停产重定价与可用基本面参考价的闭合结果。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NpcEquityBootstrapValuationEvaluationV1 {
+    policy_hash: String,
+    market_cap_credits: Option<i64>,
+    adjusted_market_cap_credits: Option<i64>,
+    repricing: Option<NpcEquityDisruptionRepricingV1>,
+    fundamental_reference_price: Option<Price>,
+}
+
+impl NpcEquityBootstrapValuationEvaluationV1 {
+    /// 返回评估所用政策哈希。
+    #[must_use]
+    pub fn policy_hash(&self) -> &str {
+        &self.policy_hash
+    }
+
+    /// 返回停产重定价前模型市值。
+    #[must_use]
+    pub const fn market_cap_credits(&self) -> Option<i64> {
+        self.market_cap_credits
+    }
+
+    /// 返回停产重定价后模型市值。
+    #[must_use]
+    pub const fn adjusted_market_cap_credits(&self) -> Option<i64> {
+        self.adjusted_market_cap_credits
+    }
+
+    /// 判断是否实际应用停产重定价。
+    #[must_use]
+    pub fn repricing_applied(&self) -> bool {
+        self.repricing.is_some_and(|value| value.applied())
+    }
+
+    /// 返回停产重定价扣减整信用点。
+    #[must_use]
+    pub fn repricing_deduction_credits(&self) -> Option<i64> {
+        self.repricing.and_then(|value| value.deduction_credits())
+    }
+
+    /// 判断停产重定价扣减是否触底。
+    #[must_use]
+    pub fn repricing_floored_at_minimum(&self) -> bool {
+        self.repricing
+            .is_some_and(|value| value.floored_at_minimum())
+    }
+
+    /// 返回可选基本面参考价。
+    #[must_use]
+    pub const fn fundamental_reference_price(&self) -> Option<Price> {
+        self.fundamental_reference_price
+    }
+}
+
+/// 计算单家公司 bootstrap 市值、停产重定价与可选参考价。
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_npc_equity_bootstrap_valuation_v1(
+    policy: NpcEquityBootstrapValuationPolicyV1,
+    role: CompanyValuationSectorRoleV1,
+    income: CompanyValuationMetricV1,
+    upkeep: CompanyValuationMetricV1,
+    tick_size: Price,
+    disruption_fully_complete: bool,
+    disruption_total_exposure_minor_units: Option<i64>,
+    shares_outstanding_units: i64,
+    candidate_mark_available: bool,
+) -> Result<NpcEquityBootstrapValuationEvaluationV1, NpcEquityBootstrapValuationErrorV1> {
+    let Some(market_cap) = policy.market_cap_credits(role, income, upkeep) else {
+        return Ok(NpcEquityBootstrapValuationEvaluationV1 {
+            policy_hash: policy.policy_hash().to_owned(),
+            market_cap_credits: None,
+            adjusted_market_cap_credits: None,
+            repricing: None,
+            fundamental_reference_price: None,
+        });
+    };
+    let repricing = reprice_disruption(
+        market_cap,
+        disruption_fully_complete,
+        disruption_total_exposure_minor_units,
+    )?;
+    let adjusted_market_cap = repricing.adjusted_market_cap_credits();
+    let fundamental_reference_price = if candidate_mark_available {
+        reference_price(
+            adjusted_market_cap,
+            shares_outstanding_units,
+            tick_size.raw(),
+        )?
+        .map(Price::from_raw)
+        .transpose()
+        .map_err(|_| NpcEquityBootstrapValuationErrorV1::InvalidTick)?
+    } else {
+        None
+    };
+    Ok(NpcEquityBootstrapValuationEvaluationV1 {
+        policy_hash: policy.policy_hash().to_owned(),
+        market_cap_credits: Some(market_cap),
+        adjusted_market_cap_credits: Some(adjusted_market_cap),
+        repricing: Some(repricing),
+        fundamental_reference_price,
+    })
 }
 
 /// 停产完整暴露对基础模型市值的扣减结果。

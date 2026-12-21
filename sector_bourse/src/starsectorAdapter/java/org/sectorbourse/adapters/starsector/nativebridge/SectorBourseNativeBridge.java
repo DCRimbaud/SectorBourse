@@ -2,7 +2,7 @@
  * 文件职责：加载唯一 Rust DLL，在业务调用前完成 ABI 40 握手，并提供有界值型 live/shadow 入口。
  * 关键输入输出：DLL 绝对路径与 UTF-8 JSON/direct-buffer 输入；稳定 ProbeResult、响应长度和错误码。
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
- * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI112 ledger digest 槽位无 Java 入口，原生层对该操作码 fail closed。
+ * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 统一承载无状态 NPC equity bootstrap 计划与策略读取。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-21。
@@ -215,12 +215,6 @@ public final class SectorBourseNativeBridge {
   /** 无状态计算一个正价格向基本面锚的一步收敛。 */
   public static final int LIVE_OPERATION_CONVERGE_FUNDAMENTAL_PRICE = 58;
 
-  /** 读取 NPC bootstrap 市值政策的版本、范围和哈希。 */
-  public static final int LIVE_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY = 59;
-
-  /** 无状态评估单个 NPC 公司的市值、停产重定价和参考价。 */
-  public static final int LIVE_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION = 60;
-
   /** 从 committed 价格样本选择市场周期参考价。 */
   public static final int LIVE_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE = 61;
 
@@ -305,9 +299,6 @@ public final class SectorBourseNativeBridge {
   /** 以无状态规则快照分类经济行业观察。 */
   public static final int LIVE_OPERATION_CLASSIFY_ECONOMY_SECTORS = 88;
 
-  /** 从公司市值与经济证据投影每日流动性策略。 */
-  public static final int LIVE_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY = 89;
-
   /** 从公司生命周期与策略规划产品指数定义替换体。 */
   public static final int LIVE_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS = 90;
 
@@ -349,9 +340,6 @@ public final class SectorBourseNativeBridge {
 
   /** 计算市场开日参考价的 bid 和 ask 操作号。 */
   public static final int LIVE_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE = 104;
-
-  /** 评估基本面股权估值并计算 bootstrap 证据哈希的操作号。 */
-  public static final int LIVE_OPERATION_EVALUATE_EQUITY_VALUATION = 105;
 
   /** 投影产业停产现金流暴露并计算差分重估的操作号。 */
   public static final int LIVE_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION = 106;
@@ -411,6 +399,9 @@ public final class SectorBourseNativeBridge {
 
   /** owner 线程钱包短事务准备、确认、显式补偿和状态读取的 ABI125。 */
   public static final int LIVE_OPERATION_WALLET_SHORT_TRANSACTION = 125;
+
+  /** 无状态 NPC 股票 bootstrap 计划、fallback、估值政策与生命周期策略的 ABI126。 */
+  public static final int LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP = 126;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1214,25 +1205,13 @@ public final class SectorBourseNativeBridge {
   }
 
   /**
-   * 以纯值方式读取 NPC bootstrap 估值政策元数据。
+   * 以纯值方式规划 NPC 股票 bootstrap、选择公开市场 fallback 或读取冻结策略。
    *
-   * @param requestJson 严格 camelCase 的最小和最大模型市值范围
-   * @return 版本化政策元数据或稳定诊断
+   * @param requestJson 严格 camelCase 的 ABI126 无状态请求
+   * @return 闭合计划、策略或稳定诊断
    */
-  public static String readNpcEquityBootstrapValuationPolicy(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY, requestJson);
-  }
-
-  /**
-   * 以纯值方式评估单个 NPC 公司 bootstrap 估值。
-   *
-   * @param requestJson 严格 camelCase 的政策、经营、停产和股本输入
-   * @return 版本化评估结果或稳定诊断
-   */
-  public static String evaluateNpcEquityBootstrapValuation(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION, requestJson);
+  public static String planNpcEquityBootstrap(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP, requestJson);
   }
 
   /**
@@ -1362,16 +1341,6 @@ public final class SectorBourseNativeBridge {
   public static String calculateMarketDayOpenQuote(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, requestJson);
-  }
-
-  /**
-   * 以纯值方式执行基本面股权估值或计算 bootstrap 估值证据哈希。
-   *
-   * @param requestJson 严格 camelCase 的估值输入或证据哈希请求
-   * @return 闭合估值结果、证据哈希或稳定诊断
-   */
-  public static String evaluateEquityValuation(String requestJson) {
-    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_EVALUATE_EQUITY_VALUATION, requestJson);
   }
 
   /**
@@ -1626,17 +1595,6 @@ public final class SectorBourseNativeBridge {
    */
   public static String classifyEconomySectors(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_CLASSIFY_ECONOMY_SECTORS, requestJson);
-  }
-
-  /**
-   * 以纯值方式投影公司股票每日流动性策略。
-   *
-   * @param requestJson 严格 camelCase 的市值、经济指标汇总与市场数量
-   * @return 归一流动性参数或稳定诊断
-   */
-  public static String projectEquityMarketLiquidityPolicy(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY, requestJson);
   }
 
   /**
