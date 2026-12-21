@@ -1420,9 +1420,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + observed.statusCode()
               + " generation="
               + observed.generationId().orElse("none")
-              + " rootSequence="
-              + (observed.rootCommitSequence().isPresent()
-                  ? Long.toString(observed.rootCommitSequence().getAsLong())
+              + " committedSequence="
+              + (observed.committedSequence().isPresent()
+                  ? Long.toString(observed.committedSequence().getAsLong())
                   : "none"));
       LOG.info(
           "[SXB][SAVE] event="
@@ -1431,17 +1431,16 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               + observed.statusCode()
               + " generation="
               + observed.generationId().orElse("none")
-              + " rootSequence="
-              + (observed.rootCommitSequence().isPresent()
-                  ? Long.toString(observed.rootCommitSequence().getAsLong())
+              + " committedSequence="
+              + (observed.committedSequence().isPresent()
+                  ? Long.toString(observed.committedSequence().getAsLong())
                   : "none")
               + " diagnostic="
               + observed.diagnosticCode().orElse("none")
               + " saveEvent="
               + observed.saveEvent().name()
               + " saveEventDiagnostic="
-              + observed.saveEventDiagnosticCode().orElse("none")
-              + " physicalAtomicityProven=false");
+              + observed.saveEventDiagnosticCode().orElse("none"));
     } catch (RuntimeException | LinkageError failure) {
       setPersistenceStatus(
           PersistenceStatusSummaryV1.unavailable(PERSISTENCE_BINDING_FAILED)

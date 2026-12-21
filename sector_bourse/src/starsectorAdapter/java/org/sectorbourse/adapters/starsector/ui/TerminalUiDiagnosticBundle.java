@@ -172,13 +172,12 @@ public final class TerminalUiDiagnosticBundle {
     root.put("persistence_status", persistence.statusCode());
     root.put("persistence_generation", persistence.generationId().orElse(""));
     root.put(
-        "persistence_root_sequence",
-        persistence.rootCommitSequence().isPresent()
-            ? persistence.rootCommitSequence().getAsLong()
+        "persistence_committed_sequence",
+        persistence.committedSequence().isPresent()
+            ? persistence.committedSequence().getAsLong()
             : -1L);
     root.put("persistence_diagnostic", persistence.diagnosticCode().orElse(""));
     root.put("persistence_map_identity_stable", persistence.mapIdentityStable());
-    root.put("persistence_physical_atomicity_proven", persistence.physicalAtomicityProven());
     root.put("persistence_write_allowed", persistence.writeAllowed());
     root.put("persistence_write_pipeline_enabled", persistence.writePipelineEnabled());
     root.put("persistence_save_event", persistence.saveEvent().name());
