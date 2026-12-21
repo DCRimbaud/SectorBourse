@@ -6,7 +6,7 @@
 //!   严格编解码 NPC 分红 runtime 快照，重建公告、claim、服务日、冻结输入回执、支付回执和入账域 claim。
 //!
 //! 边界与不变量：
-//!   DTO 不绕过 action/claim 构造器；解码要求版本、集合上限、哈希、claim 所属 action、
+//!   DTO 不绕过 action/claim 构造器；解码要求版本、哈希、claim 所属 action、
 //!   receipt 与 registry 闭合；规范的 v1 快照只读迁移并派生显式域 claim；未知字段、重复身份和
 //!   非规范字节全部拒绝。
 //!
@@ -26,11 +26,10 @@ use crate::dividend::{
     DividendRegistryV1,
 };
 use crate::dividend_runtime::{
-    map_dividend_error, runtime_bounds, runtime_snapshot_limit, DividendIncomeDomainClaimV1,
-    DividendIncomeDomainKindV1, DividendPaymentReceiptV1, DividendPaymentStatusV1,
-    DividendRecordInputReceiptV1, DividendRuntimeError, DividendRuntimeErrorCodeV1,
-    DividendRuntimeOwnerV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
-    LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION,
+    map_dividend_error, DividendIncomeDomainClaimV1, DividendIncomeDomainKindV1,
+    DividendPaymentReceiptV1, DividendPaymentStatusV1, DividendRecordInputReceiptV1,
+    DividendRuntimeError, DividendRuntimeErrorCodeV1, DividendRuntimeOwnerV1,
+    DIVIDEND_RUNTIME_SCHEMA_VERSION, LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION,
 };
 
 /// 编码分红运行时快照。
@@ -88,10 +87,8 @@ pub fn encode_dividend_runtime_snapshot(
 pub fn decode_dividend_runtime_snapshot(
     source: &str,
 ) -> Result<DividendRuntimeOwnerV1, DividendRuntimeError> {
-    if source.is_empty() || source.len() > runtime_snapshot_limit() {
-        return Err(non_canonical(
-            "dividend runtime snapshot is empty or exceeds its size bound",
-        ));
+    if source.is_empty() {
+        return Err(non_canonical("dividend runtime snapshot is empty"));
     }
     let document: DividendRuntimeDecodeDto = serde_json::from_str(source).map_err(|failure| {
         non_canonical(format!("dividend runtime JSON decoding failed: {failure}"))
@@ -125,15 +122,6 @@ pub fn decode_dividend_runtime_snapshot(
                 "legacy dividend runtime snapshot is not in canonical byte form",
             ));
         }
-    }
-    let (max_actions, max_claims, max_payment_receipts) = runtime_bounds();
-    if document.actions.len() > max_actions
-        || document.claims.len() > max_claims
-        || document.payment_receipts.len() > max_payment_receipts
-    {
-        return Err(limit_error(
-            "dividend runtime snapshot collection exceeds its bound",
-        ));
     }
     let registry = decode_registry(document.actions, document.claims)?;
     let record_receipts = decode_record_receipts(document.record_receipts)?;
@@ -676,14 +664,6 @@ fn non_canonical(diagnostic: impl Into<String>) -> DividendRuntimeError {
 fn corrupted(diagnostic: &'static str) -> DividendRuntimeError {
     DividendRuntimeError::new(
         DividendRuntimeErrorCodeV1::CorruptedSnapshot,
-        "dividendRuntimeSnapshot",
-        diagnostic,
-    )
-}
-
-fn limit_error(diagnostic: &'static str) -> DividendRuntimeError {
-    DividendRuntimeError::new(
-        DividendRuntimeErrorCodeV1::LimitExceeded,
         "dividendRuntimeSnapshot",
         diagnostic,
     )

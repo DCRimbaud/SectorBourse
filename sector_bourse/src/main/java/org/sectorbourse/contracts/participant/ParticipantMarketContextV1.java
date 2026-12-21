@@ -14,7 +14,6 @@ import org.sectorbourse.contracts.market.ParticipantOpenInput;
 
 /** 单个标的的生产参与者不可变来源上下文。 */
 public final class ParticipantMarketContextV1 {
-  private static final int MAX_SIGNALS = 128;
   private static final Comparator<PublicMarketSignalV1> SOURCE_ORDER =
       new Comparator<PublicMarketSignalV1>() {
         @Override
@@ -118,9 +117,6 @@ public final class ParticipantMarketContextV1 {
 
   private static List<PublicMarketSignalV1> immutableSignals(List<PublicMarketSignalV1> values) {
     Objects.requireNonNull(values, "sourceSignals");
-    if (values.size() > MAX_SIGNALS) {
-      throw new IllegalArgumentException("sourceSignals exceeds 128 entries");
-    }
     List<PublicMarketSignalV1> copied = new ArrayList<PublicMarketSignalV1>(values.size());
     for (PublicMarketSignalV1 value : values) {
       copied.add(Objects.requireNonNull(value, "sourceSignal"));

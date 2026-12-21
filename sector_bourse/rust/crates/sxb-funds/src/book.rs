@@ -24,10 +24,6 @@ use crate::order::{
 };
 use crate::{FundError, FundErrorCodeV1};
 
-const MAX_FUNDS: usize = 2;
-const MAX_NAV_SNAPSHOTS_PER_FUND: usize = 8_192;
-const MAX_ORDERS: usize = 100_000;
-const MAX_RECORDS: usize = 250_000;
 const STATE_JSON_MAX_BYTES: usize = 32 * 1024 * 1024;
 
 type FundBookParts<'a> = (
@@ -854,16 +850,14 @@ impl FundBookV1 {
             }
             return Err(conflict("fundId", "fund identity has different payload"));
         }
-        if self.definitions.len() >= MAX_FUNDS
-            || self.definitions.values().any(|existing| {
-                existing.fund_kind() == definition.fund_kind()
-                    && existing.fund_id() != definition.fund_id()
-            })
-        {
+        if self.definitions.values().any(|existing| {
+            existing.fund_kind() == definition.fund_kind()
+                && existing.fund_id() != definition.fund_id()
+        }) {
             return Err(FundError::new(
                 FundErrorCodeV1::Conflict,
                 "fundKind",
-                "Stage 5 permits only one product instance for each supported fund kind",
+                "a product instance already exists for this fund kind",
             ));
         }
         let mut candidate = self.clone();
@@ -928,15 +922,6 @@ impl FundBookV1 {
             return Err(conflict(
                 "navCutoffTick",
                 "the same fund and cutoff already contain a different official NAV",
-            ));
-        }
-        if self
-            .snapshots
-            .get(fund_id)
-            .is_some_and(|history| history.len() >= MAX_NAV_SNAPSHOTS_PER_FUND)
-        {
-            return Err(limit_error(
-                "official NAV history exceeded its configured bound",
             ));
         }
         let mut candidate = self.clone();
@@ -1006,11 +991,8 @@ impl FundBookV1 {
             .calendar_policy()
             .window_for_submission(submitted_tick)?;
         let order_id = derive_order_id(&account_id, fund_id, &client_request_id)?;
-        if self.orders.contains_key(&order_id) || self.orders.len() >= MAX_ORDERS {
-            return Err(conflict(
-                "orderId",
-                "derived order identity already exists or order capacity is exhausted",
-            ));
+        if self.orders.contains_key(&order_id) {
+            return Err(conflict("orderId", "derived order identity already exists"));
         }
         if self.next_submission_sequence == 0 || self.next_submission_sequence > i64::MAX as u64 {
             return Err(limit_error(
@@ -1745,9 +1727,6 @@ impl FundBookV1 {
         recorded_tick: i64,
         payload: FundRecordPayloadV1,
     ) -> Result<(), FundError> {
-        if self.records.len() >= MAX_RECORDS {
-            return Err(limit_error("fund event record capacity is exhausted"));
-        }
         let previous = self
             .records
             .last()
@@ -1770,14 +1749,11 @@ impl FundBookV1 {
 
     fn validate_core(&self) -> Result<(), FundError> {
         if self.schema_version != FUND_SCHEMA_VERSION
-            || self.definitions.len() > MAX_FUNDS
-            || self.orders.len() > MAX_ORDERS
-            || self.records.len() > MAX_RECORDS
             || self.next_submission_sequence == 0
             || self.next_record_sequence == 0
         {
             return Err(invalid_state(
-                "fund book schema, size or sequence cursor is invalid",
+                "fund book schema or sequence cursor is invalid",
             ));
         }
         let mut kinds = BTreeSet::new();
@@ -1815,11 +1791,8 @@ impl FundBookV1 {
             }
         }
         for (fund_id, history) in &self.snapshots {
-            if !self.definitions.contains_key(fund_id) || history.len() > MAX_NAV_SNAPSHOTS_PER_FUND
-            {
-                return Err(invalid_state(
-                    "fund NAV history ownership or size is invalid",
-                ));
+            if !self.definitions.contains_key(fund_id) {
+                return Err(invalid_state("fund NAV history ownership is invalid"));
             }
             let runtime = self
                 .runtime

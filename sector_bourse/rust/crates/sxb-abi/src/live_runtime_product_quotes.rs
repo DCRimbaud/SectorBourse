@@ -38,9 +38,6 @@ use sxb_products::{
 use sxb_types::{Price, Quantity};
 
 const MAX_PRODUCT_QUOTE_JSON_CHARACTERS: usize = 64 * 1024 * 1024;
-const MAX_QUOTE_MARKETS_PER_REQUEST: usize = 65_536;
-const MAX_QUOTE_READ_SERIES: usize = 4_096;
-const MAX_QUOTE_HISTORY_DAYS_PER_READ: usize = 8_192;
 
 static PRODUCT_QUOTE_SNAPSHOTS: OnceLock<
     Mutex<std::collections::BTreeMap<String, Weak<SharedProductQuoteSnapshot>>>,
@@ -138,12 +135,6 @@ pub(crate) fn observe_product_quotes(handle_id: u64, source: &str) -> String {
             let request: FencedProductQuoteObservationRequest =
                 parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
             fence_generation(entry, &request.expected_generation, &before)?;
-            if request.observations.len() > MAX_QUOTE_MARKETS_PER_REQUEST {
-                return Err(
-                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before)
-                        .diagnostic_with("market quote count exceeds 65536"),
-                );
-            }
             let catalog = require_catalog(entry, &before)?;
             if catalog.snapshot.state_hash() != request.catalog_state_hash {
                 return Err(LiveFailure::with_observation(
@@ -209,12 +200,6 @@ pub(crate) fn read_product_quotes(handle_id: u64, source: &str) -> String {
                 request.expected_sequence,
                 &before,
             )?;
-            if request.history_days as usize > MAX_QUOTE_HISTORY_DAYS_PER_READ {
-                return Err(
-                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before)
-                        .diagnostic_with("historyDays exceeds 8192"),
-                );
-            }
             let Some(snapshot) = entry.committed.product_quotes.as_ref() else {
                 return Ok(LiveHandleResponse::success(
                     "NO_PRODUCT_QUOTES",
@@ -532,20 +517,11 @@ fn selected_quotes<'a>(
             LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
                 .diagnostic_with("requested commodity quote is unavailable")
         }),
-        None => {
-            if registry.series().len() > MAX_QUOTE_READ_SERIES {
-                return Err(LiveFailure::with_observation(
-                    "SXB-LIVE-PRODUCT-QUOTE",
-                    before.clone(),
-                )
-                .diagnostic_with("quote read series count exceeds 4096"));
-            }
-            Ok(registry
-                .series()
-                .values()
-                .map(|value| value.latest())
-                .collect())
-        }
+        None => Ok(registry
+            .series()
+            .values()
+            .map(|value| value.latest())
+            .collect()),
     }
 }
 

@@ -4,15 +4,15 @@
 //!
 //! 职责：
 //!   通过公开编码器构造固定分红 runtime 快照，并执行固定 seed 的字节损坏、重复身份、
-//!   归属错误、状态闭合、非法方向/版本/顺序、hash/schema/长度篡改和容量边界回归。
+//!   归属错误、状态闭合、非法方向/版本/顺序、hash/schema/长度篡改和旧数量上限回归。
 //!
 //! 边界与不变量：
 //!   测试只持有内存字符串与公开强类型值，不访问游戏、文件、共享文档、Java 或外部依赖；
 //!   关键语义负例在保留外层 stateHash 自洽的前提下验证内层校验，避免仅由哈希失配掩盖。
 //!
 //! 失败与恢复：
-//!   每个损坏输入都捕获解码 panic；解码必须返回稳定 Err，不得返回部分 owner 或把
-//!   超限集合误判为成功。正例继续验证空 claim 的 PAID action 无需伪造支付回执。
+//!   每个损坏输入都捕获解码 panic；解码必须返回稳定 Err，不得返回部分 owner。
+//!   超过旧业务容量的完整输入必须进入语义校验，不能再被 LimitExceeded 拒绝。
 //!
 //! 已知风险：
 //!   本测试证明公开编解码边界上的损坏拒绝与可达状态闭合，不替代原子持久化、外部账本提交
@@ -32,8 +32,6 @@ use sxb_corporate::{
     decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot, DividendActionV1,
     DividendPaymentStatusV1, DividendPositionSnapshotV1, DividendRuntimeError,
     DividendRuntimeErrorCodeV1, DividendRuntimeOwnerV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
-    MAX_DIVIDEND_ACTIONS_V1, MAX_DIVIDEND_CLAIMS_V1, MAX_DIVIDEND_PAYMENT_RECEIPTS_V1,
-    MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1,
 };
 use sxb_types::Money;
 
@@ -45,6 +43,9 @@ const REPLACE_SEED: u64 = FIXED_SEED ^ 0x5245_504c_4143_4531;
 const INSERT_SEED: u64 = FIXED_SEED ^ 0x494e_5345_5254_3031;
 const DELETE_SEED: u64 = FIXED_SEED ^ 0x4445_4c45_5445_3031;
 const SEEDED_CASES_PER_OPERATION: usize = 192;
+const LEGACY_ACTION_LIMIT: usize = 4_096;
+const LEGACY_CLAIM_LIMIT: usize = 100_000;
+const LEGACY_PAYMENT_RECEIPT_LIMIT: usize = 100_000;
 
 const RUNTIME_ID: &str = "dividend-corruption-runtime";
 const ANNOUNCED_ACTION: &str = "dividend-01-announced";
@@ -981,13 +982,6 @@ fn hash_schema_and_snapshot_length_tampering_are_rejected() -> TestResult<()> {
         &trailing,
         Some(DividendRuntimeErrorCodeV1::NonCanonicalJson),
     )?;
-    let oversized = " ".repeat(MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1 + 1);
-    let _ = assert_decode_rejected(
-        "length/snapshot-over-limit",
-        &oversized,
-        Some(DividendRuntimeErrorCodeV1::NonCanonicalJson),
-    )?;
-
     let mut short_state_hash = fixture.document.clone();
     short_state_hash["stateHash"] = Value::String("0".repeat(63));
     let source = serde_json::to_string(&short_state_hash)?;
@@ -1005,40 +999,31 @@ fn hash_schema_and_snapshot_length_tampering_are_rejected() -> TestResult<()> {
 }
 
 #[test]
-fn business_collection_limits_are_exact_errors_not_success() -> TestResult<()> {
-    let action_boundary = capacity_document(MAX_DIVIDEND_ACTIONS_V1, 0, 0)?;
+fn legacy_business_collection_limits_are_not_enforced() -> TestResult<()> {
+    let action_boundary = capacity_document(LEGACY_ACTION_LIMIT, 0, 0)?;
     let boundary_failure =
         assert_decode_rejected("capacity/actions-at-limit-content", &action_boundary, None)?;
     assert_ne!(
         boundary_failure.code(),
         DividendRuntimeErrorCodeV1::LimitExceeded,
-        "content at the exact configured boundary must reach semantic validation"
+        "legacy action boundary must reach semantic validation"
     );
 
     for (case, actions, claims, payment_receipts) in [
-        ("actions-plus-one", MAX_DIVIDEND_ACTIONS_V1 + 1, 0, 0),
-        ("claims-plus-one", 0, MAX_DIVIDEND_CLAIMS_V1 + 1, 0),
+        ("actions-plus-one", LEGACY_ACTION_LIMIT + 1, 0, 0),
+        ("claims-plus-one", 0, LEGACY_CLAIM_LIMIT + 1, 0),
         (
             "payment-receipts-plus-one",
             0,
             0,
-            MAX_DIVIDEND_PAYMENT_RECEIPTS_V1 + 1,
+            LEGACY_PAYMENT_RECEIPT_LIMIT + 1,
         ),
     ] {
         let source = capacity_document(actions, claims, payment_receipts)?;
-        assert!(
-            source.len() <= MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1,
-            "{case} fixture unexpectedly exceeds the snapshot byte bound"
-        );
-        let failure = assert_decode_rejected(
-            &format!("capacity/{case}"),
-            &source,
-            Some(DividendRuntimeErrorCodeV1::LimitExceeded),
-        )?;
-        assert!(
-            failure
-                .diagnostic()
-                .contains("collection exceeds its bound"),
+        let failure = assert_decode_rejected(&format!("capacity/{case}"), &source, None)?;
+        assert_ne!(
+            failure.code(),
+            DividendRuntimeErrorCodeV1::LimitExceeded,
             "{case}: {}",
             failure.diagnostic()
         );
