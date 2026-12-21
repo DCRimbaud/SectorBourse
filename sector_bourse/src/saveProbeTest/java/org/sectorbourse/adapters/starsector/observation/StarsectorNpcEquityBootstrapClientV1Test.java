@@ -253,7 +253,7 @@ class StarsectorNpcEquityBootstrapClientV1Test {
 
   private static CampaignStartConfigurationV1 campaignConfiguration(
       NpcEquityBootstrapValuationPolicyV1 valuationPolicy) {
-    return new CampaignStartConfigurationV1(
+    return CampaignStartConfigurationV1.fromRustValidated(
         1,
         100L,
         10_000_000L,
@@ -264,7 +264,9 @@ class StarsectorNpcEquityBootstrapClientV1Test {
         valuationPolicy.policyVersion(),
         valuationPolicy.minimumMarketCapCredits(),
         valuationPolicy.maximumMarketCapCredits(),
-        valuationPolicy.policyHash());
+        valuationPolicy.policyHash(),
+        HASH_D,
+        "{\"fixture\":\"rust-validated-campaign-start\"}");
   }
 
   private static String planResponse() {

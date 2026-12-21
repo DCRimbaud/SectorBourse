@@ -1,7 +1,7 @@
 /*
- * 职责：冻结每份战役首次保存时确定的市场节奏、交易单位、公司纳入和估值政策参数。
- * 边界：不包含显示偏好、最大杠杆或订单容量等中途可改设置，也不读取游戏或持久化适配器。
- * 失败语义：版本、范围、枚举集合或策略哈希非法时拒绝构造，避免旧档被当前配置静默重解释。
+ * 职责：承载 Rust 已校验并规范编码的战役开局冻结配置只读字段，不计算摘要或重新执行领域校验。
+ * 边界：只接受 Rust 严格 wire 投影出的字段、规范 JSON 与摘要，不读取设置、游戏 API 或持久化。
+ * 失败语义：缺失字段或空摘要拒绝构造；范围、枚举与摘要一致性由 Rust 在边界侧 fail closed。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -9,19 +9,10 @@ import java.util.Objects;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 
-/** 随存档冻结的开局配置及其规范摘要。 */
+/** 随存档冻结的开局配置及其 Rust 计算的规范摘要。 */
 public final class CampaignStartConfigurationV1 {
   /** 当前开局配置 schema 版本。 */
   public static final int SCHEMA_VERSION = 1;
-
-  /** 以游戏日计的同步市场 tick 上限。 */
-  public static final int MAXIMUM_TICKS_PER_DAY = 4_096;
-
-  /** 单只股票每手股数上限。 */
-  public static final long MAXIMUM_BOARD_LOT_SIZE = 1_000_000L;
-
-  /** bootstrap 股本单位上限。 */
-  public static final long MAXIMUM_BOOTSTRAP_SHARES_OUTSTANDING = 1_000_000_000_000L;
 
   private final int ticksPerDay;
   private final long boardLotSize;
@@ -35,23 +26,9 @@ public final class CampaignStartConfigurationV1 {
   private final long maximumMarketCapCredits;
   private final String valuationPolicyHash;
   private final String configurationHash;
+  private final String canonicalJson;
 
-  /**
-   * 创建一份经过范围和政策校验的开局配置。
-   *
-   * @param ticksPerDay 每游戏日同步 tick 数
-   * @param boardLotSize 每手股数
-   * @param bootstrapSharesOutstandingUnits bootstrap 股本单位
-   * @param bootstrapFallbackPrice 无 mark 时的回退价
-   * @param multiInstrumentEnabled 是否启用多市场通道
-   * @param maximumInstrumentCount 开局市场范围上限
-   * @param companyProjectionPolicy 公司纳入与资格策略
-   * @param valuationPolicyVersion 估值模型版本
-   * @param minimumMarketCapCredits 模型市值下限
-   * @param maximumMarketCapCredits 模型市值上限
-   * @param valuationPolicyHash 估值模型规范哈希
-   */
-  public CampaignStartConfigurationV1(
+  private CampaignStartConfigurationV1(
       int ticksPerDay,
       long boardLotSize,
       long bootstrapSharesOutstandingUnits,
@@ -62,25 +39,9 @@ public final class CampaignStartConfigurationV1 {
       String valuationPolicyVersion,
       long minimumMarketCapCredits,
       long maximumMarketCapCredits,
-      String valuationPolicyHash) {
-    if (ticksPerDay < 1 || ticksPerDay > MAXIMUM_TICKS_PER_DAY) {
-      throw new IllegalArgumentException("ticksPerDay is outside the supported range");
-    }
-    if (boardLotSize < 1L || boardLotSize > MAXIMUM_BOARD_LOT_SIZE) {
-      throw new IllegalArgumentException("boardLotSize is outside the supported range");
-    }
-    if (bootstrapSharesOutstandingUnits < 1L
-        || bootstrapSharesOutstandingUnits > MAXIMUM_BOOTSTRAP_SHARES_OUTSTANDING) {
-      throw new IllegalArgumentException(
-          "bootstrapSharesOutstandingUnits is outside the supported range");
-    }
-    if (maximumInstrumentCount < 1
-        || maximumInstrumentCount > MarketRuntimeConfigurationV1.MAX_SUPPORTED_INSTRUMENTS) {
-      throw new IllegalArgumentException("maximumInstrumentCount is outside the supported range");
-    }
-    if (minimumMarketCapCredits <= 0L || maximumMarketCapCredits < minimumMarketCapCredits) {
-      throw new IllegalArgumentException("market-cap bounds must be positive and ordered");
-    }
+      String valuationPolicyHash,
+      String configurationHash,
+      String canonicalJson) {
     this.ticksPerDay = ticksPerDay;
     this.boardLotSize = boardLotSize;
     this.bootstrapSharesOutstandingUnits = bootstrapSharesOutstandingUnits;
@@ -90,26 +51,49 @@ public final class CampaignStartConfigurationV1 {
     this.maximumInstrumentCount = maximumInstrumentCount;
     this.companyProjectionPolicy =
         Objects.requireNonNull(companyProjectionPolicy, "companyProjectionPolicy");
-    this.valuationPolicyVersion =
-        requireIdentifier(valuationPolicyVersion, "valuationPolicyVersion");
+    this.valuationPolicyVersion = requirePresent(valuationPolicyVersion, "valuationPolicyVersion");
     this.minimumMarketCapCredits = minimumMarketCapCredits;
     this.maximumMarketCapCredits = maximumMarketCapCredits;
-    this.valuationPolicyHash = requireHash(valuationPolicyHash, "valuationPolicyHash");
-    this.configurationHash = computeHash();
+    this.valuationPolicyHash = requirePresent(valuationPolicyHash, "valuationPolicyHash");
+    this.configurationHash = requirePresent(configurationHash, "configurationHash");
+    this.canonicalJson = requirePresent(canonicalJson, "canonicalJson");
   }
 
   /**
-   * 保留全部政策，只替换旧档快照可证明的市场节奏和每手股数。
+   * 从 Rust 已校验的严格 wire 字段与规范编码构造只读配置。
    *
-   * @param legacyTicksPerDay 旧档当前日状态中的每游戏日 tick
-   * @param legacyBoardLotSize 旧档当前工具规格中的每手股数
-   * @return 新的过渡配置
+   * @param ticksPerDay 每游戏日同步 tick 数
+   * @param boardLotSize 每手股数
+   * @param bootstrapSharesOutstandingUnits bootstrap 股本单位
+   * @param bootstrapFallbackPrice 无 mark 时的回退价
+   * @param multiInstrumentEnabled 是否启用多市场通道
+   * @param maximumInstrumentCount 开局市场范围上限
+   * @param companyProjectionPolicy 公司纳入与资格策略
+   * @param valuationPolicyVersion 已核对的估值模型版本
+   * @param minimumMarketCapCredits 模型市值下限
+   * @param maximumMarketCapCredits 模型市值上限
+   * @param valuationPolicyHash 已核对的估值模型规范哈希
+   * @param configurationHash Rust 计算的配置规范哈希
+   * @param canonicalJson Rust 生成的规范 JSON
+   * @return 不可变且只可转发回 Rust 的已校验配置
    */
-  public CampaignStartConfigurationV1 withLegacyCadenceAndLot(
-      int legacyTicksPerDay, long legacyBoardLotSize) {
+  public static CampaignStartConfigurationV1 fromRustValidated(
+      int ticksPerDay,
+      long boardLotSize,
+      long bootstrapSharesOutstandingUnits,
+      Price bootstrapFallbackPrice,
+      boolean multiInstrumentEnabled,
+      int maximumInstrumentCount,
+      EconomyCompanyProjectionPolicyV1 companyProjectionPolicy,
+      String valuationPolicyVersion,
+      long minimumMarketCapCredits,
+      long maximumMarketCapCredits,
+      String valuationPolicyHash,
+      String configurationHash,
+      String canonicalJson) {
     return new CampaignStartConfigurationV1(
-        legacyTicksPerDay,
-        legacyBoardLotSize,
+        ticksPerDay,
+        boardLotSize,
         bootstrapSharesOutstandingUnits,
         bootstrapFallbackPrice,
         multiInstrumentEnabled,
@@ -118,7 +102,9 @@ public final class CampaignStartConfigurationV1 {
         valuationPolicyVersion,
         minimumMarketCapCredits,
         maximumMarketCapCredits,
-        valuationPolicyHash);
+        valuationPolicyHash,
+        configurationHash,
+        canonicalJson);
   }
 
   /** 返回每游戏日同步 tick 数。 */
@@ -176,70 +162,20 @@ public final class CampaignStartConfigurationV1 {
     return valuationPolicyHash;
   }
 
-  /** 返回把全部冻结字段纳入摘要的规范哈希。 */
+  /** 返回 Rust 计算的规范配置哈希。 */
   public String configurationHash() {
     return configurationHash;
+  }
+
+  /** 返回 Rust 编码且可再次交给 Rust 严格校验的规范 JSON。 */
+  public String canonicalJson() {
+    return canonicalJson;
   }
 
   /** 构造以指定主工具为入口的冻结市场范围配置。 */
   public MarketRuntimeConfigurationV1 marketRuntimeConfiguration(String primaryInstrumentId) {
     return new MarketRuntimeConfigurationV1(
         primaryInstrumentId, multiInstrumentEnabled, maximumInstrumentCount, true, false);
-  }
-
-  private String computeHash() {
-    java.util.List<String> fields = new java.util.ArrayList<String>();
-    fields.add(Integer.toString(SCHEMA_VERSION));
-    fields.add(Integer.toString(ticksPerDay));
-    fields.add(Long.toString(boardLotSize));
-    fields.add(Long.toString(bootstrapSharesOutstandingUnits));
-    fields.add(Long.toString(bootstrapFallbackPrice.raw()));
-    fields.add(Boolean.toString(multiInstrumentEnabled));
-    fields.add(Integer.toString(maximumInstrumentCount));
-    fields.add(companyProjectionPolicy.policyVersion());
-    for (org.sectorbourse.contracts.economy.EconomySectorRoleV1 role :
-        companyProjectionPolicy.eligibleRoles()) {
-      fields.add(role.name());
-    }
-    fields.add("|");
-    for (org.sectorbourse.contracts.economy.EconomyIndustryKindV1 kind :
-        companyProjectionPolicy.eligibleKinds()) {
-      fields.add(kind.name());
-    }
-    fields.add(Boolean.toString(companyProjectionPolicy.allowPlayerOwned()));
-    fields.add(Boolean.toString(companyProjectionPolicy.allowNonFunctional()));
-    fields.add(Boolean.toString(companyProjectionPolicy.allowBuilding()));
-    fields.add(Boolean.toString(companyProjectionPolicy.allowUpgrading()));
-    fields.add(companyProjectionPolicy.policyHash());
-    fields.add(valuationPolicyVersion);
-    fields.add(Long.toString(minimumMarketCapCredits));
-    fields.add(Long.toString(maximumMarketCapCredits));
-    fields.add(valuationPolicyHash);
-    return RuntimeSnapshotDigest.sha256(
-        "SECTOR_BOURSE_CAMPAIGN_START_CONFIGURATION_V1", fields.toArray(new String[fields.size()]));
-  }
-
-  private static String requireIdentifier(String value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.isEmpty()
-        || value.length() > 96
-        || !value.chars().allMatch(character -> character >= 0x21 && character <= 0x7e)) {
-      throw new IllegalArgumentException(label + " must be visible ASCII without spaces");
-    }
-    return value;
-  }
-
-  private static String requireHash(String value, String label) {
-    Objects.requireNonNull(value, label);
-    if (value.length() != 64
-        || !value
-            .chars()
-            .allMatch(
-                character ->
-                    character >= '0' && character <= '9' || character >= 'a' && character <= 'f')) {
-      throw new IllegalArgumentException(label + " must be a lower-case SHA-256 digest");
-    }
-    return value;
   }
 
   @Override
@@ -257,5 +193,13 @@ public final class CampaignStartConfigurationV1 {
   @Override
   public int hashCode() {
     return configurationHash.hashCode();
+  }
+
+  private static String requirePresent(String value, String field) {
+    Objects.requireNonNull(value, field);
+    if (value.trim().isEmpty()) {
+      throw new IllegalArgumentException(field + " must not be empty");
+    }
+    return value;
   }
 }

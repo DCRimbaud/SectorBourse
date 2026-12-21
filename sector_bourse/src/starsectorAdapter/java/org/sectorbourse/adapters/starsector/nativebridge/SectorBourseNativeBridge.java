@@ -3,10 +3,10 @@
  * 关键输入输出：DLL 绝对路径与 UTF-8 JSON/direct-buffer 输入；稳定 ProbeResult、响应长度和错误码。
  * 边界与线程：Java 对象不跨越原生边界，不长期持有 Rust 指针；live handle 仅接受 owner 线程调用。
  * ABI 边界：仅暴露仍由当前客户端使用的缓冲操作；ABI126 承载无状态 NPC equity bootstrap 计划与策略读取，
- * ABI127/128 承载无状态钱包信用额度策略解析与余额准入判定，ABI129 承载无状态玩家运行时设置归一。
+ * ABI127/128 承载钱包信用额度策略，ABI129 承载玩家运行时设置归一，ABI130 承载开局配置冻结与规范编解码。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
- * 最近修改：2026-12-21。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -412,6 +412,9 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态归一玩家运行时设置并返回逐项回退诊断的 ABI129。 */
   public static final int LIVE_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY = 129;
+
+  /** 无状态冻结、规范编解码开局配置并核对估值政策的 ABI130。 */
+  public static final int LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION = 130;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1254,6 +1257,17 @@ public final class SectorBourseNativeBridge {
   public static String resolvePlayerSettingsPolicy(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY, requestJson);
+  }
+
+  /**
+   * 以纯值方式冻结、规范编解码战役开局配置并核对估值政策。
+   *
+   * @param requestJson 严格 camelCase 的 ABI130 无状态请求
+   * @return 闭合配置、估值政策或稳定诊断
+   */
+  public static String resolveCampaignStartConfiguration(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION, requestJson);
   }
 
   /**

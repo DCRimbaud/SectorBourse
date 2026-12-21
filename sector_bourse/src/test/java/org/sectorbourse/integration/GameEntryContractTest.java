@@ -956,6 +956,35 @@ class GameEntryContractTest {
   }
 
   @Test
+  void campaignStartConfigurationUsesStatelessRustAbi130() throws IOException {
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
+    String rust = read("rust/crates/sxb-abi/src/live_runtime_campaign_start_configuration.rs");
+    String rustApp = read("rust/crates/sxb-application/src/campaign_start_configuration.rs");
+    String projection =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "StarsectorCampaignStartConfigurationProjectionV1.java");
+
+    assertTrue(bridge.contains("LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION = 130"));
+    assertTrue(bridge.contains("resolveCampaignStartConfiguration(String requestJson)"));
+    assertTrue(rust.contains("Request::Freeze"));
+    assertTrue(rust.contains("Request::Encode"));
+    assertTrue(rust.contains("Request::Decode"));
+    assertTrue(rust.contains("resolve_valuation_policy"));
+    assertTrue(rust.contains("CampaignStartConfigurationV1::from_resolved_settings"));
+    assertTrue(rustApp.contains("pub fn from_resolved_settings"));
+    assertTrue(rustApp.contains("pub fn encode_canonical_json"));
+    assertTrue(projection.contains("SectorBourseNativeBridge::resolveCampaignStartConfiguration"));
+    assertTrue(projection.contains("requireExactFields"));
+    assertTrue(projection.contains("requireCanonicalEnumSet"));
+    assertFalse(projection.contains("RuntimeSnapshotDigest"));
+    assertFalse(projection.contains("computeHash"));
+  }
+
+  @Test
   void companyCatalogDisplayNameAndStockScopeUseStatelessRustAbi129() throws IOException {
     String projection =
         read(
@@ -1898,6 +1927,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "StarsectorCampaignStartSettings.java");
+    String projection =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "StarsectorCampaignStartConfigurationProjectionV1.java");
     String plugin =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
@@ -1907,6 +1940,12 @@ class GameEntryContractTest {
     assertTrue(profile.contains("companyProjectionPolicy()"));
     assertTrue(profile.contains("valuationPolicyHash()"));
     assertTrue(profile.contains("configurationHash()"));
+    assertTrue(profile.contains("fromRustValidated"));
+    assertTrue(profile.contains("canonicalJson()"));
+    assertFalse(profile.contains("RuntimeSnapshotDigest"));
+    assertFalse(profile.contains("computeHash"));
+    assertFalse(profile.contains("MAXIMUM_TICKS_PER_DAY"));
+    assertFalse(profile.contains("MAXIMUM_BOARD_LOT_SIZE"));
     assertFalse(profile.contains("maximumMarginLeverage"));
     assertFalse(profile.contains("walletDepositCredits"));
     assertFalse(profile.contains("maximumCatchUpTicksPerFrame"));
@@ -1915,6 +1954,17 @@ class GameEntryContractTest {
     assertTrue(adapter.contains("resolveValuationPolicy"));
     assertTrue(adapter.contains("encodeFrozen"));
     assertTrue(adapter.contains("decodeFrozen"));
+    assertTrue(adapter.contains("LunaSettingsBridge.load"));
+    assertTrue(adapter.contains("projection.freezeCurrent(mergedSettingsJson)"));
+    assertFalse(adapter.contains("LiveRuntimeJsonWriteV1"));
+    assertFalse(adapter.contains("StrictJson"));
+    assertFalse(adapter.contains("EnumSet"));
+    assertTrue(projection.contains("SectorBourseNativeBridge::resolveCampaignStartConfiguration"));
+    assertTrue(projection.contains("OPERATION_FREEZE"));
+    assertTrue(projection.contains("OPERATION_ENCODE"));
+    assertTrue(projection.contains("OPERATION_DECODE"));
+    assertTrue(projection.contains("OPERATION_RESOLVE_VALUATION_POLICY"));
+    assertFalse(projection.contains("RuntimeSnapshotDigest"));
     assertTrue(bootstrap.contains("StarsectorCampaignStartSettings.loadCurrent()"));
     assertTrue(
         bootstrap.contains(
@@ -3465,10 +3515,9 @@ class GameEntryContractTest {
         loader.contains("StarsectorPlayerSettingsPolicyProjectionV1.INSTANCE.resolveCompany"));
     assertTrue(loader.contains("EconomyCompanyProjectionPolicyV1"));
     assertTrue(loader.contains("NpcEquityBootstrapValuationPolicyV1"));
-    assertTrue(adapter.contains("StarsectorCompanySettings.loadProjectionPolicy()"));
-    assertTrue(adapter.contains("StarsectorCompanySettings.loadBootstrapSharesOutstanding()"));
-    assertTrue(adapter.contains("StarsectorCompanySettings.loadBootstrapFallbackPrice()"));
-    assertTrue(adapter.contains("StarsectorCompanySettings.loadBootstrapValuationPolicy()"));
+    assertTrue(adapter.contains("LunaSettingsBridge.load"));
+    assertTrue(adapter.contains("projection.freezeCurrent(mergedSettingsJson)"));
+    assertFalse(adapter.contains("StarsectorCompanySettings"));
     assertTrue(bootstrap.contains("StarsectorCampaignStartSettings.loadCurrent()"));
     assertTrue(bootstrap.contains("campaignStartConfiguration.companyProjectionPolicy()"));
     assertTrue(bootstrap.contains("campaignStartConfiguration.bootstrapFallbackPrice()"));

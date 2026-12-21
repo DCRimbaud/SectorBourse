@@ -11,8 +11,9 @@ use sxb_application::{
     resolve_market_runtime_settings, resolve_order_settings, resolve_product_index_settings,
     resolve_stock_only_product_scope, resolve_terminal_trading_settings,
     CommodityContractSettingsInputV1, CompanyCatalogNameSettingsInputV1,
-    CompanyDisplayNameSettingsInputV1, CompanySettingsInputV1, MarketRuntimeSettingsInputV1,
-    OrderSettingsInputV1, ProductIndexSettingsInputV1, TerminalTradingSettingsInputV1,
+    CompanyDisplayNameSettingsInputV1, CompanySettingsInputV1, CompanySettingsPolicyV1,
+    MarketRuntimeSettingsInputV1, MarketRuntimeSettingsPolicyV1, OrderSettingsInputV1,
+    ProductIndexSettingsInputV1, TerminalTradingSettingsInputV1,
 };
 
 const SCHEMA_VERSION: u32 = 1;
@@ -69,16 +70,7 @@ pub(crate) fn resolve_json(source: &str) -> String {
 fn resolve_market_runtime(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
-    let source = section(root, "market");
-    let input = MarketRuntimeSettingsInputV1 {
-        multi_instrument_enabled: boolean(source, "multiInstrumentEnabled"),
-        maximum_instrument_count: integer(source, "maximumInstrumentCount"),
-        ticks_per_day: integer(source, "ticksPerDay"),
-        maximum_catch_up_ticks_per_frame: integer(source, "maximumCatchUpTicksPerFrame"),
-        board_lot_size: integer(source, "boardLotSize"),
-    };
-    let resolution = resolve_market_runtime_settings(&input);
-    let policy = resolution.policy;
+    let (policy, warnings) = resolve_market_runtime_policy(root)?;
     Ok((
         json!({
             "multiInstrumentEnabled": policy.multi_instrument_enabled,
@@ -89,26 +81,27 @@ fn resolve_market_runtime(
             "maximumCatchUpTicksPerFrame": policy.maximum_catch_up_ticks_per_frame,
             "boardLotSize": policy.board_lot_size,
         }),
-        resolution.warnings,
+        warnings,
     ))
 }
 
-fn resolve_company(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str>), &'static str> {
-    let source = section(root, "company");
-    let input = CompanySettingsInputV1 {
-        include_player_owned: boolean(source, "includePlayerOwned"),
-        include_non_functional: boolean(source, "includeNonFunctional"),
-        include_building: boolean(source, "includeBuilding"),
-        include_upgrading: boolean(source, "includeUpgrading"),
-        bootstrap_shares_outstanding_billions_present: source
-            .contains_key("bootstrapSharesOutstandingBillions"),
-        bootstrap_shares_outstanding_billions: double(source, "bootstrapSharesOutstandingBillions"),
-        bootstrap_shares_outstanding_units: integer(source, "bootstrapSharesOutstanding"),
-        bootstrap_minimum_market_cap_billions: double(source, "bootstrapMinimumMarketCapBillions"),
-        bootstrap_maximum_market_cap_billions: double(source, "bootstrapMaximumMarketCapBillions"),
-        bootstrap_fallback_price_credits: double(source, "bootstrapFallbackPriceCredits"),
+pub(crate) fn resolve_market_runtime_policy(
+    root: &Map<String, Value>,
+) -> Result<(MarketRuntimeSettingsPolicyV1, Vec<&'static str>), &'static str> {
+    let source = section(root, "market");
+    let input = MarketRuntimeSettingsInputV1 {
+        multi_instrument_enabled: boolean(source, "multiInstrumentEnabled"),
+        maximum_instrument_count: integer(source, "maximumInstrumentCount"),
+        ticks_per_day: integer(source, "ticksPerDay"),
+        maximum_catch_up_ticks_per_frame: integer(source, "maximumCatchUpTicksPerFrame"),
+        board_lot_size: integer(source, "boardLotSize"),
     };
-    let policy = resolve_company_settings(&input)?;
+    let resolution = resolve_market_runtime_settings(&input);
+    Ok((resolution.policy, resolution.warnings))
+}
+
+fn resolve_company(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str>), &'static str> {
+    let (policy, warnings) = resolve_company_policy(root)?;
     let projection = &policy.projection_policy;
     let valuation = policy.valuation_policy;
     let roles: Vec<&'static str> = projection
@@ -142,8 +135,30 @@ fn resolve_company(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str
             },
             "bootstrapFallbackPriceRaw": policy.bootstrap_fallback_price.raw(),
         }),
-        policy.warnings,
+        warnings,
     ))
+}
+
+pub(crate) fn resolve_company_policy(
+    root: &Map<String, Value>,
+) -> Result<(CompanySettingsPolicyV1, Vec<&'static str>), &'static str> {
+    let source = section(root, "company");
+    let input = CompanySettingsInputV1 {
+        include_player_owned: boolean(source, "includePlayerOwned"),
+        include_non_functional: boolean(source, "includeNonFunctional"),
+        include_building: boolean(source, "includeBuilding"),
+        include_upgrading: boolean(source, "includeUpgrading"),
+        bootstrap_shares_outstanding_billions_present: source
+            .contains_key("bootstrapSharesOutstandingBillions"),
+        bootstrap_shares_outstanding_billions: double(source, "bootstrapSharesOutstandingBillions"),
+        bootstrap_shares_outstanding_units: integer(source, "bootstrapSharesOutstanding"),
+        bootstrap_minimum_market_cap_billions: double(source, "bootstrapMinimumMarketCapBillions"),
+        bootstrap_maximum_market_cap_billions: double(source, "bootstrapMaximumMarketCapBillions"),
+        bootstrap_fallback_price_credits: double(source, "bootstrapFallbackPriceCredits"),
+    };
+    let policy = resolve_company_settings(&input)?;
+    let warnings = policy.warnings.clone();
+    Ok((policy, warnings))
 }
 
 fn resolve_order(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str>), &'static str> {

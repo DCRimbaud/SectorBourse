@@ -152,6 +152,7 @@ function Get-JavaBoundaryDecision {
                 'LunaSettingsForeignEntryGuardV1',
                 'LunaSettingsRegistrar',
                 'StarsectorPlayerSettingsPolicyProjectionV1',
+                'StarsectorCampaignStartConfigurationProjectionV1',
                 'CompanyCatalogSettings',
                 'CompanyDisplayNameSettings',
                 'StockOnlyProductScopeV1',
@@ -167,6 +168,7 @@ function Get-JavaBoundaryDecision {
                 return New-Decision 'host-required' 'WP1/WP5' 'Campaign lifecycle, bootstrap scheduling, or host clock access is a thin Starsector boundary object.'
             }
             $hostPlayerSettings = @(
+                'StarsectorCampaignStartSettings',
                 'StarsectorMarketRuntimeSettings',
                 'StarsectorCompanySettings',
                 'StarsectorOrderSettings',
