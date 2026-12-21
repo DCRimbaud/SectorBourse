@@ -423,6 +423,21 @@ fn advance_market_session_inner(
         .map(share_company_day_domain)
         .transpose()
         .map_err(|failure| attach_observation(failure, &before))?;
+    let public_events = match entry.committed.public_events.as_deref() {
+        Some(store) => {
+            let day_id = i64::try_from(outcome.market.clock().day_id()).map_err(|_| {
+                LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
+                    .diagnostic_with("market day exceeds public event day range")
+            })?;
+            let mut pruned = store.clone();
+            pruned.advance_to_day(day_id).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PUBLIC-EVENT", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+            Some(Arc::new(pruned))
+        }
+        None => None,
+    };
     let committed = LiveCommittedStateV1 {
         runtime: outcome.runtime,
         market: Arc::new(outcome.market),
@@ -436,6 +451,7 @@ fn advance_market_session_inner(
         campaign_start_configuration: entry.committed.campaign_start_configuration.clone(),
         termination_events: entry.committed.termination_events.clone(),
         termination_store: entry.committed.termination_store.clone(),
+        public_events,
     };
     let result = result_with_status(&outcome.result_json, "APPLIED", &before)?;
     commit_committed_candidate(handle_id, entry, committed, before, "APPLIED", result, None)

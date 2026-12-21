@@ -1421,7 +1421,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return;
     }
     if (session.campaignEventJournal == null) {
-      session.campaignEventJournal = new StarsectorCampaignEventJournalV1();
+      session.campaignEventJournal =
+          new StarsectorCampaignEventJournalV1(SectorBourseModPlugin::currentTradingAuthority);
+    }
+    if (currentTradingAuthority() == null) {
+      return;
     }
     try {
       StarsectorCampaignEventListenerLifecycleV1.RegistrationResultV1 result =
@@ -1430,10 +1434,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       SectorBourseDiagnosticLog.developer(
           LOG,
           "SXB-DEV-CAMPAIGN-LISTENER",
-          "result="
-              + result.name()
-              + ";journalCapacity="
-              + StarsectorCampaignEventJournalV1.DEFAULT_CAPACITY);
+          "result=" + result.name() + ";storage=rust-committed-public-events");
     } catch (RuntimeException | LinkageError failure) {
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-CAMPAIGN-LISTENER-REGISTER", "campaign listener", failure);
@@ -1640,6 +1641,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
                 freshPlan.riskPolicyId(),
                 session.activeMarketDayOpenSource);
         adoptRustTradingAuthority(session, authority);
+        ensureCampaignEventListener();
         initializeRustDividendAndOptionalFunds(session, authority);
         bindWalletSession(session);
         session.freshBootstrapDeferred = false;
@@ -1681,6 +1683,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               StockRiskPolicyV1.currentRetailDefault().policyId(),
               restoredDayOpenSource);
       adoptRustTradingAuthority(session, authority);
+      ensureCampaignEventListener();
       initializeRustDividendAndOptionalFunds(session, authority);
       bindWalletSession(session);
       session.freshBootstrapDeferred = false;

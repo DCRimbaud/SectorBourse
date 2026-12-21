@@ -1,5 +1,5 @@
 /*
- * 职责：接收结构化 Campaign 离散回调，把有价值的公开事实写入当前会话的 bounded journal。
+ * 职责：接收结构化 Campaign 离散回调，把有价值的公开事实写入当前会话的 Rust committed 事件存储。
  * 输入/输出：输入为游戏公开 MarketAPI、PlayerMarketTransaction、BattleAPI 和声望回调；
  * 输出只包含 GamePublicEventObservation，不修改市场、舰队、经济或玩家状态。
  * 边界：开市/跳星系等噪声只诊断；玩家大额市场交易、玩家战斗和显著声望变化最多形成 attention-only。
@@ -31,7 +31,7 @@ import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 
-/** 只读、bounded 的 Campaign listener 适配器。 */
+/** 只读采集并由 Rust 持久化的 Campaign listener 适配器。 */
 public final class StarsectorCampaignEventJournalListenerV1 extends BaseCampaignEventListener {
   private static final Logger LOG =
       Global.getLogger(StarsectorCampaignEventJournalListenerV1.class);
