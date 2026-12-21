@@ -2,6 +2,7 @@
  * 职责：把政策、分类批次、目录和公司身份编码为 ABI102 请求，并严格还原 Rust 闭合 DTO。
  * 边界：只序列化、协议校验和 DTO 映射；不执行分组、资格、聚合、目录映射、优选或哈希计算。
  * 失败语义：Rust 拒绝、未知字段、类型错误、顺序不闭合或字段冲突时 fail closed。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -324,7 +325,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     }
   }
 
-  private static Map<String, Object> policyMap(EconomyCompanyProjectionPolicyV1 policy) {
+  static Map<String, Object> policyMap(EconomyCompanyProjectionPolicyV1 policy) {
     Map<String, Object> map = new LinkedHashMap<String, Object>();
     map.put("policyVersion", policy.policyVersion());
     map.put("eligibleRoles", enumNames(policy.eligibleRoles()));
@@ -355,8 +356,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     return map;
   }
 
-  private static Map<String, Object> classificationBatchMap(
-      EconomySectorClassificationBatchV1 batch) {
+  static Map<String, Object> classificationBatchMap(EconomySectorClassificationBatchV1 batch) {
     List<Map<String, Object>> results = new ArrayList<Map<String, Object>>(batch.results().size());
     for (EconomySectorClassificationV1 result : batch.results()) {
       Map<String, Object> item = new LinkedHashMap<String, Object>();
@@ -400,11 +400,13 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     map.put("incomeMinorUnits", optionalLong(observation.incomeMinorUnits()));
     map.put("upkeepMinorUnits", optionalLong(observation.upkeepMinorUnits()));
     map.put("disruptedDaysMilli", optionalLong(observation.disruptedDaysMilli()));
+    map.put("permanentDamageMinorUnits", optionalLong(observation.permanentDamageMinorUnits()));
+    map.put("restartCostMinorUnits", optionalLong(observation.restartCostMinorUnits()));
     map.put("observationHash", observation.observationHash());
     return map;
   }
 
-  private static List<Map<String, Object>> catalogMap(CompanyCatalogV1 catalog) {
+  static List<Map<String, Object>> catalogMap(CompanyCatalogV1 catalog) {
     List<Map<String, Object>> entries =
         new ArrayList<Map<String, Object>>(catalog.entries().size());
     for (CompanyCatalogEntryV1 entry : catalog.entries()) {
@@ -647,7 +649,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
         requireText(map.get("linkHash"), "linkHash"));
   }
 
-  private static EquityInstrumentLinkV1 parseInstrumentLink(Object value) {
+  static EquityInstrumentLinkV1 parseInstrumentLink(Object value) {
     Map<?, ?> map = requireMap(value);
     if (!map.keySet().equals(LINK_FIELDS)) {
       throw new IllegalStateException("economy instrument link fields are not canonical");

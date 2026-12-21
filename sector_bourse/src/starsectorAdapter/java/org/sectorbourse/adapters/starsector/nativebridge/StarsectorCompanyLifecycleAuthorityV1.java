@@ -26,6 +26,7 @@ import org.sectorbourse.contracts.company.CompanyLifecycleSettlementPort;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
 import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapLifecyclePolicyV1;
 
 /** 公司生命周期端口在 live handle 上的强类型适配器。 */
 public final class StarsectorCompanyLifecycleAuthorityV1
@@ -332,6 +333,59 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     result.put(
         "delistReviewCoverageThresholdPpm",
         Long.valueOf(policy.delistReviewCoverageThreshold().ppm()));
+    result.put(
+        "delistReviewConsecutiveCompleteScans",
+        Integer.valueOf(policy.delistReviewConsecutiveCompleteScans()));
+    return result;
+  }
+
+  /** 编码 Rust 产出的 bootstrap 生命周期策略，不重算其规范哈希。 */
+  public static Map<String, Object> encodePolicy(NpcEquityBootstrapLifecyclePolicyV1 policy) {
+    Objects.requireNonNull(policy, "policy");
+    Map<String, Object> result = new LinkedHashMap<String, Object>();
+    result.put("schemaVersion", Integer.valueOf(policy.schemaVersion()));
+    result.put("canonicalEncodingVersion", Integer.valueOf(policy.canonicalEncodingVersion()));
+    result.put("policyVersion", policy.policyVersion());
+    result.put(
+        "companyListingMinCompleteScans", Integer.valueOf(policy.companyListingMinCompleteScans()));
+    result.put(
+        "companyListingMinEconomicFlowProxy",
+        Long.valueOf(policy.companyListingMinEconomicFlowProxy()));
+    result.put("companyListingMinAssetProxy", Long.valueOf(policy.companyListingMinAssetProxy()));
+    result.put(
+        "companyListingMinSectorCoveragePpm",
+        Long.valueOf(policy.companyListingMinSectorCoveragePpm()));
+    result.put(
+        "independentMarketSplitEnabled", Boolean.valueOf(policy.independentMarketSplitEnabled()));
+    result.put(
+        "independentMarketSplitMinMarketCount",
+        Integer.valueOf(policy.independentMarketSplitMinMarketCount()));
+    result.put(
+        "independentMarketSplitMinCoveragePpm",
+        Long.valueOf(policy.independentMarketSplitMinCoveragePpm()));
+    result.put(
+        "independentMarketSplitMinEconomicFlowProxy",
+        Long.valueOf(policy.independentMarketSplitMinEconomicFlowProxy()));
+    result.put(
+        "independentMarketSplitMinAssetProxy",
+        Long.valueOf(policy.independentMarketSplitMinAssetProxy()));
+    result.put(
+        "tombstoneConsecutiveCompleteMissingScans",
+        Integer.valueOf(policy.tombstoneConsecutiveCompleteMissingScans()));
+    result.put(
+        "ownershipResolutionStableScans", Integer.valueOf(policy.ownershipResolutionStableScans()));
+    result.put(
+        "rebirthConsecutiveCompleteScans",
+        Integer.valueOf(policy.rebirthConsecutiveCompleteScans()));
+    result.put(
+        "partialHistoryMinValidScans", Integer.valueOf(policy.partialHistoryMinValidScans()));
+    result.put("matureHistoryMinValidScans", Integer.valueOf(policy.matureHistoryMinValidScans()));
+    result.put("staleAfterGameDays", Integer.valueOf(policy.staleAfterGameDays()));
+    result.put(
+        "suspensionCoverageThresholdPpm", Long.valueOf(policy.suspensionCoverageThresholdPpm()));
+    result.put(
+        "delistReviewCoverageThresholdPpm",
+        Long.valueOf(policy.delistReviewCoverageThresholdPpm()));
     result.put(
         "delistReviewConsecutiveCompleteScans",
         Integer.valueOf(policy.delistReviewConsecutiveCompleteScans()));

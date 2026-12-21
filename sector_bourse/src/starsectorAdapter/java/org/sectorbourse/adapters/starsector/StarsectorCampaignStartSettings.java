@@ -2,6 +2,7 @@
  * 职责：把当前设置解析为一份不可变开局配置，并按存档冻结值校验估值策略版本与哈希。
  * 边界：只读取显式开局字段，不读取显示、最大杠杆、订单容量等中途可改设置。
  * 失败语义：估值模型版本或哈希不匹配时拒绝恢复。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -13,14 +14,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.market.StarsectorNpcEquityBootstrapValuationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapValuationPortV1;
+import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
 import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 
 /** Starsector 设置到存档冻结开局配置的窄适配器。 */
 public final class StarsectorCampaignStartSettings {
@@ -32,9 +33,8 @@ public final class StarsectorCampaignStartSettings {
         StarsectorMarketRuntimeSettings.loadInstrumentScope();
     EconomyCompanyProjectionPolicyV1 companyPolicy =
         StarsectorCompanySettings.loadProjectionPolicy();
-    NpcEquityBootstrapValuationPortV1 valuationPort =
+    NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
         StarsectorCompanySettings.loadBootstrapValuationPolicy();
-    NpcEquityBootstrapValuationPortV1.PolicyV1 valuationPolicy = valuationPort.policy();
     Price fallbackPrice = StarsectorCompanySettings.loadBootstrapFallbackPrice();
     return new CampaignStartConfigurationV1(
         StarsectorMarketRuntimeSettings.loadTicksPerDay(),
@@ -57,17 +57,17 @@ public final class StarsectorCampaignStartSettings {
    * @return 已验证估值策略
    * @throws IllegalArgumentException 模型版本不支持或哈希不匹配时抛出
    */
-  public static NpcEquityBootstrapValuationPortV1 resolveValuationPolicy(
+  public static NpcEquityBootstrapValuationPolicyV1 resolveValuationPolicy(
       CampaignStartConfigurationV1 configuration) {
     Objects.requireNonNull(configuration, "configuration");
-    NpcEquityBootstrapValuationPortV1 policy =
-        new StarsectorNpcEquityBootstrapValuationPortV1(
+    NpcEquityBootstrapValuationPolicyV1 policy =
+        StarsectorNpcEquityBootstrapClientV1.INSTANCE.valuationPolicy(
             configuration.minimumMarketCapCredits(), configuration.maximumMarketCapCredits());
-    if (!policy.policy().policyVersion().equals(configuration.valuationPolicyVersion())) {
+    if (!policy.policyVersion().equals(configuration.valuationPolicyVersion())) {
       throw new IllegalArgumentException(
           "unsupported valuation policy version: " + configuration.valuationPolicyVersion());
     }
-    if (!policy.policy().policyHash().equals(configuration.valuationPolicyHash())) {
+    if (!policy.policyHash().equals(configuration.valuationPolicyHash())) {
       throw new IllegalArgumentException("frozen valuation policy hash mismatch");
     }
     return policy;

@@ -1,6 +1,7 @@
 /*
  * 测试职责：锁定开局配置的字段范围、规范哈希和旧档节奏/每手股数保留语义。
  * 边界：不读取游戏设置或存档，只验证不可变合同。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.contracts.runtime;
 
@@ -9,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.bootstrap.runtime.TestNpcEquityBootstrapValuationPortV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 
@@ -118,7 +118,12 @@ class CampaignStartConfigurationV1Test {
   }
 
   private static CampaignStartConfigurationV1 defaults() {
-    TestNpcEquityBootstrapValuationPortV1 valuation = new TestNpcEquityBootstrapValuationPortV1();
+    NpcEquityBootstrapValuationPolicyV1 valuation =
+        new NpcEquityBootstrapValuationPolicyV1(
+            "npc-equity-market-cap-anchor-v4",
+            6_300_000_000L,
+            20_000_000_000L,
+            "3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
     return new CampaignStartConfigurationV1(
         1,
         100L,
@@ -127,9 +132,9 @@ class CampaignStartConfigurationV1Test {
         true,
         100,
         EconomyCompanyProjectionPolicyV1.defaultPolicy(),
-        valuation.policy().policyVersion(),
-        valuation.policy().minimumMarketCapCredits(),
-        valuation.policy().maximumMarketCapCredits(),
-        valuation.policy().policyHash());
+        valuation.policyVersion(),
+        valuation.minimumMarketCapCredits(),
+        valuation.maximumMarketCapCredits(),
+        valuation.policyHash());
   }
 }

@@ -3,6 +3,8 @@
 //! 本模块负责目录身份解析、观察批次幂等处理、环境重置、市场缺失/墓碑/重生/替换、所有权
 //! 复核、停牌/退市/结算与暂存发布。所有状态均先用候选副本计算，再整体替换当前 owner；
 //! 失败不留下半状态。
+//!
+//! 最近修改：2026-12-21。
 
 use super::{
     category_for_sector, hash_text, require_identifier, require_java_int, require_java_long,
@@ -554,6 +556,114 @@ impl CompanyLifecyclePolicyV1 {
     #[must_use]
     pub fn policy_version(&self) -> &str {
         &self.policy_version
+    }
+
+    /// 返回用于公司上市的完整扫描窗口。
+    #[must_use]
+    pub const fn company_listing_min_complete_scans(&self) -> u32 {
+        self.company_listing_min_complete_scans
+    }
+
+    /// 返回用于公司上市的经济流代理阈值。
+    #[must_use]
+    pub const fn company_listing_min_economic_flow_proxy(&self) -> u64 {
+        self.company_listing_min_economic_flow_proxy
+    }
+
+    /// 返回用于公司上市的资产代理阈值。
+    #[must_use]
+    pub const fn company_listing_min_asset_proxy(&self) -> u64 {
+        self.company_listing_min_asset_proxy
+    }
+
+    /// 返回用于公司上市的行业覆盖阈值。
+    #[must_use]
+    pub const fn company_listing_min_sector_coverage(&self) -> RatePpm {
+        self.company_listing_min_sector_coverage
+    }
+
+    /// 返回是否允许单市场拆分为独立公司。
+    #[must_use]
+    pub const fn independent_market_split_enabled(&self) -> bool {
+        self.independent_market_split_enabled
+    }
+
+    /// 返回拆分独立公司所需最小市场数。
+    #[must_use]
+    pub const fn independent_market_split_min_market_count(&self) -> u32 {
+        self.independent_market_split_min_market_count
+    }
+
+    /// 返回拆分独立公司的覆盖阈值。
+    #[must_use]
+    pub const fn independent_market_split_min_coverage(&self) -> RatePpm {
+        self.independent_market_split_min_coverage
+    }
+
+    /// 返回拆分独立公司的经济流代理阈值。
+    #[must_use]
+    pub const fn independent_market_split_min_economic_flow_proxy(&self) -> u64 {
+        self.independent_market_split_min_economic_flow_proxy
+    }
+
+    /// 返回拆分独立公司的资产代理阈值。
+    #[must_use]
+    pub const fn independent_market_split_min_asset_proxy(&self) -> u64 {
+        self.independent_market_split_min_asset_proxy
+    }
+
+    /// 返回确认连续完整缺失墓碑的扫描窗口。
+    #[must_use]
+    pub const fn tombstone_consecutive_complete_missing_scans(&self) -> u32 {
+        self.tombstone_consecutive_complete_missing_scans
+    }
+
+    /// 返回所有权裁决所需稳定扫描窗口。
+    #[must_use]
+    pub const fn ownership_resolution_stable_scans(&self) -> u32 {
+        self.ownership_resolution_stable_scans
+    }
+
+    /// 返回确认重生的连续完整扫描窗口。
+    #[must_use]
+    pub const fn rebirth_consecutive_complete_scans(&self) -> u32 {
+        self.rebirth_consecutive_complete_scans
+    }
+
+    /// 返回历史进入部分窗口所需有效扫描数。
+    #[must_use]
+    pub const fn partial_history_min_valid_scans(&self) -> u32 {
+        self.partial_history_min_valid_scans
+    }
+
+    /// 返回历史成熟所需有效扫描数。
+    #[must_use]
+    pub const fn mature_history_min_valid_scans(&self) -> u32 {
+        self.mature_history_min_valid_scans
+    }
+
+    /// 返回观察过期前允许的游戏日数。
+    #[must_use]
+    pub const fn stale_after_game_days(&self) -> u32 {
+        self.stale_after_game_days
+    }
+
+    /// 返回停牌判定覆盖阈值。
+    #[must_use]
+    pub const fn suspension_coverage_threshold(&self) -> RatePpm {
+        self.suspension_coverage_threshold
+    }
+
+    /// 返回退市审查覆盖阈值。
+    #[must_use]
+    pub const fn delist_review_coverage_threshold(&self) -> RatePpm {
+        self.delist_review_coverage_threshold
+    }
+
+    /// 返回退市审查所需的连续完整扫描窗口。
+    #[must_use]
+    pub const fn delist_review_consecutive_complete_scans(&self) -> u32 {
+        self.delist_review_consecutive_complete_scans
     }
 
     fn compute_policy_hash(&self) -> Result<String, CompanyError> {

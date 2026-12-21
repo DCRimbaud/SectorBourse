@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-20 02:57:02 +08:00
+//! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -89,6 +89,7 @@ mod market_session_codec;
 mod market_wave_dynamics;
 mod monthly_dividend_income_projection;
 mod monthly_dividend_wallet_candidates;
+mod npc_equity_bootstrap;
 mod npc_equity_bootstrap_valuation;
 mod official_close;
 mod opening_balance_bootstrap;
@@ -332,10 +333,22 @@ pub use monthly_dividend_income_projection::{
 pub use monthly_dividend_wallet_candidates::{
     freeze_monthly_dividend_wallet_candidates, MonthlyDividendWalletCandidateErrorV1,
 };
+pub use npc_equity_bootstrap::{
+    bootstrap_npc_equity_lifecycle_policy_v1,
+    compute_npc_equity_bootstrap_valuation_evidence_hash_v1, fallback_npc_equity_bootstrap_v1,
+    plan_npc_equity_bootstrap_v1, select_npc_equity_bootstrap_fallback_v1,
+    select_npc_equity_bootstrap_host_markets_v1, NpcEquityBootstrapDisruptionEvidenceV1,
+    NpcEquityBootstrapDisruptionFacilityEvidenceV1, NpcEquityBootstrapErrorCodeV1,
+    NpcEquityBootstrapErrorV1, NpcEquityBootstrapFallbackMarketFactV1,
+    NpcEquityBootstrapFallbackSelectionV1, NpcEquityBootstrapLiquidityPolicyV1,
+    NpcEquityBootstrapPlanV1, NpcEquityBootstrapSelectionV1, NpcEquityBootstrapValuationEvidenceV1,
+    BOOTSTRAP_PLAN_PROJECTION_LOT_SIZE_UNITS_V1, BOOTSTRAP_SHARES_OUTSTANDING_UNITS_V1,
+};
 pub use npc_equity_bootstrap_valuation::{
-    market_cap_credits, reference_price, reprice_disruption, NpcEquityBootstrapValuationErrorV1,
-    NpcEquityBootstrapValuationPolicyV1, NpcEquityDisruptionRepricingV1,
-    DEFAULT_NPC_BOOTSTRAP_MAXIMUM_MARKET_CAP_CREDITS,
+    evaluate_npc_equity_bootstrap_valuation_v1, market_cap_credits, reference_price,
+    reprice_disruption, NpcEquityBootstrapValuationErrorV1,
+    NpcEquityBootstrapValuationEvaluationV1, NpcEquityBootstrapValuationPolicyV1,
+    NpcEquityDisruptionRepricingV1, DEFAULT_NPC_BOOTSTRAP_MAXIMUM_MARKET_CAP_CREDITS,
     DEFAULT_NPC_BOOTSTRAP_MINIMUM_MARKET_CAP_CREDITS, INDUSTRY_DISRUPTION_REPRICING_POLICY_VERSION,
     NPC_EQUITY_BOOTSTRAP_POLICY_VERSION,
 };

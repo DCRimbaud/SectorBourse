@@ -1,6 +1,7 @@
 /*
  * 职责：从合并设置读取 NPC 公司纳入策略、bootstrap 股本和无 mark 回退价格。
  * 边界：非法字段逐项回退安全默认值；本类不热重载活动运行时，也不修改配置文件。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -9,12 +10,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import org.apache.log4j.Logger;
 import org.json.JSONObject;
-import org.sectorbourse.adapters.starsector.market.StarsectorNpcEquityBootstrapValuationPortV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
+import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapValuationPortV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 
 /**
  * 从共享模组设置文件读取玩家可见的 NPC 公司纳入策略。
@@ -155,7 +156,7 @@ public final class StarsectorCompanySettings {
   }
 
   /** 读取 fresh bootstrap 与下一日规划共用的模型市值政策。 */
-  public static NpcEquityBootstrapValuationPortV1 loadBootstrapValuationPolicy() {
+  public static NpcEquityBootstrapValuationPolicyV1 loadBootstrapValuationPolicy() {
     try {
       JSONObject merged = LunaSettingsBridge.load(SETTINGS_PATH);
       JSONObject company = merged.optJSONObject(COMPANY_SECTION);
@@ -171,7 +172,7 @@ public final class StarsectorCompanySettings {
       if (validMarketCapBillions(minimumBillions)
           && validMarketCapBillions(maximumBillions)
           && maximumBillions >= minimumBillions) {
-        return new StarsectorNpcEquityBootstrapValuationPortV1(
+        return StarsectorNpcEquityBootstrapClientV1.INSTANCE.valuationPolicy(
             toWholeCredits(minimumBillions), toWholeCredits(maximumBillions));
       }
       LOG.warn(
@@ -189,7 +190,9 @@ public final class StarsectorCompanySettings {
           "[SXB][COMPANY] Bootstrap valuation policy could not be read; using the default.",
           failure);
     }
-    return new StarsectorNpcEquityBootstrapValuationPortV1();
+    return StarsectorNpcEquityBootstrapClientV1.INSTANCE.valuationPolicy(
+        toWholeCredits(DEFAULT_BOOTSTRAP_MINIMUM_MARKET_CAP_BILLIONS),
+        toWholeCredits(DEFAULT_BOOTSTRAP_MAXIMUM_MARKET_CAP_BILLIONS));
   }
 
   /** 读取冷启动估值无可用 mark 时使用的正数定点回退价格。 */

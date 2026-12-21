@@ -9,9 +9,12 @@
 //! 边界与不变量：
 //!   JNI panic 不得越过 extern 边界；每个 handle 只能由其所属线程使用，generation/sequence
 //!   必须匹配。缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
+//!   ABI59/60/89/105 的 NPC bootstrap 估值、估值投影与流动性旧槽位不再分派，调用返回
+//!   STATUS_INVALID_OPERATION；替代入口统一为无状态 ABI126。
 //!   ABI112 ledger snapshot digest 槽位不再分派，任何调用返回 STATUS_INVALID_OPERATION；
 //!   权威账本交易只通过 typed camelCase 对象回传，金额为 minor units、数量为 units。
 //!   公司生命周期命令、只读与迁移共享 camelCase typed 快照对象，由 Rust 重建并校验哈希闭包。
+//!   ABI126 以无状态单入口统一承载 NPC equity bootstrap 计划、fallback 和冻结策略读取。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -35,7 +38,6 @@ use sxb_statestore::{
 mod buffer_bridge;
 mod generation_assembly_shadow;
 mod live_runtime_company_lifecycle_wire;
-mod live_runtime_equity_valuation;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
 mod live_runtime_handle;
@@ -43,6 +45,7 @@ mod live_runtime_industry_disruption_valuation;
 mod live_runtime_ledger_wire;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
+mod live_runtime_npc_equity_bootstrap_plan;
 mod live_runtime_runtime_composition_identity;
 mod stateful_shadow;
 
@@ -115,8 +118,6 @@ const LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES: jint = 55;
 const LIVE_BUFFER_OPERATION_REKEY_COMPANY_CATALOG_HISTORY: jint = 56;
 const LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION: jint = 57;
 const LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE: jint = 58;
-const LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY: jint = 59;
-const LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION: jint = 60;
 const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE: jint = 61;
 const LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION: jint = 62;
 const LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT: jint = 63;
@@ -145,7 +146,6 @@ const LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK: jint = 85;
 const LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT: jint = 86;
 const LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK: jint = 87;
 const LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS: jint = 88;
-const LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY: jint = 89;
 const LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS: jint = 90;
 const LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY: jint = 91;
 const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL: jint = 92;
@@ -161,7 +161,6 @@ const LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT: jint = 101;
 const LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY: jint = 102;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE: jint = 103;
 const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE: jint = 104;
-const LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION: jint = 105;
 const LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION: jint = 106;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE: jint = 107;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
@@ -190,6 +189,8 @@ pub const LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION: jint = 123;
 pub const LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY: jint = 124;
 /// ABI125：owner 线程钱包短事务，覆盖 PREPARE、COMPLETE_EFFECT、显式补偿与只读状态。
 pub const LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION: jint = 125;
+/// ABI126：无状态 NPC 股票 bootstrap 计划、公开市场 fallback、估值政策与生命周期策略。
+pub const LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP: jint = 126;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -738,18 +739,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY if handle_id == 0 => {
-            Ok(live_runtime_handle::read_policy_json(request))
-        }
-        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
-        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION if handle_id == 0 => {
-            Ok(live_runtime_handle::evaluate_json(request))
-        }
-        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE if handle_id == 0 => {
             Ok(live_runtime_handle::reference_price_json(request))
         }
@@ -912,12 +901,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY if handle_id == 0 => Ok(
-            live_runtime_handle::project_equity_market_liquidity_json(request),
-        ),
-        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
         LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS if handle_id == 0 => {
             Ok(live_runtime_handle::plan_product_indices_json(request))
         }
@@ -998,12 +981,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION if handle_id == 0 => {
-            Ok(live_runtime_equity_valuation::evaluate_json(request))
-        }
-        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
         LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION if handle_id == 0 => Ok(
             live_runtime_industry_disruption_valuation::evaluate_json(request),
         ),
@@ -1079,6 +1056,12 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION => Ok(
             live_runtime_handle::wallet_short_transaction(handle_id, request),
         ),
+        LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP if handle_id == 0 => Ok(
+            live_runtime_npc_equity_bootstrap_plan::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
@@ -1268,9 +1251,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
         LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
-        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION,
         LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
-        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
         LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
         LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT,
@@ -1287,6 +1268,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT,
         LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION,
+        LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
         LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS,
         LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP,
         LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN,
@@ -1299,7 +1281,6 @@ mod tests {
         LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION,
         LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI, LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW,
         LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY,
-        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION,
@@ -1319,7 +1300,6 @@ mod tests {
         LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED, LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW,
         LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
         LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
-        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
         LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY,
         LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG, LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES,
         LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT,
@@ -1368,14 +1348,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION, 57);
         assert_eq!(LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE, 58);
         assert_eq!(
-            LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
-            59
-        );
-        assert_eq!(
-            LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
-            60
-        );
-        assert_eq!(
             LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
             61
         );
@@ -1421,7 +1393,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT, 86);
         assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK, 87);
         assert_eq!(LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS, 88);
-        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY, 89);
         assert_eq!(LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS, 90);
         assert_eq!(
             LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
@@ -1446,7 +1417,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY, 102);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE, 103);
         assert_eq!(LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, 104);
-        assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION, 105);
         assert_eq!(
             LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
             106
@@ -1558,6 +1528,29 @@ mod tests {
     }
 
     #[test]
+    fn npc_equity_bootstrap_plan_uses_stateless_abi_126() {
+        assert_eq!(LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP, 126);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
+            "{}",
+        )
+        .expect("stateless response");
+        assert!(response.contains("\"diagnosticCode\":\"SXB-NPC-EQUITY-BOOTSTRAP-REQUEST\""));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
     fn runtime_composition_identity_operation_is_stateless_abi_113() {
         assert_eq!(
             LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
@@ -1594,6 +1587,17 @@ mod tests {
             super::dispatch_live_runtime_buffer_operation(0, 112, "{}"),
             Err(super::buffer_bridge::STATUS_INVALID_OPERATION)
         );
+    }
+
+    #[test]
+    fn retired_npc_bootstrap_equity_operations_fail_closed() {
+        for operation in [59, 60, 89, 105] {
+            assert_eq!(
+                super::dispatch_live_runtime_buffer_operation(0, operation, "{}"),
+                Err(super::buffer_bridge::STATUS_INVALID_OPERATION),
+                "operation {operation}"
+            );
+        }
     }
 
     #[test]
@@ -1708,12 +1712,6 @@ mod tests {
             LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE
         ));
         assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY
-        ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION
-        ));
-        assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE
         ));
         assert!(!is_mutating_live_operation(
@@ -1820,9 +1818,6 @@ mod tests {
         ));
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS
-        ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY
         ));
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS

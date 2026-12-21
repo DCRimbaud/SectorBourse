@@ -1,6 +1,7 @@
 /*
  * 职责：在主线程观察实时经济，投影公司候选并把完整每日覆盖集合交给活动运行时。
  * 边界：gameDay 必须非负，市场覆盖必须来自同一观察；适配器不补市场、不修改公司状态或重试部分批次。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -18,7 +19,6 @@ import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyLifecycleAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
-import org.sectorbourse.bootstrap.runtime.NpcEquityBootstrapPlanner;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
@@ -138,7 +138,7 @@ public final class StarsectorCompanyLifecycleObserver {
     observation.put(
         "policy",
         StarsectorCompanyLifecycleAuthorityV1.encodePolicy(
-            NpcEquityBootstrapPlanner.bootstrapLifecyclePolicy()));
+            StarsectorNpcEquityBootstrapClientV1.INSTANCE.lifecyclePolicy()));
     if (economy.completeObservation() && shouldObserveIndustryDisruption(gameDay, ledger)) {
       List<Object> evidenceValues = new ArrayList<Object>();
       for (org.sectorbourse.contracts.economy.EconomySectorClassificationV1 classification :
