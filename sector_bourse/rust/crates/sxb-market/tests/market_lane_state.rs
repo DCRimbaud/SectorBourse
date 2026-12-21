@@ -22,6 +22,7 @@ const INSTRUMENT_A: &str = "equity:aaa";
 const INSTRUMENT_B: &str = "equity:bbb";
 const GENERATION: &str = "0000000001";
 
+#[allow(clippy::too_many_arguments)]
 fn state(
     instrument_id: &str,
     generation_id: &str,
@@ -53,6 +54,7 @@ fn state(
     )?)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn lane_parts(
     instrument_id: &str,
     generation_id: &str,
@@ -904,6 +906,7 @@ fn assert_lane_vector(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn assert_lane_state(
     state: &FillStagedCommitMarketStateV1,
     day_id: u64,

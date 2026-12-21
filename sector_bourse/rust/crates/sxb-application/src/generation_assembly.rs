@@ -381,6 +381,12 @@ impl GenerationAssemblyServiceV1 {
 
         let (journal, journal_authority) = match decode_sector_bourse_journal(journal_source) {
             Ok(journal) => {
+                if !journal.has_empty_legacy_wallet_journal() {
+                    return Err(owner_message(
+                        "JOURNAL",
+                        "legacy wallet journal is not accepted by current generation assembly",
+                    ));
+                }
                 if encode_sector_bourse_journal(&journal)
                     .map_err(|failure| owner_error("JOURNAL", failure))?
                     != journal_source

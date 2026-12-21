@@ -48,7 +48,8 @@ const ORDERS_JSON: &str =
 const LEDGER_JSON: &str = include_str!("../../../fixtures/ledger/opening-balance-snapshot-v1.json");
 const COMPANIES_JSON: &str =
     include_str!("../../../fixtures/company/company-lifecycle-snapshot-v1.json");
-const JOURNAL_JSON: &str = include_str!("../../../fixtures/journal/sector-bourse-journal-v1.json");
+const JOURNAL_JSON: &str =
+    include_str!("../../../fixtures/journal/sector-bourse-journal-empty-wallet-v1.json");
 const LEGACY_HISTORY_JSON: &str =
     include_str!("../../../fixtures/statestore/history-legacy-v1.json");
 const ROOT_JSON: &str = include_str!("../../../fixtures/statestore/root-envelope-v1.json");

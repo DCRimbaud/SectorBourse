@@ -29,10 +29,11 @@ use sxb_application::{
     WalletEffectStateV1,
 };
 use sxb_sim::{
-    ControlledClock, HashDigest, Seed, SimError, TrajectoryHash, WalletEffectCallbackResultV1,
-    WalletEffectCommandGeneratorV1, WalletEffectCommitModeV1, WalletEffectFaultPlanV1,
-    WalletEffectFaultPointV1, WalletEffectOracleV1, WalletEffectSimulationCommandV1,
-    WalletEffectSimulatorV1, WalletEffectStepOutcomeV1, WalletEffectStepReceiptV1,
+    ControlledClock, HashDigest, Seed, SimError, SplitMix64, TrajectoryHash,
+    WalletEffectCallbackResultV1, WalletEffectCommandGeneratorV1, WalletEffectCommitModeV1,
+    WalletEffectFaultPlanV1, WalletEffectFaultPointV1, WalletEffectOracleV1,
+    WalletEffectSimulationCommandV1, WalletEffectSimulatorV1, WalletEffectStepOutcomeV1,
+    WalletEffectStepReceiptV1,
 };
 use sxb_types::Money;
 
@@ -421,12 +422,13 @@ fn duplicate_and_out_of_order_callbacks_follow_fault_plan_and_expose_conflicts(
     );
     assert_eq!(
         second_reordered.result,
-        WalletEffectCallbackResultV1::Rejected(WalletEffectErrorCodeV1::ContradictoryCallback)
+        WalletEffectCallbackResultV1::DuplicateIgnored
     );
     assert!(second_reordered.reordered_delivery);
-    assert_eq!(reordered.after_state, WalletEffectStateV1::Compensated);
+    assert_eq!(reordered.after_state, WalletEffectStateV1::RecoveryRequired);
+    assert!(reorder_sim.spine().frozen_candidate().is_some());
     assert_eq!(reorder_sim.oracle().reordered_delivery_count(), 2);
-    assert_eq!(reorder_sim.oracle().contradictory_callback_count(), 1);
+    assert_eq!(reorder_sim.oracle().contradictory_callback_count(), 0);
     assert_eq!(reorder_sim.oracle().compensated_callback_count(), 1);
     assert_eq!(reorder_sim.oracle().external_compensation_count(), 0);
     reorder_sim.oracle().verify_spine(reorder_sim.spine())?;
@@ -845,6 +847,156 @@ fn fixed_seed_clock_and_fault_plan_replay_many_sequences_identically() -> Result
         }
     }
     Ok(())
+}
+
+// 固定 seed 与受控时钟下，重复/乱序回调及后续随机命令必须产生完全一致的回执和摘要。
+#[test]
+fn fixed_seed_clock_random_wallet_callback_sequences_replay_deterministically(
+) -> Result<(), Box<dyn Error>> {
+    let seeds = [
+        0x1a2b_3c4d_0001_u64,
+        0x1a2b_3c4d_0002,
+        0x1a2b_3c4d_0003,
+        0x1a2b_3c4d_0004,
+        0x1a2b_3c4d_0005,
+        0x1a2b_3c4d_0006,
+        0x1a2b_3c4d_0007,
+        0x1a2b_3c4d_0008,
+    ];
+    let mut trajectory_hashes = Vec::with_capacity(seeds.len());
+    for seed in seeds {
+        let first = run_callback_property_sequence(seed)?;
+        let replay = run_callback_property_sequence(seed)?;
+        assert_eq!(first, replay);
+        assert_eq!(first.receipts.len(), 48);
+        assert!(first.oracle.external_wallet_effect_count() <= 1);
+        assert!(first.oracle.external_compensation_count() <= 1);
+        assert!(first.oracle.capacity_commit_attempt_count() <= 1);
+        assert!(
+            first.oracle.capacity_commit_success_count()
+                <= first.oracle.capacity_commit_attempt_count()
+        );
+        assert_eq!(first.oracle.duplicate_delivery_count(), 1);
+        assert_eq!(first.oracle.reordered_delivery_count(), 3);
+        assert_ne!(first.state_hash, HashDigest::ZERO);
+        assert!(!trajectory_hashes.contains(&first.trajectory_hash));
+        trajectory_hashes.push(first.trajectory_hash);
+    }
+    Ok(())
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct CallbackPropertyRunV1 {
+    receipts: Vec<WalletEffectStepReceiptV1>,
+    state: WalletEffectStateV1,
+    state_hash: HashDigest,
+    trajectory_hash: TrajectoryHash,
+    oracle: WalletEffectOracleV1,
+}
+
+fn run_callback_property_sequence(seed: u64) -> Result<CallbackPropertyRunV1, Box<dyn Error>> {
+    let commands = callback_property_commands(seed)?;
+    let mut faults = WalletEffectFaultPlanV1::new();
+    faults.schedule(2, WalletEffectFaultPointV1::CallbackOutOfOrder)?;
+    faults.schedule(2, WalletEffectFaultPointV1::CallbackDuplicate)?;
+
+    let start_clock = seed
+        .checked_rem(4_096)
+        .ok_or("fixed clock remainder overflow")?;
+    let mut sim = simulator(seed ^ 0x5a17_0c1a_c0de_0001, start_clock, faults)?;
+    let mut logical_clock = start_clock;
+    let mut receipts = Vec::with_capacity(commands.len());
+    for (index, command) in commands.into_iter().enumerate() {
+        let index_u64 = u64::try_from(index)?;
+        let delta = index_u64
+            .checked_rem(5)
+            .ok_or("clock delta remainder overflow")?
+            .checked_add(1)
+            .ok_or("clock delta overflow")?;
+        logical_clock = logical_clock
+            .checked_add(delta)
+            .ok_or("logical clock overflow")?;
+        assert_eq!(sim.advance_clock(delta)?, logical_clock);
+
+        let receipt = sim.execute(command)?;
+        assert_eq!(
+            receipt.step,
+            index_u64.checked_add(1).ok_or("receipt step overflow")?
+        );
+        assert_eq!(receipt.clock_now, logical_clock);
+        assert!(receipt.crash.is_none());
+        sim.oracle().verify_spine(sim.spine())?;
+        receipts.push(receipt);
+    }
+    Ok(CallbackPropertyRunV1 {
+        receipts,
+        state: sim.state(),
+        state_hash: sim.state_hash(),
+        trajectory_hash: sim.trajectory_hash(),
+        oracle: sim.oracle().clone(),
+    })
+}
+
+fn callback_property_commands(
+    seed: u64,
+) -> Result<Vec<WalletEffectSimulationCommandV1>, Box<dyn Error>> {
+    let mut rng = SplitMix64::from_seed(Seed::new(seed ^ 0xc011_bacc_7000_0001));
+    let mut commands = Vec::with_capacity(48);
+    commands.push(WalletEffectSimulationCommandV1::RequestHostEffect);
+
+    let first_tag = rng.next_bounded(4)?;
+    let offset = rng
+        .next_bounded(3)?
+        .checked_add(1)
+        .ok_or("callback outcome offset overflow")?;
+    let second_tag = first_tag
+        .checked_add(offset)
+        .ok_or("callback outcome tag overflow")?
+        .checked_rem(4)
+        .ok_or("callback outcome remainder overflow")?;
+    commands.push(WalletEffectSimulationCommandV1::DeliverCallbacks {
+        outcomes: vec![
+            callback_property_outcome(first_tag)?,
+            callback_property_outcome(second_tag)?,
+        ],
+    });
+
+    for _ in 2..48 {
+        let command = match rng.next_bounded(6)? {
+            0 => WalletEffectSimulationCommandV1::RequestHostEffect,
+            1 => WalletEffectSimulationCommandV1::RequestCompensation,
+            2 => WalletEffectSimulationCommandV1::CommitCapacity(if rng.next_bounded(2)? == 0 {
+                WalletEffectCommitModeV1::Success
+            } else {
+                WalletEffectCommitModeV1::Failure
+            }),
+            3 => WalletEffectSimulationCommandV1::MarkResultUnknown,
+            _ => {
+                let count = usize::try_from(
+                    rng.next_bounded(3)?
+                        .checked_add(1)
+                        .ok_or("callback batch count overflow")?,
+                )?;
+                let mut outcomes = Vec::with_capacity(count);
+                for _ in 0..count {
+                    outcomes.push(callback_property_outcome(rng.next_bounded(4)?)?);
+                }
+                WalletEffectSimulationCommandV1::DeliverCallbacks { outcomes }
+            }
+        };
+        commands.push(command);
+    }
+    Ok(commands)
+}
+
+fn callback_property_outcome(tag: u64) -> Result<WalletEffectCallbackOutcomeV1, Box<dyn Error>> {
+    match tag {
+        0 => Ok(WalletEffectCallbackOutcomeV1::Confirmed),
+        1 => Ok(WalletEffectCallbackOutcomeV1::Failed),
+        2 => Ok(WalletEffectCallbackOutcomeV1::Unknown),
+        3 => Ok(WalletEffectCallbackOutcomeV1::Compensated),
+        _ => Err("callback outcome tag out of range".into()),
+    }
 }
 
 fn fault_plan_for_script(

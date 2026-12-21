@@ -26,6 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use sxb_application::{
     account_unrealized_pnl_summary, company_lifecycle_terminal_status, AccountPnlPositionV1,
     AccountPnlSummaryV1, CompanyLifecycleTerminalStatusErrorV1, CompanyLifecycleTerminalStatusV1,
+    LiveMarketViewV1,
 };
 use sxb_ledger::{AccountCode, LedgerTransaction};
 use sxb_market::{InstrumentAvailability, InstrumentStatus};
@@ -35,23 +36,23 @@ const RECENT_LEDGER_EVENT_LIMIT: usize = 40;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct AccountSnapshotRequest {
-    expected_generation: String,
-    expected_sequence: u64,
-    account_id: String,
+pub(super) struct AccountSnapshotRequest {
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+    pub(super) account_id: String,
     #[serde(default)]
-    lifecycle_markets: Vec<LifecycleMarketRequest>,
+    pub(super) lifecycle_markets: Vec<LifecycleMarketRequest>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct LifecycleMarketRequest {
-    instrument_id: String,
-    market_status: String,
-    market_availability: String,
-    company_present: bool,
-    company_lifecycle: Option<String>,
-    company_listed: Option<bool>,
+pub(super) struct LifecycleMarketRequest {
+    pub(super) instrument_id: String,
+    pub(super) market_status: String,
+    pub(super) market_availability: String,
+    pub(super) company_present: bool,
+    pub(super) company_lifecycle: Option<String>,
+    pub(super) company_listed: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -187,7 +188,12 @@ pub(super) fn account_snapshot(handle_id: u64, source: &str) -> String {
             {
                 return Err(read_failure("SXB-LIVE-ACCOUNT-UNKNOWN", &observation));
             }
-            let result = build_result(entry, &request, &observation)?;
+            let result = build_result(
+                &entry.committed.runtime,
+                entry.committed.market.view(),
+                &request,
+                &observation,
+            )?;
             let value = serde_json::to_value(result).map_err(|error| {
                 LiveFailure::with_observation("SXB-LIVE-ACCOUNT-SERIALIZE", observation.clone())
                     .diagnostic_with(error.to_string())
@@ -207,14 +213,14 @@ pub(super) fn account_snapshot(handle_id: u64, source: &str) -> String {
 }
 
 fn build_result(
-    entry: &super::HandleEntry,
+    runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     request: &AccountSnapshotRequest,
     observation: &Observation,
 ) -> Result<AccountSnapshotResult, LiveFailure> {
-    let runtime = &entry.committed.runtime;
     let account_id = request.account_id.as_str();
     let cash = cash_buckets_view(runtime, account_id, observation)?;
-    let positions = positions_view(runtime, account_id, observation)?;
+    let positions = positions_view(runtime, market, account_id, observation)?;
     let mut open_reservations = runtime
         .orders()
         .snapshot()
@@ -224,21 +230,25 @@ fn build_result(
             reservation.account_id() == account_id
                 && reservation.state() == sxb_orders::ReservationState::Held
         })
-        .map(|reservation| reservation_view(reservation, observation, runtime.ticks_per_day()))
+        .map(|reservation| reservation_view(reservation, observation, market.ticks_per_day()))
         .collect::<Result<Vec<_>, _>>()?;
     open_reservations.sort_by(|left, right| left.reservation_id.cmp(&right.reservation_id));
-    let recent_fills = fills_view(runtime, account_id, None, None, observation)?;
-    let recent_ledger_events = ledger_events_view(runtime, account_id, observation)?;
+    let recent_fills = fills_view(runtime, market, account_id, None, None, observation)?;
+    let recent_ledger_events = ledger_events_view(runtime, market, account_id, observation)?;
     let realized_pnl = realized_pnl_view(runtime, account_id, observation)?;
-    let clean_marks = runtime
+    let clean_marks = market
         .quotes()
-        .iter()
-        .map(|(instrument_id, quote)| (instrument_id.clone(), quote.clean_mark()))
+        .map(|(instrument_id, quote)| (instrument_id.to_owned(), quote.clean_mark()))
         .collect::<BTreeMap<_, _>>();
     let unrealized_pnl_summary =
         account_unrealized_pnl_summary(runtime.positions().lots(account_id), &clean_marks);
-    let lifecycle_terminal_statuses =
-        lifecycle_terminal_statuses(runtime, account_id, &request.lifecycle_markets, observation)?;
+    let lifecycle_terminal_statuses = lifecycle_terminal_statuses(
+        runtime,
+        market,
+        account_id,
+        &request.lifecycle_markets,
+        observation,
+    )?;
     Ok(AccountSnapshotResult {
         account_id: account_id.to_owned(),
         cash,
@@ -256,8 +266,29 @@ fn build_result(
     })
 }
 
+pub(super) fn committed_account_json(
+    runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
+    account_id: &str,
+    lifecycle_markets: Vec<LifecycleMarketRequest>,
+    observation: &Observation,
+) -> Result<serde_json::Value, LiveFailure> {
+    let request = AccountSnapshotRequest {
+        expected_generation: observation.generation.clone(),
+        expected_sequence: observation.sequence,
+        account_id: account_id.to_owned(),
+        lifecycle_markets,
+    };
+    let result = build_result(runtime, market, &request, observation)?;
+    serde_json::to_value(result).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-ACCOUNT-SERIALIZE", observation.clone())
+            .diagnostic_with(error.to_string())
+    })
+}
+
 fn lifecycle_terminal_statuses(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market_view: LiveMarketViewV1<'_>,
     account_id: &str,
     markets: &[LifecycleMarketRequest],
     observation: &Observation,
@@ -268,7 +299,7 @@ fn lifecycle_terminal_statuses(
         let instrument_id = market.instrument_id.trim();
         if instrument_id.is_empty()
             || !seen_instruments.insert(instrument_id.to_owned())
-            || !runtime.quotes().contains_key(instrument_id)
+            || !market_view.contains_instrument(instrument_id)
         {
             return Err(LiveFailure::with_observation(
                 "SXB-LIVE-LIFECYCLE-INVALID",
@@ -418,6 +449,7 @@ fn position_view(position: &AccountPnlPositionV1) -> UnrealizedPnlPositionView {
 
 fn ledger_events_view(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     account_id: &str,
     observation: &Observation,
 ) -> Result<Vec<AccountLedgerEventView>, LiveFailure> {
@@ -432,9 +464,9 @@ fn ledger_events_view(
         .map(|transaction| {
             ledger_event_view(
                 transaction,
-                runtime.day_id(),
-                runtime.tick(),
-                runtime.ticks_per_day(),
+                market.day_id(),
+                market.ledger_tick(),
+                market.ticks_per_day(),
                 observation,
             )
         })
@@ -633,6 +665,7 @@ fn cash_buckets_view(
 
 fn positions_view(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     account_id: &str,
     observation: &Observation,
 ) -> Result<Vec<AccountPositionView>, LiveFailure> {
@@ -652,7 +685,7 @@ fn positions_view(
                 )?,
                 opened_tick: checked_local_tick(
                     opened_tick,
-                    runtime.ticks_per_day(),
+                    market.ticks_per_day(),
                     "openedTick",
                     observation,
                 )?,

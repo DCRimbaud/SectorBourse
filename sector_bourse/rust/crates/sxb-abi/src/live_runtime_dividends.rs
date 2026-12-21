@@ -4,8 +4,9 @@
 //!
 //! 职责：
 //!   在 live handle 上承载 NPC 分红 runtime 的安装、公告、记录日冻结、服务日推进、
-//!   支付批次读取、账本原子结算、终止支付和规范快照读取。分红领域状态由 sxb-corporate
-//!   持有，账本与 runtime 联合提交由 sxb-application 持有；本模块只做协议与 sequence 栅栏。
+//!   月度模拟股息域领取、支付批次读取、账本原子结算、终止支付和规范快照读取。分红领域状态
+//!   由 sxb-corporate 持有，账本与 runtime 联合提交由 sxb-application 持有；本模块只做协议、
+//!   严格投影和 sequence 栅栏。
 //!
 //! 边界与不变量：
 //!   支付命令不接受调用方提交的 claim 金额，只接受 claimId 并从当前支付批次取 remainingAmount。
@@ -13,10 +14,10 @@
 //!   统一 committed state 一次发布，失败命令不能留下任一域半状态。
 //!
 //! 已知风险：
-//!   分红 runtime 目前仍由 handle 单独承载，尚未进入 HISTORY 六域 owner part；正式保存必须
-//!   在上层完成 runtime 快照与账本提交的同代保存栅栏。
+//!   真实 Campaign 月结与 Rust 现金账本分属两个宿主提交域，唯一入账域由本模块的持久化 claim
+//!   保证；跨进程崩溃和原版月报结算时序仍需在可丢弃存档中批量验收。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 use super::{
@@ -27,11 +28,16 @@ use super::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
-use sxb_application::LiveCashStockRuntimeV1;
+use sxb_application::{
+    default_monthly_dividend_income_projection, project_monthly_dividend_income,
+    LiveCashStockRuntimeV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
+};
 use sxb_corporate::{
-    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot, DividendActionV1,
-    DividendClaimV1, DividendPaymentItemV1, DividendPaymentReceiptV1, DividendPaymentStatusV1,
-    DividendPositionSnapshotV1, DividendRuntimeOutcomeV1, DividendRuntimeOwnerV1,
+    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
+    resolve_monthly_report_period, DividendActionV1, DividendClaimV1,
+    DividendMonthlyReportClaimLineV1, DividendPaymentItemV1, DividendPaymentReceiptV1,
+    DividendPaymentStatusV1, DividendPositionSnapshotV1, DividendRuntimeOutcomeV1,
+    DividendRuntimeOwnerV1,
 };
 use sxb_types::Money;
 
@@ -163,7 +169,7 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                 let account_id = item.account_id().to_owned();
                 let mut runtime_candidate = entry.committed.runtime.clone();
                 let ledger_result = runtime_candidate
-                    .settle_dividend_payment(&mut candidate, &item)
+                    .settle_dividend_payment(&mut candidate, &item, entry.committed.market.view())
                     .map_err(|error| {
                         LiveFailure::with_observation(
                             "SXB-LIVE-DIVIDEND-SETTLEMENT",
@@ -431,8 +437,99 @@ fn apply_command(
             // 本命令只通过校验并返回空响应；实际结算由同一个 handle 在命令返回后执行。
             Ok(json!({}))
         }
+        "CLAIM_MONTHLY_REPORT_INCOME" => apply_monthly_report_claim(runtime, request, before),
         _ => Err(invalid_request("unknown dividend command", before)),
     }
+}
+
+fn apply_monthly_report_claim(
+    runtime: &mut DividendRuntimeOwnerV1,
+    request: &FencedDividendCommandRequest,
+    before: &Observation,
+) -> Result<Value, LiveFailure> {
+    let reporting_day = required_u64(request.game_day, "gameDay", before)?;
+    let month_boundary_observed = request
+        .month_boundary_observed
+        .ok_or_else(|| invalid_request("monthBoundaryObserved is required", before))?;
+    let account_id = required(request.account_id.clone(), "accountId", before)?;
+    let encoded_positions = request
+        .signed_units
+        .as_ref()
+        .ok_or_else(|| invalid_request("signedUnits are required", before))?;
+    let encoded_marks = request
+        .clean_marks
+        .as_ref()
+        .ok_or_else(|| invalid_request("cleanMarks are required", before))?;
+    let positions = encoded_positions
+        .iter()
+        .map(|position| MonthlyDividendPositionInputV1 {
+            instrument_id: position.instrument_id.clone(),
+            signed_units: position.signed_units,
+        })
+        .collect::<Vec<_>>();
+    let marks = encoded_marks
+        .iter()
+        .map(|mark| MonthlyDividendMarkInputV1 {
+            instrument_id: mark.instrument_id.clone(),
+            price_raw: mark.price_raw,
+        })
+        .collect::<Vec<_>>();
+    let projection = match request.monthly_yield_ppm {
+        Some(yield_ppm) => project_monthly_dividend_income(&positions, &marks, yield_ppm),
+        None => default_monthly_dividend_income_projection(&positions, &marks),
+    }
+    .map_err(|error| dividend_failure(error.diagnostic_code(), before))?;
+    let resolution = resolve_monthly_report_period(reporting_day, month_boundary_observed)
+        .map_err(|error| dividend_failure(error, before))?;
+    let lines = projection
+        .lines
+        .iter()
+        .map(|line| {
+            DividendMonthlyReportClaimLineV1::new(
+                line.instrument_id.clone(),
+                line.signed_units,
+                line.clean_mark_raw,
+                line.amount_minor_units,
+                line.payable,
+            )
+            .map_err(|error| dividend_failure(error, before))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let (outcome, write_report) = if resolution.closes_month() {
+        let result = runtime
+            .claim_monthly_report_period(
+                &account_id,
+                reporting_day,
+                month_boundary_observed,
+                &projection.policy_version,
+                &lines,
+            )
+            .map_err(|error| dividend_failure(error, before))?;
+        (
+            outcome_name(result.outcome()),
+            result.outcome() == DividendRuntimeOutcomeV1::Applied || lines.is_empty(),
+        )
+    } else {
+        ("DEFERRED", false)
+    };
+    Ok(json!({
+        "reportingDay": reporting_day,
+        "period": resolution.period(),
+        "writeReport": write_report,
+        "outcome": outcome,
+        "policyVersion": projection.policy_version,
+        "monthlyYieldPpm": projection.monthly_yield_ppm,
+        "lines": projection.lines.iter().map(|line| json!({
+            "instrumentId": line.instrument_id,
+            "signedUnits": line.signed_units,
+            "cleanMarkRaw": line.clean_mark_raw,
+            "amountMinorUnits": line.amount_minor_units,
+            "payable": line.payable,
+        })).collect::<Vec<_>>(),
+        "totalIncomeMinorUnits": projection.total_income_minor_units,
+        "totalUpkeepMinorUnits": projection.total_upkeep_minor_units,
+        "netMinorUnits": projection.net_minor_units,
+    }))
 }
 
 fn find_payment_item(
@@ -713,6 +810,26 @@ struct FencedDividendCommandRequest {
     amount_per_share_minor_units: Option<i64>,
     positions: Option<DividendPositionSnapshotV1>,
     claim_id: Option<String>,
+    account_id: Option<String>,
+    game_day: Option<u64>,
+    month_boundary_observed: Option<bool>,
+    signed_units: Option<Vec<DividendSignedUnitsRequestV1>>,
+    clean_marks: Option<Vec<DividendCleanMarkRequestV1>>,
+    monthly_yield_ppm: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DividendSignedUnitsRequestV1 {
+    instrument_id: String,
+    signed_units: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct DividendCleanMarkRequestV1 {
+    instrument_id: String,
+    price_raw: i64,
 }
 
 #[derive(Deserialize)]
@@ -736,9 +853,6 @@ mod tests {
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::{json, Value};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
-
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
     }
@@ -760,10 +874,21 @@ mod tests {
         Ok(serde_json::to_string(&value)?)
     }
 
+    fn dispatch(
+        handle_id: u64,
+        operation: i32,
+        request: &str,
+    ) -> Result<Value, Box<dyn std::error::Error>> {
+        response(
+            &dispatch_live_runtime_buffer_operation(handle_id, operation, request)
+                .map_err(|status| format!("operation {operation} failed with {status}"))?,
+        )
+    }
+
     #[test]
     fn dividend_runtime_register_freeze_pay_and_snapshot_round_trip(
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let pure_runtime_state_hash = initialized["stateHash"]
             .as_str()
@@ -897,6 +1022,308 @@ mod tests {
             .ok_or("dividend runtimeJson is missing")?;
         let decoded = decode_dividend_runtime_snapshot(runtime_json)?;
         assert_eq!(decoded.service_day(), Some(1));
+        Ok(())
+    }
+
+    #[test]
+    fn monthly_report_domain_claim_is_period_fenced_idempotent_and_restored(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let initialized = response(&super::super::initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let generation = "0000000001";
+        let initialized_dividend = dispatch(
+            handle_id,
+            42,
+            &command(
+                generation,
+                0,
+                json!({
+                    "kind": "INITIALIZE_RUNTIME",
+                    "runtimeId": "monthly-report-domain-abi",
+                    "serviceDay": 0
+                }),
+            )?,
+        )?;
+        assert_eq!(
+            initialized_dividend["status"],
+            "DIVIDEND_RUNTIME_INITIALIZED"
+        );
+        assert_eq!(initialized_dividend["sequence"], 1);
+        let before_claim_hash = initialized_dividend["stateHash"]
+            .as_str()
+            .ok_or("initialized stateHash is missing")?
+            .to_owned();
+        let deferred_body = json!({
+            "kind": "CLAIM_MONTHLY_REPORT_INCOME",
+            "gameDay": 29,
+            "monthBoundaryObserved": false,
+            "accountId": "player",
+            "signedUnits": [{"instrumentId": "equity:aaa", "signedUnits": 10000}],
+            "cleanMarks": [{"instrumentId": "equity:aaa", "priceRaw": 10000000}]
+        });
+        let deferred = dispatch(
+            handle_id,
+            42,
+            &command(generation, 1, deferred_body.clone())?,
+        )?;
+        assert_eq!(deferred["status"], "UNCHANGED");
+        assert_eq!(deferred["sequence"], 1);
+        assert_eq!(deferred["stateHash"], before_claim_hash);
+        assert_eq!(deferred["result"]["period"], 0);
+        assert_eq!(deferred["result"]["writeReport"], false);
+        assert_eq!(deferred["result"]["outcome"], "DEFERRED");
+        assert_eq!(
+            deferred["result"]["lines"][0]["amountMinorUnits"],
+            100_000_000
+        );
+
+        let mut boundary_body = deferred_body;
+        boundary_body["gameDay"] = json!(31);
+        boundary_body["monthBoundaryObserved"] = json!(true);
+        let applied = dispatch(
+            handle_id,
+            42,
+            &command(generation, 1, boundary_body.clone())?,
+        )?;
+        assert_eq!(applied["status"], "DIVIDEND_COMMAND_APPLIED");
+        assert_eq!(applied["sequence"], 2);
+        assert_eq!(applied["result"]["reportingDay"], 31);
+        assert_eq!(applied["result"]["period"], 0);
+        assert_eq!(applied["result"]["writeReport"], true);
+        assert_eq!(applied["result"]["outcome"], "APPLIED");
+        let applied_hash = applied["stateHash"]
+            .as_str()
+            .ok_or("applied stateHash is missing")?
+            .to_owned();
+        assert_ne!(applied_hash, before_claim_hash);
+
+        let replayed = dispatch(
+            handle_id,
+            42,
+            &command(generation, 2, boundary_body.clone())?,
+        )?;
+        assert_eq!(replayed["status"], "UNCHANGED");
+        assert_eq!(replayed["sequence"], 2);
+        assert_eq!(replayed["stateHash"], applied_hash);
+        assert_eq!(replayed["result"]["outcome"], "REPLAYED");
+        assert_eq!(replayed["result"]["writeReport"], false);
+
+        let mut changed_body = boundary_body;
+        changed_body["signedUnits"][0]["signedUnits"] = json!(10001);
+        let conflict = dispatch(handle_id, 42, &command(generation, 2, changed_body)?)?;
+        assert_eq!(conflict["status"], "ERROR");
+        assert_eq!(conflict["diagnosticCode"], "SXB-LIVE-DIVIDEND");
+        assert_eq!(conflict["sequence"], 2);
+        assert_eq!(conflict["stateHash"], applied_hash);
+
+        let snapshot_request = json!({
+            "expectedGeneration": generation,
+            "expectedSequence": 2
+        })
+        .to_string();
+        let snapshot = dispatch(handle_id, 43, &snapshot_request)?;
+        assert_eq!(snapshot["status"], "DIVIDEND_RUNTIME_SNAPSHOT");
+        assert_eq!(snapshot["stateHash"], applied_hash);
+        assert_eq!(snapshot["result"]["runtimeSchemaVersion"], 2);
+        let decoded = decode_dividend_runtime_snapshot(
+            snapshot["result"]["runtimeJson"]
+                .as_str()
+                .ok_or("dividend runtimeJson is missing")?,
+        )?;
+        assert_eq!(
+            decoded
+                .domain_claim("player", "equity:aaa", 0)
+                .ok_or("monthly report domain claim is missing")?
+                .domain(),
+            sxb_corporate::DividendIncomeDomainKindV1::MonthlyReport
+        );
+
+        let exported = dispatch(
+            handle_id,
+            crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
+            "",
+        )?;
+        let single_key = exported["result"]["singleKeySnapshot"]
+            .as_str()
+            .ok_or("exported singleKeySnapshot is missing")?;
+        let restored = dispatch(
+            0,
+            crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+            single_key,
+        )?;
+        assert_eq!(restored["status"], "RESTORED", "{restored}");
+        assert_eq!(restored["sequence"], 2);
+        assert_eq!(restored["stateHash"], applied_hash);
+        let restored_handle = handle(&restored)?;
+        let restored_snapshot = dispatch(restored_handle, 43, &snapshot_request)?;
+        assert_eq!(restored_snapshot["stateHash"], applied_hash);
+        let restored_runtime = decode_dividend_runtime_snapshot(
+            restored_snapshot["result"]["runtimeJson"]
+                .as_str()
+                .ok_or("restored runtimeJson is missing")?,
+        )?;
+        assert_eq!(
+            restored_runtime
+                .domain_claim("player", "equity:aaa", 0)
+                .ok_or("restored monthly domain claim is missing")?
+                .domain(),
+            sxb_corporate::DividendIncomeDomainKindV1::MonthlyReport
+        );
+        dispatch(restored_handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
+        dispatch(handle_id, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_freeze_and_monthly_report_conflict_atomically_across_restore(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let initialized = response(&super::super::initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let generation = "0000000001";
+        let initialized_dividend = dispatch(
+            handle_id,
+            42,
+            &command(
+                generation,
+                0,
+                json!({
+                    "kind": "INITIALIZE_RUNTIME",
+                    "runtimeId": "explicit-domain-abi",
+                    "serviceDay": 0
+                }),
+            )?,
+        )?;
+        assert_eq!(initialized_dividend["sequence"], 1);
+        let registered = dispatch(
+            handle_id,
+            42,
+            &command(
+                generation,
+                1,
+                json!({
+                    "kind": "REGISTER_ACTION",
+                    "actionId": "explicit-domain-a",
+                    "companyId": "company-explicit",
+                    "instrumentId": "equity:explicit",
+                    "announceDay": 0,
+                    "recordDay": 0,
+                    "exDay": 1,
+                    "payDay": 2,
+                    "amountPerShareMinorUnits": 5
+                }),
+            )?,
+        )?;
+        assert_eq!(registered["sequence"], 2);
+        let freeze_body = json!({
+            "kind": "FREEZE_RECORD_DAY",
+            "actionId": "explicit-domain-a",
+            "recordDay": 0,
+            "positions": {"equity:explicit": {"player": 100}}
+        });
+        let frozen = dispatch(handle_id, 42, &command(generation, 2, freeze_body.clone())?)?;
+        assert_eq!(frozen["status"], "DIVIDEND_COMMAND_APPLIED");
+        assert_eq!(frozen["sequence"], 3);
+        let frozen_hash = frozen["stateHash"]
+            .as_str()
+            .ok_or("frozen stateHash is missing")?
+            .to_owned();
+
+        let exported = dispatch(
+            handle_id,
+            crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
+            "",
+        )?;
+        let single_key = exported["result"]["singleKeySnapshot"]
+            .as_str()
+            .ok_or("exported singleKeySnapshot is missing")?;
+        let restored = dispatch(
+            0,
+            crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+            single_key,
+        )?;
+        assert_eq!(restored["status"], "RESTORED", "{restored}");
+        assert_eq!(restored["sequence"], 3);
+        assert_eq!(restored["stateHash"], frozen_hash);
+        let restored_handle = handle(&restored)?;
+
+        let monthly = json!({
+            "kind": "CLAIM_MONTHLY_REPORT_INCOME",
+            "gameDay": 30,
+            "monthBoundaryObserved": true,
+            "accountId": "player",
+            "signedUnits": [{"instrumentId": "equity:explicit", "signedUnits": 100}],
+            "cleanMarks": [{"instrumentId": "equity:explicit", "priceRaw": 10000000}]
+        });
+        let conflict = dispatch(restored_handle, 42, &command(generation, 3, monthly)?)?;
+        assert_eq!(conflict["status"], "ERROR");
+        assert_eq!(conflict["diagnosticCode"], "SXB-LIVE-DIVIDEND");
+        assert_eq!(conflict["sequence"], 3);
+        assert_eq!(conflict["stateHash"], frozen_hash);
+
+        let snapshot_request = json!({
+            "expectedGeneration": generation,
+            "expectedSequence": 3
+        })
+        .to_string();
+        let snapshot = dispatch(restored_handle, 43, &snapshot_request)?;
+        let decoded = decode_dividend_runtime_snapshot(
+            snapshot["result"]["runtimeJson"]
+                .as_str()
+                .ok_or("explicit runtimeJson is missing")?,
+        )?;
+        assert_eq!(decoded.domain_claims().len(), 1);
+        assert_eq!(
+            decoded
+                .domain_claim("player", "equity:explicit", 0)
+                .ok_or("explicit domain claim is missing")?
+                .domain(),
+            sxb_corporate::DividendIncomeDomainKindV1::ExplicitDividend
+        );
+
+        let replayed = dispatch(restored_handle, 42, &command(generation, 3, freeze_body)?)?;
+        assert_eq!(replayed["status"], "UNCHANGED");
+        assert_eq!(replayed["sequence"], 3);
+        assert_eq!(replayed["result"]["outcome"], "REPLAYED");
+
+        let second_registered = dispatch(
+            restored_handle,
+            42,
+            &command(
+                generation,
+                3,
+                json!({
+                    "kind": "REGISTER_ACTION",
+                    "actionId": "explicit-domain-b",
+                    "companyId": "company-explicit",
+                    "instrumentId": "equity:explicit",
+                    "announceDay": 0,
+                    "recordDay": 0,
+                    "exDay": 1,
+                    "payDay": 2,
+                    "amountPerShareMinorUnits": 5
+                }),
+            )?,
+        )?;
+        assert_eq!(second_registered["sequence"], 4);
+        let second_conflict = dispatch(
+            restored_handle,
+            42,
+            &command(
+                generation,
+                4,
+                json!({
+                    "kind": "FREEZE_RECORD_DAY",
+                    "actionId": "explicit-domain-b",
+                    "recordDay": 0,
+                    "positions": {"equity:explicit": {"player": 100}}
+                }),
+            )?,
+        )?;
+        assert_eq!(second_conflict["status"], "ERROR");
+        assert_eq!(second_conflict["sequence"], 4);
+        assert_eq!(second_conflict["diagnosticCode"], "SXB-LIVE-DIVIDEND");
+        dispatch(restored_handle, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
+        dispatch(handle_id, crate::LIVE_BUFFER_OPERATION_CLOSE, "")?;
         Ok(())
     }
 }

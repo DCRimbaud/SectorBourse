@@ -1,0 +1,1216 @@
+//! Rust committed host snapshot、公司投影与可分页价格历史读取。
+//!
+//! 本模块在单一 owner 线程内从同一 `LiveCommittedStateV1` 构造市场、价格历史、账户、
+//! 订单、风险、公司生命周期、停产基线和新闻投影。所有跨域闭合、哈希复核、排序、去重与
+//! 窗口裁剪均在 Rust 完成；Java 只接收已关闭的只读字段。
+
+use super::{
+    attach_observation, fence, guarded, host_view, parse_request, run_handle, LiveFailure,
+    LiveHandleResponse, Observation,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+use sxb_application::{
+    LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, LiveMarketViewV1,
+    MAX_PRICE_HISTORY_READ_SAMPLES,
+};
+use sxb_corporate::{
+    CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyIdentityV1, CompanyLifecycleBlockerV1,
+    CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1, CompanyMarketObservationV1,
+    CompanyMarketOwnership, CompanyMarketVisibility, HistoryMaturity,
+    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1, InstrumentLifecycle,
+    MarketExistence, ObservationQuality, OwnershipReview,
+};
+use sxb_market::{
+    FillStagedCommitMarketStateV1, ImpactState, InstrumentAvailability, InstrumentStatus,
+    LiquidityDayState, LiquiditySnapshot,
+};
+
+const SCHEMA_VERSION: u32 = 1;
+const MAX_RECENT_CLEAN_MARKS: usize = 120;
+const RISK_POLICY_ID: &str = "stock-risk-retail-2x-v1";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct HostRuntimeSnapshotRequest {
+    pub(super) schema_version: u32,
+    pub(super) account_id: String,
+    pub(super) risk_policy_id: String,
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct HostRuntimePriceHistoryRequest {
+    pub(super) schema_version: u32,
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+    pub(super) instrument_id: String,
+    pub(super) maximum_samples: u32,
+    #[serde(default)]
+    pub(super) before_day_id: Option<u64>,
+    #[serde(default)]
+    pub(super) before_tick: Option<u64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostPriceSampleView {
+    pub(super) day_id: u64,
+    pub(super) tick: u64,
+    pub(super) price_raw: i64,
+    pub(super) market_activity_volume_units: u64,
+    pub(super) session_high_raw: Option<i64>,
+    pub(super) session_low_raw: Option<i64>,
+}
+
+impl From<LiveMarketPriceSampleV1> for HostPriceSampleView {
+    fn from(value: LiveMarketPriceSampleV1) -> Self {
+        Self {
+            day_id: value.day_id(),
+            tick: value.tick(),
+            price_raw: value.price_raw(),
+            market_activity_volume_units: value.market_activity_volume_units(),
+            session_high_raw: value.session_high_raw(),
+            session_low_raw: value.session_low_raw(),
+        }
+    }
+}
+
+fn previous_clean_marks(
+    history: &LiveMarketPriceHistoryV1,
+    market: LiveMarketViewV1<'_>,
+) -> BTreeMap<String, i64> {
+    let mut result = BTreeMap::new();
+    for (instrument_id, _) in market.quotes() {
+        let values = history.samples(instrument_id);
+        if let Some(previous) = values.iter().rev().nth(1) {
+            result.insert(instrument_id.to_owned(), previous.price_raw());
+        }
+    }
+    result
+}
+
+fn recent_clean_marks(
+    history: &LiveMarketPriceHistoryV1,
+    market: LiveMarketViewV1<'_>,
+) -> BTreeMap<String, Vec<i64>> {
+    let mut result = BTreeMap::new();
+    for (instrument_id, _) in market.quotes() {
+        let values = history.samples(instrument_id);
+        let from = values.len().saturating_sub(MAX_RECENT_CLEAN_MARKS);
+        result.insert(
+            instrument_id.to_owned(),
+            values[from..]
+                .iter()
+                .map(|sample| sample.price_raw())
+                .collect(),
+        );
+    }
+    result
+}
+
+pub(super) fn read_host_runtime_snapshot(handle_id: u64, source: &str) -> String {
+    guarded(Some(handle_id), || {
+        match run_handle(handle_id, |entry| {
+            let observation = entry.observation()?;
+            let request: HostRuntimeSnapshotRequest = parse_request(source)
+                .map_err(|failure| attach_observation(failure, &observation))?;
+            if request.schema_version != SCHEMA_VERSION {
+                return Err(request_failure(&observation, "schemaVersion must be 1"));
+            }
+            if request.account_id.is_empty() || request.risk_policy_id.is_empty() {
+                return Err(request_failure(
+                    &observation,
+                    "accountId and riskPolicyId must be non-empty",
+                ));
+            }
+            fence(
+                entry,
+                &request.expected_generation,
+                request.expected_sequence,
+                &observation,
+            )?;
+            if !entry
+                .committed
+                .runtime
+                .account_ids()
+                .contains(&request.account_id)
+            {
+                return Err(failure(
+                    "SXB-LIVE-ACCOUNT-UNKNOWN",
+                    &observation,
+                    "accountId is absent from the committed runtime",
+                ));
+            }
+
+            let result = build_snapshot_result(entry, &request, &observation)?;
+            Ok((observation, result))
+        }) {
+            Ok((observation, result)) => LiveHandleResponse::success(
+                "HOST_RUNTIME_SNAPSHOT",
+                handle_id,
+                observation,
+                Some(result),
+                None,
+            ),
+            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        }
+    })
+}
+
+pub(super) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> String {
+    guarded(Some(handle_id), || {
+        match run_handle(handle_id, |entry| {
+            let observation = entry.observation()?;
+            let request: HostRuntimePriceHistoryRequest = parse_request(source)
+                .map_err(|failure| attach_observation(failure, &observation))?;
+            if request.schema_version != SCHEMA_VERSION {
+                return Err(request_failure(&observation, "schemaVersion must be 1"));
+            }
+            fence(
+                entry,
+                &request.expected_generation,
+                request.expected_sequence,
+                &observation,
+            )?;
+            let maximum = usize::try_from(request.maximum_samples)
+                .ok()
+                .filter(|value| *value > 0 && *value <= MAX_PRICE_HISTORY_READ_SAMPLES)
+                .ok_or_else(|| {
+                    request_failure(&observation, "maximumSamples 超出单次分页读取范围")
+                })?;
+            let before = match (request.before_day_id, request.before_tick) {
+                (None, None) => None,
+                (Some(day_id), Some(tick)) => Some((day_id, tick)),
+                _ => {
+                    return Err(request_failure(
+                        &observation,
+                        "beforeDayId 与 beforeTick 必须成对提供",
+                    ));
+                }
+            };
+            let market_state = &entry.committed.market;
+            let market = market_state.view();
+            if !market.contains_instrument(&request.instrument_id) {
+                return Err(request_failure(
+                    &observation,
+                    "instrumentId is absent from the committed market owner",
+                ));
+            }
+            let samples = market_state
+                .price_history()
+                .read_samples_before(&request.instrument_id, before, maximum)
+                .map_err(|error| request_failure(&observation, &error.to_string()))?
+                .iter()
+                .copied()
+                .map(HostPriceSampleView::from)
+                .collect::<Vec<_>>();
+            Ok((
+                observation,
+                json!({
+                    "schemaVersion": SCHEMA_VERSION,
+                    "instrumentId": request.instrument_id,
+                    "samples": samples,
+                }),
+            ))
+        }) {
+            Ok((observation, result)) => LiveHandleResponse::success(
+                "HOST_RUNTIME_PRICE_HISTORY",
+                handle_id,
+                observation,
+                Some(result),
+                None,
+            ),
+            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        }
+    })
+}
+
+fn build_snapshot_result(
+    entry: &super::HandleEntry,
+    request: &HostRuntimeSnapshotRequest,
+    observation: &Observation,
+) -> Result<Value, LiveFailure> {
+    let committed = &entry.committed;
+    let runtime = &committed.runtime;
+    let market = committed.market.view();
+    committed.market.validate().map_err(|error| {
+        failure(
+            "SXB-LIVE-MARKET",
+            observation,
+            format!("committed market validates failed: {error}"),
+        )
+    })?;
+    validate_observation_state_hash(committed, observation)?;
+    validate_market_fence(market, observation)?;
+
+    let primary_instrument_id = committed
+        .primary_instrument_id
+        .as_deref()
+        .ok_or_else(|| snapshot_failure(observation, "primaryInstrumentId is missing"))?;
+    if !market.contains_instrument(primary_instrument_id) {
+        return Err(snapshot_failure(
+            observation,
+            "primaryInstrumentId is absent from the committed market owner",
+        ));
+    }
+
+    let domains = host_view::company_domain_views(entry, market, observation);
+    validate_side_domain_closure(committed, &domains, observation)?;
+    let companies = company_projection(committed, &domains, observation)?;
+    let lifecycle_markets = domains.lifecycle_markets;
+
+    let account = super::account_snapshot::committed_account_json(
+        runtime,
+        market,
+        &request.account_id,
+        lifecycle_markets,
+        observation,
+    )?;
+    let orders = super::order_snapshot::committed_order_json(
+        runtime,
+        market,
+        &request.account_id,
+        observation,
+    )?;
+    let (risk_available, risk_payload) =
+        super::risk::committed_risk_json(runtime, market, &request.account_id, observation)?;
+    if risk_payload.get("riskPolicyId").and_then(Value::as_str) != Some(RISK_POLICY_ID)
+        || request.risk_policy_id != RISK_POLICY_ID
+    {
+        return Err(failure(
+            "SXB-LIVE-RISK-POLICY",
+            observation,
+            "risk policy is not the committed retail policy",
+        ));
+    }
+    let account_summary = account_summary(
+        runtime,
+        market,
+        &request.account_id,
+        risk_available,
+        &risk_payload,
+        observation,
+    )?;
+
+    let lanes = market
+        .clock()
+        .lanes()
+        .markets()
+        .iter()
+        .map(|(instrument_id, lane)| HostMarketLaneView::from_lane(instrument_id, lane))
+        .collect::<Vec<_>>();
+    let previous_clean_marks = previous_clean_marks(committed.market.price_history(), market)
+        .into_iter()
+        .map(|(instrument_id, price_raw)| (instrument_id, Value::from(price_raw)))
+        .collect::<BTreeMap<_, _>>();
+    let recent_clean_marks = recent_clean_marks(committed.market.price_history(), market)
+        .into_iter()
+        .map(|(instrument_id, values)| (instrument_id, json!(values)))
+        .collect::<BTreeMap<_, _>>();
+    let revision_key = format!(
+        "{}:{}:{}:{}:{}:{}:{}",
+        observation.generation,
+        observation.sequence,
+        observation.day_id,
+        observation.tick,
+        observation.ledger_tick,
+        observation.state_hash,
+        committed.market.state_hash()
+    );
+
+    Ok(json!({
+        "schemaVersion": SCHEMA_VERSION,
+        "revisionKey": revision_key,
+        "campaignStartConfigurationJson": committed
+            .campaign_start_configuration
+            .as_ref()
+            .map(|configuration| configuration.canonical_json()),
+        "market": {
+            "stateHash": committed.market.state_hash(),
+            "primaryInstrumentId": primary_instrument_id,
+            "lanes": lanes,
+        },
+        "previousCleanMarks": previous_clean_marks,
+        "recentCleanMarks": recent_clean_marks,
+        "account": account,
+        "orders": orders,
+        "risk": {
+            "available": risk_available,
+            "view": risk_payload,
+        },
+        "accountSummary": account_summary,
+        "companies": companies,
+    }))
+}
+
+fn validate_observation_state_hash(
+    committed: &super::LiveCommittedStateV1,
+    observation: &Observation,
+) -> Result<(), LiveFailure> {
+    let snapshot = committed
+        .runtime
+        .capture_snapshot()
+        .map_err(|error| super::runtime_failure(error, Some(observation.clone())))?;
+    let actual = committed
+        .state_hash_for_runtime_hash(snapshot.state_hash())
+        .map_err(|failure| attach_observation(failure, observation))?;
+    if actual != observation.state_hash {
+        return Err(snapshot_failure(
+            observation,
+            "committed state hash differs from the observation",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_market_fence(
+    market: LiveMarketViewV1<'_>,
+    observation: &Observation,
+) -> Result<(), LiveFailure> {
+    let lanes = market.clock().lanes().markets();
+    if lanes.is_empty() {
+        return Err(snapshot_failure(observation, "market owner has no lanes"));
+    }
+    let tick_index = usize::try_from(observation.tick).map_err(|_| {
+        failure(
+            "SXB-LIVE-OVERFLOW",
+            observation,
+            "observation tick exceeds the addressable lane index",
+        )
+    })?;
+    for (instrument_id, lane) in lanes {
+        let snapshot = lane.snapshot();
+        if snapshot.generation_id() != observation.generation
+            || snapshot.day_id() != observation.day_id
+            || snapshot.tick() != observation.tick
+        {
+            return Err(snapshot_failure(
+                observation,
+                format!("market lane {instrument_id} differs from the observation fence"),
+            ));
+        }
+        let expected_tick = lane
+            .day_state()
+            .tick_consumed()
+            .get(tick_index)
+            .ok_or_else(|| snapshot_failure(observation, "tick consumed index is missing"))?;
+        let expected_day = lane.day_state().daily_player_consumed();
+        let actual_tick = market.tick_consumed(instrument_id).map_err(|error| {
+            failure(
+                "SXB-LIVE-MARKET",
+                observation,
+                format!("tick consumed read failed: {error}"),
+            )
+        })?;
+        let actual_day = market.day_consumed(instrument_id).map_err(|error| {
+            failure(
+                "SXB-LIVE-MARKET",
+                observation,
+                format!("day consumed read failed: {error}"),
+            )
+        })?;
+        if u64::try_from(expected_tick.units()).ok() != Some(actual_tick)
+            || u64::try_from(expected_day.units()).ok() != Some(actual_day)
+        {
+            return Err(snapshot_failure(
+                observation,
+                format!("market lane {instrument_id} consumption differs from its snapshot"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_side_domain_closure(
+    committed: &super::LiveCommittedStateV1,
+    domains: &host_view::CompanyDomainViews,
+    observation: &Observation,
+) -> Result<(), LiveFailure> {
+    let bound = committed.company_day.is_some();
+    let company_bound = domains.company_lifecycle.status != "UNBOUND";
+    if company_bound != bound
+        || domains.company_day.status != domains.company_lifecycle.status
+        || domains.industry_disruption.status != domains.company_lifecycle.status
+    {
+        return Err(snapshot_failure(
+            observation,
+            "company side domains are not bound or unbound together",
+        ));
+    }
+    if bound && !matches!(domains.company_lifecycle.status, "AVAILABLE" | "EMPTY") {
+        return Err(snapshot_failure(
+            observation,
+            "company side domains are stale or unavailable",
+        ));
+    }
+    if committed.termination_events.is_some() != committed.termination_store.is_some()
+        || (!bound && committed.termination_events.is_some())
+    {
+        return Err(snapshot_failure(
+            observation,
+            "termination domains are not paired with company day",
+        ));
+    }
+    let product_bound = committed.product_catalog.is_some();
+    if committed.product_quotes.is_some() && !product_bound
+        || (committed.fund_runtime.is_some() || committed.dividend_runtime.is_some())
+            && (!product_bound || committed.product_quotes.is_none())
+    {
+        return Err(snapshot_failure(
+            observation,
+            "financial side domains do not close over product state",
+        ));
+    }
+    Ok(())
+}
+
+fn account_summary(
+    runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
+    account_id: &str,
+    risk_available: bool,
+    risk_payload: &Value,
+    observation: &Observation,
+) -> Result<Value, LiveFailure> {
+    let mut position_value = 0_i64;
+    for lot in runtime.positions().lots(account_id) {
+        let mark = market
+            .quote(lot.instrument_id())
+            .ok_or_else(|| snapshot_failure(observation, "position clean mark is missing"))?
+            .clean_mark()
+            .raw();
+        let quantity = i64::try_from(lot.signed_quantity()).map_err(|_| {
+            failure(
+                "SXB-LIVE-OVERFLOW",
+                observation,
+                "position quantity exceeds signed long",
+            )
+        })?;
+        let market_value = mark.checked_mul(quantity).ok_or_else(|| {
+            failure(
+                "SXB-LIVE-OVERFLOW",
+                observation,
+                "position market value overflows signed long",
+            )
+        })?;
+        if market_value < 0 {
+            return Err(snapshot_failure(
+                observation,
+                "cash position market value is negative",
+            ));
+        }
+        position_value = position_value.checked_add(market_value).ok_or_else(|| {
+            failure(
+                "SXB-LIVE-OVERFLOW",
+                observation,
+                "account position value overflows signed long",
+            )
+        })?;
+    }
+    let withdrawable = if risk_available {
+        let available = risk_payload
+            .get("snapshot")
+            .and_then(|value| value.get("availableMarginMinorUnits"))
+            .and_then(Value::as_i64)
+            .ok_or_else(|| snapshot_failure(observation, "risk snapshot is incomplete"))?;
+        if available <= 0 {
+            0
+        } else {
+            let cash_free = runtime.cash_buckets(account_id).map_err(|error| {
+                failure(
+                    "SXB-LIVE-ACCOUNT-LEDGER",
+                    observation,
+                    format!("cash buckets failed: {error}"),
+                )
+            })?[0]
+                .minor_units();
+            if cash_free < 0 {
+                return Err(snapshot_failure(
+                    observation,
+                    "cash free balance is negative",
+                ));
+            }
+            cash_free.min(available)
+        }
+    } else {
+        0
+    };
+    Ok(json!({
+        "positionValueMinorUnits": position_value,
+        "availableToWithdrawMinorUnits": withdrawable,
+    }))
+}
+
+fn company_projection(
+    committed: &super::LiveCommittedStateV1,
+    domains: &host_view::CompanyDomainViews,
+    observation: &Observation,
+) -> Result<Value, LiveFailure> {
+    let Some(shared) = committed.company_day.as_deref() else {
+        return Ok(json!({
+            "bound": false,
+            "states": [],
+            "newsEntries": [],
+            "industryDisruption": null,
+        }));
+    };
+    if !matches!(domains.company_lifecycle.status, "AVAILABLE" | "EMPTY") {
+        return Err(snapshot_failure(
+            observation,
+            "company lifecycle domain is not readable",
+        ));
+    }
+    let snapshot = shared.domain.capture_snapshot().map_err(|error| {
+        snapshot_failure(observation, format!("company day snapshot failed: {error}"))
+    })?;
+    let lifecycle = snapshot.lifecycle();
+    let states = lifecycle
+        .states()
+        .iter()
+        .map(|state| {
+            HostCompanyLifecycleStateView::from_domain(
+                super::host_view::company_instrument_id(state.identity().company_id()),
+                state,
+            )
+        })
+        .collect::<Vec<_>>();
+    let news_entries = company_news_entries(lifecycle, observation)?;
+    let industry_disruption = if snapshot.shutdown_baseline().is_empty() {
+        None
+    } else {
+        Some(HostIndustryDisruptionLedgerView::from_domain(
+            snapshot.shutdown_baseline(),
+        ))
+    };
+    Ok(json!({
+        "bound": true,
+        "states": states,
+        "newsEntries": news_entries,
+        "industryDisruption": industry_disruption,
+    }))
+}
+
+fn company_news_entries(
+    lifecycle: &CompanyLifecycleSnapshotV1,
+    observation: &Observation,
+) -> Result<Vec<HostCompanyNewsEntryView>, LiveFailure> {
+    let mut entries = lifecycle
+        .events()
+        .iter()
+        .map(|event| HostCompanyNewsEntryView {
+            company_id: event.company_id().to_owned(),
+            market_id: None,
+            game_day: event.game_day(),
+            tick: 0,
+            kind: "LIFECYCLE_EVENT",
+            source_id: event.event_id().to_owned(),
+            source_hash: event.event_hash().to_owned(),
+            signal_kind: None,
+            effective_pressure_delta_bps: None,
+            lifecycle_reason: Some(event.reason_code().persisted_name()),
+        })
+        .collect::<Vec<_>>();
+    entries.sort_by(|left, right| {
+        left.company_id
+            .cmp(&right.company_id)
+            .then_with(|| right.game_day.cmp(&left.game_day))
+            .then_with(|| right.tick.cmp(&left.tick))
+            .then_with(|| left.source_hash.cmp(&right.source_hash))
+            .then_with(|| left.source_id.cmp(&right.source_id))
+    });
+    let mut ids = BTreeSet::new();
+    for entry in &entries {
+        let id = format!("{}:{}:{}", entry.company_id, entry.kind, entry.source_hash);
+        if !ids.insert(id) {
+            return Err(snapshot_failure(
+                observation,
+                "company news projection contains duplicate entry identities",
+            ));
+        }
+    }
+    Ok(entries)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostMarketLaneView {
+    instrument_id: String,
+    instrument_status: &'static str,
+    availability: &'static str,
+    executable_price_raw: i64,
+    snapshot: HostLiquiditySnapshotView,
+    day_state: HostLiquidityDayStateView,
+    impact_state: HostImpactStateView,
+}
+
+impl HostMarketLaneView {
+    fn from_lane(instrument_id: &str, lane: &FillStagedCommitMarketStateV1) -> Self {
+        Self {
+            instrument_id: instrument_id.to_owned(),
+            instrument_status: instrument_status_name(lane.instrument_status()),
+            availability: availability_name(lane.availability()),
+            executable_price_raw: lane.executable_price().raw(),
+            snapshot: HostLiquiditySnapshotView::from(lane.snapshot()),
+            day_state: HostLiquidityDayStateView::from(lane.day_state()),
+            impact_state: HostImpactStateView::from(lane.impact_state()),
+        }
+    }
+}
+
+const fn instrument_status_name(value: InstrumentStatus) -> &'static str {
+    match value {
+        InstrumentStatus::Active => "ACTIVE",
+        InstrumentStatus::Suspended => "SUSPENDED",
+        InstrumentStatus::DelistPending => "DELIST_PENDING",
+        InstrumentStatus::TerminationPending => "TERMINATION_PENDING",
+        InstrumentStatus::Settled => "SETTLED",
+        InstrumentStatus::LegacyPriceContract => "LEGACY_PRICE_CONTRACT",
+    }
+}
+
+const fn availability_name(value: InstrumentAvailability) -> &'static str {
+    match value {
+        InstrumentAvailability::Tradable => "TRADABLE",
+        InstrumentAvailability::RiskReductionOnly => "RISK_REDUCTION_ONLY",
+        InstrumentAvailability::Halted => "HALTED",
+        InstrumentAvailability::Closed => "CLOSED",
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostLiquiditySnapshotView {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    instrument_id: String,
+    tick: u64,
+    day_id: u64,
+    generation_id: String,
+    clean_mark_raw: i64,
+    bid_raw: i64,
+    ask_raw: i64,
+    spread_bps: i64,
+    effective_spread_bps: i64,
+    lot_size_units: i64,
+    base_volume_at_open_units: i64,
+    tick_budget_units: i64,
+    daily_player_budget_units: i64,
+    daily_player_consumed_units: i64,
+    permanent_impact: i64,
+    temporary_impact_cap_bps: i64,
+    permanent_impact_cap_bps: i64,
+    inventory_pressure_bps: i64,
+    inventory_pressure_cap_bps: i64,
+    impact_state_version: u64,
+    impact_state_hash: String,
+    liquidity_policy_version: u64,
+    liquidity_policy_hash: String,
+    market_base_snapshot_hash: String,
+    participant_open_input_id: String,
+    participant_open_input_hash: String,
+    participant_liquidity_input_id: String,
+    participant_liquidity_input_hash: String,
+    state_version: u64,
+}
+
+impl From<&LiquiditySnapshot> for HostLiquiditySnapshotView {
+    fn from(value: &LiquiditySnapshot) -> Self {
+        Self {
+            schema_version: value.schema_version(),
+            canonical_encoding_version: value.canonical_encoding_version(),
+            instrument_id: value.instrument_id().to_owned(),
+            tick: value.tick(),
+            day_id: value.day_id(),
+            generation_id: value.generation_id().to_owned(),
+            clean_mark_raw: value.clean_mark().raw(),
+            bid_raw: value.bid().raw(),
+            ask_raw: value.ask().raw(),
+            spread_bps: value.spread_bps().minor_units(),
+            effective_spread_bps: value.effective_spread_bps().minor_units(),
+            lot_size_units: value.lot_size_units().units(),
+            base_volume_at_open_units: value.base_volume_at_open().units(),
+            tick_budget_units: value.tick_budget().units(),
+            daily_player_budget_units: value.daily_player_budget().units(),
+            daily_player_consumed_units: value.daily_player_consumed().units(),
+            permanent_impact: value.permanent_impact().minor_units(),
+            temporary_impact_cap_bps: value.temporary_impact_cap_bps().minor_units(),
+            permanent_impact_cap_bps: value.permanent_impact_cap_bps().minor_units(),
+            inventory_pressure_bps: value.inventory_pressure_bps().minor_units(),
+            inventory_pressure_cap_bps: value.inventory_pressure_cap_bps().minor_units(),
+            impact_state_version: value.impact_state_version(),
+            impact_state_hash: value.impact_state_hash().to_owned(),
+            liquidity_policy_version: value.liquidity_policy_version(),
+            liquidity_policy_hash: value.liquidity_policy_hash().to_owned(),
+            market_base_snapshot_hash: value.market_base_snapshot_hash().to_owned(),
+            participant_open_input_id: value.participant_open_input_id().to_owned(),
+            participant_open_input_hash: value.participant_open_input_hash().to_owned(),
+            participant_liquidity_input_id: value.participant_liquidity_input_id().to_owned(),
+            participant_liquidity_input_hash: value.participant_liquidity_input_hash().to_owned(),
+            state_version: value.state_version(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostLiquidityDayStateView {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    instrument_id: String,
+    day_id: u64,
+    generation_id: String,
+    liquidity_policy_version: u64,
+    liquidity_policy_hash: String,
+    participant_open_input_id: String,
+    participant_open_input_hash: String,
+    base_volume_at_open_units: i64,
+    ticks_per_day: u32,
+    tick_allocation_policy_version: u64,
+    tick_allocation_policy_hash: String,
+    tick_cumulative_budget_units: Vec<i64>,
+    tick_budget_units: Vec<i64>,
+    tick_allocation_curve_hash: String,
+    effective_player_participation_ppm: i64,
+    daily_player_budget_units: i64,
+    daily_player_consumed_units: i64,
+    tick_consumed_units: Vec<i64>,
+    tick_cursor: u64,
+    last_committed_fill_seq: u64,
+    state_version: u64,
+}
+
+impl From<&LiquidityDayState> for HostLiquidityDayStateView {
+    fn from(value: &LiquidityDayState) -> Self {
+        Self {
+            schema_version: value.schema_version(),
+            canonical_encoding_version: value.canonical_encoding_version(),
+            instrument_id: value.instrument_id().to_owned(),
+            day_id: value.day_id(),
+            generation_id: value.generation_id().to_owned(),
+            liquidity_policy_version: value.liquidity_policy_version(),
+            liquidity_policy_hash: value.liquidity_policy_hash().to_owned(),
+            participant_open_input_id: value.participant_open_input_id().to_owned(),
+            participant_open_input_hash: value.participant_open_input_hash().to_owned(),
+            base_volume_at_open_units: value.base_volume_at_open().units(),
+            ticks_per_day: value.ticks_per_day(),
+            tick_allocation_policy_version: value.tick_allocation_policy_version(),
+            tick_allocation_policy_hash: value.tick_allocation_policy_hash().to_owned(),
+            tick_cumulative_budget_units: quantity_units(value.tick_cumulative_budget()),
+            tick_budget_units: quantity_units(value.tick_budget()),
+            tick_allocation_curve_hash: value.tick_allocation_curve_hash().to_owned(),
+            effective_player_participation_ppm: value.effective_player_participation_ppm().ppm(),
+            daily_player_budget_units: value.daily_player_budget().units(),
+            daily_player_consumed_units: value.daily_player_consumed().units(),
+            tick_consumed_units: quantity_units(value.tick_consumed()),
+            tick_cursor: value.tick_cursor(),
+            last_committed_fill_seq: value.last_committed_fill_seq(),
+            state_version: value.state_version(),
+        }
+    }
+}
+
+fn quantity_units(values: &[sxb_types::Quantity]) -> Vec<i64> {
+    values.iter().map(|value| value.units()).collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostImpactStateView {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    instrument_id: String,
+    permanent_impact: i64,
+    permanent_impact_cap_bps: i64,
+    inventory_pressure_bps: i64,
+    inventory_pressure_cap_bps: i64,
+    last_pressure_input_hash: Option<String>,
+    last_pressure_fill_id: Option<String>,
+    last_decay_tick: u64,
+    last_fill_seq: u64,
+    math_algorithm_version: String,
+    state_version: u64,
+}
+
+impl From<&ImpactState> for HostImpactStateView {
+    fn from(value: &ImpactState) -> Self {
+        Self {
+            schema_version: value.schema_version(),
+            canonical_encoding_version: value.canonical_encoding_version(),
+            instrument_id: value.instrument_id().to_owned(),
+            permanent_impact: value.permanent_impact().minor_units(),
+            permanent_impact_cap_bps: value.permanent_impact_cap_bps().minor_units(),
+            inventory_pressure_bps: value.inventory_pressure_bps().minor_units(),
+            inventory_pressure_cap_bps: value.inventory_pressure_cap_bps().minor_units(),
+            last_pressure_input_hash: value.last_pressure_input_hash().map(str::to_owned),
+            last_pressure_fill_id: value.last_pressure_fill_id().map(str::to_owned),
+            last_decay_tick: value.last_decay_tick(),
+            last_fill_seq: value.last_fill_seq(),
+            math_algorithm_version: value.math_algorithm_version().to_owned(),
+            state_version: value.state_version(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostCompanyLifecycleStateView {
+    instrument_id: String,
+    identity: HostCompanyIdentityView,
+    market_existence: MarketExistence,
+    observation_quality: ObservationQuality,
+    history_maturity: HistoryMaturity,
+    ownership_review: OwnershipReview,
+    instrument_lifecycle: InstrumentLifecycle,
+    listed: bool,
+    lifecycle_version: u64,
+    valid_observation_windows: u32,
+    consecutive_complete_present_scans: u32,
+    consecutive_complete_missing_scans: u32,
+    consecutive_rebirth_scans: u32,
+    consecutive_ownership_stable_scans: u32,
+    consecutive_below_delist_scans: u32,
+    last_valid_observation_game_day: i64,
+    last_source_observation_hash: Option<String>,
+    market_fingerprint_set_hash: String,
+    ownership_evidence_hash: String,
+    coverage_ppm: i64,
+    economic_flow_proxy: u64,
+    asset_proxy: u64,
+    covered_market_ids: Vec<String>,
+    market_observations: Vec<HostCompanyMarketObservationView>,
+    missing_market_ids: Vec<String>,
+    blockers: Vec<CompanyLifecycleBlockerV1>,
+    policy_hash: String,
+}
+
+impl HostCompanyLifecycleStateView {
+    fn from_domain(instrument_id: String, value: &CompanyLifecycleStateV1) -> Self {
+        Self {
+            instrument_id,
+            identity: HostCompanyIdentityView::from_domain(value.identity()),
+            market_existence: value.market_existence(),
+            observation_quality: value.observation_quality(),
+            history_maturity: value.history_maturity(),
+            ownership_review: value.ownership_review(),
+            instrument_lifecycle: value.instrument_lifecycle(),
+            listed: value.listed(),
+            lifecycle_version: value.lifecycle_version(),
+            valid_observation_windows: value.valid_observation_windows(),
+            consecutive_complete_present_scans: value.consecutive_complete_present_scans(),
+            consecutive_complete_missing_scans: value.consecutive_complete_missing_scans(),
+            consecutive_rebirth_scans: value.consecutive_rebirth_scans(),
+            consecutive_ownership_stable_scans: value.consecutive_ownership_stable_scans(),
+            consecutive_below_delist_scans: value.consecutive_below_delist_scans(),
+            last_valid_observation_game_day: value.last_valid_observation_game_day(),
+            last_source_observation_hash: value.last_source_observation_hash().map(str::to_owned),
+            market_fingerprint_set_hash: value.market_fingerprint_set_hash().to_owned(),
+            ownership_evidence_hash: value.ownership_evidence_hash().to_owned(),
+            coverage_ppm: value.coverage().ppm(),
+            economic_flow_proxy: value.economic_flow_proxy(),
+            asset_proxy: value.asset_proxy(),
+            covered_market_ids: value.covered_market_ids().to_vec(),
+            market_observations: value
+                .market_observations()
+                .iter()
+                .map(HostCompanyMarketObservationView::from_domain)
+                .collect(),
+            missing_market_ids: value.missing_market_ids().to_vec(),
+            blockers: value.blockers().to_vec(),
+            policy_hash: value.policy_hash().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostCompanyIdentityView {
+    company_id: String,
+    aggregation_kind: CompanyAggregationKindV1,
+    faction_id: String,
+    normalized_sector: String,
+    independent_market_id: Option<String>,
+    generation: u64,
+    display_name_key: String,
+    catalog_origin: Option<HostCompanyCatalogOriginView>,
+}
+
+impl HostCompanyIdentityView {
+    fn from_domain(value: &CompanyIdentityV1) -> Self {
+        Self {
+            company_id: value.company_id().to_owned(),
+            aggregation_kind: value.aggregation_kind(),
+            faction_id: value.faction_id().to_owned(),
+            normalized_sector: value.normalized_sector().to_owned(),
+            independent_market_id: value.independent_market_id().map(str::to_owned),
+            generation: value.generation(),
+            display_name_key: value.display_name_key().to_owned(),
+            catalog_origin: value
+                .catalog_origin()
+                .map(HostCompanyCatalogOriginView::from_domain),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostCompanyCatalogOriginView {
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    profile_id: String,
+}
+
+impl HostCompanyCatalogOriginView {
+    fn from_domain(value: &CompanyCatalogOriginV1) -> Self {
+        Self {
+            source_mod_id: value.source_mod_id().to_owned(),
+            faction_id: value.faction_id().to_owned(),
+            category_id: value.category_id().to_owned(),
+            profile_id: value.profile_id().to_owned(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostCompanyMarketObservationView {
+    market_id: String,
+    market_instance_id: String,
+    market_fingerprint_hash: String,
+    owner_faction_id: Option<String>,
+    ownership: CompanyMarketOwnership,
+    visibility: CompanyMarketVisibility,
+    normalized_sector: String,
+    sector_classified: bool,
+    coverage_ppm: i64,
+    economic_flow_proxy: u64,
+    asset_proxy: u64,
+    readable: bool,
+    active_economy: bool,
+    market_generation: u64,
+    replacement_evidence: bool,
+}
+
+impl HostCompanyMarketObservationView {
+    fn from_domain(value: &CompanyMarketObservationV1) -> Self {
+        Self {
+            market_id: value.market_id().to_owned(),
+            market_instance_id: value.market_instance_id().to_owned(),
+            market_fingerprint_hash: value.market_fingerprint_hash().to_owned(),
+            owner_faction_id: value.owner_faction_id().map(str::to_owned),
+            ownership: value.ownership(),
+            visibility: value.visibility(),
+            normalized_sector: value.normalized_sector().to_owned(),
+            sector_classified: value.sector_classified(),
+            coverage_ppm: value.coverage().ppm(),
+            economic_flow_proxy: value.economic_flow_proxy(),
+            asset_proxy: value.asset_proxy(),
+            readable: value.readable(),
+            active_economy: value.active_economy(),
+            market_generation: value.market_generation(),
+            replacement_evidence: value.replacement_evidence(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostCompanyNewsEntryView {
+    company_id: String,
+    market_id: Option<String>,
+    game_day: u64,
+    tick: u64,
+    kind: &'static str,
+    source_id: String,
+    source_hash: String,
+    signal_kind: Option<&'static str>,
+    effective_pressure_delta_bps: Option<i64>,
+    lifecycle_reason: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostIndustryDisruptionLedgerView {
+    last_game_day: i64,
+    facilities: Vec<HostIndustryDisruptionFacilityView>,
+}
+
+impl HostIndustryDisruptionLedgerView {
+    fn from_domain(value: &IndustryDisruptionLedgerSnapshotV1) -> Self {
+        Self {
+            last_game_day: value.last_game_day(),
+            facilities: value
+                .facilities()
+                .iter()
+                .map(HostIndustryDisruptionFacilityView::from_domain)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HostIndustryDisruptionFacilityView {
+    facility_id: String,
+    monthly_income_minor_units: Option<i64>,
+    remaining_disrupted_days_milli: Option<i64>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+    functional: bool,
+    disrupted: bool,
+}
+
+impl HostIndustryDisruptionFacilityView {
+    fn from_domain(value: &IndustryDisruptionFacilityEvidenceV1) -> Self {
+        Self {
+            facility_id: value.facility_id().to_owned(),
+            monthly_income_minor_units: value.monthly_income_minor_units(),
+            remaining_disrupted_days_milli: value.remaining_disrupted_days_milli(),
+            permanent_damage_minor_units: value.permanent_damage_minor_units(),
+            restart_cost_minor_units: value.restart_cost_minor_units(),
+            functional: value.functional(),
+            disrupted: value.disrupted(),
+        }
+    }
+}
+
+fn request_failure(observation: &Observation, message: &str) -> LiveFailure {
+    failure("SXB-LIVE-REQUEST", observation, message)
+}
+
+fn snapshot_failure(observation: &Observation, message: impl Into<String>) -> LiveFailure {
+    failure("SXB-LIVE-SNAPSHOT", observation, message)
+}
+
+fn failure(
+    code: &'static str,
+    observation: &Observation,
+    message: impl Into<String>,
+) -> LiveFailure {
+    LiveFailure::with_observation(code, observation.clone()).diagnostic_with(message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::*;
+    use crate::{
+        dispatch_live_runtime_buffer_operation,
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
+    };
+    use serde_json::{json, Value};
+    use std::error::Error;
+
+    fn dispatch(handle: u64, operation: i32, request: &str) -> Result<Value, Box<dyn Error>> {
+        let encoded = dispatch_live_runtime_buffer_operation(handle, operation, request)
+            .map_err(|status| format!("dispatch failed with status {status}"))?;
+        Ok(serde_json::from_str(&encoded)?)
+    }
+
+    fn initialized_handle() -> Result<(u64, u64), Box<dyn Error>> {
+        let response: Value = serde_json::from_str(&super::super::initialize_test_fixture())?;
+        let handle = response["handleId"]
+            .as_u64()
+            .ok_or_else(|| format!("initialized handle is missing: {response}"))?;
+        let sequence = response["sequence"]
+            .as_u64()
+            .ok_or("initialized sequence is missing")?;
+        Ok((handle, sequence))
+    }
+
+    #[test]
+    fn host_snapshot_and_price_history_are_fenced_and_preserve_sequence(
+    ) -> Result<(), Box<dyn Error>> {
+        let _guard = LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (handle, sequence) = initialized_handle()?;
+        let snapshot_request = json!({
+            "schemaVersion": 1,
+            "accountId": "acct-alpha",
+            "riskPolicyId": "stock-risk-retail-2x-v1",
+            "expectedGeneration": "0000000001",
+            "expectedSequence": sequence
+        });
+        let snapshot = dispatch(
+            handle,
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
+            &snapshot_request.to_string(),
+        )?;
+        assert_eq!(snapshot["status"], "HOST_RUNTIME_SNAPSHOT", "{snapshot}");
+        assert_eq!(snapshot["sequence"], sequence);
+        let recent = snapshot["result"]["recentCleanMarks"]["equity:aaa"]
+            .as_array()
+            .ok_or("recent clean marks are missing")?;
+        assert_eq!(recent.len(), 1);
+        assert!(snapshot["result"]["previousCleanMarks"]
+            .as_object()
+            .is_some_and(|values| !values.contains_key("equity:aaa")));
+        assert!(snapshot["result"]["market"]["lanes"]
+            .as_array()
+            .is_some_and(|lanes| lanes.len() == 2));
+        assert!(snapshot["result"]["companies"]["bound"] == false);
+
+        let history_request = json!({
+            "schemaVersion": 1,
+            "expectedGeneration": "0000000001",
+            "expectedSequence": sequence,
+            "instrumentId": "equity:aaa",
+            "maximumSamples": 10
+        });
+        let history = dispatch(
+            handle,
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &history_request.to_string(),
+        )?;
+        assert_eq!(history["status"], "HOST_RUNTIME_PRICE_HISTORY", "{history}");
+        assert_eq!(history["sequence"], sequence);
+        let samples = history["result"]["samples"]
+            .as_array()
+            .ok_or("price history samples are missing")?;
+        assert_eq!(samples.len(), 1);
+        assert_eq!(samples[0]["dayId"], 1);
+        assert_eq!(samples[0]["tick"], 0);
+        assert_eq!(samples[0]["priceRaw"], recent[0]);
+        assert!(samples[0]["marketActivityVolumeUnits"]
+            .as_u64()
+            .is_some_and(|value| value > 0));
+
+        let mut before_first = history_request.clone();
+        before_first["beforeDayId"] = json!(1);
+        before_first["beforeTick"] = json!(0);
+        let older = dispatch(
+            handle,
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &before_first.to_string(),
+        )?;
+        assert_eq!(older["status"], "HOST_RUNTIME_PRICE_HISTORY", "{older}");
+        assert_eq!(older["result"]["samples"].as_array().map(Vec::len), Some(0));
+
+        let mut too_large = history_request.clone();
+        too_large["maximumSamples"] = json!(5_001);
+        let rejected = dispatch(
+            handle,
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &too_large.to_string(),
+        )?;
+        assert_eq!(rejected["status"], "ERROR", "{rejected}");
+        assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-REQUEST");
+
+        let mut unpaired = history_request;
+        unpaired["beforeDayId"] = json!(1);
+        let rejected = dispatch(
+            handle,
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+            &unpaired.to_string(),
+        )?;
+        assert_eq!(rejected["status"], "ERROR", "{rejected}");
+        assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-REQUEST");
+
+        Ok(())
+    }
+}

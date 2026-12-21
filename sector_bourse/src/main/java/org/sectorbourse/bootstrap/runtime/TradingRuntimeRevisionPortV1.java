@@ -20,17 +20,19 @@ public interface TradingRuntimeRevisionPortV1 {
   /**
    * 返回刚捕获快照所对应的已提交修订键。
    *
-   * <p>实现若无法证明修订键与给定快照来自同一 observation，必须回退到 {@link
-   * #committedRevisionKey(String)}，而不能用较新的修订键覆盖该快照的显示身份。默认实现保持旧端口兼容。
+   * <p>快照自身携带与该 observation 绑定的修订键；默认实现直接归还该键，避免用较新的修订覆盖旧显示快照。
    *
    * @param snapshot 刚从同一会话捕获的不可变快照
    * @param accountId 快照所属稳定账户身份
    * @return 仅用于相等比较、且绑定该快照 observation 的修订键
    */
   default String committedRevisionKeyFor(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String accountId) {
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot, String accountId) {
     Objects.requireNonNull(snapshot, "snapshot");
     Objects.requireNonNull(accountId, "accountId");
-    return committedRevisionKey(accountId);
+    if (!snapshot.account().accountId().equals(accountId)) {
+      throw new IllegalArgumentException("snapshot account differs from requested account");
+    }
+    return snapshot.revisionKey();
   }
 }

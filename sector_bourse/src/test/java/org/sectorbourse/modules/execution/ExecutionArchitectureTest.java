@@ -39,20 +39,6 @@ class ExecutionArchitectureTest {
           .resideInAnyPackage(
               "org.sectorbourse.adapters..",
               "org.sectorbourse.ui..",
-              "org.sectorbourse.bootstrap..");
-
-  /** 会计分期不得吸收市场或执行模块的内部因素。 */
-  @ArchTest
-  static final ArchRule ACCOUNTING_STAGING_DOES_NOT_READ_SIBLING_MODULES =
-      noClasses()
-          .that()
-          .resideInAPackage("org.sectorbourse.modules.accounting..")
-          .should()
-          .dependOnClassesThat()
-          .resideInAnyPackage(
-              "org.sectorbourse.modules.market..",
-              "org.sectorbourse.modules.execution..",
-              "org.sectorbourse.adapters..",
-              "org.sectorbourse.ui..",
-              "org.sectorbourse.bootstrap..");
+              "org.sectorbourse.bootstrap..")
+          .allowEmptyShould(true);
 }

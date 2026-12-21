@@ -3,14 +3,16 @@
 //! Crate：sxb-sim
 //!
 //! 职责：
-//!   以生产 `LiveCashStockRuntimeV1` 作为保证金、空头、借券、费用、强平和结算状态 owner，
-//!   串联月度分红投影、钱包候选冻结与 `WalletEffectSpineV1` 短事务，提供固定 seed、逻辑时钟、
-//!   故障计划、规范保存和重载驱动的确定性仿真状态机。
+//!   显式组合唯一 `LiveMarketStateV1` 与 `LiveCashStockRuntimeV1`，以两者作为保证金、空头、
+//!   借券、费用、强平和结算状态 owner，串联月度分红投影、钱包候选冻结与
+//!   `WalletEffectSpineV1` 短事务，提供固定 seed、逻辑时钟、故障计划、规范保存和重载驱动的
+//!   确定性仿真状态机。
 //!
 //! 边界与不变量：
-//!   所有真实金融状态转换都委托生产 runtime、月度投影和钱包副作用 spine；本模块只构造不可变
-//!   命令、保存动作证据并派生确定性摘要。状态编码完整携带生产 live 快照、分红任务与动作日志，
-//!   重载时重建并核对生产候选和钱包 spine；未知版本、坏摘要、截断或尾随字节必须 fail closed。
+//!   所有真实金融状态转换都通过同一市场视图委托生产 runtime、市场推进协调器、月度投影和钱包
+//!   副作用 spine；本模块只构造不可变命令、保存动作证据并派生同时绑定两类 owner proven state
+//!   的确定性摘要。状态编码完整携带市场快照、运行时快照、分红任务与动作日志，重载时重建并
+//!   核对生产候选、跨 owner 闭包和钱包 spine；未知版本、坏摘要、截断或尾随字节必须 fail closed。
 //!
 //! 失败语义：
 //!   业务拒绝沿用生产 runtime/spine 的原子语义；命令或解码失败不发布候选状态。崩溃边界需要
@@ -35,21 +37,25 @@ use crate::clock::ControlledClock;
 use crate::error::MachineError;
 use crate::hash::{digest_parts, HashDigest};
 use crate::rng::Seed;
+use crate::sim_market::{
+    advance_one_market_tick, decode_live_owners, initialize_market, prove_live_owners,
+    refresh_market_quotes, validate_clean_mark as validate_market_clean_mark, MAX_SIM_PRICE_RAW,
+    MIN_SIM_PRICE_RAW,
+};
 use crate::simulation::{DeterministicCommand, DeterministicMachine};
 use crate::wallet_effect::{
     WalletEffectCommitModeV1, WalletEffectCrashRecordV1, WalletEffectFaultPlanV1,
     WalletEffectFaultPointV1, WalletEffectSimulationCommandV1, WalletEffectSimulatorV1,
 };
 use sxb_application::{
-    decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot,
+    encode_live_cash_stock_snapshot, encode_live_market_state,
     freeze_monthly_dividend_wallet_candidates, project_monthly_dividend_income,
     LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1,
-    LiveRuntimeError, LiveTickAdvanceCommandV1, MonthlyDividendMarkInputV1,
+    LiveMarketStateV1, LiveRuntimeError, MonthlyDividendMarkInputV1,
     MonthlyDividendPositionInputV1, WalletEffectCallbackOutcomeV1, WalletEffectCandidateSourceV1,
     WalletEffectCandidateV1, WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectRequestV1,
     WalletEffectSpineV1, WalletEffectStateV1, DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM,
 };
-use sxb_market::{LiquiditySnapshot, MARKET_CANONICAL_ENCODING_VERSION, MARKET_SCHEMA_VERSION};
 use sxb_orders::{
     OrderCancelCommandV1, OrderReservationPolicyV1, OrderSide, OrderStatus,
     OrderSubmissionCommandV1, OrderType, PositionLotV1, TimeInForce,
@@ -58,7 +64,7 @@ use sxb_types::{GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps}
 
 const FINANCING_COMMAND_VERSION: u8 = 1;
 const FINANCING_AUX_VERSION: u8 = 1;
-const FINANCING_STATE_VERSION: u8 = 1;
+const FINANCING_STATE_VERSION: u8 = 2;
 const FINANCING_STATE_HASH_DOMAIN: &[u8] = b"SXB_SIM_FINANCING_STATE_V1";
 const FINANCING_AUX_HASH_DOMAIN: &[u8] = b"SXB_SIM_FINANCING_AUX_V1";
 const ACCOUNT_COUNT: usize = 2;
@@ -68,11 +74,6 @@ const DEFAULT_TICKS_PER_DAY: u32 = 1;
 const DEFAULT_MAX_ACTIVE_ORDERS: u64 = 16;
 const DEFAULT_INITIAL_CASH_MINOR: i64 = 100_000_000_000;
 const DEFAULT_INITIAL_LOT_UNITS: u64 = 0;
-const MIN_SIM_PRICE_RAW: i64 = 10_000;
-const MAX_SIM_PRICE_RAW: i64 = 10_000_000_000;
-const QUOTE_HALF_SPREAD_RAW: i64 = 100;
-const SIM_TICK_BUDGET_UNITS: i64 = 10_000;
-const SIM_DAILY_BUDGET_UNITS: i64 = 100_000;
 const MAX_BATCH_DAYS: u16 = 64;
 const MAX_TEXT_BYTES: usize = 4_096;
 
@@ -1015,11 +1016,12 @@ impl FinancingDomainMetrics {
     }
 }
 
-/// 由生产 live runtime 与分红钱包任务组成的确定性融资领域状态。
+/// 由唯一市场 owner、生产 live runtime 与分红钱包任务组成的确定性融资领域状态。
 #[derive(Clone)]
 pub struct FinancingDomainState {
     seed: Seed,
     runtime: LiveCashStockRuntimeV1,
+    market: LiveMarketStateV1,
     snapshot: LiveCashStockSnapshotV1,
     next_job_id: u64,
     jobs: BTreeMap<u64, DividendJobRecordV1>,
@@ -1032,8 +1034,9 @@ impl Debug for FinancingDomainState {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("FinancingDomainState")
-            .field("day_id", &self.snapshot.day_id())
-            .field("tick", &self.snapshot.tick())
+            .field("day_id", &self.market.clock().day_id())
+            .field("local_tick", &self.market.view().local_tick())
+            .field("ledger_tick", &self.market.ledger_tick())
             .field("job_count", &self.jobs.len())
             .field("domain_hash", &self.domain_hash)
             .finish_non_exhaustive()
@@ -1043,13 +1046,12 @@ impl Debug for FinancingDomainState {
 impl FinancingDomainState {
     /// 从固定配置初始化生产 live runtime 与空分红任务集合。
     pub fn initialize(config: FinancingSimulationConfigV1) -> Result<Self, MachineError> {
-        let runtime = initialize_runtime(&config)?;
-        let snapshot = runtime
-            .capture_snapshot()
-            .map_err(|error| config_error(error.to_string()))?;
+        let (runtime, market) = initialize_runtime(&config)?;
+        let snapshot = prove_live_owners(&runtime, &market)?;
         let mut state = Self {
             seed: config.seed,
             runtime,
+            market,
             snapshot,
             next_job_id: 1,
             jobs: BTreeMap::new(),
@@ -1065,6 +1067,12 @@ impl FinancingDomainState {
     #[must_use]
     pub const fn runtime(&self) -> &LiveCashStockRuntimeV1 {
         &self.runtime
+    }
+
+    /// 返回唯一已提交市场 owner。
+    #[must_use]
+    pub const fn market(&self) -> &LiveMarketStateV1 {
+        &self.market
     }
 
     /// 返回与 runtime 同步的生产规范快照。
@@ -1181,7 +1189,7 @@ impl FinancingDomainState {
             total.saturating_add(job.actions.len())
         });
         FinancingDomainMetrics {
-            instrument_count: self.snapshot.quotes().len(),
+            instrument_count: self.market.clock().lanes().markets().len(),
             account_count: self.snapshot.account_ids().len(),
             total_orders: orders.len(),
             active_orders,
@@ -1236,10 +1244,7 @@ impl FinancingDomainState {
     }
 
     fn refresh(&mut self) -> Result<(), MachineError> {
-        let snapshot = self
-            .runtime
-            .capture_snapshot()
-            .map_err(|error| live_error("capture snapshot", error))?;
+        let snapshot = prove_live_owners(&self.runtime, &self.market)?;
         let aux = encode_aux(
             self.seed,
             self.next_job_id,
@@ -1248,12 +1253,19 @@ impl FinancingDomainState {
         )?;
         let aux_hash = digest_parts(FINANCING_AUX_HASH_DOMAIN, &[&aux]);
         let snapshot_hash = snapshot.state_hash();
-        if !is_sha256_hex(snapshot_hash) {
-            return Err(state_error("live snapshot state hash is not SHA-256"));
+        let market_hash = self.market.state_hash();
+        if !is_sha256_hex(snapshot_hash) || !is_sha256_hex(market_hash) {
+            return Err(state_error(
+                "live runtime or market state hash is not SHA-256",
+            ));
         }
         let domain_hash = digest_parts(
             FINANCING_STATE_HASH_DOMAIN,
-            &[snapshot_hash.as_bytes(), aux_hash.as_bytes()],
+            &[
+                snapshot_hash.as_bytes(),
+                market_hash.as_bytes(),
+                aux_hash.as_bytes(),
+            ],
         );
         self.snapshot = snapshot;
         self.domain_hash = domain_hash;
@@ -1268,9 +1280,11 @@ impl FinancingDomainState {
             &self.dividend_fault_template,
             &self.jobs,
         )?;
+        let market_json = encode_live_market_state(&self.market)
+            .map_err(|error| state_error(format!("encode live market state failed: {error}")))?;
         let runtime_json = encode_live_cash_stock_snapshot(&self.snapshot)
             .map_err(|error| live_error("encode live snapshot", error))?;
-        encode_state_envelope(&runtime_json, &aux, self.domain_hash)
+        encode_state_envelope(&market_json, &runtime_json, &aux, self.domain_hash)
     }
 
     fn apply_command(&mut self, command: &FinancingCommandV1) -> Result<(), MachineError> {
@@ -1279,16 +1293,14 @@ impl FinancingDomainState {
                 sequence: _,
                 clean_marks,
             } => {
-                validate_clean_mark(clean_marks[0])?;
-                validate_clean_mark(clean_marks[1])?;
-                set_runtime_quotes(&mut self.runtime, *clean_marks)?;
+                self.market = refresh_market_quotes(&self.market, *clean_marks)?;
             }
             FinancingCommandV1::AdvanceTick { sequence } => {
                 let request_id = format!("fin-tick-{sequence}");
-                advance_runtime_tick(&mut self.runtime, request_id)?;
+                apply_market_tick(&mut self.runtime, &mut self.market, request_id)?;
             }
             FinancingCommandV1::AdvanceDays { sequence, days } => {
-                advance_runtime_days(&mut self.runtime, *sequence, *days)?;
+                advance_runtime_days(&mut self.runtime, &mut self.market, *sequence, *days)?;
             }
             FinancingCommandV1::SubmitMarginLong {
                 sequence,
@@ -1300,6 +1312,7 @@ impl FinancingDomainState {
             } => {
                 let command = margin_long_command(
                     &self.runtime,
+                    &self.market,
                     *sequence,
                     *account_index,
                     *instrument_index,
@@ -1309,7 +1322,7 @@ impl FinancingDomainState {
                 )?;
                 let _ = self
                     .runtime
-                    .submit_margin_long(&command)
+                    .submit_margin_long(&command, self.market.view())
                     .map_err(|error| live_error("submit margin long", error))?;
             }
             FinancingCommandV1::SubmitOpenShort {
@@ -1321,6 +1334,7 @@ impl FinancingDomainState {
             } => {
                 let command = short_order_command(
                     &self.runtime,
+                    &self.market,
                     *sequence,
                     *account_index,
                     *instrument_index,
@@ -1331,7 +1345,7 @@ impl FinancingDomainState {
                 )?;
                 let _ = self
                     .runtime
-                    .submit_open_short(&command)
+                    .submit_open_short(&command, self.market.view())
                     .map_err(|error| live_error("submit open short", error))?;
             }
             FinancingCommandV1::SubmitCloseShort {
@@ -1343,6 +1357,7 @@ impl FinancingDomainState {
             } => {
                 let command = short_order_command(
                     &self.runtime,
+                    &self.market,
                     *sequence,
                     *account_index,
                     *instrument_index,
@@ -1353,7 +1368,7 @@ impl FinancingDomainState {
                 )?;
                 let _ = self
                     .runtime
-                    .submit_close_short(&command)
+                    .submit_close_short(&command, self.market.view())
                     .map_err(|error| live_error("submit close short", error))?;
             }
             FinancingCommandV1::CancelOrder {
@@ -1370,7 +1385,7 @@ impl FinancingDomainState {
                     *expected_version,
                     OrderStatus::Cancelled,
                     sxb_orders::OrderReasonCode::UserCancelled,
-                    self.runtime.tick(),
+                    self.market.ledger_tick(),
                     self.runtime.generation_id(),
                     format!("fin-cancel-{sequence}"),
                     0,
@@ -1378,7 +1393,7 @@ impl FinancingDomainState {
                 .map_err(|error| live_error_text("build cancel command", error))?;
                 let _ = self
                     .runtime
-                    .cancel(&command)
+                    .cancel(&command, self.market.view())
                     .map_err(|error| live_error("cancel order", error))?;
             }
             FinancingCommandV1::AccrueBorrowFee {
@@ -1393,7 +1408,12 @@ impl FinancingDomainState {
                     resolve_borrow_id(&self.runtime, account_id, instrument_id, *borrow_ordinal)?;
                 let _ = self
                     .runtime
-                    .accrue_borrow_fee(account_id, &borrow_id, self.runtime.day_id())
+                    .accrue_borrow_fee(
+                        account_id,
+                        &borrow_id,
+                        self.market.clock().day_id(),
+                        self.market.view(),
+                    )
                     .map_err(|error| live_error("accrue borrow fee", error))?;
             }
             FinancingCommandV1::RecallBorrow {
@@ -1410,11 +1430,17 @@ impl FinancingDomainState {
                 let instrument_id = instrument_id(*instrument_index)?;
                 let borrow_id =
                     resolve_borrow_id(&self.runtime, account_id, instrument_id, *borrow_ordinal)?;
-                let recall_tick = i64::try_from(self.runtime.tick())
+                let recall_tick = i64::try_from(self.market.ledger_tick())
                     .map_err(|_| command_error("runtime tick exceeds i64"))?;
                 let _ = self
                     .runtime
-                    .recall_borrow(account_id, &borrow_id, recall_tick, *buy_in_window_ticks)
+                    .recall_borrow(
+                        account_id,
+                        &borrow_id,
+                        recall_tick,
+                        *buy_in_window_ticks,
+                        self.market.view(),
+                    )
                     .map_err(|error| live_error("recall borrow", error))?;
             }
             FinancingCommandV1::ExecuteBuyIn {
@@ -1439,7 +1465,8 @@ impl FinancingDomainState {
                         account_id,
                         &borrow_id,
                         evidence_hash.clone(),
-                        self.runtime.tick(),
+                        self.market.ledger_tick(),
+                        self.market.view(),
                     )
                     .map_err(|error| live_error("execute buy-in", error))?;
             }
@@ -1458,6 +1485,7 @@ impl FinancingDomainState {
                 let period_key = format!("dividend-period-{period_index:016x}");
                 let candidates = build_monthly_dividend_candidates(
                     &self.snapshot,
+                    &self.market,
                     account_id,
                     &period_key,
                     *attempt_number,
@@ -1608,27 +1636,7 @@ impl DeterministicMachine for FinancingDomainState {
 
 fn initialize_runtime(
     config: &FinancingSimulationConfigV1,
-) -> Result<LiveCashStockRuntimeV1, MachineError> {
-    let mut quotes = Vec::with_capacity(INSTRUMENT_COUNT);
-    for (index, instrument_id) in crate::domain::DOMAIN_INSTRUMENT_IDS
-        .iter()
-        .copied()
-        .enumerate()
-    {
-        let clean_mark = config
-            .base_clean_marks
-            .get(index)
-            .copied()
-            .ok_or_else(|| config_error("base clean mark slot is missing"))?;
-        quotes.push(make_quote(
-            instrument_id,
-            config.generation_id,
-            config.initial_day,
-            0,
-            0,
-            clean_mark,
-        )?);
-    }
+) -> Result<(LiveCashStockRuntimeV1, LiveMarketStateV1), MachineError> {
     let mut accounts = Vec::with_capacity(ACCOUNT_COUNT);
     for (account_index, account_id) in crate::domain::DOMAIN_ACCOUNT_IDS
         .iter()
@@ -1665,174 +1673,39 @@ fn initialize_runtime(
                 .map_err(|error| config_error(error.to_string()))?,
         );
     }
-    let live_config = LiveCashStockConfigV1::new(
+    let market = initialize_market(
         config.generation_id,
         config.initial_day,
-        config.tick,
         config.ticks_per_day,
+        config.tick,
+        config.base_clean_marks,
+    )?;
+    let live_config = LiveCashStockConfigV1::new(
+        config.generation_id,
         config.max_active_orders,
         config.reservation_policy.clone(),
-        quotes,
         accounts,
     )
     .map_err(|error| config_error(error.to_string()))?;
-    LiveCashStockRuntimeV1::initialize(live_config).map_err(|error| config_error(error.to_string()))
-}
-
-fn make_quote(
-    instrument_id: &str,
-    generation_id: GenerationId,
-    day_id: u64,
-    tick: u64,
-    daily_consumed: u64,
-    clean_mark: i64,
-) -> Result<LiquiditySnapshot, MachineError> {
-    validate_clean_mark(clean_mark)?;
-    let bid_raw = clean_mark
-        .checked_sub(QUOTE_HALF_SPREAD_RAW)
-        .ok_or_else(|| config_error("quote bid underflow"))?;
-    let ask_raw = clean_mark
-        .checked_add(QUOTE_HALF_SPREAD_RAW)
-        .ok_or_else(|| config_error("quote ask overflow"))?;
-    let consumed =
-        i64::try_from(daily_consumed).map_err(|_| config_error("daily consumed exceeds i64"))?;
-    let seed_label = format!("{instrument_id}:{generation_id}:{day_id}:{tick}");
-    let impact_hash = digest_parts(
-        b"SXB_SIM_FINANCING_IMPACT_HASH_V1",
-        &[seed_label.as_bytes()],
-    )
-    .to_hex();
-    let base_hash =
-        digest_parts(b"SXB_SIM_FINANCING_BASE_HASH_V1", &[seed_label.as_bytes()]).to_hex();
-    let liquidity_hash = digest_parts(
-        b"SXB_SIM_FINANCING_LIQUIDITY_HASH_V1",
-        &[instrument_id.as_bytes()],
-    )
-    .to_hex();
-    let open_hash = digest_parts(
-        b"SXB_SIM_FINANCING_OPEN_HASH_V1",
-        &[instrument_id.as_bytes()],
-    )
-    .to_hex();
-    let liquidity_input_hash = digest_parts(
-        b"SXB_SIM_FINANCING_LIQUIDITY_INPUT_HASH_V1",
-        &[instrument_id.as_bytes()],
-    )
-    .to_hex();
-    LiquiditySnapshot::new(
-        MARKET_SCHEMA_VERSION,
-        MARKET_CANONICAL_ENCODING_VERSION,
-        instrument_id.to_owned(),
-        tick,
-        day_id,
-        generation_id.to_string(),
-        Price::from_raw(clean_mark).map_err(|error| config_error(error.to_string()))?,
-        Price::from_raw(bid_raw).map_err(|error| config_error(error.to_string()))?,
-        Price::from_raw(ask_raw).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(10).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(10).map_err(|error| config_error(error.to_string()))?,
-        Quantity::from_units(1).map_err(|error| config_error(error.to_string()))?,
-        Quantity::from_units(SIM_DAILY_BUDGET_UNITS)
-            .map_err(|error| config_error(error.to_string()))?,
-        Quantity::from_units(SIM_TICK_BUDGET_UNITS)
-            .map_err(|error| config_error(error.to_string()))?,
-        Quantity::from_units(SIM_DAILY_BUDGET_UNITS)
-            .map_err(|error| config_error(error.to_string()))?,
-        Quantity::from_units(consumed).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(0).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(1_000_000).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(1_000_000).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(0).map_err(|error| config_error(error.to_string()))?,
-        RateBps::from_minor_units(1_000_000).map_err(|error| config_error(error.to_string()))?,
-        1,
-        impact_hash,
-        1,
-        liquidity_hash,
-        base_hash,
-        "financing-sim-open".to_owned(),
-        open_hash,
-        "financing-sim-liquidity".to_owned(),
-        liquidity_input_hash,
-        1,
-    )
-    .map_err(|error| config_error(error.to_string()))
-}
-
-fn set_runtime_quotes(
-    runtime: &mut LiveCashStockRuntimeV1,
-    clean_marks: [i64; INSTRUMENT_COUNT],
-) -> Result<(), MachineError> {
-    let day_id = runtime.day_id();
-    let local_tick = runtime.local_tick();
-    let generation_id = runtime.generation_id();
-    let mut quotes = Vec::with_capacity(INSTRUMENT_COUNT);
-    for (index, instrument_id) in crate::domain::DOMAIN_INSTRUMENT_IDS
-        .iter()
-        .copied()
-        .enumerate()
-    {
-        let consumed = runtime
-            .day_consumed()
-            .get(instrument_id)
-            .copied()
-            .unwrap_or(0);
-        let mark = clean_marks
-            .get(index)
-            .copied()
-            .ok_or_else(|| config_error("quote clean mark slot is missing"))?;
-        quotes.push(make_quote(
-            instrument_id,
-            generation_id,
-            day_id,
-            local_tick,
-            consumed,
-            mark,
-        )?);
-    }
-    runtime
-        .set_quotes(quotes)
-        .map_err(|error| live_error("set quotes", error))
-}
-
-fn quotes_match_runtime_clock(runtime: &LiveCashStockRuntimeV1) -> Result<bool, MachineError> {
-    let day_id = runtime.day_id();
-    let local_tick = runtime.local_tick();
-    for instrument_id in crate::domain::DOMAIN_INSTRUMENT_IDS {
-        let quote = runtime
-            .quotes()
-            .get(instrument_id)
-            .ok_or_else(|| state_error("simulated quote is missing"))?;
-        let expected_consumed = runtime
-            .day_consumed()
-            .get(instrument_id)
-            .copied()
-            .unwrap_or(0);
-        let actual_consumed = u64::try_from(quote.daily_player_consumed().units())
-            .map_err(|_| state_error("quote daily consumed is negative"))?;
-        if quote.day_id() != day_id
-            || quote.tick() != local_tick
-            || actual_consumed != expected_consumed
-        {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+    let runtime = LiveCashStockRuntimeV1::initialize(live_config, market.view())
+        .map_err(|error| config_error(error.to_string()))?;
+    Ok((runtime, market))
 }
 
 fn set_generated_quotes(
-    runtime: &mut LiveCashStockRuntimeV1,
+    market: &LiveMarketStateV1,
     sequence: u64,
     offset: u64,
-) -> Result<(), MachineError> {
+) -> Result<LiveMarketStateV1, MachineError> {
     let mut clean_marks = [0_i64; INSTRUMENT_COUNT];
     for (index, instrument_id) in crate::domain::DOMAIN_INSTRUMENT_IDS
         .iter()
         .copied()
         .enumerate()
     {
-        let current = runtime
-            .quotes()
-            .get(instrument_id)
+        let current = market
+            .view()
+            .quote(instrument_id)
             .map(|quote| quote.clean_mark().raw())
             .ok_or_else(|| state_error("simulated quote is missing"))?;
         let mark = batch_clean_mark(current, sequence, offset, index)?;
@@ -1840,7 +1713,7 @@ fn set_generated_quotes(
             *slot = mark;
         }
     }
-    set_runtime_quotes(runtime, clean_marks)
+    refresh_market_quotes(market, clean_marks)
 }
 
 fn batch_clean_mark(
@@ -1867,20 +1740,20 @@ fn batch_clean_mark(
     Ok(candidate.clamp(MIN_SIM_PRICE_RAW, MAX_SIM_PRICE_RAW))
 }
 
-fn advance_runtime_tick(
+fn apply_market_tick(
     runtime: &mut LiveCashStockRuntimeV1,
+    market: &mut LiveMarketStateV1,
     request_id: String,
 ) -> Result<(), MachineError> {
-    let command = LiveTickAdvanceCommandV1::new(request_id)
-        .map_err(|error| live_error_text("build tick", error))?;
-    let _ = runtime
-        .advance_tick(&command)
-        .map_err(|error| live_error("advance tick", error))?;
+    let outcome = advance_one_market_tick(runtime.clone(), market.clone(), request_id)?;
+    *runtime = outcome.runtime;
+    *market = outcome.market;
     Ok(())
 }
 
 fn advance_runtime_days(
     runtime: &mut LiveCashStockRuntimeV1,
+    market: &mut LiveMarketStateV1,
     sequence: u64,
     days: u16,
 ) -> Result<(), MachineError> {
@@ -1889,32 +1762,25 @@ fn advance_runtime_days(
             "advance-days batch must be between one and 64 days",
         ));
     }
-    let starting_tick = runtime.tick();
+    let starting_tick = market.ledger_tick();
     let first_key = advance_request_id(sequence, days, starting_tick);
-    let snapshot = runtime
-        .capture_snapshot()
-        .map_err(|error| live_error("inspect tick receipts", error))?;
-    if snapshot.tick_receipts().contains_key(&first_key) {
+    if market.receipt(&first_key).is_some() {
         return Ok(());
     }
-    let ticks_per_day = u64::from(runtime.ticks_per_day());
+    let ticks_per_day = u64::from(market.view().ticks_per_day());
     let mut tick_step = 0_u64;
     for _day in 0..days {
         for _tick in 0..ticks_per_day {
-            if !quotes_match_runtime_clock(runtime)? {
-                set_generated_quotes(runtime, sequence, tick_step)?;
-            }
-            let from_tick = runtime.tick();
+            *market = set_generated_quotes(market, sequence, tick_step)?;
+            let from_tick = market.ledger_tick();
             let request_id = format!("fin-batch-{sequence}-{days}-{from_tick}");
-            advance_runtime_tick(runtime, request_id)?;
+            apply_market_tick(runtime, market, request_id)?;
             tick_step = tick_step
                 .checked_add(1)
                 .ok_or_else(|| state_error("advance tick step overflow"))?;
         }
     }
-    if !quotes_match_runtime_clock(runtime)? {
-        set_generated_quotes(runtime, sequence, tick_step)?;
-    }
+    *market = set_generated_quotes(market, sequence, tick_step)?;
     Ok(())
 }
 
@@ -1922,8 +1788,10 @@ fn advance_request_id(sequence: u64, days: u16, starting_tick: u64) -> String {
     format!("fin-batch-{sequence}-{days}-{starting_tick}")
 }
 
+#[allow(clippy::too_many_arguments)]
 fn margin_long_command(
     runtime: &LiveCashStockRuntimeV1,
+    market: &LiveMarketStateV1,
     sequence: u64,
     account_index: u8,
     instrument_index: u8,
@@ -1948,7 +1816,7 @@ fn margin_long_command(
         TimeInForce::Day,
         runtime.generation_id(),
         format!("fin-margin-{sequence}"),
-        runtime.tick(),
+        market.ledger_tick(),
         0,
         None,
         leverage,
@@ -1959,6 +1827,7 @@ fn margin_long_command(
 #[allow(clippy::too_many_arguments)]
 fn short_order_command(
     runtime: &LiveCashStockRuntimeV1,
+    market: &LiveMarketStateV1,
     sequence: u64,
     account_index: u8,
     instrument_index: u8,
@@ -1982,7 +1851,7 @@ fn short_order_command(
         TimeInForce::Day,
         runtime.generation_id(),
         format!("{prefix}-{sequence}"),
-        runtime.tick(),
+        market.ledger_tick(),
         0,
     )
     .map_err(|error| command_error(error.to_string()))
@@ -2011,6 +1880,7 @@ fn resolve_borrow_id(
 
 fn build_monthly_dividend_candidates(
     snapshot: &LiveCashStockSnapshotV1,
+    market: &LiveMarketStateV1,
     account_id: &str,
     period_key: &str,
     attempt_number: u32,
@@ -2049,9 +1919,9 @@ fn build_monthly_dividend_candidates(
     let mut positions = Vec::with_capacity(signed_positions.len());
     let mut marks = Vec::with_capacity(signed_positions.len());
     for (instrument_id, signed_units) in &signed_positions {
-        let quote = snapshot
-            .quotes()
-            .get(instrument_id)
+        let quote = market
+            .view()
+            .quote(instrument_id)
             .ok_or_else(|| state_error(format!("dividend mark for {instrument_id} is missing")))?;
         positions.push(MonthlyDividendPositionInputV1 {
             instrument_id: instrument_id.clone(),
@@ -2201,16 +2071,21 @@ fn normalize_fault_directives(
 }
 
 fn encode_state_envelope(
+    market_json: &str,
     runtime_json: &str,
     aux: &[u8],
     domain_hash: HashDigest,
 ) -> Result<Vec<u8>, MachineError> {
+    let market_len = u32::try_from(market_json.len())
+        .map_err(|_| state_error("market snapshot length exceeds u32"))?;
     let runtime_len = u32::try_from(runtime_json.len())
         .map_err(|_| state_error("runtime snapshot length exceeds u32"))?;
     let aux_len =
         u32::try_from(aux.len()).map_err(|_| state_error("aux state length exceeds u32"))?;
     let expected_capacity = 1_usize
         .checked_add(4)
+        .and_then(|value| value.checked_add(market_json.len()))
+        .and_then(|value| value.checked_add(4))
         .and_then(|value| value.checked_add(runtime_json.len()))
         .and_then(|value| value.checked_add(4))
         .and_then(|value| value.checked_add(aux.len()))
@@ -2218,6 +2093,8 @@ fn encode_state_envelope(
         .ok_or_else(|| state_error("state envelope length overflow"))?;
     let mut output = Vec::with_capacity(expected_capacity);
     output.push(FINANCING_STATE_VERSION);
+    output.extend_from_slice(&market_len.to_be_bytes());
+    output.extend_from_slice(market_json.as_bytes());
     output.extend_from_slice(&runtime_len.to_be_bytes());
     output.extend_from_slice(runtime_json.as_bytes());
     output.extend_from_slice(&aux_len.to_be_bytes());
@@ -2232,6 +2109,11 @@ fn decode_financing_state(bytes: &[u8]) -> Result<FinancingDomainState, MachineE
     if version != FINANCING_STATE_VERSION {
         return Err(state_error("unsupported financing state version"));
     }
+    let market_len = usize::try_from(cursor.read_u32()?)
+        .map_err(|_| state_error("market JSON length exceeds usize"))?;
+    let market_json_bytes = cursor.read_bytes(market_len)?;
+    let market_json = std::str::from_utf8(market_json_bytes)
+        .map_err(|_| state_error("market snapshot is not valid UTF-8"))?;
     let runtime_len = usize::try_from(cursor.read_u32()?)
         .map_err(|_| state_error("runtime JSON length exceeds usize"))?;
     let runtime_json_bytes = cursor.read_bytes(runtime_len)?;
@@ -2242,14 +2124,12 @@ fn decode_financing_state(bytes: &[u8]) -> Result<FinancingDomainState, MachineE
     let aux_bytes = cursor.read_bytes(aux_len)?;
     let stored_hash = cursor.read_hash()?;
     cursor.require_finished()?;
-    let snapshot = decode_live_cash_stock_snapshot(runtime_json)
-        .map_err(|error| state_error(format!("runtime snapshot decode failed: {error}")))?;
-    let runtime = LiveCashStockRuntimeV1::restore(snapshot.clone())
-        .map_err(|error| state_error(format!("live runtime restore failed: {error}")))?;
+    let (runtime, market, snapshot) = decode_live_owners(market_json, runtime_json)?;
     let (seed, next_job_id, fault_template, jobs) = decode_aux(aux_bytes)?;
     let mut state = FinancingDomainState {
         seed,
         runtime,
+        market,
         snapshot,
         next_job_id,
         jobs,
@@ -2568,12 +2448,8 @@ fn write_text(output: &mut Vec<u8>, value: &str) -> Result<(), MachineError> {
 }
 
 fn validate_clean_mark(value: i64) -> Result<(), MachineError> {
-    if !(MIN_SIM_PRICE_RAW..=MAX_SIM_PRICE_RAW).contains(&value) {
-        return Err(command_error(
-            "clean mark price is outside the simulation range",
-        ));
-    }
-    Ok(())
+    validate_market_clean_mark(value)
+        .map_err(|_| command_error("clean mark price is outside the simulation range"))
 }
 
 fn validate_indices(account_index: u8, instrument_index: u8) -> Result<(), MachineError> {

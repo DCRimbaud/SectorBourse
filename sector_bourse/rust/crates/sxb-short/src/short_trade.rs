@@ -439,10 +439,18 @@ impl ShortOpenFillPlanV1 {
                 }
             }
             ShortOpenFeeSourceV1::OrderReservation => {
-                if input.cash_reservation_release.minor_units() < input.fee.minor_units() {
+                let reservation_shortfall = if input.fee > input.cash_reservation_release {
+                    input
+                        .fee
+                        .checked_sub(input.cash_reservation_release)
+                        .map_err(|_| ShortTradeError::overflow("shortOpenFill.feeShortfall"))?
+                } else {
+                    Money::zero()
+                };
+                if reservation_shortfall > input.available_cash_free {
                     return Err(ShortTradeError::new(
-                        ShortTradeErrorCode::ContractMismatch,
-                        "shortOpenFill.cashReservationRelease",
+                        ShortTradeErrorCode::InsufficientCash,
+                        "shortOpenFill.availableCashFree",
                     ));
                 }
             }
@@ -476,15 +484,28 @@ impl ShortOpenFillPlanV1 {
                         input.cash_reservation_release,
                     ))?);
                 }
-                let unused_buffer = input
-                    .cash_reservation_release
-                    .checked_sub(input.fee)
-                    .map_err(|_| ShortTradeError::overflow("shortOpenFill.unusedReservation"))?;
-                if unused_buffer.minor_units() > 0 {
-                    postings.push(map_ledger(LedgerPosting::debit_posting(
+                if input.fee > input.cash_reservation_release {
+                    let reservation_shortfall = input
+                        .fee
+                        .checked_sub(input.cash_reservation_release)
+                        .map_err(|_| ShortTradeError::overflow("shortOpenFill.feeShortfall"))?;
+                    postings.push(map_ledger(LedgerPosting::credit_posting(
                         AccountCode::CashFree,
-                        unused_buffer,
+                        reservation_shortfall,
                     ))?);
+                } else {
+                    let unused_buffer = input
+                        .cash_reservation_release
+                        .checked_sub(input.fee)
+                        .map_err(|_| {
+                            ShortTradeError::overflow("shortOpenFill.unusedReservation")
+                        })?;
+                    if unused_buffer.minor_units() > 0 {
+                        postings.push(map_ledger(LedgerPosting::debit_posting(
+                            AccountCode::CashFree,
+                            unused_buffer,
+                        ))?);
+                    }
                 }
             }
         }

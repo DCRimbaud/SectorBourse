@@ -61,7 +61,8 @@ $expectedToolScripts = @(
     'update-java-file-headers.ps1',
     'update-rust-file-headers.ps1',
     'verify-comment-only-change.ps1',
-    'verify-comment-retention.ps1'
+    'verify-comment-retention.ps1',
+    'wp7-mutation-gate.ps1'
 )
 $actualToolScripts = @(
     Get-ChildItem -LiteralPath $toolsRoot -File -Filter '*.ps1' |

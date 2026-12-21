@@ -19,6 +19,9 @@ use sxb_canonical::{CanonicalError, CanonicalWriter};
 
 const LIVE_COMMITTED_STATE_HASH_DOMAIN: &str = "SECTOR_BOURSE_LIVE_COMMITTED_TRANSACTION_STATE_V1";
 const LIVE_COMMITTED_STATE_HASH_VERSION: u32 = 1;
+const LIVE_COMMITTED_STATE_HASH_V2_VERSION: u32 = 2;
+const LIVE_COMMITTED_STATE_HASH_V3_VERSION: u32 = 3;
+const LIVE_COMMITTED_STATE_HASH_V4_VERSION: u32 = 4;
 
 /// 计算 live handle 的跨域 committed state hash。
 ///
@@ -56,9 +59,114 @@ pub fn live_committed_state_hash(
     Ok(writer.finish_hex())
 }
 
+/// 计算包含 primary instrument、bootstrap 摘要与终止 side domains 的 committed state hash。
+///
+/// 只有调用方显式提供新域时才应使用此版本；省略全部新增域时仍由旧
+/// [`live_committed_state_hash`] 维护既有快照兼容性。`company_lifecycle_state_hash` 在停产
+/// 基线为空时接收生命周期摘要，否则接收公司日组合摘要，字段位置保持不变以兼容既有 v2。
+#[allow(clippy::too_many_arguments)]
+pub fn live_committed_state_hash_v2(
+    runtime_state_hash: &str,
+    primary_instrument_id: Option<&str>,
+    bootstrap_hash: Option<&str>,
+    product_catalog_state_hash: Option<&str>,
+    product_quotes_state_hash: Option<&str>,
+    fund_runtime_state_hash: Option<&str>,
+    dividend_runtime_state_hash: Option<&str>,
+    company_lifecycle_state_hash: Option<&str>,
+    termination_events_state_hash: Option<&str>,
+    termination_store_state_hash: Option<&str>,
+) -> Result<String, CanonicalError> {
+    let mut writer = CanonicalWriter::new(LIVE_COMMITTED_STATE_HASH_DOMAIN)?;
+    writer.unsigned_int("version", LIVE_COMMITTED_STATE_HASH_V2_VERSION)?;
+    writer.hash_reference("runtime", runtime_state_hash)?;
+    writer.optional_text("primaryInstrumentId", primary_instrument_id)?;
+    writer.optional_hash_reference("bootstrap", bootstrap_hash)?;
+    writer.optional_hash_reference("productCatalog", product_catalog_state_hash)?;
+    writer.optional_hash_reference("productQuotes", product_quotes_state_hash)?;
+    writer.optional_hash_reference("fundRuntime", fund_runtime_state_hash)?;
+    writer.optional_hash_reference("dividendRuntime", dividend_runtime_state_hash)?;
+    writer.optional_hash_reference("companyLifecycle", company_lifecycle_state_hash)?;
+    writer.optional_hash_reference("terminationEvents", termination_events_state_hash)?;
+    writer.optional_hash_reference("terminationStore", termination_store_state_hash)?;
+    Ok(writer.finish_hex())
+}
+
+/// 计算包含唯一市场 owner 的全部 committed 状态摘要。
+#[allow(clippy::too_many_arguments)]
+pub fn live_committed_state_hash_v3(
+    runtime_state_hash: &str,
+    market_state_hash: &str,
+    primary_instrument_id: Option<&str>,
+    bootstrap_hash: Option<&str>,
+    product_catalog_state_hash: Option<&str>,
+    product_quotes_state_hash: Option<&str>,
+    fund_runtime_state_hash: Option<&str>,
+    dividend_runtime_state_hash: Option<&str>,
+    company_lifecycle_state_hash: Option<&str>,
+    termination_events_state_hash: Option<&str>,
+    termination_store_state_hash: Option<&str>,
+) -> Result<String, CanonicalError> {
+    let mut writer = CanonicalWriter::new(LIVE_COMMITTED_STATE_HASH_DOMAIN)?;
+    writer.unsigned_int("version", LIVE_COMMITTED_STATE_HASH_V3_VERSION)?;
+    writer.hash_reference("runtime", runtime_state_hash)?;
+    writer.hash_reference("market", market_state_hash)?;
+    writer.optional_text("primaryInstrumentId", primary_instrument_id)?;
+    writer.optional_hash_reference("bootstrap", bootstrap_hash)?;
+    writer.optional_hash_reference("productCatalog", product_catalog_state_hash)?;
+    writer.optional_hash_reference("productQuotes", product_quotes_state_hash)?;
+    writer.optional_hash_reference("fundRuntime", fund_runtime_state_hash)?;
+    writer.optional_hash_reference("dividendRuntime", dividend_runtime_state_hash)?;
+    writer.optional_hash_reference("companyLifecycle", company_lifecycle_state_hash)?;
+    writer.optional_hash_reference("terminationEvents", termination_events_state_hash)?;
+    writer.optional_hash_reference("terminationStore", termination_store_state_hash)?;
+    Ok(writer.finish_hex())
+}
+
+/// 计算同时绑定开局冻结配置的全部 committed 状态摘要。
+///
+/// 配置摘要只在存在时写入规范流；旧快照继续使用 [`live_committed_state_hash_v3`]，
+/// 因此不含冻结配置的旧句柄保持既有的状态哈希语义。
+#[allow(clippy::too_many_arguments)]
+pub fn live_committed_state_hash_v4(
+    runtime_state_hash: &str,
+    market_state_hash: &str,
+    primary_instrument_id: Option<&str>,
+    bootstrap_hash: Option<&str>,
+    product_catalog_state_hash: Option<&str>,
+    product_quotes_state_hash: Option<&str>,
+    fund_runtime_state_hash: Option<&str>,
+    dividend_runtime_state_hash: Option<&str>,
+    company_lifecycle_state_hash: Option<&str>,
+    termination_events_state_hash: Option<&str>,
+    termination_store_state_hash: Option<&str>,
+    campaign_start_configuration_state_hash: Option<&str>,
+) -> Result<String, CanonicalError> {
+    let mut writer = CanonicalWriter::new(LIVE_COMMITTED_STATE_HASH_DOMAIN)?;
+    writer.unsigned_int("version", LIVE_COMMITTED_STATE_HASH_V4_VERSION)?;
+    writer.hash_reference("runtime", runtime_state_hash)?;
+    writer.hash_reference("market", market_state_hash)?;
+    writer.optional_text("primaryInstrumentId", primary_instrument_id)?;
+    writer.optional_hash_reference("bootstrap", bootstrap_hash)?;
+    writer.optional_hash_reference("productCatalog", product_catalog_state_hash)?;
+    writer.optional_hash_reference("productQuotes", product_quotes_state_hash)?;
+    writer.optional_hash_reference("fundRuntime", fund_runtime_state_hash)?;
+    writer.optional_hash_reference("dividendRuntime", dividend_runtime_state_hash)?;
+    writer.optional_hash_reference("companyLifecycle", company_lifecycle_state_hash)?;
+    writer.optional_hash_reference("terminationEvents", termination_events_state_hash)?;
+    writer.optional_hash_reference("terminationStore", termination_store_state_hash)?;
+    writer.optional_hash_reference(
+        "campaignStartConfiguration",
+        campaign_start_configuration_state_hash,
+    )?;
+    Ok(writer.finish_hex())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::live_committed_state_hash;
+    use super::{
+        live_committed_state_hash, live_committed_state_hash_v2, live_committed_state_hash_v4,
+    };
 
     const RUNTIME: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const CATALOG: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -124,5 +232,79 @@ mod tests {
     fn invalid_hash_reference_is_rejected() {
         assert!(live_committed_state_hash("not-a-hash", None, None, None, None, None).is_err());
         assert!(live_committed_state_hash(RUNTIME, Some("abc"), None, None, None, None).is_err());
+    }
+
+    #[test]
+    fn v2_binds_primary_bootstrap_and_termination_presence() {
+        let with_primary = live_committed_state_hash_v2(
+            RUNTIME,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+        let with_termination = live_committed_state_hash_v2(
+            RUNTIME,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(DIVIDEND),
+            Some(COMPANY),
+        );
+        assert!(with_primary.is_ok());
+        assert!(with_termination.is_ok());
+        if let (Ok(primary), Ok(termination)) = (with_primary, with_termination) {
+            assert_eq!(primary.len(), 64);
+            assert_ne!(primary, RUNTIME);
+            assert_ne!(primary, termination);
+        }
+    }
+
+    #[test]
+    fn v4_binds_optional_campaign_start_configuration() {
+        let without = live_committed_state_hash_v4(
+            RUNTIME,
+            CATALOG,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        );
+        let with = live_committed_state_hash_v4(
+            RUNTIME,
+            CATALOG,
+            Some("equity:a"),
+            Some(CATALOG),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(DIVIDEND),
+        );
+        assert!(without.is_ok());
+        assert!(with.is_ok());
+        if let (Ok(without), Ok(with)) = (without, with) {
+            assert_eq!(without.len(), 64);
+            assert_eq!(with.len(), 64);
+            assert_ne!(without, with);
+        }
     }
 }

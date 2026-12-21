@@ -279,8 +279,8 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "account activity",
         methodBody(dialog, "private ReadOnlyDataContentV1 accountActivityContent("),
-        "snapshot.recentLedgerEvents()",
-        "snapshot.fillViews()",
+        "snapshot.account().recentLedgerEvents()",
+        "snapshot.account().recentFills()",
         "riskTimeline(snapshot)",
         "buttonPressed(OPTION_ACCOUNT_ACTIVITY_PREFIX");
     assertContainsAll(
@@ -335,11 +335,11 @@ class PreviewRuntimeParityContractTest {
     assertContainsAll(
         "wallet deposit",
         methodBody(dialog, "private void depositCredits("),
-        "commandProvider.executeWalletSaga(command)");
+        "commandProvider.executeWalletTransaction(");
     assertContainsAll(
         "wallet withdraw",
         methodBody(dialog, "private void withdrawCredits("),
-        "commandProvider.executeWalletSaga(command)");
+        "commandProvider.executeWalletTransaction(");
     assertContainsAll(
         "dividend payment",
         methodBody(dialog, "private void confirmDividendPayment("),

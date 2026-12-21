@@ -4468,6 +4468,10 @@
       "text": "Save and fully reload the campaign before trying again.",
       "maxLength": 64
     },
+    "sxb.ui.wallet.recovery.compensated": {
+      "text": "Compensation confirmed; save and reload",
+      "maxLength": 40
+    },
     "sxb.ui.wallet.recovery.not_applied": {
       "text": "Wallet not applied",
       "maxLength": 24
@@ -4508,20 +4512,12 @@
       "text": "Stocks",
       "maxLength": 12
     },
-    "sxb.ui.asset.index": {
-      "text": "Index",
-      "maxLength": 12
-    },
     "sxb.ui.asset.commodities": {
       "text": "Commodities",
       "maxLength": 16
     },
     "sxb.ui.asset.futures": {
       "text": "Futures",
-      "maxLength": 12
-    },
-    "sxb.ui.asset.funds": {
-      "text": "Funds",
       "maxLength": 12
     },
     "sxb.ui.asset.positions": {
@@ -4540,76 +4536,12 @@
       "text": "The watchlist is empty.",
       "maxLength": 32
     },
-    "sxb.ui.asset.empty.index": {
-      "text": "No committed index levels are available.",
-      "maxLength": 56
-    },
-    "sxb.ui.index.title": {
-      "text": "INDICES",
-      "maxLength": 24
-    },
-    "sxb.ui.index.provider_unavailable": {
-      "text": "Index level provider is unavailable.",
-      "maxLength": 56
-    },
-    "sxb.ui.index.collecting": {
-      "text": "Collecting authoritative index levels.",
-      "maxLength": 56
-    },
-    "sxb.ui.index.read_unavailable": {
-      "text": "No committed index level view is available.",
-      "maxLength": 64
-    },
-    "sxb.ui.index.available": {
-      "text": "AVAILABLE",
-      "maxLength": 16
-    },
-    "sxb.ui.index.unavailable": {
-      "text": "UNAVAILABLE",
-      "maxLength": 16
-    },
-    "sxb.ui.index.read_only": {
-      "text": "Read-only levels; the index trading lane is not connected yet.",
-      "maxLength": 96
-    },
-    "sxb.ui.index.composite": {
-      "text": "Sector Composite",
-      "maxLength": 32
-    },
-    "sxb.ui.index.industry": {
-      "text": "Industry Index",
-      "maxLength": 32
-    },
-    "sxb.ui.index.faction": {
-      "text": "Faction Index",
-      "maxLength": 32
-    },
-    "sxb.ui.index.chart_pending": {
-      "text": "INDEX DATA",
-      "maxLength": 24
-    },
-    "sxb.ui.index.chart_pending_detail": {
-      "text": "The index chart will use the same committed constituent marks as the index level.",
-      "maxLength": 112
-    },
-    "sxb.ui.index.ticket_pending": {
-      "text": "INDEX TRADING",
-      "maxLength": 24
-    },
-    "sxb.ui.index.ticket_pending_detail": {
-      "text": "Index levels are read-only in this build. No order is created until the dedicated index market lane is connected.",
-      "maxLength": 160
-    },
-    "sxb.ui.index.order_blocked": {
-      "text": "Equity orders cannot be submitted while the index view is active.",
+    "sxb.ui.commodity.order_blocked": {
+      "text": "Equity orders cannot be submitted while the commodity view is active.",
       "maxLength": 96
     },
     "sxb.ui.asset.empty.futures": {
       "text": "Futures markets will be enabled in a later stage.",
-      "maxLength": 56
-    },
-    "sxb.ui.asset.empty.funds": {
-      "text": "No fund products are available in this committed view.",
       "maxLength": 56
     },
     "sxb.ui.asset.empty.positions": {
@@ -4623,150 +4555,6 @@
     "sxb.ui.watchlist.remove": {
       "text": "Remove watch",
       "maxLength": 20
-    },
-    "sxb.ui.fund.action.subscribe": {
-      "text": "SUBSCRIBE",
-      "maxLength": 20
-    },
-    "sxb.ui.fund.action.redeem": {
-      "text": "REDEEM",
-      "maxLength": 20
-    },
-    "sxb.ui.fund.action.cancel_order": {
-      "text": "CANCEL ORDER",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.action.prepare_settlement": {
-      "text": "PREPARE SETTLEMENT",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.action.confirm": {
-      "text": "CONFIRM",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.action.cancel_draft": {
-      "text": "CANCEL REVIEW",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.action.review": {
-      "text": "Review",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.action.no_selection": {
-      "text": "Select a fund first.",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.action.not_cancellable": {
-      "text": "This fund order can no longer be cancelled.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.action.not_settlement_pending": {
-      "text": "This fund order is not waiting for settlement.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.action.processing": {
-      "text": "Processing the fund action...",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.action.failed": {
-      "text": "The fund action failed; no balance was changed.",
-      "maxLength": 72
-    },
-    "sxb.ui.fund.action.unavailable": {
-      "text": "Fund service is temporarily unavailable.",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.action.no_draft": {
-      "text": "There is no fund action to confirm.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.action.order_committed": {
-      "text": "The fund order was accepted and will appear in the committed view.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.action.cancel_committed": {
-      "text": "Cancellation was committed.",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.action.intent_prepared": {
-      "text": "Settlement intent prepared. Automatic ledger settlement is not connected; the order was not marked settled.",
-      "maxLength": 144
-    },
-    "sxb.ui.fund.input.subscribe_title": {
-      "text": "Subscribe to fund",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.input.subscribe_prompt": {
-      "text": "Enter a whole-credit amount.",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.input.invalid_amount": {
-      "text": "Enter a valid whole-credit amount.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.input.redeem_title": {
-      "text": "Redeem fund units",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.input.redeem_prompt": {
-      "text": "Enter a whole number of fund units.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.input.invalid_units": {
-      "text": "Enter a valid whole number of units.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.review.subscribe": {
-      "text": "Review the subscription amount before submitting.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.review.redeem": {
-      "text": "Review the redemption units before submitting.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.review.cancel": {
-      "text": "Review the cancellation before submitting.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.review.settle": {
-      "text": "Review the settlement preflight. This does not mark the order settled.",
-      "maxLength": 88
-    },
-    "sxb.ui.fund.review.stale": {
-      "text": "The committed fund state changed. Review the action again.",
-      "maxLength": 72
-    },
-    "sxb.ui.fund.balance_unavailable": {
-      "text": "All-redemption is hidden until the committed view includes a share balance.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.read_unavailable": {
-      "text": "Fund data is temporarily unavailable. No balance was changed.",
-      "maxLength": 72
-    },
-    "sxb.ui.fund.redeem_all_unavailable": {
-      "text": "All-redemption requires a committed share balance and is unavailable in this view.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.error.quota": {
-      "text": "The fund daily quota is full; the order is queued.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.error.nav": {
-      "text": "The official NAV is not available yet.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.error.window": {
-      "text": "The current fund window is closed.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.error.order_missing": {
-      "text": "The fund order is no longer available.",
-      "maxLength": 48
-    },
-    "sxb.ui.fund.watchlist_unavailable": {
-      "text": "Funds are not part of the equity watchlist.",
-      "maxLength": 56
     },
     "sxb.ui.commodity.book_unavailable": {
       "text": "No committed commodity book is available.",
@@ -5039,210 +4827,6 @@
     "sxb.ui.company.id": {
       "text": "COMPANY ID",
       "maxLength": 24
-    },
-    "sxb.ui.fund.collecting": {
-      "text": "Waiting for the committed fund view.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.column.name": {
-      "text": "NAME",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.column.nav": {
-      "text": "NAV",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.column.orders": {
-      "text": "ORDERS",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.column.status": {
-      "text": "STATUS",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.column.terminated": {
-      "text": "CLOSED",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.compact_hint": {
-      "text": "Select another fund from the fund list.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.currency": {
-      "text": "CURRENCY",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.current_nav": {
-      "text": "LATEST NAV",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.empty": {
-      "text": "No fund is registered.",
-      "maxLength": 64
-    },
-    "sxb.ui.fund.final_nav": {
-      "text": "FINAL NAV",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.kind": {
-      "text": "DEFINITION",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.kind.composite_index": {
-      "text": "Composite Index Fund",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.kind.money_market": {
-      "text": "Money Market Fund",
-      "maxLength": 40
-    },
-    "sxb.ui.fund.kind.unknown": {
-      "text": "Unknown Fund",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.list.title": {
-      "text": "FUNDS",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.nav_no_history": {
-      "text": "No synthetic NAV curve is drawn; the fund view exposes no certified NAV history series.",
-      "maxLength": 160
-    },
-    "sxb.ui.fund.nav_source": {
-      "text": "NAV is shown only from confirmed fund orders or a certified terminal NAV.",
-      "maxLength": 160
-    },
-    "sxb.ui.fund.nav_view": {
-      "text": "OFFICIAL NAV VIEW",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.nav_waiting": {
-      "text": "WAITING",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.nav_waiting_short": {
-      "text": "WAITING",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.cancelled": {
-      "text": "CANCELLED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.confirmed": {
-      "text": "CONFIRMED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.nav_pending": {
-      "text": "NAV PENDING",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.queued": {
-      "text": "QUEUED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.rejected": {
-      "text": "REJECTED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.settled": {
-      "text": "SETTLED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.settlement_pending": {
-      "text": "SETTLEMENT PENDING",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.order.submitted": {
-      "text": "SUBMITTED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.unknown": {
-      "text": "UNKNOWN",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.order.window_accepted": {
-      "text": "WINDOW ACCEPTED",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.orders": {
-      "text": "ORDERS",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.orders_empty": {
-      "text": "No fund orders in this fund book.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.provider_unavailable": {
-      "text": "Fund view provider is unavailable.",
-      "maxLength": 96
-    },
-    "sxb.ui.fund.requested": {
-      "text": "REQUEST",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.screener": {
-      "text": "FUND OVERVIEW",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.select": {
-      "text": "Fund: %s | NAV %s",
-      "maxLength": 80
-    },
-    "sxb.ui.fund.select_for_nav": {
-      "text": "Select a fund to inspect its official NAV and lifecycle.",
-      "maxLength": 128
-    },
-    "sxb.ui.fund.side.redeem": {
-      "text": "REDEEM",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.side.subscribe": {
-      "text": "SUBSCRIBE",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.side.unknown": {
-      "text": "UNKNOWN",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.snapshot_title": {
-      "text": "FUND STATUS",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.status.active": {
-      "text": "ACTIVE",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.status.terminated": {
-      "text": "TERMINATED",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.status.termination_pending": {
-      "text": "TERMINATING",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.status.unknown": {
-      "text": "UNKNOWN",
-      "maxLength": 24
-    },
-    "sxb.ui.fund.submitted_tick": {
-      "text": "Market point",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.terminated.no": {
-      "text": "NO",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.terminated.yes": {
-      "text": "YES",
-      "maxLength": 16
-    },
-    "sxb.ui.fund.ticket.title": {
-      "text": "FUND DETAIL",
-      "maxLength": 32
-    },
-    "sxb.ui.fund.units": {
-      "text": "UNITS",
-      "maxLength": 16
     },
     "sxb.ui.risk.timeline.current": {
       "text": "CURRENT RISK",

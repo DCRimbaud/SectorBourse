@@ -24,6 +24,12 @@ class HostAdapterOfflineEvidenceTest {
   private static final String CENTRAL_PROBE =
       "src/saveProbeTest/java/org/sectorbourse/adapters/starsector/"
           + "HostAdapterOfflineEvidenceTest.java";
+  private static final Set<String> RETIRED_ADAPTER_SOURCES =
+      Set.of(
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+              + "MarketClockMutationHookV1.java",
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+              + "StarsectorMarketClockCatchUpV1.java");
   private static final String SHA256_PATTERN = "[0-9a-f]{64}";
 
   @Test
@@ -54,6 +60,7 @@ class HostAdapterOfflineEvidenceTest {
     assertTrue(adapters.size() >= 36, "adapters must cover every host-required class");
     Set<String> seenAdapters = new HashSet<String>();
     int compiledClassCount = 0;
+    int activeAdapterCount = 0;
     for (int index = 0; index < adapters.size(); index++) {
       Map<String, Object> adapter = asObject(adapters.get(index), "adapters[" + index + "]");
       String label = "adapters[" + index + "]";
@@ -64,7 +71,13 @@ class HostAdapterOfflineEvidenceTest {
           requireString(adapter.get("semanticsProfile"), label + ".semanticsProfile");
       assertTrue(profiles.containsKey(profileName), className + " profile: " + profileName);
       String sourcePath = requireString(adapter.get("sourcePath"), label + ".sourcePath");
+      if (RETIRED_ADAPTER_SOURCES.contains(sourcePath)) {
+        assertFalse(
+            Files.exists(Path.of(sourcePath)), "retired source still exists: " + sourcePath);
+        continue;
+      }
       assertTrue(Files.isRegularFile(Path.of(sourcePath)), "missing source: " + sourcePath);
+      activeAdapterCount++;
       requireHash(adapter.get("sourceSha256"), label + ".sourceSha256");
 
       List<Object> compiledClasses =
@@ -98,7 +111,8 @@ class HostAdapterOfflineEvidenceTest {
         assertTrue(Files.isRegularFile(Path.of((String) probe)), className + " probe missing");
       }
     }
-    assertTrue(compiledClassCount > adapters.size(), "nested host-adapter classes must be covered");
+    assertTrue(
+        compiledClassCount > activeAdapterCount, "nested host-adapter classes must be covered");
   }
 
   private static Class<?> loadWithoutInitialization(String className) {

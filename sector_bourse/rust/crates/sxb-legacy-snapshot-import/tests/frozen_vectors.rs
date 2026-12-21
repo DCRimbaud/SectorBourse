@@ -17,8 +17,11 @@
 use flate2::write::DeflateEncoder;
 use flate2::Compression;
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::io::Write as _;
-use sxb_application::{decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot};
+use sxb_application::{
+    decode_live_cash_stock_snapshot, encode_live_cash_stock_snapshot, LiveCashStockSnapshotV1,
+};
 use sxb_corporate::{
     encode_dividend_runtime_snapshot, CompaniesStatePartV1, CorporateStatePartV1,
     DividendRuntimeOwnerV1,
@@ -27,15 +30,18 @@ use sxb_funds::{
     encode_fund_book, encode_fund_runtime_snapshot, FundBookV1, FundCalendarPolicyV1,
     FundDefinitionV1, FundFeePolicyV1, FundQuotaPolicyV1, FundRuntimeOwnerV1,
 };
+use sxb_ledger::decode_snapshot;
 use sxb_legacy_snapshot_import::{
     preview, reconstruct, LegacyDomain, LegacyDomainModel, LegacyDomainReconstruction,
     LegacyGapCode, LegacyHistoryKind, LegacyImportPreview, LegacyImportStatus, LegacyIssueCode,
     LegacyMarketRepresentation, LegacyReconstructionStatus, LegacySnapshotInput,
     LegacyStorageEntry,
 };
+use sxb_orders::{decode_order_snapshot, OrderReservationPolicyV1};
+use sxb_positions::decode_position_snapshot;
 use sxb_products::{encode_commodity_quotes, CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1};
 use sxb_settlement::{TerminationEventSnapshotV1, TerminationStoreSnapshotV1};
-use sxb_types::{GenerationId, Money};
+use sxb_types::{GenerationId, Money, RateBps};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -627,13 +633,22 @@ fn stage1_history_placeholder_and_owner_formats_are_recognized() -> TestResult {
         assert_eq!(owner_history.owner_hash(), Some(expected_owner_hash));
         assert!(owner_domain.normalized_output_is_canonical());
         assert_eq!(owner_domain.normalized_output(), Some(owner.as_str()));
-        assert!(owner_history.components().iter().any(|component| {
-            component.slot() == "live_runtime" && component.state_hash().is_some()
-        }));
+        let live_component = owner_history
+            .components()
+            .iter()
+            .find(|component| component.slot() == "live_runtime")
+            .ok_or("missing live runtime history component")?;
+        assert!(live_component.state_hash().is_some());
+        assert_eq!(
+            live_component.item_count(),
+            None,
+            "market quotes are owned outside the standalone live runtime snapshot"
+        );
     }
 
     let valid_live = canonical_owner_live_snapshot()?;
-    let invalid_live = valid_live.replacen("\"day_id\":2", "\"day_id\":3", 1);
+    let invalid_live =
+        valid_live.replacen("\"max_active_orders\":16", "\"max_active_orders\":17", 1);
     assert_ne!(invalid_live, valid_live);
     let bad_owner = history_owner_v1_from_live(&invalid_live)?;
     let bad_owner_input = build_vector(
@@ -837,6 +852,233 @@ fn history_wrapper_v2_through_v6_reconstruct_typed_components() -> TestResult {
 }
 
 #[test]
+fn legacy_history_wrappers_v1_through_v6_reconstruct_with_quote_counts() -> TestResult {
+    let live = trim(LIVE_SNAPSHOT);
+    let catalog = trim(PRODUCT_CATALOG);
+    let quotes = encode_commodity_quotes(&CommodityQuoteSnapshotV1::new(
+        CommodityQuoteRegistryV1::empty()?,
+    ))?;
+    let fund_book = encode_fund_book(&FundBookV1::empty()?)?;
+    let fund_runtime = fund_runtime_payload()?;
+    let dividend = encode_dividend_runtime_snapshot(&DividendRuntimeOwnerV1::new(
+        "legacy-history-dividend-v1".to_owned(),
+    )?)?;
+    let cases: [(u32, Vec<&str>, Vec<&str>); 6] = [
+        (1, vec![live], vec!["live_runtime"]),
+        (
+            2,
+            vec![live, catalog],
+            vec!["live_runtime", "product_catalog"],
+        ),
+        (
+            3,
+            vec![live, catalog, quotes.as_str()],
+            vec!["live_runtime", "product_catalog", "product_quotes"],
+        ),
+        (
+            4,
+            vec![live, catalog, quotes.as_str(), fund_book.as_str()],
+            vec![
+                "live_runtime",
+                "product_catalog",
+                "product_quotes",
+                "fund_book",
+            ],
+        ),
+        (
+            5,
+            vec![live, catalog, quotes.as_str(), fund_runtime.as_str()],
+            vec![
+                "live_runtime",
+                "product_catalog",
+                "product_quotes",
+                "fund_runtime",
+            ],
+        ),
+        (
+            6,
+            vec![live, catalog, quotes.as_str(), "none", dividend.as_str()],
+            vec![
+                "live_runtime",
+                "product_catalog",
+                "product_quotes",
+                "dividend_runtime",
+            ],
+        ),
+    ];
+    for (version, payloads, expected_slots) in cases {
+        let wrapper = history_wrapper_from_payloads(version, &payloads);
+        let input = build_vector(
+            2,
+            Some("basis-v3"),
+            MARKET,
+            &accounts(),
+            COMPANIES,
+            &composed_corporate(),
+            &wrapper,
+            JOURNAL_V3,
+            DescriptorCorruption::None,
+        );
+        let result = reconstruct(&input);
+        let history = result
+            .domain(LegacyDomain::History)
+            .ok_or("missing history reconstruction")?;
+        let LegacyDomainModel::History(model) = history
+            .model()
+            .ok_or_else(|| format!("legacy history v{version} should reconstruct: {history:?}"))?
+        else {
+            return Err("wrong history model".into());
+        };
+        assert_eq!(model.version(), version);
+        assert_eq!(
+            model
+                .components()
+                .iter()
+                .map(|component| component.slot())
+                .collect::<Vec<_>>(),
+            expected_slots
+        );
+        let live_component = &model.components()[0];
+        assert_eq!(
+            live_component.state_hash(),
+            Some("8da62cf0ed75918c9df03182d741fc3ff3d7cdfef07dbb536478ac31af11c15e")
+        );
+        assert_eq!(live_component.item_count(), Some(2));
+        assert_eq!(live_component.identity(), Some(GENERATION));
+        assert!(history.is_complete());
+        assert!(!history.normalized_output_is_canonical());
+        assert_eq!(history.normalized_output(), Some(wrapper.as_str()));
+    }
+    Ok(())
+}
+
+#[test]
+fn current_live_snapshot_rejects_legacy_market_fields() -> TestResult {
+    let legacy_error = decode_live_cash_stock_snapshot(trim(LIVE_SNAPSHOT))
+        .err()
+        .ok_or("production live decoder unexpectedly accepted a legacy HISTORY payload")?;
+    assert!(
+        legacy_error.to_string().contains("day_id")
+            || legacy_error.to_string().contains("unknown field")
+    );
+
+    let current = canonical_owner_live_snapshot()?;
+    decode_live_cash_stock_snapshot(&current)?;
+    let mut value: serde_json::Value = serde_json::from_str(&current)?;
+    value
+        .as_object_mut()
+        .ok_or("current live snapshot is not an object")?
+        .insert("day_id".to_owned(), serde_json::Value::from(2));
+    assert!(decode_live_cash_stock_snapshot(&serde_json::to_string(&value)?).is_err());
+    Ok(())
+}
+
+#[test]
+fn legacy_live_payload_tampering_fails_closed() -> TestResult {
+    let live = trim(LIVE_SNAPSHOT);
+    let tampered_state_hash = live.replacen(
+        "\"state_hash\":\"8da62cf0ed75918c9df03182d741fc3ff3d7cdfef07dbb536478ac31af11c15e\"",
+        "\"state_hash\":\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        1,
+    );
+    let tampered_field = live.replacen("\"clean_mark\":100000", "\"clean_mark\":100001", 1);
+    let tampered_quote_hash = live.replacen(
+        "\"snapshot_hash\":\"b5b928b517492fa21a228188510861c3a20f3e8288221b49ead65cbe9452aec5\"",
+        "\"snapshot_hash\":\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        1,
+    );
+    let noncanonical = live.replacen("{\"schema_version\":1,", "{\"schema_version\": 1,", 1);
+    for (label, tampered) in [
+        ("state_hash", tampered_state_hash),
+        ("field", tampered_field),
+        ("quote_snapshot_hash", tampered_quote_hash),
+        ("canonical_json", noncanonical),
+    ] {
+        assert_ne!(tampered, live, "{label} tamper did not change payload");
+        let wrapper = history_wrapper_from_payloads(1, &[tampered.as_str()]);
+        let input = build_vector(
+            2,
+            Some("basis-v3"),
+            MARKET,
+            &accounts(),
+            COMPANIES,
+            &composed_corporate(),
+            &wrapper,
+            JOURNAL_V3,
+            DescriptorCorruption::None,
+        );
+        let result = reconstruct(&input);
+        let history = result
+            .domain(LegacyDomain::History)
+            .ok_or_else(|| format!("missing {label} history reconstruction"))?;
+        assert!(
+            !history.is_complete(),
+            "{label} tamper should not reconstruct"
+        );
+        let gap = history
+            .gap()
+            .ok_or_else(|| format!("missing {label} tamper gap"))?;
+        assert_eq!(
+            gap.code(),
+            LegacyGapCode::HistoryLiveRuntimeDecoderFailed,
+            "{label}: {gap:?}"
+        );
+        assert!(!history.normalized_output_is_canonical(), "{label}");
+        assert_eq!(
+            history.normalized_output(),
+            Some(wrapper.as_str()),
+            "{label}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn legacy_history_product_quote_array_fails_closed() -> TestResult {
+    let quotes = trim(PRODUCT_QUOTES);
+    let tampered_hash = quotes.replacen(
+        "\"snapshotHash\":\"83428ce20443608a2e70eb4bf8df70de1305477dcd0fef275e0369d77cef0db2\"",
+        "\"snapshotHash\":\"0000000000000000000000000000000000000000000000000000000000000000\"",
+        1,
+    );
+    let noncanonical = quotes.replacen('[', " [", 1);
+    for (label, payload) in [
+        ("snapshot_hash", tampered_hash),
+        ("canonical_json", noncanonical),
+    ] {
+        assert_ne!(payload, quotes, "{label}");
+        let wrapper = history_wrapper_from_payloads(
+            3,
+            &[trim(LIVE_SNAPSHOT), trim(PRODUCT_CATALOG), &payload],
+        );
+        let input = build_vector(
+            2,
+            Some("basis-v3"),
+            MARKET,
+            &accounts(),
+            COMPANIES,
+            &composed_corporate(),
+            &wrapper,
+            JOURNAL_V3,
+            DescriptorCorruption::None,
+        );
+        let result = reconstruct(&input);
+        let history = result
+            .domain(LegacyDomain::History)
+            .ok_or_else(|| format!("missing {label} quote history"))?;
+        let gap = history
+            .gap()
+            .ok_or_else(|| format!("missing {label} quote gap"))?;
+        assert_eq!(
+            gap.code(),
+            LegacyGapCode::HistoryProductQuoteDecoderFailed,
+            "{label}: {gap:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn journal_v4_and_v5_versions_validate_known_section_hashes() -> TestResult {
     for (journal, version) in [(JOURNAL_V4, 4), (JOURNAL_V5, 5)] {
         let input = build_vector(
@@ -997,6 +1239,12 @@ fn reconstruction_builds_typed_models_and_reports_unavailable_versions() -> Test
     assert_eq!(
         slots,
         vec!["live_runtime", "product_catalog", "product_quotes"]
+    );
+    let live = &history_model.components()[0];
+    assert_eq!(live.item_count(), Some(2));
+    assert_eq!(
+        live.state_hash(),
+        Some("8da62cf0ed75918c9df03182d741fc3ff3d7cdfef07dbb536478ac31af11c15e")
     );
     let quotes = &history_model.components()[2];
     assert_eq!(quotes.identity(), Some("legacy_live_quotes_array"));
@@ -2239,8 +2487,51 @@ fn history_owner_v3() -> Result<String, Box<dyn std::error::Error>> {
 }
 
 fn canonical_owner_live_snapshot() -> Result<String, Box<dyn std::error::Error>> {
-    let decoded = decode_live_cash_stock_snapshot(trim(LIVE_SNAPSHOT))?;
-    Ok(encode_live_cash_stock_snapshot(&decoded)?)
+    #[derive(serde::Deserialize)]
+    struct LegacyPolicyFixture {
+        policy_id: String,
+        price_buffer_bps: i64,
+        impact_buffer_bps: i64,
+        fee_rate_bps: i64,
+        minimum_fee: i64,
+    }
+    #[derive(serde::Deserialize)]
+    struct LegacyLiveFixture {
+        reservation_policy: LegacyPolicyFixture,
+        ledger: Box<serde_json::value::RawValue>,
+        positions: Box<serde_json::value::RawValue>,
+        orders: Box<serde_json::value::RawValue>,
+    }
+    let legacy: LegacyLiveFixture = serde_json::from_str(trim(LIVE_SNAPSHOT))?;
+    let policy = legacy.reservation_policy;
+    let reservation_policy = OrderReservationPolicyV1::new(
+        policy.policy_id,
+        RateBps::from_minor_units(policy.price_buffer_bps)?,
+        RateBps::from_minor_units(policy.impact_buffer_bps)?,
+        RateBps::from_minor_units(policy.fee_rate_bps)?,
+        Money::from_minor_units(policy.minimum_fee),
+    )?;
+    let ledger = decode_snapshot(legacy.ledger.get())?;
+    let positions = decode_position_snapshot(legacy.positions.get())?;
+    let orders = decode_order_snapshot(legacy.orders.get())?;
+    let snapshot = LiveCashStockSnapshotV1::new(
+        2,
+        GenerationId::parse(GENERATION)?,
+        2,
+        3,
+        2,
+        16,
+        reservation_policy,
+        Vec::new(),
+        vec!["acct-alpha".to_owned(), "acct-beta".to_owned()],
+        ledger,
+        positions,
+        orders,
+        BTreeMap::new(),
+        BTreeMap::new(),
+        Vec::new(),
+    )?;
+    Ok(encode_live_cash_stock_snapshot(&snapshot)?)
 }
 
 fn history_wrapper_from_payloads(version: u32, payloads: &[&str]) -> String {

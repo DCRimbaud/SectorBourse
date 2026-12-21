@@ -20,7 +20,7 @@ import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridg
 import org.sectorbourse.adapters.starsector.ui.RiskEventTimelineViewV1.EventKindV1;
 import org.sectorbourse.adapters.starsector.ui.RiskEventTimelineViewV1.EventV1;
 import org.sectorbourse.adapters.starsector.ui.RiskEventTimelineViewV1.SeverityV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.order.OrderEventV1;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
@@ -49,7 +49,8 @@ final class StarsectorRiskEventTimelineProjectionV1 {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
-  RiskEventTimelineViewV1 project(CoreSessionRuntimeReadSnapshotV1 snapshot, int maximumEvents) {
+  RiskEventTimelineViewV1 project(
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot, int maximumEvents) {
     Objects.requireNonNull(snapshot, "snapshot");
     String response;
     try {
@@ -60,7 +61,8 @@ final class StarsectorRiskEventTimelineProjectionV1 {
     return parseResponse(response);
   }
 
-  static String requestJson(CoreSessionRuntimeReadSnapshotV1 snapshot, int maximumEvents) {
+  static String requestJson(
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot, int maximumEvents) {
     StringBuilder request =
         new StringBuilder(512)
             .append("{\"maximumEvents\":")
@@ -69,8 +71,7 @@ final class StarsectorRiskEventTimelineProjectionV1 {
     appendRiskResult(request, snapshot.riskResult());
     request.append(",\"markets\":[");
     int index = 0;
-    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry :
-        snapshot.marketStates().entrySet()) {
+    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : snapshot.markets().entrySet()) {
       if (index++ > 0) {
         request.append(',');
       }

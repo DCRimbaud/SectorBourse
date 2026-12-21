@@ -20,6 +20,7 @@ use super::{
     ReservationView,
 };
 use serde::{Deserialize, Serialize};
+use sxb_application::LiveMarketViewV1;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -107,7 +108,11 @@ pub(super) fn order_snapshot(handle_id: u64, source: &str) -> String {
                 return Err(read_failure("SXB-LIVE-ORDER-ACCOUNT", &observation));
             }
             if request.instrument_id.as_ref().is_some_and(|instrument| {
-                !entry.committed.runtime.quotes().contains_key(instrument)
+                !entry
+                    .committed
+                    .market
+                    .view()
+                    .contains_instrument(instrument)
             }) {
                 return Err(read_failure("SXB-LIVE-ORDER-INSTRUMENT", &observation));
             }
@@ -125,7 +130,13 @@ pub(super) fn order_snapshot(handle_id: u64, source: &str) -> String {
             }) {
                 return Err(read_failure("SXB-LIVE-ORDER-UNKNOWN", &observation));
             }
-            let result = build_result(entry, request, scope, &observation)?;
+            let result = build_result(
+                &entry.committed.runtime,
+                entry.committed.market.view(),
+                request,
+                scope,
+                &observation,
+            )?;
             let value = serde_json::to_value(result).map_err(|error| {
                 LiveFailure::with_observation("SXB-LIVE-ORDER-SERIALIZE", observation.clone())
                     .diagnostic_with(error.to_string())
@@ -145,12 +156,12 @@ pub(super) fn order_snapshot(handle_id: u64, source: &str) -> String {
 }
 
 fn build_result(
-    entry: &super::HandleEntry,
+    runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     request: OrderSnapshotRequest,
     scope: OrderScope,
     observation: &Observation,
 ) -> Result<OrderSnapshotResult, LiveFailure> {
-    let runtime = &entry.committed.runtime;
     let mut orders = Vec::new();
     for order in runtime.orders().snapshot().orders() {
         if order.account_id() != request.account_id
@@ -174,17 +185,17 @@ fn build_result(
                 })
             })
             .transpose()?
-            .map(|reservation| reservation_view(reservation, observation, runtime.ticks_per_day()))
+            .map(|reservation| reservation_view(reservation, observation, market.ticks_per_day()))
             .transpose()?;
         let mut events = runtime
             .orders()
             .events(order.account_id(), order.order_id())
             .iter()
-            .map(|event| event_view(event, observation, runtime.ticks_per_day()))
+            .map(|event| event_view(event, observation, market.ticks_per_day()))
             .collect::<Result<Vec<_>, _>>()?;
         events.sort_by_key(|event| event.order_sequence);
         orders.push(OrderSnapshotItem {
-            order: order_view(order, observation, runtime.ticks_per_day())?,
+            order: order_view(order, observation, market.ticks_per_day())?,
             reservation,
             events,
         });
@@ -201,6 +212,27 @@ fn build_result(
         order_id: request.order_id,
         scope: scope.persisted_name(),
         orders,
+    })
+}
+
+pub(super) fn committed_order_json(
+    runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
+    account_id: &str,
+    observation: &Observation,
+) -> Result<serde_json::Value, LiveFailure> {
+    let request = OrderSnapshotRequest {
+        expected_generation: observation.generation.clone(),
+        expected_sequence: observation.sequence,
+        account_id: account_id.to_owned(),
+        instrument_id: None,
+        order_id: None,
+        scope: Some("ALL".to_owned()),
+    };
+    let result = build_result(runtime, market, request, OrderScope::All, observation)?;
+    serde_json::to_value(result).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-ORDER-SERIALIZE", observation.clone())
+            .diagnostic_with(error.to_string())
     })
 }
 

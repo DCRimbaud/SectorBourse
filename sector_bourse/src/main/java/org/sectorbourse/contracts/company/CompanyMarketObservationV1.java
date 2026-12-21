@@ -2,6 +2,8 @@
 // 不变量：标识与扇区经长度校验，指纹哈希必须为 SHA-256 格式，代理值与市场代数非负；NPC 所有权必须提供所有者派系标识，否则构造失败。
 // equals/hashCode 覆盖全部十五个字段，观测值相等即视为同一证据，可安全用于幂等比较与哈希派生。
 // eligibleForDefaultNpcAggregation 定义默认聚合准入：NPC 所有、可见、可读且经济活跃，四条件缺一不可。
+// 权威映射：fromAuthoritativeFields 原样保留 Rust 已校验字段，不重复标识、范围或所有权校验。
+// 最近修改：2026-12-21。
 
 package org.sectorbourse.contracts.company;
 
@@ -91,6 +93,76 @@ public final class CompanyMarketObservationV1 {
     if (ownership == CompanyMarketOwnership.NPC && !ownerFactionId.isPresent()) {
       throw new IllegalArgumentException("NPC market observations require an owner faction");
     }
+  }
+
+  private CompanyMarketObservationV1(
+      String marketId,
+      String marketInstanceId,
+      String marketFingerprintHash,
+      Optional<String> ownerFactionId,
+      CompanyMarketOwnership ownership,
+      CompanyMarketVisibility visibility,
+      String normalizedSector,
+      boolean sectorClassified,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      boolean readable,
+      boolean activeEconomy,
+      long marketGeneration,
+      boolean replacementEvidence,
+      boolean authoritative) {
+    this.marketId = marketId;
+    this.marketInstanceId = marketInstanceId;
+    this.marketFingerprintHash = marketFingerprintHash;
+    this.ownerFactionId = ownerFactionId;
+    this.ownership = ownership;
+    this.visibility = visibility;
+    this.normalizedSector = normalizedSector;
+    this.sectorClassified = sectorClassified;
+    this.coverage = coverage;
+    this.economicFlowProxy = economicFlowProxy;
+    this.assetProxy = assetProxy;
+    this.readable = readable;
+    this.activeEconomy = activeEconomy;
+    this.marketGeneration = marketGeneration;
+    this.replacementEvidence = replacementEvidence;
+  }
+
+  /** 原样映射 Rust 已校验的市场观察字段，不重复标识、哈希、范围或所有权校验。 */
+  public static CompanyMarketObservationV1 fromAuthoritativeFields(
+      String marketId,
+      String marketInstanceId,
+      String marketFingerprintHash,
+      Optional<String> ownerFactionId,
+      CompanyMarketOwnership ownership,
+      CompanyMarketVisibility visibility,
+      String normalizedSector,
+      boolean sectorClassified,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      boolean readable,
+      boolean activeEconomy,
+      long marketGeneration,
+      boolean replacementEvidence) {
+    return new CompanyMarketObservationV1(
+        marketId,
+        marketInstanceId,
+        marketFingerprintHash,
+        ownerFactionId,
+        ownership,
+        visibility,
+        normalizedSector,
+        sectorClassified,
+        coverage,
+        economicFlowProxy,
+        assetProxy,
+        readable,
+        activeEconomy,
+        marketGeneration,
+        replacementEvidence,
+        true);
   }
 
   /**

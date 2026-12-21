@@ -1,11 +1,8 @@
 /*
- * 职责：组合 Java 市场投影与单个 Rust 权威现金会话，并把 UI 交易命令送入 Rust。
- * 输入输出：已提交 Java 市场/公司投影、账户身份和 typed order command；返回 Rust 只读会话与命令结果。
- * 不变量：Rust 是账户、持仓、订单、成交和风险写入权威；Java 只提供游戏适配的市场/公司投影。
- * 生命周期：所有方法必须在战役主线程调用；Rust live handle 与 Java 市场源必须共享同一代际和时钟。
- * 失败语义：任一 fence、时钟、报价或 native 闭包失败都设置写锁并停止后续交易，不回退到 Java 双写；
- * 跨代或陈旧多 tick 的 Rust 快照拒绝恢复，不得用不完整的 Java 投影重建权威账户。
- * 最近修改：2026-12-19。
+ * 职责：持有唯一 Rust 市场、账户、订单与风险 live handle，并把终端的交易命令送入同一权威。
+ * 边界：Java 只提供原始日开观察与公司观察输入，不再持有可写的第二套报价、tick 或日游标。
+ * 失败语义：任一 fence、推进、快照或 native 闭包失败都设置写锁并停止后续交易。
+ * 最近修改：2026-12-20。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -17,13 +14,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.function.LongFunction;
 import org.apache.log4j.Logger;
-import org.sectorbourse.bootstrap.runtime.CommittedMarketQuoteSnapshotV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
-import org.sectorbourse.bootstrap.runtime.RustLiveRuntimeConfigMapperV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
+import org.sectorbourse.bootstrap.runtime.SessionRuntimeIdentityV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
@@ -32,20 +27,16 @@ import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
-import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingObservationV1;
-import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
-import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
+import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementStatusV1;
-import org.sectorbourse.contracts.wallet.MandatoryObligationsPort;
 
 /**
- * Java 市场投影到 Rust 生产交易权威的 owner-thread 组合根。
+ * Rust 单一市场与执行权威的 owner-thread 组合根。
  *
- * <p>本类不实现行情价格，也不把 Java 账户当成第二写源。Java 市场源推进后，调用方必须先完成 Java 已提交 tick，再调用 {@link
- * #afterJavaMarketAdvanced()}；Rust 用旧 tick 报价执行订单并推进 到同一新 tick，随后安装新 tick 报价。任何阶段不一致都会关闭交易入口。 生产
- * one-step tick 把外部报价、基金服务时钟和分红服务日放进同一个 Rust committed 请求。
+ * <p>市场推进、成交冲击、日切、公司日观察和基金/分红服务时钟都在 ABI117 的同一候选事务中提交； Java 仅采集原始日开观察，所有最终报价、预算、哈希、消耗与回执都由 Rust
+ * 构造和校验。
  */
 public final class RustTradingAuthorityV1 implements AutoCloseable {
   private static final Logger LOG = Logger.getLogger(RustTradingAuthorityV1.class);
@@ -80,17 +71,23 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /** 年化收益计息天数。 */
   private static final long MONEY_MARKET_DAY_COUNT = 365L;
 
-  /** Rust 配置与宿主市场源使用的稳定账户身份。 */
+  /** Rust 配置与宿主输入使用的稳定账户身份。 */
   private final String accountId;
 
-  /** 由游戏适配器维护的已提交市场/公司投影源。 */
-  private final CoreSessionRuntime marketSource;
+  /** 显式提取的不可变运行时代际与组合身份。 */
+  private final SessionRuntimeIdentityV1 identity;
 
   /** Rust 权威现金会话。 */
   private final RustAuthoritativeCashSessionV1 cashSession;
 
-  /** 供 UI 只读的 Rust 权威与宿主投影组合会话。 */
+  /** 供 UI 只读的 Rust committed 市场与执行组合会话。 */
   private final RustTradingRuntimeSessionV1 tradingSession;
+
+  /** 只产生原始日开事实的外部规划器；不修改任何已提交市场状态。 */
+  private final MarketDayOpenSourceV1 dayOpenSource;
+
+  /** 绑定的风险策略身份。 */
+  private final String riskPolicyId;
 
   /** 创建线程，所有 live handle 调用都必须回到该线程。 */
   private final Thread ownerThread;
@@ -98,341 +95,148 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /** 首次硬失败诊断；非空后禁止继续交易。 */
   private volatile String failureDiagnostic;
 
-  /** Java termination audit 尚未闭合；此状态下只允许重试同一终止恢复入口。 */
+  /** 终止返回 RECOVERY_REQUIRED 后尚待按同一幂等键恢复；此状态下只允许重试终止入口。 */
   private volatile boolean terminationAuditPending;
 
   /** 是否已经完成关闭。 */
   private volatile boolean closed;
 
-  /** 绑定时已存在的基金 runtime；股票模式保持 false，避免每 tick 重复探测。 */
-  private boolean fundRuntimeEnabled;
-
-  /** 绑定时已存在的分红 runtime；股票模式保持 false，避免每 tick 重复探测。 */
-  private boolean dividendRuntimeEnabled;
-
   /** 进程内 NAV 调度游标；持久权威仍是 Rust runtime 中的 NAV cursor。 */
   private final FundNavSchedulerV1 fundNavScheduler = new FundNavSchedulerV1();
 
   private RustTradingAuthorityV1(
-      CoreSessionRuntime marketSource,
+      SessionRuntimeIdentityV1 identity,
       String accountId,
-      RustAuthoritativeCashSessionV1 cashSession) {
-    this.marketSource = Objects.requireNonNull(marketSource, "marketSource");
+      String riskPolicyId,
+      RustAuthoritativeCashSessionV1 cashSession,
+      MarketDayOpenSourceV1 dayOpenSource) {
+    this.identity = Objects.requireNonNull(identity, "identity");
     this.accountId = requireText(accountId, "accountId");
+    this.riskPolicyId = requireText(riskPolicyId, "riskPolicyId");
     this.cashSession = Objects.requireNonNull(cashSession, "cashSession");
+    this.dayOpenSource = dayOpenSource;
     this.tradingSession =
-        new RustTradingRuntimeSessionV1(
-            cashSession, marketSource, marketSource.riskPolicy().policyId());
+        new RustTradingRuntimeSessionV1(cashSession, this.accountId, identity, riskPolicyId);
     this.ownerThread = Thread.currentThread();
-    this.fundRuntimeEnabled = cashSession.fundRuntimeSnapshot().isPresent();
-    this.dividendRuntimeEnabled = cashSession.dividendRuntimeSnapshot().isPresent();
   }
 
-  /**
-   * 从已提交 Java 市场源创建一个 Rust 权威交易会话。
-   *
-   * @param marketSource 已启动的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @return 已完成初始 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 initialize(
-      CoreSessionRuntime marketSource, String accountId) {
-    return initialize(marketSource, accountId, null);
-  }
-
-  /**
-   * 从已提交 Java 市场源创建一个带可选产品目录的 Rust 权威交易会话。
-   *
-   * @param marketSource 已启动的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @return 已完成初始 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 initialize(
-      CoreSessionRuntime marketSource, String accountId, String productCatalogJson) {
-    return initialize(marketSource, accountId, productCatalogJson, null);
-  }
-
-  /**
-   * 从已提交 Java 市场源创建一个带可选产品目录和报价快照的 Rust 权威交易会话。
-   *
-   * @param marketSource 已启动的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @return 已完成初始 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 initialize(
-      CoreSessionRuntime marketSource,
+  /** 使用 ABI114 host bootstrap 创建唯一 Rust 交易权威。 */
+  public static RustTradingAuthorityV1 bootstrapHostRuntimeClient(
+      String requestJson,
       String accountId,
-      String productCatalogJson,
-      String productQuoteJson) {
-    Objects.requireNonNull(marketSource, "marketSource");
-    String requiredAccountId = requireText(accountId, "accountId");
-    String config =
-        RustLiveRuntimeConfigMapperV1.encodeInitializeConfig(marketSource, requiredAccountId);
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId,
+      MarketDayOpenSourceV1 dayOpenSource) {
     RustAuthoritativeCashSessionV1 cashSession =
-        RustAuthoritativeCashSessionV1.initialize(config, productCatalogJson, productQuoteJson);
-    RustTradingAuthorityV1 authority =
-        new RustTradingAuthorityV1(marketSource, requiredAccountId, cashSession);
+        RustAuthoritativeCashSessionV1.bootstrapHostRuntimeClient(requestJson);
+    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
+  }
+
+  /** 使用 ABI114 host bootstrap 创建不预绑日开源的 Rust 交易权威。 */
+  public static RustTradingAuthorityV1 bootstrapHostRuntimeClient(
+      String requestJson,
+      String accountId,
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId) {
+    return bootstrapHostRuntimeClient(requestJson, accountId, identity, riskPolicyId, null);
+  }
+
+  static RustTradingAuthorityV1 bootstrapHostRuntimeClient(
+      String requestJson,
+      String accountId,
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId,
+      MarketDayOpenSourceV1 dayOpenSource,
+      LiveRuntimeClientV1.Transport transport) {
+    RustAuthoritativeCashSessionV1 cashSession =
+        RustAuthoritativeCashSessionV1.bootstrapHostRuntimeClient(requestJson, transport);
+    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
+  }
+
+  /** 使用 ABI121 单 key committed snapshot 恢复唯一 Rust 交易权威。 */
+  public static RustTradingAuthorityV1 restoreCommittedSnapshot(
+      String singleKeySnapshot,
+      String accountId,
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId,
+      MarketDayOpenSourceV1 dayOpenSource) {
+    RustAuthoritativeCashSessionV1 cashSession =
+        RustAuthoritativeCashSessionV1.restoreCommittedSnapshot(singleKeySnapshot);
+    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
+  }
+
+  /** 使用 ABI121 单 key committed snapshot 恢复不预绑日开源的 Rust 交易权威。 */
+  public static RustTradingAuthorityV1 restoreCommittedSnapshot(
+      String singleKeySnapshot,
+      String accountId,
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId) {
+    return restoreCommittedSnapshot(singleKeySnapshot, accountId, identity, riskPolicyId, null);
+  }
+
+  static RustTradingAuthorityV1 restoreCommittedSnapshot(
+      String singleKeySnapshot,
+      String accountId,
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId,
+      MarketDayOpenSourceV1 dayOpenSource,
+      LiveRuntimeClientV1.Transport transport) {
+    RustAuthoritativeCashSessionV1 cashSession =
+        RustAuthoritativeCashSessionV1.restoreCommittedSnapshot(singleKeySnapshot, transport);
+    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
+  }
+
+  /** 包装调用方已经通过 ABI114/121 创建的同一 live client，不再次创建 handle。 */
+  public static RustTradingAuthorityV1 fromLiveRuntimeClient(
+      LiveRuntimeClientV1 client,
+      String accountId,
+      String riskPolicyId,
+      MarketDayOpenSourceV1 dayOpenSource) {
+    Objects.requireNonNull(client, "client");
+    LiveRuntimeClientV1.ObservationV1 observation = client.observation();
+    SessionRuntimeIdentityV1 identity =
+        SessionRuntimeIdentityV1.committedHost(observation.generation(), observation.stateHash());
+    RustAuthoritativeCashSessionV1 cashSession =
+        RustAuthoritativeCashSessionV1.wrapLiveRuntimeClient(client);
+    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
+  }
+
+  /** 包装调用方已创建 live client 且暂不绑定日开源的权威。 */
+  public static RustTradingAuthorityV1 fromLiveRuntimeClient(
+      LiveRuntimeClientV1 client, String accountId, String riskPolicyId) {
+    return fromLiveRuntimeClient(client, accountId, riskPolicyId, null);
+  }
+
+  private static RustTradingAuthorityV1 createValidated(
+      RustAuthoritativeCashSessionV1 cashSession,
+      String accountId,
+      SessionRuntimeIdentityV1 identity,
+      String riskPolicyId,
+      MarketDayOpenSourceV1 dayOpenSource) {
+    RustTradingAuthorityV1 authority = null;
     try {
+      authority =
+          new RustTradingAuthorityV1(identity, accountId, riskPolicyId, cashSession, dayOpenSource);
       authority.requireCurrentFence();
       return authority;
     } catch (RuntimeException | LinkageError failure) {
-      cashSession.close();
-      throw failure;
-    }
-  }
-
-  /**
-   * 从 Rust 规范 live 快照恢复生产交易权威。
-   *
-   * @param marketSource 已恢复的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param snapshotJson Rust 规范 live 快照
-   * @return 已完成 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 restore(
-      CoreSessionRuntime marketSource, String accountId, String snapshotJson) {
-    return restore(marketSource, accountId, snapshotJson, null);
-  }
-
-  /**
-   * 从 Rust 规范 live 快照和可选产品目录恢复生产交易权威。
-   *
-   * @param marketSource 已恢复的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param snapshotJson Rust 规范 live 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @return 已完成 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 restore(
-      CoreSessionRuntime marketSource,
-      String accountId,
-      String snapshotJson,
-      String productCatalogJson) {
-    return restore(marketSource, accountId, snapshotJson, productCatalogJson, null);
-  }
-
-  /**
-   * 从 Rust 规范 live 快照、产品目录和商品报价快照恢复生产交易权威。
-   *
-   * @param marketSource 已恢复的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param snapshotJson Rust 规范 live 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @return 已完成 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 restore(
-      CoreSessionRuntime marketSource,
-      String accountId,
-      String snapshotJson,
-      String productCatalogJson,
-      String productQuoteJson) {
-    return restore(
-        marketSource, accountId, snapshotJson, productCatalogJson, productQuoteJson, null, null);
-  }
-
-  /**
-   * 从完整 committed 快照一次恢复核心与全部可选侧域。
-   *
-   * @param marketSource 已恢复的 Java 市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param snapshotJson Rust 规范 live 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @param fundRuntimeJson 可选 canonical 基金 runtime
-   * @param dividendRuntimeJson 可选 canonical 分红 runtime
-   * @return 已完成 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 restore(
-      CoreSessionRuntime marketSource,
-      String accountId,
-      String snapshotJson,
-      String productCatalogJson,
-      String productQuoteJson,
-      String fundRuntimeJson,
-      String dividendRuntimeJson) {
-    return restore(
-        marketSource,
-        accountId,
-        snapshotJson,
-        productCatalogJson,
-        productQuoteJson,
-        fundRuntimeJson,
-        dividendRuntimeJson,
-        null,
-        null);
-  }
-
-  /**
-   * 从完整 committed 快照一次恢复核心、全部可选侧域与公司生命周期。
-   *
-   * @param marketSource 已恢复的市场/公司投影源
-   * @param accountId 玩家账户身份
-   * @param snapshotJson Rust 规范 live 快照
-   * @param productCatalogJson 可选 canonical 产品目录
-   * @param productQuoteJson 可选 canonical 商品报价快照
-   * @param fundRuntimeJson 可选 canonical 基金 runtime
-   * @param dividendRuntimeJson 可选 canonical 分红 runtime
-   * @param companyLifecycleJson 可选 canonical 公司生命周期快照
-   * @param companyCatalogJson 可选 canonical 公司目录
-   * @return 已完成 fence 校验的 Rust 权威组合
-   */
-  public static RustTradingAuthorityV1 restore(
-      CoreSessionRuntime marketSource,
-      String accountId,
-      String snapshotJson,
-      String productCatalogJson,
-      String productQuoteJson,
-      String fundRuntimeJson,
-      String dividendRuntimeJson,
-      String companyLifecycleJson,
-      String companyCatalogJson) {
-    Objects.requireNonNull(marketSource, "marketSource");
-    String requiredAccountId = requireText(accountId, "accountId");
-    RustAuthoritativeCashSessionV1 cashSession =
-        RustAuthoritativeCashSessionV1.restore(
-            requireText(snapshotJson, "snapshotJson"),
-            productCatalogJson,
-            productQuoteJson,
-            fundRuntimeJson,
-            dividendRuntimeJson,
-            companyLifecycleJson,
-            companyCatalogJson);
-    RustTradingAuthorityV1 authority =
-        new RustTradingAuthorityV1(marketSource, requiredAccountId, cashSession);
-    try {
-      CommittedMarketQuoteSnapshotV1 javaCurrent = marketSource.readCommittedMarketQuotes();
-      CashTradingObservationV1 restored = cashSession.observation();
-      FillStagedCommitMarketStateV1 primary = javaCurrent.primary();
-      if (!primary.snapshot().generationId().equals(restored.generationId().value())) {
+      if (authority == null) {
         cashSession.close();
-        throw new RecoveryRejectedException(
-            "Rust live snapshot generation differs from the Java runtime; refusing recovery");
-      }
-      if (primary.snapshot().dayId() == restored.dayId()
-          && primary.snapshot().tick() == restored.tick()) {
-        authority.synchronizeCurrentQuotes(javaCurrent);
       } else {
         try {
-          requireExpectedOneStepAdvance(primary, restored);
-        } catch (IllegalStateException staleAuthority) {
-          if (productCatalogJson == null
-              && productQuoteJson == null
-              && canSafelyRebootstrap(cashSession, marketSource, requiredAccountId)) {
-            cashSession.close();
-            LOG.warn(
-                "[SXB][RUST] Stale Rust snapshot has no positions, orders, fills or ledger activity; "
-                    + "reinitializing from the aligned Java market clock.");
-            return initialize(marketSource, requiredAccountId);
-          }
-          // 有交易历史的陈旧快照不能伪造中间报价，也不能静默丢弃 Rust 账户状态。
-          cashSession.close();
-          throw new RecoveryRejectedException(
-              "Rust live snapshot is too stale to align safely; refusing recovery", staleAuthority);
+          authority.close();
+        } catch (RuntimeException | LinkageError closeFailure) {
+          failure.addSuppressed(closeFailure);
         }
-        String requestId =
-            "sxb-restore-align-"
-                + restored.generationId().value()
-                + "-"
-                + restored.dayId()
-                + "-"
-                + restored.tick();
-        long targetDay = primary.snapshot().dayId();
-        long targetTick = primary.snapshot().tick();
-        long marketTicksPerDay = javaCurrent.primary().dayState().ticksPerDay();
-        Long fundServiceTick =
-            fundRuntimeJson == null
-                ? null
-                : Long.valueOf(fundServiceTick(targetDay, targetTick, marketTicksPerDay));
-        Long fundServiceDay = fundRuntimeJson == null ? null : Long.valueOf(targetDay);
-        Long dividendServiceDay = dividendRuntimeJson == null ? null : Long.valueOf(targetDay);
-        cashSession.advanceTickWithExternalQuotes(
-            requestId,
-            RustLiveRuntimeConfigMapperV1.encodeExternalQuotes(javaCurrent),
-            fundServiceTick,
-            fundServiceDay,
-            dividendServiceDay);
-        authority.requireCurrentFence(javaCurrent);
       }
-      return authority;
-    } catch (RuntimeException | LinkageError failure) {
-      cashSession.close();
       throw failure;
     }
-  }
-
-  private static boolean canSafelyRebootstrap(
-      RustAuthoritativeCashSessionV1 cashSession,
-      CoreSessionRuntime marketSource,
-      String accountId) {
-    try {
-      CashTradingAccountReadViewV1 rustAccount = cashSession.readAccount(accountId);
-      CashTradingOrderReadViewV1 rustOrders =
-          cashSession.readOrders(accountId, null, null, CashTradingOrderScopeV1.ALL);
-      CoreSessionRuntimeReadSnapshotV1 javaSnapshot = marketSource.readSnapshot(accountId);
-      return canSafelyRebootstrap(rustAccount, rustOrders, javaSnapshot);
-    } catch (RuntimeException | LinkageError failure) {
-      return false;
-    }
-  }
-
-  static boolean canSafelyRebootstrap(
-      CashTradingAccountReadViewV1 rustAccount,
-      CashTradingOrderReadViewV1 rustOrders,
-      CoreSessionRuntimeReadSnapshotV1 javaSnapshot) {
-    return canSafelyRebootstrap(
-        rustAccount,
-        rustOrders,
-        javaSnapshot.account(),
-        javaSnapshot.positions().isEmpty()
-            && javaSnapshot.activeOrders().isEmpty()
-            && javaSnapshot.terminalOrders().isEmpty()
-            && javaSnapshot.fills().isEmpty()
-            && javaSnapshot.fillViews().isEmpty());
-  }
-
-  static boolean canSafelyRebootstrap(
-      CashTradingAccountReadViewV1 rustAccount,
-      CashTradingOrderReadViewV1 rustOrders,
-      CashAccountSnapshotV1 javaAccount,
-      boolean javaHasNoTradingActivity) {
-    Objects.requireNonNull(rustAccount, "rustAccount");
-    Objects.requireNonNull(rustOrders, "rustOrders");
-    Objects.requireNonNull(javaAccount, "javaAccount");
-    if (!rustAccount.accountId().equals(javaAccount.accountId())
-        || !rustAccount.cash().equals(javaAccount.cash())
-        || !rustAccount.cashFree().equals(javaAccount.cashFree())
-        || !rustAccount.orderReserved().isZero()
-        || !rustAccount.cashRestrictedShort().isZero()
-        || !rustAccount.cashSettlementHoldback().isZero()
-        || !rustAccount.cashPayableReserve().isZero()) {
-      return false;
-    }
-    if (!rustAccount.positions().isEmpty()
-        || !rustAccount.openReservations().isEmpty()
-        || !rustAccount.recentFills().isEmpty()
-        || !rustAccount.recentLedgerEvents().isEmpty()) {
-      return false;
-    }
-    if (rustAccount.realizedPnl().available()
-        && rustAccount.realizedPnl().valueMinorUnits().getAsLong() != 0L) {
-      return false;
-    }
-    if (!rustOrders.activeOrders().isEmpty()
-        || !rustOrders.terminalOrders().isEmpty()
-        || !rustOrders.orderViews().isEmpty()) {
-      return false;
-    }
-    return javaHasNoTradingActivity;
   }
 
   /**
    * 返回 UI 只读会话。
    *
-   * @return Rust 权威账户/订单与 Java 市场投影组合
+   * @return Rust 权威市场、账户与订单组合
    */
   public TradingRuntimeSessionV1 tradingSession() {
     requireTradingOpen();
@@ -453,26 +257,20 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return cashSession;
   }
 
-  /**
-   * 返回把保证金质押现金保留在账户内的钱包义务端口。
-   *
-   * <p>该端口只约束提现和自愿还款，不把保证金贷款记成强制债务，也不修改账本。
-   */
-  public MandatoryObligationsPort walletObligationsPort() {
-    requireTradingOpen();
-    return new RustWalletObligationsPortV1(
-        cashSession, cashSession, marketSource.riskPolicy().policyId());
+  /** 供同包宿主持久化适配器读取同一 live client，不暴露给 UI。 */
+  LiveRuntimeClientV1 liveRuntimeClient() {
+    requireOpen();
+    return cashSession.liveRuntimeClient();
   }
 
   /**
-   * 预检一条订单，并在同一 tick 安装最新报价。
+   * 在唯一 committed 市场 observation 上预检一条订单。
    *
    * @param command 订单意图
    * @return Rust 强类型预览
    */
   public OrderPreviewV1 preview(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.preview(Objects.requireNonNull(command, "command"));
   }
 
@@ -484,43 +282,39 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    */
   public OrderResultV1 submit(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.submit(Objects.requireNonNull(command, "command"));
   }
 
   /**
-   * 预检一条保证金多头订单，并在同一 tick 安装最新报价。
+   * 在唯一 committed 市场 observation 上预检一条保证金多头订单。
    *
    * @param command 买入订单意图
    * @return Rust 强类型预览
    */
   public OrderPreviewV1 previewMarginLong(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.previewMarginLong(Objects.requireNonNull(command, "command"));
   }
 
   /**
-   * 预检一条股票空头开仓订单，并在同一 tick 安装最新报价。
+   * 在唯一 committed 市场 observation 上预检一条股票空头开仓订单。
    *
    * @param command 卖出订单意图
    * @return Rust 强类型空头预览
    */
   public StockShortPreviewV1 previewOpenShort(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.previewOpenShort(Objects.requireNonNull(command, "command"));
   }
 
   /**
-   * 预检一条股票空头买入回补订单，并在同一 tick 安装最新报价。
+   * 在唯一 committed 市场 observation 上预检一条股票空头买入回补订单。
    *
    * @param command 买入订单意图
    * @return Rust 强类型预览
    */
   public OrderPreviewV1 previewCloseShort(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.previewCloseShort(Objects.requireNonNull(command, "command"));
   }
 
@@ -532,7 +326,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    */
   public OrderResultV1 submitMarginLong(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.submitMarginLong(Objects.requireNonNull(command, "command"));
   }
 
@@ -544,7 +337,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    */
   public OrderResultV1 submitOpenShort(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.submitOpenShort(Objects.requireNonNull(command, "command"));
   }
 
@@ -556,7 +348,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    */
   public OrderResultV1 submitCloseShort(OrderSubmissionCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.submitCloseShort(Objects.requireNonNull(command, "command"));
   }
 
@@ -568,7 +359,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.BorrowRecallResultV1 recallBorrow(
       String accountId, String borrowId, long recallTick, long buyInWindowTicks) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.recallBorrow(accountId, borrowId, recallTick, buyInWindowTicks);
   }
 
@@ -580,7 +370,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.BuyInResultV1 executeBuyIn(
       String accountId, String borrowId, String evidenceHash, long executionTick) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.executeBuyIn(accountId, borrowId, evidenceHash, executionTick);
   }
 
@@ -592,7 +381,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.BorrowFeeAccrualResultV1 accrueBorrowFee(
       String accountId, String borrowId, long gameDay) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.accrueBorrowFee(accountId, borrowId, gameDay);
   }
 
@@ -615,15 +403,11 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    */
   public OrderResultV1 cancel(OrderCancelCommandV1 command) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.cancel(Objects.requireNonNull(command, "command"));
   }
 
   /**
-   * 在 Rust 权威账户上执行 NPC 终止，并在同一 Java 聚合租约内发布审计状态。
-   *
-   * <p>Java 市场时钟、公司状态和报价账本仍由 {@link CoreSessionRuntime} 拥有；现金、 持仓、订单和最终经济金额只由 Rust 回执提供。该入口失败后不回退
-   * Java 账本。
+   * 通过 ABI118/119 在同一 Rust live handle 上执行 NPC 终止结算。
    *
    * @param accountId 玩家账户身份
    * @param instrumentId 已退市待结算股票身份
@@ -637,10 +421,13 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       throw new IllegalArgumentException("termination account differs from Rust authority");
     }
     try {
-      synchronizeCurrentQuotes();
       TerminationSettlementResultV1 result =
-          marketSource.settleNpcTerminationWithAuthority(
-              accountId, instrumentId, idempotencyKey, cashSession);
+          cashSession
+              .liveRuntimeClient()
+              .executeNpcTermination(
+                  accountId,
+                  Objects.requireNonNull(instrumentId, "instrumentId"),
+                  Objects.requireNonNull(idempotencyKey, "idempotencyKey"));
       terminationAuditPending = result.status() == TerminationSettlementStatusV1.RECOVERY_REQUIRED;
       return result;
     } catch (RuntimeException | LinkageError failure) {
@@ -649,90 +436,174 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     }
   }
 
-  /**
-   * 在 Java 市场源已经提交下一 tick 后推进 Rust 权威时钟。
-   *
-   * <p>调用顺序是承重契约：Java tick 必须已经提交；Rust 当前报价仍是前一 tick；Rust 推进后 执行前一 tick 的符合条件订单，再安装 Java 新 tick
-   * 报价。任何顺序错误都会锁死交易入口。
-   */
-  public void afterJavaMarketAdvanced() {
+  /** 使用轻量日观察回调推进单一 Rust 市场 owner。 */
+  public boolean advanceMarketClockTo(
+      long requestedDay,
+      int requestedTick,
+      int maximumSteps,
+      LongFunction<String> companyDaySource) {
     requireTradingOpen();
     requireOwnerThread();
+    if (maximumSteps < 1 || maximumSteps > 32) {
+      throw new IllegalArgumentException("maximumSteps must be between 1 and 32");
+    }
+    CashTradingObservationV1 observation = cashSession.observation();
+    long currentDay = observation.dayId();
+    int currentTick = Math.toIntExact(observation.tick());
+    int ticksPerDay = tradingSession.ticksPerDay();
+    if (requestedDay < currentDay) {
+      throw new IllegalArgumentException("market day regression is not permitted");
+    }
+    if (requestedDay == currentDay) {
+      int desiredTick = Math.max(0, Math.min(requestedTick, ticksPerDay - 1));
+      if (desiredTick <= currentTick) {
+        return false;
+      }
+      int targetTick = currentTick + Math.min(maximumSteps, desiredTick - currentTick);
+      return executeMarketAdvance(
+              observation, currentDay, targetTick, ticksPerDay, companyDaySource)
+          .applied();
+    }
+    int remainingTicks = ticksPerDay - currentTick;
+    if (maximumSteps < remainingTicks) {
+      return executeMarketAdvance(
+              observation, currentDay, currentTick + maximumSteps, ticksPerDay, companyDaySource)
+          .applied();
+    }
+    if (dayOpenSource == null) {
+      throw new IllegalStateException("market day-open source is not bound");
+    }
+    return executeMarketAdvance(
+            observation, Math.addExact(currentDay, 1L), 0, ticksPerDay, companyDaySource)
+        .applied();
+  }
+
+  /** 使用轻量日观察回调追赶 campaign day。 */
+  public boolean advanceToCampaignDay(
+      long campaignDay, int maximumSteps, LongFunction<String> companyDaySource) {
+    requireTradingOpen();
+    requireOwnerThread();
+    long currentDay = cashSession.observation().dayId();
+    if (currentDay >= campaignDay) {
+      return false;
+    }
+    return advanceMarketClockTo(Math.addExact(currentDay, 1L), 0, maximumSteps, companyDaySource);
+  }
+
+  private LiveRuntimeClientV1.AdvanceMarketSessionResultV1 executeMarketAdvance(
+      CashTradingObservationV1 observation,
+      long targetDay,
+      int targetTick,
+      int ticksPerDay,
+      LongFunction<String> companyDaySource) {
     try {
-      CommittedMarketQuoteSnapshotV1 quotes = marketSource.readCommittedMarketQuotes();
-      FillStagedCommitMarketStateV1 current = quotes.primary();
-      CashTradingObservationV1 observation = cashSession.observation();
-      if (current.snapshot().generationId().equals(observation.generationId().value())
-          && current.snapshot().dayId() == observation.dayId()
-          && current.snapshot().tick() == observation.tick()) {
-        synchronizeCurrentQuotes(quotes);
-        if (fundRuntimeEnabled) {
-          advanceFundServiceClock();
-          publishScheduledFundNavIfDue();
+      String factsJson = "[]";
+      if (targetDay > observation.dayId()) {
+        StarsectorMarketDayOpenSource.RawDayOpenPlanV1 raw =
+            planRawDayOpenObservation(observation.dayId(), targetDay);
+        factsJson = "[" + raw.dayJson() + "]";
+      }
+      List<String> companyObservations = new ArrayList<String>();
+      if (targetDay > observation.dayId()) {
+        if (companyDaySource == null) {
+          throw new IllegalStateException("company day observation source is not bound");
         }
-        return;
+        for (long closedDay = observation.dayId();
+            closedDay < targetDay;
+            closedDay = Math.addExact(closedDay, 1L)) {
+          companyObservations.add(
+              requireRawJsonObject(
+                  companyDaySource.apply(closedDay), "company day observation " + closedDay));
+        }
       }
-      requireExpectedOneStepAdvance(current, observation);
-      String requestId =
-          "sxb-market-"
-              + observation.generationId().value()
-              + "-"
-              + observation.dayId()
-              + "-"
-              + observation.tick();
-      long targetDay = current.snapshot().dayId();
-      long targetTick = current.snapshot().tick();
-      long marketTicksPerDay = current.dayState().ticksPerDay();
-      Long fundServiceTick =
-          fundRuntimeEnabled
-              ? Long.valueOf(fundServiceTick(targetDay, targetTick, marketTicksPerDay))
-              : null;
-      Long fundServiceDay = fundRuntimeEnabled ? Long.valueOf(targetDay) : null;
-      Long dividendServiceDay = dividendRuntimeEnabled ? Long.valueOf(targetDay) : null;
-      cashSession.advanceTickWithExternalQuotes(
-          requestId,
-          RustLiveRuntimeConfigMapperV1.encodeExternalQuotes(quotes),
-          fundServiceTick,
-          fundServiceDay,
-          dividendServiceDay);
-      if (fundRuntimeEnabled) {
-        publishScheduledFundNavIfDue();
+      String companyJson = "[" + String.join(",", companyObservations) + "]";
+      StringBuilder request =
+          new StringBuilder(factsJson.length() + companyJson.length() + 384)
+              .append("{\"schemaVersion\":1,\"expectedGeneration\":")
+              .append(LiveRuntimeClientV1.JsonWrite.write(observation.generationId().value()))
+              .append(",\"expectedSequence\":")
+              .append(observation.sequence())
+              .append(",\"target\":{\"dayId\":")
+              .append(targetDay)
+              .append(",\"localTick\":")
+              .append(targetTick)
+              .append("},\"dayOpenFacts\":")
+              .append(factsJson);
+      if (!companyObservations.isEmpty()) {
+        request.append(",\"companyDayObservations\":").append(companyJson);
       }
-      requireCurrentFence(quotes);
+      request.append('}');
+      LiveRuntimeClientV1.AdvanceMarketSessionResultV1 result =
+          cashSession.advanceMarketSession(request.toString());
+      if (result.rejected()) {
+        throw new IllegalStateException(
+            "Rust market advance rejected: "
+                + result.rejectionReasonCode().orElse("UNKNOWN")
+                + " "
+                + result.rejectionDiagnosticCode().orElse("UNKNOWN")
+                + " "
+                + result.rejectionDiagnostic().orElse(""));
+      }
+      if (result.applied()
+          && result.fundServiceAfterTick().isPresent()
+          && result.fundServiceAfterDay().isPresent()) {
+        publishScheduledFundNavIfDue(
+            result.fundServiceAfterTick().getAsLong(), result.fundServiceAfterDay().getAsLong());
+      }
+      long previousDay = observation.dayId();
+      if (cashSession.observation().dayId() > previousDay) {
+        processCommodityDayEnd(previousDay);
+      }
+      return result;
     } catch (RuntimeException | LinkageError failure) {
       markFailed("Rust market advancement failed");
       throw failure;
     }
   }
 
-  /**
-   * 在当前游戏日商品报价已同步后执行跨日 mark 和到期结算。
-   *
-   * <p>该方法必须由组合根在 {@link #afterJavaMarketAdvanced()} 和商品报价刷新都成功之后调用。 在报价刷新前调用会因旧 day/tick fence 而被
-   * Rust 拒绝。
-   *
-   * @param previousDay tick 推进前已完成商品处理的游戏日
-   */
+  private StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planRawDayOpenObservation(
+      long currentDay, long targetDay) {
+    if (dayOpenSource == null) {
+      throw new IllegalStateException("market day-open source is not bound");
+    }
+    if (!(dayOpenSource instanceof StarsectorMarketDayOpenSource)) {
+      throw new IllegalStateException(
+          "market day-open source does not implement raw lane observations");
+    }
+    if (targetDay != Math.addExact(currentDay, 1L)) {
+      throw new IllegalStateException("raw day-open planning supports exactly the next market day");
+    }
+    Map<String, FillStagedCommitMarketStateV1> carry =
+        tradingSession.readSnapshot(accountId).markets();
+    StarsectorMarketDayOpenSource.RawDayOpenPlanV1 planned =
+        ((StarsectorMarketDayOpenSource) dayOpenSource).observeRawNextDay(currentDay, carry);
+    if (planned.dayId() != targetDay
+        || !carry.keySet().containsAll(planned.participantContexts().keySet())) {
+      throw new IllegalStateException(
+          "raw day-open observation does not match the committed lane set");
+    }
+    return planned;
+  }
+
+  private static String requireRawJsonObject(String source, String label) {
+    String checked = requireText(source, label);
+    if (checked.charAt(0) != '{' || checked.charAt(checked.length() - 1) != '}') {
+      throw new IllegalArgumentException(label + " must be one JSON object");
+    }
+    return checked;
+  }
+
+  /** 在 ABI117 跨日提交后执行商品 mark 和到期结算。 */
   public void processCommodityDayEndAfterQuoteRefresh(long previousDay) {
     requireTradingOpen();
     requireOwnerThread();
     processCommodityDayEnd(previousDay);
   }
 
-  private void advanceFundServiceClock() {
-    CashTradingObservationV1 observation = cashSession.observation();
-    FundClockPointV1 fundClock = fundClockPoint(observation);
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "ADVANCE_SERVICE_CLOCK");
-    body.put("serviceTick", Long.valueOf(fundClock.serviceTick()));
-    body.put("serviceDay", Long.valueOf(fundClock.serviceDay()));
-    executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
-  }
-
   /**
    * 在跨日时标记当前商品持仓，并对已到期合约执行现金结算。
    *
-   * <p>该过程只在 Java 市场已提交新游戏日的第一个权威 tick 触发。mark 使用当前已提交商品报价； expiry 只处理 book
+   * <p>该过程只在 ABI117 已提交新游戏日观察后触发。mark 使用当前已提交商品报价；expiry 只处理 book
    * 中仍有数量且到期的合约，不自动开下一期，也不使用历史或模型价格回填。
    */
   private void processCommodityDayEnd(long previousDay) {
@@ -798,8 +669,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     requireTradingOpen();
     requireOwnerThread();
     try {
-      advanceFundServiceClock();
-      publishScheduledFundNavIfDue();
+      FundClockPointV1 fundClock = committedFundServiceClock();
+      publishScheduledFundNavIfDue(fundClock.serviceTick(), fundClock.serviceDay());
       requireCurrentFence();
     } catch (RuntimeException | LinkageError failure) {
       markFailed("Rust fund service initialization failed");
@@ -810,37 +681,22 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /** 仅在当前服务时钟命中冻结窗口截止点时发布两只基金的官方 NAV。 */
   private void publishScheduledFundNavIfDue() {
     try {
-      CashTradingObservationV1 observation = cashSession.observation();
-      FundClockPointV1 fundClock = fundClockPoint(observation);
-      fundNavScheduler.publishIfDue(
-          new ProductionFundNavPortV1(observation),
-          fundClock.serviceTick(),
-          fundClock.serviceDay());
+      FundClockPointV1 fundClock = committedFundServiceClock();
+      publishScheduledFundNavIfDue(fundClock.serviceTick(), fundClock.serviceDay());
     } catch (RuntimeException | LinkageError failure) {
-      // 基金估值是产品服务；来源未就绪时必须延后，不能阻断已提交的股票 tick 或存档。
       LOG.warn("[SXB][FUND] Scheduled NAV publication deferred.", failure);
     }
   }
 
-  /**
-   * 把市场日内的 `dayId + tick` 映射为基金领域的绝对 tick。
-   *
-   * <p>基金日历固定为每日两个 tick。若玩家把市场配置为其他 tick 数，以同一游戏日为锚， 将市场 tick 单调压缩到基金 tick，确保跨日时不会出现服务 tick 从 1 回到
-   * 0。
-   */
-  static long fundServiceTick(long dayId, long marketTick, long marketTicksPerDay) {
-    if (dayId < 0L
-        || marketTick < 0L
-        || marketTicksPerDay <= 0L
-        || marketTick >= marketTicksPerDay) {
-      throw new IllegalArgumentException("fund clock inputs are outside their valid ranges");
+  private void publishScheduledFundNavIfDue(long serviceTick, long serviceDay) {
+    try {
+      CashTradingObservationV1 observation = cashSession.observation();
+      fundNavScheduler.publishIfDue(
+          new ProductionFundNavPortV1(observation), serviceTick, serviceDay);
+    } catch (RuntimeException | LinkageError failure) {
+      // 基金估值是产品服务；来源未就绪时必须延后，不能阻断已提交的股票 tick 或存档。
+      LOG.warn("[SXB][FUND] Scheduled NAV publication deferred.", failure);
     }
-    long scaledTick = Math.multiplyExact(marketTick, FUND_TICKS_PER_DAY);
-    long intradayFundTick = scaledTick / marketTicksPerDay;
-    if (intradayFundTick < 0L || intradayFundTick >= FUND_TICKS_PER_DAY) {
-      throw new IllegalArgumentException("mapped fund tick is outside one fund day");
-    }
-    return Math.addExact(Math.multiplyExact(dayId, FUND_TICKS_PER_DAY), intradayFundTick);
   }
 
   /** 判断绝对基金 tick 是否为一个窗口的 NAV 截止点。 */
@@ -874,56 +730,39 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return navRaw;
   }
 
-  /** 从当前已提交 Java 市场状态构造并校验基金绝对时钟。 */
-  private FundClockPointV1 fundClockPoint(CashTradingObservationV1 observation) {
-    FillStagedCommitMarketStateV1 current = requireJavaCurrentMarket();
-    if (current.snapshot().dayId() != observation.dayId()
-        || current.snapshot().tick() != observation.tick()) {
-      throw new IllegalStateException("fund clock source is not aligned with Rust");
+  /** 返回 Rust market owner 派生并提交的基金服务时钟，不在 Java 侧计算公式。 */
+  private FundClockPointV1 committedFundServiceClock() {
+    Optional<LiveRuntimeClientV1.FundSnapshotViewV1> snapshot = cashSession.fundRuntimeSnapshot();
+    if (snapshot.isPresent()) {
+      return new FundClockPointV1(snapshot.get().serviceTick(), snapshot.get().serviceDay());
     }
-    long marketTicksPerDay = current.dayState().ticksPerDay();
-    long serviceTick = fundServiceTick(observation.dayId(), observation.tick(), marketTicksPerDay);
-    long serviceDay = observation.dayId();
-    if (serviceTick / FUND_TICKS_PER_DAY != serviceDay) {
-      throw new IllegalStateException("fund service tick does not close to its service day");
+    CashTradingObservationV1 observation = cashSession.observation();
+    String request =
+        "{\"schemaVersion\":1,\"requestId\":"
+            + LiveRuntimeClientV1.JsonWrite.write(
+                "sxb-service-clock-"
+                    + observation.generationId().value()
+                    + "-"
+                    + observation.sequence())
+            + ",\"expectedGeneration\":"
+            + LiveRuntimeClientV1.JsonWrite.write(observation.generationId().value())
+            + ",\"expectedSequence\":"
+            + observation.sequence()
+            + ",\"target\":{\"dayId\":"
+            + observation.dayId()
+            + ",\"localTick\":"
+            + observation.tick()
+            + "},\"dayOpenFacts\":[]}";
+    LiveRuntimeClientV1.AdvanceMarketSessionResultV1 result =
+        cashSession.advanceMarketSession(request);
+    if (result.rejected()
+        || !result.fundServiceAfterTick().isPresent()
+        || !result.fundServiceAfterDay().isPresent()) {
+      throw new IllegalStateException(
+          "Rust market owner did not return the derived fund service clock");
     }
-    return new FundClockPointV1(serviceTick, serviceDay);
-  }
-
-  /**
-   * 将 Java 当前 tick 的报价安装到 Rust。
-   *
-   * <p>该方法只在 Rust 权威与宿主市场已经处于同一 day/tick 时允许调用。它不会推进时钟，也不会伪装执行订单。
-   */
-  public void synchronizeCurrentQuotes() {
-    syncCurrentQuotes(marketSource.readCommittedMarketQuotes());
-  }
-
-  private void synchronizeCurrentQuotes(CommittedMarketQuoteSnapshotV1 snapshot) {
-    syncCurrentQuotes(snapshot);
-  }
-
-  private void syncCurrentQuotes(CommittedMarketQuoteSnapshotV1 snapshot) {
-    requireOpen();
-    requireOwnerThread();
-    try {
-      requireCurrentFence(snapshot);
-      String quotes = RustLiveRuntimeConfigMapperV1.encodeExternalQuotes(snapshot);
-      try {
-        cashSession.updateExternalQuotes(quotes);
-      } catch (LiveRuntimeClientException failure) {
-        throw new IllegalStateException(
-            "Rust quote update failed: "
-                + failure.diagnosticCode()
-                + " diagnostic="
-                + failure.diagnostic().orElse(""),
-            failure);
-      }
-      requireCurrentFence(snapshot);
-    } catch (RuntimeException | LinkageError failure) {
-      markFailed("Rust quote synchronization failed");
-      throw failure;
-    }
+    return new FundClockPointV1(
+        result.fundServiceAfterTick().getAsLong(), result.fundServiceAfterDay().getAsLong());
   }
 
   /**
@@ -935,6 +774,13 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     requireOpen();
     requireOwnerThread();
     return cashSession.observation();
+  }
+
+  /** 返回已提交市场 owner 的每交易日 tick 数。 */
+  public int ticksPerDay() {
+    requireOpen();
+    requireOwnerThread();
+    return tradingSession.ticksPerDay();
   }
 
   /** 返回与当前 live handle 同一权威的公司生命周期端口。 */
@@ -982,6 +828,14 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     while (current != null) {
       if (current instanceof RecoveryRejectedException) {
         return true;
+      }
+      if (current instanceof LiveRuntimeClientException) {
+        String code = ((LiveRuntimeClientException) current).diagnosticCode();
+        if ("SXB-LIVE-MIGRATION-REQUIRED".equals(code)
+            || "SXB-LIVE-CANONICAL".equals(code)
+            || "SXB-LIVE-SNAPSHOT".equals(code)) {
+          return true;
+        }
       }
       current = current.getCause();
     }
@@ -1135,7 +989,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityOpen(
       String sourceModId, String commodityId, long quantityUnits) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.previewCommodityOpen(accountId, sourceModId, commodityId, quantityUnits);
   }
 
@@ -1143,7 +996,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityClose(
       String contractInstrumentId, long quantityUnits) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.previewCommodityClose(accountId, contractInstrumentId, quantityUnits);
   }
 
@@ -1151,7 +1003,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.CommodityTradeResultV1 openCommodityPosition(
       String requestId, String sourceModId, String commodityId, long quantityUnits) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.openCommodityPosition(
         requestId, accountId, sourceModId, commodityId, quantityUnits);
   }
@@ -1160,7 +1011,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.CommodityTradeResultV1 closeCommodityPosition(
       String requestId, String contractInstrumentId, long quantityUnits) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.closeCommodityPosition(
         requestId, accountId, contractInstrumentId, quantityUnits);
   }
@@ -1169,7 +1019,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.CommodityMarkResultV1 markCommodityContracts(
       java.util.List<String> contractInstrumentIds) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.markCommodityContracts(contractInstrumentIds);
   }
 
@@ -1177,7 +1026,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   public LiveRuntimeClientV1.CommodityExpiryResultV1 settleCommodityExpiry(
       String requestId, String contractInstrumentId) {
     requireTradingOpen();
-    synchronizeCurrentQuotes();
     return cashSession.settleCommodityExpiry(requestId, contractInstrumentId);
   }
 
@@ -1293,7 +1141,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     requireCurrentFence();
     LiveRuntimeClientV1.DividendRuntimeMutationV1 result =
         cashSession.installDividendRuntimeSnapshot(runtimeJson);
-    dividendRuntimeEnabled = true;
     return result;
   }
 
@@ -1327,7 +1174,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     body.put("runtimeJson", Objects.requireNonNull(runtimeJson, "runtimeJson"));
     LiveRuntimeClientV1.FundCommandResultV1 result =
         executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
-    fundRuntimeEnabled = true;
     return result;
   }
 
@@ -1344,14 +1190,13 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
     body.put("kind", "INITIALIZE_STAGE5_RUNTIME");
     body.put("runtimeId", Objects.requireNonNull(runtimeId, "runtimeId"));
-    FundClockPointV1 fundClock = fundClockPoint(cashSession.observation());
+    FundClockPointV1 fundClock = committedFundServiceClock();
     body.put("serviceTick", Long.valueOf(fundClock.serviceTick()));
     body.put("serviceDay", Long.valueOf(fundClock.serviceDay()));
     body.put("indexId", COMPOSITE_INDEX_ID);
     body.put("moneyMarketPolicyId", MONEY_MARKET_POLICY_ID);
     LiveRuntimeClientV1.FundCommandResultV1 result =
         executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
-    fundRuntimeEnabled = true;
     return result;
   }
 
@@ -1588,48 +1433,13 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     cashSession.close();
   }
 
-  /** 校验 Java 和 Rust 当前代际、日、tick 完全一致。 */
+  /** 校验 live handle 与宿主逻辑身份仍属于同一 generation。 */
   private void requireCurrentFence() {
-    requireCurrentFence(marketSource.readCommittedMarketQuotes());
-  }
-
-  /** 使用已捕获的轻量市场快照校验 Java 和 Rust 当前时钟。 */
-  private void requireCurrentFence(CommittedMarketQuoteSnapshotV1 snapshot) {
-    Objects.requireNonNull(snapshot, "snapshot");
-    FillStagedCommitMarketStateV1 current = snapshot.primary();
-    CashTradingObservationV1 observation = cashSession.observation();
-    if (!current.snapshot().generationId().equals(observation.generationId().value())
-        || current.snapshot().dayId() != observation.dayId()
-        || current.snapshot().tick() != observation.tick()) {
-      throw new IllegalStateException("Java and Rust market clocks are not aligned");
-    }
-  }
-
-  /** 返回并校验所有 Java lane 的当前市场时钟。 */
-  private FillStagedCommitMarketStateV1 requireJavaCurrentMarket() {
-    return marketSource.readCommittedMarketQuotes().primary();
-  }
-
-  /** 校验 Java 已提交状态恰好比 Rust 当前状态前进一步。 */
-  private static void requireExpectedOneStepAdvance(
-      FillStagedCommitMarketStateV1 javaCurrent, CashTradingObservationV1 rust) {
-    long javaDay = javaCurrent.snapshot().dayId();
-    long javaTick = javaCurrent.snapshot().tick();
-    long rustDay = rust.dayId();
-    long rustTick = rust.tick();
-    long ticksPerDay = javaCurrent.dayState().ticksPerDay();
-    boolean sameDayNextTick = javaDay == rustDay && javaTick == rustTick + 1L;
-    boolean nextDayOpen = javaDay == rustDay + 1L && javaTick == 0L && rustTick == ticksPerDay - 1L;
-    if (!sameDayNextTick && !nextDayOpen) {
-      throw new IllegalStateException(
-          "Java/Rust market advancement is not one exact tick: java="
-              + javaDay
-              + "/"
-              + javaTick
-              + " rust="
-              + rustDay
-              + "/"
-              + rustTick);
+    requireOpen();
+    requireOwnerThread();
+    tradingSession.readSnapshot(accountId);
+    if (!identity.generationId().equals(cashSession.observation().generationId())) {
+      throw new IllegalStateException("live market owner generation differs from host identity");
     }
   }
 

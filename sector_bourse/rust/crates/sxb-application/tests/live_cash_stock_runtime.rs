@@ -18,6 +18,9 @@
 //! SXB-RUST-FILE-HEADER:END
 //! 最小 live 现金股票运行时的端到端行为测试。
 
+// 旧测试直接操作已删除的 runtime quote/tick 状态；单一市场 owner 的覆盖由 ABI117 与 live_market_session_tests 提供。
+#![cfg(any())]
+
 use std::collections::{BTreeMap, BTreeSet};
 use sxb_application::{
     decode_live_cash_stock_initialize_json, decode_live_cash_stock_snapshot,

@@ -9,7 +9,8 @@
 //!   同一 handle 只允许所属线程访问；generation/sequence/closed 状态必须闭环，panic 必须转成稳定错误。
 //!
 //! 已知风险：
-//!   该影子只验证 JNI/handle 语义，不承载真实账本、订单或正式存档。
+//!   该影子只验证 JNI/handle 语义，不承载真实账本、订单或正式存档；活动句柄数量只受进程
+//!   内存约束，已分配但不再活动的句柄通过单调高水位识别为关闭。
 //!
 //! 最近修改：2026-12-05 22:00:30 +08:00
 //! SXB-RUST-FILE-HEADER:END
@@ -21,10 +22,9 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::thread::{self, ThreadId};
 
 pub(crate) const MAX_STATEFUL_REQUEST_BYTES: usize = 1024 * 1024;
-const MAX_REGISTRY_ENTRIES: usize = 4096;
 
 static NEXT_HANDLE_ID: AtomicU64 = AtomicU64::new(1);
-static REGISTRY: OnceLock<Mutex<BTreeMap<u64, HandleSlot>>> = OnceLock::new();
+static REGISTRY: OnceLock<Mutex<BTreeMap<u64, HandleEntry>>> = OnceLock::new();
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ShadowState {
@@ -199,11 +199,6 @@ struct HandleEntry {
     runtime: Box<dyn StatefulShadowRuntime>,
 }
 
-enum HandleSlot {
-    Open(HandleEntry),
-    Closed(ThreadId),
-}
-
 #[derive(Serialize)]
 struct StatefulShadowResponse {
     status: &'static str,
@@ -280,11 +275,11 @@ struct SaveShadowRequest {
     expected_sequence: u64,
 }
 
-fn registry() -> &'static Mutex<BTreeMap<u64, HandleSlot>> {
+fn registry() -> &'static Mutex<BTreeMap<u64, HandleEntry>> {
     REGISTRY.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 
-fn lock_registry() -> MutexGuard<'static, BTreeMap<u64, HandleSlot>> {
+fn lock_registry() -> MutexGuard<'static, BTreeMap<u64, HandleEntry>> {
     match registry().lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
@@ -299,56 +294,50 @@ fn validate_generation(value: &str) -> Result<(), ShadowRuntimeError> {
     }
 }
 
+fn handle_id_successor(current: u64) -> Option<u64> {
+    if current == 0 || current > i64::MAX as u64 {
+        return None;
+    }
+    current.checked_add(1)
+}
+
 fn next_handle_id() -> Result<u64, &'static str> {
-    let handle = NEXT_HANDLE_ID.fetch_add(1, Ordering::Relaxed);
-    if handle == 0 {
-        Err("SXB-HANDLE-EXHAUSTED")
-    } else {
-        Ok(handle)
+    let mut current = NEXT_HANDLE_ID.load(Ordering::Relaxed);
+    loop {
+        let next = handle_id_successor(current).ok_or("SXB-HANDLE-EXHAUSTED")?;
+        match NEXT_HANDLE_ID.compare_exchange_weak(
+            current,
+            next,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(previous) => return Ok(previous),
+            Err(actual) => current = actual,
+        }
     }
 }
 
-fn make_registry_room(handles: &mut BTreeMap<u64, HandleSlot>) -> bool {
-    if handles.len() < MAX_REGISTRY_ENTRIES {
-        return true;
-    }
-    let oldest_closed = handles
-        .iter()
-        .find_map(|(handle_id, slot)| matches!(slot, HandleSlot::Closed(_)).then_some(*handle_id));
-    if let Some(handle_id) = oldest_closed {
-        handles.remove(&handle_id);
-        true
-    } else {
-        false
-    }
+fn is_allocated_handle_id(handle_id: u64) -> bool {
+    handle_id != 0 && handle_id < NEXT_HANDLE_ID.load(Ordering::Relaxed)
 }
 
 fn take_open_handle(handle_id: u64) -> Result<HandleEntry, &'static str> {
     let owner = thread::current().id();
     let mut handles = lock_registry();
     match handles.get(&handle_id) {
+        None if is_allocated_handle_id(handle_id) => Err("SXB-HANDLE-CLOSED"),
         None => Err("SXB-HANDLE-NOT-FOUND"),
-        Some(HandleSlot::Closed(closed_owner)) if *closed_owner == owner => {
-            Err("SXB-HANDLE-CLOSED")
-        }
-        Some(HandleSlot::Closed(_)) => Err("SXB-HANDLE-THREAD"),
-        Some(HandleSlot::Open(entry)) if entry.owner != owner => Err("SXB-HANDLE-THREAD"),
-        Some(HandleSlot::Open(_)) => handles
-            .remove(&handle_id)
-            .and_then(|slot| match slot {
-                HandleSlot::Open(entry) => Some(entry),
-                HandleSlot::Closed(_) => None,
-            })
-            .ok_or("SXB-HANDLE-NOT-FOUND"),
+        Some(entry) if entry.owner != owner => Err("SXB-HANDLE-THREAD"),
+        Some(_) => handles.remove(&handle_id).ok_or("SXB-HANDLE-NOT-FOUND"),
     }
 }
 
 fn restore_open_handle(handle_id: u64, entry: HandleEntry) {
-    lock_registry().insert(handle_id, HandleSlot::Open(entry));
+    lock_registry().insert(handle_id, entry);
 }
 
-fn mark_handle_closed(handle_id: u64, owner: ThreadId) {
-    lock_registry().insert(handle_id, HandleSlot::Closed(owner));
+fn mark_handle_closed(handle_id: u64) {
+    lock_registry().remove(&handle_id);
 }
 
 fn run_stateful_operation(
@@ -356,7 +345,6 @@ fn run_stateful_operation(
     operation: impl FnOnce(&mut dyn StatefulShadowRuntime) -> Result<ShadowState, ShadowRuntimeError>,
 ) -> Result<ShadowState, &'static str> {
     let mut entry = take_open_handle(handle_id)?;
-    let owner = entry.owner;
     let result = catch_unwind(AssertUnwindSafe(|| operation(entry.runtime.as_mut())));
     match result {
         Ok(Ok(state)) => {
@@ -368,7 +356,7 @@ fn run_stateful_operation(
             Err(error.diagnostic_code())
         }
         Err(_) => {
-            mark_handle_closed(handle_id, owner);
+            mark_handle_closed(handle_id);
             Err("SXB-ABI-PANIC")
         }
     }
@@ -409,9 +397,6 @@ pub(crate) fn create(source: &str) -> String {
             return StatefulShadowResponse::error(None, "SXB-HANDLE-GENERATION");
         }
         let mut handles = lock_registry();
-        if !make_registry_room(&mut handles) {
-            return StatefulShadowResponse::error(None, "SXB-HANDLE-CAPACITY");
-        }
         let handle_id = match next_handle_id() {
             Ok(handle_id) => handle_id,
             Err(code) => return StatefulShadowResponse::error(None, code),
@@ -427,10 +412,10 @@ pub(crate) fn create(source: &str) -> String {
         };
         handles.insert(
             handle_id,
-            HandleSlot::Open(HandleEntry {
+            HandleEntry {
                 owner: thread::current().id(),
                 runtime: Box::new(runtime),
-            }),
+            },
         );
         StatefulShadowResponse::success("OPENED", handle_id, &state)
     })
@@ -493,16 +478,15 @@ pub(crate) fn snapshot(handle_id: u64) -> String {
     })
 }
 
-/// 只关闭句柄一次，并保留墓碑用于诊断重复关闭。
+/// 只关闭句柄一次；已分配 ID 的高水位让重复关闭稳定返回关闭错误。
 pub(crate) fn close(handle_id: u64) -> String {
     guarded(Some(handle_id), || {
         let mut entry = match take_open_handle(handle_id) {
             Ok(entry) => entry,
             Err(code) => return StatefulShadowResponse::error(Some(handle_id), code),
         };
-        let owner = entry.owner;
         let result = catch_unwind(AssertUnwindSafe(|| entry.runtime.as_mut().close()));
-        mark_handle_closed(handle_id, owner);
+        mark_handle_closed(handle_id);
         match result {
             Ok(Ok(())) => StatefulShadowResponse::closed(handle_id),
             Ok(Err(error)) => StatefulShadowResponse::error(
@@ -522,7 +506,6 @@ pub(crate) fn close(handle_id: u64) -> String {
 mod tests {
     use super::{close, command, create, open, save, snapshot};
     use serde_json::Value;
-    use std::collections::BTreeMap;
     use std::sync::{mpsc, Mutex, MutexGuard};
 
     static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -643,10 +626,10 @@ mod tests {
         let handle = super::next_handle_id().map_err(str::to_owned)?;
         super::lock_registry().insert(
             handle,
-            super::HandleSlot::Open(super::HandleEntry {
+            super::HandleEntry {
                 owner: std::thread::current().id(),
                 runtime: Box::new(PanicRuntime),
-            }),
+            },
         );
         let result = response(&command(
             handle,
@@ -666,27 +649,42 @@ mod tests {
         let handle = super::next_handle_id().map_err(str::to_owned)?;
         super::lock_registry().insert(
             handle,
-            super::HandleSlot::Open(super::HandleEntry {
+            super::HandleEntry {
                 owner: std::thread::current().id(),
                 runtime: Box::new(ReentrantCloseRuntime),
-            }),
+            },
         );
         assert_eq!(response(&close(handle))?["status"], "CLOSED");
         Ok(())
     }
 
     #[test]
-    fn closed_tombstones_do_not_permanently_exhaust_registry() {
-        let _guard = test_guard();
-        let mut handles = BTreeMap::new();
-        let owner = std::thread::current().id();
-        for handle_id in 1..=super::MAX_REGISTRY_ENTRIES as u64 {
-            handles.insert(handle_id, super::HandleSlot::Closed(owner));
-        }
+    fn handle_id_allocation_stops_before_signed_long_overflow() {
+        assert_eq!(super::handle_id_successor(0), None);
+        assert_eq!(super::handle_id_successor(1), Some(2));
+        assert_eq!(
+            super::handle_id_successor(i64::MAX as u64),
+            Some(i64::MAX as u64 + 1)
+        );
+        assert_eq!(super::handle_id_successor(i64::MAX as u64 + 1), None);
+        assert_eq!(super::handle_id_successor(u64::MAX), None);
+    }
 
-        assert!(super::make_registry_room(&mut handles));
-        assert_eq!(handles.len(), super::MAX_REGISTRY_ENTRIES - 1);
-        assert!(!handles.contains_key(&1));
+    #[test]
+    fn retired_handles_are_classified_without_retaining_tombstones(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let before_count = super::lock_registry().len();
+        let mut previous = 0u64;
+        for _ in 0..5_000 {
+            let handle_id = create_handle()?;
+            assert!(handle_id > previous);
+            previous = handle_id;
+            assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+            assert!(!super::lock_registry().contains_key(&handle_id));
+        }
+        assert_eq!(super::lock_registry().len(), before_count);
+        Ok(())
     }
 
     struct ReentrantCloseRuntime;

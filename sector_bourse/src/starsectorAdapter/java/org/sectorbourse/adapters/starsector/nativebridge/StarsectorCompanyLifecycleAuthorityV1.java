@@ -1,7 +1,8 @@
 /*
- * 职责：把公司生命周期值型命令与规范快照映射到 live handle 传输，并严格校验返回结果。
- * 边界：不推导公司身份、政策或结算规则；只编码 DTO、调用统一边界并解码权威快照。
- * 失败语义：响应状态、规范快照、事件闭包或候选身份任一不一致立即失败。
+ * 职责：把公司生命周期值型命令与 typed wire 快照映射到 live handle 传输，并严格校验返回结果。
+ * 边界：不推导公司身份、政策或结算规则；不解析规范快照 JSON，只映射 Rust 已校验的 DTO 字段。
+ * 失败语义：响应状态、typed 快照、顶层 state hash、事件闭包或候选身份任一不一致立即失败。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -13,7 +14,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
-import org.sectorbourse.adapters.persistence.memory.CompanyLifecycleSnapshotCodec;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleAuthorityPortV1;
@@ -26,6 +26,7 @@ import org.sectorbourse.contracts.company.CompanyLifecycleSettlementPort;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
 import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapLifecyclePolicyV1;
 
 /** 公司生命周期端口在 live handle 上的强类型适配器。 */
 public final class StarsectorCompanyLifecycleAuthorityV1
@@ -42,8 +43,8 @@ public final class StarsectorCompanyLifecycleAuthorityV1
       CompanyCatalogV1 catalog, CompanyObservationBatchV1 batch, CompanyLifecyclePolicyV1 policy) {
     Map<String, Object> fields = new LinkedHashMap<String, Object>();
     fields.put("catalogJson", catalogJson(catalog));
-    fields.put("batch", batchJson(batch));
-    fields.put("policy", policyJson(policy));
+    fields.put("batch", encodeBatch(batch));
+    fields.put("policy", encodePolicy(policy));
     CommandSnapshot parsed = execute("OBSERVE", fields);
     return parseMutationResult(parsed.clientResult, parsed.snapshot);
   }
@@ -52,7 +53,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
   @Override
   public void installSnapshot(CompanyLifecycleSnapshotV1 snapshot, CompanyCatalogV1 catalog) {
     Map<String, Object> fields = new LinkedHashMap<String, Object>();
-    fields.put("snapshotJson", CompanyLifecycleSnapshotCodec.encode(snapshot));
+    fields.put("snapshot", LiveRuntimeClientV1.companyLifecycleSnapshotWireV1(snapshot));
     fields.put("catalogJson", catalogJson(catalog));
     CommandSnapshot parsed = execute("INSTALL_SNAPSHOT", fields);
     if (!(parsed.clientResult.status().equals("APPLIED")
@@ -71,12 +72,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     if (!result.isPresent()) {
       return Optional.empty();
     }
-    CompanyLifecycleSnapshotV1 snapshot =
-        CompanyLifecycleSnapshotCodec.decode(result.get().snapshotJson());
-    if (!snapshot.stateHash().equals(result.get().stateHash())) {
-      throw new IllegalStateException("company lifecycle snapshot state hash mismatch");
-    }
-    return Optional.of(snapshot);
+    return Optional.of(result.get().snapshot());
   }
 
   /** {@inheritDoc} */
@@ -92,7 +88,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     fields.put("gameDay", Long.valueOf(gameDay));
     fields.put("sourceObservationHash", sourceObservationHash);
     fields.put("idempotencyKey", idempotencyKey);
-    fields.put("policy", policyJson(policy));
+    fields.put("policy", encodePolicy(policy));
     CommandSnapshot parsed = execute("MARK_SETTLED", fields);
     return parseMutationResult(parsed.clientResult, parsed.snapshot);
   }
@@ -110,7 +106,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     fields.put("gameDay", Long.valueOf(gameDay));
     fields.put("sourceObservationHash", sourceObservationHash);
     fields.put("idempotencyKey", idempotencyKey);
-    fields.put("policy", policyJson(policy));
+    fields.put("policy", encodePolicy(policy));
     CommandSnapshot parsed = execute("RESOLVE_OWNERSHIP", fields);
     return parseMutationResult(parsed.clientResult, parsed.snapshot);
   }
@@ -167,11 +163,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
   private CommandSnapshot execute(String kind, Map<String, Object> fields) {
     LiveRuntimeClientV1.CompanyLifecycleCommandResultV1 result =
         client.companyLifecycleCommand(kind, fields);
-    CompanyLifecycleSnapshotV1 snapshot =
-        CompanyLifecycleSnapshotCodec.decode(result.snapshotJson());
-    if (!snapshot.stateHash().equals(result.snapshotStateHash())) {
-      throw new IllegalStateException("company lifecycle command snapshot state hash mismatch");
-    }
+    CompanyLifecycleSnapshotV1 snapshot = result.snapshot();
     return new CommandSnapshot(result, snapshot);
   }
 
@@ -227,11 +219,6 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     return catalogJson(catalog);
   }
 
-  /** 编码公司生命周期快照为跨边界规范对象文本。 */
-  public static String encodeSnapshot(CompanyLifecycleSnapshotV1 snapshot) {
-    return CompanyLifecycleSnapshotCodec.encode(Objects.requireNonNull(snapshot, "snapshot"));
-  }
-
   private static String catalogJson(CompanyCatalogV1 catalog) {
     List<Object> entries = new ArrayList<Object>();
     for (CompanyCatalogEntryV1 entry : Objects.requireNonNull(catalog, "catalog").entries()) {
@@ -256,7 +243,8 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     return LiveRuntimeJsonWriteV1.write(document);
   }
 
-  private static Map<String, Object> batchJson(CompanyObservationBatchV1 batch) {
+  /** 编码公司观察批次为 ABI117 同构对象。 */
+  public static Map<String, Object> encodeBatch(CompanyObservationBatchV1 batch) {
     Map<String, Object> result = new LinkedHashMap<String, Object>();
     result.put("scanId", batch.scanId());
     result.put("idempotencyKey", batch.idempotencyKey());
@@ -299,7 +287,8 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     return result;
   }
 
-  private static Map<String, Object> policyJson(CompanyLifecyclePolicyV1 policy) {
+  /** 编码公司生命周期策略为 ABI117 同构对象。 */
+  public static Map<String, Object> encodePolicy(CompanyLifecyclePolicyV1 policy) {
     Map<String, Object> result = new LinkedHashMap<String, Object>();
     result.put("schemaVersion", Integer.valueOf(policy.schemaVersion()));
     result.put("canonicalEncodingVersion", Integer.valueOf(policy.canonicalEncodingVersion()));
@@ -344,6 +333,59 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     result.put(
         "delistReviewCoverageThresholdPpm",
         Long.valueOf(policy.delistReviewCoverageThreshold().ppm()));
+    result.put(
+        "delistReviewConsecutiveCompleteScans",
+        Integer.valueOf(policy.delistReviewConsecutiveCompleteScans()));
+    return result;
+  }
+
+  /** 编码 Rust 产出的 bootstrap 生命周期策略，不重算其规范哈希。 */
+  public static Map<String, Object> encodePolicy(NpcEquityBootstrapLifecyclePolicyV1 policy) {
+    Objects.requireNonNull(policy, "policy");
+    Map<String, Object> result = new LinkedHashMap<String, Object>();
+    result.put("schemaVersion", Integer.valueOf(policy.schemaVersion()));
+    result.put("canonicalEncodingVersion", Integer.valueOf(policy.canonicalEncodingVersion()));
+    result.put("policyVersion", policy.policyVersion());
+    result.put(
+        "companyListingMinCompleteScans", Integer.valueOf(policy.companyListingMinCompleteScans()));
+    result.put(
+        "companyListingMinEconomicFlowProxy",
+        Long.valueOf(policy.companyListingMinEconomicFlowProxy()));
+    result.put("companyListingMinAssetProxy", Long.valueOf(policy.companyListingMinAssetProxy()));
+    result.put(
+        "companyListingMinSectorCoveragePpm",
+        Long.valueOf(policy.companyListingMinSectorCoveragePpm()));
+    result.put(
+        "independentMarketSplitEnabled", Boolean.valueOf(policy.independentMarketSplitEnabled()));
+    result.put(
+        "independentMarketSplitMinMarketCount",
+        Integer.valueOf(policy.independentMarketSplitMinMarketCount()));
+    result.put(
+        "independentMarketSplitMinCoveragePpm",
+        Long.valueOf(policy.independentMarketSplitMinCoveragePpm()));
+    result.put(
+        "independentMarketSplitMinEconomicFlowProxy",
+        Long.valueOf(policy.independentMarketSplitMinEconomicFlowProxy()));
+    result.put(
+        "independentMarketSplitMinAssetProxy",
+        Long.valueOf(policy.independentMarketSplitMinAssetProxy()));
+    result.put(
+        "tombstoneConsecutiveCompleteMissingScans",
+        Integer.valueOf(policy.tombstoneConsecutiveCompleteMissingScans()));
+    result.put(
+        "ownershipResolutionStableScans", Integer.valueOf(policy.ownershipResolutionStableScans()));
+    result.put(
+        "rebirthConsecutiveCompleteScans",
+        Integer.valueOf(policy.rebirthConsecutiveCompleteScans()));
+    result.put(
+        "partialHistoryMinValidScans", Integer.valueOf(policy.partialHistoryMinValidScans()));
+    result.put("matureHistoryMinValidScans", Integer.valueOf(policy.matureHistoryMinValidScans()));
+    result.put("staleAfterGameDays", Integer.valueOf(policy.staleAfterGameDays()));
+    result.put(
+        "suspensionCoverageThresholdPpm", Long.valueOf(policy.suspensionCoverageThresholdPpm()));
+    result.put(
+        "delistReviewCoverageThresholdPpm",
+        Long.valueOf(policy.delistReviewCoverageThresholdPpm()));
     result.put(
         "delistReviewConsecutiveCompleteScans",
         Integer.valueOf(policy.delistReviewConsecutiveCompleteScans()));

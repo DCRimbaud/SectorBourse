@@ -8,7 +8,7 @@
 //! 严格快照编解码，但不提交订单或账本、不读取游戏对象，也不承担物理 Save。风险策略哈希冻结
 //! 全部保证金阈值，供订单预占和持久化证据进行跨语言绑定；运行时组合和游戏时钟仍由上层负责。
 //!
-//! 最近修改：2026-12-08 10:20:00 +08:00
+//! 最近修改：2026-12-22 01:40:00 +08:00
 
 #![deny(missing_docs)]
 
@@ -48,7 +48,7 @@ pub use liquidation_price_estimator::{
     estimate_stock_liquidation_price, StockRiskLiquidationPositionInputV1,
     StockRiskLiquidationPriceErrorV1, StockRiskLiquidationSnapshotInputV1,
 };
-pub use margin_capacity_book::{MarginCapacityBookV1, MAX_MARGIN_CAPACITY_ACCOUNTS_V1};
+pub use margin_capacity_book::MarginCapacityBookV1;
 pub use margin_reservation::{
     MarginCapacityEntryStatusV1, MarginCapacityEntryV1, MarginCapacityJournalError,
     MarginCapacityJournalErrorCode, MarginCapacityJournalV1, MarginCapacityReserveResultV1,

@@ -20,6 +20,7 @@ import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
+import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
 import org.sectorbourse.contracts.order.OrderResultV1;
@@ -28,8 +29,8 @@ import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
-import org.sectorbourse.contracts.wallet.WalletSagaCommand;
-import org.sectorbourse.contracts.wallet.WalletSagaResult;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
+import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 import org.sectorbourse.ui.CreditAmountFormatterPortV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
@@ -97,11 +98,8 @@ public final class TradingTerminalLauncher {
         };
     ProductQuoteUiProvider productQuoteProvider =
         new StarsectorProductQuoteUiProvider(sessionProvider);
-    IndexLevelUiProvider indexLevelProvider = new StarsectorIndexLevelUiProvider(sessionProvider);
-    FundUiProvider fundUiProvider = new StarsectorFundUiProvider();
     StarsectorDividendUiProvider dividendUiProvider =
         new StarsectorDividendUiProvider(sessionProvider);
-    StarsectorFundCommandAdapter fundCommandAdapter = new StarsectorFundCommandAdapter();
     TradingCommandProvider commandProvider =
         new TradingCommandProvider() {
           @Override
@@ -194,47 +192,19 @@ public final class TradingTerminalLauncher {
           }
 
           @Override
-          public Optional<FundCommandResultUiV1> submitFundSubscription(
-              String fundId, long amountMinorUnits, long authoritySequence) {
-            return fundCommandAdapter.subscribe(fundId, amountMinorUnits, authoritySequence);
-          }
-
-          @Override
-          public Optional<FundCommandResultUiV1> submitFundRedemption(
-              String fundId, long units, long authoritySequence) {
-            return fundCommandAdapter.redeem(fundId, units, authoritySequence);
-          }
-
-          @Override
-          public Optional<FundCommandResultUiV1> cancelFundOrder(
-              String orderId, long authoritySequence) {
-            return fundCommandAdapter.cancel(orderId, authoritySequence);
-          }
-
-          @Override
-          public Optional<FundCommandResultUiV1> prepareFundSettlement(
-              String orderId, long authoritySequence) {
-            return fundCommandAdapter.prepareSettlement(orderId, authoritySequence);
-          }
-
-          @Override
           public Optional<OrderResultV1> cancel(OrderCancelCommandV1 command) {
             return SectorBourseModPlugin.cancelOrder(command);
           }
 
           @Override
-          public Optional<WalletSagaResult> executeWalletSaga(WalletSagaCommand command) {
-            return SectorBourseModPlugin.executeWalletSaga(command);
+          public Optional<WalletShortTransactionResultV1> executeWalletTransaction(
+              WalletShortTransactionModeV1 mode, Money amount, String requestId) {
+            return SectorBourseModPlugin.executeWalletTransaction(mode, amount, requestId);
           }
 
           @Override
           public WalletRecoverySnapshotV1 walletRecoverySnapshot() {
             return SectorBourseModPlugin.walletRecoverySnapshot();
-          }
-
-          @Override
-          public Optional<WalletSagaResult> recoverWalletSaga(String walletIntentId) {
-            return SectorBourseModPlugin.recoverWalletSaga(walletIntentId);
           }
 
           @Override
@@ -268,10 +238,8 @@ public final class TradingTerminalLauncher {
             displaySettings,
             tradingSettings,
             productQuoteProvider,
-            fundUiProvider,
             dividendUiProvider,
             dividendUiProvider,
-            indexLevelProvider,
             StarsectorTerminalTestTools.load(
                 provider,
                 sessionProvider,

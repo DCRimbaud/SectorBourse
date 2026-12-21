@@ -8,7 +8,7 @@
 //! 本 crate 不检查实时游戏市场、不执行结算、不写 StateStore；物理保存和游戏进程恢复仍由外层
 //! 适配器负责。
 //!
-//! 最近修改：2026-12-05 22:00:30 +08:00
+//! 最近修改：2026-12-21
 
 #![deny(missing_docs)]
 
@@ -19,13 +19,21 @@ use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
 use sxb_types::{DomainError, RatePpm};
 
+mod company_day;
 mod company_lifecycle_engine;
 mod dividend;
 mod dividend_runtime;
 mod dividend_runtime_codec;
 mod ipo;
+mod shutdown_baseline;
 mod state_parts;
 
+pub use company_day::{
+    decode_company_day_snapshot, encode_company_day_snapshot, CompanyDayCandidateV1,
+    CompanyDayDomainV1, CompanyDayError, CompanyDayErrorCodeV1, CompanyDayMutationResultV1,
+    CompanyDayMutationStatusV1, CompanyDayObservationV1, CompanyDayReasonCodeV1,
+    CompanyDaySnapshotV1, ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
+};
 pub use company_lifecycle_engine::{
     company_lifecycle_event_id, company_lifecycle_event_key, company_market_fingerprint_set_hash,
     company_ownership_evidence_hash, decode_company_catalog, encode_company_catalog,
@@ -38,13 +46,17 @@ pub use dividend::{
     DividendEntitlementDirectionV1, DividendError, DividendRegistryV1,
 };
 pub use dividend_runtime::{
-    DividendActionMutationV1, DividendPaymentBatchV1, DividendPaymentItemV1,
-    DividendPaymentMutationV1, DividendPaymentReceiptV1, DividendPaymentStatusV1,
-    DividendPositionSnapshotV1, DividendRecordDayResultV1, DividendRecordInputReceiptV1,
-    DividendRuntimeError, DividendRuntimeErrorCodeV1, DividendRuntimeOutcomeV1,
-    DividendRuntimeOwnerV1, DividendRuntimeRekeyV1, DividendServiceAdvanceV1,
-    DIVIDEND_RUNTIME_SCHEMA_VERSION, MAX_DIVIDEND_ACTIONS_V1, MAX_DIVIDEND_CLAIMS_V1,
+    explicit_dividend_period, resolve_monthly_report_period, DividendActionMutationV1,
+    DividendIncomeDomainClaimV1, DividendIncomeDomainKeyV1, DividendIncomeDomainKindV1,
+    DividendMonthlyReportClaimLineV1, DividendMonthlyReportDomainResultV1, DividendPaymentBatchV1,
+    DividendPaymentItemV1, DividendPaymentMutationV1, DividendPaymentReceiptV1,
+    DividendPaymentStatusV1, DividendPositionSnapshotV1, DividendRecordDayResultV1,
+    DividendRecordInputReceiptV1, DividendRuntimeError, DividendRuntimeErrorCodeV1,
+    DividendRuntimeOutcomeV1, DividendRuntimeOwnerV1, DividendRuntimeRekeyV1,
+    DividendServiceAdvanceV1, MonthlyReportPeriodResolutionV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
+    EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1, MAX_DIVIDEND_ACTIONS_V1, MAX_DIVIDEND_CLAIMS_V1,
     MAX_DIVIDEND_PAYMENT_RECEIPTS_V1, MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1,
+    MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1,
 };
 pub use dividend_runtime_codec::{
     decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
@@ -65,13 +77,14 @@ pub use ipo::{
     IpoRoadshowV1, IpoSubmissionResultV1, IpoTrancheKindV1, IpoTrancheStatusV1,
     IpoTransitionStatusV1, IpoUnlockBlockerV1, IpoUnlockEvidenceV1, PlayerIpoApplicationV1,
 };
+pub use shutdown_baseline::{
+    decode_industry_disruption_ledger, encode_industry_disruption_ledger,
+    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
+    EMPTY_INDUSTRY_DISRUPTION_GAME_DAY_V1,
+};
 pub use state_parts::{
     CompaniesStatePartV1, CorporateOwnerPartSetV1, CorporateStateDomainV1, CorporateStatePartKeyV1,
-    CorporateStatePartV1, MAX_COMPANY_LIFECYCLE_EVENTS_V1, MAX_COMPANY_OBJECTS_V1,
-    MAX_COMPANY_OBSERVATION_BATCHES_V1, MAX_COMPANY_STATES_V1, MAX_TERMINATION_BATCHES_V1,
-    MAX_TERMINATION_CASHFLOWS_V1, MAX_TERMINATION_EVENTS_V1, MAX_TERMINATION_PLANS_V1,
-    MAX_TERMINATION_PRICE_RECORDS_V1, MAX_TERMINATION_QUEUES_V1, MAX_TERMINATION_QUOTES_V1,
-    MAX_TERMINATION_SETTLEMENT_ENTRIES_V1, MAX_TERMINATION_SETTLEMENT_OBJECTS_V1,
+    CorporateStatePartV1,
 };
 
 const COMPANY_ID_DOMAIN: &str = "NPC_COMPANY_ID_V1";
@@ -1593,6 +1606,14 @@ impl CompanyObservationBatchV1 {
     #[must_use]
     pub fn observations(&self) -> &[CompanyMarketObservationV1] {
         &self.observations
+    }
+
+    /// 返回用于批次哈希复核与精确重编码的持久化观测顺序。
+    #[must_use]
+    pub fn source_observations_for_persistence(&self) -> &[CompanyMarketObservationV1] {
+        self.hash_observations
+            .as_deref()
+            .unwrap_or(self.observations.as_slice())
     }
 
     /// 返回 deletion-证据市场身份在稳定订单。

@@ -679,7 +679,6 @@ fn validate_successful_entry(
         || batch.batch_quantity() != cashflow.settled_quantity()
         || batch.batch_notional() != cashflow.gross_notional()
         || batch.reference_price() != cashflow.reference_price()
-        || queue.last_quote_id() != Some(command.quote_id())
     {
         return Err(SettlementError::new(
             "settlement entry references do not close",

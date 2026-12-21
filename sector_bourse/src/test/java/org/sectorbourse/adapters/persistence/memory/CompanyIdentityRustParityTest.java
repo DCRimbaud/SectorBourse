@@ -1,6 +1,8 @@
 /*
  * 测试职责：比对 Java 公司身份与 observation 和共享 Rust fixture。
  * 边界：只读丢弃式 fixture，不启动 runtime、不接触游戏存档。
+ * 当前契约：只核对值对象构造得到的身份、事件、批次与快照哈希；Java 不编码或解码规范快照文本。
+ * 最近修改：2026-12-21。
  */
 package org.sectorbourse.adapters.persistence.memory;
 
@@ -8,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Collections;
@@ -184,9 +185,6 @@ class CompanyIdentityRustParityTest {
     assertEquals(fixture.getProperty("BatchHash"), batchRecord.batchHash());
     assertEquals(fixture.getProperty("BatchRecordHash"), batchRecord.recordHash());
     assertEquals(fixture.getProperty("SnapshotHash"), snapshot.stateHash());
-    String source = loadText("rust/fixtures/company/company-lifecycle-snapshot-v1.json");
-    assertEquals(source, CompanyLifecycleSnapshotCodec.encode(snapshot));
-    assertEquals(snapshot.stateHash(), CompanyLifecycleSnapshotCodec.decode(source).stateHash());
   }
 
   private static Properties loadFixture(String path) throws IOException {
@@ -195,10 +193,6 @@ class CompanyIdentityRustParityTest {
       properties.load(input);
     }
     return properties;
-  }
-
-  private static String loadText(String path) throws IOException {
-    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
   }
 
   private static String repeat(String value) {

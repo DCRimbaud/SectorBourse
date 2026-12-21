@@ -1,6 +1,8 @@
 // 不可变的有符号百万分率（ppm）值对象，一般范围 [-100000000, 100000000]。
-// ofPpm 创建一般比率，ofUnitInterval 创建单位区间因子并额外限制在 [0, 1000000]。
+// ofPpm 创建一般比率，ofUnitInterval 创建单位区间因子并额外限制在 [0, 1000000]；
+// fromAuthoritativePpm 只用于 Rust 已校验 typed wire 的原样值映射，不重复范围校验。
 // RATIO_DENOMINATOR=1000000 为单位区间比值的固定分母，越界抛出 IllegalArgumentException。
+// 最近修改：2026-12-21。
 
 package org.sectorbourse.contracts.market;
 
@@ -58,6 +60,18 @@ public final class RatePpm implements Comparable<RatePpm> {
     if (ppm < 0L || ppm > UNIT_INTERVAL_MAX_PPM) {
       throw new IllegalArgumentException("unit-interval rate ppm must be in [0, 1000000]");
     }
+    return new RatePpm(ppm);
+  }
+
+  /**
+   * 按 Rust 权威 wire 已校验的 ppm 值原样重建不可变值。
+   *
+   * <p>本工厂不重复范围校验，调用方只可用于已经由 Rust 校验过的协议字段映射。
+   *
+   * @param ppm Rust 已校验的 ppm
+   * @return 携带该 ppm 的不可变值
+   */
+  public static RatePpm fromAuthoritativePpm(long ppm) {
     return new RatePpm(ppm);
   }
 

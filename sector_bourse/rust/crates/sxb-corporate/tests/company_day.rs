@@ -1,0 +1,574 @@
+//! 测试职责：验证公司日原子事务域、停产基线、快照恢复和拒绝路径。
+//! 边界：只使用内存域模型，不访问游戏对象、正式存档或外部服务。
+//! 最近修改：2026-12-20。
+
+use sxb_corporate::CompanyLifecyclePolicyV1;
+use sxb_corporate::{
+    decode_company_day_snapshot, decode_industry_disruption_ledger, encode_company_day_snapshot,
+    encode_company_lifecycle_snapshot, encode_industry_disruption_ledger, CompanyCatalogEntryV1,
+    CompanyCatalogV1, CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyDayReasonCodeV1,
+    CompanyDaySnapshotV1, CompanyMarketObservationV1, CompanyMarketOwnership,
+    CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
+    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
+    ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
+};
+use sxb_types::RatePpm;
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+#[test]
+fn shutdown_ledger_matches_legacy_hashes_and_round_trips() -> TestResult {
+    let day_zero_empty = IndustryDisruptionLedgerSnapshotV1::new(0, Vec::new())?;
+    assert_eq!(
+        day_zero_empty.observation_hash(),
+        "d10ed68bd973e0c97cb8c88692a26b407d1916876ff8f74485c2a9a6d060283f"
+    );
+    assert_eq!(
+        day_zero_empty.state_hash(),
+        "eda14ff1c4b1969136f719b3e33fe07b021472485cdba903ee6565fd209add72"
+    );
+
+    let empty = IndustryDisruptionLedgerSnapshotV1::empty()?;
+    assert!(empty.is_empty());
+    assert_eq!(-1, empty.last_game_day());
+    assert_eq!("", empty.observation_hash());
+    let empty_company_day = CompanyDaySnapshotV1::empty()?;
+    assert_eq!(
+        decode_company_day_snapshot(&encode_company_day_snapshot(&empty_company_day)?)?,
+        empty_company_day
+    );
+
+    let first = evidence("market-b:industry-b", Some(20), Some(2_000), true)?;
+    let second = evidence("market-a:industry-a", Some(10), Some(1_000), false)?;
+    let ledger = IndustryDisruptionLedgerSnapshotV1::new(1, vec![first, second])?;
+    assert_eq!("market-a:industry-a", ledger.facilities()[0].facility_id());
+    assert_eq!("market-b:industry-b", ledger.facilities()[1].facility_id());
+
+    let encoded = encode_industry_disruption_ledger(&ledger)?;
+    assert_eq!(decode_industry_disruption_ledger(&encoded)?, ledger);
+    assert!(decode_industry_disruption_ledger(&encoded.replacen(
+        "\"last_game_day\":1",
+        "\"last_game_day\":2",
+        1
+    ))
+    .is_err());
+    Ok(())
+}
+
+#[test]
+fn company_day_applies_replays_snapshots_and_rolls_back_atomically() -> TestResult {
+    let policy = policy()?;
+    let batch = batch(
+        "company-batch-day-1",
+        "company-scan-day-1",
+        0,
+        1,
+        false,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let first_evidence = evidence("market-a:industry-a", Some(30_000), Some(60_000), false)?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let before = domain.capture_snapshot()?;
+
+    let observation = sxb_corporate::CompanyDayObservationV1::new(
+        batch.clone(),
+        policy.clone(),
+        1,
+        vec![first_evidence.clone()],
+    );
+    let mut candidate = domain.prepare(&observation)?;
+    assert_eq!(
+        candidate.result().status(),
+        CompanyDayMutationStatusV1::Applied
+    );
+    assert_eq!(
+        candidate.result().shutdown_baseline(),
+        ShutdownBaselineDispositionV1::Applied
+    );
+    let committed = domain.commit_prepared(&mut candidate)?;
+    assert_eq!(committed.status(), CompanyDayMutationStatusV1::Applied);
+    assert!(candidate.is_published());
+    assert_eq!(domain.lifecycle().all().len(), 1);
+    assert_eq!(domain.shutdown_baseline().last_game_day(), 1);
+    let after = domain.capture_snapshot()?;
+    assert_ne!(after.state_hash(), before.state_hash());
+
+    domain.rollback_prepared(&mut candidate)?;
+    assert!(!candidate.is_published());
+    assert_eq!(domain.capture_snapshot()?, before);
+
+    let mut candidate = domain.prepare(&observation)?;
+    domain.commit_prepared(&mut candidate)?;
+    assert_eq!(domain.capture_snapshot()?, after);
+
+    let replay = domain.observe(&observation)?;
+    assert_eq!(replay.status(), CompanyDayMutationStatusV1::Replayed);
+    assert_eq!(
+        replay.shutdown_baseline(),
+        ShutdownBaselineDispositionV1::Replayed
+    );
+    assert_eq!(domain.capture_snapshot()?, after);
+
+    let encoded = encode_company_day_snapshot(&after)?;
+    let decoded = decode_company_day_snapshot(&encoded)?;
+    assert_eq!(decoded, after);
+    let restored = CompanyDayDomainV1::restore(decoded, CompanyCatalogV1::empty())?;
+    assert_eq!(restored.capture_snapshot()?, after);
+
+    let legacy_lifecycle =
+        encode_company_lifecycle_snapshot(&domain.lifecycle().capture_snapshot()?)?;
+    let legacy_wrapped = decode_company_day_snapshot(&legacy_lifecycle)?;
+    assert!(legacy_wrapped.shutdown_baseline().is_empty());
+    assert_eq!(
+        legacy_wrapped.lifecycle().state_hash(),
+        after.lifecycle().state_hash()
+    );
+    Ok(())
+}
+
+#[test]
+fn company_day_rejects_old_day_missing_market_duplicate_and_conflicts_without_mutation(
+) -> TestResult {
+    let policy = policy()?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let day_two = batch(
+        "company-batch-day-2",
+        "company-scan-day-2",
+        0,
+        2,
+        false,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let applied = domain.observe_day(
+        &day_two,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::Complete(vec![evidence(
+            "market-a:industry-a",
+            Some(30_000),
+            Some(60_000),
+            false,
+        )?]),
+    )?;
+    assert_eq!(applied.status(), CompanyDayMutationStatusV1::Applied);
+    let committed = domain.capture_snapshot()?;
+
+    let old_day = batch(
+        "company-batch-day-1-late",
+        "company-scan-day-1-late",
+        0,
+        1,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let old_result = domain.observe_day(
+        &old_day,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(
+        old_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::GameDayRegressed)
+    );
+    assert_eq!(domain.capture_snapshot()?, committed);
+
+    let missing = batch(
+        "company-batch-missing",
+        "company-scan-missing",
+        1,
+        3,
+        true,
+        Vec::new(),
+        Vec::new(),
+    )?;
+    let missing_result = domain.observe_day(
+        &missing,
+        &policy,
+        3,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(
+        missing_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::MarketCoverageMissing)
+    );
+    assert_eq!(domain.capture_snapshot()?, committed);
+
+    let overlapping = batch(
+        "company-batch-overlap",
+        "company-scan-overlap",
+        1,
+        3,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        vec!["market-a".to_owned()],
+    )?;
+    let overlap_result = domain.observe_day(
+        &overlapping,
+        &policy,
+        3,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(
+        overlap_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::OverlappingMarketEvidence)
+    );
+
+    let duplicate = batch(
+        "company-batch-duplicate",
+        "company-scan-duplicate",
+        1,
+        3,
+        true,
+        vec![
+            observation("market-a", "instance-a")?,
+            observation("market-a", "instance-b")?,
+        ],
+        Vec::new(),
+    )?;
+    let duplicate_result = domain.observe_day(
+        &duplicate,
+        &policy,
+        3,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(
+        duplicate_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::DuplicateMarketObservation)
+    );
+
+    let same_day = batch(
+        "company-batch-day-2-second",
+        "company-scan-day-2-second",
+        1,
+        2,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let same_day_conflict = domain.observe_day(
+        &same_day,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::Complete(vec![evidence(
+            "market-a:industry-a",
+            Some(40_000),
+            Some(60_000),
+            false,
+        )?]),
+    )?;
+    assert_eq!(
+        same_day_conflict.reason_code(),
+        Some(CompanyDayReasonCodeV1::ShutdownDayConflict)
+    );
+    assert_eq!(domain.capture_snapshot()?, committed);
+
+    let conflicting_batch = batch_with_key(
+        "company-batch-day-2",
+        "company-batch-day-2",
+        1,
+        2,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let idempotency = domain.observe_day(
+        &conflicting_batch,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(idempotency.status(), CompanyDayMutationStatusV1::Conflict);
+    assert_eq!(
+        idempotency.reason_code(),
+        Some(CompanyDayReasonCodeV1::IdempotencyConflict)
+    );
+    assert_eq!(domain.capture_snapshot()?, committed);
+    Ok(())
+}
+
+#[test]
+fn company_day_enforces_capture_order_baseline_ahead_and_catalog_identity() -> TestResult {
+    let policy = policy()?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let first = batch(
+        "company-batch-seq",
+        "company-scan-seq",
+        5,
+        1,
+        false,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    domain.observe_day(
+        &first,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    let out_of_order = batch(
+        "company-batch-seq-old",
+        "company-scan-seq-old",
+        5,
+        1,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let out_of_order_result = domain.observe_day(
+        &out_of_order,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(
+        out_of_order_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::CaptureSequenceOutOfOrder)
+    );
+
+    let lifecycle = domain.lifecycle().capture_snapshot()?;
+    let ahead_ledger = IndustryDisruptionLedgerSnapshotV1::new(10, Vec::new())?;
+    let ahead_snapshot = CompanyDaySnapshotV1::new(lifecycle, ahead_ledger)?;
+    let mut ahead_domain = CompanyDayDomainV1::restore(ahead_snapshot, CompanyCatalogV1::empty())?;
+    let next = batch(
+        "company-batch-ahead",
+        "company-scan-ahead",
+        0,
+        2,
+        true,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let ahead_result = ahead_domain.observe_day(
+        &next,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::Complete(Vec::new()),
+    )?;
+    assert_eq!(
+        ahead_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::ShutdownDayRegressed)
+    );
+
+    let invalid_catalog_entry = CompanyCatalogEntryV1::new(
+        "company.v1.not-derived".to_owned(),
+        "profile-a".to_owned(),
+        "vanilla".to_owned(),
+        "hegemony".to_owned(),
+        "industry".to_owned(),
+        "天工集团".to_owned(),
+        "Tiangong".to_owned(),
+        "TG01".to_owned(),
+        "builtin".to_owned(),
+        "active".to_owned(),
+    )?;
+    let invalid_catalog = CompanyCatalogV1::of(vec![invalid_catalog_entry])?;
+    let mut invalid_domain = CompanyDayDomainV1::new(invalid_catalog)?;
+    let valid_batch = batch(
+        "company-batch-catalog",
+        "company-scan-catalog",
+        0,
+        1,
+        false,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    let catalog_result = invalid_domain.observe_day(
+        &valid_batch,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(
+        catalog_result.reason_code(),
+        Some(CompanyDayReasonCodeV1::CatalogIdentityMismatch)
+    );
+    Ok(())
+}
+
+#[test]
+fn snapshot_tamper_and_restore_failure_keep_old_state() -> TestResult {
+    let snapshot = CompanyDaySnapshotV1::empty()?;
+    let encoded = encode_company_day_snapshot(&snapshot)?;
+    let tampered = encoded.replacen(snapshot.state_hash(), &"0".repeat(64), 1);
+    assert!(decode_company_day_snapshot(&tampered).is_err());
+
+    let mut legacy: serde_json::Value = serde_json::from_str(&encoded)?;
+    legacy
+        .as_object_mut()
+        .ok_or("snapshot was not an object")?
+        .remove("shutdown_baseline");
+    assert_eq!(decode_company_day_snapshot(&legacy.to_string())?, snapshot);
+
+    let domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let before = domain.capture_snapshot()?;
+    assert_eq!(domain.capture_snapshot()?, before);
+    Ok(())
+}
+
+#[test]
+fn deletion_evidence_closes_known_market_without_rewriting_shutdown_baseline() -> TestResult {
+    let policy = policy()?;
+    let mut domain = CompanyDayDomainV1::new(CompanyCatalogV1::empty())?;
+    let first = batch(
+        "company-batch-closure-1",
+        "company-scan-closure-1",
+        0,
+        1,
+        false,
+        vec![observation("market-a", "instance-a")?],
+        Vec::new(),
+    )?;
+    domain.observe_day(
+        &first,
+        &policy,
+        1,
+        ShutdownBaselineObservationV1::Complete(vec![evidence(
+            "market-a:industry-a",
+            Some(30_000),
+            Some(60_000),
+            false,
+        )?]),
+    )?;
+    let baseline_before = domain.shutdown_baseline().clone();
+    let deletion = batch(
+        "company-batch-closure-2",
+        "company-scan-closure-2",
+        0,
+        2,
+        true,
+        Vec::new(),
+        vec!["market-a".to_owned()],
+    )?;
+    let result = domain.observe_day(
+        &deletion,
+        &policy,
+        2,
+        ShutdownBaselineObservationV1::NotObserved,
+    )?;
+    assert_eq!(result.status(), CompanyDayMutationStatusV1::Applied);
+    assert_eq!(
+        result.shutdown_baseline(),
+        ShutdownBaselineDispositionV1::Unchanged
+    );
+    assert_eq!(domain.shutdown_baseline(), &baseline_before);
+    assert!(domain
+        .lifecycle()
+        .all()
+        .first()
+        .is_some_and(|state| !state.missing_market_ids().is_empty()));
+    Ok(())
+}
+
+fn policy() -> Result<CompanyLifecyclePolicyV1, Box<dyn std::error::Error>> {
+    Ok(CompanyLifecyclePolicyV1::new(
+        1,
+        1,
+        "company-day-test-v1".to_owned(),
+        2,
+        100,
+        200,
+        RatePpm::from_unit_interval(500_000)?,
+        true,
+        1,
+        RatePpm::from_unit_interval(600_000)?,
+        200,
+        300,
+        2,
+        2,
+        2,
+        1,
+        2,
+        3,
+        RatePpm::from_unit_interval(400_000)?,
+        RatePpm::from_unit_interval(250_000)?,
+        2,
+    )?)
+}
+
+fn observation(
+    market_id: &str,
+    instance_id: &str,
+) -> Result<CompanyMarketObservationV1, Box<dyn std::error::Error>> {
+    Ok(CompanyMarketObservationV1::new(
+        market_id.to_owned(),
+        instance_id.to_owned(),
+        "a".repeat(64),
+        Some("hegemony".to_owned()),
+        CompanyMarketOwnership::Npc,
+        CompanyMarketVisibility::Visible,
+        "heavy_industry".to_owned(),
+        true,
+        RatePpm::from_unit_interval(800_000)?,
+        1_000,
+        2_000,
+        true,
+        true,
+        1,
+        false,
+    )?)
+}
+
+fn batch(
+    idempotency_key: &str,
+    scan_id: &str,
+    capture_sequence: u64,
+    game_day: u64,
+    baseline_ready: bool,
+    observations: Vec<CompanyMarketObservationV1>,
+    deletion_evidence_market_ids: Vec<String>,
+) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
+    batch_with_key(
+        idempotency_key,
+        scan_id,
+        capture_sequence,
+        game_day,
+        baseline_ready,
+        observations,
+        deletion_evidence_market_ids,
+    )
+}
+
+fn batch_with_key(
+    idempotency_key: &str,
+    scan_id: &str,
+    capture_sequence: u64,
+    game_day: u64,
+    baseline_ready: bool,
+    observations: Vec<CompanyMarketObservationV1>,
+    deletion_evidence_market_ids: Vec<String>,
+) -> Result<CompanyObservationBatchV1, Box<dyn std::error::Error>> {
+    Ok(CompanyObservationBatchV1::new(
+        scan_id.to_owned(),
+        idempotency_key.to_owned(),
+        capture_sequence,
+        game_day,
+        CompanyScanStatus::Complete,
+        true,
+        baseline_ready,
+        1,
+        "b".repeat(64),
+        observations,
+        deletion_evidence_market_ids,
+    )?)
+}
+
+fn evidence(
+    facility_id: &str,
+    income: Option<i64>,
+    remaining: Option<i64>,
+    functional: bool,
+) -> Result<IndustryDisruptionFacilityEvidenceV1, Box<dyn std::error::Error>> {
+    Ok(IndustryDisruptionFacilityEvidenceV1::new(
+        facility_id.to_owned(),
+        income,
+        remaining,
+        Some(0),
+        Some(0),
+        functional,
+        !functional,
+    )?)
+}

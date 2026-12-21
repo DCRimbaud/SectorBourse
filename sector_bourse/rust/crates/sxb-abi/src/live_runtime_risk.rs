@@ -20,7 +20,9 @@ use super::{
     Observation,
 };
 use serde::{Deserialize, Serialize};
-use sxb_application::{LiveCashStockRuntimeV1, LiveRuntimeError, LiveRuntimeErrorCode};
+use sxb_application::{
+    LiveCashStockRuntimeV1, LiveMarketViewV1, LiveRuntimeError, LiveRuntimeErrorCode,
+};
 use sxb_orders::ReservationKind;
 use sxb_risk::{CircuitBreakerStateV1, StockRiskPolicyV1, StockRiskResultV1};
 use sxb_types::Price;
@@ -159,7 +161,12 @@ pub(super) fn read_risk(handle_id: u64, source: &str) -> String {
                 request.expected_sequence,
                 &observation,
             )?;
-            let result = build_risk_result(&entry.committed.runtime, request, &observation)?;
+            let result = build_risk_result(
+                &entry.committed.runtime,
+                entry.committed.market.view(),
+                request,
+                &observation,
+            )?;
             let status = if result.snapshot.is_some() {
                 "RISK_AVAILABLE"
             } else {
@@ -183,6 +190,7 @@ pub(super) fn read_risk(handle_id: u64, source: &str) -> String {
 
 fn build_risk_result(
     runtime: &LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     request: RiskReadRequest,
     observation: &Observation,
 ) -> Result<RiskReadResult, LiveFailure> {
@@ -211,12 +219,13 @@ fn build_risk_result(
     }
     let policy_hash = policy.policy_hash().to_owned();
     let result = runtime
-        .stock_risk_result(&request.account_id)
+        .stock_risk_result(&request.account_id, market)
         .map_err(|error| map_runtime_risk_failure(error, observation))?;
     let risk_account_projection = if request.include_risk_account_projection {
         Some(build_risk_account_projection(
             runtime,
             &request.account_id,
+            market,
             request.borrow_instrument_id.as_deref(),
             &result,
             observation,
@@ -228,16 +237,40 @@ fn build_risk_result(
         result,
         request.risk_policy_id.clone(),
         policy_hash,
-        u64::from(runtime.ticks_per_day()),
+        u64::from(market.ticks_per_day()),
     );
     result.risk_account_projection = risk_account_projection;
-    result.circuit_breakers = circuit_breaker_views(runtime, observation)?;
+    result.circuit_breakers = circuit_breaker_views(runtime, market, observation)?;
     Ok(result)
+}
+
+pub(super) fn committed_risk_json(
+    runtime: &LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
+    account_id: &str,
+    observation: &Observation,
+) -> Result<(bool, serde_json::Value), LiveFailure> {
+    let request = RiskReadRequest {
+        expected_generation: observation.generation.clone(),
+        expected_sequence: observation.sequence,
+        account_id: account_id.to_owned(),
+        risk_policy_id: FIXED_RISK_POLICY_ID.to_owned(),
+        include_risk_account_projection: true,
+        borrow_instrument_id: None,
+    };
+    let result = build_risk_result(runtime, market, request, observation)?;
+    let available = result.snapshot.is_some();
+    let value = serde_json::to_value(result).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-RISK-SERIALIZE", observation.clone())
+            .diagnostic_with(error.to_string())
+    })?;
+    Ok((available, value))
 }
 
 fn build_risk_account_projection(
     runtime: &LiveCashStockRuntimeV1,
     account_id: &str,
+    _market: LiveMarketViewV1<'_>,
     borrow_instrument_id: Option<&str>,
     risk_result: &StockRiskResultV1,
     observation: &Observation,
@@ -406,16 +439,17 @@ fn risk_read_result_with_ticks(
 
 fn circuit_breaker_views(
     runtime: &LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     observation: &Observation,
 ) -> Result<Vec<RiskCircuitBreakerView>, LiveFailure> {
-    if runtime.quotes().len() > MAX_CIRCUIT_BREAKER_EVIDENCE {
+    if market.instrument_count() > MAX_CIRCUIT_BREAKER_EVIDENCE {
         return Err(risk_failure(
             "SXB-LIVE-RISK-BREAKER",
             observation,
             "circuit breaker evidence exceeds the response limit",
         ));
     }
-    if runtime.circuit_breaker_states().len() != runtime.quotes().len() {
+    if runtime.circuit_breaker_states().len() != market.instrument_count() {
         return Err(risk_failure(
             "SXB-LIVE-RISK-BREAKER",
             observation,
@@ -429,16 +463,16 @@ fn circuit_breaker_views(
             "runtime tick exceeds Java long",
         )
     })?;
-    let current_global_tick = i64::try_from(runtime.tick()).map_err(|_| {
+    let current_global_tick = i64::try_from(market.ledger_tick()).map_err(|_| {
         risk_failure(
             "SXB-LIVE-RISK-OVERFLOW",
             observation,
             "global runtime tick exceeds Java long",
         )
     })?;
-    let ticks_per_day = u64::from(runtime.ticks_per_day());
-    let mut views = Vec::with_capacity(runtime.quotes().len());
-    for instrument_id in runtime.quotes().keys() {
+    let ticks_per_day = u64::from(market.ticks_per_day());
+    let mut views = Vec::with_capacity(market.instrument_count());
+    for (instrument_id, _) in market.quotes() {
         let state = runtime
             .circuit_breaker_states()
             .get(instrument_id)
@@ -585,8 +619,6 @@ mod tests {
     };
     use sxb_types::{Money, Price, MAX_PRICE_RAW, MAX_QUANTITY_UNITS, PRICE_SCALE};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
     const REQUEST: &str = include_str!("../../../fixtures/abi/live-risk-read-v1.json");
     const FIXED_RISK_POLICY_HASH: &str =
         "3d1e92f5e496039760a8d26bb31419151ba595e4ae1dc076c23dc205b2c09b7e";
@@ -749,7 +781,7 @@ mod tests {
     #[test]
     fn read_risk_is_available_idempotent_and_read_only() -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let before = response(&super::super::snapshot(handle_id))?;
         let first = response(&super::read_risk(handle_id, REQUEST))?;
@@ -818,7 +850,7 @@ mod tests {
     fn read_risk_projects_account_order_and_borrow_summary(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let request = json!({
             "expectedGeneration": "0000000001",
@@ -951,7 +983,7 @@ mod tests {
     fn read_risk_opcode_dispatches_and_no_position_is_no_exposure(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let request = risk_request(0, "acct-beta", FIXED_RISK_POLICY_ID);
         let response = response(
@@ -988,7 +1020,7 @@ mod tests {
     fn bad_fences_account_policy_and_tamper_do_not_mutate_runtime(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let before = response(&super::super::snapshot(handle_id))?;
 
@@ -1068,7 +1100,7 @@ mod tests {
     fn duplicate_quote_field_or_unknown_request_field_is_rejected(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         for request in [
             REQUEST.replacen(

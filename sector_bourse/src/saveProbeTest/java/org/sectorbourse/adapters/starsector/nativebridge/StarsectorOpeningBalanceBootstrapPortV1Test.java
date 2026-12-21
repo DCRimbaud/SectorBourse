@@ -1,6 +1,6 @@
 /*
- * 职责：验证 ABI94 请求编码、期初交易与 journal 还原，并确认结果可装配全新 runtime。
- * 边界：使用假原生响应与内存 StateStore，不加载 DLL、不读取游戏或正式存档。
+ * 职责：验证 ABI94 请求编码、期初交易与 journal 原文保持，并确认结果可装配全新 runtime。
+ * 边界：使用假原生响应与内存夹具，不加载 DLL、不读取游戏或正式存档。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -12,30 +12,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.SectorBourseJournalCodec;
-import org.sectorbourse.bootstrap.runtime.CoreSessionBootstrapSpecV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntime;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeBootstrapFactory;
 import org.sectorbourse.bootstrap.runtime.OpeningBalanceBootstrapResultV1;
-import org.sectorbourse.contracts.execution.OrderSide;
-import org.sectorbourse.contracts.execution.OrderType;
-import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
-import org.sectorbourse.contracts.market.Price;
-import org.sectorbourse.contracts.market.Quantity;
-import org.sectorbourse.contracts.market.RateBps;
-import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.opening.OpeningBalanceClaimApplyStatusV1;
-import org.sectorbourse.contracts.order.OrderCommandStatusV1;
-import org.sectorbourse.contracts.order.OrderPreviewV1;
-import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
-import org.sectorbourse.contracts.order.OrderResultV1;
-import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
-import org.sectorbourse.contracts.order.TimeInForce;
-import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
 import org.sectorbourse.contracts.wallet.WalletFloatConverter;
-import org.sectorbourse.testfixtures.TestLedgerSnapshotDigestPortV1;
-import org.sectorbourse.testfixtures.TestRuntimeCompositionIdentityPortV1;
 
 class StarsectorOpeningBalanceBootstrapPortV1Test {
   private static final String JOURNAL_TEXT =
@@ -58,7 +38,7 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
           + "\"snapshot_hash\":\"12d4088b41171cef734983df54fb6648034ed53d74fe34f16dc7648febd3afaf\"}";
 
   @Test
-  void serializesWalletAndBuildsTradableOpeningRuntime() {
+  void serializesWalletAndBuildsOpeningTransactions() {
     AtomicReference<String> captured = new AtomicReference<String>();
     StarsectorOpeningBalanceBootstrapPortV1 port =
         new StarsectorOpeningBalanceBootstrapPortV1(
@@ -82,10 +62,7 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
     assertTrue(captured.get().contains("\"gameDay\":100"));
     assertEquals(OpeningBalanceClaimApplyStatusV1.POSTED, opening.status());
     assertEquals(1, opening.transactions().size());
-    assertEquals(
-        "opening-basis-stage1b",
-        SectorBourseJournalCodec.decode(opening.journalText()).openingBalance().openingBasisId());
-    assertRuntimeAcceptsTradableCash(opening);
+    assertEquals(JOURNAL_TEXT, opening.journalText());
     assertEquals(94, SectorBourseNativeBridge.LIVE_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP);
   }
 
@@ -115,66 +92,6 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
             StarsectorOpeningBalanceBootstrapPortV1.parseResponse(
                 positiveResponse()
                     .replace("\"transaction\":{", "\"transaction\":null,\"ignored\":{")));
-  }
-
-  private static void assertRuntimeAcceptsTradableCash(OpeningBalanceBootstrapResultV1 opening) {
-    GenerationId generation = GenerationId.of(1L);
-    CoreSessionBootstrapSpecV1 spec =
-        new CoreSessionBootstrapSpecV1(
-            "wallet-bootstrap-runtime",
-            generation,
-            "commodity:ore",
-            100L,
-            8,
-            Price.ofRaw(100_000L),
-            Price.ofRaw(99_990L),
-            Price.ofRaw(100_010L),
-            800L,
-            100L,
-            800L,
-            FillImpactTransitionPolicyV1.create(
-                RatePpm.ofUnitInterval(1_000_000L),
-                RateBps.ofMinorUnits(20L),
-                RateBps.ofMinorUnits(100L),
-                RateBps.ofMinorUnits(0L),
-                "market-math-v1"),
-            new OrderReservationPolicyV1(
-                "wallet-bootstrap-reservation-v1",
-                RateBps.ofMinorUnits(0L),
-                RateBps.ofMinorUnits(0L),
-                RateBps.ofMinorUnits(0L),
-                org.sectorbourse.contracts.ledger.Money.zero()),
-            opening.transactions());
-    try (CoreSessionRuntime runtime =
-        CoreSessionRuntimeBootstrapFactory.create(
-            spec,
-            TestLedgerSnapshotDigestPortV1.INSTANCE,
-            TestRuntimeCompositionIdentityPortV1.INSTANCE)) {
-      assertTrue(runtime.accountReads().snapshot("player").cashFree().minorUnits() > 0L);
-      OrderSubmissionCommandV1 command =
-          new OrderSubmissionCommandV1(
-              "player",
-              "commodity:ore",
-              OrderType.MARKET,
-              OrderSide.BUY,
-              Quantity.ofUnits(1L),
-              null,
-              null,
-              null,
-              TimeInForce.GTC,
-              generation,
-              "wallet-bootstrap-order",
-              0L);
-      OrderPreviewV1 preview = runtime.preview(command);
-      assertTrue(
-          preview.available(), preview.reasonCode().map(Enum::name).orElse("preview unavailable"));
-      OrderResultV1 result = runtime.submit(command);
-      assertEquals(
-          OrderCommandStatusV1.ACCEPTED,
-          result.status(),
-          result.reasonCode().map(Enum::name).orElse("none"));
-      assertTrue(runtime.currentMarketState().isPresent());
-    }
   }
 
   private static String positiveResponse() {

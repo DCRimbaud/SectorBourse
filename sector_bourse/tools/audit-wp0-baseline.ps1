@@ -328,22 +328,33 @@ function Get-MaxBoundaryRecords {
             } elseif ($pathAndName -match 'rust/crates/sxb-sim/src/domain\.rs::(DEFAULT_MAX_ACTIVE_ORDERS|MAX_SIM_PRICE_RAW)$') {
                 $classification = 'domain-policy'
                 $reason = 'This is an explicit offline simulation scenario parameter or input-price validity boundary, not a retained production-state cap.'
-            } elseif ($symbol -eq 'POSITION_CLOSE_MAX_PERCENT') {
+            } elseif (
+                $relative -match '^rust/crates/sxb-application/src/(market_day_open_derivation|market_wave_dynamics|player_settings_policy|wallet_credit_limit_policy)\.rs$' -or
+                $relative -match '^rust/crates/sxb-sim/src/(sim_market|margin_short_dividend)\.rs$' -or
+                $pathAndName -match '^rust/crates/sxb-sim/src/domain\.rs::DEFAULT_MAX_ACTIVE_ORDERS$' -or
+                $pathAndName -match '^rust/crates/sxb-(abi|application)/src/(live_runtime_termination|live_market_price_history)\.rs::MAX_(ACCOUNT|INSTRUMENT)_IDENTIFIER_LENGTH$' -or
+                $pathAndName -match '^rust/crates/sxb-abi/src/live_runtime_termination\.rs::MAX_IDEMPOTENCY_KEY_LENGTH$' -or
+                $pathAndName -match '^rust/crates/sxb-positions/src/lib\.rs::MAX_POSITION_VERSION$' -or
+                $pathAndName -match '^rust/crates/sxb-legacy-snapshot-import/src/legacy_sealed_market_codec\.rs::MAX_MULTIPLIER_PPM$'
+            ) {
                 $classification = 'domain-policy'
-                $reason = 'This is the gameplay input percentage boundary for a position close, not a stored collection cap.'
+                $reason = 'This is a configured runtime, market-model, simulation-scenario, version, or single-field validation boundary rather than a retained collection total.'
+            } elseif ($symbol -in @('POSITION_CLOSE_MAX_PERCENT', 'MAX_OFFICIAL_CLOSE_TICKS_PER_DAY')) {
+                $classification = 'domain-policy'
+                $reason = 'This is a gameplay input percentage or configured per-day tick bound, not a stored collection cap.'
             } elseif ($symbol -in @('MAX_SECTOR_CODE_LENGTH', 'POLICY_VERSION_MAXIMUM_CODE_UNITS')) {
                 $classification = 'domain-policy'
                 $reason = 'This bounds a stable sector-code or policy-version input field rather than total business state.'
             } elseif ($symbol -match '^(MAX_VISIBLE_|MAX_INDUSTRY_NAMES_PER_MARKET_LIMIT$)' -or (
                     $isUiPath -and $symbol -match '(VISIBLE|ROWS|COLS|WIDTH|HEIGHT|SPACING|ZOOM|TOAST|GRID|COLUMN|FILTERS|TICKS|HISTORY_DAYS|EVENTS|SOURCES|CENTER_OFFSET|MAX_BODY|VOLUME_BAR|NAMES|TARGET_COMPANIES|CORNER_RADIUS|TOP_MAX|BOTTOM_MAX|GLASS_.*ALPHA|HISTORY_SIZE|INDEX_LEVELS|PRICE_HISTORY|VALUE_LENGTH|TOOLTIP_LENGTH|MAX_EVENTS)' -or
-                    $symbol -match '^(MAX_TABS|MAX_CONTROLS|MAX_ROW_CELLS|MAX_RECENT_CLEAN_MARKS|MAX_RECENT_PRICE_SAMPLES|MAX_DISPLAY_HISTORY_SAMPLES|MAX_TARGET_COMPANIES|MAX_INDEX_LEVELS|MAX_PRICE_HISTORY|MAX_CORNER_RADIUS|TOP_MAX|BOTTOM_MAX)$')
+                    $symbol -match '^(MAX_TABS|MAX_CONTROLS|MAX_ROW_CELLS|MAX_RECENT_CLEAN_MARKS|MAX_RECENT_PRICE_SAMPLES|MAX_DISPLAY_HISTORY_SAMPLES|MAX_TARGET_COMPANIES|MAX_INDEX_LEVELS|MAX_PRICE_HISTORY|MAX_PRICE_HISTORY_READ_SAMPLES|MAX_PRICE_HISTORY_PAGE_SAMPLES|MAX_CORNER_RADIUS|TOP_MAX|BOTTOM_MAX)$')
             ) {
                 $classification = 'viewport'
                 $reason = 'This caps one transient viewport, read projection, or retained layout; complete data must remain scrollable or paged.'
             } elseif ($symbol -match '^(MAX_TOTAL_JAVA_CHARS|DEFAULT_MAX_TOTAL_JAVA_CHARS)$') {
                 $classification = 'forbidden-business-capacity'
                 $reason = 'This is the four-million-character total save rejection budget scheduled for deletion.'
-            } elseif ($symbol -match '^MAX_(COMPANY_(STATES|LIFECYCLE_EVENTS|OBSERVATION_BATCHES|OBJECTS)|TERMINATION_[A-Z0-9_]+|DIVIDEND_(ACTIONS|CLAIMS|PAYMENT_RECEIPTS|PAYMENT_ITEMS|RECEIPTS)|MARGIN_CAPACITY_ACCOUNTS|ORDERS|RECORDS|NAV_SNAPSHOTS_PER_FUND|FUNDS|COMMODITY_(POSITIONS|INTENTS|RECEIPTS|MARKS|EXPIRIES)|QUOTE_(READ_SERIES|MARKETS_PER_OBSERVATION|COMMODITIES|HISTORY_DAYS)|CIRCUIT_BREAKER_EVIDENCE|INDEX_COMPONENTS|OFFICIAL_CLOSE_(DAYS_PER_INSTRUMENT|TICKS_PER_DAY|OBSERVATIONS|SNAPSHOTS|WINDOW_DAYS)|INTENTS|IPO_APPLICATION_BOOK_APPLICATIONS|PRODUCT_INDEX_DEFINITIONS|CURRENT_COMMODITY_CONTRACTS|MARK_CONTRACTS|FACILITIES|SIGNALS|SOURCES|ENTRIES|ACCOUNT_IDENTITIES|COMPONENTS)(_V1)?$') {
+            } elseif ($symbol -match '^MAX_(DIVIDEND_(ACTIONS|CLAIMS|PAYMENT_RECEIPTS|PAYMENT_ITEMS|RECEIPTS)|ORDERS|RECORDS|NAV_SNAPSHOTS_PER_FUND|FUNDS|COMMODITY_(POSITIONS|INTENTS|RECEIPTS|MARKS|EXPIRIES)|QUOTE_(READ_SERIES|MARKETS_PER_OBSERVATION|COMMODITIES|HISTORY_DAYS)|CIRCUIT_BREAKER_EVIDENCE|INDEX_COMPONENTS|INTENTS|IPO_APPLICATION_BOOK_APPLICATIONS|PRODUCT_INDEX_DEFINITIONS|CURRENT_COMMODITY_CONTRACTS|MARK_CONTRACTS|FACILITIES|SIGNALS|SOURCES|ENTRIES|ACCOUNT_IDENTITIES|COMPONENTS)(_V1)?$') {
                 $classification = 'forbidden-business-capacity'
                 $reason = 'This bounds a persistent business, participant, market, or historical collection total and is migration debt unless later proven to be a transport chunk.'
             } elseif ($symbol -match '(CANONICAL_(BYTES|CHARS)|UTF8|UTF16|_BYTES$|_CHARS$|_CHARACTERS$|JSON_CHARACTERS|JSON_UTF8|PAYLOAD|RESPONSE|REQUEST|BUFFER|DECOMPRESSED|PART_BYTES|SNAPSHOT_BYTES|SOURCE_UTF|NESTING_DEPTH|NUMBER_TOKEN_LENGTH|ABSOLUTE_SCALE|MAX_DEPTH$|MAX_CAUSE_DEPTH$|MAX_PLAN_WRITE_COUNT$|MAX_REGISTRY_ENTRIES$|MAX_UI_COMMAND_CLOCK_ALIGNMENT_ROUNDS$|MAX_ATTEMPTS$|MAX_EMITTED$|MAX_QUOTE_HISTORY_DAYS_PER_READ$|DEFAULT_MAX_LENGTH$)') {

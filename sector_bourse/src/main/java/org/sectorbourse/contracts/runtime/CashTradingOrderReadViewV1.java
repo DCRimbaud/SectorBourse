@@ -31,6 +31,8 @@ public final class CashTradingOrderReadViewV1 {
   private final List<SummaryV1> terminalOrders;
   private final CashTradingOrderScopeV1 scope;
   private final List<OrderReadViewV1> orderViews;
+  private final List<OrderReadViewV1> activeOrderViews;
+  private final List<OrderReadViewV1> terminalOrderViews;
   private final boolean completeOrderMaterialized;
 
   /**
@@ -114,6 +116,17 @@ public final class CashTradingOrderReadViewV1 {
     this.terminalOrders = copyOrders(terminalOrders, true, "terminalOrders");
     this.orderViews =
         copyOrderViews(orderViews, accountId, instrumentId, orderId, scope, observation);
+    List<OrderReadViewV1> copiedActive = new ArrayList<OrderReadViewV1>();
+    List<OrderReadViewV1> copiedTerminal = new ArrayList<OrderReadViewV1>();
+    for (OrderReadViewV1 view : this.orderViews) {
+      if (view.order().status().isTerminal()) {
+        copiedTerminal.add(view);
+      } else {
+        copiedActive.add(view);
+      }
+    }
+    this.activeOrderViews = Collections.unmodifiableList(copiedActive);
+    this.terminalOrderViews = Collections.unmodifiableList(copiedTerminal);
     this.completeOrderMaterialized = completeOrderMaterialized;
     TreeSet<String> identities = new TreeSet<String>();
     for (SummaryV1 order : this.activeOrders) {
@@ -198,6 +211,16 @@ public final class CashTradingOrderReadViewV1 {
    */
   public List<OrderReadViewV1> orderViews() {
     return Collections.unmodifiableList(orderViews);
+  }
+
+  /** 返回非终态订单的完整只读视图。 */
+  public List<OrderReadViewV1> activeOrderViews() {
+    return activeOrderViews;
+  }
+
+  /** 返回终态订单的完整只读视图。 */
+  public List<OrderReadViewV1> terminalOrderViews() {
+    return terminalOrderViews;
   }
 
   /**

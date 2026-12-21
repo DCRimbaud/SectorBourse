@@ -194,6 +194,7 @@ pub(crate) fn recall_borrow(handle_id: u64, source: &str) -> String {
                     &request.borrow_id,
                     request.recall_tick,
                     request.buy_in_window_ticks,
+                    entry.committed.market.view(),
                 )
                 .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
             let result_json = serde_json::to_value(RecallResultView {
@@ -247,6 +248,7 @@ pub(crate) fn execute_buy_in(handle_id: u64, source: &str) -> String {
                     &request.borrow_id,
                     request.evidence_hash,
                     request.execution_tick,
+                    entry.committed.market.view(),
                 )
                 .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
             let result =
@@ -275,7 +277,12 @@ pub(crate) fn accrue_borrow_fee(handle_id: u64, source: &str) -> String {
             )?;
             let mut candidate = entry.committed.runtime.clone();
             let result = candidate
-                .accrue_borrow_fee(&request.account_id, &request.borrow_id, request.game_day)
+                .accrue_borrow_fee(
+                    &request.account_id,
+                    &request.borrow_id,
+                    request.game_day,
+                    entry.committed.market.view(),
+                )
                 .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
             let result_json = serde_json::to_value(AccrueBorrowFeeResultView {
                 account_id: result.accrual().account_id().to_owned(),
@@ -578,8 +585,6 @@ mod tests {
     use serde_json::{json, Value};
     use std::sync::{Mutex, MutexGuard};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     fn test_guard() -> MutexGuard<'static, ()> {
@@ -612,7 +617,7 @@ mod tests {
     fn read_borrow_pools_is_read_only_and_filters_account() -> Result<(), Box<dyn std::error::Error>>
     {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let before = response(&super::super::snapshot(handle_id))?;
         let first = response(&super::read_borrow_pools(
@@ -652,7 +657,7 @@ mod tests {
     #[test]
     fn borrow_pool_opcode_and_bad_filters_fail_closed() -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let dispatched = response(
             &dispatch_live_runtime_buffer_operation(

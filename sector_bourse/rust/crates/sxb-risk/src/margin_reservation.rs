@@ -11,10 +11,10 @@
 //!   新命令不得回退 ledgerVersion 或 tick；所有失败在公开 journal 替换前返回，规范哈希覆盖全部持久字段。
 //!
 //! 已知风险：
-//!   已嵌入 live canonical snapshot，但尚未接入 OrderV2 或 typed ABI；状态哈希字段顺序和领域标签
-//!   变化会破坏旧快照兼容。`new_for_policy` 已冻结策略哈希，`new` 仍保留给严格恢复和兼容调用。
+//!   已嵌入 live canonical snapshot 与 live runtime；状态哈希字段顺序或领域标签变化会破坏已有
+//!   快照兼容。`new_for_policy` 冻结规范策略哈希，`new` 用于显式绑定身份。
 //!
-//! 最近修改：2026-12-07 22:35:00 +08:00
+//! 最近修改：2026-12-22 01:40:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 //! 账户级影子保证金容量预占账。
 //!
@@ -66,8 +66,6 @@ pub enum MarginCapacityJournalErrorCode {
     DuplicateOrderId,
     /// 多个账户 journal 复用了同一账户身份。
     DuplicateAccount,
-    /// 账户 journal 数量超过运行时容量上限。
-    AccountLimitExceeded,
     /// 账户 journal 的保存代与 registry 不一致。
     GenerationMismatch,
     /// 同一命令身份被用于不同操作或不同载荷。

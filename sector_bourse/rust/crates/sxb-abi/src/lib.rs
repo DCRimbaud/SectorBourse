@@ -9,11 +9,19 @@
 //! 边界与不变量：
 //!   JNI panic 不得越过 extern 边界；每个 handle 只能由其所属线程使用，generation/sequence
 //!   必须匹配。缓冲区和 handle 只在调用期间借用，返回值必须遵守固定字节上限。
+//!   ABI59/60/89/105 的 NPC bootstrap 估值、估值投影与流动性旧槽位不再分派，调用返回
+//!   STATUS_INVALID_OPERATION；替代入口统一为无状态 ABI126。
+//!   ABI112 ledger snapshot digest 槽位不再分派，任何调用返回 STATUS_INVALID_OPERATION；
+//!   权威账本交易只通过 typed camelCase 对象回传，金额为 minor units、数量为 units。
+//!   公司生命周期命令、只读与迁移共享 camelCase typed 快照对象，由 Rust 重建并校验哈希闭包。
+//!   ABI126 以无状态单入口统一承载 NPC equity bootstrap 计划、fallback 和冻结策略读取。
+//!   ABI129 以无状态单入口统一归一玩家运行时设置并返回逐项回退诊断。
+//!   ABI130 以无状态单入口统一冻结、规范编解码开局配置并核对估值政策版本与哈希。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-20 04:10:00 +08:00
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -31,15 +39,19 @@ use sxb_statestore::{
 };
 mod buffer_bridge;
 mod generation_assembly_shadow;
-mod live_runtime_equity_valuation;
+mod live_runtime_campaign_start_configuration;
+mod live_runtime_company_lifecycle_wire;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
 mod live_runtime_handle;
 mod live_runtime_industry_disruption_valuation;
-mod live_runtime_ledger_snapshot_digest;
+mod live_runtime_ledger_wire;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
+mod live_runtime_npc_equity_bootstrap_plan;
+mod live_runtime_player_settings_policy;
 mod live_runtime_runtime_composition_identity;
+mod live_runtime_wallet_credit_limit_policy;
 mod stateful_shadow;
 
 /// 当前 Sector Bourse 原生 ABI 版本。
@@ -111,8 +123,6 @@ const LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES: jint = 55;
 const LIVE_BUFFER_OPERATION_REKEY_COMPANY_CATALOG_HISTORY: jint = 56;
 const LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION: jint = 57;
 const LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE: jint = 58;
-const LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY: jint = 59;
-const LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION: jint = 60;
 const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE: jint = 61;
 const LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION: jint = 62;
 const LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT: jint = 63;
@@ -141,7 +151,6 @@ const LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK: jint = 85;
 const LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT: jint = 86;
 const LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK: jint = 87;
 const LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS: jint = 88;
-const LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY: jint = 89;
 const LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS: jint = 90;
 const LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY: jint = 91;
 const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL: jint = 92;
@@ -157,15 +166,44 @@ const LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT: jint = 101;
 const LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY: jint = 102;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE: jint = 103;
 const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE: jint = 104;
-const LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION: jint = 105;
 const LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION: jint = 106;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE: jint = 107;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE: jint = 109;
 const LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE: jint = 110;
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET: jint = 111;
-const LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT: jint = 112;
 const LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY: jint = 113;
+const LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME: jint = 114;
+const LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW: jint = 115;
+const LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY: jint = 116;
+const LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION: jint = 117;
+const LIVE_BUFFER_OPERATION_TERMINATION_COMMAND: jint = 118;
+const LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE: jint = 119;
+/// ABI120：把完整 `LiveCommittedStateV1` 导出为单个 `sector_bourse.save` 不透明文本；请求为空，
+/// 不推进 sequence，结果位于 `result.singleKeySnapshot`。
+pub const LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT: jint = 120;
+/// ABI121：把 ABI120 导出的 `SXB1:` 文本作为原样请求，完整解码并通过全部域交叉校验后原子创建
+/// 新 handle，保留 observation 与 sequence；不接受 JSON 包装或旧多字段恢复载荷。
+pub const LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT: jint = 121;
+/// ABI122：从同一 committed observation 返回闭合市场、公司、停产、新闻、账户、订单、风险与
+/// Rust 持有价格历史窗口。
+pub const LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT: jint = 122;
+/// ABI123：以一次 Rust 命令完成 NPC 退市终止事件、参考价、计划、报价、哈希闭合与结算回执。
+pub const LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION: jint = 123;
+/// ABI124：读取 Rust handle 持有的有界 committed 价格历史样本。
+pub const LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY: jint = 124;
+/// ABI125：owner 线程钱包短事务，覆盖 PREPARE、COMPLETE_EFFECT、显式补偿与只读状态。
+pub const LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION: jint = 125;
+/// ABI126：无状态 NPC 股票 bootstrap 计划、公开市场 fallback、估值政策与生命周期策略。
+pub const LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP: jint = 126;
+/// ABI127：无状态解析钱包信用额度策略。
+pub const LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT: jint = 127;
+/// ABI128：无状态判定余额是否符合冻结的钱包信用额度策略。
+pub const LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT: jint = 128;
+/// ABI129：无状态归一玩家可见运行时设置（市场、公司、订单、指数、终端交易与商品合约）。
+pub const LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY: jint = 129;
+/// ABI130：无状态冻结、规范编解码战役开局配置并核对估值政策版本与哈希。
+pub const LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION: jint = 130;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -714,18 +752,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY if handle_id == 0 => {
-            Ok(live_runtime_handle::read_policy_json(request))
-        }
-        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
-        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION if handle_id == 0 => {
-            Ok(live_runtime_handle::evaluate_json(request))
-        }
-        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE if handle_id == 0 => {
             Ok(live_runtime_handle::reference_price_json(request))
         }
@@ -888,12 +914,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY if handle_id == 0 => Ok(
-            live_runtime_handle::project_equity_market_liquidity_json(request),
-        ),
-        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
         LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS if handle_id == 0 => {
             Ok(live_runtime_handle::plan_product_indices_json(request))
         }
@@ -974,12 +994,6 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION if handle_id == 0 => {
-            Ok(live_runtime_equity_valuation::evaluate_json(request))
-        }
-        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION => {
-            Err(buffer_bridge::STATUS_INVALID_REQUEST)
-        }
         LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION if handle_id == 0 => Ok(
             live_runtime_industry_disruption_valuation::evaluate_json(request),
         ),
@@ -1012,14 +1026,79 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT if handle_id == 0 => {
-            Ok(live_runtime_ledger_snapshot_digest::evaluate_json(request))
-        }
-        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT => Err(buffer_bridge::STATUS_INVALID_REQUEST),
         LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY if handle_id == 0 => Ok(
             live_runtime_runtime_composition_identity::evaluate_json(request),
         ),
         LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME if handle_id == 0 => {
+            Ok(live_runtime_handle::bootstrap_host_runtime(request))
+        }
+        LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW => {
+            Ok(live_runtime_handle::committed_host_view(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY => {
+            Ok(live_runtime_handle::observe_company_day(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION => Ok(
+            live_runtime_handle::advance_market_session(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_TERMINATION_COMMAND => {
+            Ok(live_runtime_handle::termination_command(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE => Ok(
+            live_runtime_handle::read_termination_state(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT if request.is_empty() => {
+            Ok(live_runtime_handle::export_committed_snapshot(handle_id))
+        }
+        LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT if handle_id == 0 => {
+            Ok(live_runtime_handle::restore_committed_snapshot(request))
+        }
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT => Ok(
+            live_runtime_handle::read_host_runtime_snapshot(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION => Ok(
+            live_runtime_handle::execute_npc_termination(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY => Ok(
+            live_runtime_handle::read_host_runtime_price_history(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION => Ok(
+            live_runtime_handle::wallet_short_transaction(handle_id, request),
+        ),
+        LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP if handle_id == 0 => Ok(
+            live_runtime_npc_equity_bootstrap_plan::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT if handle_id == 0 => Ok(
+            live_runtime_wallet_credit_limit_policy::resolve_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT if handle_id == 0 => Ok(
+            live_runtime_wallet_credit_limit_policy::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT
+        | LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY if handle_id == 0 => {
+            Ok(live_runtime_player_settings_policy::resolve_json(request))
+        }
+        LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION if handle_id == 0 => Ok(
+            live_runtime_campaign_start_configuration::resolve_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
+        | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
@@ -1039,7 +1118,9 @@ fn is_mutating_live_operation(operation: jint) -> bool {
     matches!(
         operation,
         LIVE_BUFFER_OPERATION_INITIALIZE
+            | LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME
             | LIVE_BUFFER_OPERATION_RESTORE
+            | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT
             | LIVE_BUFFER_OPERATION_SUBMIT
             | LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG
             | LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT
@@ -1069,6 +1150,11 @@ fn is_mutating_live_operation(operation: jint) -> bool {
             | LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY
             | LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY
             | LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND
+            | LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY
+            | LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION
+            | LIVE_BUFFER_OPERATION_TERMINATION_COMMAND
+            | LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION
+            | LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION
             | LIVE_BUFFER_OPERATION_CLOSE
     )
 }
@@ -1187,21 +1273,24 @@ mod tests {
         is_mutating_live_operation, shadow_settlement, sxb_abi_version, ABI_VERSION,
         LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE, LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY,
         LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES,
+        LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION,
         LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC,
+        LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP,
+        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
         LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS,
         LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
         LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE,
         LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
-        LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT,
         LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE,
         LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK,
         LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
-        LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION,
         LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
-        LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
+        LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
+        LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION,
+        LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
         LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT,
         LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST,
         LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION,
@@ -1211,11 +1300,12 @@ mod tests {
         LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS,
         LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE,
         LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK,
-        LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG,
+        LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY, LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG,
         LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES,
         LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION,
         LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT,
         LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION,
+        LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
         LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS,
         LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP,
         LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN,
@@ -1228,7 +1318,6 @@ mod tests {
         LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION,
         LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI, LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW,
         LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY,
-        LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION,
@@ -1240,28 +1329,36 @@ mod tests {
         LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY,
         LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE,
         LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT,
-        LIVE_BUFFER_OPERATION_READ_BORROW_POOLS, LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK,
+        LIVE_BUFFER_OPERATION_READ_BORROW_POOLS, LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW,
+        LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK,
         LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT,
         LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION,
         LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS,
         LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED, LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW,
-        LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY,
+        LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
         LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY,
         LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG, LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES,
-        LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT, LIVE_BUFFER_OPERATION_REPAY_DEBT,
+        LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT,
+        LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE, LIVE_BUFFER_OPERATION_REPAY_DEBT,
         LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES,
         LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY,
         LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY,
+        LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
         LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS,
+        LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
+        LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
         LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS,
         LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY,
         LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY, LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES,
         LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT, LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG,
-        LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT, LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT,
+        LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT, LIVE_BUFFER_OPERATION_TERMINATION_COMMAND,
+        LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT,
         LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE,
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE,
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET,
         LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE,
+        LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION,
     };
 
     const ROOT_JSON: &str = include_str!("../../../fixtures/statestore/root-envelope-v1.json");
@@ -1289,14 +1386,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES, 55);
         assert_eq!(LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION, 57);
         assert_eq!(LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE, 58);
-        assert_eq!(
-            LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY,
-            59
-        );
-        assert_eq!(
-            LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION,
-            60
-        );
         assert_eq!(
             LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
             61
@@ -1343,7 +1432,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT, 86);
         assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK, 87);
         assert_eq!(LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS, 88);
-        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY, 89);
         assert_eq!(LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS, 90);
         assert_eq!(
             LIVE_BUFFER_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY,
@@ -1368,7 +1456,6 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY, 102);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE, 103);
         assert_eq!(LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE, 104);
-        assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_EQUITY_VALUATION, 105);
         assert_eq!(
             LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
             106
@@ -1378,11 +1465,229 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE, 109);
         assert_eq!(LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE, 110);
         assert_eq!(LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET, 111);
-        assert_eq!(LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT, 112);
         assert_eq!(
             LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY,
             113
         );
+        assert_eq!(LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME, 114);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW, 115);
+        assert_eq!(LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY, 116);
+    }
+
+    #[test]
+    fn host_runtime_operations_use_abi_114_to_116() {
+        assert_eq!(LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME, 114);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW, 115);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY, 116);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY
+        ));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn market_and_termination_operations_preserve_abi_117_to_119() {
+        assert_eq!(LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION, 117);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_TERMINATION_COMMAND, 118);
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE, 119);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_TERMINATION_COMMAND
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE
+        ));
+    }
+
+    #[test]
+    fn committed_snapshot_operations_use_abi_120_and_121() {
+        assert_eq!(LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT, 120);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT, 121);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT
+        ));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+                "SXB1:AAAA",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn host_runtime_snapshot_and_termination_operations_use_abi_122_to_124() {
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT, 122);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION, 123);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION
+        ));
+        assert_eq!(LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY, 124);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_PRICE_HISTORY
+        ));
+    }
+
+    #[test]
+    fn wallet_short_transaction_uses_abi_125_and_is_buffered_as_mutating() {
+        assert_eq!(LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION, 125);
+        assert!(is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_WALLET_SHORT_TRANSACTION
+        ));
+    }
+
+    #[test]
+    fn npc_equity_bootstrap_plan_uses_stateless_abi_126() {
+        assert_eq!(LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP, 126);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
+            "{}",
+        )
+        .expect("stateless response");
+        assert!(response.contains("\"diagnosticCode\":\"SXB-NPC-EQUITY-BOOTSTRAP-REQUEST\""));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn wallet_credit_limit_uses_stateless_abi_127_and_128() {
+        assert_eq!(LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT, 127);
+        assert_eq!(LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT, 128);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT
+        ));
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT
+        ));
+        let resolved = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
+            r#"{"configuredExtended":false}"#,
+        )
+        .expect("resolve response");
+        assert!(resolved.contains("\"status\":\"RESOLVED\""));
+        assert!(resolved.contains("\"extended\":false"));
+        let evaluated = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
+            r#"{"policyVersion":"wallet-credit-limit-v1","extended":true,"balanceMinorUnits":0}"#,
+        )
+        .expect("evaluate response");
+        assert!(evaluated.contains("\"allowed\":true"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn player_settings_policy_uses_stateless_abi_129() {
+        assert_eq!(LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY, 129);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY
+        ));
+        let resolved = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
+            r#"{"operation":"MARKET_RUNTIME","settings":{}}"#,
+        )
+        .expect("player settings response");
+        assert!(resolved.contains("\"status\":\"RESOLVED\""));
+        assert!(resolved.contains("\"operation\":\"MARKET_RUNTIME\""));
+        assert!(resolved.contains("\"maximumInstrumentCount\":100"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn campaign_start_configuration_uses_stateless_abi_130() {
+        assert_eq!(LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION, 130);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION
+        ));
+        let frozen = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
+            r#"{"operation":"FREEZE","settings":{}}"#,
+        )
+        .expect("freeze response");
+        assert!(frozen.contains("\"status\":\"RESOLVED\""));
+        assert!(frozen.contains("\"ticksPerDay\":1"));
+        assert!(frozen.contains("\"configurationHash\":"));
+        assert!(frozen.contains("\"canonicalJson\":"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+        let unknown_operation = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
+            r#"{"operation":"UNKNOWN"}"#,
+        )
+        .expect("unknown operation response");
+        assert!(unknown_operation.contains("\"diagnosticCode\":\"SXB-CAMPAIGN-START-REQUEST\""));
     }
 
     #[test]
@@ -1414,9 +1719,25 @@ mod tests {
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY
         ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT
-        ));
+    }
+
+    #[test]
+    fn retired_ledger_digest_abi_112_fails_closed() {
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(0, 112, "{}"),
+            Err(super::buffer_bridge::STATUS_INVALID_OPERATION)
+        );
+    }
+
+    #[test]
+    fn retired_npc_bootstrap_equity_operations_fail_closed() {
+        for operation in [59, 60, 89, 105] {
+            assert_eq!(
+                super::dispatch_live_runtime_buffer_operation(0, operation, "{}"),
+                Err(super::buffer_bridge::STATUS_INVALID_OPERATION),
+                "operation {operation}"
+            );
+        }
     }
 
     #[test]
@@ -1531,12 +1852,6 @@ mod tests {
             LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE
         ));
         assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY
-        ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION
-        ));
-        assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE
         ));
         assert!(!is_mutating_live_operation(
@@ -1645,9 +1960,6 @@ mod tests {
             LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS
         ));
         assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY
-        ));
-        assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS
         ));
         assert!(!is_mutating_live_operation(
@@ -1655,9 +1967,6 @@ mod tests {
         ));
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE
-        ));
-        assert!(!is_mutating_live_operation(
-            LIVE_BUFFER_OPERATION_DIGEST_LEDGER_SNAPSHOT
         ));
         assert!(is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES

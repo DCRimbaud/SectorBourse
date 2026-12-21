@@ -1,6 +1,6 @@
 /*
- * 测试职责：验证 Java 17 live 客户端把保证金多头预览路由到独立 ABI opcode，接受 v5
- * 快照中的股票借券池和合同闭包，并严格绑定统一 committed snapshot 元数据。
+ * 测试职责：验证 Java 17 live 客户端把保证金多头预览路由到独立 ABI opcode，接受当前 v11
+ * 快照并严格绑定统一 committed snapshot 元数据，同时校验借券池只读视图的边界字段。
  * 边界：只使用注入传输和值型 JSON，不加载 DLL、不访问游戏或生产存档。
  * 最近修改：2026-12-19
  */
@@ -25,35 +25,21 @@ import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 class LiveRuntimeClientV1MarginTest {
   private static final String HASH =
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-  private static final String BORROW_CONTRACT =
-      "{\"schemaVersion\":1,\"contract\":{\"schemaVersion\":1,\"borrowId\":\"borrow-a\","
-          + "\"accountId\":\"acct-a\",\"instrumentId\":\"equity:aaa\",\"lenderPoolId\":\"pool-a\","
-          + "\"originalQuantityUnits\":10,\"remainingQuantityUnits\":10,\"dailyFeeRateBps\":50,"
-          + "\"openedTick\":1,\"recallEligibleTick\":3,\"recallTick\":null,"
-          + "\"buyInDeadlineTick\":null,\"buyInTick\":null,\"buyInEvidenceHash\":null,"
-          + "\"status\":\"ACTIVE\",\"closedTick\":null,\"accruals\":[],"
-          + "\"totalAccruedFeeMinorUnits\":0,\"lastAccrualDay\":null,\"lastCloseTick\":null,"
-          + "\"closeRecords\":[]},\"stateHash\":"
-          + "\"1f428a8249c89723c276b7d587e9eea83453781a5a9c5e010b831fd592af75c8\"}";
-  private static final String BORROW_POOL =
-      "{\"schemaVersion\":1,\"pool\":{\"schemaVersion\":1,\"poolId\":\"pool-a\","
-          + "\"instrumentId\":\"equity:aaa\",\"dailyFeeRateBps\":50,\"totalSupplyUnits\":100,"
-          + "\"unencumberedQuantityUnits\":90,\"reservedQuantityUnits\":0,"
-          + "\"borrowedQuantityUnits\":10,\"reservations\":[],\"releasedRequests\":[],"
-          + "\"committedRequests\":[{\"requestId\":\"request-a\",\"borrowId\":\"borrow-a\","
-          + "\"quantityUnits\":10,\"accountId\":\"acct-a\",\"openedTick\":1,"
-          + "\"recallEligibleTick\":3}],\"releaseRecords\":[],\"contractSnapshots\":[\""
-          + BORROW_CONTRACT.replace("\"", "\\\"")
-          + "\"]},\"stateHash\":"
-          + "\"df9edd6a1917da2dc7e510f2e34598f3260695dda4850d0cf3717fe8f176a48b\"}";
-  private static final String SNAPSHOT_V5 =
-      "{\"schema_version\":1,\"canonical_encoding_version\":5,"
+  private static final String SNAPSHOT_V11 =
+      "{\"schema_version\":1,\"canonical_encoding_version\":11,"
           + "\"generation_id\":\"0000000001\",\"day_id\":1,\"tick\":0,"
-          + "\"ticks_per_day\":1,\"max_active_orders\":16,\"reservation_policy\":{},"
-          + "\"quotes\":[{\"instrument_id\":\"equity:aaa\"}],\"account_ids\":[\"acct-a\"],"
-          + "\"ledger\":{},\"positions\":{},\"orders\":{},\"stock_borrow_pools\":["
-          + BORROW_POOL
-          + "],\"tick_consumed\":[],\"day_consumed\":[],\"tick_receipts\":[],"
+          + "\"ticks_per_day\":2,\"max_active_orders\":16,\"reservation_policy\":{"
+          + "\"policy_id\":\"cash-standard\",\"price_buffer_bps\":0,"
+          + "\"impact_buffer_bps\":0,\"fee_rate_bps\":0,\"minimum_fee\":0,"
+          + "\"policy_hash\":\""
+          + HASH
+          + "\"},\"quotes\":[],\"account_ids\":[\"acct-a\"],"
+          + "\"ledger\":{},\"positions\":{},\"orders\":{},"
+          + "\"official_close_history\":{\"schemaVersion\":1,"
+          + "\"policyId\":\"sxb-official-close-tick-median-v1\",\"policyVersion\":1,"
+          + "\"observations\":[],\"snapshots\":[],\"stateHash\":\""
+          + HASH
+          + "\"},\"tick_consumed\":[],\"day_consumed\":[],\"tick_receipts\":[],"
           + "\"state_hash\":\""
           + HASH
           + "\"}";
@@ -118,14 +104,14 @@ class LiveRuntimeClientV1MarginTest {
   }
 
   @Test
-  void acceptsV5SnapshotWithValidatedStockBorrowPool() {
+  void acceptsCurrentV11SnapshotWithoutDuplicateJavaCodecValidation() {
     LiveRuntimeClientV1 client =
-        LiveRuntimeClientV1.initialize(initializedResponse(), new MarginTransport(SNAPSHOT_V5));
+        LiveRuntimeClientV1.initialize(initializedResponse(), new MarginTransport(SNAPSHOT_V11));
 
     LiveRuntimeClientV1.SnapshotResultV1 result = client.snapshot();
 
-    assertTrue(result.snapshotJson().contains("\"canonical_encoding_version\":5"));
-    assertTrue(result.snapshotJson().contains("\"stock_borrow_pools\":["));
+    assertTrue(result.snapshotJson().contains("\"canonical_encoding_version\":11"));
+    assertTrue(result.snapshotJson().contains("\"official_close_history\":{"));
   }
 
   @Test
@@ -140,7 +126,7 @@ class LiveRuntimeClientV1MarginTest {
             + "\"fundRuntimeJson\":null,\"dividendRuntimeJson\":null,"
             + "\"companyLifecycleJson\":null}";
     MarginTransport transport =
-        new MarginTransport(SNAPSHOT_V5, BORROW_POOL_VIEW, metadata, committedHash);
+        new MarginTransport(SNAPSHOT_V11, BORROW_POOL_VIEW, metadata, committedHash);
     LiveRuntimeClientV1 client = LiveRuntimeClientV1.initialize(initializedResponse(), transport);
 
     LiveRuntimeClientV1.SnapshotResultV1 result = client.snapshot();
@@ -165,7 +151,7 @@ class LiveRuntimeClientV1MarginTest {
             + "\"fundRuntimeJson\":null,\"dividendRuntimeJson\":null,"
             + "\"companyLifecycleJson\":null}";
     MarginTransport transport =
-        new MarginTransport(SNAPSHOT_V5, BORROW_POOL_VIEW, metadata, differentObservationHash);
+        new MarginTransport(SNAPSHOT_V11, BORROW_POOL_VIEW, metadata, differentObservationHash);
     LiveRuntimeClientV1 client = LiveRuntimeClientV1.initialize(initializedResponse(), transport);
 
     assertThrows(LiveRuntimeClientException.class, client::snapshot);
@@ -213,31 +199,9 @@ class LiveRuntimeClientV1MarginTest {
   }
 
   @Test
-  void rejectsV5SnapshotWithTamperedBorrowContract() {
-    String tampered =
-        SNAPSHOT_V5.replace(
-            "1f428a8249c89723c276b7d587e9eea83453781a5a9c5e010b831fd592af75c8",
-            "0f428a8249c89723c276b7d587e9eea83453781a5a9c5e010b831fd592af75c8");
-    LiveRuntimeClientV1 client =
-        LiveRuntimeClientV1.initialize(initializedResponse(), new MarginTransport(tampered));
-
-    assertThrows(LiveRuntimeClientException.class, client::snapshot);
-  }
-
-  @Test
-  void rejectsV5SnapshotWithBorrowAccountOutsideRuntime() {
-    String tampered =
-        SNAPSHOT_V5.replace("\"account_ids\":[\"acct-a\"]", "\"account_ids\":[\"acct-b\"]");
-    LiveRuntimeClientV1 client =
-        LiveRuntimeClientV1.initialize(initializedResponse(), new MarginTransport(tampered));
-
-    assertThrows(LiveRuntimeClientException.class, client::snapshot);
-  }
-
-  @Test
   void readsTypedBorrowPoolAndContractView() {
     LiveRuntimeClientV1 client =
-        LiveRuntimeClientV1.initialize(initializedResponse(), new MarginTransport(SNAPSHOT_V5));
+        LiveRuntimeClientV1.initialize(initializedResponse(), new MarginTransport(SNAPSHOT_V11));
 
     java.util.List<org.sectorbourse.contracts.risk.StockBorrowPoolViewV1> pools =
         client.readBorrowPools("acct-a", "equity:aaa");
@@ -254,7 +218,7 @@ class LiveRuntimeClientV1MarginTest {
         BORROW_POOL_VIEW.replace("\"totalSupplyUnits\":100", "\"totalSupplyUnits\":99");
     LiveRuntimeClientV1 client =
         LiveRuntimeClientV1.initialize(
-            initializedResponse(), new MarginTransport(SNAPSHOT_V5, invalidPool));
+            initializedResponse(), new MarginTransport(SNAPSHOT_V11, invalidPool));
 
     assertThrows(
         LiveRuntimeClientException.class, () -> client.readBorrowPools("acct-a", "equity:aaa"));
@@ -375,7 +339,7 @@ class LiveRuntimeClientV1MarginTest {
     private boolean rejectNextMarginPreview;
 
     private MarginTransport() {
-      this(SNAPSHOT_V5, BORROW_POOL_VIEW);
+      this(SNAPSHOT_V11, BORROW_POOL_VIEW);
     }
 
     private MarginTransport(String snapshotDocument) {
@@ -456,16 +420,6 @@ class LiveRuntimeClientV1MarginTest {
     @Override
     public String cancel(long handleId, String requestJson) {
       throw new UnsupportedOperationException("cancel is not used");
-    }
-
-    @Override
-    public String setQuotes(long handleId, String requestJson) {
-      throw new UnsupportedOperationException("quotes are not used");
-    }
-
-    @Override
-    public String advanceTick(long handleId, String requestJson) {
-      throw new UnsupportedOperationException("tick is not used");
     }
 
     @Override

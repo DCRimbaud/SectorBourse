@@ -1,6 +1,5 @@
 /*
- * 测试职责：验证市场时钟到基金绝对 tick 的映射、冻结 NAV 截止点、货币基金版本化估值，
- * 以及综合指数缺失时的失败关闭语义。
+ * 测试职责：验证冻结 NAV 截止点、货币基金版本化估值，以及综合指数缺失时的失败关闭语义。
  * 边界：使用内存 Transport 和 NAV 端口，不加载 DLL、不访问游戏、不写正式存档。
  * 最近修改：2026-12-09 19:30:00 +08:00。
  */
@@ -21,24 +20,6 @@ import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1.
 class RustTradingAuthorityFundNavScheduleTest {
   private static final String HASH =
       "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-
-  @Test
-  void mapsMarketTicksToMonotonicAbsoluteFundTicks() {
-    assertEquals(10L, RustTradingAuthorityV1.fundServiceTick(5L, 0L, 2L));
-    assertEquals(11L, RustTradingAuthorityV1.fundServiceTick(5L, 1L, 2L));
-
-    assertEquals(10L, RustTradingAuthorityV1.fundServiceTick(5L, 0L, 4L));
-    assertEquals(10L, RustTradingAuthorityV1.fundServiceTick(5L, 1L, 4L));
-    assertEquals(11L, RustTradingAuthorityV1.fundServiceTick(5L, 2L, 4L));
-    assertEquals(11L, RustTradingAuthorityV1.fundServiceTick(5L, 3L, 4L));
-
-    assertEquals(10L, RustTradingAuthorityV1.fundServiceTick(5L, 0L, 1L));
-    assertEquals(12L, RustTradingAuthorityV1.fundServiceTick(6L, 0L, 1L));
-    assertThrows(
-        IllegalArgumentException.class, () -> RustTradingAuthorityV1.fundServiceTick(0L, 2L, 2L));
-    assertThrows(
-        IllegalArgumentException.class, () -> RustTradingAuthorityV1.fundServiceTick(0L, 0L, 0L));
-  }
 
   @Test
   void recognizesOnlyFrozenWeeklyCutoffTicks() {

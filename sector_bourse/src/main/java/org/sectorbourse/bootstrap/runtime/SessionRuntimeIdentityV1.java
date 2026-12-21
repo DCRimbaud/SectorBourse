@@ -6,6 +6,7 @@ package org.sectorbourse.bootstrap.runtime;
 
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import org.sectorbourse.contracts.persistence.GenerationId;
@@ -51,6 +52,28 @@ public final class SessionRuntimeIdentityV1 {
     }
     this.componentIds = Collections.unmodifiableMap(copied);
     this.compositionHash = SessionRuntimeText.requireSha256(compositionHash, "compositionHash");
+  }
+
+  /**
+   * 为单个 Rust committed host handle 构造仅保留代际与不透明提交哈希的只读会话身份。
+   *
+   * <p>Java 只保留 generation 和 opaque committed hash 作为读模型 fence 与诊断标记；所有真实组件身份与组合摘要由 Rust live
+   * handle 自身持有。组件标识使用稳定派生值，不参与任何业务计算。
+   *
+   * @param generationId 当前 committed generation
+   * @param committedHash Rust observation 提供的 64 位小写状态哈希
+   * @return host 驱动会话的只读身份
+   */
+  public static SessionRuntimeIdentityV1 committedHost(
+      GenerationId generationId, String committedHash) {
+    Objects.requireNonNull(generationId, "generationId");
+    String runtimeId = "host-" + generationId.value();
+    EnumMap<SessionRuntimeComponentV1, String> componentIds =
+        new EnumMap<SessionRuntimeComponentV1, String>(SessionRuntimeComponentV1.class);
+    for (SessionRuntimeComponentV1 component : SessionRuntimeComponentV1.values()) {
+      componentIds.put(component, runtimeId + "-" + component.name().toLowerCase(Locale.ROOT));
+    }
+    return new SessionRuntimeIdentityV1(runtimeId, generationId, componentIds, committedHash);
   }
 
   /**

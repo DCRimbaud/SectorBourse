@@ -341,12 +341,12 @@ mod tests {
     const COMPANIES_JSON: &str =
         include_str!("../../../fixtures/company/company-lifecycle-snapshot-v1.json");
     const JOURNAL_JSON: &str =
-        include_str!("../../../fixtures/journal/sector-bourse-journal-v1.json");
+        include_str!("../../../fixtures/journal/sector-bourse-journal-empty-wallet-v1.json");
     const ROOT_JSON: &str =
         include_str!("../../../fixtures/statestore/root-envelope-legacy-v1.json");
     const ROOT_WITH_RECOVERY_JSON: &str =
         include_str!("../../../fixtures/statestore/root-envelope-v1.json");
-    const ASSEMBLY_FIXTURE: &str =
+    const LEGACY_ASSEMBLY_FIXTURE: &str =
         include_str!("../../../fixtures/abi/generation-assembly-shadow-request-v1.json");
 
     fn canonical(source: &str) -> &str {
@@ -431,9 +431,8 @@ mod tests {
     fn valid_request_returns_manifest_root_and_root_last_plan(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let generated = valid_request_value()?;
-        let fixture: Value = serde_json::from_str(ASSEMBLY_FIXTURE)?;
-        assert_eq!(generated, fixture);
-        let result: Value = serde_json::from_str(&shadow_generation_assembly(ASSEMBLY_FIXTURE))?;
+        let request = serde_json::to_string(&generated)?;
+        let result: Value = serde_json::from_str(&shadow_generation_assembly(&request))?;
         assert_eq!(result["status"], "ASSEMBLED");
         assert_eq!(result["generation_id"], "0000000001");
         assert_eq!(result["save_attempt_id"], "save-attempt-abi3");
@@ -451,6 +450,15 @@ mod tests {
         assert!(result["root_commit_id"]
             .as_str()
             .is_some_and(|value| value.starts_with("sha256:")));
+        Ok(())
+    }
+
+    #[test]
+    fn populated_legacy_wallet_journal_fixture_is_rejected(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let result: Value =
+            serde_json::from_str(&shadow_generation_assembly(LEGACY_ASSEMBLY_FIXTURE))?;
+        assert_eq!(result["status"], "INVALID_INPUT", "{result}");
         Ok(())
     }
 

@@ -1,0 +1,1288 @@
+//! 公司日原子事务域。
+//!
+//! 本模块把完整每日公司生命周期观察与停产基线原始事实账收进同一个不可变 committed
+//! side domain。每个观察先在候选副本上完成网格覆盖闭合、目录身份、幂等、乱序和旧日回退
+//! 校验，全部通过后才同时发布生命周期与停产基线。
+
+use crate::{
+    category_for_sector, compute_portable_company_id, decode_company_lifecycle_snapshot,
+    encode_company_lifecycle_snapshot, shutdown_baseline::decode_industry_disruption_ledger_value,
+    shutdown_baseline::encode_industry_disruption_ledger, CompanyAggregationKindV1,
+    CompanyCatalogOriginV1, CompanyCatalogV1, CompanyError, CompanyIdentityV1,
+    CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1, CompanyLifecycleMutationStatusV1,
+    CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1, CompanyLifecycleSnapshotV1,
+    CompanyMarketObservationV1, CompanyObservationBatchV1, CompanyScanStatus,
+    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::{Display, Formatter};
+use std::sync::atomic::{AtomicU64, Ordering};
+use sxb_canonical::CanonicalWriter;
+
+const COMPANY_DAY_SCHEMA_VERSION_V1: u32 = 1;
+const COMPANY_DAY_ENCODING_VERSION_V1: u32 = 1;
+const COMPANY_DAY_STATE_HASH_DOMAIN_V1: &str = "SXB_COMPANY_DAY_SNAPSHOT_V1";
+
+static NEXT_COMPANY_DAY_OWNER_ID_V1: AtomicU64 = AtomicU64::new(1);
+
+/// 公司日事务错误类别。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompanyDayErrorCodeV1 {
+    /// 输入字段或原始证据非法。
+    InvalidInput,
+    /// 快照损坏、版本不兼容或哈希不匹配。
+    SnapshotCorrupt,
+    /// 候选来自另一个域所有者。
+    CandidateOwnerMismatch,
+    /// 候选准备后 committed 状态已经推进。
+    CandidateStale,
+    /// 候选已经被发布。
+    CandidateAlreadyPublished,
+    /// 规范编码或哈希计算失败。
+    CanonicalEncoding,
+}
+
+impl CompanyDayErrorCodeV1 {
+    /// 返回稳定诊断码。
+    #[must_use]
+    pub const fn diagnostic_code(self) -> &'static str {
+        match self {
+            Self::InvalidInput => "SXB-COMPANY-DAY-INPUT",
+            Self::SnapshotCorrupt => "SXB-COMPANY-DAY-SNAPSHOT",
+            Self::CandidateOwnerMismatch => "SXB-COMPANY-DAY-OWNER",
+            Self::CandidateStale => "SXB-COMPANY-DAY-STALE",
+            Self::CandidateAlreadyPublished => "SXB-COMPANY-DAY-PUBLISHED",
+            Self::CanonicalEncoding => "SXB-COMPANY-DAY-CANONICAL",
+        }
+    }
+}
+
+/// 公司日事务域错误。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyDayError {
+    code: CompanyDayErrorCodeV1,
+    diagnostic: String,
+}
+
+impl CompanyDayError {
+    /// 创建稳定错误。
+    #[must_use]
+    pub fn new(code: CompanyDayErrorCodeV1, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            diagnostic: message.into(),
+        }
+    }
+
+    /// 返回错误类别。
+    #[must_use]
+    pub const fn code(&self) -> CompanyDayErrorCodeV1 {
+        self.code
+    }
+
+    /// 返回稳定诊断码。
+    #[must_use]
+    pub const fn diagnostic_code(&self) -> &'static str {
+        self.code.diagnostic_code()
+    }
+
+    /// 返回诊断文本。
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.diagnostic
+    }
+}
+
+impl Display for CompanyDayError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}: {}", self.diagnostic_code(), self.diagnostic)
+    }
+}
+
+impl std::error::Error for CompanyDayError {}
+
+impl From<CompanyError> for CompanyDayError {
+    fn from(failure: CompanyError) -> Self {
+        Self::new(
+            CompanyDayErrorCodeV1::SnapshotCorrupt,
+            failure.message().to_owned(),
+        )
+    }
+}
+
+/// 公司日事务的稳定拒绝原因。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompanyDayReasonCodeV1 {
+    /// 批次与显式提交的游戏日不一致。
+    GameDayMismatch,
+    /// 新批次回退到已提交游戏日之前。
+    GameDayRegressed,
+    /// 同一游戏日的捕获序列未严格前进。
+    CaptureSequenceOutOfOrder,
+    /// 每日扫描不是完整启用状态。
+    IncompleteObservation,
+    /// 已有市场基线时 batch 未声明 baseline ready。
+    BaselineNotReady,
+    /// 已提交市场没有出现在观察或显式删除证据中。
+    MarketCoverageMissing,
+    /// 显式删除证据包含生命周期从未见过的市场。
+    UnexpectedDeletionMarket,
+    /// 同一市场同时被声明存在和缺失。
+    OverlappingMarketEvidence,
+    /// 同一目标公司/市场在批次中重复。
+    DuplicateMarketObservation,
+    /// 已提交市场身份变化缺少显式替换证据。
+    MarketIdentityConflict,
+    /// 目录条目或已提交公司身份与目录不一致。
+    CatalogIdentityMismatch,
+    /// 幂等键被不同载荷复用。
+    IdempotencyConflict,
+    /// 生命周期层拒绝了观察。
+    LifecycleRejected,
+    /// 停产观察日与公司日不一致。
+    ShutdownGameDayMismatch,
+    /// 停产基线回退到已提交观察日之前。
+    ShutdownDayRegressed,
+    /// 同一停产观察日出现不同证据。
+    ShutdownDayConflict,
+}
+
+impl CompanyDayReasonCodeV1 {
+    /// 返回稳定持久化名称。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::GameDayMismatch => "GAME_DAY_MISMATCH",
+            Self::GameDayRegressed => "GAME_DAY_REGRESSED",
+            Self::CaptureSequenceOutOfOrder => "CAPTURE_SEQUENCE_OUT_OF_ORDER",
+            Self::IncompleteObservation => "INCOMPLETE_OBSERVATION",
+            Self::BaselineNotReady => "BASELINE_NOT_READY",
+            Self::MarketCoverageMissing => "MARKET_COVERAGE_MISSING",
+            Self::UnexpectedDeletionMarket => "UNEXPECTED_DELETION_MARKET",
+            Self::OverlappingMarketEvidence => "OVERLAPPING_MARKET_EVIDENCE",
+            Self::DuplicateMarketObservation => "DUPLICATE_MARKET_OBSERVATION",
+            Self::MarketIdentityConflict => "MARKET_IDENTITY_CONFLICT",
+            Self::CatalogIdentityMismatch => "CATALOG_IDENTITY_MISMATCH",
+            Self::IdempotencyConflict => "IDEMPOTENCY_CONFLICT",
+            Self::LifecycleRejected => "LIFECYCLE_REJECTED",
+            Self::ShutdownGameDayMismatch => "SHUTDOWN_GAME_DAY_MISMATCH",
+            Self::ShutdownDayRegressed => "SHUTDOWN_DAY_REGRESSED",
+            Self::ShutdownDayConflict => "SHUTDOWN_DAY_CONFLICT",
+        }
+    }
+}
+
+/// 公司日事务状态。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CompanyDayMutationStatusV1 {
+    /// 新状态已经提交。
+    Applied,
+    /// 相同请求已经提交。
+    Replayed,
+    /// 幂等键冲突。
+    Conflict,
+    /// 请求未通过领域校验。
+    Rejected,
+}
+
+impl CompanyDayMutationStatusV1 {
+    /// 返回稳定持久化名称。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::Applied => "APPLIED",
+            Self::Replayed => "REPLAYED",
+            Self::Conflict => "CONFLICT",
+            Self::Rejected => "REJECTED",
+        }
+    }
+}
+
+/// 停产基线在本次公司日事务中的处置。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ShutdownBaselineDispositionV1 {
+    /// 本次未提交停产观察，基线保持原样。
+    Unchanged,
+    /// 新基线已经提交。
+    Applied,
+    /// 相同基线已经存在。
+    Replayed,
+}
+
+impl ShutdownBaselineDispositionV1 {
+    /// 返回稳定持久化名称。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::Unchanged => "UNCHANGED",
+            Self::Applied => "APPLIED",
+            Self::Replayed => "REPLAYED",
+        }
+    }
+}
+
+/// 停产基线输入。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ShutdownBaselineObservationV1 {
+    /// 本次没有完整停产扫描，保留已提交基线。
+    NotObserved,
+    /// 本次包含完整原始设施证据；空列表表示完整观察为空。
+    Complete(Vec<IndustryDisruptionFacilityEvidenceV1>),
+}
+
+/// 一次完整公司日原子观察输入。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyDayObservationV1 {
+    batch: CompanyObservationBatchV1,
+    policy: CompanyLifecyclePolicyV1,
+    game_day: u64,
+    shutdown_baseline: ShutdownBaselineObservationV1,
+}
+
+impl CompanyDayObservationV1 {
+    /// 创建包含完整停产原始证据的公司日观察。
+    #[must_use]
+    pub fn new(
+        batch: CompanyObservationBatchV1,
+        policy: CompanyLifecyclePolicyV1,
+        game_day: u64,
+        shutdown_evidence: Vec<IndustryDisruptionFacilityEvidenceV1>,
+    ) -> Self {
+        Self {
+            batch,
+            policy,
+            game_day,
+            shutdown_baseline: ShutdownBaselineObservationV1::Complete(shutdown_evidence),
+        }
+    }
+
+    /// 创建不推进停产基线的公司日观察。
+    #[must_use]
+    pub fn without_shutdown_baseline(
+        batch: CompanyObservationBatchV1,
+        policy: CompanyLifecyclePolicyV1,
+        game_day: u64,
+    ) -> Self {
+        Self {
+            batch,
+            policy,
+            game_day,
+            shutdown_baseline: ShutdownBaselineObservationV1::NotObserved,
+        }
+    }
+
+    /// 返回生命周期观察批次。
+    #[must_use]
+    pub const fn batch(&self) -> &CompanyObservationBatchV1 {
+        &self.batch
+    }
+
+    /// 返回生命周期策略。
+    #[must_use]
+    pub const fn policy(&self) -> &CompanyLifecyclePolicyV1 {
+        &self.policy
+    }
+
+    /// 返回显式公司日。
+    #[must_use]
+    pub const fn game_day(&self) -> u64 {
+        self.game_day
+    }
+
+    /// 返回停产基线输入。
+    #[must_use]
+    pub const fn shutdown_baseline(&self) -> &ShutdownBaselineObservationV1 {
+        &self.shutdown_baseline
+    }
+}
+
+/// 公司日观察的事务结果。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyDayMutationResultV1 {
+    status: CompanyDayMutationStatusV1,
+    reason_code: Option<CompanyDayReasonCodeV1>,
+    lifecycle_status: Option<CompanyLifecycleMutationStatusV1>,
+    lifecycle_reason_code: Option<CompanyLifecycleReasonCodeV1>,
+    events: Vec<crate::CompanyLifecycleEventV1>,
+    shutdown_baseline: ShutdownBaselineDispositionV1,
+    state_hash: String,
+}
+
+impl CompanyDayMutationResultV1 {
+    fn from_lifecycle(
+        status: CompanyDayMutationStatusV1,
+        reason_code: Option<CompanyDayReasonCodeV1>,
+        lifecycle: Option<&CompanyLifecycleMutationResultV1>,
+        shutdown_baseline: ShutdownBaselineDispositionV1,
+        state_hash: String,
+    ) -> Self {
+        Self {
+            status,
+            reason_code,
+            lifecycle_status: lifecycle.map(CompanyLifecycleMutationResultV1::status),
+            lifecycle_reason_code: lifecycle
+                .and_then(CompanyLifecycleMutationResultV1::reason_code),
+            events: lifecycle.map_or_else(Vec::new, |value| value.events().to_vec()),
+            shutdown_baseline,
+            state_hash,
+        }
+    }
+
+    fn rejected(
+        reason_code: CompanyDayReasonCodeV1,
+        state_hash: &str,
+        lifecycle_status: Option<CompanyLifecycleMutationStatusV1>,
+        lifecycle_reason_code: Option<CompanyLifecycleReasonCodeV1>,
+    ) -> Self {
+        let status = if reason_code == CompanyDayReasonCodeV1::IdempotencyConflict {
+            CompanyDayMutationStatusV1::Conflict
+        } else {
+            CompanyDayMutationStatusV1::Rejected
+        };
+        Self {
+            status,
+            reason_code: Some(reason_code),
+            lifecycle_status,
+            lifecycle_reason_code,
+            events: Vec::new(),
+            shutdown_baseline: ShutdownBaselineDispositionV1::Unchanged,
+            state_hash: state_hash.to_owned(),
+        }
+    }
+
+    /// 返回事务状态。
+    #[must_use]
+    pub const fn status(&self) -> CompanyDayMutationStatusV1 {
+        self.status
+    }
+
+    /// 返回拒绝/冲突原因。
+    #[must_use]
+    pub const fn reason_code(&self) -> Option<CompanyDayReasonCodeV1> {
+        self.reason_code
+    }
+
+    /// 返回生命周期层原始状态。
+    #[must_use]
+    pub const fn lifecycle_status(&self) -> Option<CompanyLifecycleMutationStatusV1> {
+        self.lifecycle_status
+    }
+
+    /// 返回生命周期层原始原因。
+    #[must_use]
+    pub const fn lifecycle_reason_code(&self) -> Option<CompanyLifecycleReasonCodeV1> {
+        self.lifecycle_reason_code
+    }
+
+    /// 返回本次产生或重放的生命周期事件。
+    #[must_use]
+    pub fn events(&self) -> &[crate::CompanyLifecycleEventV1] {
+        &self.events
+    }
+
+    /// 返回停产基线处置。
+    #[must_use]
+    pub const fn shutdown_baseline(&self) -> ShutdownBaselineDispositionV1 {
+        self.shutdown_baseline
+    }
+
+    /// 返回事务完成后的 committed 组合状态哈希。
+    #[must_use]
+    pub fn state_hash(&self) -> &str {
+        &self.state_hash
+    }
+}
+
+/// 公司生命周期与停产基线在同一个 committed side domain 中的不可变快照。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyDaySnapshotV1 {
+    lifecycle: CompanyLifecycleSnapshotV1,
+    shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
+    state_hash: String,
+}
+
+impl CompanyDaySnapshotV1 {
+    /// 从生命周期快照和停产基线构造组合快照。
+    pub fn new(
+        lifecycle: CompanyLifecycleSnapshotV1,
+        shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+    ) -> Result<Self, CompanyDayError> {
+        if lifecycle.recompute_state_hash()? != lifecycle.state_hash() {
+            return Err(corrupted("company lifecycle snapshot hash mismatch"));
+        }
+        let (last_lifecycle_game_day, last_capture_sequence) = lifecycle_watermark(&lifecycle);
+        let mut snapshot = Self {
+            lifecycle,
+            shutdown_baseline,
+            last_lifecycle_game_day,
+            last_capture_sequence,
+            state_hash: String::new(),
+        };
+        snapshot.state_hash = snapshot.compute_state_hash()?;
+        Ok(snapshot)
+    }
+
+    /// 把旧档生命周期快照包装为空停产基线的新组合快照。
+    pub fn from_legacy_lifecycle_snapshot(
+        lifecycle: CompanyLifecycleSnapshotV1,
+    ) -> Result<Self, CompanyDayError> {
+        Self::new(lifecycle, IndustryDisruptionLedgerSnapshotV1::empty()?)
+    }
+
+    /// 创建空组合快照。
+    pub fn empty() -> Result<Self, CompanyDayError> {
+        Self::from_legacy_lifecycle_snapshot(CompanyLifecycleSnapshotV1::empty()?)
+    }
+
+    /// 返回公司生命周期快照。
+    #[must_use]
+    pub const fn lifecycle(&self) -> &CompanyLifecycleSnapshotV1 {
+        &self.lifecycle
+    }
+
+    /// 返回停产基线原始事实账。
+    #[must_use]
+    pub const fn shutdown_baseline(&self) -> &IndustryDisruptionLedgerSnapshotV1 {
+        &self.shutdown_baseline
+    }
+
+    /// 返回已提交生命周期观察的最高游戏日；旧空档返回 `None`。
+    #[must_use]
+    pub const fn last_lifecycle_game_day(&self) -> Option<u64> {
+        self.last_lifecycle_game_day
+    }
+
+    /// 返回最高游戏日上已提交的最大捕获序列。
+    #[must_use]
+    pub const fn last_capture_sequence(&self) -> Option<u64> {
+        self.last_capture_sequence
+    }
+
+    /// 返回组合状态哈希。
+    #[must_use]
+    pub fn state_hash(&self) -> &str {
+        &self.state_hash
+    }
+
+    /// 重新计算组合状态哈希。
+    pub fn recompute_state_hash(&self) -> Result<String, CompanyDayError> {
+        self.compute_state_hash()
+    }
+
+    fn compute_state_hash(&self) -> Result<String, CompanyDayError> {
+        let mut writer =
+            CanonicalWriter::new(COMPANY_DAY_STATE_HASH_DOMAIN_V1).map_err(|failure| {
+                error(
+                    CompanyDayErrorCodeV1::CanonicalEncoding,
+                    format!("company day state hash failed: {failure}"),
+                )
+            })?;
+        hash_text(&mut writer, &COMPANY_DAY_SCHEMA_VERSION_V1.to_string())?;
+        hash_text(&mut writer, &COMPANY_DAY_ENCODING_VERSION_V1.to_string())?;
+        hash_text(&mut writer, self.lifecycle.state_hash())?;
+        hash_text(&mut writer, self.shutdown_baseline.state_hash())?;
+        hash_optional_u64(&mut writer, self.last_lifecycle_game_day)?;
+        hash_optional_u64(&mut writer, self.last_capture_sequence)?;
+        Ok(writer.finish_hex())
+    }
+}
+
+/// 公司生命周期与停产基线共享的 committed side domain。
+#[derive(Clone)]
+pub struct CompanyDayDomainV1 {
+    owner_id: u64,
+    lifecycle: CompanyLifecycleEngineV1,
+    shutdown_baseline: IndustryDisruptionLedgerSnapshotV1,
+}
+
+impl CompanyDayDomainV1 {
+    /// 创建空公司日域。
+    pub fn new(catalog: CompanyCatalogV1) -> Result<Self, CompanyDayError> {
+        Ok(Self {
+            owner_id: NEXT_COMPANY_DAY_OWNER_ID_V1.fetch_add(1, Ordering::Relaxed),
+            lifecycle: CompanyLifecycleEngineV1::new(catalog),
+            shutdown_baseline: IndustryDisruptionLedgerSnapshotV1::empty()?,
+        })
+    }
+
+    /// 从组合快照恢复公司日域，并再次校验目录/身份闭合。
+    pub fn restore(
+        snapshot: CompanyDaySnapshotV1,
+        catalog: CompanyCatalogV1,
+    ) -> Result<Self, CompanyDayError> {
+        validate_catalog_entries(&catalog)?;
+        if snapshot.recompute_state_hash()? != snapshot.state_hash() {
+            return Err(corrupted("company day snapshot state hash mismatch"));
+        }
+        let lifecycle = CompanyLifecycleEngineV1::restore(snapshot.lifecycle.clone(), catalog)?;
+        validate_catalog_identity_closure(&lifecycle)?;
+        Ok(Self {
+            owner_id: NEXT_COMPANY_DAY_OWNER_ID_V1.fetch_add(1, Ordering::Relaxed),
+            lifecycle,
+            shutdown_baseline: snapshot.shutdown_baseline,
+        })
+    }
+
+    /// 捕获同时包含生命周期与停产基线的不可变快照。
+    pub fn capture_snapshot(&self) -> Result<CompanyDaySnapshotV1, CompanyDayError> {
+        CompanyDaySnapshotV1::new(
+            self.lifecycle.capture_snapshot()?,
+            self.shutdown_baseline.clone(),
+        )
+    }
+
+    /// 返回只读公司生命周期引擎。
+    #[must_use]
+    pub const fn lifecycle(&self) -> &CompanyLifecycleEngineV1 {
+        &self.lifecycle
+    }
+
+    /// 返回可变公司生命周期引擎。
+    ///
+    /// 该入口供未来 live handle 在候选副本上执行结算或所有权命令；computed 组合哈希
+    /// 始终由 `capture_snapshot` 重新派生，不缓存可变摘要。
+    pub fn lifecycle_mut(&mut self) -> &mut CompanyLifecycleEngineV1 {
+        &mut self.lifecycle
+    }
+
+    /// 返回只读停产基线原始事实账。
+    #[must_use]
+    pub const fn shutdown_baseline(&self) -> &IndustryDisruptionLedgerSnapshotV1 {
+        &self.shutdown_baseline
+    }
+
+    /// 返回当前 committed 组合状态哈希。
+    pub fn state_hash(&self) -> Result<String, CompanyDayError> {
+        Ok(self.capture_snapshot()?.state_hash().to_owned())
+    }
+
+    /// 准备一次完整公司日事务候选，不修改当前 committed 状态。
+    pub fn prepare(
+        &self,
+        observation: &CompanyDayObservationV1,
+    ) -> Result<CompanyDayCandidateV1, CompanyDayError> {
+        let base_snapshot = self.capture_snapshot()?;
+        let batch = observation.batch();
+        let policy = observation.policy();
+        let game_day = observation.game_day();
+
+        if batch.game_day() != game_day {
+            return Ok(self.rejected_candidate(
+                base_snapshot,
+                CompanyDayReasonCodeV1::GameDayMismatch,
+                None,
+                None,
+            ));
+        }
+
+        if let Some(record) = base_snapshot
+            .lifecycle()
+            .batches()
+            .iter()
+            .find(|record| record.batch().idempotency_key() == batch.idempotency_key())
+        {
+            if record.batch() != batch || record.policy_hash() != policy.policy_hash() {
+                return Ok(self.rejected_candidate(
+                    base_snapshot,
+                    CompanyDayReasonCodeV1::IdempotencyConflict,
+                    Some(CompanyLifecycleMutationStatusV1::Conflict),
+                    Some(CompanyLifecycleReasonCodeV1::IdempotencyConflict),
+                ));
+            }
+            let (baseline, disposition, reject) = validate_shutdown_baseline(
+                &base_snapshot,
+                observation.shutdown_baseline(),
+                game_day,
+            );
+            if let Some(reason) = reject {
+                return Ok(self.rejected_candidate(
+                    base_snapshot,
+                    reason,
+                    Some(CompanyLifecycleMutationStatusV1::Replayed),
+                    None,
+                ));
+            }
+            let baseline = baseline.unwrap_or_else(|| base_snapshot.shutdown_baseline().clone());
+            let after_snapshot =
+                CompanyDaySnapshotV1::new(base_snapshot.lifecycle().clone(), baseline)?;
+            let applied = disposition == ShutdownBaselineDispositionV1::Applied;
+            let status = if applied {
+                CompanyDayMutationStatusV1::Applied
+            } else {
+                CompanyDayMutationStatusV1::Replayed
+            };
+            let result = CompanyDayMutationResultV1 {
+                status,
+                reason_code: None,
+                lifecycle_status: Some(CompanyLifecycleMutationStatusV1::Replayed),
+                lifecycle_reason_code: None,
+                events: record.events().to_vec(),
+                shutdown_baseline: disposition,
+                state_hash: after_snapshot.state_hash().to_owned(),
+            };
+            return Ok(CompanyDayCandidateV1 {
+                owner_id: self.owner_id,
+                base_snapshot,
+                after_snapshot: applied.then_some(after_snapshot),
+                result,
+                published: false,
+            });
+        }
+
+        if batch.scan_status() != CompanyScanStatus::Complete || !batch.adapter_enabled() {
+            return Ok(self.rejected_candidate(
+                base_snapshot,
+                CompanyDayReasonCodeV1::IncompleteObservation,
+                None,
+                None,
+            ));
+        }
+        if let Some(reason) = validate_order(&base_snapshot, batch) {
+            return Ok(self.rejected_candidate(base_snapshot, reason, None, None));
+        }
+
+        if validate_catalog_entries(self.lifecycle.catalog()).is_err()
+            || validate_catalog_identity_closure(&self.lifecycle).is_err()
+        {
+            return Ok(self.rejected_candidate(
+                base_snapshot,
+                CompanyDayReasonCodeV1::CatalogIdentityMismatch,
+                None,
+                None,
+            ));
+        }
+        if let Err(reason) = validate_market_closure(&self.lifecycle, batch) {
+            return Ok(self.rejected_candidate(base_snapshot, reason, None, None));
+        }
+
+        let (candidate_baseline, baseline_disposition, baseline_reject) =
+            validate_shutdown_baseline(&base_snapshot, observation.shutdown_baseline(), game_day);
+        if let Some(reason) = baseline_reject {
+            return Ok(self.rejected_candidate(base_snapshot, reason, None, None));
+        }
+
+        let mut candidate_engine = self.lifecycle.clone();
+        let lifecycle = candidate_engine.observe(batch, policy);
+        match lifecycle.status() {
+            CompanyLifecycleMutationStatusV1::Applied => {
+                let baseline =
+                    candidate_baseline.unwrap_or_else(|| base_snapshot.shutdown_baseline().clone());
+                let after_snapshot =
+                    CompanyDaySnapshotV1::new(candidate_engine.capture_snapshot()?, baseline)?;
+                let result = CompanyDayMutationResultV1::from_lifecycle(
+                    CompanyDayMutationStatusV1::Applied,
+                    None,
+                    Some(&lifecycle),
+                    baseline_disposition,
+                    after_snapshot.state_hash().to_owned(),
+                );
+                Ok(CompanyDayCandidateV1 {
+                    owner_id: self.owner_id,
+                    base_snapshot,
+                    after_snapshot: Some(after_snapshot),
+                    result,
+                    published: false,
+                })
+            }
+            CompanyLifecycleMutationStatusV1::Replayed => {
+                let baseline =
+                    candidate_baseline.unwrap_or_else(|| base_snapshot.shutdown_baseline().clone());
+                let after_snapshot =
+                    CompanyDaySnapshotV1::new(base_snapshot.lifecycle().clone(), baseline)?;
+                let applied = baseline_disposition == ShutdownBaselineDispositionV1::Applied;
+                let result = CompanyDayMutationResultV1::from_lifecycle(
+                    if applied {
+                        CompanyDayMutationStatusV1::Applied
+                    } else {
+                        CompanyDayMutationStatusV1::Replayed
+                    },
+                    None,
+                    Some(&lifecycle),
+                    baseline_disposition,
+                    after_snapshot.state_hash().to_owned(),
+                );
+                Ok(CompanyDayCandidateV1 {
+                    owner_id: self.owner_id,
+                    base_snapshot,
+                    after_snapshot: applied.then_some(after_snapshot),
+                    result,
+                    published: false,
+                })
+            }
+            CompanyLifecycleMutationStatusV1::Conflict => Ok(self.rejected_candidate(
+                base_snapshot,
+                CompanyDayReasonCodeV1::IdempotencyConflict,
+                Some(lifecycle.status()),
+                lifecycle.reason_code(),
+            )),
+            CompanyLifecycleMutationStatusV1::Rejected => Ok(self.rejected_candidate(
+                base_snapshot,
+                CompanyDayReasonCodeV1::LifecycleRejected,
+                Some(lifecycle.status()),
+                lifecycle.reason_code(),
+            )),
+        }
+    }
+
+    /// 按显式字段准备一次完整公司日观察候选。
+    pub fn prepare_day(
+        &self,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+        game_day: u64,
+        shutdown_baseline: ShutdownBaselineObservationV1,
+    ) -> Result<CompanyDayCandidateV1, CompanyDayError> {
+        self.prepare(&CompanyDayObservationV1 {
+            batch: batch.clone(),
+            policy: policy.clone(),
+            game_day,
+            shutdown_baseline,
+        })
+    }
+
+    /// 原子提交此前准备的候选。
+    pub fn commit_prepared(
+        &mut self,
+        candidate: &mut CompanyDayCandidateV1,
+    ) -> Result<CompanyDayMutationResultV1, CompanyDayError> {
+        self.check_candidate_owner(candidate)?;
+        if candidate.published {
+            return Err(error(
+                CompanyDayErrorCodeV1::CandidateAlreadyPublished,
+                "company day candidate was already published",
+            ));
+        }
+        let current = self.capture_snapshot()?;
+        if current != candidate.base_snapshot {
+            return Err(error(
+                CompanyDayErrorCodeV1::CandidateStale,
+                "company day candidate became stale",
+            ));
+        }
+        let Some(after) = candidate.after_snapshot.clone() else {
+            return Ok(candidate.result.clone());
+        };
+        let lifecycle = CompanyLifecycleEngineV1::restore(
+            after.lifecycle.clone(),
+            self.lifecycle.catalog().clone(),
+        )?;
+        self.lifecycle = lifecycle;
+        self.shutdown_baseline = after.shutdown_baseline;
+        candidate.published = true;
+        Ok(candidate.result.clone())
+    }
+
+    /// 回滚已经提交的候选；若观察到后续 committed 状态则拒绝。
+    pub fn rollback_prepared(
+        &mut self,
+        candidate: &mut CompanyDayCandidateV1,
+    ) -> Result<(), CompanyDayError> {
+        self.check_candidate_owner(candidate)?;
+        if !candidate.published {
+            return Ok(());
+        }
+        let Some(after) = candidate.after_snapshot.as_ref() else {
+            return Ok(());
+        };
+        if self.capture_snapshot()? != *after {
+            return Err(error(
+                CompanyDayErrorCodeV1::CandidateStale,
+                "company day rollback observed later state",
+            ));
+        }
+        let restored = CompanyLifecycleEngineV1::restore(
+            candidate.base_snapshot.lifecycle.clone(),
+            self.lifecycle.catalog().clone(),
+        )?;
+        self.lifecycle = restored;
+        self.shutdown_baseline = candidate.base_snapshot.shutdown_baseline.clone();
+        candidate.published = false;
+        Ok(())
+    }
+
+    /// 在一个原子事务中执行公司日观察并立即提交。
+    pub fn observe(
+        &mut self,
+        observation: &CompanyDayObservationV1,
+    ) -> Result<CompanyDayMutationResultV1, CompanyDayError> {
+        let mut candidate = self.prepare(observation)?;
+        self.commit_prepared(&mut candidate)
+    }
+
+    /// 在一个原子事务中执行标准公司日观察并立即提交。
+    pub fn observe_day(
+        &mut self,
+        batch: &CompanyObservationBatchV1,
+        policy: &CompanyLifecyclePolicyV1,
+        game_day: u64,
+        shutdown_baseline: ShutdownBaselineObservationV1,
+    ) -> Result<CompanyDayMutationResultV1, CompanyDayError> {
+        let observation = CompanyDayObservationV1 {
+            batch: batch.clone(),
+            policy: policy.clone(),
+            game_day,
+            shutdown_baseline,
+        };
+        self.observe(&observation)
+    }
+
+    fn check_candidate_owner(
+        &self,
+        candidate: &CompanyDayCandidateV1,
+    ) -> Result<(), CompanyDayError> {
+        if candidate.owner_id != self.owner_id {
+            return Err(error(
+                CompanyDayErrorCodeV1::CandidateOwnerMismatch,
+                "company day candidate belongs to another owner",
+            ));
+        }
+        Ok(())
+    }
+
+    fn rejected_candidate(
+        &self,
+        base_snapshot: CompanyDaySnapshotV1,
+        reason_code: CompanyDayReasonCodeV1,
+        lifecycle_status: Option<CompanyLifecycleMutationStatusV1>,
+        lifecycle_reason_code: Option<CompanyLifecycleReasonCodeV1>,
+    ) -> CompanyDayCandidateV1 {
+        let state_hash = base_snapshot.state_hash().to_owned();
+        CompanyDayCandidateV1 {
+            owner_id: self.owner_id,
+            result: CompanyDayMutationResultV1::rejected(
+                reason_code,
+                &state_hash,
+                lifecycle_status,
+                lifecycle_reason_code,
+            ),
+            base_snapshot,
+            after_snapshot: None,
+            published: false,
+        }
+    }
+}
+
+/// 准备后尚未提交的公司日候选。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CompanyDayCandidateV1 {
+    owner_id: u64,
+    base_snapshot: CompanyDaySnapshotV1,
+    after_snapshot: Option<CompanyDaySnapshotV1>,
+    result: CompanyDayMutationResultV1,
+    published: bool,
+}
+
+impl CompanyDayCandidateV1 {
+    /// 判断候选当前是否已经发布到其 owner。
+    #[must_use]
+    pub const fn is_published(&self) -> bool {
+        self.published
+    }
+
+    /// 返回候选准备时计算的事务结果。
+    #[must_use]
+    pub const fn result(&self) -> &CompanyDayMutationResultV1 {
+        &self.result
+    }
+
+    /// 返回候选基于的 committed 状态哈希。
+    #[must_use]
+    pub fn base_state_hash(&self) -> &str {
+        self.base_snapshot.state_hash()
+    }
+
+    /// 返回候选提交后的预期状态哈希；拒绝或重放无变更时等于基于的状态。
+    #[must_use]
+    pub fn candidate_state_hash(&self) -> &str {
+        self.after_snapshot.as_ref().map_or_else(
+            || self.base_snapshot.state_hash(),
+            CompanyDaySnapshotV1::state_hash,
+        )
+    }
+}
+
+/// 编码公司日组合快照。
+pub fn encode_company_day_snapshot(
+    snapshot: &CompanyDaySnapshotV1,
+) -> Result<String, CompanyDayError> {
+    let lifecycle = encode_company_lifecycle_snapshot(snapshot.lifecycle())?;
+    let baseline_json = encode_industry_disruption_ledger(snapshot.shutdown_baseline())?;
+    let baseline_value: Value = serde_json::from_str(&baseline_json).map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day baseline embedding failed: {failure}"),
+        )
+    })?;
+    let document = CompanyDaySnapshotJson {
+        schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
+        canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
+        lifecycle_snapshot: lifecycle,
+        shutdown_baseline: Some(baseline_value),
+        last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+        last_capture_sequence: snapshot.last_capture_sequence(),
+        state_hash: snapshot.state_hash().to_owned(),
+    };
+    serde_json::to_string(&document).map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day snapshot encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 解码公司日组合快照，并兼容旧档仅含生命周期快照的载荷。
+pub fn decode_company_day_snapshot(source: &str) -> Result<CompanyDaySnapshotV1, CompanyDayError> {
+    let root: Value = serde_json::from_str(source)
+        .map_err(|failure| corrupted(format!("company day snapshot decoding failed: {failure}")))?;
+    let object = root
+        .as_object()
+        .ok_or_else(|| corrupted("company day snapshot must be a JSON object"))?;
+    if !object.contains_key("lifecycle_snapshot") {
+        return decode_company_lifecycle_snapshot(source)
+            .map_err(CompanyDayError::from)
+            .and_then(CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot);
+    }
+    let document: CompanyDaySnapshotJson = serde_json::from_value(root)
+        .map_err(|failure| corrupted(format!("company day snapshot decoding failed: {failure}")))?;
+    if document.schema_version != COMPANY_DAY_SCHEMA_VERSION_V1
+        || document.canonical_encoding_version != COMPANY_DAY_ENCODING_VERSION_V1
+    {
+        return Err(corrupted("company day snapshot version mismatch"));
+    }
+    let lifecycle = decode_company_lifecycle_snapshot(&document.lifecycle_snapshot)?;
+    let had_shutdown_baseline = document
+        .shutdown_baseline
+        .as_ref()
+        .is_some_and(|value| !value.is_null());
+    let shutdown_baseline = match document.shutdown_baseline {
+        Some(value) if !value.is_null() => decode_industry_disruption_ledger_value(value)?,
+        _ => IndustryDisruptionLedgerSnapshotV1::empty()?,
+    };
+    let snapshot = CompanyDaySnapshotV1::new(lifecycle, shutdown_baseline)?;
+    if snapshot.last_lifecycle_game_day() != document.last_lifecycle_game_day
+        || snapshot.last_capture_sequence() != document.last_capture_sequence
+        || snapshot.state_hash() != document.state_hash
+    {
+        return Err(corrupted("company day snapshot watermark or hash mismatch"));
+    }
+    if had_shutdown_baseline && encode_company_day_snapshot(&snapshot)? != source {
+        return Err(corrupted("company day snapshot JSON is not canonical"));
+    }
+    Ok(snapshot)
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompanyDaySnapshotJson {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    lifecycle_snapshot: String,
+    shutdown_baseline: Option<Value>,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
+    state_hash: String,
+}
+
+fn validate_catalog_entries(catalog: &CompanyCatalogV1) -> Result<(), CompanyDayError> {
+    for entry in catalog.entries() {
+        let origin = CompanyCatalogOriginV1::new(
+            entry.source_mod_id().to_owned(),
+            entry.faction_id().to_owned(),
+            entry.category_id().to_owned(),
+            entry.profile_id().to_owned(),
+        )
+        .map_err(|_| corrupted("company catalog entry contains an invalid origin"))?;
+        let expected = compute_portable_company_id(&origin)?;
+        if expected != entry.company_id() {
+            return Err(corrupted(format!(
+                "company catalog entry id does not recompute: {}",
+                entry.company_id()
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_catalog_identity_closure(
+    lifecycle: &CompanyLifecycleEngineV1,
+) -> Result<(), CompanyDayError> {
+    for state in lifecycle.all() {
+        if state.identity().aggregation_kind() != CompanyAggregationKindV1::CatalogPortableCompany {
+            continue;
+        }
+        let entry = lifecycle
+            .catalog()
+            .find_by_company_id(state.identity().company_id())
+            .ok_or_else(|| corrupted("catalog-backed company is missing from committed catalog"))?;
+        let origin = state
+            .identity()
+            .catalog_origin()
+            .ok_or_else(|| corrupted("catalog-backed company is missing catalog origin"))?;
+        let rebuilt = CompanyIdentityV1::from_catalog(
+            origin.clone(),
+            state.identity().normalized_sector().to_owned(),
+            state.identity().generation(),
+            state.identity().display_name_key().to_owned(),
+        )?;
+        if rebuilt != *state.identity()
+            || entry.source_mod_id() != origin.source_mod_id()
+            || entry.faction_id() != origin.faction_id()
+            || entry.category_id() != origin.category_id()
+            || entry.profile_id() != origin.profile_id()
+            || entry.company_id() != rebuilt.company_id()
+        {
+            return Err(corrupted(
+                "catalog-backed company identity disagrees with committed catalog",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_market_closure(
+    lifecycle: &CompanyLifecycleEngineV1,
+    batch: &CompanyObservationBatchV1,
+) -> Result<(), CompanyDayReasonCodeV1> {
+    let mut known = BTreeSet::new();
+    for state in lifecycle.all() {
+        known.extend(state.covered_market_ids().iter().cloned());
+        known.extend(state.missing_market_ids().iter().cloned());
+    }
+    if !known.is_empty() && !batch.baseline_ready() {
+        return Err(CompanyDayReasonCodeV1::BaselineNotReady);
+    }
+    let present: BTreeSet<&str> = batch
+        .observations()
+        .iter()
+        .map(CompanyMarketObservationV1::market_id)
+        .collect();
+    let deleted: BTreeSet<&str> = batch
+        .deletion_evidence_market_ids()
+        .iter()
+        .map(String::as_str)
+        .collect();
+    if present.iter().any(|market| deleted.contains(market)) {
+        return Err(CompanyDayReasonCodeV1::OverlappingMarketEvidence);
+    }
+    if deleted.iter().any(|market| !known.contains(*market)) {
+        return Err(CompanyDayReasonCodeV1::UnexpectedDeletionMarket);
+    }
+    if known
+        .iter()
+        .any(|market| !present.contains(market.as_str()) && !deleted.contains(market.as_str()))
+    {
+        return Err(CompanyDayReasonCodeV1::MarketCoverageMissing);
+    }
+    validate_batch_market_identity(lifecycle, batch)
+}
+
+fn validate_batch_market_identity(
+    lifecycle: &CompanyLifecycleEngineV1,
+    batch: &CompanyObservationBatchV1,
+) -> Result<(), CompanyDayReasonCodeV1> {
+    let mut instances = BTreeSet::new();
+    let mut targets = BTreeMap::<(String, String), String>::new();
+    let prior_by_target_and_market = prior_observations(lifecycle);
+    for observation in batch.observations() {
+        if !instances.insert(observation.market_instance_id()) {
+            return Err(CompanyDayReasonCodeV1::DuplicateMarketObservation);
+        }
+        let target = target_group_key(lifecycle.catalog(), observation);
+        if targets
+            .insert(
+                (target.clone(), observation.market_id().to_owned()),
+                observation.market_instance_id().to_owned(),
+            )
+            .is_some()
+        {
+            return Err(CompanyDayReasonCodeV1::DuplicateMarketObservation);
+        }
+        let changed_instance = prior_by_target_and_market
+            .get(&(target.clone(), observation.market_id().to_owned()))
+            .is_some_and(|values| {
+                values
+                    .iter()
+                    .any(|value| value.market_instance_id() != observation.market_instance_id())
+            });
+        if changed_instance && !observation.replacement_evidence() {
+            return Err(CompanyDayReasonCodeV1::MarketIdentityConflict);
+        }
+    }
+    Ok(())
+}
+
+fn prior_observations(
+    lifecycle: &CompanyLifecycleEngineV1,
+) -> BTreeMap<(String, String), Vec<CompanyMarketObservationV1>> {
+    let mut result: BTreeMap<(String, String), Vec<CompanyMarketObservationV1>> = BTreeMap::new();
+    for state in lifecycle.all() {
+        for observation in state.market_observations() {
+            result
+                .entry((
+                    target_group_key(lifecycle.catalog(), observation),
+                    observation.market_id().to_owned(),
+                ))
+                .or_default()
+                .push(observation.clone());
+        }
+    }
+    result
+}
+
+fn target_group_key(
+    catalog: &CompanyCatalogV1,
+    observation: &CompanyMarketObservationV1,
+) -> String {
+    let faction = observation.owner_faction_id().unwrap_or("unknown");
+    if let Some(entry) = catalog.find_by_faction_category(
+        faction,
+        category_for_sector(observation.normalized_sector()),
+    ) {
+        return format!("catalog:{}", entry.company_id());
+    }
+    format!(
+        "group:{}|{}",
+        faction.to_ascii_lowercase(),
+        observation.normalized_sector().to_ascii_lowercase()
+    )
+}
+
+fn validate_order(
+    base: &CompanyDaySnapshotV1,
+    batch: &CompanyObservationBatchV1,
+) -> Option<CompanyDayReasonCodeV1> {
+    let last_day = base.last_lifecycle_game_day()?;
+    if batch.game_day() < last_day {
+        return Some(CompanyDayReasonCodeV1::GameDayRegressed);
+    }
+    if batch.game_day() == last_day {
+        let last_sequence = base.last_capture_sequence().unwrap_or(0);
+        if batch.capture_sequence() <= last_sequence {
+            return Some(CompanyDayReasonCodeV1::CaptureSequenceOutOfOrder);
+        }
+    }
+    None
+}
+
+type BaselineValidation = (
+    Option<IndustryDisruptionLedgerSnapshotV1>,
+    ShutdownBaselineDispositionV1,
+    Option<CompanyDayReasonCodeV1>,
+);
+
+fn validate_shutdown_baseline(
+    base: &CompanyDaySnapshotV1,
+    observation: &ShutdownBaselineObservationV1,
+    game_day: u64,
+) -> BaselineValidation {
+    let evidence = match observation {
+        ShutdownBaselineObservationV1::NotObserved => {
+            return (None, ShutdownBaselineDispositionV1::Unchanged, None);
+        }
+        ShutdownBaselineObservationV1::Complete(evidence) => evidence,
+    };
+    let Ok(day) = i64::try_from(game_day) else {
+        return (
+            None,
+            ShutdownBaselineDispositionV1::Unchanged,
+            Some(CompanyDayReasonCodeV1::ShutdownGameDayMismatch),
+        );
+    };
+    let Ok(candidate) = IndustryDisruptionLedgerSnapshotV1::new(day, evidence.clone()) else {
+        return (
+            None,
+            ShutdownBaselineDispositionV1::Unchanged,
+            Some(CompanyDayReasonCodeV1::ShutdownGameDayMismatch),
+        );
+    };
+    let current = base.shutdown_baseline();
+    if current.is_empty() {
+        return (
+            Some(candidate),
+            ShutdownBaselineDispositionV1::Applied,
+            None,
+        );
+    }
+    if day < current.last_game_day() {
+        return (
+            None,
+            ShutdownBaselineDispositionV1::Unchanged,
+            Some(CompanyDayReasonCodeV1::ShutdownDayRegressed),
+        );
+    }
+    if day == current.last_game_day() {
+        if *current == candidate {
+            return (
+                Some(candidate),
+                ShutdownBaselineDispositionV1::Replayed,
+                None,
+            );
+        }
+        return (
+            None,
+            ShutdownBaselineDispositionV1::Unchanged,
+            Some(CompanyDayReasonCodeV1::ShutdownDayConflict),
+        );
+    }
+    (
+        Some(candidate),
+        ShutdownBaselineDispositionV1::Applied,
+        None,
+    )
+}
+
+fn lifecycle_watermark(snapshot: &CompanyLifecycleSnapshotV1) -> (Option<u64>, Option<u64>) {
+    let mut best: Option<(u64, u64)> = None;
+    for record in snapshot.batches() {
+        let day = record.batch().game_day();
+        let sequence = record.batch().capture_sequence();
+        best = match best {
+            None => Some((day, sequence)),
+            Some((current_day, _)) if day > current_day => Some((day, sequence)),
+            Some((current_day, current_sequence))
+                if day == current_day && sequence > current_sequence =>
+            {
+                Some((day, sequence))
+            }
+            Some(current) => Some(current),
+        };
+    }
+    match best {
+        Some((day, sequence)) => (Some(day), Some(sequence)),
+        None => (None, None),
+    }
+}
+
+fn hash_text(writer: &mut CanonicalWriter, value: &str) -> Result<(), CompanyDayError> {
+    writer.text(value).map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day state hash failed: {failure}"),
+        )
+    })
+}
+
+fn hash_optional_u64(
+    writer: &mut CanonicalWriter,
+    value: Option<u64>,
+) -> Result<(), CompanyDayError> {
+    match value {
+        Some(value) => {
+            hash_text(writer, "some")?;
+            hash_text(writer, &value.to_string())
+        }
+        None => hash_text(writer, "none"),
+    }
+}
+
+fn error(code: CompanyDayErrorCodeV1, message: impl Into<String>) -> CompanyDayError {
+    CompanyDayError::new(code, message)
+}
+
+fn corrupted(message: impl Into<String>) -> CompanyDayError {
+    error(CompanyDayErrorCodeV1::SnapshotCorrupt, message)
+}

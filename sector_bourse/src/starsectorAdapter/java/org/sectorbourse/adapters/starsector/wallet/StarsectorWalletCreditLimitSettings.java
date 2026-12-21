@@ -1,6 +1,6 @@
 /*
- * 职责：从共享设置读取玩家钱包的信用点上/下界策略。
- * 边界：非法或有歧义的配置回退安全默认值；本类只生成不可变额度策略，不读取或修改钱包。
+ * 职责：从共享设置提取原始钱包额度开关并转发给 Rust ABI127。
+ * 边界：只读取 LunaLib 合并配置与严格解析 DTO，不决定默认值、上限或余额准入公式。
  */
 package org.sectorbourse.adapters.starsector.wallet;
 
@@ -20,20 +20,18 @@ public final class StarsectorWalletCreditLimitSettings {
 
   private StarsectorWalletCreditLimitSettings() {}
 
-  /** 读取额度策略；字段缺失或无效时启用扩展 64 位模式。 */
+  /** 读取额度策略；配置缺失或类型无效时由 Rust 选择扩展 64 位默认策略。 */
   public static WalletCreditLimitPolicyV1 load() {
+    JSONObject merged;
     try {
-      JSONObject merged = LunaSettingsBridge.load(SETTINGS_PATH);
-      JSONObject wallet = merged.optJSONObject("wallet");
-      JSONObject source = wallet == null ? merged : wallet;
-      return WalletCreditLimitPolicyV1.fromExtendedBoolean(
-          source.optBoolean(EXTEND_CREDIT_LIMIT_KEY, true));
+      merged = LunaSettingsBridge.load(SETTINGS_PATH);
     } catch (Exception | LinkageError failure) {
       LOG.warn(
           "[SXB][WALLET] Credit-limit settings could not be read; "
-              + "defaulting to extended mode.",
+              + "requesting the Rust default policy.",
           failure);
-      return WalletCreditLimitPolicyV1.extended();
+      merged = new JSONObject();
     }
+    return StarsectorWalletCreditLimitPolicyProjectionV1.INSTANCE.resolve(merged.toString());
   }
 }

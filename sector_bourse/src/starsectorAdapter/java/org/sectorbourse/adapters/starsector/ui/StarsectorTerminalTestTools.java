@@ -34,7 +34,6 @@ import org.sectorbourse.adapters.starsector.settings.StockOnlyProductScopeV1;
 import org.sectorbourse.adapters.starsector.ui.TerminalAcceptanceReportV1.CheckStatusV1;
 import org.sectorbourse.adapters.starsector.ui.render.StarsectorBitmapFontV1;
 import org.sectorbourse.application.trading.CashOrderTicketFactoryV1;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
@@ -198,8 +197,8 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
         ledgerTick.isPresent() ? CheckStatusV1.PASS : CheckStatusV1.FAIL,
         ledgerTick.isPresent() ? Long.toString(ledgerTick.getAsLong()) : "unavailable");
 
-    List<CoreSessionRuntimeReadSnapshotV1> snapshots =
-        new ArrayList<CoreSessionRuntimeReadSnapshotV1>();
+    List<TradingRuntimeSessionV1.CommittedSnapshotV1> snapshots =
+        new ArrayList<TradingRuntimeSessionV1.CommittedSnapshotV1>();
     List<Long> durations = new ArrayList<Long>();
     for (int index = 0; index < SNAPSHOT_SAMPLES; index++) {
       long started = System.nanoTime();
@@ -214,23 +213,23 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
     if (snapshots.isEmpty()) {
       return null;
     }
-    CoreSessionRuntimeReadSnapshotV1 snapshot = snapshots.get(snapshots.size() - 1);
+    TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot = snapshots.get(snapshots.size() - 1);
     report.add(
         "runtime",
         "same-observation",
         CheckStatusV1.PASS,
         "generation="
-            + snapshot.identity().generationId().value()
+            + snapshot.observation().generationId().value()
             + " markets="
-            + snapshot.marketStates().size()
+            + snapshot.markets().size()
             + " cash="
             + snapshot.account().cash().minorUnits()
             + " positions="
-            + snapshot.positions().size()
+            + snapshot.positionLots().size()
             + " orders="
             + snapshot.activeOrders().size()
             + " fills="
-            + snapshot.fillViews().size()
+            + snapshot.account().recentFills().size()
             + " risk="
             + snapshot.riskResult().isPresent());
 
@@ -255,11 +254,10 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
 
     if (ledgerTick.isPresent()) {
       long tick = ledgerTick.getAsLong();
-      long currentDay =
-          snapshot.marketState().map(value -> value.snapshot().dayId()).orElse(Long.MAX_VALUE);
+      long currentDay = snapshot.primary().snapshot().dayId();
       boolean futureEvent = false;
       for (org.sectorbourse.contracts.runtime.AccountLedgerEventV1 event :
-          snapshot.recentLedgerEvents()) {
+          snapshot.account().recentLedgerEvents()) {
         if (event.transactionTick() > tick || event.gameDay() > currentDay) {
           futureEvent = true;
           break;
@@ -269,7 +267,7 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
           "wallet",
           "ledger-event-fence",
           futureEvent ? CheckStatusV1.FAIL : CheckStatusV1.PASS,
-          "events=" + snapshot.recentLedgerEvents().size() + " ledgerTick=" + tick);
+          "events=" + snapshot.account().recentLedgerEvents().size() + " ledgerTick=" + tick);
     }
     return new RuntimeProbe(runtime, snapshot, durations);
   }
@@ -308,7 +306,7 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
       report.add("market", "quote", CheckStatusV1.FAIL, "runtime unavailable");
       return;
     }
-    CoreSessionRuntimeReadSnapshotV1 snapshot = runtime.snapshot;
+    TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot = runtime.snapshot;
     Optional<FillStagedCommitMarketStateV1> optional = firstTradableMarket(snapshot);
     if (!optional.isPresent()) {
       report.add("market", "quote", CheckStatusV1.FAIL, "no tradable market");
@@ -426,7 +424,7 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
           CashOrderTicketFactoryV1.create(
               StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID,
               market.snapshot().instrumentId(),
-              runtime.snapshot.identity().generationId(),
+              runtime.snapshot.observation().generationId(),
               market.snapshot().tick(),
               market.snapshot().bid(),
               market.snapshot().ask(),
@@ -437,14 +435,14 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
               settings);
       OptionalLong ledgerBefore = runtime.runtime.ledgerTick();
       int ordersBefore = runtime.snapshot.activeOrders().size();
-      int fillsBefore = runtime.snapshot.fillViews().size();
+      int fillsBefore = runtime.snapshot.account().recentFills().size();
       Optional<OrderPreviewV1> preview = commandProvider.preview(command);
-      CoreSessionRuntimeReadSnapshotV1 after =
+      TradingRuntimeSessionV1.CommittedSnapshotV1 after =
           runtime.runtime.readSnapshot(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       boolean noMutation =
           runtime.runtime.ledgerTick().equals(ledgerBefore)
               && after.activeOrders().size() == ordersBefore
-              && after.fillViews().size() == fillsBefore;
+              && after.account().recentFills().size() == fillsBefore;
       report.add(
           "orders",
           "market-preview",
@@ -716,9 +714,9 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
   }
 
   private static Optional<FillStagedCommitMarketStateV1> firstTradableMarket(
-      CoreSessionRuntimeReadSnapshotV1 snapshot) {
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot) {
     List<FillStagedCommitMarketStateV1> markets =
-        new ArrayList<FillStagedCommitMarketStateV1>(snapshot.marketStates().values());
+        new ArrayList<FillStagedCommitMarketStateV1>(snapshot.markets().values());
     Collections.sort(markets, Comparator.comparing(value -> value.snapshot().instrumentId()));
     for (FillStagedCommitMarketStateV1 market : markets) {
       if (market.instrumentStatus() == InstrumentStatus.ACTIVE
@@ -785,12 +783,12 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
 
   private static final class RuntimeProbe {
     private final TradingRuntimeSessionV1 runtime;
-    private final CoreSessionRuntimeReadSnapshotV1 snapshot;
+    private final TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot;
     private final List<Long> durations;
 
     private RuntimeProbe(
         TradingRuntimeSessionV1 runtime,
-        CoreSessionRuntimeReadSnapshotV1 snapshot,
+        TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
         List<Long> durations) {
       this.runtime = runtime;
       this.snapshot = snapshot;

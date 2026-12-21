@@ -6,11 +6,14 @@
 
 use std::collections::BTreeMap;
 
+use sxb_canonical::CanonicalWriter;
 use sxb_corporate::{
-    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot, DividendActionStatusV1,
-    DividendActionV1, DividendEntitlementDirectionV1, DividendPaymentStatusV1,
-    DividendPositionSnapshotV1, DividendRuntimeErrorCodeV1, DividendRuntimeOutcomeV1,
-    DividendRuntimeOwnerV1,
+    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot, explicit_dividend_period,
+    resolve_monthly_report_period, DividendActionStatusV1, DividendActionV1,
+    DividendEntitlementDirectionV1, DividendIncomeDomainKindV1, DividendMonthlyReportClaimLineV1,
+    DividendPaymentStatusV1, DividendPositionSnapshotV1, DividendRuntimeErrorCodeV1,
+    DividendRuntimeOutcomeV1, DividendRuntimeOwnerV1, EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1,
+    MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1,
 };
 use sxb_types::Money;
 
@@ -42,6 +45,19 @@ fn normal_long_short_claims_freeze_once_and_payment_batch_replays(
             .ok_or("action is missing")?
             .status(),
         DividendActionStatusV1::Recorded
+    );
+    assert_eq!(owner.domain_claims().len(), 2);
+    let long_domain = owner
+        .domain_claim("acct-long", "equity:core", 0)
+        .ok_or("long explicit domain claim is missing")?;
+    assert_eq!(
+        long_domain.domain(),
+        DividendIncomeDomainKindV1::ExplicitDividend
+    );
+    assert_eq!(long_domain.owner_id(), "dividend-runtime-1");
+    assert_eq!(
+        long_domain.policy_version(),
+        EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1
     );
 
     let replay = owner.freeze_record_day("dividend-runtime-1", 2, &record_positions)?;
@@ -463,6 +479,121 @@ fn snapshot_roundtrip_and_corruption_rejection() -> Result<(), Box<dyn std::erro
 }
 
 #[test]
+fn canonical_v1_snapshot_migrates_to_v2_with_empty_domain_claims(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut writer = CanonicalWriter::new("SXB_DIVIDEND_RUNTIME_V1")?;
+    writer.unsigned_int("schemaVersion", 1)?;
+    writer.text("legacy-v1-runtime")?;
+    writer.optional_signed_long("serviceDay", Some(2))?;
+    writer.optional_signed_long("lastRecordDay", None)?;
+    writer.optional_signed_long("lastPaymentDay", None)?;
+    let state_hash = writer.finish_hex();
+    let legacy = format!(
+        concat!(
+            "{{\"schemaVersion\":1,\"runtimeId\":\"legacy-v1-runtime\",",
+            "\"serviceDay\":2,\"lastRecordDay\":null,\"lastPaymentDay\":null,",
+            "\"actions\":[],\"claims\":[],\"recordReceipts\":[],\"paymentReceipts\":[],",
+            "\"stateHash\":\"{}\"}}"
+        ),
+        state_hash
+    );
+    let migrated = decode_dividend_runtime_snapshot(&legacy)?;
+    assert_eq!(migrated.schema_version(), 2);
+    assert_eq!(migrated.runtime_id(), "legacy-v1-runtime");
+    assert_eq!(migrated.service_day(), Some(2));
+    assert!(migrated.domain_claims().is_empty());
+    assert_ne!(migrated.state_hash(), state_hash);
+    let encoded = encode_dividend_runtime_snapshot(&migrated)?;
+    assert!(encoded.contains("\"domainClaims\":[]"));
+    assert_eq!(decode_dividend_runtime_snapshot(&encoded)?, migrated);
+
+    let malformed = legacy.replacen(
+        "\"paymentReceipts\":[]",
+        "\"paymentReceipts\":[],\"domainClaims\":[]",
+        1,
+    );
+    assert_eq!(
+        decode_dividend_runtime_snapshot(&malformed).map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::NonCanonicalJson)
+    );
+    Ok(())
+}
+
+#[test]
+fn canonical_v1_snapshot_with_claims_synthesizes_explicit_domain_ownership(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut owner = owner_with_action(action("dividend-v1-claim", "equity:v1", 1)?)?;
+    owner.advance_to(2)?;
+    owner.freeze_record_day(
+        "dividend-v1-claim",
+        2,
+        &positions("equity:v1", &[("acct-v1", 10)]),
+    )?;
+    let encoded_v2 = encode_dividend_runtime_snapshot(&owner)?;
+
+    let mut writer = CanonicalWriter::new("SXB_DIVIDEND_RUNTIME_V1")?;
+    writer.unsigned_int("schemaVersion", 1)?;
+    writer.text(owner.runtime_id())?;
+    writer.optional_signed_long(
+        "serviceDay",
+        owner.service_day().map(i64::try_from).transpose()?,
+    )?;
+    writer.optional_signed_long(
+        "lastRecordDay",
+        owner.last_record_day().map(i64::try_from).transpose()?,
+    )?;
+    writer.optional_signed_long(
+        "lastPaymentDay",
+        owner.last_payment_day().map(i64::try_from).transpose()?,
+    )?;
+    for (action_id, action) in owner.registry().actions() {
+        writer.text(action_id)?;
+        writer.text(action.action_hash())?;
+        writer.text(action.status().persisted_name())?;
+    }
+    for (claim_id, claim) in owner.registry().claims() {
+        writer.text(claim_id)?;
+        writer.text(claim.claim_hash())?;
+    }
+    for (action_id, receipt) in owner.registry().actions().keys().map(|id| {
+        (
+            id,
+            owner.record_receipt(id).ok_or("record receipt is missing"),
+        )
+    }) {
+        let receipt = receipt?;
+        writer.text(action_id)?;
+        writer.text(receipt.receipt_hash())?;
+    }
+    let legacy_state_hash = writer.finish_hex();
+    let legacy_schema = encoded_v2.replacen("\"schemaVersion\":2", "\"schemaVersion\":1", 1);
+    let domain_start = legacy_schema
+        .find(",\"domainClaims\":[")
+        .ok_or("v2 snapshot is missing domainClaims")?;
+    let state_start = legacy_schema
+        .find(",\"stateHash\":")
+        .ok_or("v2 snapshot is missing stateHash")?;
+    let without_domains = format!(
+        "{}{}",
+        &legacy_schema[..domain_start],
+        &legacy_schema[state_start..]
+    );
+    let legacy = without_domains.replacen(owner.state_hash(), &legacy_state_hash, 1);
+    assert!(!legacy.contains("domainClaims"));
+    let migrated = decode_dividend_runtime_snapshot(&legacy)?;
+    assert_eq!(migrated, owner);
+    assert_eq!(migrated.domain_claims().len(), 1);
+    assert_eq!(
+        migrated
+            .domain_claim("acct-v1", "equity:v1", 0)
+            .ok_or("migrated explicit domain claim is missing")?
+            .domain(),
+        DividendIncomeDomainKindV1::ExplicitDividend
+    );
+    Ok(())
+}
+
+#[test]
 fn registration_conflict_is_rejected_without_mutating_registry(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let action = action("dividend-conflict", "equity:conflict", 1)?;
@@ -587,6 +718,15 @@ fn rekey_company_catalog_rebuilds_dividend_claims_receipts_and_payment_identitie
     );
 
     let migrated = rekeyed.owner();
+    assert_eq!(migrated.domain_claims().len(), 2);
+    let migrated_domain = migrated
+        .domain_claim("acct-long", "eq.portable.test", 0)
+        .ok_or("migrated explicit domain claim is missing")?;
+    assert_eq!(
+        migrated_domain.domain(),
+        DividendIncomeDomainKindV1::ExplicitDividend
+    );
+    assert_eq!(migrated_domain.owner_id(), "dividend-rekey");
     let migrated_action = migrated
         .registry()
         .action("dividend-rekey")
@@ -701,6 +841,290 @@ fn rekey_company_catalog_rebuilds_dividend_claims_receipts_and_payment_identitie
     Ok(())
 }
 
+#[test]
+fn calendar_resolution_attributes_month_close_and_explicit_payment_periods(
+) -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(resolve_monthly_report_period(0, false)?.period(), 0);
+    assert!(!resolve_monthly_report_period(0, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(29, false)?.period(), 0);
+    assert!(!resolve_monthly_report_period(29, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(30, false)?.period(), 1);
+    assert!(!resolve_monthly_report_period(30, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(31, false)?.period(), 1);
+    assert!(!resolve_monthly_report_period(31, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(60, false)?.period(), 2);
+    assert!(!resolve_monthly_report_period(60, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(30, true)?.period(), 0);
+    assert!(resolve_monthly_report_period(30, true)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(31, true)?.period(), 0);
+    assert!(resolve_monthly_report_period(31, true)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(60, true)?.period(), 1);
+    assert!(resolve_monthly_report_period(60, true)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(360, true)?.period(), 11);
+    assert!(resolve_monthly_report_period(360, true)?.closes_month());
+    assert!(resolve_monthly_report_period(29, true).is_err());
+    assert_eq!(explicit_dividend_period(29)?, 0);
+    assert_eq!(explicit_dividend_period(30)?, 1);
+    assert_eq!(
+        resolve_monthly_report_period(i64::MAX as u64 + 1, false).map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::InvalidDay)
+    );
+    Ok(())
+}
+
+#[test]
+fn monthly_report_claims_are_idempotent_atomic_and_reject_payload_changes(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut owner = DividendRuntimeOwnerV1::new("monthly-domain-runtime".to_owned())?;
+    let lines = vec![
+        monthly_line("equity:long", 100, 10_000_000, 100_000, false)?,
+        monthly_line("equity:short", -40, 8_000_000, 32_000, true)?,
+    ];
+    assert_eq!(
+        owner
+            .claim_monthly_report_period(
+                "acct",
+                31,
+                false,
+                "monthly-dividend-value-yield-v1",
+                &lines,
+            )
+            .map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::InvalidDay)
+    );
+    let applied = owner.claim_monthly_report_period(
+        "acct",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &lines,
+    )?;
+    assert_eq!(applied.outcome(), DividendRuntimeOutcomeV1::Applied);
+    assert_eq!(applied.period(), 0);
+    assert_eq!(applied.reporting_day(), 30);
+    assert_eq!(owner.domain_claims().len(), 2);
+    let long_claim = owner
+        .domain_claim("acct", "equity:long", 0)
+        .ok_or("long monthly domain claim is missing")?;
+    assert_eq!(
+        long_claim.domain(),
+        DividendIncomeDomainKindV1::MonthlyReport
+    );
+    assert_eq!(
+        long_claim.owner_id(),
+        MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1
+    );
+    assert_eq!(long_claim.record_day(), 30);
+    assert_eq!(long_claim.pay_day(), 30);
+
+    let encoded = encode_dividend_runtime_snapshot(&owner)?;
+    assert_eq!(decode_dividend_runtime_snapshot(&encoded)?, owner);
+    let replay = owner.claim_monthly_report_period(
+        "acct",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &lines,
+    )?;
+    assert_eq!(replay.outcome(), DividendRuntimeOutcomeV1::Replayed);
+    assert_eq!(encode_dividend_runtime_snapshot(&owner)?, encoded);
+
+    let original = owner.clone();
+    let changed = vec![
+        monthly_line("equity:long", 101, 10_000_000, 101_000, false)?,
+        monthly_line("equity:short", -40, 8_000_000, 32_000, true)?,
+    ];
+    assert_eq!(
+        owner
+            .claim_monthly_report_period(
+                "acct",
+                30,
+                true,
+                "monthly-dividend-value-yield-v1",
+                &changed,
+            )
+            .map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::Conflict)
+    );
+    assert_eq!(owner, original);
+
+    let next_month = owner.claim_monthly_report_period(
+        "acct",
+        60,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &changed,
+    )?;
+    assert_eq!(next_month.outcome(), DividendRuntimeOutcomeV1::Applied);
+    assert_eq!(next_month.period(), 1);
+    assert_eq!(owner.domain_claims().len(), 4);
+    let other_account = owner.claim_monthly_report_period(
+        "other-account",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &[monthly_line("equity:long", 50, 10_000_000, 50_000, false)?],
+    )?;
+    assert_eq!(other_account.outcome(), DividendRuntimeOutcomeV1::Applied);
+    assert_eq!(owner.domain_claims().len(), 5);
+
+    let mut delayed_boundary = DividendRuntimeOwnerV1::new("delayed-boundary".to_owned())?;
+    let delayed = delayed_boundary.claim_monthly_report_period(
+        "acct",
+        31,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &lines,
+    )?;
+    assert_eq!(delayed.period(), 0);
+    assert_eq!(delayed.reporting_day(), 31);
+    assert_eq!(
+        delayed_boundary
+            .domain_claim("acct", "equity:long", 0)
+            .ok_or("delayed monthly domain claim is missing")?
+            .record_day(),
+        31
+    );
+    assert_eq!(
+        decode_dividend_runtime_snapshot(&encode_dividend_runtime_snapshot(&delayed_boundary)?)?,
+        delayed_boundary
+    );
+    Ok(())
+}
+
+#[test]
+fn explicit_and_monthly_domains_conflict_without_partial_freeze_or_registration(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut explicit_owner = owner_with_action(action("dividend-domain-a", "equity:shared", 1)?)?;
+    explicit_owner.advance_to(2)?;
+    let frozen = explicit_owner.freeze_record_day(
+        "dividend-domain-a",
+        2,
+        &positions("equity:shared", &[("acct", 100), ("zero", 0)]),
+    )?;
+    assert_eq!(frozen.outcome(), DividendRuntimeOutcomeV1::Applied);
+    assert_eq!(explicit_owner.domain_claims().len(), 1);
+    let replayed = explicit_owner.freeze_record_day(
+        "dividend-domain-a",
+        2,
+        &positions("equity:shared", &[("acct", 100), ("zero", 0)]),
+    )?;
+    assert_eq!(replayed.outcome(), DividendRuntimeOutcomeV1::Replayed);
+
+    explicit_owner.register_action(action("dividend-domain-b", "equity:shared", 2)?)?;
+    let after_registration = explicit_owner.clone();
+    assert_eq!(
+        explicit_owner
+            .freeze_record_day(
+                "dividend-domain-b",
+                2,
+                &positions("equity:shared", &[("acct", 100)]),
+            )
+            .map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::Conflict)
+    );
+    assert_eq!(explicit_owner, after_registration);
+    assert_eq!(explicit_owner.domain_claims().len(), 1);
+
+    let monthly_lines = vec![monthly_line(
+        "equity:shared",
+        100,
+        10_000_000,
+        100_000,
+        false,
+    )?];
+    let mut monthly_after_explicit = explicit_owner.clone();
+    let before_monthly = monthly_after_explicit.clone();
+    assert_eq!(
+        monthly_after_explicit
+            .claim_monthly_report_period(
+                "acct",
+                30,
+                true,
+                "monthly-dividend-value-yield-v1",
+                &monthly_lines,
+            )
+            .map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::Conflict)
+    );
+    assert_eq!(monthly_after_explicit, before_monthly);
+
+    let mut monthly_owner = DividendRuntimeOwnerV1::new("monthly-before-explicit".to_owned())?;
+    monthly_owner.claim_monthly_report_period(
+        "acct",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &monthly_lines,
+    )?;
+    let before_register = monthly_owner.clone();
+    assert_eq!(
+        monthly_owner
+            .register_action(action("dividend-domain-c", "equity:shared", 1)?)
+            .map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::Conflict)
+    );
+    assert_eq!(monthly_owner, before_register);
+    let spanning_action = DividendActionV1::new(
+        "dividend-spanning-payment".to_owned(),
+        "company-dividend-test".to_owned(),
+        "equity:shared".to_owned(),
+        0,
+        29,
+        30,
+        60,
+        Money::from_whole_credits(1)?,
+    )?;
+    assert_eq!(
+        monthly_owner
+            .register_action(spanning_action)
+            .map_err(|error| error.code()),
+        Err(DividendRuntimeErrorCodeV1::Conflict)
+    );
+    assert_eq!(monthly_owner, before_register);
+
+    let mut cross_period = DividendRuntimeOwnerV1::new("cross-period-runtime".to_owned())?;
+    cross_period.advance_to(30)?;
+    cross_period.claim_monthly_report_period(
+        "acct",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &monthly_lines,
+    )?;
+    let future_payment = DividendActionV1::new(
+        "dividend-next-period".to_owned(),
+        "company-dividend-test".to_owned(),
+        "equity:shared".to_owned(),
+        30,
+        30,
+        31,
+        60,
+        Money::from_whole_credits(1)?,
+    )?;
+    cross_period.register_action(future_payment)?;
+    cross_period.freeze_record_day(
+        "dividend-next-period",
+        30,
+        &positions("equity:shared", &[("acct", 100)]),
+    )?;
+    assert_eq!(
+        cross_period
+            .domain_claim("acct", "equity:shared", 1)
+            .ok_or("cross-period explicit domain claim is missing")?
+            .domain(),
+        DividendIncomeDomainKindV1::ExplicitDividend
+    );
+    assert_eq!(
+        cross_period
+            .domain_claim("acct", "equity:shared", 0)
+            .ok_or("monthly domain claim is missing")?
+            .domain(),
+        DividendIncomeDomainKindV1::MonthlyReport
+    );
+    Ok(())
+}
+
 fn owner_with_action(
     action: DividendActionV1,
 ) -> Result<DividendRuntimeOwnerV1, Box<dyn std::error::Error>> {
@@ -743,4 +1167,20 @@ fn positions(instrument_id: &str, values: &[(&str, i64)]) -> DividendPositionSna
     let mut positions = BTreeMap::new();
     positions.insert(instrument_id.to_owned(), accounts);
     positions
+}
+
+fn monthly_line(
+    instrument_id: &str,
+    signed_units: i64,
+    clean_mark_raw: i64,
+    amount_minor_units: i64,
+    payable: bool,
+) -> Result<DividendMonthlyReportClaimLineV1, Box<dyn std::error::Error>> {
+    Ok(DividendMonthlyReportClaimLineV1::new(
+        instrument_id.to_owned(),
+        signed_units,
+        clean_mark_raw,
+        amount_minor_units,
+        payable,
+    )?)
 }

@@ -219,6 +219,7 @@ pub(crate) fn preview_commodity_order(handle_id: u64, source: &str) -> String {
                         side,
                         quantity,
                         evidence,
+                        entry.committed.market.view(),
                     )
                 }
                 CommodityOrderActionDto::Close => {
@@ -242,6 +243,7 @@ pub(crate) fn preview_commodity_order(handle_id: u64, source: &str) -> String {
                         side,
                         quantity,
                         evidence,
+                        entry.committed.market.view(),
                     )
                 }
             }
@@ -295,6 +297,7 @@ pub(crate) fn open_commodity_position(handle_id: u64, source: &str) -> String {
                     side,
                     quantity,
                     evidence,
+                    entry.committed.market.view(),
                 )
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             let contract = require_contract_in_runtime(
@@ -350,6 +353,7 @@ pub(crate) fn close_commodity_position(handle_id: u64, source: &str) -> String {
                     side,
                     quantity,
                     evidence,
+                    entry.committed.market.view(),
                 )
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             finish_trade(handle_id, entry, candidate, before, outcome, &contract)
@@ -411,6 +415,7 @@ pub(crate) fn mark_commodity_contracts(handle_id: u64, source: &str) -> String {
                             &request.expected_catalog_state_hash,
                             &request.expected_quote_state_hash,
                         ),
+                        entry.committed.market.view(),
                     )
                     .map_err(|error| runtime_failure(error, Some(before.clone())))?;
                 statuses.push((contract_id.clone(), result.status()));
@@ -510,6 +515,7 @@ pub(crate) fn settle_commodity_expiry(handle_id: u64, source: &str) -> String {
                         &request.expected_catalog_state_hash,
                         &request.expected_quote_state_hash,
                     ),
+                    entry.committed.market.view(),
                 )
                 .map_err(|error| runtime_failure(error, Some(before.clone())))?;
             let result = expiry_json(&outcome);
@@ -1035,16 +1041,18 @@ mod tests {
         LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER, LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK,
         LIVE_BUFFER_OPERATION_RESTORE, LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY,
     };
-    use sxb_application::{LiveRuntimeError, LiveTickAdvanceCommandV1};
-    use sxb_market::LiquiditySnapshot;
+    use sxb_application::{
+        advance_live_market_session, LiveMarketAdvancePlanV1, LiveMarketSideDomainStateV1,
+        LiveRuntimeError,
+    };
+    use sxb_market::{
+        MarketClockTargetV1, MarketDayOpenFactsV1, MarketDayOpenLaneFactsV1,
+        MarketDayOpenLaneInputV1,
+    };
     use sxb_products::{
         encode_product_catalog, CommodityListingPolicyV1, CommodityObservationV1,
         CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
     };
-    use sxb_types::{GenerationId, Price, RateBps};
-
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
     const LEGACY_V8_SNAPSHOT: &str =
         include_str!("../../../fixtures/live-runtime/live-cash-stock-snapshot-v1.json");
 
@@ -1071,9 +1079,7 @@ mod tests {
     }
 
     fn initialize() -> Result<Value, Box<dyn std::error::Error>> {
-        let output = dispatch_live_runtime_buffer_operation(0, 0, CONFIG)
-            .map_err(|status| format!("buffer status {status}"))?;
-        response(&output)
+        response(&super::super::initialize_test_fixture())
     }
 
     fn catalog_json() -> Result<String, Box<dyn std::error::Error>> {
@@ -1457,80 +1463,120 @@ mod tests {
         Ok(())
     }
 
-    fn stock_quote(
-        generation: GenerationId,
-        instrument_id: &str,
-        day: u64,
-        tick: u64,
-    ) -> Result<LiquiditySnapshot, Box<dyn std::error::Error>> {
-        Ok(LiquiditySnapshot::new(
-            1,
-            1,
-            instrument_id.to_owned(),
-            tick,
-            day,
-            generation.to_string(),
-            Price::from_raw(100_000)?,
-            Price::from_raw(99_000)?,
-            Price::from_raw(101_000)?,
-            RateBps::from_minor_units(10)?,
-            RateBps::from_minor_units(10)?,
-            Quantity::from_units(1)?,
-            Quantity::from_units(1_000)?,
-            Quantity::from_units(100)?,
-            Quantity::from_units(1_000)?,
-            Quantity::from_units(0)?,
-            RateBps::default(),
-            RateBps::from_minor_units(100)?,
-            RateBps::from_minor_units(100)?,
-            RateBps::default(),
-            RateBps::from_minor_units(100)?,
-            1,
-            "b".repeat(64),
-            1,
-            "c".repeat(64),
-            "d".repeat(64),
-            "participant-open".to_owned(),
-            "e".repeat(64),
-            "participant-liquidity".to_owned(),
-            "f".repeat(64),
-            1,
-        )?)
-    }
-
     fn advance_runtime_to_expiry(handle_id: u64) -> Result<(), Box<dyn std::error::Error>> {
         super::super::run_handle(handle_id, |entry| {
-            let generation = entry.committed.runtime.generation_id();
             let mut index = 0_u64;
-            while entry.committed.runtime.day_id() < 30 {
-                let command = LiveTickAdvanceCommandV1::new(format!("abi-expiry-setup-{index}"))
-                    .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string()))?;
-                entry
-                    .committed
-                    .runtime
-                    .advance_tick(&command)
-                    .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string()))?;
-                let quotes = ["equity:aaa", "equity:bbb"]
-                    .into_iter()
-                    .map(|instrument_id| {
-                        stock_quote(
-                            generation,
-                            instrument_id,
-                            entry.committed.runtime.day_id(),
-                            entry.committed.runtime.local_tick(),
-                        )
-                        .map_err(|error| {
+            while entry.committed.market.clock().day_id() < 30 {
+                let clock = entry.committed.market.clock();
+                let day_id = clock.day_id();
+                let local_tick = clock.local_tick();
+                let ticks_per_day = clock.ticks_per_day();
+                let next_local = local_tick.checked_add(1).ok_or_else(|| {
+                    LiveFailure::diagnostic("SXB-LIVE-TEST", "local tick overflow")
+                })?;
+                let (target, day_open_facts) = if next_local < ticks_per_day {
+                    (
+                        MarketClockTargetV1::new(day_id, next_local).map_err(|error| {
                             LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string())
-                        })
-                    })
-                    .collect::<Result<Vec<_>, _>>()?;
-                entry
+                        })?,
+                        std::collections::BTreeMap::new(),
+                    )
+                } else {
+                    let next_day = day_id
+                        .checked_add(1)
+                        .ok_or_else(|| LiveFailure::diagnostic("SXB-LIVE-TEST", "day overflow"))?;
+                    let mut lanes = std::collections::BTreeMap::new();
+                    for (instrument_id, lane) in clock.lanes().markets() {
+                        let snapshot = lane.snapshot();
+                        let day_state = lane.day_state();
+                        let input = MarketDayOpenLaneInputV1 {
+                            instrument_id: instrument_id.clone(),
+                            reference_price: snapshot.clean_mark(),
+                            spread_bps: snapshot.spread_bps(),
+                            effective_spread_bps: snapshot.effective_spread_bps(),
+                            base_volume_at_open: snapshot.base_volume_at_open(),
+                            tick_budgets: day_state.tick_budget().to_vec(),
+                            liquidity_policy_version: snapshot.liquidity_policy_version(),
+                            liquidity_policy_hash: snapshot.liquidity_policy_hash().to_owned(),
+                            tick_allocation_policy_version: day_state
+                                .tick_allocation_policy_version(),
+                            tick_allocation_policy_hash: day_state
+                                .tick_allocation_policy_hash()
+                                .to_owned(),
+                            tick_allocation_curve_hash: day_state
+                                .tick_allocation_curve_hash()
+                                .to_owned(),
+                            participant_open_input_id: snapshot
+                                .participant_open_input_id()
+                                .to_owned(),
+                            participant_open_input_hash: snapshot
+                                .participant_open_input_hash()
+                                .to_owned(),
+                            participant_liquidity_input_id: snapshot
+                                .participant_liquidity_input_id()
+                                .to_owned(),
+                            participant_liquidity_input_hash: snapshot
+                                .participant_liquidity_input_hash()
+                                .to_owned(),
+                            market_base_snapshot_hash: snapshot
+                                .market_base_snapshot_hash()
+                                .to_owned(),
+                            instrument_status: lane.instrument_status(),
+                            instrument_availability: lane.availability(),
+                        };
+                        lanes.insert(
+                            instrument_id.clone(),
+                            MarketDayOpenLaneFactsV1::new(input).map_err(|error| {
+                                LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string())
+                            })?,
+                        );
+                    }
+                    let facts = MarketDayOpenFactsV1::new(
+                        next_day,
+                        clock.generation_id().to_string(),
+                        ticks_per_day,
+                        lanes,
+                    )
+                    .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string()))?;
+                    let mut facts_map = std::collections::BTreeMap::new();
+                    facts_map.insert(next_day, facts);
+                    (
+                        MarketClockTargetV1::new(next_day, 0).map_err(|error| {
+                            LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string())
+                        })?,
+                        facts_map,
+                    )
+                };
+                let outcome = advance_live_market_session(
+                    entry.committed.runtime.clone(),
+                    (*entry.committed.market).clone(),
+                    LiveMarketSideDomainStateV1 {
+                        fund_runtime: None,
+                        dividend_runtime: None,
+                        company_day: None,
+                    },
+                    LiveMarketAdvancePlanV1 {
+                        request_id: format!("abi-expiry-setup-{index}"),
+                        request_hash: "a".repeat(64),
+                        target,
+                        day_open_facts,
+                        company_day_observations: Vec::new(),
+                    },
+                )
+                .map_err(|error: LiveRuntimeError| {
+                    LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string())
+                })?;
+                entry.committed.runtime = outcome.runtime;
+                entry.committed.market = std::sync::Arc::new(outcome.market);
+                let snapshot = entry
                     .committed
                     .runtime
-                    .set_quotes(quotes)
-                    .map_err(|error: LiveRuntimeError| {
-                        LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string())
-                    })?;
+                    .capture_snapshot()
+                    .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-TEST", error.to_string()))?;
+                entry.state_hash = entry
+                    .committed
+                    .state_hash_for_runtime_hash(snapshot.state_hash())
+                    .map_err(|failure| failure)?;
                 index = index.checked_add(1).ok_or_else(|| {
                     LiveFailure::diagnostic("SXB-LIVE-TEST", "setup index overflow")
                 })?;
@@ -1635,80 +1681,15 @@ mod tests {
     }
 
     #[test]
-    fn legacy_v8_empty_book_requires_explicit_full_cash_open(
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        let restored = dispatch(
+    fn legacy_snapshot_requires_market_clock_migration() -> Result<(), Box<dyn std::error::Error>> {
+        let rejected = dispatch(
             0,
             LIVE_BUFFER_OPERATION_RESTORE,
             LEGACY_V8_SNAPSHOT.trim_end_matches(['\r', '\n']),
         )?;
-        assert_eq!(restored["status"], "RESTORED");
-        let handle_id = restored["handleId"].as_u64().ok_or("handleId is missing")?;
-        let generation = restored["generation"]
-            .as_str()
-            .ok_or("generation is missing")?
-            .to_owned();
-        let catalog = catalog_json()?;
-        let installed = dispatch(
-            handle_id,
-            LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG,
-            &json!({
-                "expectedGeneration": generation,
-                "expectedSequence": 0,
-                "catalogJson": catalog,
-            })
-            .to_string(),
-        )?;
-        let catalog_state_hash = installed["result"]["catalogStateHash"]
-            .as_str()
-            .ok_or("catalog state hash is missing")?
-            .to_owned();
-        let observed = dispatch(
-            handle_id,
-            LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES,
-            &json!({
-                "expectedGeneration": generation,
-                "expectedSequence": 1,
-                "catalogStateHash": catalog_state_hash,
-                "observations": [{
-                    "marketId": "market-a",
-                    "key": {"sourceModId": "vanilla", "commodityId": "ore"},
-                    "gameDay": 2,
-                    "tick": 1,
-                    "supplyPriceRaw": 12000,
-                    "demandPriceRaw": 10000,
-                    "supplyUnits": 20,
-                    "demandUnits": 20
-                }]
-            })
-            .to_string(),
-        )?;
-        let quote_state_hash = observed["result"]["quoteStateHash"]
-            .as_str()
-            .ok_or("quote state hash is missing")?
-            .to_owned();
-        let request = json!({
-            "schemaVersion": 1,
-            "expectedGeneration": generation,
-            "expectedSequence": 2,
-            "expectedDayId": 2,
-            "expectedTick": 1,
-            "expectedCatalogStateHash": catalog_state_hash,
-            "expectedQuoteStateHash": quote_state_hash,
-            "requestId": "legacy-book-open",
-            "accountId": "acct-alpha",
-            "commodityKey": {"sourceModId": "vanilla", "commodityId": "ore"},
-            "side": "LONG",
-            "quantityUnits": 1
-        });
-        let opened = dispatch(
-            handle_id,
-            LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION,
-            &request.to_string(),
-        )?;
-        assert_eq!(opened["status"], "COMMODITY_POSITION_OPENED");
-        assert_eq!(opened["sequence"], 3);
-        close_handle(handle_id)?;
+        assert_eq!(rejected["status"], "ERROR");
+        assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-MIGRATION-REQUIRED");
+        assert!(rejected["handleId"].is_null());
         Ok(())
     }
 }

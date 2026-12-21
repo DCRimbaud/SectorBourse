@@ -60,12 +60,12 @@ pub(crate) fn preview_open_short(handle_id: u64, source: &str) -> String {
             )?;
             let command = request
                 .command
-                .into_command(&entry.committed.runtime)
+                .into_command(entry.committed.market.view())
                 .map_err(|failure| attach_observation(failure, &observation))?;
             let preview = entry
                 .committed
                 .runtime
-                .preview_open_short(&command)
+                .preview_open_short(&command, entry.committed.market.view())
                 .map_err(|error| super::runtime_failure(error, Some(observation.clone())))?;
             let view = ShortPreviewView {
                 order_id: preview.order_id().to_owned(),
@@ -133,15 +133,20 @@ pub(crate) fn submit_open_short(handle_id: u64, source: &str) -> String {
             )?;
             let command = request
                 .command
-                .into_command(&entry.committed.runtime)
+                .into_command(entry.committed.market.view())
                 .map_err(|failure| attach_observation(failure, &before))?;
             let mut candidate = entry.committed.runtime.clone();
             let result = candidate
-                .submit_open_short(&command)
+                .submit_open_short(&command, entry.committed.market.view())
                 .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
             match result.status() {
                 OrderCommandStatus::Accepted => {
-                    let result_json = full_order_result_json(&candidate, &result, &before)?;
+                    let result_json = full_order_result_json(
+                        &candidate,
+                        &result,
+                        &before,
+                        entry.committed.market.clock().ticks_per_day(),
+                    )?;
                     commit_candidate(
                         handle_id,
                         entry,
@@ -160,8 +165,12 @@ pub(crate) fn submit_open_short(handle_id: u64, source: &str) -> String {
                             super::rejected_order_result_json(&result),
                         ))
                     } else {
-                        let result_json =
-                            full_order_result_json(&entry.committed.runtime, &result, &before)?;
+                        let result_json = full_order_result_json(
+                            &entry.committed.runtime,
+                            &result,
+                            &before,
+                            entry.committed.market.clock().ticks_per_day(),
+                        )?;
                         Ok(LiveHandleResponse::success(
                             "REPLAYED",
                             handle_id,
@@ -186,8 +195,6 @@ mod tests {
     use serde_json::{json, Value};
     use std::sync::{Mutex, MutexGuard};
 
-    const CONFIG: &str =
-        include_str!("../../../fixtures/live-runtime/live-cash-stock-config-v1.json");
     static TEST_LOCK: Mutex<()> = Mutex::new(());
 
     fn test_guard() -> MutexGuard<'static, ()> {
@@ -232,7 +239,7 @@ mod tests {
     fn short_preview_opcode_reports_economics_and_does_not_mutate(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let before = response(&super::super::snapshot(handle_id))?;
         let preview = response(
@@ -268,7 +275,7 @@ mod tests {
     fn short_submit_opcode_returns_typed_order_and_replays(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
-        let initialized = response(&super::super::initialize(CONFIG))?;
+        let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let submitted = response(
             &dispatch_live_runtime_buffer_operation(

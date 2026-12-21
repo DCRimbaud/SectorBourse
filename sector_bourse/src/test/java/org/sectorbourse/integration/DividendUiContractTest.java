@@ -77,15 +77,16 @@ class DividendUiContractTest {
   }
 
   @Test
-  void productionPersistenceCapturesAndRestoresDividendRuntime() throws IOException {
+  void productionPersistenceUsesSingleKeySnapshotForCommittedRuntime() throws IOException {
     String plugin =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "SectorBourseModPlugin.java");
-    assertTrue(plugin.contains("rustDividendRuntimeText()"));
-    assertTrue(plugin.contains("initializeRustDividendState("));
-    assertTrue(plugin.contains(".dividendSnapshot()"));
-    assertTrue(plugin.contains("committed.dividendRuntimeJson()"));
+    assertTrue(plugin.contains("persistence.restoreIfPresent()"));
+    assertTrue(plugin.contains("persistence.bootstrap(freshPlan.requestJson())"));
+    assertTrue(plugin.contains("persistence.save(authority)"));
+    assertFalse(plugin.contains("rustDividendRuntimeText()"));
+    assertFalse(plugin.contains("CoreSessionRuntimePersistenceCoordinator"));
   }
 
   private static String read(String relativePath) throws IOException {

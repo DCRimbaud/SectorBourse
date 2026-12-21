@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-20 02:57:02 +08:00
+//! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -31,6 +31,7 @@ use sxb_statestore::AccountsPartV1;
 use sxb_types::GenerationId;
 
 mod account_valuation;
+mod campaign_start_configuration;
 mod cash_sellable_quantity;
 mod committed_stock_risk_projection;
 mod commodity_cashflow_ledger;
@@ -65,18 +66,30 @@ mod fund_ledger;
 mod fundamental_price_anchor;
 mod generation_assembly;
 mod holding_price_display;
+mod host_runtime_bootstrap;
 mod industry_disruption_valuation;
 mod ledger_tick;
 mod live_committed_transaction;
+mod live_market_advance;
+mod live_market_price_history;
+#[cfg(test)]
+mod live_market_session_tests;
+mod live_market_state;
 mod live_runtime;
+#[path = "live_runtime_codec_v2.rs"]
 mod live_runtime_codec;
 mod live_runtime_risk;
 mod live_termination;
+mod market_activity_projection;
+mod market_day_open_derivation;
 mod market_performance_period;
 mod market_period_return;
 mod market_return_presentation;
+mod market_session_codec;
+mod market_wave_dynamics;
 mod monthly_dividend_income_projection;
 mod monthly_dividend_wallet_candidates;
+mod npc_equity_bootstrap;
 mod npc_equity_bootstrap_valuation;
 mod official_close;
 mod opening_balance_bootstrap;
@@ -89,6 +102,7 @@ mod participant_flow_policy;
 mod participant_market_day_plan;
 mod participant_signal_selection;
 mod player_numeric_input;
+mod player_settings_policy;
 mod price_chart_trade_summary_projection;
 mod price_direction_color_convention;
 mod product_index_definition_planner;
@@ -110,12 +124,17 @@ mod source_pressure;
 mod terminal_acceptance_report_projection;
 mod terminal_display_settings_policy;
 mod ui_data_chain_validator;
+mod wallet_credit_limit_policy;
 mod wallet_effect_spine;
 mod wallet_journal;
+mod wallet_short_transaction;
 
 pub use account_valuation::{
     account_unrealized_pnl_summary, AccountPnlPositionV1, AccountPnlSummaryV1,
     UnrealizedPnlDirectionV1,
+};
+pub use campaign_start_configuration::{
+    CampaignStartConfigurationErrorV1, CampaignStartConfigurationV1,
 };
 pub use cash_sellable_quantity::{cash_sellable_long_units, CashSellableQuantityErrorV1};
 pub use committed_stock_risk_projection::{
@@ -247,6 +266,10 @@ pub use generation_assembly::{
     GenerationPublicationAssemblyV1, HistoryPartV1, LegacyHistoryPartV1,
 };
 pub use holding_price_display::holding_average_cost_price_text;
+pub use host_runtime_bootstrap::{
+    decode_host_runtime_bootstrap_json, HostRuntimeBootstrapErrorCodeV1,
+    HostRuntimeBootstrapErrorV1, HostRuntimeBootstrapResultV1,
+};
 pub use industry_disruption_valuation::{
     lost_income_minor_units_v1, project_industry_disruption_for_companies_v1,
     project_industry_disruption_for_company_v1, project_industry_disruption_from_observations_v1,
@@ -260,7 +283,21 @@ pub use industry_disruption_valuation::{
     MILLI_DAYS_PER_DAY_V1, ONE_DAY_MILLI_V1, ONE_HUNDRED_TWENTY_DAY_MILLI_V1, SIXTY_DAY_MILLI_V1,
 };
 pub use ledger_tick::{market_ledger_tick, LedgerTickError};
-pub use live_committed_transaction::live_committed_state_hash;
+pub use live_committed_transaction::{
+    live_committed_state_hash, live_committed_state_hash_v2, live_committed_state_hash_v3,
+    live_committed_state_hash_v4,
+};
+pub use live_market_advance::{
+    advance_live_market_session, validate_live_market_side_domain_clock_state,
+    LiveCompanyDayObservationV1, LiveMarketAdvanceOutcomeV1, LiveMarketAdvancePlanV1,
+    LiveMarketSideDomainStateV1,
+};
+pub use live_market_price_history::{
+    LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, MAX_PRICE_HISTORY_READ_SAMPLES,
+};
+pub use live_market_state::{
+    LiveFillImpactProjectionV1, LiveMarketAdvanceReceiptV1, LiveMarketStateV1, LiveMarketViewV1,
+};
 pub use live_runtime::{
     CommodityMarketEvidenceV1, CommodityTradePreviewV1, DebtRepaymentResultV1,
     DebtRepaymentStatusV1, LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1,
@@ -275,6 +312,7 @@ pub use live_runtime_codec::{
 pub use live_termination::{
     LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
 };
+pub use market_activity_projection::project_market_activity_tick_units_v1;
 pub use market_performance_period::{parse_market_performance_period, MarketPerformancePeriodV1};
 pub use market_period_return::{
     market_period_reference_price_raw, MarketPeriodPriceSampleV1, MarketPeriodReturnErrorV1,
@@ -282,6 +320,11 @@ pub use market_period_return::{
 };
 pub use market_return_presentation::{
     project_market_return_presentation, MarketReturnPresentationV1, MarketReturnStatusV1,
+};
+pub use market_session_codec::{
+    decode_live_market_state, decode_market_impact_policy, decode_market_session_clock,
+    encode_live_market_state, encode_market_impact_policy, encode_market_session_clock,
+    market_advance_request_hash,
 };
 pub use monthly_dividend_income_projection::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,
@@ -292,18 +335,28 @@ pub use monthly_dividend_income_projection::{
 pub use monthly_dividend_wallet_candidates::{
     freeze_monthly_dividend_wallet_candidates, MonthlyDividendWalletCandidateErrorV1,
 };
+pub use npc_equity_bootstrap::{
+    bootstrap_npc_equity_lifecycle_policy_v1,
+    compute_npc_equity_bootstrap_valuation_evidence_hash_v1, fallback_npc_equity_bootstrap_v1,
+    plan_npc_equity_bootstrap_v1, select_npc_equity_bootstrap_fallback_v1,
+    select_npc_equity_bootstrap_host_markets_v1, NpcEquityBootstrapDisruptionEvidenceV1,
+    NpcEquityBootstrapDisruptionFacilityEvidenceV1, NpcEquityBootstrapErrorCodeV1,
+    NpcEquityBootstrapErrorV1, NpcEquityBootstrapFallbackMarketFactV1,
+    NpcEquityBootstrapFallbackSelectionV1, NpcEquityBootstrapLiquidityPolicyV1,
+    NpcEquityBootstrapPlanV1, NpcEquityBootstrapSelectionV1, NpcEquityBootstrapValuationEvidenceV1,
+    BOOTSTRAP_PLAN_PROJECTION_LOT_SIZE_UNITS_V1, BOOTSTRAP_SHARES_OUTSTANDING_UNITS_V1,
+};
 pub use npc_equity_bootstrap_valuation::{
-    market_cap_credits, reference_price, reprice_disruption, NpcEquityBootstrapValuationErrorV1,
-    NpcEquityBootstrapValuationPolicyV1, NpcEquityDisruptionRepricingV1,
-    DEFAULT_NPC_BOOTSTRAP_MAXIMUM_MARKET_CAP_CREDITS,
+    evaluate_npc_equity_bootstrap_valuation_v1, market_cap_credits, reference_price,
+    reprice_disruption, NpcEquityBootstrapValuationErrorV1,
+    NpcEquityBootstrapValuationEvaluationV1, NpcEquityBootstrapValuationPolicyV1,
+    NpcEquityDisruptionRepricingV1, DEFAULT_NPC_BOOTSTRAP_MAXIMUM_MARKET_CAP_CREDITS,
     DEFAULT_NPC_BOOTSTRAP_MINIMUM_MARKET_CAP_CREDITS, INDUSTRY_DISRUPTION_REPRICING_POLICY_VERSION,
     NPC_EQUITY_BOOTSTRAP_POLICY_VERSION,
 };
 pub use official_close::{
     OfficialCloseErrorV1, OfficialCloseHistoryV1, OfficialCloseSnapshotV1, OfficialCloseTickV1,
-    MAX_OFFICIAL_CLOSE_DAYS_PER_INSTRUMENT, MAX_OFFICIAL_CLOSE_OBSERVATIONS,
-    MAX_OFFICIAL_CLOSE_SNAPSHOTS, MAX_OFFICIAL_CLOSE_TICKS_PER_DAY, OFFICIAL_CLOSE_POLICY_ID,
-    OFFICIAL_CLOSE_POLICY_VERSION,
+    MAX_OFFICIAL_CLOSE_TICKS_PER_DAY, OFFICIAL_CLOSE_POLICY_ID, OFFICIAL_CLOSE_POLICY_VERSION,
 };
 pub use opening_balance_bootstrap::{
     prepare_opening_balance_bootstrap, OpeningBalanceBootstrapErrorV1,
@@ -350,6 +403,19 @@ pub use participant_signal_selection::{
 pub use player_numeric_input::{
     parse_player_credits, parse_player_percent_bps, parse_player_price_raw, parse_player_quantity,
     PlayerNumericInputErrorV1,
+};
+pub use player_settings_policy::{
+    resolve_commodity_contract_settings, resolve_company_catalog_name_overrides,
+    resolve_company_display_name_overrides, resolve_company_settings,
+    resolve_market_runtime_settings, resolve_order_settings, resolve_product_index_settings,
+    resolve_stock_only_product_scope, resolve_terminal_trading_settings,
+    CommodityContractSettingsInputV1, CommodityContractSettingsPolicyV1,
+    CompanyCatalogNameSettingsInputV1, CompanyCatalogNameSettingsPolicyV1,
+    CompanyDisplayNameSettingsInputV1, CompanyDisplayNameSettingsPolicyV1, CompanySettingsInputV1,
+    CompanySettingsPolicyV1, MarketRuntimeSettingsInputV1, MarketRuntimeSettingsPolicyV1,
+    MarketRuntimeSettingsResolutionV1, OrderSettingsInputV1, OrderSettingsPolicyV1,
+    ProductIndexSettingsInputV1, ProductIndexSettingsPolicyV1, TerminalTimeInForceV1,
+    TerminalTradingSettingsInputV1, TerminalTradingSettingsPolicyV1,
 };
 pub use price_chart_trade_summary_projection::{
     price_chart_trade_summaries, PriceChartTradeEffectV1, PriceChartTradeInputV1,
@@ -427,6 +493,11 @@ pub use ui_data_chain_validator::{
     UiDataChainViolationV1, UiDecorationConstantV1, UiReadOnlyViewModelV1, UiStrictParserV1,
     UiViewportContractV1, UiViewportOverflowPolicyV1, UI_DATA_CHAIN_MANIFEST_SCHEMA_VERSION_V1,
 };
+pub use wallet_credit_limit_policy::{
+    resolve_wallet_credit_limit_policy, wallet_credit_limit_allows, WalletCreditLimitPolicyV1,
+    EXTENDED_MAX_BALANCE_MINOR_UNITS, ORIGINAL_MAX_BALANCE_MINOR_UNITS, ORIGINAL_MAX_WHOLE_CREDITS,
+    WALLET_CREDIT_LIMIT_POLICY_VERSION_V1,
+};
 pub use wallet_effect_spine::{
     WalletEffectCallbackDispositionV1, WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1,
     WalletEffectCandidateSourceV1, WalletEffectCandidateV1, WalletEffectCommitErrorV1,
@@ -437,6 +508,16 @@ pub use wallet_effect_spine::{
 pub use wallet_journal::{
     decode_wallet_journal, encode_wallet_journal, SagaState, WalletIntent,
     WalletSagaJournalSnapshotV1, WalletSagaMode, WalletSnapshot,
+};
+pub use wallet_short_transaction::{
+    WalletShortTransactionCandidateV1, WalletShortTransactionCommitErrorV1,
+    WalletShortTransactionCompensationOutcomeV1, WalletShortTransactionCompensationV1,
+    WalletShortTransactionCompleteOutcomeV1, WalletShortTransactionErrorV1,
+    WalletShortTransactionFenceV1, WalletShortTransactionModeV1, WalletShortTransactionOutcomeV1,
+    WalletShortTransactionOwnerV1, WalletShortTransactionPlanViewV1,
+    WalletShortTransactionPreparationV1, WalletShortTransactionRequestV1,
+    WalletShortTransactionResultV1, WalletShortTransactionStatusKindV1,
+    WalletShortTransactionStatusV1,
 };
 
 /// 应用协调层的稳定错误。

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
-import org.sectorbourse.contracts.execution.fill.FillStagedCommitContextV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedMarketStatePort;
 import org.sectorbourse.contracts.market.ImpactState;
@@ -182,15 +181,11 @@ class StarsectorMarketPriceTransitionPortV1Test {
   void forwardsFillStateRequestAndParsesClosedHashesAndConsumption() {
     FillStagedCommitTestFixture.Scenario scenario = FillStagedCommitTestFixture.validScenario();
     FillStagedCommitMarketStateV1 before = scenario.beforeMarket;
-    FillStagedCommitContextV1 context = scenario.context;
+    Quantity afterTickConsumed = Quantity.ofUnits(10L);
+    Quantity afterDayConsumed = Quantity.ofUnits(10L);
     FillStagedCommitMarketStateV1 expected =
         TestMarketPriceTransitionPortV1.INSTANCE.transitionFillState(
-            before,
-            context.beforeBudget().tick(),
-            context.afterBudget().tickConsumed(),
-            context.afterBudget().dayConsumed(),
-            context.afterBudget().fillSequence(),
-            context.afterImpactState());
+            before, 0L, afterTickConsumed, afterDayConsumed, 1L, scenario.afterImpact);
     AtomicReference<String> captured = new AtomicReference<String>();
     StarsectorMarketPriceTransitionPortV1 port =
         new StarsectorMarketPriceTransitionPortV1(
@@ -204,12 +199,7 @@ class StarsectorMarketPriceTransitionPortV1Test {
 
     FillStagedCommitMarketStateV1 actual =
         port.transitionFillState(
-            before,
-            context.beforeBudget().tick(),
-            context.afterBudget().tickConsumed(),
-            context.afterBudget().dayConsumed(),
-            context.afterBudget().fillSequence(),
-            context.afterImpactState());
+            before, 0L, afterTickConsumed, afterDayConsumed, 1L, scenario.afterImpact);
 
     assertEquals(expected, actual);
     assertEquals(109, SectorBourseNativeBridge.LIVE_OPERATION_TRANSITION_FILL_MARKET_STATE);

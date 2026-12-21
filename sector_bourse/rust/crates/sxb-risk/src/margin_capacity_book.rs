@@ -3,18 +3,18 @@
 //! Crate：sxb-risk
 //!
 //! 职责：
-//!   为一个 live runtime 的多个账户管理影子保证金容量 journal，并冻结统一的保存代、风险策略、
-//!   账户上限和稳定账户排序。
+//!   为一个 live runtime 的多个账户管理影子保证金容量 journal，并冻结统一的保存代、风险策略与
+//!   稳定账户排序。
 //!
 //! 边界与不变量：
 //!   每个账户最多一个 journal；所有 journal 必须属于同一 generation、policyId 和 policyHash；
-//!   命令先在账户 journal 的克隆上校验，成功后才替换 registry。该类不执行订单、账本、现金或物理 I/O。
+//!   账户集合不设置业务数量上限，规模只受实际内存与容器容量约束；命令先在账户 journal 的克隆上
+//!   校验，成功后才替换 registry。该类不执行订单、账本、现金或物理 I/O。
 //!
 //! 已知风险：
-//!   当前已嵌入 live canonical snapshot，但尚未接入 typed ABI 或 Stage 4 订单入口；账户上限是
-//!   运行时保护，不代表经济系统只能存在这些账户。
+//!   该 book 随 live canonical snapshot 持久化，规范字段顺序或状态哈希变化会影响已有快照兼容。
 //!
-//! 最近修改：2026-12-07 22:35:00 +08:00
+//! 最近修改：2026-12-22 01:40:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 //! 多账户影子保证金容量 registry。
 
@@ -29,10 +29,7 @@ use crate::{
     StockRiskSnapshotV1,
 };
 
-/// 单个运行时允许维护的账户 journal 上限。
-pub const MAX_MARGIN_CAPACITY_ACCOUNTS_V1: usize = 1024;
-
-/// 一个保存代和风险策略下的多账户影子保证金容量 registry。
+/// 一个保存代和风险策略下的多账户影子保证金容量 registry；账户数量由实际资源决定。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarginCapacityBookV1 {
     generation_id: GenerationId,
@@ -59,12 +56,6 @@ impl MarginCapacityBookV1 {
         policy: StockRiskPolicyV1,
         snapshots: Vec<MarginCapacitySnapshotV1>,
     ) -> Result<Self, MarginCapacityJournalError> {
-        if snapshots.len() > MAX_MARGIN_CAPACITY_ACCOUNTS_V1 {
-            return Err(error(
-                MarginCapacityJournalErrorCode::AccountLimitExceeded,
-                "snapshots.length",
-            ));
-        }
         let mut journals = BTreeMap::new();
         for snapshot in snapshots {
             if snapshot.generation_id() != generation_id {
@@ -145,20 +136,13 @@ impl MarginCapacityBookV1 {
         }
         let mut candidate = match self.journals.get(account_id) {
             Some(journal) => journal.clone(),
-            None => {
-                if self.journals.len() >= MAX_MARGIN_CAPACITY_ACCOUNTS_V1 {
-                    return Err(error(
-                        MarginCapacityJournalErrorCode::AccountLimitExceeded,
-                        "journals.length",
-                    ));
-                }
-                MarginCapacityJournalV1::new_for_policy(
-                    account_id.to_owned(),
-                    self.generation_id,
-                    &self.policy,
-                )?
-            }
+            None => MarginCapacityJournalV1::new_for_policy(
+                account_id.to_owned(),
+                self.generation_id,
+                &self.policy,
+            )?,
         };
+        // 新账户 journal 只在风险快照和容量预占全部通过后发布；数量由集合实际容量决定。
         let result = candidate.reserve(request, snapshot)?;
         self.journals.insert(account_id.to_owned(), candidate);
         Ok(result)

@@ -141,18 +141,42 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'ui-host-required' 'WP6' 'OpenGL and bitmap-font rendering adapter is host-forced Java and must remain a thin renderer.'
         }
         if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.persistence(\.|$)') {
+            if ($ClassName -eq 'StarsectorSingleKeySnapshotStoreV1') {
+                return New-Decision 'host-required' 'WP1/WP2' 'Starsector persistent-data map binding and owner-thread single-key read/write are host-forced; the adapter must stay opaque and parse no snapshot state.'
+            }
             return New-Decision 'delete-legacy' 'WP2' 'Starsector PersistentData StateStore, bootstrap, or diagnostics path is replaced by one opaque Rust snapshot key.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.settings') {
-            $hostSettings = @('LunaSettingsBridge', 'LunaSettingsForeignEntryGuardV1', 'LunaSettingsRegistrar', 'package-info')
+            $hostSettings = @(
+                'LunaSettingsBridge',
+                'LunaSettingsForeignEntryGuardV1',
+                'LunaSettingsRegistrar',
+                'StarsectorPlayerSettingsPolicyProjectionV1',
+                'StarsectorCampaignStartConfigurationProjectionV1',
+                'CompanyCatalogSettings',
+                'CompanyDisplayNameSettings',
+                'StockOnlyProductScopeV1',
+                'package-info'
+            )
             if ($hostSettings -contains $ClassName) {
-                return New-Decision 'host-required' 'WP1' 'LunaLib settings bridge, foreign-entry guard, and registrar are host API adaptation and must remain free of policy validation.'
+                return New-Decision 'host-required' 'WP1' 'LunaLib settings bridge, foreign-entry guard, registrar, or strict ABI projection are host adaptation and must remain free of policy validation.'
             }
             return New-Decision 'migrate-rust' 'WP1' 'Configuration parsing, display-name policy, company policy, or stock-only scope decision moves to Rust runtime-policy/campaign-start validation.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector') {
             if ($ClassName -eq 'SectorBourseModPlugin' -or $ClassName -eq 'StarsectorBootstrapRetryScript' -or $ClassName -eq 'StarsectorCampaignTime' -or $ClassName -eq 'package-info') {
                 return New-Decision 'host-required' 'WP1/WP5' 'Campaign lifecycle, bootstrap scheduling, or host clock access is a thin Starsector boundary object.'
+            }
+            $hostPlayerSettings = @(
+                'StarsectorCampaignStartSettings',
+                'StarsectorMarketRuntimeSettings',
+                'StarsectorCompanySettings',
+                'StarsectorOrderSettings',
+                'StarsectorProductIndexSettings',
+                'StarsectorTerminalTradingSettings'
+            )
+            if ($hostPlayerSettings -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Merged-settings extraction, ABI129 transport, and strict DTO mapping are host adaptation; defaults, bounds, and canonical policies are computed in Rust.'
             }
             return New-Decision 'migrate-rust' 'WP1' 'Campaign-start, market, company, order, product-index, or terminal settings parse and validate domain policy and must move to Rust.'
         }
@@ -161,7 +185,7 @@ function Get-JavaBoundaryDecision {
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.market') {
             if ($ClassName -eq 'StarsectorMonthlyDividendIncomeListenerV1') {
-                return New-Decision 'migrate-rust' 'WP4' 'Dividend holdings and entitlement calculation must move to Rust; the surviving listener may only perform one host MonthlyReport action.'
+                return New-Decision 'host-required' 'WP4' 'Campaign economy callback reads the committed Rust snapshot, requests the authoritative dividend-domain decision, and performs only the one host MonthlyReport write.'
             }
             if ($ClassName -eq 'ProductionPublicSignalPortV1') {
                 return New-Decision 'delete-legacy' 'WP6' 'Handwritten UI-to-runtime port is replaced by generated committed protocol/view-model access.'
@@ -172,21 +196,22 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP1/CLK-01' 'Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
+            if ($ClassName -eq 'RustHostRuntimePersistenceV1') {
+                return New-Decision 'host-required' 'WP1/WP2' 'Owner-thread lifecycle wrapper over ABI114/120/121 and the opaque Starsector single-key store; it parses no snapshot state and owns no second runtime.'
+            }
+            if ($ClassName -eq 'StarsectorCommodityContractSettings') {
+                return New-Decision 'host-required' 'WP1' 'Merged-settings extraction, ABI129 transport, and strict DTO mapping are host adaptation; commodity contract defaults, bounds, and policy JSON are computed in Rust.'
+            }
             $hostBridge = @(
                 'SectorBourseNativeBridge',
                 'SectorBourseNativeRuntimeLoaderV1',
                 'StarsectorCommodityQuoteObservationAdapterV1',
-                'StarsectorCompanyCatalogRustRekeyPortV1',
                 'StarsectorCompanyProductIndexAdapterV1',
-                'StarsectorLedgerDigestPortV1',
                 'StarsectorProductCatalogObservationAdapterV1',
                 'package-info'
             )
             if ($hostBridge -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP3' 'JNI declaration, native-library loading, or direct Starsector API observation is host-forced and must remain a thin adapter.'
-            }
-            if ($ClassName -eq 'StarsectorCommodityContractSettings') {
-                return New-Decision 'migrate-rust' 'WP1' 'Commodity contract settings parse policy bounds and validation must move to Rust.'
             }
             return New-Decision 'delete-legacy' 'WP1/WP3' 'Handwritten JSON protocol, read schema, transport client, Java authority wrapper, or projected bridge is deleted when generated binary protocol and Rust authority take over.'
         }
@@ -221,8 +246,8 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.wallet') {
-            if ($ClassName -eq 'StarsectorWalletCreditLimitSettings') {
-                return New-Decision 'migrate-rust' 'WP1/WP4' 'Wallet policy parsing and limits move to Rust runtime policy validation.'
+            if (@('StarsectorWalletCreditLimitSettings', 'StarsectorWalletCreditLimitPolicyProjectionV1') -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP4' 'Merged-settings extraction, ABI127/128 transport, and strict DTO mapping are thin host adaptation; defaults, limits, and balance admission are computed in Rust.'
             }
             return New-Decision 'host-required' 'WP4' 'Starsector wallet API call is a host-only side-effect wrapper and must carry no second ledger or saga state.'
         }

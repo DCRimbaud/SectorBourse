@@ -35,7 +35,8 @@ class IndexArchitectureTest {
               "org.sectorbourse.bootstrap..",
               "org.sectorbourse.game..",
               "com.fs.starfarer..",
-              "org.lwjgl..");
+              "org.lwjgl..")
+          .allowEmptyShould(true);
 
   /** 指数模块只能依赖窄契约，不能依赖具体兄弟服务。 */
   @ArchTest

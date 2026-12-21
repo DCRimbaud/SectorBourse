@@ -238,6 +238,100 @@ fn wallet_effect_spine_confirmed_callback_is_idempotent_and_capacity_commits_onc
     Ok(())
 }
 
+// 同一次 attempt 的宿主动作与显式补偿都只允许发出一次，重复调用不得产生第二个外部动作。
+#[test]
+fn wallet_effect_spine_host_and_compensation_dispatch_are_single_use() -> Result<(), Box<dyn Error>>
+{
+    let capacity = TestCapacityV1 {
+        amount_minor_units: 126_000,
+    };
+    let mut spine = WalletEffectSpineV1::prepare(request(1)?, capacity)?;
+
+    let host_dispatch = spine.begin_host_effect_once()?;
+    assert_eq!(spine.state(), WalletEffectStateV1::Requested);
+    assert_eq!(
+        spine.begin_host_effect_once().map_err(|error| error.code()),
+        Err(WalletEffectErrorCodeV1::HostEffectAlreadyRequested)
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::Requested);
+
+    let confirmed = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Confirmed);
+    assert_eq!(
+        spine.observe_callback(&confirmed)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    let compensation_dispatch = spine.begin_compensation_once()?;
+    assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
+    assert_eq!(
+        compensation_dispatch.operation_id(),
+        host_dispatch.operation_id()
+    );
+    assert_eq!(
+        spine
+            .begin_compensation_once()
+            .map_err(|error| error.code()),
+        Err(WalletEffectErrorCodeV1::CompensationAlreadyRequested)
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
+    Ok(())
+}
+
+// 恢复锁中的未请求补偿回调必须拒绝，只有显式请求补偿后才能进入终态并释放冻结候选。
+#[test]
+fn wallet_effect_spine_unrequested_compensated_callback_requires_explicit_compensation(
+) -> Result<(), Box<dyn Error>> {
+    let capacity = TestCapacityV1 {
+        amount_minor_units: 127_000,
+    };
+    let mut spine = WalletEffectSpineV1::prepare(request(1)?, capacity)?;
+    let _host_dispatch = spine.begin_host_effect_once()?;
+    let unknown = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Unknown);
+    assert_eq!(
+        spine.observe_callback(&unknown)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
+    assert_eq!(spine.frozen_candidate(), Some(&capacity));
+
+    let unrequested_compensated = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Compensated);
+    assert_eq!(
+        spine
+            .observe_callback(&unrequested_compensated)
+            .map_err(|error| error.code()),
+        Err(WalletEffectErrorCodeV1::ContradictoryCallback)
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
+    assert!(!spine.compensation_evidence_seen());
+    assert_eq!(spine.frozen_candidate(), Some(&capacity));
+
+    let compensation_dispatch = spine.begin_compensation_once()?;
+    assert!(compensation_dispatch
+        .compensation_id()
+        .starts_with("wallet-comp-v1-"));
+    assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
+    assert!(spine.compensation_requested());
+
+    let compensated = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Compensated);
+    assert_eq!(
+        spine.observe_callback(&compensated)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
+    assert!(spine.compensation_evidence_seen());
+    assert_eq!(spine.frozen_candidate(), None);
+    Ok(())
+}
+
 #[test]
 fn wallet_effect_spine_capacity_commit_requires_confirmation_and_keeps_candidate_on_rejection(
 ) -> Result<(), Box<dyn Error>> {
@@ -323,7 +417,29 @@ fn wallet_effect_spine_explicit_failure_does_not_fake_compensation_or_mutate_can
         WalletEffectCallbackDispositionV1::Applied
     );
     assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
+    assert!(spine.compensation_evidence_seen());
+    assert_eq!(spine.frozen_candidate(), Some(&capacity));
+    let late_failed = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Failed);
+    assert_eq!(
+        spine.observe_callback(&late_failed)?,
+        WalletEffectCallbackDispositionV1::DuplicateIgnored
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
+    assert_eq!(spine.frozen_candidate(), Some(&capacity));
+    let compensation = spine.begin_compensation_once()?;
+    assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
     assert!(spine.compensation_requested());
+    assert_eq!(compensation.operation_id(), spine.effect().operation_id());
+    assert_eq!(
+        spine.observe_callback(&contradictory_compensation)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
+    assert_eq!(spine.frozen_candidate(), None);
     assert_eq!(
         spine
             .begin_compensation_once()
@@ -433,11 +549,66 @@ fn wallet_effect_spine_capacity_commit_fault_enters_recovery_and_requires_explic
         .effect()
         .callback(WalletEffectCallbackOutcomeV1::Compensated);
     assert_eq!(
+        spine
+            .observe_callback(&compensated)
+            .map_err(|error| error.code()),
+        Err(WalletEffectErrorCodeV1::ContradictoryCallback)
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
+    let _compensation = spine.begin_compensation_once()?;
+    assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
+    assert!(spine.compensation_requested());
+    assert_eq!(
         spine.observe_callback(&compensated)?,
         WalletEffectCallbackDispositionV1::Applied
     );
     assert_eq!(spine.state(), WalletEffectStateV1::Compensated);
     assert!(!spine.capacity_committed());
+    Ok(())
+}
+
+#[test]
+fn wallet_effect_spine_unrequested_compensated_callback_keeps_candidate_and_recovery_lock(
+) -> Result<(), Box<dyn Error>> {
+    let capacity = TestCapacityV1 {
+        amount_minor_units: 44_000,
+    };
+    let mut spine = WalletEffectSpineV1::prepare(request(1)?, capacity)?;
+    let _dispatch = spine.begin_host_effect_once()?;
+    let confirmed = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Confirmed);
+    assert_eq!(
+        spine.observe_callback(&confirmed)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    let compensated = spine
+        .effect()
+        .callback(WalletEffectCallbackOutcomeV1::Compensated);
+    assert_eq!(
+        spine.observe_callback(&compensated)?,
+        WalletEffectCallbackDispositionV1::Applied
+    );
+    assert_eq!(spine.state(), WalletEffectStateV1::RecoveryRequired);
+    assert!(!spine.compensation_requested());
+    assert_eq!(spine.frozen_candidate(), Some(&capacity));
+    assert!(!spine.capacity_commit_attempted());
+    assert!(!spine.capacity_committed());
+    let commit_invocations = Cell::new(0_u32);
+    let blocked = spine.commit_confirmed_capacity(|_, frozen| {
+        commit_invocations.set(commit_invocations.get().saturating_add(1));
+        Ok::<_, &'static str>(frozen.amount_minor_units)
+    });
+    assert!(matches!(
+        blocked,
+        Err(WalletEffectCommitErrorV1::CapacityCommitRejected(error))
+            if error.code() == WalletEffectErrorCodeV1::CapacityCommitNotConfirmed
+    ));
+    assert_eq!(commit_invocations.get(), 0);
+    let _compensation = spine.begin_compensation_once()?;
+    assert_eq!(spine.state(), WalletEffectStateV1::CompensationRequested);
+    assert!(spine.compensation_requested());
     Ok(())
 }
 
@@ -607,6 +778,7 @@ fn wallet_effect_spine_compensated_terminal_state_rejects_contradictory_callback
             "injected-commit-fault"
         ))
     );
+    let _compensation = spine.begin_compensation_once()?;
 
     let compensated = spine
         .effect()
@@ -837,6 +1009,7 @@ fn run_fault_case(case: FaultCaseV1) -> Result<FaultTraceV1, Box<dyn Error>> {
                 spine.observe_callback(&unknown)?,
                 WalletEffectCallbackDispositionV1::DuplicateIgnored
             );
+            let _compensation = spine.begin_compensation_once()?;
             spine.observe_callback(&compensated)?
         }
         FaultCaseV1::UnknownThenConfirm => {
@@ -876,6 +1049,7 @@ fn run_fault_case(case: FaultCaseV1) -> Result<FaultTraceV1, Box<dyn Error>> {
                 spine.observe_callback(&confirmed)?,
                 WalletEffectCallbackDispositionV1::DuplicateIgnored
             );
+            let _compensation = spine.begin_compensation_once()?;
             spine.observe_callback(&compensated)?
         }
         FaultCaseV1::ConfirmThenCompensationRequestUnknown => {
@@ -899,6 +1073,7 @@ fn run_fault_case(case: FaultCaseV1) -> Result<FaultTraceV1, Box<dyn Error>> {
                 spine.observe_callback(&failed)?,
                 WalletEffectCallbackDispositionV1::Applied
             );
+            let _compensation = spine.begin_compensation_once()?;
             spine.observe_callback(&compensated)?
         }
     };

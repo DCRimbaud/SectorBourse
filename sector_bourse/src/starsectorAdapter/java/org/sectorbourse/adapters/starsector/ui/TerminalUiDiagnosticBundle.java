@@ -8,13 +8,12 @@ package org.sectorbourse.adapters.starsector.ui;
 import com.fs.starfarer.api.Global;
 import java.io.IOException;
 import java.time.Instant;
-import java.util.Optional;
 import org.apache.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
-import org.sectorbourse.bootstrap.runtime.CoreSessionRuntimeReadSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 
@@ -45,7 +44,7 @@ public final class TerminalUiDiagnosticBundle {
    * @return 是否写入成功
    */
   public static synchronized boolean export(
-      CoreSessionRuntimeReadSnapshotV1 snapshot, String recentLog) {
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot, String recentLog) {
     return export(snapshot, null, recentLog);
   }
 
@@ -58,7 +57,7 @@ public final class TerminalUiDiagnosticBundle {
    * @return 是否写入成功
    */
   public static synchronized boolean export(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
       PersistenceStatusSummaryV1 persistence,
       String recentLog) {
     return export(snapshot, persistence, null, recentLog);
@@ -74,7 +73,7 @@ public final class TerminalUiDiagnosticBundle {
    * @return 是否写入成功
    */
   public static synchronized boolean export(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
       PersistenceStatusSummaryV1 persistence,
       TerminalLocalization localization,
       String recentLog) {
@@ -92,7 +91,7 @@ public final class TerminalUiDiagnosticBundle {
    * @return 是否写入成功
    */
   public static synchronized boolean export(
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
       PersistenceStatusSummaryV1 persistence,
       TerminalLocalization localization,
       GameEconomySnapshot economy,
@@ -119,14 +118,17 @@ public final class TerminalUiDiagnosticBundle {
    * @return 是否实际写入
    */
   public static synchronized boolean capture(
-      String code, String details, CoreSessionRuntimeReadSnapshotV1 snapshot, String recentLog) {
+      String code,
+      String details,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
+      String recentLog) {
     return capture(code, details, snapshot, null, null, null, recentLog);
   }
 
   private static synchronized boolean capture(
       String code,
       String details,
-      CoreSessionRuntimeReadSnapshotV1 snapshot,
+      TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot,
       PersistenceStatusSummaryV1 persistence,
       TerminalLocalization localization,
       GameEconomySnapshot economy,
@@ -170,13 +172,12 @@ public final class TerminalUiDiagnosticBundle {
     root.put("persistence_status", persistence.statusCode());
     root.put("persistence_generation", persistence.generationId().orElse(""));
     root.put(
-        "persistence_root_sequence",
-        persistence.rootCommitSequence().isPresent()
-            ? persistence.rootCommitSequence().getAsLong()
+        "persistence_committed_sequence",
+        persistence.committedSequence().isPresent()
+            ? persistence.committedSequence().getAsLong()
             : -1L);
     root.put("persistence_diagnostic", persistence.diagnosticCode().orElse(""));
     root.put("persistence_map_identity_stable", persistence.mapIdentityStable());
-    root.put("persistence_physical_atomicity_proven", persistence.physicalAtomicityProven());
     root.put("persistence_write_allowed", persistence.writeAllowed());
     root.put("persistence_write_pipeline_enabled", persistence.writePipelineEnabled());
     root.put("persistence_save_event", persistence.saveEvent().name());
@@ -218,23 +219,22 @@ public final class TerminalUiDiagnosticBundle {
     root.put("economy_unclassified_industries", economy.classification().unclassifiedCount());
   }
 
-  private static void appendSnapshot(JSONObject root, CoreSessionRuntimeReadSnapshotV1 snapshot)
-      throws JSONException {
+  private static void appendSnapshot(
+      JSONObject root, TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot) throws JSONException {
     if (snapshot == null) {
       root.put("snapshot", "unavailable");
       return;
     }
-    root.put("generation_id", snapshot.identity().generationId().value());
-    root.put("market_count", snapshot.marketStates().size());
-    root.put("position_count", snapshot.positions().size());
+    root.put("generation_id", snapshot.observation().generationId().value());
+    root.put("market_count", snapshot.markets().size());
+    root.put("position_count", snapshot.positionLots().size());
     root.put("active_order_count", snapshot.activeOrders().size());
-    root.put("fill_count", snapshot.fills().size());
-    Optional<FillStagedCommitMarketStateV1> market = snapshot.marketState();
-    if (!market.isPresent()) {
+    root.put("fill_count", snapshot.account().recentFills().size());
+    if (!snapshot.primaryMarket().isPresent()) {
       root.put("market", "unavailable");
       return;
     }
-    FillStagedCommitMarketStateV1 state = market.get();
+    FillStagedCommitMarketStateV1 state = snapshot.primary();
     String instrumentId = state.snapshot().instrumentId();
     root.put("instrument_id", instrumentId);
     root.put("market_tick", state.snapshot().tick());

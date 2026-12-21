@@ -1,11 +1,15 @@
 // 公司市场观察批次：保留扫描来源、市场指纹、覆盖率和删除证据。
 // 正常运行时按规范顺序排序并计算哈希；仅解码旧存档时保留序列化顺序以兼容旧事件引用。
+// 权威映射：fromAuthoritativeFields 保留 Rust wire 的持久化观测顺序与显式字段，
+// 并维持访问器的规范排序，不重算哈希或重复业务校验。
+// 最近修改：2026-12-21。
 package org.sectorbourse.contracts.company;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -154,6 +158,70 @@ public final class CompanyObservationBatchV1 {
       deletionIds.add(CompanyContractText.requireIdentifier(marketId, "deletionMarketId", 128));
     }
     this.deletionEvidenceMarketIds = Collections.unmodifiableSet(deletionIds);
+  }
+
+  private CompanyObservationBatchV1(
+      boolean authoritativeWireMarker,
+      String scanId,
+      String idempotencyKey,
+      long captureSequence,
+      long gameDay,
+      CompanyScanStatus scanStatus,
+      boolean adapterEnabled,
+      boolean baselineReady,
+      long environmentGeneration,
+      String sourceObservationHash,
+      List<CompanyMarketObservationV1> observations,
+      Set<String> deletionEvidenceMarketIds) {
+    this.scanId = scanId;
+    this.idempotencyKey = idempotencyKey;
+    this.captureSequence = captureSequence;
+    this.gameDay = gameDay;
+    this.scanStatus = scanStatus;
+    this.adapterEnabled = adapterEnabled;
+    this.baselineReady = baselineReady;
+    this.environmentGeneration = environmentGeneration;
+    this.sourceObservationHash = sourceObservationHash;
+    this.hashObservations =
+        Collections.unmodifiableList(new ArrayList<CompanyMarketObservationV1>(observations));
+    List<CompanyMarketObservationV1> canonical =
+        new ArrayList<CompanyMarketObservationV1>(observations);
+    Collections.sort(canonical, MARKET_ORDER);
+    this.observations = Collections.unmodifiableList(canonical);
+    this.deletionEvidenceMarketIds =
+        Collections.unmodifiableSet(new LinkedHashSet<String>(deletionEvidenceMarketIds));
+  }
+
+  /**
+   * 按 Rust 权威 wire 原样重建观察批次。
+   *
+   * <p>本工厂把观测和删除证据的输入顺序保留为哈希与持久化源顺序，同时维持 {@code observations()} 的规范排序访问；不校验哈希、幂等性或业务闭包。
+   */
+  public static CompanyObservationBatchV1 fromAuthoritativeFields(
+      String scanId,
+      String idempotencyKey,
+      long captureSequence,
+      long gameDay,
+      CompanyScanStatus scanStatus,
+      boolean adapterEnabled,
+      boolean baselineReady,
+      long environmentGeneration,
+      String sourceObservationHash,
+      List<CompanyMarketObservationV1> observations,
+      Set<String> deletionEvidenceMarketIds) {
+    return new CompanyObservationBatchV1(
+        true,
+        scanId,
+        idempotencyKey,
+        captureSequence,
+        gameDay,
+        scanStatus,
+        adapterEnabled,
+        baselineReady,
+        environmentGeneration,
+        sourceObservationHash,
+        observations,
+        deletionEvidenceMarketIds);
   }
 
   /**

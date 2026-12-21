@@ -6,7 +6,7 @@
 use crate::{
     encode_sector_bourse_journal, ApplicationError, OpeningBalanceClaimRequestV1,
     OpeningBalanceClaimStatusV1, OpeningBalanceClaimV1, OpeningBalanceIntentJournalSnapshotV1,
-    OpeningBalanceIntentV1, SectorBourseJournalSnapshotV1, WalletSagaJournalSnapshotV1,
+    OpeningBalanceIntentV1, SectorBourseJournalSnapshotV1,
 };
 use sxb_types::Money;
 
@@ -119,9 +119,8 @@ pub fn prepare_opening_balance_bootstrap(
     let opening =
         OpeningBalanceIntentJournalSnapshotV1::new(fact.opening_basis_id.clone(), vec![intent])
             .map_err(map_application_error)?;
-    let wallet = WalletSagaJournalSnapshotV1::new(Vec::new()).map_err(map_application_error)?;
-    let journal =
-        SectorBourseJournalSnapshotV1::new(opening, wallet).map_err(map_application_error)?;
+    let journal = SectorBourseJournalSnapshotV1::new_without_wallet(opening)
+        .map_err(map_application_error)?;
     let journal_text = encode_sector_bourse_journal(&journal).map_err(map_application_error)?;
     Ok(OpeningBalanceBootstrapProjectionV1 {
         status,

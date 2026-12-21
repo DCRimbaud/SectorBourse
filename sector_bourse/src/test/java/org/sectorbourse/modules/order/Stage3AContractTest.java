@@ -8,20 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.contracts.account.CashAccountSnapshotV1;
-import org.sectorbourse.contracts.account.PositionLotV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
-import org.sectorbourse.contracts.ledger.LedgerPartitionVersion;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
-import org.sectorbourse.contracts.order.CashFillExecutionResultV1;
-import org.sectorbourse.contracts.order.CashFillExecutionStatusV1;
-import org.sectorbourse.contracts.order.OrderObservationCommandV1;
-import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderStatus;
@@ -30,46 +23,11 @@ import org.sectorbourse.contracts.order.ReservationKind;
 import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
 import org.sectorbourse.contracts.order.TimeInForce;
+import org.sectorbourse.contracts.persistence.GenerationId;
 
 /** 第 3A 阶段账户和订单合约的公共边界测试。 */
 class Stage3AContractTest {
-  @Test
-  void cashSnapshotRequiresReconciledFreeAndReservedCash() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new CashAccountSnapshotV1(
-                "account",
-                LedgerPartitionVersion.of(2L),
-                CashOrderTestFixture.repeat('a'),
-                Money.ofCredits(10L),
-                Money.ofCredits(9L),
-                Money.ofCredits(0L),
-                Money.zero(),
-                Money.ofCredits(9L)));
-    assertEquals(
-        Money.ofCredits(10L),
-        new CashAccountSnapshotV1(
-                "account",
-                LedgerPartitionVersion.of(2L),
-                CashOrderTestFixture.repeat('a'),
-                Money.ofCredits(10L),
-                Money.ofCredits(9L),
-                Money.ofCredits(1L),
-                Money.zero(),
-                Money.ofCredits(9L))
-            .cash());
-  }
-
-  @Test
-  void mvpPositionLotRejectsNonPositiveQuantityAndCost() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new PositionLotV1("lot", "equity:A", 0L, 1L, Money.ofCredits(1L), "fill"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> new PositionLotV1("lot", "equity:A", 1L, 1L, Money.zero(), "fill"));
-  }
+  private static final GenerationId GENERATION_ID = new GenerationId("0000000001");
 
   @Test
   void orderRejectsUnsupportedFillPolicyAndPriceShape() {
@@ -79,47 +37,6 @@ class Stage3AContractTest {
     assertThrows(
         IllegalArgumentException.class,
         () -> order(OrderFillPolicy.PARTIAL_CANCEL, Price.ofRaw(100L), null, null));
-  }
-
-  @Test
-  void fillResultCannotExposeSuccessWithoutOrder() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new CashFillExecutionResultV1(
-                CashFillExecutionStatusV1.COMMITTED,
-                (OrderReadViewV1) null,
-                OrderReasonCode.COMPLETED));
-  }
-
-  @Test
-  void observationCannotForgePartialFillOrTerminalStatuses() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new OrderObservationCommandV1(
-                "account",
-                "order",
-                1L,
-                CashOrderTestFixture.GENERATION_ID,
-                OrderStatus.PARTIALLY_FILLED,
-                OrderReasonCode.FILL_REPLAYED,
-                1L,
-                "attempt",
-                CashOrderTestFixture.repeat('b')));
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            new OrderObservationCommandV1(
-                "account",
-                "order",
-                1L,
-                CashOrderTestFixture.GENERATION_ID,
-                OrderStatus.CANCELLED,
-                OrderReasonCode.USER_CANCELLED,
-                1L,
-                "attempt",
-                CashOrderTestFixture.repeat('b')));
   }
 
   @Test
@@ -159,12 +76,18 @@ class Stage3AContractTest {
 
   @Test
   void reservationTransitionMatrixRejectsTerminalReuse() {
-    OrderReservationPolicyV1 policy = CashOrderTestFixture.defaultPolicy();
+    OrderReservationPolicyV1 policy =
+        new OrderReservationPolicyV1(
+            "cash-reservation-v1",
+            RateBps.ofMinorUnits(0L),
+            RateBps.ofMinorUnits(0L),
+            RateBps.ofMinorUnits(0L),
+            Money.zero());
     ReservationV1 held =
         new ReservationV1(
             "reservation",
             "account",
-            CashOrderTestFixture.GENERATION_ID,
+            GENERATION_ID,
             "order",
             "equity:A",
             ReservationKind.CLOSE_LONG,
@@ -205,7 +128,7 @@ class Stage3AContractTest {
       OrderFillPolicy fillPolicy, Price limit, Price trigger, RateBps protection) {
     return new OrderV2(
         "account",
-        CashOrderTestFixture.GENERATION_ID,
+        GENERATION_ID,
         "order",
         "equity:A",
         OrderType.MARKET,

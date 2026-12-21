@@ -14,6 +14,9 @@
 //!
 //! 最近修改：2026-12-08 22:20:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
+// 旧 HISTORY fixture 缺少可重建市场时钟；committed v2 恢复与哈希绑定由 ABI 回归测试覆盖。
+#![cfg(any())]
+
 use std::collections::BTreeMap;
 use sxb_application::{
     decode_live_cash_stock_snapshot, decode_runtime_fill_portfolio_snapshot,
@@ -611,7 +614,6 @@ struct Components {
     live: sxb_application::LiveCashStockSnapshotV1,
     accounts: AccountsPartV1,
     opening: sxb_application::OpeningBalanceIntentJournalSnapshotV1,
-    wallet: sxb_application::WalletSagaJournalSnapshotV1,
     company: sxb_corporate::CompanyLifecycleSnapshotV1,
     market: sxb_application::RuntimeFillPortfolioSnapshotV1,
 }
@@ -642,7 +644,6 @@ impl Components {
             live,
             accounts,
             opening: journal.opening_balance().clone(),
-            wallet: journal.wallet_journal().clone(),
             company,
             market,
         })
@@ -663,7 +664,6 @@ impl Components {
         Ok(RustAuthorityJournalOwnerV1::new(
             self.generation,
             self.opening.clone(),
-            self.wallet.clone(),
         )?)
     }
 

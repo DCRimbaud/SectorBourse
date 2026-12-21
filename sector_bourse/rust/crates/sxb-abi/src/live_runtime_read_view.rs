@@ -20,6 +20,7 @@ use super::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use sxb_application::LiveMarketViewV1;
 use sxb_ledger::AccountCode;
 use sxb_orders::{OrderSide, OrderV2};
 
@@ -149,13 +150,14 @@ fn build_result(
     observation: &Observation,
 ) -> Result<ReadViewResult, LiveFailure> {
     let runtime = &entry.committed.runtime;
+    let market = entry.committed.market.view();
     if !runtime.account_ids().contains(&request.account_id) {
         return Err(read_failure("SXB-LIVE-READ-ACCOUNT", observation));
     }
     if request
         .instrument_id
         .as_ref()
-        .is_some_and(|instrument_id| !runtime.quotes().contains_key(instrument_id))
+        .is_some_and(|instrument_id| !market.contains_instrument(instrument_id))
     {
         return Err(read_failure("SXB-LIVE-READ-INSTRUMENT", observation));
     }
@@ -188,6 +190,7 @@ fn build_result(
     )?;
     let recent_fills = fills_view(
         runtime,
+        market,
         &request.account_id,
         request.instrument_id.as_deref(),
         request.order_id.as_deref(),
@@ -349,6 +352,7 @@ fn order_summary(order: &OrderV2, observation: &Observation) -> Result<OrderSumm
 
 pub(super) fn fills_view(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
+    market: LiveMarketViewV1<'_>,
     account_id: &str,
     instrument_id: Option<&str>,
     order_id: Option<&str>,
@@ -375,7 +379,7 @@ pub(super) fn fills_view(
             observation.day_id,
             observation.ledger_tick,
             transaction_tick_global,
-            runtime.ticks_per_day(),
+            market.ticks_per_day(),
             observation,
         )?;
         let (fee_minor_units, realized_pnl_minor_units, position_effect) =
@@ -388,7 +392,7 @@ pub(super) fn fills_view(
             game_day: checked_long(game_day, "gameDay", observation)?,
             transaction_tick: checked_local_tick(
                 transaction_tick_global,
-                runtime.ticks_per_day(),
+                market.ticks_per_day(),
                 "transactionTick",
                 observation,
             )?,

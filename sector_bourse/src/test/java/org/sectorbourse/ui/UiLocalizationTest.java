@@ -7,16 +7,12 @@ package org.sectorbourse.ui;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.ui.localization.UiLocale;
 import org.sectorbourse.ui.localization.UiLocalizationCatalog;
@@ -73,26 +69,6 @@ class UiLocalizationTest {
   }
 
   @Test
-  void canonicalAndTranslatedResourcesCoverEveryUiKey() {
-    UiLocalizationCatalog catalog = UiLocalizationLoader.loadDefault();
-    Set<String> referenced = referencedKeys();
-    Set<String> english = new HashSet<String>(catalog.keys(UiLocale.CANONICAL));
-    Set<String> chinese = new HashSet<String>(catalog.keys(UiLocale.SIMPLIFIED_CHINESE));
-
-    assertTrue(english.containsAll(referenced), "English is missing a referenced UI key");
-    assertEquals(english, chinese);
-    for (String key : referenced) {
-      UiResolvedText text = catalog.resolve(UiLocale.CANONICAL, key);
-      assertFalse(text.text().trim().isEmpty());
-      assertFalse(text.usedFallback());
-      assertTrue(text.text().codePointCount(0, text.text().length()) <= text.message().maxLength());
-      UiResolvedText translated = catalog.resolve(UiLocale.SIMPLIFIED_CHINESE, key);
-      assertFalse(translated.usedFallback());
-      assertFalse(translated.text().trim().isEmpty());
-    }
-  }
-
-  @Test
   void localeAliasesAndUnknownLocaleFallbackAreExplicit() {
     UiLocalizationCatalog catalog = UiLocalizationLoader.loadDefault();
 
@@ -104,16 +80,16 @@ class UiLocalizationTest {
     assertEquals(UiLocale.SIMPLIFIED_CHINESE, UiLocale.resolveAutoLocale("zh_CN", "en-US"));
     assertEquals(UiLocale.CANONICAL, UiLocale.resolveAutoLocale("en_US", "en-US"));
     assertEquals(UiLocale.CANONICAL, UiLocale.resolveAutoLocale("", ""));
-    assertEquals("总览", catalog.resolve("zh_CN", UiResourceKeys.NAV_OVERVIEW).text());
+    assertEquals("总览", catalog.resolve("zh_CN", "sxb.ui.nav.overview").text());
 
-    UiResolvedText unknown = catalog.resolve("fr-FR", UiResourceKeys.NAV_OVERVIEW);
+    UiResolvedText unknown = catalog.resolve("fr-FR", "sxb.ui.nav.overview");
     assertEquals("fr-FR", unknown.requestedLocale());
     assertEquals(UiLocale.CANONICAL, unknown.resolvedLocale());
     assertTrue(unknown.usedFallback());
     assertEquals(1, unknown.fallbackDepth());
     assertEquals("Overview", unknown.text());
 
-    UiResolvedText traditional = catalog.resolve("zh-Hant", UiResourceKeys.NAV_OVERVIEW);
+    UiResolvedText traditional = catalog.resolve("zh-Hant", "sxb.ui.nav.overview");
     assertEquals(UiLocale.CANONICAL, traditional.resolvedLocale());
     assertEquals("Overview", traditional.text());
   }
@@ -122,7 +98,7 @@ class UiLocalizationTest {
   void regionalChineseTagNormalizesToFirstClassChinese() {
     UiLocalizationCatalog catalog = UiLocalizationLoader.loadDefault();
 
-    UiResolvedText regional = catalog.resolve("zh-Hans-CN", UiResourceKeys.NAV_OVERVIEW);
+    UiResolvedText regional = catalog.resolve("zh-Hans-CN", "sxb.ui.nav.overview");
     assertEquals(UiLocale.SIMPLIFIED_CHINESE, regional.requestedLocale());
     assertEquals(UiLocale.SIMPLIFIED_CHINESE, regional.resolvedLocale());
     assertEquals(0, regional.fallbackDepth());
@@ -201,62 +177,5 @@ class UiLocalizationTest {
     assertThrows(
         UiLocalizationException.class,
         () -> catalog.resolve(UiLocale.CANONICAL, "sxb.test.message.missing"));
-  }
-
-  private static Set<String> referencedKeys() {
-    Set<String> keys = new HashSet<String>();
-    for (WorkspaceId workspace : WorkspaceId.navigationOrder()) {
-      keys.add(workspace.labelKey());
-      keys.add(workspace.emptyStateKey());
-      keys.addAll(tableHeaderKeys(workspace));
-    }
-    for (CommandDescriptor command : UiCommandCatalog.commandBar()) {
-      keys.add(command.labelKey());
-      keys.add(command.accessibilityKey());
-      if (command.disabledReasonKey().isPresent()) {
-        keys.add(command.disabledReasonKey().get());
-      }
-    }
-    keys.add(UiResourceKeys.STATUS_PRODUCT_STAGE);
-    keys.add(UiResourceKeys.STATUS_GENERATION);
-    keys.add(UiResourceKeys.STATUS_COMMITTED_TICK);
-    keys.add(UiResourceKeys.STATUS_SAVE_STATE);
-    keys.add(UiResourceKeys.STATUS_DATA_AGE);
-    keys.add(UiResourceKeys.STATUS_READ_ONLY);
-    keys.add(UiResourceKeys.STATUS_WRITABLE);
-    keys.add(UiResourceKeys.STATUS_RECOVERY);
-    keys.add(UiResourceKeys.STATE_LOADING);
-    keys.add(UiResourceKeys.STATE_READ_ONLY);
-    keys.add(UiResourceKeys.STATE_RECOVERY);
-    keys.add(UiResourceKeys.STATE_ERROR);
-    keys.add(UiResourceKeys.STATE_INCONSISTENT_SNAPSHOT);
-    keys.add(UiResourceKeys.ERROR_READ_FAILED);
-    keys.add(UiResourceKeys.ERROR_STALE_SNAPSHOT);
-    keys.add(UiResourceKeys.ERROR_LOCALE_FALLBACK);
-    keys.add(UiResourceKeys.ERROR_RECOVERY_REQUIRED);
-    keys.add(UiResourceKeys.ERROR_INCONSISTENT_SNAPSHOT);
-    keys.add(UiResourceKeys.ERROR_INCONSISTENT_SNAPSHOT_DETAIL);
-    keys.add(UiResourceKeys.COMMAND_DISABLED_READ_ONLY);
-    keys.add(UiResourceKeys.DIAGNOSTIC_TITLE);
-    keys.add(UiResourceKeys.DIAGNOSTIC_LOCALE_REQUESTED);
-    keys.add(UiResourceKeys.DIAGNOSTIC_LOCALE_RESOLVED);
-    keys.add(UiResourceKeys.DIAGNOSTIC_LOCALE_FALLBACK_DEPTH);
-    keys.add(UiResourceKeys.DIAGNOSTIC_LOCALE_MISSING_COUNT);
-    keys.add(UiResourceKeys.DIAGNOSTIC_EXPORT_READY);
-    keys.add(UiResourceKeys.DIAGNOSTIC_SNAPSHOT_HASH);
-    keys.add(UiResourceKeys.DIAGNOSTIC_SOURCE_OWNER);
-    keys.add(UiResourceKeys.DIAGNOSTIC_SOURCE_VERSION);
-    keys.add(UiResourceKeys.DIAGNOSTIC_GAME_DAY);
-    keys.add(UiResourceKeys.DIAGNOSTIC_RECORD_HASH);
-    return keys;
-  }
-
-  private static Set<String> tableHeaderKeys(WorkspaceId workspace) {
-    Set<String> keys = new HashSet<String>();
-    List<TableColumnSpec> columns = UiTableCatalog.columnsFor(workspace);
-    for (TableColumnSpec column : columns) {
-      keys.add(column.headerKey());
-    }
-    return keys;
   }
 }

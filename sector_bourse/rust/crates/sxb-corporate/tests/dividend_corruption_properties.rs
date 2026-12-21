@@ -694,7 +694,13 @@ fn invalid_direction_version_and_order_are_rejected() -> TestResult<()> {
         );
     }
 
-    for field in ["actions", "claims", "recordReceipts", "paymentReceipts"] {
+    for field in [
+        "actions",
+        "claims",
+        "recordReceipts",
+        "paymentReceipts",
+        "domainClaims",
+    ] {
         let mut document = fixture.document.clone();
         let values = document
             .get_mut(field)
@@ -849,6 +855,26 @@ fn hash_schema_and_snapshot_length_tampering_are_rejected() -> TestResult<()> {
         failure.diagnostic()
     );
 
+    let mut domain_hash = fixture.document.clone();
+    domain_hash["domainClaims"][0]["payloadHash"] = Value::String(flip_hex_char(str_field(
+        &domain_hash["domainClaims"][0],
+        "payloadHash",
+    )?)?);
+    refresh_state_hash(&mut domain_hash)?;
+    let source = serde_json::to_string(&domain_hash)?;
+    let failure = assert_decode_rejected(
+        "hash/domain-claim-payload",
+        &source,
+        Some(DividendRuntimeErrorCodeV1::CorruptedSnapshot),
+    )?;
+    assert!(
+        failure
+            .diagnostic()
+            .contains("dividend domain claim payload hash mismatch"),
+        "{}",
+        failure.diagnostic()
+    );
+
     let mut record_receipt_hash = fixture.document.clone();
     record_receipt_hash["recordReceipts"][0]["receiptHash"] = Value::String(flip_hex_char(
         str_field(&record_receipt_hash["recordReceipts"][0], "receiptHash")?,
@@ -933,8 +959,8 @@ fn hash_schema_and_snapshot_length_tampering_are_rejected() -> TestResult<()> {
     )?;
 
     let duplicate_key = fixture.encoded.replacen(
-        "\"schemaVersion\":1",
-        "\"schemaVersion\":1,\"schemaVersion\":1",
+        "\"schemaVersion\":2",
+        "\"schemaVersion\":2,\"schemaVersion\":2",
         1,
     );
     assert_ne!(duplicate_key, fixture.encoded);
@@ -1017,6 +1043,87 @@ fn business_collection_limits_are_exact_errors_not_success() -> TestResult<()> {
             failure.diagnostic()
         );
     }
+    Ok(())
+}
+
+#[test]
+fn domain_claim_duplicates_missing_coverage_and_invalid_payloads_are_rejected() -> TestResult<()> {
+    let fixture = fixture()?;
+
+    let mut duplicate = fixture.document.clone();
+    let domain_claims = duplicate["domainClaims"]
+        .as_array_mut()
+        .ok_or("domainClaims is not an array")?;
+    let first = domain_claims
+        .first()
+        .cloned()
+        .ok_or("domain claim fixture is missing")?;
+    domain_claims.push(first);
+    let source = serde_json::to_string(&duplicate)?;
+    let failure = assert_decode_rejected(
+        "domain-claim/duplicate",
+        &source,
+        Some(DividendRuntimeErrorCodeV1::CorruptedSnapshot),
+    )?;
+    assert!(
+        failure
+            .diagnostic()
+            .contains("duplicate dividend income domain claim"),
+        "{}",
+        failure.diagnostic()
+    );
+
+    let mut missing = fixture.document.clone();
+    missing["domainClaims"]
+        .as_array_mut()
+        .ok_or("domainClaims is not an array")?
+        .remove(0);
+    refresh_state_hash(&mut missing)?;
+    let source = serde_json::to_string(&missing)?;
+    let failure = assert_decode_rejected(
+        "domain-claim/missing-explicit",
+        &source,
+        Some(DividendRuntimeErrorCodeV1::CorruptedSnapshot),
+    )?;
+    assert!(
+        failure
+            .diagnostic()
+            .contains("missing its income domain ownership"),
+        "{}",
+        failure.diagnostic()
+    );
+
+    let mut invalid_domain = fixture.document.clone();
+    invalid_domain["domainClaims"][0]["domain"] = Value::String("UNKNOWN_DOMAIN".to_owned());
+    let source = serde_json::to_string(&invalid_domain)?;
+    let failure = assert_decode_rejected(
+        "domain-claim/unknown-domain",
+        &source,
+        Some(DividendRuntimeErrorCodeV1::CorruptedSnapshot),
+    )?;
+    assert!(
+        failure
+            .diagnostic()
+            .contains("unknown dividend income domain kind"),
+        "{}",
+        failure.diagnostic()
+    );
+
+    let mut explicit_mark = fixture.document.clone();
+    explicit_mark["domainClaims"][0]["cleanMarkRaw"] = Value::Number(1.into());
+    let source = serde_json::to_string(&explicit_mark)?;
+    let failure = assert_decode_rejected(
+        "domain-claim/explicit-mark",
+        &source,
+        Some(DividendRuntimeErrorCodeV1::CorruptedSnapshot),
+    )?;
+    assert!(
+        failure
+            .diagnostic()
+            .contains("must not carry a valuation mark"),
+        "{}",
+        failure.diagnostic()
+    );
     Ok(())
 }
 
@@ -1318,7 +1425,21 @@ fn refresh_state_hash(document: &mut Value) -> TestResult<()> {
             .collect::<TestResult<Vec<_>>>()?;
         payment_receipts.sort_by(|left, right| left.0.cmp(&right.0));
 
-        let mut writer = CanonicalWriter::new("SXB_DIVIDEND_RUNTIME_V1")?;
+        let mut domain_claims = document_array(document, "domainClaims")?
+            .iter()
+            .map(|claim| {
+                Ok((
+                    str_field(claim, "accountId")?.to_owned(),
+                    str_field(claim, "instrumentId")?.to_owned(),
+                    i64::try_from(u64_field(claim, "period")?)?,
+                    str_field(claim, "payloadHash")?.to_owned(),
+                ))
+            })
+            .collect::<TestResult<Vec<_>>>()?;
+        domain_claims
+            .sort_by(|left, right| (&left.0, &left.1, left.2).cmp(&(&right.0, &right.1, right.2)));
+
+        let mut writer = CanonicalWriter::new("SXB_DIVIDEND_RUNTIME_V2")?;
         writer.unsigned_int("schemaVersion", schema_version)?;
         writer.text(runtime_id)?;
         writer.optional_signed_long("serviceDay", service_day)?;
@@ -1340,6 +1461,12 @@ fn refresh_state_hash(document: &mut Value) -> TestResult<()> {
         for (claim_id, receipt_hash) in payment_receipts {
             writer.text(&claim_id)?;
             writer.text(&receipt_hash)?;
+        }
+        for (account_id, instrument_id, period, payload_hash) in domain_claims {
+            writer.text(&account_id)?;
+            writer.text(&instrument_id)?;
+            writer.signed_long("period", period)?;
+            writer.text(&payload_hash)?;
         }
         writer.finish_hex()
     };
@@ -1430,7 +1557,7 @@ fn capacity_document(actions: usize, claims: usize, payment_receipts: usize) -> 
         )
         .saturating_add(512);
     let mut source = String::with_capacity(capacity);
-    source.push_str("{\"schemaVersion\":1,\"runtimeId\":\"capacity\",");
+    source.push_str("{\"schemaVersion\":2,\"runtimeId\":\"capacity\",");
     source.push_str("\"serviceDay\":null,\"lastRecordDay\":null,\"lastPaymentDay\":null,");
     append_repeated_array(&mut source, "actions", MINIMAL_ACTION_JSON, actions);
     source.push(',');
@@ -1442,7 +1569,7 @@ fn capacity_document(actions: usize, claims: usize, payment_receipts: usize) -> 
         MINIMAL_PAYMENT_RECEIPT_JSON,
         payment_receipts,
     );
-    source.push_str(",\"stateHash\":\"");
+    source.push_str(",\"domainClaims\":[],\"stateHash\":\"");
     source.push_str(&"0".repeat(64));
     source.push_str("\"}");
     Ok(source)

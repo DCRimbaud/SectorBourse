@@ -556,119 +556,195 @@ impl TerminationSettlementCashflowV1 {
         &self.ledger_transaction
     }
 
-    pub(crate) fn cashflow_id(&self) -> &str {
+    /// 返回稳定现金流身份。
+    #[must_use]
+    pub fn cashflow_id(&self) -> &str {
         &self.cashflow_id
     }
 
-    pub(crate) fn idempotency_key(&self) -> &str {
+    /// 返回现金流幂等键。
+    #[must_use]
+    pub fn idempotency_key(&self) -> &str {
         &self.idempotency_key
     }
 
-    pub(crate) fn termination_batch_identity_hash(&self) -> &str {
+    /// 返回终止批次规范身份哈希。
+    #[must_use]
+    pub fn termination_batch_identity_hash(&self) -> &str {
         &self.termination_batch_identity_hash
     }
 
-    pub(crate) fn plan_id(&self) -> &str {
+    /// 返回执行计划身份。
+    #[must_use]
+    pub fn plan_id(&self) -> &str {
         &self.plan_id
     }
 
-    pub(crate) fn plan_hash(&self) -> &str {
+    /// 返回执行计划哈希。
+    #[must_use]
+    pub fn plan_hash(&self) -> &str {
         &self.plan_hash
     }
 
-    pub(crate) fn quote_id(&self) -> &str {
+    /// 返回流动性报价身份。
+    #[must_use]
+    pub fn quote_id(&self) -> &str {
         &self.quote_id
     }
 
-    pub(crate) fn quote_hash(&self) -> &str {
+    /// 返回流动性报价哈希。
+    #[must_use]
+    pub fn quote_hash(&self) -> &str {
         &self.quote_hash
     }
 
-    pub(crate) fn account_id(&self) -> &str {
+    /// 返回账户身份。
+    #[must_use]
+    pub fn account_id(&self) -> &str {
         &self.account_id
     }
 
-    pub(crate) const fn batch_sequence(&self) -> u32 {
+    /// 返回队列内批次序列。
+    #[must_use]
+    pub const fn batch_sequence(&self) -> u32 {
         self.batch_sequence
     }
 
-    pub(crate) const fn cashflow_version(&self) -> u32 {
+    /// 返回现金流版本。
+    #[must_use]
+    pub const fn cashflow_version(&self) -> u32 {
         self.cashflow_version
     }
 
-    pub(crate) fn termination_price_record_id(&self) -> &str {
+    /// 返回价格记录身份。
+    #[must_use]
+    pub fn termination_price_record_id(&self) -> &str {
         &self.termination_price_record_id
     }
 
-    pub(crate) fn record_series_id(&self) -> &str {
+    /// 返回价格记录系列身份。
+    #[must_use]
+    pub fn record_series_id(&self) -> &str {
         &self.record_series_id
     }
 
-    pub(crate) const fn record_version(&self) -> u32 {
+    /// 返回价格记录版本。
+    #[must_use]
+    pub const fn record_version(&self) -> u32 {
         self.record_version
     }
 
-    pub(crate) fn record_hash(&self) -> &str {
+    /// 返回价格记录哈希。
+    #[must_use]
+    pub fn record_hash(&self) -> &str {
         &self.record_hash
     }
 
-    pub(crate) const fn settlement_game_day(&self) -> u64 {
+    /// 返回结算游戏日。
+    #[must_use]
+    pub const fn settlement_game_day(&self) -> u64 {
         self.settlement_game_day
     }
 
-    pub(crate) const fn state_generation(&self) -> u64 {
+    /// 返回执行状态代次。
+    #[must_use]
+    pub const fn state_generation(&self) -> u64 {
         self.state_generation
     }
 
-    pub(crate) const fn settled_quantity(&self) -> Quantity {
+    /// 返回本批次结算数量。
+    #[must_use]
+    pub const fn settled_quantity(&self) -> Quantity {
         self.settled_quantity
     }
 
-    pub(crate) const fn reference_price(&self) -> Price {
+    /// 返回已认证参考价。
+    #[must_use]
+    pub const fn reference_price(&self) -> Price {
         self.reference_price
     }
 
-    pub(crate) const fn gross_notional(&self) -> Money {
+    /// 返回折价前批次名义金额。
+    #[must_use]
+    pub const fn gross_notional(&self) -> Money {
         self.gross_notional
     }
 
-    pub(crate) const fn explicit_haircut(&self) -> Money {
+    /// 返回显式终止折价金额。
+    #[must_use]
+    pub const fn explicit_haircut(&self) -> Money {
         self.explicit_haircut
     }
 
-    pub(crate) const fn gross_cashflow(&self) -> Money {
+    /// 返回折价后的毛现金流。
+    #[must_use]
+    pub const fn gross_cashflow(&self) -> Money {
         self.gross_cashflow
     }
 
-    pub(crate) const fn carrying_amount(&self) -> Money {
+    /// 返回已结算持仓成本。
+    #[must_use]
+    pub const fn carrying_amount(&self) -> Money {
         self.carrying_amount
     }
 
-    pub(crate) const fn termination_fee(&self) -> Money {
+    /// 返回终止费用。
+    #[must_use]
+    pub const fn termination_fee(&self) -> Money {
         self.termination_fee
     }
 
-    pub(crate) const fn cash_decrease(&self) -> Money {
+    /// 返回费用后的有符号净现金流。
+    #[must_use]
+    pub const fn net_cashflow(&self) -> Money {
+        self.net_cashflow
+    }
+
+    /// 返回自由现金增加额。
+    #[must_use]
+    pub const fn cash_increase(&self) -> Money {
+        self.cash_increase
+    }
+
+    /// 返回自由现金减少额。
+    #[must_use]
+    pub const fn cash_decrease(&self) -> Money {
         self.cash_decrease
     }
 
-    pub(crate) const fn debt_increase(&self) -> Money {
+    /// 返回债务增加额。
+    #[must_use]
+    pub const fn debt_increase(&self) -> Money {
         self.debt_increase
     }
 
-    pub(crate) const fn before_position_version(&self) -> u64 {
+    /// 返回相对持仓成本的已实现盈亏。
+    #[must_use]
+    pub const fn realized_pnl(&self) -> Money {
+        self.realized_pnl
+    }
+
+    /// 返回结算前持仓版本。
+    #[must_use]
+    pub const fn before_position_version(&self) -> u64 {
         self.before_position_version
     }
 
-    pub(crate) fn before_position_hash(&self) -> &str {
+    /// 返回结算前持仓载荷哈希。
+    #[must_use]
+    pub fn before_position_hash(&self) -> &str {
         &self.before_position_hash
     }
 
-    pub(crate) const fn after_position_version(&self) -> u64 {
+    /// 返回结算后持仓版本。
+    #[must_use]
+    pub const fn after_position_version(&self) -> u64 {
         self.after_position_version
     }
 
-    pub(crate) fn after_position_hash(&self) -> &str {
+    /// 返回结算后持仓载荷哈希。
+    #[must_use]
+    pub fn after_position_hash(&self) -> &str {
         &self.after_position_hash
     }
 

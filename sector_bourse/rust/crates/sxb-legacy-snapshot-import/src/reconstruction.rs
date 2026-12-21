@@ -22,6 +22,10 @@ use crate::legacy_accounts_codec::{
 };
 use crate::legacy_journal_codec::decode_journal_v3_plus;
 use crate::legacy_json::LegacyLedgerIndex;
+use crate::legacy_live_runtime::{
+    decode_legacy_live_cash_stock_snapshot, decode_legacy_live_quotes_array_json,
+    has_legacy_market_fields,
+};
 use crate::legacy_market_codec::{
     decode_market as decode_legacy_market, DecodedMarket, MarketCodecError,
 };
@@ -34,10 +38,9 @@ use crate::root::{parse_root, ParsedRoot};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use sxb_application::{
-    decode_history_part, decode_live_cash_stock_snapshot, decode_live_quotes_array_json,
-    decode_sector_bourse_journal, encode_live_cash_stock_snapshot, encode_sector_bourse_journal,
-    HistoryPartV1, RuntimeFillPortfolioSnapshotV1, RuntimeMarketPartV1,
-    RustAuthorityHistoryOwnerV1,
+    decode_history_part, decode_live_cash_stock_snapshot, decode_sector_bourse_journal,
+    encode_live_cash_stock_snapshot, encode_sector_bourse_journal, HistoryPartV1,
+    RuntimeFillPortfolioSnapshotV1, RuntimeMarketPartV1, RustAuthorityHistoryOwnerV1,
 };
 use sxb_corporate::{
     decode_dividend_runtime_snapshot, encode_company_lifecycle_snapshot, CompaniesStatePartV1,
@@ -1116,7 +1119,7 @@ pub fn reconstruct(input: &LegacySnapshotInput) -> LegacyReconstruction {
                 reconstruct_corporate(key, source, version, companies_snapshot.as_ref()),
                 None,
             ),
-            LegacyDomain::History => (reconstruct_history(source, version), None),
+            LegacyDomain::History => (reconstruct_history(source, version, generation_id), None),
             LegacyDomain::Journal => (reconstruct_journal(source, version), None),
         };
         if domain == LegacyDomain::Companies {
@@ -1639,9 +1642,13 @@ fn corporate_model(part: &CorporateStatePartV1) -> Result<LegacyCorporateModel, 
     })
 }
 
-fn reconstruct_history(source: &str, version: Option<u32>) -> DomainAttempt {
+fn reconstruct_history(
+    source: &str,
+    version: Option<u32>,
+    expected_generation: GenerationId,
+) -> DomainAttempt {
     if source.starts_with("SXB-RUST-LIVE-") {
-        return reconstruct_live_history_wrapper(source, version);
+        return reconstruct_live_history_wrapper(source, version, expected_generation);
     }
     let decoded = if is_rust_authority_history_owner(source) {
         match RustAuthorityHistoryOwnerV1::decode_standalone(source) {
@@ -1804,7 +1811,11 @@ fn is_rust_authority_history_owner(source: &str) -> bool {
         .is_some_and(|kind| kind == "RUST_AUTHORITY_LIVE_HISTORY_V1")
 }
 
-fn reconstruct_live_history_wrapper(source: &str, version: Option<u32>) -> DomainAttempt {
+fn reconstruct_live_history_wrapper(
+    source: &str,
+    version: Option<u32>,
+    expected_generation: GenerationId,
+) -> DomainAttempt {
     let Some(version) = version else {
         return history_wrapper_failure(source, None);
     };
@@ -1812,25 +1823,81 @@ fn reconstruct_live_history_wrapper(source: &str, version: Option<u32>) -> Domai
         return history_wrapper_failure(source, Some(version));
     };
 
-    let live = match decode_live_cash_stock_snapshot(payloads.live) {
-        Ok(value) => value,
-        Err(error) => {
-            return history_payload_gap(
-                source,
-                version,
-                LegacyGapCode::HistoryLiveRuntimeDecoderFailed,
-                format!("HISTORY v{version} live runtime 业务解码失败：{error}"),
-            );
+    let (
+        live_schema_version,
+        live_state_hash,
+        live_generation_id,
+        live_item_count,
+        mut normalized_output_is_canonical,
+    ) = if has_legacy_market_fields(payloads.live) {
+        match decode_legacy_live_cash_stock_snapshot(payloads.live) {
+            Ok(live) if live.generation_id() != expected_generation => {
+                return history_payload_gap(
+                    source,
+                    version,
+                    LegacyGapCode::HistoryLiveRuntimeDecoderFailed,
+                    format!(
+                        "HISTORY v{version} live runtime generation {} 与活动 generation {expected_generation} 不一致。",
+                        live.generation_id()
+                    ),
+                );
+            }
+            Ok(live) => (
+                live.schema_version(),
+                live.state_hash().to_owned(),
+                live.generation_id().to_string(),
+                Some(live.quote_count() as u64),
+                live.normalized_encoding_matches(),
+            ),
+            Err(error) => {
+                return history_payload_gap(
+                    source,
+                    version,
+                    LegacyGapCode::HistoryLiveRuntimeDecoderFailed,
+                    format!("HISTORY v{version} 旧 live runtime 业务解码失败：{error}"),
+                );
+            }
+        }
+    } else {
+        match decode_live_cash_stock_snapshot(payloads.live) {
+            Ok(live) if live.generation_id() != expected_generation => {
+                return history_payload_gap(
+                    source,
+                    version,
+                    LegacyGapCode::HistoryLiveRuntimeDecoderFailed,
+                    format!(
+                        "HISTORY v{version} live runtime generation {} 与活动 generation {expected_generation} 不一致。",
+                        live.generation_id()
+                    ),
+                );
+            }
+            Ok(live) => {
+                let canonical = encode_live_cash_stock_snapshot(&live)
+                    .is_ok_and(|encoded| encoded == payloads.live);
+                (
+                    live.schema_version(),
+                    live.state_hash().to_owned(),
+                    live.generation_id().to_string(),
+                    None,
+                    canonical,
+                )
+            }
+            Err(error) => {
+                return history_payload_gap(
+                    source,
+                    version,
+                    LegacyGapCode::HistoryLiveRuntimeDecoderFailed,
+                    format!("HISTORY v{version} live runtime 业务解码失败：{error}"),
+                );
+            }
         }
     };
-    let mut normalized_output_is_canonical =
-        encode_live_cash_stock_snapshot(&live).is_ok_and(|encoded| encoded == payloads.live);
     let mut components = vec![component_with_count(
         "live_runtime",
-        Some(live.schema_version()),
-        Some(live.state_hash()),
-        Some(&live.generation_id().to_string()),
-        Some(live.quotes().len() as u64),
+        Some(live_schema_version),
+        Some(&live_state_hash),
+        Some(&live_generation_id),
+        live_item_count,
         payloads.live.len() as u64,
     )];
     if let Some(catalog_payload) = payloads.catalog {
@@ -1863,7 +1930,7 @@ fn reconstruct_live_history_wrapper(source: &str, version: Option<u32>) -> Domai
                 Some(quotes.registry().series().len() as u64),
                 quotes_payload.len() as u64,
             ));
-        } else if let Ok(quotes) = decode_live_quotes_array_json(quotes_payload) {
+        } else if let Ok(quotes) = decode_legacy_live_quotes_array_json(quotes_payload) {
             normalized_output_is_canonical = false;
             components.push(component_with_count(
                 "product_quotes",

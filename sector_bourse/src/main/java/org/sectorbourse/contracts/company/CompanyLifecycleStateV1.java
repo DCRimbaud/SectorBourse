@@ -1,10 +1,13 @@
 // 公司生命周期状态：聚合市场存在性、观察质量、历史成熟度、上市状态和退市审查证据。
 // 跨字段规则覆盖计数器、覆盖率、缺失市场、阻塞项、策略哈希和状态哈希；缺失数据不得当作零值。
+// 权威映射：fromAuthoritativeFields 保留 Rust wire 的列表顺序、集合顺序和显式 stateHash，不重排或重算。
+// 最近修改：2026-12-21。
 package org.sectorbourse.contracts.company;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -189,12 +192,146 @@ public final class CompanyLifecycleStateV1 {
     }
     this.missingMarketIds = Collections.unmodifiableSet(orderedMissingMarkets);
     Objects.requireNonNull(blockers, "blockers");
-    this.blockers = Collections.unmodifiableSet(new TreeSet<CompanyLifecycleBlockerV1>(blockers));
+    List<CompanyLifecycleBlockerV1> orderedBlockers =
+        new ArrayList<CompanyLifecycleBlockerV1>(blockers);
+    Collections.sort(
+        orderedBlockers,
+        new Comparator<CompanyLifecycleBlockerV1>() {
+          @Override
+          public int compare(CompanyLifecycleBlockerV1 left, CompanyLifecycleBlockerV1 right) {
+            return left.name().compareTo(right.name());
+          }
+        });
+    this.blockers =
+        Collections.unmodifiableSet(new LinkedHashSet<CompanyLifecycleBlockerV1>(orderedBlockers));
     if (listed && !this.blockers.isEmpty()) {
       throw new IllegalArgumentException("listed company cannot carry lifecycle blockers");
     }
     this.policyHash = CompanyContractText.requireSha256(policyHash, "policyHash");
     this.stateHash = CompanyCanonicalHash.stateHash(this);
+  }
+
+  private CompanyLifecycleStateV1(
+      CompanyIdentityV1 identity,
+      MarketExistence marketExistence,
+      ObservationQuality observationQuality,
+      HistoryMaturity historyMaturity,
+      OwnershipReview ownershipReview,
+      InstrumentLifecycle instrumentLifecycle,
+      boolean listed,
+      long lifecycleVersion,
+      int validObservationWindows,
+      int consecutiveCompletePresentScans,
+      int consecutiveCompleteMissingScans,
+      int consecutiveRebirthScans,
+      int consecutiveOwnershipStableScans,
+      int consecutiveBelowDelistScans,
+      long lastValidObservationGameDay,
+      Optional<String> lastSourceObservationHash,
+      String marketFingerprintSetHash,
+      String ownershipEvidenceHash,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      List<String> coveredMarketIds,
+      List<CompanyMarketObservationV1> marketObservations,
+      Set<String> missingMarketIds,
+      Set<CompanyLifecycleBlockerV1> blockers,
+      String policyHash,
+      String stateHash) {
+    this.identity = identity;
+    this.marketExistence = marketExistence;
+    this.observationQuality = observationQuality;
+    this.historyMaturity = historyMaturity;
+    this.ownershipReview = ownershipReview;
+    this.instrumentLifecycle = instrumentLifecycle;
+    this.listed = listed;
+    this.lifecycleVersion = lifecycleVersion;
+    this.validObservationWindows = validObservationWindows;
+    this.consecutiveCompletePresentScans = consecutiveCompletePresentScans;
+    this.consecutiveCompleteMissingScans = consecutiveCompleteMissingScans;
+    this.consecutiveRebirthScans = consecutiveRebirthScans;
+    this.consecutiveOwnershipStableScans = consecutiveOwnershipStableScans;
+    this.consecutiveBelowDelistScans = consecutiveBelowDelistScans;
+    this.lastValidObservationGameDay = lastValidObservationGameDay;
+    this.lastSourceObservationHash = lastSourceObservationHash;
+    this.marketFingerprintSetHash = marketFingerprintSetHash;
+    this.ownershipEvidenceHash = ownershipEvidenceHash;
+    this.coverage = coverage;
+    this.economicFlowProxy = economicFlowProxy;
+    this.assetProxy = assetProxy;
+    this.coveredMarketIds = Collections.unmodifiableList(new ArrayList<String>(coveredMarketIds));
+    this.marketObservations =
+        Collections.unmodifiableList(new ArrayList<CompanyMarketObservationV1>(marketObservations));
+    this.missingMarketIds =
+        Collections.unmodifiableSet(new LinkedHashSet<String>(missingMarketIds));
+    this.blockers =
+        Collections.unmodifiableSet(new LinkedHashSet<CompanyLifecycleBlockerV1>(blockers));
+    this.policyHash = policyHash;
+    this.stateHash = stateHash;
+  }
+
+  /**
+   * 按 Rust 权威 wire 原样重建生命周期状态。
+   *
+   * <p>本工厂保留输入列表与集合顺序、原样使用 stateHash，不排序、不重算哈希、不重复业务闭包校验。
+   */
+  public static CompanyLifecycleStateV1 fromAuthoritativeFields(
+      CompanyIdentityV1 identity,
+      MarketExistence marketExistence,
+      ObservationQuality observationQuality,
+      HistoryMaturity historyMaturity,
+      OwnershipReview ownershipReview,
+      InstrumentLifecycle instrumentLifecycle,
+      boolean listed,
+      long lifecycleVersion,
+      int validObservationWindows,
+      int consecutiveCompletePresentScans,
+      int consecutiveCompleteMissingScans,
+      int consecutiveRebirthScans,
+      int consecutiveOwnershipStableScans,
+      int consecutiveBelowDelistScans,
+      long lastValidObservationGameDay,
+      Optional<String> lastSourceObservationHash,
+      String marketFingerprintSetHash,
+      String ownershipEvidenceHash,
+      RatePpm coverage,
+      long economicFlowProxy,
+      long assetProxy,
+      List<String> coveredMarketIds,
+      List<CompanyMarketObservationV1> marketObservations,
+      Set<String> missingMarketIds,
+      Set<CompanyLifecycleBlockerV1> blockers,
+      String policyHash,
+      String stateHash) {
+    return new CompanyLifecycleStateV1(
+        identity,
+        marketExistence,
+        observationQuality,
+        historyMaturity,
+        ownershipReview,
+        instrumentLifecycle,
+        listed,
+        lifecycleVersion,
+        validObservationWindows,
+        consecutiveCompletePresentScans,
+        consecutiveCompleteMissingScans,
+        consecutiveRebirthScans,
+        consecutiveOwnershipStableScans,
+        consecutiveBelowDelistScans,
+        lastValidObservationGameDay,
+        lastSourceObservationHash,
+        marketFingerprintSetHash,
+        ownershipEvidenceHash,
+        coverage,
+        economicFlowProxy,
+        assetProxy,
+        coveredMarketIds,
+        marketObservations,
+        missingMarketIds,
+        blockers,
+        policyHash,
+        stateHash);
   }
 
   /**
@@ -411,7 +548,7 @@ public final class CompanyLifecycleStateV1 {
    * @return 不可变的缺失市场标识
    */
   public Set<String> missingMarketIds() {
-    return Collections.unmodifiableSet(new TreeSet<String>(missingMarketIds));
+    return Collections.unmodifiableSet(new LinkedHashSet<String>(missingMarketIds));
   }
 
   /**
@@ -420,7 +557,7 @@ public final class CompanyLifecycleStateV1 {
    * @return 不可变的稳定阻塞项
    */
   public Set<CompanyLifecycleBlockerV1> blockers() {
-    return Collections.unmodifiableSet(new TreeSet<CompanyLifecycleBlockerV1>(blockers));
+    return Collections.unmodifiableSet(new LinkedHashSet<CompanyLifecycleBlockerV1>(blockers));
   }
 
   /**
