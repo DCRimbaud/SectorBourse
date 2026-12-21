@@ -1,7 +1,8 @@
 /*
  * 职责：收集终端帧时、渲染、JNI/持久化阶段百分位、GC 与堆，并把实测报告写入 common 诊断目录。
- * 边界：只在战役主线程的低频关闭和显式验收时写文件；采样热路径不触碰文件、JSON 或游戏对象。
- * 失败语义：性能报告写入失败不阻断终端关闭；没有样本时报告明确为 unavailable，不补零。
+ * 边界：采样器和最近报告路径由当前 Campaign 诊断状态持有；静态入口只解析当前会话，不保存跨战役样本。
+ * 失败语义：未绑定战役会静默跳过采样或返回空报告；写入失败不阻断终端关闭，没有样本时明确为 unavailable。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -15,6 +16,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
 import org.sectorbourse.diagnostics.RuntimePerformanceSamplerV1;
 import org.sectorbourse.diagnostics.RuntimePersistenceStageV1;
@@ -25,8 +27,9 @@ public final class RuntimePerformanceTelemetryV1 {
   public static final String FALLBACK_PATH = "sector_bourse/latest-runtime-metrics.json";
 
   private static final Logger LOG = Logger.getLogger(RuntimePerformanceTelemetryV1.class);
-  private static final RuntimePerformanceSamplerV1 SAMPLER = new RuntimePerformanceSamplerV1();
-  private static volatile String lastReportPath = "";
+
+  /** 无实例字段的静态入口路由器；所有可变成分均来自当前 Campaign 诊断状态。 */
+  private static final RuntimePerformanceAccessV1 SAMPLER = new RuntimePerformanceAccessV1();
 
   private RuntimePerformanceTelemetryV1() {}
 
@@ -40,9 +43,24 @@ public final class RuntimePerformanceTelemetryV1 {
     SAMPLER.recordFrame(nowNanos);
   }
 
+  /** 在指定战役诊断状态中记录一次主线程帧入口时间。 */
+  public static void recordFrame(StarsectorCampaignDiagnosticsV1 diagnostics, long nowNanos) {
+    if (diagnostics != null) {
+      diagnostics.recordPerformanceFrame(nowNanos);
+    }
+  }
+
   /** 记录一次终端渲染主体耗时。 */
   public static void recordRenderDuration(long durationNanos) {
     SAMPLER.recordRenderDuration(durationNanos);
+  }
+
+  /** 在指定战役诊断状态中记录一次终端渲染主体耗时。 */
+  public static void recordRenderDuration(
+      StarsectorCampaignDiagnosticsV1 diagnostics, long durationNanos) {
+    if (diagnostics != null) {
+      diagnostics.recordPerformanceRenderDuration(durationNanos);
+    }
   }
 
   /** 记录一次 Rust JNI 读取阶段耗时。 */
@@ -55,6 +73,16 @@ public final class RuntimePerformanceTelemetryV1 {
     SAMPLER.recordPersistenceStage(stage, durationNanos);
   }
 
+  /** 在指定战役诊断状态中记录一次游戏内持久化阶段耗时。 */
+  public static void recordPersistenceStage(
+      StarsectorCampaignDiagnosticsV1 diagnostics,
+      RuntimePersistenceStageV1 stage,
+      long durationNanos) {
+    if (diagnostics != null) {
+      diagnostics.recordPerformancePersistenceStage(stage, durationNanos);
+    }
+  }
+
   /** 返回当前采样窗口的不可变快照。 */
   public static RuntimePerformanceSamplerV1.SnapshotV1 snapshot() {
     return SAMPLER.snapshot();
@@ -62,20 +90,34 @@ public final class RuntimePerformanceTelemetryV1 {
 
   /** 返回最近一次成功写出的报告路径；尚未写出时为空。 */
   public static String lastReportPath() {
-    return lastReportPath;
+    return SAMPLER.lastReportPath();
   }
 
   /** 写出当前会话性能报告；成功时返回 common 相对路径。 */
   public static Optional<String> writeReport(String sessionId) {
+    return SAMPLER.writeReport(sessionId);
+  }
+
+  /** 写出指定战役会话的性能报告；成功时返回 common 相对路径。 */
+  public static Optional<String> writeReport(
+      StarsectorCampaignDiagnosticsV1 diagnostics, String sessionId) {
+    return writeReportFor(diagnostics, sessionId);
+  }
+
+  private static Optional<String> writeReportFor(
+      StarsectorCampaignDiagnosticsV1 diagnostics, String sessionId) {
+    if (diagnostics == null || diagnostics.isClosed()) {
+      return Optional.empty();
+    }
     try {
-      String text = toJson(sessionId).toString(2);
+      String text = toJson(sessionId, diagnostics.performanceSnapshot()).toString(2);
       try {
         Global.getSettings().writeTextFileToCommon(PATH, text);
-        lastReportPath = PATH;
+        diagnostics.markPerformanceReportPath(PATH);
         return Optional.of(PATH);
       } catch (IOException firstFailure) {
         Global.getSettings().writeTextFileToCommon(FALLBACK_PATH, text);
-        lastReportPath = FALLBACK_PATH;
+        diagnostics.markPerformanceReportPath(FALLBACK_PATH);
         return Optional.of(FALLBACK_PATH);
       }
     } catch (IOException | JSONException | RuntimeException | LinkageError failure) {
@@ -84,8 +126,8 @@ public final class RuntimePerformanceTelemetryV1 {
     }
   }
 
-  private static JSONObject toJson(String sessionId) throws JSONException {
-    RuntimePerformanceSamplerV1.SnapshotV1 snapshot = SAMPLER.snapshot();
+  private static JSONObject toJson(
+      String sessionId, RuntimePerformanceSamplerV1.SnapshotV1 snapshot) throws JSONException {
     JSONObject root = new JSONObject();
     root.put("schemaVersion", 3);
     root.put("sessionId", sessionId == null ? "" : sessionId);
@@ -207,5 +249,73 @@ public final class RuntimePerformanceTelemetryV1 {
 
   private static double round3(double value) {
     return Double.parseDouble(String.format(Locale.ROOT, "%.3f", value));
+  }
+
+  private static StarsectorCampaignDiagnosticsV1 currentCampaignDiagnostics() {
+    try {
+      return SectorBourseModPlugin.currentCampaignDiagnostics();
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
+    }
+  }
+
+  private static RuntimePerformanceSamplerV1.SnapshotV1 emptySnapshot() {
+    return new RuntimePerformanceSamplerV1().snapshot();
+  }
+
+  /** 无状态访问器，所有采样数据都存放在当前 Campaign 诊断状态中。 */
+  private static final class RuntimePerformanceAccessV1 {
+    private RuntimePerformanceAccessV1() {}
+
+    private void resetSessionMetrics() {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      if (diagnostics != null) {
+        diagnostics.beginPerformanceSession();
+      }
+    }
+
+    private void recordFrame(long nowNanos) {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      if (diagnostics != null) {
+        diagnostics.recordPerformanceFrame(nowNanos);
+      }
+    }
+
+    private void recordRenderDuration(long durationNanos) {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      if (diagnostics != null) {
+        diagnostics.recordPerformanceRenderDuration(durationNanos);
+      }
+    }
+
+    private void recordJniStage(RuntimeJniStageV1 stage, long durationNanos) {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      if (diagnostics != null) {
+        diagnostics.recordPerformanceJniStage(stage, durationNanos);
+      }
+    }
+
+    private void recordPersistenceStage(RuntimePersistenceStageV1 stage, long durationNanos) {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      if (diagnostics != null) {
+        diagnostics.recordPerformancePersistenceStage(stage, durationNanos);
+      }
+    }
+
+    private RuntimePerformanceSamplerV1.SnapshotV1 snapshot() {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      return diagnostics == null || diagnostics.isClosed()
+          ? emptySnapshot()
+          : diagnostics.performanceSnapshot();
+    }
+
+    private String lastReportPath() {
+      StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+      return diagnostics == null ? "" : diagnostics.lastPerformanceReportPath();
+    }
+
+    private Optional<String> writeReport(String sessionId) {
+      return writeReportFor(currentCampaignDiagnostics(), sessionId);
+    }
   }
 }

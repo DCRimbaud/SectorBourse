@@ -4,7 +4,8 @@
  * 不变量：代理对按完整码点查找；缺字使用问号或空推进；纹理不可用时整个字体禁用。
  * 边界：不创建 Label/Tooltip、不执行本地化、不拥有布局、输入或业务状态。
  * 失败语义：FNT、图集或 Sprite 无法加载时返回 null；渲染路径跳过文本，不让异常逃回主循环。
- * 最近修改：2026-12-17。
+ * 资源缓存：字体度量按路径进程级复用，不保存战役对象；失败诊断去重属于当前 Campaign。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui.render;
 
@@ -19,6 +20,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.ui.framework.UiRect;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
@@ -31,7 +34,6 @@ public final class StarsectorBitmapFontV1 {
   private static final Map<String, Boolean> FAILED = new HashMap<String, Boolean>();
   private static final String DEFAULT_FONT_KEY = "default";
   private static final String FALLBACK_DEFAULT_FONT_PATH = "graphics/fonts/insignia15LTaa.fnt";
-  private static boolean loadFailureLogged;
 
   private final String fontPath;
   private final String texturePath;
@@ -90,12 +92,17 @@ public final class StarsectorBitmapFontV1 {
       return loaded;
     } catch (IOException | RuntimeException | LinkageError failure) {
       FAILED.put(requested, Boolean.TRUE);
-      if (!loadFailureLogged) {
-        loadFailureLogged = true;
+      if (claimLoadFailureLog()) {
         LOG.warn("[SXB][UI] bitmap font unavailable: " + requested, failure);
       }
       return null;
     }
+  }
+
+  private static boolean claimLoadFailureLog() {
+    StarsectorCampaignDiagnosticsV1 diagnostics =
+        SectorBourseModPlugin.currentCampaignDiagnostics();
+    return diagnostics == null || diagnostics.claimDiagnosticOnce("ui.font.load.failure");
   }
 
   /**

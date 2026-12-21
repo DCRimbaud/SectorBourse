@@ -64,6 +64,7 @@ import org.sectorbourse.adapters.starsector.StarsectorCompanySettings;
 import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
@@ -450,6 +451,7 @@ public final class TradingTerminalDialogPlugin
   private final CreditAmountFormatterPortV1 creditAmountFormatter;
   private final TerminalDisplaySettingsV1 displaySettings;
   private final TerminalUiRuntimeLog uiRuntimeLog;
+  private StarsectorCampaignDiagnosticsV1 campaignDiagnostics;
   private final TerminalTradingSettingsV1 tradingSettings;
   private final TerminalTestToolHost testTools;
   private final Optional<ProductQuoteUiProvider> productQuoteProvider;
@@ -1237,7 +1239,8 @@ public final class TradingTerminalDialogPlugin
         Objects.requireNonNull(creditAmountFormatter, "creditAmountFormatter");
     this.displaySettings = Objects.requireNonNull(displaySettings, "displaySettings");
     applyDirectionColorConvention(this.displaySettings, this.localization);
-    this.uiRuntimeLog = new TerminalUiRuntimeLog(this.displaySettings);
+    this.campaignDiagnostics = SectorBourseModPlugin.currentCampaignDiagnostics();
+    this.uiRuntimeLog = new TerminalUiRuntimeLog(this.displaySettings, this.campaignDiagnostics);
     this.tradingSettings = Objects.requireNonNull(tradingSettings, "tradingSettings");
     this.ticketMarginLeverage =
         MarginLeverageV1.clampToMaximum(
@@ -1263,6 +1266,7 @@ public final class TradingTerminalDialogPlugin
       justification =
           "The game owns the dialog lifecycle; copying this live UI handle would break callbacks.")
   public void init(InteractionDialogAPI interactionDialog) {
+    this.uiRuntimeLog.resetSessionBuffer();
     this.dialog = interactionDialog;
     this.numericInputTarget = null;
     this.numericInputModalHost = null;
@@ -1810,7 +1814,7 @@ public final class TradingTerminalDialogPlugin
       return;
     }
     long renderStartNanos = System.nanoTime();
-    RuntimePerformanceTelemetryV1.recordFrame(renderStartNanos);
+    RuntimePerformanceTelemetryV1.recordFrame(campaignDiagnostics, renderStartNanos);
     try {
       try {
         renderFrame(alphaMult);
@@ -1818,7 +1822,8 @@ public final class TradingTerminalDialogPlugin
         handleUiRenderFailure("render", failure);
       }
     } finally {
-      RuntimePerformanceTelemetryV1.recordRenderDuration(System.nanoTime() - renderStartNanos);
+      RuntimePerformanceTelemetryV1.recordRenderDuration(
+          campaignDiagnostics, System.nanoTime() - renderStartNanos);
     }
   }
 
@@ -1929,7 +1934,8 @@ public final class TradingTerminalDialogPlugin
   private void releaseWorkstationReferences() {
     if (!performanceReportWritten && !performanceSessionId.isEmpty()) {
       performanceReportWritten = true;
-      Optional<String> report = RuntimePerformanceTelemetryV1.writeReport(performanceSessionId);
+      Optional<String> report =
+          RuntimePerformanceTelemetryV1.writeReport(campaignDiagnostics, performanceSessionId);
       if (report.isPresent()) {
         logUiSummary("performanceReport=" + report.get());
       }
@@ -2088,6 +2094,9 @@ public final class TradingTerminalDialogPlugin
     selectedOrderId = null;
     accountActivityMode = AccountActivityMode.LEDGER;
     accountActivityPage = 0;
+    uiRuntimeLog.flush();
+    uiRuntimeLog.resetSessionBuffer();
+    campaignDiagnostics = null;
   }
 
   private StarsectorUiRenderContext renderContext(float alphaMult) {
@@ -4378,7 +4387,11 @@ public final class TradingTerminalDialogPlugin
     logUiSummary("WARN " + message);
     uiRuntimeLog.flush();
     TerminalUiDiagnosticBundle.capture(
-        "UI_WARNING", message, runtimeSnapshot.orElse(null), uiRuntimeLog.recentLines());
+        campaignDiagnostics,
+        "UI_WARNING",
+        message,
+        runtimeSnapshot.orElse(null),
+        uiRuntimeLog.recentLines());
     if (failure == null) {
       SectorBourseDiagnosticLog.warn(LOG, "SXB-UI-WARN", message);
     } else {
@@ -4391,6 +4404,7 @@ public final class TradingTerminalDialogPlugin
     uiRuntimeLog.flush();
     boolean written =
         TerminalUiDiagnosticBundle.export(
+            campaignDiagnostics,
             runtimeSnapshot.orElse(null),
             safePersistenceStatus(),
             localization,
@@ -6053,6 +6067,7 @@ public final class TradingTerminalDialogPlugin
     if (allMarksAreFallbackUnit(after)) {
       uiRuntimeLog.flush();
       TerminalUiDiagnosticBundle.capture(
+          campaignDiagnostics,
           "ALL_MARKS_ONE",
           "all committed marks are 10000 raw with multiple markets",
           after,

@@ -1,43 +1,43 @@
 /*
  * 职责：按玩家配置把 SXB 运行期异常和开发者阶段日志写成预编码、去重的游戏日志。
  * 边界：普通模式只记录压缩摘要；开发者模式才输出异常堆栈和低频阶段信息，UI 详细文件仍由
- * TerminalUiRuntimeLog 管理。
- * 失败语义：配置或格式化失败时静默跳过可选日志，不阻断游戏主线程。
- * 最近修改：2026-12-13。
+ * TerminalUiRuntimeLog 管理；去重集合和开关状态只属于当前 Campaign 会话。
+ * 失败语义：配置或格式化失败时静默跳过可选日志；会话外日志不建立跨战役去重状态，不阻断主线程。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
-import java.util.HashSet;
-import java.util.Set;
 import org.apache.log4j.Logger;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.ui.StarsectorCreditAmountDisplaySettings;
 import org.sectorbourse.diagnostics.CompactFailureDiagnosticV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 
 /** 受 `uiLoggingEnabled` 和 `developerMode` 控制的源头诊断入口。 */
 public final class SectorBourseDiagnosticLog {
-  private static final int MAX_EMITTED = 256;
-  private static final Set<String> EMITTED = new HashSet<String>();
-  private static volatile boolean enabled = true;
-  private static volatile boolean developerMode;
-
   private SectorBourseDiagnosticLog() {}
 
-  /** 在 Mod 启动或开发重载时读取一次开关，错误路径不再触碰设置解析。 */
-  public static void configureFromSettings() {
+  /** 为新的 Campaign 会话读取当前设置并创建独立诊断状态。 */
+  public static StarsectorCampaignDiagnosticsV1 createCampaignDiagnostics() {
+    LogPolicyV1 policy = loadPolicy();
+    return new StarsectorCampaignDiagnosticsV1(policy.enabled, policy.developerMode);
+  }
+
+  private static LogPolicyV1 loadPolicy() {
     try {
       TerminalDisplaySettingsV1 settings = StarsectorCreditAmountDisplaySettings.load();
-      enabled = settings.uiLoggingEnabled();
-      developerMode = settings.developerMode();
+      return new LogPolicyV1(settings.uiLoggingEnabled(), settings.developerMode());
     } catch (RuntimeException | LinkageError failure) {
-      enabled = true;
-      developerMode = false;
+      return new LogPolicyV1(true, false);
     }
   }
 
   /** 记录一次异常；同一摘要只输出一次，避免每帧重复刷日志。 */
   public static void warn(Logger logger, String code, String context, Throwable failure) {
-    if (!enabled()) {
+    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
+    boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
+    if (!enabled) {
       return;
     }
     String detail;
@@ -51,7 +51,9 @@ public final class SectorBourseDiagnosticLog {
               + formattingFailure.getClass().getSimpleName());
       return;
     }
-    if (shouldEmit(detail)) {
+    if (diagnostics == null || diagnostics.shouldEmit(detail)) {
+      boolean developerMode =
+          diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
       if (developerMode && failure != null) {
         logger.warn("[SXB][DIAG] " + detail, failure);
       } else {
@@ -62,7 +64,10 @@ public final class SectorBourseDiagnosticLog {
 
   /** 记录一条保留短原因的临界诊断；原因会被压成单行并截断，不输出完整堆栈。 */
   public static void warnWithReason(Logger logger, String code, String context, Throwable failure) {
-    if (!enabled()) {
+    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
+    boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
+    if (!enabled) {
       return;
     }
     String detail;
@@ -78,7 +83,9 @@ public final class SectorBourseDiagnosticLog {
               + formattingFailure.getClass().getSimpleName());
       return;
     }
-    if (shouldEmit(detail)) {
+    if (diagnostics == null || diagnostics.shouldEmit(detail)) {
+      boolean developerMode =
+          diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
       if (developerMode && failure != null) {
         logger.warn("[SXB][DIAG] " + detail, failure);
       } else {
@@ -100,11 +107,16 @@ public final class SectorBourseDiagnosticLog {
    * @param context 单行上下文
    */
   public static void developer(Logger logger, String code, String context) {
-    if (!enabled() || !developerMode()) {
+    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
+    boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
+    boolean developerMode =
+        diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
+    if (!enabled || !developerMode) {
       return;
     }
     String detail = developerLine(code, context);
-    if (shouldEmit(detail)) {
+    if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       logger.info("[SXB][DEV] " + detail);
     }
   }
@@ -112,14 +124,19 @@ public final class SectorBourseDiagnosticLog {
   /** 开发者模式下记录阶段和异常摘要；异常仍只输出一次，避免重复堆栈。 */
   public static void developerWithReason(
       Logger logger, String code, String context, Throwable failure) {
-    if (!enabled() || !developerMode()) {
+    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    LogPolicyV1 bootstrapPolicy = diagnostics == null ? loadPolicy() : null;
+    boolean enabled = diagnostics == null ? bootstrapPolicy.enabled : diagnostics.logsEnabled();
+    boolean developerMode =
+        diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
+    if (!enabled || !developerMode) {
       return;
     }
     String detail = developerLine(code, context);
     if (failure != null) {
       detail += ";failure=" + oneLine(failure.getClass().getSimpleName());
     }
-    if (shouldEmit(detail)) {
+    if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       if (failure == null) {
         logger.info("[SXB][DEV] " + detail);
       } else {
@@ -128,25 +145,17 @@ public final class SectorBourseDiagnosticLog {
     }
   }
 
-  /** 返回当前进程是否启用了开发者诊断模式。 */
+  /** 返回当前 Campaign 会话是否启用了开发者诊断模式。 */
   public static boolean developerMode() {
-    return developerMode;
+    StarsectorCampaignDiagnosticsV1 diagnostics = currentCampaignDiagnostics();
+    return diagnostics == null ? loadPolicy().developerMode : diagnostics.developerMode();
   }
 
-  private static boolean enabled() {
-    return enabled;
-  }
-
-  private static boolean shouldEmit(String detail) {
-    synchronized (EMITTED) {
-      if (EMITTED.contains(detail)) {
-        return false;
-      }
-      if (EMITTED.size() >= MAX_EMITTED) {
-        EMITTED.clear();
-      }
-      EMITTED.add(detail);
-      return true;
+  private static StarsectorCampaignDiagnosticsV1 currentCampaignDiagnostics() {
+    try {
+      return SectorBourseModPlugin.currentCampaignDiagnostics();
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
     }
   }
 
@@ -199,5 +208,15 @@ public final class SectorBourseDiagnosticLog {
       result.append(character);
     }
     return result.toString();
+  }
+
+  private static final class LogPolicyV1 {
+    private final boolean enabled;
+    private final boolean developerMode;
+
+    private LogPolicyV1(boolean enabled, boolean developerMode) {
+      this.enabled = enabled;
+      this.developerMode = developerMode;
+    }
   }
 }

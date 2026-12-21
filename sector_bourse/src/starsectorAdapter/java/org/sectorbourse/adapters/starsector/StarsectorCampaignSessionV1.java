@@ -1,13 +1,15 @@
 /*
- * 职责：保存单个 Campaign sector 内的运行时、持久化、钱包、产品观察节流和公开事件端口状态。
+ * 职责：保存单个 Campaign sector 内的运行时、持久化、钱包、诊断、产品观察节流和公开事件端口状态。
  * 生命周期：由 ListenerManager 以 transient listener 持有；切换战役、读档或 F8 重载时整体替换并关闭旧 authority。
  * 边界：不实现游戏回调，不写存档，不跨 sector 共享；静态 UI 入口只按当前 Global.getSector() 查找该对象。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.Objects;
 import java.util.UUID;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1.RustWalletShortTransactionExecutorV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustHostRuntimePersistenceV1;
@@ -48,6 +50,9 @@ final class StarsectorCampaignSessionV1 {
   /** 当前战役冻结开局配置的只读显示快照。 */
   CampaignStartConfigurationV1 activeCampaignStartConfiguration;
 
+  /** 当前战役独占的日志去重、性能采样、异常导出节流与 UI 日志写入配额。 */
+  final StarsectorCampaignDiagnosticsV1 diagnostics;
+
   /** 产品目录观察的最近成功日与尝试日。 */
   long lastProductCatalogObservationDay = Long.MIN_VALUE;
 
@@ -82,7 +87,12 @@ final class StarsectorCampaignSessionV1 {
   StarsectorCampaignEventJournalV1 campaignEventJournal;
 
   StarsectorCampaignSessionV1(SectorAPI sector) {
+    this(sector, new StarsectorCampaignDiagnosticsV1(true, false));
+  }
+
+  StarsectorCampaignSessionV1(SectorAPI sector, StarsectorCampaignDiagnosticsV1 diagnostics) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.campaignSessionId = UUID.randomUUID().toString();
+    this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
   }
 }

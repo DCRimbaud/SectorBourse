@@ -59,12 +59,12 @@ $profiles = [ordered]@{
     }
     'performance-telemetry' = [ordered]@{
         threadModel = 'Campaign main thread; sampling stays in memory and explicit report writes occur only on close or acceptance.'
-        lifecycle = 'Process/campaign diagnostic collector with no business state or persistence authority.'
+        lifecycle = 'Campaign-scoped diagnostic collector owned by the active session with no business state or persistence authority.'
         failureSemantics = 'Common-file write failure never blocks terminal close; absent samples are reported as unavailable rather than zero-filled.'
     }
     'diagnostic-log' = [ordered]@{
         threadModel = 'Caller thread serializes dedupe state; logging never launches background work.'
-        lifecycle = 'Process-lifetime diagnostic switches and a bounded 256-entry dedupe set; no business or save authority.'
+        lifecycle = 'Campaign-scoped diagnostic switches and a bounded 256-entry dedupe set; no business or save authority.'
         failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state.'
     }
     'rust-projection-adapter' = [ordered]@{
@@ -154,7 +154,7 @@ $profiles = [ordered]@{
     }
     'campaign-session-owner' = [ordered]@{
         threadModel = 'Starsector campaign lifecycle thread; one session object per SectorAPI is looked up through its transient ListenerManager.'
-        lifecycle = 'Created on load, new campaign, or F8 reload; replacement closes the previous authority, wallet bindings, journal, and observation state before installing a non-serialized session.'
+        lifecycle = 'Created on load, new campaign, or F8 reload; replacement closes the previous authority, wallet bindings, journal, diagnostics, and observation state before installing a non-serialized session.'
         failureSemantics = 'Install failure closes the partial session; closed sessions are never returned by lookup; missing or rejected bindings fail closed without retaining cross-campaign state.'
     }
     'settings-overlay' = [ordered]@{
@@ -198,6 +198,7 @@ $profileByClass = @{
     'TradingTerminalAbility' = 'ui-entry'
     'RuntimePerformanceTelemetryV1' = 'performance-telemetry'
     'SectorBourseDiagnosticLog' = 'diagnostic-log'
+    'StarsectorCampaignDiagnosticsV1' = 'campaign-session-owner'
     'StarsectorIndustryDisruptionValuationPortV1' = 'rust-projection-adapter'
     'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'
     'StarsectorMarketClockScript' = 'market-clock-script'

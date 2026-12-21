@@ -57,11 +57,20 @@ class CampaignSessionOwnerTest {
     StarsectorCampaignSessionV1 second = new StarsectorCampaignSessionV1(sectorProxy());
 
     assertNotEquals(first.campaignSessionId, second.campaignSessionId);
+    assertNotEquals(first.diagnostics, second.diagnostics);
+    assertTrue(first.diagnostics.reserveUiLogWriteChars(1L, 1L));
+    assertFalse(first.diagnostics.reserveUiLogWriteChars(1L, 1L));
+    assertTrue(second.diagnostics.reserveUiLogWriteChars(1L, 1L));
     assertFalse(first.closed);
     assertFalse(second.closed);
     first.closed = true;
     assertTrue(first.closed);
     assertFalse(second.closed);
+    first.diagnostics.close();
+    assertTrue(first.diagnostics.isClosed());
+    assertFalse(second.diagnostics.isClosed());
+    assertFalse(first.diagnostics.reserveUiLogWriteChars(1L, 2L));
+    assertTrue(second.diagnostics.reserveUiLogWriteChars(1L, 2L));
   }
 
   private static SectorAPI sectorProxy() {

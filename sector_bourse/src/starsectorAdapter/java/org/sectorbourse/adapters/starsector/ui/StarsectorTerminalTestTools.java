@@ -3,8 +3,8 @@
  * 输入/输出：窄生产只读端口输入；输出真实游戏环境检查、单行摘要和 common 目录 JSON 报告。
  * 边界：不提交订单、不推进市场、不注资、不修改正式存档；手工视觉与交互项只标记 MANUAL。
  * 失败语义：任一自动检查失败或抛错都会形成 FAIL；报告写入失败不阻断终端，但会在摘要中标出。
- * 线程/生命周期：只在战役 UI 主线程执行；报告结果仅在当前进程保留为诊断页摘要。
- * 最近修改：2026-12-13。
+ * 线程/生命周期：只在战役 UI 主线程执行；报告结果只属于当前终端工具实例，不跨战役保留。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -19,7 +19,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import org.apache.log4j.Logger;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -66,7 +65,7 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
   private static final int MAX_PRICE_HISTORY = 5_000;
   private static final Logger LOG = Global.getLogger(StarsectorTerminalTestTools.class);
 
-  private static final AtomicReference<String> LAST_SUMMARY = new AtomicReference<String>("");
+  private String lastSummary = "";
 
   private final boolean enabled;
   private final TerminalSnapshotProvider economyProvider;
@@ -138,17 +137,17 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
       return Optional.of(runFullAcceptance());
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][TEST] Unified acceptance failed before producing a report.", failure);
-      LAST_SUMMARY.set(
+      lastSummary =
           text(
               "sxb.ui.test.full_acceptance_failed",
-              "FULL ACCEPTANCE FAIL | internal runner failure"));
-      return Optional.of(LAST_SUMMARY.get());
+              "FULL ACCEPTANCE FAIL | internal runner failure");
+      return Optional.of(lastSummary);
     }
   }
 
   @Override
   public Optional<String> activeScenarioSummary() {
-    String summary = LAST_SUMMARY.get();
+    String summary = lastSummary;
     return summary.isEmpty() ? Optional.<String>empty() : Optional.of(summary);
   }
 
@@ -168,7 +167,7 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
     Optional<String> reportPath = report.write();
     String summary = report.summary();
     summary += reportPath.isPresent() ? " | report=" + reportPath.get() : " | report=write-failed";
-    LAST_SUMMARY.set(summary);
+    lastSummary = summary;
     LOG.info(
         "[SXB][TEST] unified acceptance summary=" + summary + "; checks=" + report.checks().size());
     for (TerminalAcceptanceReportV1.CheckV1 check : report.checks()) {
