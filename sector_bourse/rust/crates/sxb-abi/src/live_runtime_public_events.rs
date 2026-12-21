@@ -275,13 +275,333 @@ fn public_event_failure(context: &str, error: PublicEventStoreErrorV1) -> LiveFa
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+    use std::fmt::Write as _;
+    use std::time::Instant;
+
     use serde_json::{json, Value};
+    use sxb_snapshot_vnext::{decode_single_key_snapshot_text, encode_single_key_snapshot_string};
 
     use super::{read_pending_public_events, record_public_event};
     use crate::live_runtime_handle::{
         advance_market_request, close, export_committed_snapshot, initialize_test_fixture,
         market_day_open_facts_json, restore_committed_snapshot, LIVE_RUNTIME_TEST_LOCK,
     };
+
+    const LONG_RUN_DAYS: i64 = 1_000;
+    const DAILY_EVENTS: usize = 10;
+    const RESTORE_INTERVAL: i64 = 100;
+    const ADVANCE_INTERVAL: i64 = 10;
+    const LONG_RUN_SEED: u64 = 0x0a11_ce5e_ed00_2026;
+    const EXPECTED_FINAL_PUBLIC_EVENTS_HASH: &str =
+        "73e510c82c25711797ffddde34b10185e3c158d509ab6e61bbb82c1e6a72b056";
+    const EXPECTED_FINAL_COMMITTED_HASH: &str =
+        "f133eec76c5935f2121f2a76fd179506cc19fc2e448bac8ca8ce97807c61f979";
+
+    #[derive(Clone, Copy)]
+    struct AbiLongRunRng {
+        state: u64,
+    }
+
+    impl AbiLongRunRng {
+        const fn new(seed: u64) -> Self {
+            Self { state: seed }
+        }
+
+        fn next_u64(&mut self) -> u64 {
+            self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut value = self.state;
+            value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            value ^ (value >> 31)
+        }
+
+        fn bounded(&mut self, upper: usize) -> usize {
+            let modulus = u64::try_from(upper).unwrap_or(u64::MAX).max(1);
+            let remainder = self.next_u64().checked_rem(modulus).unwrap_or_default();
+            usize::try_from(remainder).unwrap_or(0)
+        }
+    }
+
+    struct SnapshotPublicEvents {
+        section_len: usize,
+        event_count: usize,
+        source_hashes: Vec<String>,
+        state_hash: String,
+        game_days: Vec<i64>,
+        price_update_count: usize,
+    }
+
+    fn long_run_event_request(
+        payload_day: i64,
+        observed_day: i64,
+        slot: usize,
+        signal_eligible: bool,
+    ) -> Result<String, Box<dyn std::error::Error>> {
+        let day_seed = u64::try_from(payload_day)?;
+        let slot_seed = u64::try_from(slot)?;
+        let mut rng = AbiLongRunRng::new(
+            LONG_RUN_SEED
+                ^ day_seed.wrapping_mul(0x517c_c1b7_2722_0a95)
+                ^ slot_seed.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+        );
+        let event_types = [
+            "market.transaction",
+            "facility.status",
+            "convoy.arrival",
+            "price.signal",
+        ];
+        let event_type = event_types
+            .get(slot.checked_rem(event_types.len()).unwrap_or_default())
+            .copied()
+            .unwrap_or(event_types[0]);
+        let event_id = format!(
+            "abi-event-{payload_day:04}-{slot:02}-{:02x}",
+            rng.bounded(256)
+        );
+        let stage = if slot.checked_rem(2).unwrap_or_default() == 0 {
+            "signal-attention"
+        } else {
+            "capital-cycle"
+        };
+        let market_id = format!("market-{:02}", rng.bounded(16));
+        let faction_id = format!("faction-{:02}", rng.bounded(16));
+        let commodity_base = rng.bounded(62);
+        let related = [
+            format!("commodity-{:02}", commodity_base.saturating_add(2)),
+            format!("commodity-{:02}", commodity_base),
+            format!("commodity-{:02}", commodity_base.saturating_add(1)),
+        ];
+        let update_count = match slot.checked_rem(4).unwrap_or_default() {
+            0 => 2,
+            1 | 2 => 1,
+            _ => 0,
+        };
+        let mut price_updates = String::new();
+        for update_index in 0..update_count {
+            let state = match slot
+                .saturating_add(update_index)
+                .checked_rem(4)
+                .unwrap_or_default()
+            {
+                0 => "CHEAP",
+                1 => "EXPENSIVE",
+                2 => "NORMAL",
+                _ => "UNKNOWN",
+            };
+            let mut next_value =
+                || 100_i64.saturating_add(i64::try_from(rng.bounded(900)).unwrap_or_default());
+            let (supply_price_raw, demand_price_raw, demand_raw, available_raw) = match slot
+                .saturating_add(update_index)
+                .checked_rem(5)
+                .unwrap_or_default()
+            {
+                0 => (
+                    Some(next_value()),
+                    Some(next_value()),
+                    Some(next_value()),
+                    Some(next_value()),
+                ),
+                1 => (Some(next_value()), None, Some(next_value()), None),
+                2 => (None, Some(next_value()), None, Some(next_value())),
+                3 => (Some(next_value()), Some(next_value()), None, None),
+                _ => (None, None, Some(next_value()), Some(next_value())),
+            };
+            let option_text = |value: Option<i64>| {
+                value.map_or_else(|| "null".to_owned(), |number| number.to_string())
+            };
+            let timestamp = 1_000_000_i64
+                .checked_add(payload_day.saturating_mul(100))
+                .and_then(|base| {
+                    base.checked_add(
+                        i64::try_from(slot.saturating_mul(10).saturating_add(update_index)).ok()?,
+                    )
+                })
+                .ok_or("ABI long-run timestamp overflow")?;
+            if update_index > 0 {
+                price_updates.push(',');
+            }
+            write!(
+                &mut price_updates,
+                concat!(
+                    "{{\"marketId\":\"market-{:02}\",\"commodityId\":\"commodity-{:02}\",",
+                    "\"state\":\"{}\",\"supplyPriceRaw\":{},\"demandPriceRaw\":{},",
+                    "\"demandRaw\":{},\"availableRaw\":{},\"timestamp\":{}}}"
+                ),
+                rng.bounded(16),
+                rng.bounded(64),
+                state,
+                option_text(supply_price_raw),
+                option_text(demand_price_raw),
+                option_text(demand_raw),
+                option_text(available_raw),
+                timestamp
+            )?;
+        }
+        Ok(format!(
+            concat!(
+                "{{\"schemaVersion\":1,\"gameDay\":{},\"signalEligible\":{},",
+                "\"eventType\":\"{}\",\"eventId\":\"{}\",\"stage\":\"{}\",",
+                "\"marketId\":\"{}\",\"factionId\":\"{}\",",
+                "\"relatedCommodityIds\":[\"{}\",\"{}\",\"{}\"],",
+                "\"priceUpdates\":[{}]}}"
+            ),
+            observed_day,
+            signal_eligible,
+            event_type,
+            event_id,
+            stage,
+            market_id,
+            faction_id,
+            related[0],
+            related[1],
+            related[2],
+            price_updates
+        ))
+    }
+
+    fn inspect_public_events_snapshot(
+        snapshot: &str,
+    ) -> Result<SnapshotPublicEvents, Box<dyn std::error::Error>> {
+        let decoded = decode_single_key_snapshot_text(snapshot)?;
+        let document: Value = serde_json::from_slice(decoded.state())?;
+        let public_events = document
+            .get("publicEvents")
+            .ok_or("committed snapshot publicEvents section is missing")?;
+        let events = public_events
+            .get("events")
+            .and_then(Value::as_array)
+            .ok_or("committed snapshot publicEvents.events is missing")?;
+        let state_hash = public_events
+            .get("stateHash")
+            .and_then(Value::as_str)
+            .ok_or("committed snapshot publicEvents.stateHash is missing")?
+            .to_owned();
+        let mut source_hashes = Vec::with_capacity(events.len());
+        let mut game_days = Vec::with_capacity(events.len());
+        let mut price_update_count = 0_usize;
+        let mut previous_hash: Option<&str> = None;
+        for event in events {
+            let source_hash = event
+                .get("sourceHash")
+                .and_then(Value::as_str)
+                .ok_or("public event sourceHash is missing")?;
+            if let Some(previous) = previous_hash {
+                assert!(
+                    previous < source_hash,
+                    "public event snapshot order is not strictly ascending"
+                );
+            }
+            previous_hash = Some(source_hash);
+            assert_eq!(
+                event.get("signalEligible").and_then(Value::as_bool),
+                Some(true)
+            );
+            source_hashes.push(source_hash.to_owned());
+            game_days.push(
+                event
+                    .get("gameDay")
+                    .and_then(Value::as_i64)
+                    .ok_or("public event gameDay is missing")?,
+            );
+            price_update_count = price_update_count
+                .checked_add(
+                    event
+                        .get("priceUpdates")
+                        .and_then(Value::as_array)
+                        .ok_or("public event priceUpdates is missing")?
+                        .len(),
+                )
+                .ok_or("public event price update count overflow")?;
+        }
+        Ok(SnapshotPublicEvents {
+            section_len: serde_json::to_string(public_events)?.len(),
+            event_count: events.len(),
+            source_hashes,
+            state_hash,
+            game_days,
+            price_update_count,
+        })
+    }
+
+    fn tamper_public_events_state_hash(
+        snapshot: &str,
+        build_id: &str,
+    ) -> Result<String, Box<dyn std::error::Error>> {
+        let decoded = decode_single_key_snapshot_text(snapshot)?;
+        let state = std::str::from_utf8(decoded.state())?;
+        let public_start = state
+            .find("\"publicEvents\":{")
+            .ok_or("publicEvents section marker is missing")?;
+        let marker = "\"stateHash\":\"";
+        let hash_offset = public_start.saturating_add(
+            state[public_start..]
+                .find(marker)
+                .ok_or("publicEvents stateHash marker is missing")?
+                .saturating_add(marker.len()),
+        );
+        let original = state[hash_offset..]
+            .chars()
+            .next()
+            .ok_or("publicEvents stateHash has no value")?;
+        let replacement = if original == '0' { '1' } else { '0' };
+        let mut tampered = String::with_capacity(state.len());
+        tampered.push_str(&state[..hash_offset]);
+        tampered.push(replacement);
+        tampered.push_str(&state[hash_offset.saturating_add(original.len_utf8())..]);
+        Ok(encode_single_key_snapshot_string(
+            build_id,
+            tampered.as_bytes(),
+        )?)
+    }
+
+    fn commit_public_event_window_advance(handle_id: u64, current_day: i64) -> String {
+        // 长稳夹具只滚动公开事件 committed 子域，避免把千日行情模拟混入本测试；
+        // 仍通过生产提交函数更新 sequence、状态哈希和幂等快照边界。
+        super::super::guarded(Some(handle_id), || {
+            match super::super::run_handle(handle_id, |entry| {
+                let before = entry.observation()?;
+                let mut store = entry
+                    .committed
+                    .public_events
+                    .as_deref()
+                    .cloned()
+                    .ok_or_else(|| {
+                        super::super::LiveFailure::with_observation(
+                            "SXB-LIVE-PUBLIC-EVENT",
+                            before.clone(),
+                        )
+                        .diagnostic_with("long-run public event store is missing")
+                    })?;
+                let removed = store.advance_to_day(current_day).map_err(|error| {
+                    super::super::LiveFailure::with_observation(
+                        "SXB-LIVE-PUBLIC-EVENT",
+                        before.clone(),
+                    )
+                    .diagnostic_with(error.to_string())
+                })?;
+                let event_count = store.len();
+                let mut candidate = entry.committed.clone();
+                candidate.public_events = Some(std::sync::Arc::new(store));
+                super::super::commit_committed_candidate(
+                    handle_id,
+                    entry,
+                    candidate,
+                    before,
+                    "PUBLIC_EVENT_WINDOW_ADVANCED",
+                    json!({
+                        "currentDay": current_day,
+                        "removedCount": removed,
+                        "eventCount": event_count
+                    }),
+                    None,
+                )
+            }) {
+                Ok(response) => response,
+                Err(failure) => super::super::LiveHandleResponse::failure(Some(handle_id), failure),
+            }
+        })
+    }
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
         Ok(serde_json::from_str(source)?)
@@ -504,6 +824,262 @@ mod tests {
         assert_eq!(failed["sequence"], before["sequence"]);
         assert_eq!(failed["stateHash"], before["stateHash"]);
         assert_eq!(response(&close(handle))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn thousand_day_public_event_lifecycle_restores_and_bounds_committed_state(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let started = Instant::now();
+        let _guard = LIVE_RUNTIME_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let initialized = response(&initialize_test_fixture())?;
+        let mut handle = handle_id(&initialized)?;
+        let mut expected_sequence = 0_u64;
+        let mut restore_rounds = 0_usize;
+        let mut checkpoint_section_sizes = Vec::new();
+        let mut final_committed_state_hash = initialized["stateHash"].clone();
+        let mut final_public_events_state_hash = String::new();
+        let mut final_window_count = 0_usize;
+        let mut total_new_events = 0_usize;
+        let mut total_updated_events = 0_usize;
+        let mut total_committed_records = 0_usize;
+        let mut diagnostic_calls = 0_usize;
+        let mut duplicate_calls = 0_usize;
+        let mut advances_applied = 0_usize;
+        let mut last_advanced_day = 1_i64;
+
+        for day in 1..=LONG_RUN_DAYS {
+            let checkpoint_day = day.checked_rem(RESTORE_INTERVAL).unwrap_or_default() == 0;
+            let normal_request = long_run_event_request(day, day, 0, true)?;
+            let normal = response(&record_public_event(handle, &normal_request))?;
+            expected_sequence = expected_sequence.saturating_add(1);
+            assert_eq!(normal["status"], "PUBLIC_EVENT_RECORDED", "{normal}");
+            assert_eq!(normal["sequence"], expected_sequence);
+            assert_eq!(normal["result"]["outcome"], "ADDED");
+            total_new_events = total_new_events.saturating_add(1);
+            total_committed_records = total_committed_records.saturating_add(1);
+
+            if checkpoint_day {
+                for slot in 1..DAILY_EVENTS - 1 {
+                    let request = long_run_event_request(day, day, slot, true)?;
+                    let recorded = response(&record_public_event(handle, &request))?;
+                    expected_sequence = expected_sequence.saturating_add(1);
+                    assert_eq!(recorded["status"], "PUBLIC_EVENT_RECORDED", "{recorded}");
+                    assert_eq!(recorded["sequence"], expected_sequence);
+                    assert_eq!(recorded["result"]["outcome"], "ADDED");
+                    total_new_events = total_new_events.saturating_add(1);
+                    total_committed_records = total_committed_records.saturating_add(1);
+                }
+
+                let future_request = long_run_event_request(day, day.saturating_add(1), 9, true)?;
+                let future = response(&record_public_event(handle, &future_request))?;
+                expected_sequence = expected_sequence.saturating_add(1);
+                assert_eq!(future["status"], "PUBLIC_EVENT_RECORDED", "{future}");
+                assert_eq!(future["sequence"], expected_sequence);
+                assert_eq!(future["result"]["outcome"], "ADDED");
+                total_new_events = total_new_events.saturating_add(1);
+                total_committed_records = total_committed_records.saturating_add(1);
+
+                let earlier_request = long_run_event_request(day, day, 9, true)?;
+                let earlier = response(&record_public_event(handle, &earlier_request))?;
+                expected_sequence = expected_sequence.saturating_add(1);
+                assert_eq!(earlier["status"], "PUBLIC_EVENT_RECORDED", "{earlier}");
+                assert_eq!(earlier["sequence"], expected_sequence);
+                assert_eq!(earlier["result"]["outcome"], "UPDATED_FIRST_OBSERVED_DAY");
+                total_updated_events = total_updated_events.saturating_add(1);
+                total_committed_records = total_committed_records.saturating_add(1);
+
+                let diagnostic_request = long_run_event_request(day, day, 10, false)?;
+                let diagnostic = response(&record_public_event(handle, &diagnostic_request))?;
+                assert_eq!(
+                    diagnostic["status"], "PUBLIC_EVENT_OBSERVED",
+                    "{diagnostic}"
+                );
+                assert_eq!(diagnostic["sequence"], expected_sequence);
+                assert_eq!(diagnostic["result"]["outcome"], "IGNORED_DIAGNOSTIC");
+                diagnostic_calls = diagnostic_calls.saturating_add(1);
+
+                let duplicate = response(&record_public_event(handle, &normal_request))?;
+                assert_eq!(duplicate["status"], "PUBLIC_EVENT_OBSERVED", "{duplicate}");
+                assert_eq!(duplicate["sequence"], expected_sequence);
+                assert_eq!(duplicate["result"]["outcome"], "DUPLICATE");
+                duplicate_calls = duplicate_calls.saturating_add(1);
+            }
+
+            if day.checked_rem(ADVANCE_INTERVAL).unwrap_or_default() == 0 {
+                let advanced = response(&commit_public_event_window_advance(handle, day))?;
+                expected_sequence = expected_sequence.saturating_add(1);
+                assert_eq!(
+                    advanced["status"], "PUBLIC_EVENT_WINDOW_ADVANCED",
+                    "{advanced}"
+                );
+                assert_eq!(advanced["sequence"], expected_sequence);
+                assert_eq!(advanced["result"]["currentDay"], day);
+                assert_eq!(
+                    advanced["result"]["eventCount"],
+                    if checkpoint_day { 11 } else { 2 }
+                );
+                advances_applied = advances_applied.saturating_add(1);
+                last_advanced_day = day;
+            }
+
+            if day.checked_rem(300).unwrap_or_default() == 0 {
+                let before = response(&read_pending_public_events(handle, &read_request(day)))?;
+                let invalid_event = response(&record_public_event(
+                    handle,
+                    &long_run_event_request(day, -1, 0, true)?,
+                ))?;
+                assert_eq!(invalid_event["status"], "ERROR", "{invalid_event}");
+                assert_eq!(invalid_event["sequence"], before["sequence"]);
+                assert_eq!(invalid_event["stateHash"], before["stateHash"]);
+                let invalid_day = response(&read_pending_public_events(handle, &read_request(-1)))?;
+                assert_eq!(invalid_day["status"], "ERROR", "{invalid_day}");
+                assert_eq!(invalid_day["sequence"], before["sequence"]);
+                assert_eq!(invalid_day["stateHash"], before["stateHash"]);
+                let after = response(&read_pending_public_events(handle, &read_request(day)))?;
+                assert_eq!(after["result"], before["result"]);
+                assert_eq!(after["stateHash"], before["stateHash"]);
+            }
+
+            if day.checked_rem(RESTORE_INTERVAL).unwrap_or_default() == 0 {
+                let read = response(&read_pending_public_events(handle, &read_request(day)))?;
+                assert_eq!(read["status"], "PUBLIC_EVENTS_READ", "{read}");
+                assert_eq!(read["sequence"], expected_sequence);
+                let read_events = read["result"]["events"]
+                    .as_array()
+                    .ok_or("read events are missing")?;
+                let read_event_count = read["result"]["eventCount"]
+                    .as_u64()
+                    .ok_or("read eventCount is missing")?;
+                assert_eq!(read_event_count, 11);
+                assert_eq!(read_events.len(), 11);
+                let mut read_hashes = BTreeSet::new();
+                for event in read_events {
+                    assert_eq!(event["signalEligible"], true);
+                    let event_day = event["gameDay"]
+                        .as_i64()
+                        .ok_or("read event gameDay is missing")?;
+                    assert!(event_day >= day.saturating_sub(1) && event_day <= day);
+                    read_hashes.insert(
+                        event["sourceHash"]
+                            .as_str()
+                            .ok_or("read event sourceHash is missing")?
+                            .to_owned(),
+                    );
+                }
+
+                let exported = response(&export_committed_snapshot(handle))?;
+                assert_eq!(exported["status"], "COMMITTED_SNAPSHOT", "{exported}");
+                assert_eq!(exported["sequence"], expected_sequence);
+                let snapshot = exported["result"]["singleKeySnapshot"]
+                    .as_str()
+                    .ok_or("singleKeySnapshot is missing")?;
+                let build_id = exported["result"]["buildId"]
+                    .as_str()
+                    .ok_or("buildId is missing")?;
+                let metrics = inspect_public_events_snapshot(snapshot)?;
+                assert_eq!(metrics.event_count, 11);
+                assert_eq!(metrics.state_hash, read["result"]["publicEventsStateHash"]);
+                assert_eq!(
+                    metrics
+                        .source_hashes
+                        .iter()
+                        .cloned()
+                        .collect::<BTreeSet<_>>(),
+                    read_hashes
+                );
+                assert!(metrics.price_update_count > 0);
+                assert!(metrics
+                    .game_days
+                    .iter()
+                    .all(|event_day| { *event_day >= day.saturating_sub(1) && *event_day <= day }));
+                if day >= 200 {
+                    checkpoint_section_sizes.push(metrics.section_len);
+                }
+
+                let truncated = snapshot
+                    .get(..snapshot.len().saturating_sub(4))
+                    .ok_or("truncated snapshot bound is invalid")?;
+                let failed = response(&restore_committed_snapshot(truncated))?;
+                assert_eq!(failed["status"], "ERROR", "{failed}");
+                assert!(failed["handleId"].is_null());
+
+                if day.checked_rem(300).unwrap_or_default() == 0 {
+                    let tampered = tamper_public_events_state_hash(snapshot, build_id)?;
+                    let failed = response(&restore_committed_snapshot(&tampered))?;
+                    assert_eq!(failed["status"], "ERROR", "{failed}");
+                    assert!(failed["handleId"].is_null());
+                }
+
+                let restored = response(&restore_committed_snapshot(snapshot))?;
+                assert_eq!(restored["status"], "RESTORED", "{restored}");
+                assert_eq!(restored["sequence"], expected_sequence);
+                assert_eq!(restored["stateHash"], exported["stateHash"]);
+                let restored_handle = handle_id(&restored)?;
+                let reexport = response(&export_committed_snapshot(restored_handle))?;
+                assert_eq!(
+                    reexport["result"]["singleKeySnapshot"].as_str(),
+                    Some(snapshot)
+                );
+                let restored_read = response(&read_pending_public_events(
+                    restored_handle,
+                    &read_request(day),
+                ))?;
+                assert_eq!(restored_read["result"], read["result"]);
+                assert_eq!(response(&close(handle))?["status"], "CLOSED");
+                handle = restored_handle;
+                restore_rounds = restore_rounds.saturating_add(1);
+                final_committed_state_hash = exported["stateHash"].clone();
+                final_public_events_state_hash = metrics.state_hash;
+                final_window_count = read_events.len();
+            }
+        }
+
+        assert_eq!(total_new_events, 1_090);
+        assert_eq!(total_updated_events, 10);
+        assert_eq!(total_committed_records, 1_100);
+        assert_eq!(diagnostic_calls, 10);
+        assert_eq!(duplicate_calls, 10);
+        assert_eq!(advances_applied, 100);
+        assert_eq!(last_advanced_day, LONG_RUN_DAYS);
+        assert_eq!(expected_sequence, 1_200);
+        assert_eq!(restore_rounds, 10);
+        assert_eq!(final_window_count, 11);
+        assert_eq!(
+            final_public_events_state_hash,
+            EXPECTED_FINAL_PUBLIC_EVENTS_HASH
+        );
+        assert_eq!(
+            final_committed_state_hash.as_str(),
+            Some(EXPECTED_FINAL_COMMITTED_HASH)
+        );
+        assert_eq!(checkpoint_section_sizes.len(), 9);
+        let min_section = checkpoint_section_sizes.iter().copied().min().unwrap_or(0);
+        let max_section = checkpoint_section_sizes.iter().copied().max().unwrap_or(0);
+        assert_eq!(min_section, 7_121);
+        assert_eq!(max_section, 7_131);
+        assert_eq!(
+            max_section.saturating_sub(min_section),
+            10,
+            "publicEvents section must add only the one-digit game-day width at day 1000"
+        );
+        assert_eq!(response(&close(handle))?["status"], "CLOSED");
+        println!(
+            "ABI public-event lifecycle: days={} committed_records={} advances={} restores={} final_sequence={} final_window={} public_events_section_bytes={}..{} final_public_events_hash={} final_committed_hash={} elapsed_ms={}",
+            LONG_RUN_DAYS,
+            total_committed_records,
+            advances_applied,
+            restore_rounds,
+            expected_sequence,
+            final_window_count,
+            min_section,
+            max_section,
+            final_public_events_state_hash,
+            final_committed_state_hash.as_str().unwrap_or_default(),
+            started.elapsed().as_millis()
+        );
         Ok(())
     }
 }
