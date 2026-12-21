@@ -472,6 +472,42 @@ function Get-MutationCatalog {
             Replacement = '                &[account_id.clone(), period_key, { let _ = instrument_id; account_id.clone() }],'
             Search = '                &[account_id.clone(), period_key, instrument_id],'
         }
+        [pscustomobject] @{
+            Id = 'market-fill-tick-cursor-monotonic'
+            Checkpoint = '高密度成交 tick 游标单调推进'
+            Invariant = '同一 tick 的多笔成交必须把 lane 的 tickCursor 推进到已消费 tick 之后；否则高密度成交会破坏流动性日状态闭包。'
+            Source = 'crates/sxb-market/src/market_lane_state.rs'
+            Package = 'sxb-sim'
+            TestKind = 'integration'
+            TestTarget = 'domain_long_run_oracle'
+            TestFilter = 'fixed_seed_event_flood_keeps_dense_lifecycle_and_bounded_state_closed'
+            Replacement = (@(
+                '    let next_cursor = before_day.tick_cursor().min('
+                '        before_budget_tick'
+                '            .checked_add(1)'
+                '            .ok_or_else(|| overflow("fill tick cursor"))?,'
+                '    );'
+            ) -join "`n")
+            Search = (@(
+                '    let next_cursor = before_day.tick_cursor().max('
+                '        before_budget_tick'
+                '            .checked_add(1)'
+                '            .ok_or_else(|| overflow("fill tick cursor"))?,'
+                '    );'
+            ) -join "`n")
+        }
+        [pscustomobject] @{
+            Id = 'company-lifecycle-blockers-persisted-order'
+            Checkpoint = '公司生命周期 blocker 持久化名稳定排序'
+            Invariant = '公司生命周期状态的 blockers 必须按 persisted_name 稳定排序，确保规范编码、状态哈希和快照恢复顺序唯一。'
+            Source = 'crates/sxb-corporate/src/lib.rs'
+            Package = 'sxb-corporate'
+            TestKind = 'lib'
+            TestTarget = 'lib'
+            TestFilter = 'tests::lifecycle_blockers_sort_by_persisted_name'
+            Replacement = '        blockers.sort_by(|left, right| right.persisted_name().cmp(left.persisted_name()));'
+            Search = '        blockers.sort_by(|left, right| left.persisted_name().cmp(right.persisted_name()));'
+        }
     )
 }
 

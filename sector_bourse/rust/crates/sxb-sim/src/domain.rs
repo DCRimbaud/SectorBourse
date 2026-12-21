@@ -13,6 +13,8 @@
 //!   每个转换先克隆两类 owner，再调用公开 API 执行候选转换；只有市场推进、账本/订单发布和完整
 //!   双 owner 证明均成功后才替换状态。未知状态版本、截断、尾随字节、非规范编码或两侧失配均
 //!   fail closed。
+//!
+//! 最近修改：2026-12-21 21:28:00 +08:00
 
 use crate::error::MachineError;
 use crate::hash::{digest_parts, HashDigest};
@@ -20,7 +22,8 @@ use crate::oracle::{IndependentOracle, OracleContext, OracleViolation};
 use crate::rng::Seed;
 use crate::sim_market::{
     advance_one_market_tick, decode_live_owners, initialize_market, prove_live_owners,
-    refresh_market_quotes, validate_clean_mark, MAX_SIM_PRICE_RAW, MIN_SIM_PRICE_RAW,
+    refresh_market_quotes, validate_clean_mark, MAX_MARKET_TICKS_PER_DAY, MAX_SIM_PRICE_RAW,
+    MIN_SIM_PRICE_RAW,
 };
 use crate::simulation::{DeterministicCommand, DeterministicMachine};
 use std::collections::{BTreeMap, BTreeSet};
@@ -35,6 +38,7 @@ use sxb_application::{
 use sxb_ledger::{
     AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
 };
+use sxb_market::LiquidityDayState;
 use sxb_orders::{
     OrderCancelCommandV1, OrderFillPolicy, OrderReasonCode, OrderReservationPolicyV1, OrderStatus,
     OrderSubmissionCommandV1, OrderType, OrderV2, PositionLotV1, ReservationKind, ReservationState,
@@ -129,6 +133,18 @@ impl DomainSimulationConfig {
     #[must_use]
     pub const fn ticks_per_day(&self) -> u32 {
         self.ticks_per_day
+    }
+
+    /// 设置每日可执行 tick 数，供高密度订单与跨 tick 仿真使用。
+    pub fn with_ticks_per_day(mut self, ticks_per_day: u32) -> Result<Self, MachineError> {
+        if ticks_per_day == 0 || ticks_per_day > MAX_MARKET_TICKS_PER_DAY {
+            return Err(MachineError::new(
+                "invalid_simulation_market_configuration",
+                "ticksPerDay is outside the simulation market range",
+            ));
+        }
+        self.ticks_per_day = ticks_per_day;
+        Ok(self)
     }
 
     /// 返回单账户活动订单上限。
@@ -2066,8 +2082,26 @@ fn verify_refresh_quotes(
             .lanes()
             .current_market_state(instrument_id)
             .ok_or_else(|| oracle_error("quote_missing", "refreshed simulated quote is missing"))?;
-        if before_lane.day_state() != after_lane.day_state()
-            || before_lane.impact_state() != after_lane.impact_state()
+        let mark_changed = before_lane.snapshot().clean_mark().raw() != expected_marks[index];
+        if mark_changed {
+            if !refresh_day_state_preserves_business_projection(
+                before_lane.day_state(),
+                after_lane.day_state(),
+            ) || before_lane.snapshot().state_version().checked_add(1)
+                != Some(after_lane.snapshot().state_version())
+            {
+                return Err(oracle_error(
+                    "refresh_market_lane_version_mismatch",
+                    "changed quote refresh did not advance only the lane state versions",
+                ));
+            }
+        } else if before_lane != after_lane {
+            return Err(oracle_error(
+                "refresh_unchanged_lane_mutated",
+                "unchanged lane quote refresh changed the committed lane",
+            ));
+        }
+        if before_lane.impact_state() != after_lane.impact_state()
             || before_lane.instrument_status() != after_lane.instrument_status()
             || before_lane.availability() != after_lane.availability()
         {
@@ -2089,6 +2123,35 @@ fn verify_refresh_quotes(
         }
     }
     Ok(())
+}
+
+fn refresh_day_state_preserves_business_projection(
+    before: &LiquidityDayState,
+    after: &LiquidityDayState,
+) -> bool {
+    before.schema_version() == after.schema_version()
+        && before.canonical_encoding_version() == after.canonical_encoding_version()
+        && before.instrument_id() == after.instrument_id()
+        && before.day_id() == after.day_id()
+        && before.generation_id() == after.generation_id()
+        && before.liquidity_policy_version() == after.liquidity_policy_version()
+        && before.liquidity_policy_hash() == after.liquidity_policy_hash()
+        && before.participant_open_input_id() == after.participant_open_input_id()
+        && before.participant_open_input_hash() == after.participant_open_input_hash()
+        && before.base_volume_at_open() == after.base_volume_at_open()
+        && before.ticks_per_day() == after.ticks_per_day()
+        && before.tick_allocation_policy_version() == after.tick_allocation_policy_version()
+        && before.tick_allocation_policy_hash() == after.tick_allocation_policy_hash()
+        && before.tick_cumulative_budget() == after.tick_cumulative_budget()
+        && before.tick_budget() == after.tick_budget()
+        && before.tick_allocation_curve_hash() == after.tick_allocation_curve_hash()
+        && before.effective_player_participation_ppm() == after.effective_player_participation_ppm()
+        && before.daily_player_budget() == after.daily_player_budget()
+        && before.daily_player_consumed() == after.daily_player_consumed()
+        && before.tick_consumed() == after.tick_consumed()
+        && before.tick_cursor() == after.tick_cursor()
+        && before.last_committed_fill_seq() == after.last_committed_fill_seq()
+        && before.state_version().checked_add(1) == Some(after.state_version())
 }
 
 fn verify_advance_tick(

@@ -21,7 +21,7 @@
 //!   纯值对象辅助函数，无全局状态、文件、系统时间、随机源、JNI 或游戏生命周期依赖；同一实例
 //!   仍由调用方单线程串行持有。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-21 21:28:00 +08:00
 
 use crate::domain::DOMAIN_INSTRUMENT_IDS;
 use crate::error::MachineError;
@@ -50,7 +50,7 @@ const SIM_BASE_VOLUME_FLOOR_UNITS: i64 = 100_000;
 const QUOTE_HALF_SPREAD_RAW: i64 = 100;
 const IMPACT_CAP_RAW: i64 = 1_000_000;
 const IMPACT_MATH_ALGORITHM_VERSION: &str = "market-math-liquidity-v2";
-const MAX_MARKET_TICKS_PER_DAY: u32 = 4_096;
+pub(crate) const MAX_MARKET_TICKS_PER_DAY: u32 = 4_096;
 
 /// 将应用层市场失败映射为稳定的仿真状态机错误。
 fn market_failure(operation: &'static str, detail: impl std::fmt::Display) -> MachineError {
