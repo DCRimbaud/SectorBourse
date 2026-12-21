@@ -5,6 +5,9 @@
  */
 package org.sectorbourse.adapters.persistence.memory;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -340,6 +343,24 @@ public final class RuntimeLedgerSnapshotCodec {
     return index.resolve(accountId, transactionId, expectedHash);
   }
 
+  private static String hashText(String text) {
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+      char[] digits = "0123456789abcdef".toCharArray();
+      char[] result = new char[7 + digest.length * 2];
+      "sha256:".getChars(0, 7, result, 0);
+      for (int index = 0; index < digest.length; index++) {
+        int value = digest[index] & 0xff;
+        result[7 + index * 2] = digits[value >>> 4];
+        result[7 + index * 2 + 1] = digits[value & 0x0f];
+      }
+      return new String(result);
+    } catch (NoSuchAlgorithmException failure) {
+      throw new IllegalStateException("SHA-256 algorithm is unavailable", failure);
+    }
+  }
+
   private static String transactionKey(String accountId, String transactionId) {
     return accountId + "\u0000" + transactionId;
   }
@@ -361,7 +382,7 @@ public final class RuntimeLedgerSnapshotCodec {
       }
       String hash = hashCache.get(key);
       if (hash == null) {
-        hash = CanonicalPersistenceCodec.hashText(encodeTransaction(transaction));
+        hash = hashText(encodeTransaction(transaction));
         hashCache.put(key, hash);
       }
       return hash;

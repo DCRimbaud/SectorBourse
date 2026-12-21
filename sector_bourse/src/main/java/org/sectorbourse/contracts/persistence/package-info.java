@@ -1,8 +1,7 @@
 /**
- * 用于根最后离线状态管理的不可变规范持久化契约。
+ * 单 key committed runtime 的不可变持久化状态契约。
  *
- * <p>该包拥有 generation 标识、领域规则、manifest、根提交标识、 恢复引用、加载与保存结果，以及唯一的 {@link
- * org.sectorbourse.contracts.persistence.StateStore} 端口。它不定义别名根、扁平化 manifest、第二活动指针、文件系统
- * API、Starsector API 或适配器行为。
+ * <p>该包只保留 generation 标识、文本校验、保存回调事件和 UI 安全状态摘要。旧多域 StateStore、generation、manifest、root envelope 与
+ * save-attempt 契约不再属于发布源集。
  */
 package org.sectorbourse.contracts.persistence;
