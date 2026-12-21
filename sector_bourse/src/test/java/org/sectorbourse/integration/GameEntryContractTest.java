@@ -1572,9 +1572,10 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("DiagnosticCommandV1.parse(commandLine)"));
     assertTrue(plugin.contains("DiagnosticReportV1.render("));
     assertFalse(plugin.contains("DiagnosticCommandV1.REPAIR"));
-    assertTrue(report.contains("domain."));
-    assertTrue(report.contains(".java_chars="));
-    assertFalse(report.contains("selectedPartTexts().values()"));
+    assertTrue(report.contains("persistence_status="));
+    assertFalse(report.contains("SAVE_BUDGET_JAVA_CHARS"));
+    assertFalse(report.contains("PersistenceBudgetStatusV1"));
+    assertFalse(report.contains("LoadOutcome"));
     assertTrue(english.contains("\"sxb.diagnostic.export.success\""));
     assertTrue(chinese.contains("\"sxb.diagnostic.export.success\""));
   }
