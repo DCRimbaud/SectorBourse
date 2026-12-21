@@ -1,7 +1,7 @@
 /*
- * 职责：向终端 UI 暴露订单、基金申赎/结算预检、钱包恢复和 NPC 终止的窄主线程端口。
+ * 职责：向终端 UI 暴露订单、钱包恢复、商品操作和 NPC 终止的窄主线程端口。
  * 输入/输出：不可变命令与稳定幂等 ID 输出已提交结果、类型化拒绝或恢复状态。
- * 不变量：账本暂存、订单修改、基金结算、预占和存档所有权留在组合根；UI 只能发起意图。
+ * 不变量：账本暂存、订单修改、预占和存档所有权留在组合根；UI 只能发起意图。
  * 失败语义：过期版本、恢复中、重放和终态必须原样返回；不得转换为乐观 UI 投影。
  */
 package org.sectorbourse.adapters.starsector.ui;
@@ -22,7 +22,7 @@ import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTrans
 /**
  * 终端 UI 发起的交易命令所使用的窄战役主线程端口。
  *
- * <p>端口只暴露预览、提交并执行、撤单、钱包和终止操作；账本暂存、订单仓库修改、预占细节、钱包 saga 恢复、结算和存档所有权留在组合根内，对话框代码无法发布半提交状态。
+ * <p>端口只暴露预览、提交并执行、撤单、钱包和终止操作；账本暂存、订单仓库修改、预占细节、钱包恢复、结算和存档所有权留在组合根内，对话框代码无法发布半提交状态。
  */
 public interface TradingCommandProvider {
   // SXB-DESIGN: UI 只获得窄交易命令，不持有账本、订单仓库或运行时写入口，避免呈现层绕过原子提交。
@@ -67,29 +67,6 @@ public interface TradingCommandProvider {
   /** 提交股票空头买入回补订单；默认不支持，生产组合根必须显式覆盖。 */
   default Optional<OrderResultV1> submitCloseShort(
       OrderSubmissionCommandV1 command, String executionId) {
-    return Optional.empty();
-  }
-
-  /** 提交基金申购；默认不支持，基金适配器必须显式覆盖。 */
-  default Optional<FundCommandResultUiV1> submitFundSubscription(
-      String fundId, long amountMinorUnits, long authoritySequence) {
-    return Optional.empty();
-  }
-
-  /** 提交基金赎回；默认不支持，基金适配器必须显式覆盖。 */
-  default Optional<FundCommandResultUiV1> submitFundRedemption(
-      String fundId, long units, long authoritySequence) {
-    return Optional.empty();
-  }
-
-  /** 撤销基金订单；默认不支持，基金适配器必须显式覆盖。 */
-  default Optional<FundCommandResultUiV1> cancelFundOrder(String orderId, long authoritySequence) {
-    return Optional.empty();
-  }
-
-  /** 准备基金结算 intent；默认不支持，且绝不能在此默认路径报告已结算。 */
-  default Optional<FundCommandResultUiV1> prepareFundSettlement(
-      String orderId, long authoritySequence) {
     return Optional.empty();
   }
 

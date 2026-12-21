@@ -98,11 +98,8 @@ public final class TradingTerminalLauncher {
         };
     ProductQuoteUiProvider productQuoteProvider =
         new StarsectorProductQuoteUiProvider(sessionProvider);
-    IndexLevelUiProvider indexLevelProvider = new StarsectorIndexLevelUiProvider(sessionProvider);
-    FundUiProvider fundUiProvider = new StarsectorFundUiProvider();
     StarsectorDividendUiProvider dividendUiProvider =
         new StarsectorDividendUiProvider(sessionProvider);
-    StarsectorFundCommandAdapter fundCommandAdapter = new StarsectorFundCommandAdapter();
     TradingCommandProvider commandProvider =
         new TradingCommandProvider() {
           @Override
@@ -195,30 +192,6 @@ public final class TradingTerminalLauncher {
           }
 
           @Override
-          public Optional<FundCommandResultUiV1> submitFundSubscription(
-              String fundId, long amountMinorUnits, long authoritySequence) {
-            return fundCommandAdapter.subscribe(fundId, amountMinorUnits, authoritySequence);
-          }
-
-          @Override
-          public Optional<FundCommandResultUiV1> submitFundRedemption(
-              String fundId, long units, long authoritySequence) {
-            return fundCommandAdapter.redeem(fundId, units, authoritySequence);
-          }
-
-          @Override
-          public Optional<FundCommandResultUiV1> cancelFundOrder(
-              String orderId, long authoritySequence) {
-            return fundCommandAdapter.cancel(orderId, authoritySequence);
-          }
-
-          @Override
-          public Optional<FundCommandResultUiV1> prepareFundSettlement(
-              String orderId, long authoritySequence) {
-            return fundCommandAdapter.prepareSettlement(orderId, authoritySequence);
-          }
-
-          @Override
           public Optional<OrderResultV1> cancel(OrderCancelCommandV1 command) {
             return SectorBourseModPlugin.cancelOrder(command);
           }
@@ -265,10 +238,8 @@ public final class TradingTerminalLauncher {
             displaySettings,
             tradingSettings,
             productQuoteProvider,
-            fundUiProvider,
             dividendUiProvider,
             dividendUiProvider,
-            indexLevelProvider,
             StarsectorTerminalTestTools.load(
                 provider,
                 sessionProvider,
