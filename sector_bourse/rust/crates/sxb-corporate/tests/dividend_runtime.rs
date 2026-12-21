@@ -844,22 +844,29 @@ fn rekey_company_catalog_rebuilds_dividend_claims_receipts_and_payment_identitie
 #[test]
 fn calendar_resolution_attributes_month_close_and_explicit_payment_periods(
 ) -> Result<(), Box<dyn std::error::Error>> {
-    assert_eq!(resolve_monthly_report_period(0)?.period(), 0);
-    assert!(!resolve_monthly_report_period(0)?.closes_month());
-    assert_eq!(resolve_monthly_report_period(29)?.period(), 0);
-    assert!(!resolve_monthly_report_period(29)?.closes_month());
-    assert_eq!(resolve_monthly_report_period(30)?.period(), 0);
-    assert!(resolve_monthly_report_period(30)?.closes_month());
-    assert_eq!(resolve_monthly_report_period(31)?.period(), 1);
-    assert!(!resolve_monthly_report_period(31)?.closes_month());
-    assert_eq!(resolve_monthly_report_period(60)?.period(), 1);
-    assert!(resolve_monthly_report_period(60)?.closes_month());
-    assert_eq!(resolve_monthly_report_period(360)?.period(), 11);
-    assert!(resolve_monthly_report_period(360)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(0, false)?.period(), 0);
+    assert!(!resolve_monthly_report_period(0, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(29, false)?.period(), 0);
+    assert!(!resolve_monthly_report_period(29, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(30, false)?.period(), 1);
+    assert!(!resolve_monthly_report_period(30, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(31, false)?.period(), 1);
+    assert!(!resolve_monthly_report_period(31, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(60, false)?.period(), 2);
+    assert!(!resolve_monthly_report_period(60, false)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(30, true)?.period(), 0);
+    assert!(resolve_monthly_report_period(30, true)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(31, true)?.period(), 0);
+    assert!(resolve_monthly_report_period(31, true)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(60, true)?.period(), 1);
+    assert!(resolve_monthly_report_period(60, true)?.closes_month());
+    assert_eq!(resolve_monthly_report_period(360, true)?.period(), 11);
+    assert!(resolve_monthly_report_period(360, true)?.closes_month());
+    assert!(resolve_monthly_report_period(29, true).is_err());
     assert_eq!(explicit_dividend_period(29)?, 0);
     assert_eq!(explicit_dividend_period(30)?, 1);
     assert_eq!(
-        resolve_monthly_report_period(i64::MAX as u64 + 1).map_err(|error| error.code()),
+        resolve_monthly_report_period(i64::MAX as u64 + 1, false).map_err(|error| error.code()),
         Err(DividendRuntimeErrorCodeV1::InvalidDay)
     );
     Ok(())
@@ -875,12 +882,23 @@ fn monthly_report_claims_are_idempotent_atomic_and_reject_payload_changes(
     ];
     assert_eq!(
         owner
-            .claim_monthly_report_period("acct", 31, "monthly-dividend-value-yield-v1", &lines)
+            .claim_monthly_report_period(
+                "acct",
+                31,
+                false,
+                "monthly-dividend-value-yield-v1",
+                &lines,
+            )
             .map_err(|error| error.code()),
         Err(DividendRuntimeErrorCodeV1::InvalidDay)
     );
-    let applied =
-        owner.claim_monthly_report_period("acct", 30, "monthly-dividend-value-yield-v1", &lines)?;
+    let applied = owner.claim_monthly_report_period(
+        "acct",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &lines,
+    )?;
     assert_eq!(applied.outcome(), DividendRuntimeOutcomeV1::Applied);
     assert_eq!(applied.period(), 0);
     assert_eq!(applied.reporting_day(), 30);
@@ -901,8 +919,13 @@ fn monthly_report_claims_are_idempotent_atomic_and_reject_payload_changes(
 
     let encoded = encode_dividend_runtime_snapshot(&owner)?;
     assert_eq!(decode_dividend_runtime_snapshot(&encoded)?, owner);
-    let replay =
-        owner.claim_monthly_report_period("acct", 30, "monthly-dividend-value-yield-v1", &lines)?;
+    let replay = owner.claim_monthly_report_period(
+        "acct",
+        30,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &lines,
+    )?;
     assert_eq!(replay.outcome(), DividendRuntimeOutcomeV1::Replayed);
     assert_eq!(encode_dividend_runtime_snapshot(&owner)?, encoded);
 
@@ -913,7 +936,13 @@ fn monthly_report_claims_are_idempotent_atomic_and_reject_payload_changes(
     ];
     assert_eq!(
         owner
-            .claim_monthly_report_period("acct", 30, "monthly-dividend-value-yield-v1", &changed,)
+            .claim_monthly_report_period(
+                "acct",
+                30,
+                true,
+                "monthly-dividend-value-yield-v1",
+                &changed,
+            )
             .map_err(|error| error.code()),
         Err(DividendRuntimeErrorCodeV1::Conflict)
     );
@@ -922,6 +951,7 @@ fn monthly_report_claims_are_idempotent_atomic_and_reject_payload_changes(
     let next_month = owner.claim_monthly_report_period(
         "acct",
         60,
+        true,
         "monthly-dividend-value-yield-v1",
         &changed,
     )?;
@@ -931,11 +961,34 @@ fn monthly_report_claims_are_idempotent_atomic_and_reject_payload_changes(
     let other_account = owner.claim_monthly_report_period(
         "other-account",
         30,
+        true,
         "monthly-dividend-value-yield-v1",
         &[monthly_line("equity:long", 50, 10_000_000, 50_000, false)?],
     )?;
     assert_eq!(other_account.outcome(), DividendRuntimeOutcomeV1::Applied);
     assert_eq!(owner.domain_claims().len(), 5);
+
+    let mut delayed_boundary = DividendRuntimeOwnerV1::new("delayed-boundary".to_owned())?;
+    let delayed = delayed_boundary.claim_monthly_report_period(
+        "acct",
+        31,
+        true,
+        "monthly-dividend-value-yield-v1",
+        &lines,
+    )?;
+    assert_eq!(delayed.period(), 0);
+    assert_eq!(delayed.reporting_day(), 31);
+    assert_eq!(
+        delayed_boundary
+            .domain_claim("acct", "equity:long", 0)
+            .ok_or("delayed monthly domain claim is missing")?
+            .record_day(),
+        31
+    );
+    assert_eq!(
+        decode_dividend_runtime_snapshot(&encode_dividend_runtime_snapshot(&delayed_boundary)?)?,
+        delayed_boundary
+    );
     Ok(())
 }
 
@@ -987,6 +1040,7 @@ fn explicit_and_monthly_domains_conflict_without_partial_freeze_or_registration(
             .claim_monthly_report_period(
                 "acct",
                 30,
+                true,
                 "monthly-dividend-value-yield-v1",
                 &monthly_lines,
             )
@@ -999,6 +1053,7 @@ fn explicit_and_monthly_domains_conflict_without_partial_freeze_or_registration(
     monthly_owner.claim_monthly_report_period(
         "acct",
         30,
+        true,
         "monthly-dividend-value-yield-v1",
         &monthly_lines,
     )?;
@@ -1033,6 +1088,7 @@ fn explicit_and_monthly_domains_conflict_without_partial_freeze_or_registration(
     cross_period.claim_monthly_report_period(
         "acct",
         30,
+        true,
         "monthly-dividend-value-yield-v1",
         &monthly_lines,
     )?;

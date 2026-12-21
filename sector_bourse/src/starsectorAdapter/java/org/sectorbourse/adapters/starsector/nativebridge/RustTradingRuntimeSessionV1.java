@@ -117,12 +117,17 @@ public final class RustTradingRuntimeSessionV1
   @Override
   public Optional<MonthlyReportDividendClaimV1> claimMonthlyReportDividendIncome(
       long gameDay,
+      boolean monthBoundaryObserved,
       String accountId,
       Map<String, Long> signedUnitsByInstrument,
       Map<String, Price> cleanMarksByInstrument) {
     return Optional.of(
         cashSession.claimMonthlyReportDividendIncome(
-            gameDay, accountId, signedUnitsByInstrument, cleanMarksByInstrument));
+            gameDay,
+            monthBoundaryObserved,
+            accountId,
+            signedUnitsByInstrument,
+            cleanMarksByInstrument));
   }
 
   /**

@@ -448,6 +448,9 @@ fn apply_monthly_report_claim(
     before: &Observation,
 ) -> Result<Value, LiveFailure> {
     let reporting_day = required_u64(request.game_day, "gameDay", before)?;
+    let month_boundary_observed = request
+        .month_boundary_observed
+        .ok_or_else(|| invalid_request("monthBoundaryObserved is required", before))?;
     let account_id = required(request.account_id.clone(), "accountId", before)?;
     let encoded_positions = request
         .signed_units
@@ -476,7 +479,7 @@ fn apply_monthly_report_claim(
         None => default_monthly_dividend_income_projection(&positions, &marks),
     }
     .map_err(|error| dividend_failure(error.diagnostic_code(), before))?;
-    let resolution = resolve_monthly_report_period(reporting_day)
+    let resolution = resolve_monthly_report_period(reporting_day, month_boundary_observed)
         .map_err(|error| dividend_failure(error, before))?;
     let lines = projection
         .lines
@@ -497,6 +500,7 @@ fn apply_monthly_report_claim(
             .claim_monthly_report_period(
                 &account_id,
                 reporting_day,
+                month_boundary_observed,
                 &projection.policy_version,
                 &lines,
             )
@@ -808,6 +812,7 @@ struct FencedDividendCommandRequest {
     claim_id: Option<String>,
     account_id: Option<String>,
     game_day: Option<u64>,
+    month_boundary_observed: Option<bool>,
     signed_units: Option<Vec<DividendSignedUnitsRequestV1>>,
     clean_marks: Option<Vec<DividendCleanMarkRequestV1>>,
     monthly_yield_ppm: Option<i64>,
@@ -1051,6 +1056,7 @@ mod tests {
         let deferred_body = json!({
             "kind": "CLAIM_MONTHLY_REPORT_INCOME",
             "gameDay": 29,
+            "monthBoundaryObserved": false,
             "accountId": "player",
             "signedUnits": [{"instrumentId": "equity:aaa", "signedUnits": 10000}],
             "cleanMarks": [{"instrumentId": "equity:aaa", "priceRaw": 10000000}]
@@ -1072,7 +1078,8 @@ mod tests {
         );
 
         let mut boundary_body = deferred_body;
-        boundary_body["gameDay"] = json!(30);
+        boundary_body["gameDay"] = json!(31);
+        boundary_body["monthBoundaryObserved"] = json!(true);
         let applied = dispatch(
             handle_id,
             42,
@@ -1080,6 +1087,7 @@ mod tests {
         )?;
         assert_eq!(applied["status"], "DIVIDEND_COMMAND_APPLIED");
         assert_eq!(applied["sequence"], 2);
+        assert_eq!(applied["result"]["reportingDay"], 31);
         assert_eq!(applied["result"]["period"], 0);
         assert_eq!(applied["result"]["writeReport"], true);
         assert_eq!(applied["result"]["outcome"], "APPLIED");
@@ -1241,6 +1249,7 @@ mod tests {
         let monthly = json!({
             "kind": "CLAIM_MONTHLY_REPORT_INCOME",
             "gameDay": 30,
+            "monthBoundaryObserved": true,
             "accountId": "player",
             "signedUnits": [{"instrumentId": "equity:explicit", "signedUnits": 100}],
             "cleanMarks": [{"instrumentId": "equity:explicit", "priceRaw": 10000000}]

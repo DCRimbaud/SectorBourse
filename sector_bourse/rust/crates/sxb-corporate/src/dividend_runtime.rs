@@ -293,10 +293,11 @@ impl DividendIncomeDomainClaimV1 {
     fn monthly_report(
         account_id: &str,
         reporting_day: u64,
+        month_boundary_observed: bool,
         policy_version: &str,
         line: &DividendMonthlyReportClaimLineV1,
     ) -> Result<Self, DividendRuntimeError> {
-        let resolution = resolve_monthly_report_period(reporting_day)?;
+        let resolution = resolve_monthly_report_period(reporting_day, month_boundary_observed)?;
         if !resolution.closes_month {
             return Err(invalid_day(
                 "monthlyClaim.reportingDay",
@@ -527,21 +528,20 @@ impl DividendMonthlyReportDomainResultV1 {
     }
 }
 
-/// 按 Rust 单一日历公式解析月报刷新日所属周期。
+/// 按 Rust 单一日历公式解析一次月报回调所属周期。
 ///
 /// 游戏历法每年 12 个等长月、每月 30 日，`game_day` 从 0 起算。原版经济步进器
-/// 在进入新月份时回调上一月最后 tick 并紧接月结，因此新月份首日（非零且能被 30 整除）
-/// 的月报回调归属上一个已关闭周期；其余回调归属当前周期，只作预投影、不产生 claim。
+/// 在进入新月份时先回调上一月最后 tick 再紧接月结；`month_boundary_observed` 表示宿主
+/// 本次回调首次观察到月份切换。该回调归属上一个已关闭周期，即使时间加速令日期落到
+/// 次月第 2 日也仍闭合上一周期；其余回调只作预投影，不产生 claim。
 pub fn resolve_monthly_report_period(
     game_day: u64,
+    month_boundary_observed: bool,
 ) -> Result<MonthlyReportPeriodResolutionV1, DividendRuntimeError> {
     require_java_long(game_day, "gameDay")?;
-    if game_day > 0 && game_day % GAME_DAYS_PER_DIVIDEND_PERIOD_V1 == 0 {
-        let closed_month_count = game_day / GAME_DAYS_PER_DIVIDEND_PERIOD_V1;
+    if month_boundary_observed {
         Ok(MonthlyReportPeriodResolutionV1 {
-            period: closed_month_count
-                .checked_sub(1)
-                .ok_or_else(|| invalid_day("gameDay", "monthly report boundary is invalid"))?,
+            period: resolve_monthly_report_close_period(game_day)?,
             closes_month: true,
         })
     } else {
@@ -550,6 +550,16 @@ pub fn resolve_monthly_report_period(
             closes_month: false,
         })
     }
+}
+
+fn resolve_monthly_report_close_period(game_day: u64) -> Result<u64, DividendRuntimeError> {
+    let current_period = validate_period(game_day / GAME_DAYS_PER_DIVIDEND_PERIOD_V1)?;
+    current_period.checked_sub(1).ok_or_else(|| {
+        invalid_day(
+            "gameDay",
+            "monthly report boundary precedes the first month",
+        )
+    })
 }
 
 /// 返回显式分红按其权益记录日归属的月度周期。
@@ -1750,10 +1760,11 @@ impl DividendRuntimeOwnerV1 {
         &mut self,
         account_id: &str,
         reporting_day: u64,
+        month_boundary_observed: bool,
         policy_version: &str,
         lines: &[DividendMonthlyReportClaimLineV1],
     ) -> Result<DividendMonthlyReportDomainResultV1, DividendRuntimeError> {
-        let resolution = resolve_monthly_report_period(reporting_day)?;
+        let resolution = resolve_monthly_report_period(reporting_day, month_boundary_observed)?;
         if !resolution.closes_month {
             return Err(invalid_day(
                 "monthlyClaim.reportingDay",
@@ -1768,6 +1779,7 @@ impl DividendRuntimeOwnerV1 {
             let claim = DividendIncomeDomainClaimV1::monthly_report(
                 &account_id,
                 reporting_day,
+                month_boundary_observed,
                 &policy_version,
                 line,
             )?;
@@ -2431,11 +2443,8 @@ impl DividendRuntimeOwnerV1 {
                             "monthly report domain claim has an invalid owner or settlement day",
                         ));
                     }
-                    let resolution = resolve_monthly_report_period(claim.record_day())?;
-                    if !resolution.closes_month
-                        || resolution.period != claim.period()
-                        || claim.clean_mark_raw() <= 0
-                    {
+                    let close_period = resolve_monthly_report_close_period(claim.record_day())?;
+                    if close_period != claim.period() || claim.clean_mark_raw() <= 0 {
                         return Err(corrupted(
                             "monthly report domain claim does not close with its reporting day",
                         ));

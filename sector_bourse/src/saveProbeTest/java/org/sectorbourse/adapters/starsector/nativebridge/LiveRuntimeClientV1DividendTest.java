@@ -221,7 +221,7 @@ class LiveRuntimeClientV1DividendTest {
           new LinkedHashMap<String, org.sectorbourse.contracts.market.Price>();
       marks.put("equity:aaa", org.sectorbourse.contracts.market.Price.ofRaw(10_000_000L));
       org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1 claim =
-          client.claimMonthlyReportDividendIncome(29L, "player", positions, marks);
+          client.claimMonthlyReportDividendIncome(29L, false, "player", positions, marks);
       assertEquals(
           org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1.OutcomeV1.DEFERRED,
           claim.outcome());
@@ -233,6 +233,7 @@ class LiveRuntimeClientV1DividendTest {
       Map<String, Object> encoded = StrictJson.parseObject(request.get());
       assertEquals("CLAIM_MONTHLY_REPORT_INCOME", encoded.get("kind"));
       assertEquals(Long.valueOf(29L), encoded.get("gameDay"));
+      assertEquals(Boolean.FALSE, encoded.get("monthBoundaryObserved"));
       assertEquals("player", encoded.get("accountId"));
       @SuppressWarnings("unchecked")
       List<Map<String, Object>> signedUnits =

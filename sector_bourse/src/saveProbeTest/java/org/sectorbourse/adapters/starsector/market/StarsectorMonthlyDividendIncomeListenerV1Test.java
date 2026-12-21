@@ -118,13 +118,14 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
 
     Optional<MonthlyReportDividendClaimV1> passed =
         StarsectorMonthlyDividendIncomeListenerV1.authoritativeReportClaim(
-            runtime, 30L, positions, marks);
+            runtime, 30L, true, positions, marks);
     assertTrue(passed.isPresent());
     assertSame(applied, passed.get());
     assertEquals(Long.valueOf(30L), invocation.get()[0]);
-    assertEquals("player", invocation.get()[1]);
-    assertSame(positions, invocation.get()[2]);
-    assertSame(marks, invocation.get()[3]);
+    assertEquals(Boolean.TRUE, invocation.get()[1]);
+    assertEquals("player", invocation.get()[2]);
+    assertSame(positions, invocation.get()[3]);
+    assertSame(marks, invocation.get()[4]);
 
     MonthlyReportDividendClaimV1 deferred =
         claim(
@@ -137,7 +138,7 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
             applied.net());
     assertFalse(
         StarsectorMonthlyDividendIncomeListenerV1.authoritativeReportClaim(
-                runtimeReturning(Optional.of(deferred), null), 29L, positions, marks)
+                runtimeReturning(Optional.of(deferred), null), 29L, false, positions, marks)
             .isPresent());
 
     MonthlyReportDividendClaimV1 replayed =
@@ -151,11 +152,11 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
             applied.net());
     assertFalse(
         StarsectorMonthlyDividendIncomeListenerV1.authoritativeReportClaim(
-                runtimeReturning(Optional.of(replayed), null), 30L, positions, marks)
+                runtimeReturning(Optional.of(replayed), null), 30L, true, positions, marks)
             .isPresent());
     assertFalse(
         StarsectorMonthlyDividendIncomeListenerV1.authoritativeReportClaim(
-                runtimeReturning(Optional.empty(), null), 30L, positions, marks)
+                runtimeReturning(Optional.empty(), null), 30L, true, positions, marks)
             .isPresent());
   }
 
@@ -187,7 +188,7 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
         IllegalStateException.class,
         () ->
             StarsectorMonthlyDividendIncomeListenerV1.authoritativeReportClaim(
-                failing, 30L, positions, marks));
+                failing, 30L, true, positions, marks));
   }
 
   @Test
@@ -230,6 +231,19 @@ class StarsectorMonthlyDividendIncomeListenerV1Test {
     assertTrue(schedule.shouldRefresh(0));
     assertTrue(schedule.shouldRefresh(0));
     assertTrue(schedule.shouldRefresh(0));
+  }
+
+  @Test
+  void observedMonthBoundaryTracksCycleAndMonthAcrossYearChanges() {
+    StarsectorMonthlyDividendIncomeListenerV1.ObservedMonthBoundaryV1 boundary =
+        new StarsectorMonthlyDividendIncomeListenerV1.ObservedMonthBoundaryV1();
+
+    assertFalse(boundary.observe(206, 12));
+    assertFalse(boundary.observe(206, 12));
+    assertTrue(boundary.observe(207, 1));
+    assertFalse(boundary.observe(207, 1));
+    assertTrue(boundary.observe(208, 1));
+    assertTrue(boundary.observe(208, 3));
   }
 
   private static TradingRuntimeSessionV1 runtimeReturning(
