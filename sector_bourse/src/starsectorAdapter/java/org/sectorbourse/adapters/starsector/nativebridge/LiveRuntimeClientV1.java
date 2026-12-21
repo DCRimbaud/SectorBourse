@@ -11273,7 +11273,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     if (snapshot.containsKey("termination_receipts")) {
       List<Map<String, Object>> receipts =
           requiredObjectList(snapshot, "termination_receipts", "snapshot termination receipts");
-      if (receipts.isEmpty() || receipts.size() > 4_096) {
+      if (receipts.isEmpty()) {
         throw envelopeFailure("snapshot termination receipt count is invalid");
       }
       for (Map<String, Object> receipt : receipts) {
@@ -11352,7 +11352,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     if (snapshot.containsKey("termination_receipts")) {
       List<Map<String, Object>> receipts =
           requiredObjectList(snapshot, "termination_receipts", "snapshot termination receipts");
-      if (receipts.isEmpty() || receipts.size() > 4_096) {
+      if (receipts.isEmpty()) {
         throw envelopeFailure("snapshot termination receipt count is invalid");
       }
       for (Map<String, Object> receipt : receipts) {

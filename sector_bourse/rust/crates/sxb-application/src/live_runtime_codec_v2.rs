@@ -5,7 +5,7 @@ use crate::live_runtime::{
     SNAPSHOT_SCHEMA_VERSION,
 };
 use crate::live_termination::{
-    LiveTerminationSettlementCommandV1, LiveTerminationSettlementRecordV1, MAX_TERMINATION_RECEIPTS,
+    LiveTerminationSettlementCommandV1, LiveTerminationSettlementRecordV1,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -744,11 +744,6 @@ pub fn decode_live_cash_stock_snapshot(
         decode_position_snapshot(root.positions.get()).map_err(|e| codec_failure(e.to_string()))?;
     let orders =
         decode_order_snapshot(root.orders.get()).map_err(|e| codec_failure(e.to_string()))?;
-    if root.termination_receipts.len() > MAX_TERMINATION_RECEIPTS {
-        return Err(codec_failure(
-            "termination receipt count exceeds supported contract",
-        ));
-    }
     let termination_receipts = root
         .termination_receipts
         .into_iter()

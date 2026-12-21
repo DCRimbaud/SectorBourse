@@ -39,7 +39,6 @@ const TERMINATION_TERMS_HASH_DOMAIN: &str = "LIVE_TERMINATION_CASH_SETTLEMENT_TE
 const TERMINATION_RECEIPT_HASH_DOMAIN: &str = "LIVE_TERMINATION_SETTLEMENT_RECEIPT_V1";
 const TERMINATION_RECEIPT_EVENT_PREFIX: &str = "term-receipt-";
 const ABI6_LEGACY_TERMINATION_EVENT_PREFIX: &str = "term-event-";
-pub(crate) const MAX_TERMINATION_RECEIPTS: usize = 4_096;
 
 /// 一次 NPC 现金终止结算的不可变经济条款。
 ///
@@ -653,11 +652,6 @@ impl LiveTerminationReceiptStoreV1 {
     pub(crate) fn new(
         mut records: Vec<LiveTerminationSettlementRecordV1>,
     ) -> Result<Self, LiveRuntimeError> {
-        if records.len() > MAX_TERMINATION_RECEIPTS {
-            return Err(record_failure(format!(
-                "termination receipt count exceeds {MAX_TERMINATION_RECEIPTS}"
-            )));
-        }
         records.sort_by(|left, right| {
             left.command
                 .settlement()

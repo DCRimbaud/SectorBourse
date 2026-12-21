@@ -62,7 +62,6 @@ const TERMINATION_RECEIPT_EVENT_PREFIX: &str = "term-receipt-";
 const WORKFLOW_TERMINATION_BUSINESS_KEY_PREFIX: &str = "sector_bourse.termination-batch/";
 const ABI6_LEGACY_TERMINATION_EVENT_PREFIX: &str = "term-event-";
 const TERMINATION_CASHFLOW_VERSION: u32 = 1;
-const MAX_TERMINATION_RECEIPTS: usize = 4_096;
 const MAX_IDENTIFIER_BYTES: usize = 256;
 const ACCOUNT_IDENTIFIER_MAX_BYTES: usize = 64;
 
@@ -289,11 +288,6 @@ fn validate_legacy_live_snapshot(
         &orders,
     )?;
 
-    if root.termination_receipts.len() > MAX_TERMINATION_RECEIPTS {
-        return Err(format!(
-            "旧 live snapshot 终止回执数超过 {MAX_TERMINATION_RECEIPTS}。"
-        ));
-    }
     let mut termination_receipts = Vec::with_capacity(root.termination_receipts.len());
     let mut previous_termination_key: Option<&str> = None;
     let mut receipt_idempotency = BTreeSet::new();
