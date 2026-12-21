@@ -956,6 +956,56 @@ class GameEntryContractTest {
   }
 
   @Test
+  void companyCatalogDisplayNameAndStockScopeUseStatelessRustAbi129() throws IOException {
+    String projection =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "StarsectorPlayerSettingsPolicyProjectionV1.java");
+    String rust = read("rust/crates/sxb-abi/src/live_runtime_player_settings_policy.rs");
+    String rustPolicy = read("rust/crates/sxb-application/src/player_settings_policy.rs");
+    String catalogSettings =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "CompanyCatalogSettings.java");
+    String displaySettings =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "CompanyDisplayNameSettings.java");
+    String scopeSettings =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
+                + "StockOnlyProductScopeV1.java");
+    String displayOverrides =
+        read(
+            "src/main/java/org/sectorbourse/contracts/company/"
+                + "CompanyDisplayNameOverridesV1.java");
+
+    assertTrue(projection.contains("\"COMPANY_DISPLAY_NAME_OVERRIDES\""));
+    assertTrue(projection.contains("\"COMPANY_CATALOG_OVERRIDES\""));
+    assertTrue(projection.contains("\"STOCK_ONLY_PRODUCT_SCOPE\""));
+    assertTrue(projection.contains("resolveCompanyDisplayNames"));
+    assertTrue(projection.contains("resolveCompanyCatalogOverrides"));
+    assertTrue(projection.contains("resolveStockOnlyProductScope"));
+    assertTrue(rust.contains("resolve_company_display_name_overrides"));
+    assertTrue(rust.contains("resolve_company_catalog_name_overrides"));
+    assertTrue(rust.contains("resolve_stock_only_product_scope"));
+    assertTrue(rustPolicy.contains("resolve_company_display_name_overrides"));
+    assertTrue(rustPolicy.contains("resolve_company_catalog_name_overrides"));
+    assertTrue(rustPolicy.contains("resolve_stock_only_product_scope"));
+    assertTrue(rustPolicy.contains("PLAYER_CATALOG_OVERRIDE_KEYS"));
+    assertTrue(catalogSettings.contains("resolveCompanyCatalogOverrides"));
+    assertFalse(catalogSettings.contains("playerCompanySettingKeys"));
+    assertFalse(catalogSettings.contains("playerCivil"));
+    assertTrue(displaySettings.contains("resolveCompanyDisplayNames"));
+    assertTrue(displaySettings.contains("ofCanonicalMaps"));
+    assertTrue(scopeSettings.contains("resolveStockOnlyProductScope"));
+    assertFalse(scopeSettings.contains("optBoolean"));
+    assertTrue(displayOverrides.contains("ofCanonicalMaps"));
+    assertFalse(displayOverrides.contains("parseEntries"));
+    assertFalse(displayOverrides.contains("raw.split"));
+  }
+
+  @Test
   void creditAmountAbbreviationDefaultsOnAndUsesTheEditableModSwitch() throws IOException {
     String settings = read("mod/sector_bourse/data/config/sector_bourse/settings.json");
     String displaySettings =

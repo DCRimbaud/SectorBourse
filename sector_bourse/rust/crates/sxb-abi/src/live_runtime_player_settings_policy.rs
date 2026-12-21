@@ -6,9 +6,12 @@
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sxb_application::{
-    resolve_commodity_contract_settings, resolve_company_settings, resolve_market_runtime_settings,
-    resolve_order_settings, resolve_product_index_settings, resolve_terminal_trading_settings,
-    CommodityContractSettingsInputV1, CompanySettingsInputV1, MarketRuntimeSettingsInputV1,
+    resolve_commodity_contract_settings, resolve_company_catalog_name_overrides,
+    resolve_company_display_name_overrides, resolve_company_settings,
+    resolve_market_runtime_settings, resolve_order_settings, resolve_product_index_settings,
+    resolve_stock_only_product_scope, resolve_terminal_trading_settings,
+    CommodityContractSettingsInputV1, CompanyCatalogNameSettingsInputV1,
+    CompanyDisplayNameSettingsInputV1, CompanySettingsInputV1, MarketRuntimeSettingsInputV1,
     OrderSettingsInputV1, ProductIndexSettingsInputV1, TerminalTradingSettingsInputV1,
 };
 
@@ -22,6 +25,9 @@ const OPERATION_ORDER: &str = "ORDER";
 const OPERATION_PRODUCT_INDEX: &str = "PRODUCT_INDEX";
 const OPERATION_TERMINAL_TRADING: &str = "TERMINAL_TRADING";
 const OPERATION_COMMODITY_CONTRACT: &str = "COMMODITY_CONTRACT";
+const OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES: &str = "COMPANY_DISPLAY_NAME_OVERRIDES";
+const OPERATION_COMPANY_CATALOG_OVERRIDES: &str = "COMPANY_CATALOG_OVERRIDES";
+const OPERATION_STOCK_ONLY_PRODUCT_SCOPE: &str = "STOCK_ONLY_PRODUCT_SCOPE";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -49,6 +55,9 @@ pub(crate) fn resolve_json(source: &str) -> String {
         OPERATION_PRODUCT_INDEX => resolve_product_index(root),
         OPERATION_TERMINAL_TRADING => resolve_terminal_trading(root),
         OPERATION_COMMODITY_CONTRACT => resolve_commodity_contract(root),
+        OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES => resolve_company_display_names(root),
+        OPERATION_COMPANY_CATALOG_OVERRIDES => resolve_company_catalog_overrides(root),
+        OPERATION_STOCK_ONLY_PRODUCT_SCOPE => resolve_stock_only_scope(root),
         _ => return invalid_response(DIAGNOSTIC_OPERATION),
     };
     match resolved {
@@ -249,6 +258,54 @@ fn resolve_commodity_contract(
         }),
         policy.warnings,
     ))
+}
+
+fn resolve_company_display_names(
+    root: &Map<String, Value>,
+) -> Result<(Value, Vec<&'static str>), &'static str> {
+    let source = section(root, "company");
+    let policy = resolve_company_display_name_overrides(&CompanyDisplayNameSettingsInputV1 {
+        chinese_overrides: text(source, "displayNameOverridesZh"),
+        english_overrides: text(source, "displayNameOverridesEn"),
+    });
+    Ok((
+        json!({
+            "chinese": policy.chinese,
+            "english": policy.english,
+        }),
+        Vec::new(),
+    ))
+}
+
+fn resolve_company_catalog_overrides(
+    root: &Map<String, Value>,
+) -> Result<(Value, Vec<&'static str>), &'static str> {
+    let empty = Map::new();
+    let source = root
+        .get("companyNames")
+        .and_then(Value::as_object)
+        .unwrap_or(&empty);
+    let policy = resolve_company_catalog_name_overrides(&CompanyCatalogNameSettingsInputV1 {
+        player_civil: text(source, "playerCivil"),
+        player_resources: text(source, "playerResources"),
+        player_industry: text(source, "playerIndustry"),
+        player_medical_research: text(source, "playerMedicalResearch"),
+        player_frontier: text(source, "playerFrontier"),
+    });
+    Ok((
+        json!({
+            "overrides": policy.overrides,
+        }),
+        policy.warnings,
+    ))
+}
+
+fn resolve_stock_only_scope(
+    root: &Map<String, Value>,
+) -> Result<(Value, Vec<&'static str>), &'static str> {
+    let source = section(root, "products");
+    let enabled = resolve_stock_only_product_scope(boolean(source, "stockOnlyMode"));
+    Ok((json!({"stockOnlyMode": enabled}), Vec::new()))
 }
 
 fn section<'a>(root: &'a Map<String, Value>, name: &str) -> &'a Map<String, Value> {
@@ -517,6 +574,76 @@ mod tests {
             contract["result"]["policyJson"],
             "{\"policyId\":\"commodity-contract-v1\",\"cycleGameDays\":30,\"settlementWindowGameDays\":2,\"multiplierUnits\":100,\"marginPolicyId\":\"commodity-margin-v1\"}"
         );
+    }
+
+    #[test]
+    fn resolves_display_names_catalog_overrides_and_stock_scope() {
+        let names = resolve(
+            "COMPANY_DISPLAY_NAME_OVERRIDES",
+            serde_json::json!({"company": {
+                "displayNameOverridesZh": "company.a=新名; broken; name:天工集团=新天工智造",
+                "displayNameOverridesEn": "company.a=New Name"
+            }}),
+        );
+        assert_eq!(names["status"], "RESOLVED");
+        assert_eq!(names["result"]["chinese"]["company.a"], "新名");
+        assert_eq!(names["result"]["chinese"]["name:天工集团"], "新天工智造");
+        assert_eq!(names["result"]["english"]["company.a"], "New Name");
+        assert!(names["result"]["chinese"].get("broken").is_none());
+
+        let catalog = resolve(
+            "COMPANY_CATALOG_OVERRIDES",
+            serde_json::json!({"companyNames": {
+                "playerCivil": "  天穹民生  ",
+                "playerResources": "",
+                "playerIndustry": "苍穹工业"
+            }}),
+        );
+        assert_eq!(catalog["status"], "RESOLVED");
+        assert_eq!(
+            catalog["result"]["overrides"]
+                ["company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026"],
+            "天穹民生"
+        );
+        assert_eq!(
+            catalog["result"]["overrides"]
+                ["company.v1.6e53a844a2552c899835e99e0f650e9cddf09fad529470e909db1df7c8c6196d"],
+            "苍穹工业"
+        );
+        assert_eq!(
+            catalog["result"]["overrides"]
+                .as_object()
+                .expect("overrides")
+                .len(),
+            2
+        );
+
+        let invalid_catalog = resolve(
+            "COMPANY_CATALOG_OVERRIDES",
+            serde_json::json!({"companyNames": {
+                "playerCivil": "合法名称",
+                "playerResources": "非法\n名称"
+            }}),
+        );
+        assert_eq!(
+            invalid_catalog["result"]["overrides"]
+                .as_object()
+                .expect("overrides")
+                .len(),
+            0
+        );
+        assert_eq!(
+            invalid_catalog["warnings"][0],
+            "COMPANY_CATALOG_NAME_OVERRIDE_INVALID"
+        );
+
+        let default_scope = resolve("STOCK_ONLY_PRODUCT_SCOPE", serde_json::json!({}));
+        assert_eq!(default_scope["result"]["stockOnlyMode"], true);
+        let disabled_scope = resolve(
+            "STOCK_ONLY_PRODUCT_SCOPE",
+            serde_json::json!({"products": {"stockOnlyMode": false}}),
+        );
+        assert_eq!(disabled_scope["result"]["stockOnlyMode"], false);
     }
 
     #[test]

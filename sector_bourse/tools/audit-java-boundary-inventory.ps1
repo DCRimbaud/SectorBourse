@@ -152,6 +152,9 @@ function Get-JavaBoundaryDecision {
                 'LunaSettingsForeignEntryGuardV1',
                 'LunaSettingsRegistrar',
                 'StarsectorPlayerSettingsPolicyProjectionV1',
+                'CompanyCatalogSettings',
+                'CompanyDisplayNameSettings',
+                'StockOnlyProductScopeV1',
                 'package-info'
             )
             if ($hostSettings -contains $ClassName) {

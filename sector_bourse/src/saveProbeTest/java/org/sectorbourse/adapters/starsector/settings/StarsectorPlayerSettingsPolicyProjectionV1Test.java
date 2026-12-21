@@ -120,6 +120,54 @@ class StarsectorPlayerSettingsPolicyProjectionV1Test {
   }
 
   @Test
+  void projectsCompanyDisplayNamesCatalogOverridesAndStockOnlyScope() {
+    Map<String, String> responses = new HashMap<String, String>();
+    responses.put(
+        "COMPANY_DISPLAY_NAME_OVERRIDES",
+        resolved(
+            "COMPANY_DISPLAY_NAME_OVERRIDES",
+            "{\"chinese\":{\"company.a\":\"新名\","
+                + "\"name:天工集团\":\"新天工智造\"},"
+                + "\"english\":{\"company.a\":\"New Name\"}}",
+            "[]"));
+    responses.put(
+        "COMPANY_CATALOG_OVERRIDES",
+        resolved(
+            "COMPANY_CATALOG_OVERRIDES",
+            "{\"overrides\":{"
+                + "\"company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026\":"
+                + "\"天穹民生\"}}",
+            "[\"COMPANY_CATALOG_NAME_OVERRIDE_INVALID\"]"));
+    responses.put(
+        "STOCK_ONLY_PRODUCT_SCOPE",
+        resolved("STOCK_ONLY_PRODUCT_SCOPE", "{\"stockOnlyMode\":false}", "[]"));
+    StarsectorPlayerSettingsPolicyProjectionV1 projection =
+        new StarsectorPlayerSettingsPolicyProjectionV1(
+            request -> {
+              Map<String, Object> root = StrictJson.parseObject(request);
+              return responses.get((String) root.get("operation"));
+            });
+
+    StarsectorPlayerSettingsPolicyProjectionV1.CompanyDisplayNamePolicyV1 names =
+        projection.resolveCompanyDisplayNames("{\"company\":{}}");
+    assertEquals("新名", names.chinese().get("company.a"));
+    assertEquals("新天工智造", names.chinese().get("name:天工集团"));
+    assertEquals("New Name", names.english().get("company.a"));
+
+    StarsectorPlayerSettingsPolicyProjectionV1.CompanyCatalogOverridesPolicyV1 catalog =
+        projection.resolveCompanyCatalogOverrides("{\"companyNames\":{}}");
+    assertEquals(
+        "天穹民生",
+        catalog
+            .overrides()
+            .get("company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026"));
+    assertEquals(1, catalog.warnings().size());
+    assertEquals("COMPANY_CATALOG_NAME_OVERRIDE_INVALID", catalog.warnings().get(0));
+
+    assertFalse(projection.resolveStockOnlyProductScope("{\"products\":{}}"));
+  }
+
+  @Test
   void rejectsInvalidAndNonCanonicalResponses() {
     StarsectorPlayerSettingsPolicyProjectionV1 invalid =
         new StarsectorPlayerSettingsPolicyProjectionV1(

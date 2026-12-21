@@ -407,9 +407,13 @@ pub use player_numeric_input::{
     PlayerNumericInputErrorV1,
 };
 pub use player_settings_policy::{
-    resolve_commodity_contract_settings, resolve_company_settings, resolve_market_runtime_settings,
-    resolve_order_settings, resolve_product_index_settings, resolve_terminal_trading_settings,
-    CommodityContractSettingsInputV1, CommodityContractSettingsPolicyV1, CompanySettingsInputV1,
+    resolve_commodity_contract_settings, resolve_company_catalog_name_overrides,
+    resolve_company_display_name_overrides, resolve_company_settings,
+    resolve_market_runtime_settings, resolve_order_settings, resolve_product_index_settings,
+    resolve_stock_only_product_scope, resolve_terminal_trading_settings,
+    CommodityContractSettingsInputV1, CommodityContractSettingsPolicyV1,
+    CompanyCatalogNameSettingsInputV1, CompanyCatalogNameSettingsPolicyV1,
+    CompanyDisplayNameSettingsInputV1, CompanyDisplayNameSettingsPolicyV1, CompanySettingsInputV1,
     CompanySettingsPolicyV1, MarketRuntimeSettingsInputV1, MarketRuntimeSettingsPolicyV1,
     MarketRuntimeSettingsResolutionV1, OrderSettingsInputV1, OrderSettingsPolicyV1,
     ProductIndexSettingsInputV1, ProductIndexSettingsPolicyV1, TerminalTimeInForceV1,

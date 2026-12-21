@@ -40,6 +40,9 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   static final String OPERATION_PRODUCT_INDEX = "PRODUCT_INDEX";
   static final String OPERATION_TERMINAL_TRADING = "TERMINAL_TRADING";
   static final String OPERATION_COMMODITY_CONTRACT = "COMMODITY_CONTRACT";
+  static final String OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES = "COMPANY_DISPLAY_NAME_OVERRIDES";
+  static final String OPERATION_COMPANY_CATALOG_OVERRIDES = "COMPANY_CATALOG_OVERRIDES";
+  static final String OPERATION_STOCK_ONLY_PRODUCT_SCOPE = "STOCK_ONLY_PRODUCT_SCOPE";
 
   private static final long SCHEMA_VERSION = 1L;
   private static final Set<String> ROOT_FIELDS =
@@ -110,6 +113,9 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
           "settlementWindowGameDays",
           "multiplierUnits",
           "marginPolicyId");
+  private static final Set<String> DISPLAY_NAME_FIELDS = fields("chinese", "english");
+  private static final Set<String> CATALOG_OVERRIDE_FIELDS = fields("overrides");
+  private static final Set<String> STOCK_ONLY_PRODUCT_SCOPE_FIELDS = fields("stockOnlyMode");
 
   public static final StarsectorPlayerSettingsPolicyProjectionV1 INSTANCE =
       new StarsectorPlayerSettingsPolicyProjectionV1(
@@ -357,6 +363,34 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
     return new CommodityContractPolicyV1(enabled, policyJson, response.warnings);
   }
 
+  /** 解析中英文公司显示名覆盖表。 */
+  public CompanyDisplayNamePolicyV1 resolveCompanyDisplayNames(String mergedSettingsJson) {
+    ResolvedResponseV1 response =
+        resolve(OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES, mergedSettingsJson);
+    Map<String, Object> result =
+        response.requireResult(DISPLAY_NAME_FIELDS, "company display names");
+    return new CompanyDisplayNamePolicyV1(
+        requireStringMap(result.get("chinese"), "chinese"),
+        requireStringMap(result.get("english"), "english"));
+  }
+
+  /** 解析五个内置玩家公司目录名称覆盖。 */
+  public CompanyCatalogOverridesPolicyV1 resolveCompanyCatalogOverrides(String mergedSettingsJson) {
+    ResolvedResponseV1 response = resolve(OPERATION_COMPANY_CATALOG_OVERRIDES, mergedSettingsJson);
+    Map<String, Object> result =
+        response.requireResult(CATALOG_OVERRIDE_FIELDS, "company catalog overrides");
+    return new CompanyCatalogOverridesPolicyV1(
+        requireStringMap(result.get("overrides"), "overrides"), response.warnings);
+  }
+
+  /** 解析股票优先产品范围开关。 */
+  public boolean resolveStockOnlyProductScope(String mergedSettingsJson) {
+    ResolvedResponseV1 response = resolve(OPERATION_STOCK_ONLY_PRODUCT_SCOPE, mergedSettingsJson);
+    Map<String, Object> result =
+        response.requireResult(STOCK_ONLY_PRODUCT_SCOPE_FIELDS, "stock-only product scope");
+    return requireBoolean(result.get("stockOnlyMode"), "stockOnlyMode");
+  }
+
   private ResolvedResponseV1 resolve(String operation, String mergedSettingsJson) {
     Objects.requireNonNull(mergedSettingsJson, "mergedSettingsJson");
     String request =
@@ -484,6 +518,21 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
       result.add(requireText(item, label + " item"));
     }
     return Collections.unmodifiableList(result);
+  }
+
+  private static Map<String, String> requireStringMap(Object value, String label) {
+    if (!(value instanceof Map)) {
+      throw new IllegalStateException(label + " must be an object");
+    }
+    Map<String, String> result = new LinkedHashMap<String, String>();
+    for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+      String key = requireText(entry.getKey(), label + " key");
+      String text = requireText(entry.getValue(), label + " value");
+      if (result.put(key, text) != null) {
+        throw new IllegalStateException(label + " contains a duplicate key");
+      }
+    }
+    return Collections.unmodifiableMap(result);
   }
 
   private static <E extends Enum<E>> EnumSet<E> requireEnumSet(
@@ -729,6 +778,44 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
 
     public String policyJson() {
       return policyJson;
+    }
+
+    public List<String> warnings() {
+      return warnings;
+    }
+  }
+
+  /** 已校验的中英文公司显示名覆盖表。 */
+  public static final class CompanyDisplayNamePolicyV1 {
+    private final Map<String, String> chinese;
+    private final Map<String, String> english;
+
+    private CompanyDisplayNamePolicyV1(Map<String, String> chinese, Map<String, String> english) {
+      this.chinese = chinese;
+      this.english = english;
+    }
+
+    public Map<String, String> chinese() {
+      return chinese;
+    }
+
+    public Map<String, String> english() {
+      return english;
+    }
+  }
+
+  /** 五个内置玩家公司的目录显示名覆盖。 */
+  public static final class CompanyCatalogOverridesPolicyV1 {
+    private final Map<String, String> overrides;
+    private final List<String> warnings;
+
+    private CompanyCatalogOverridesPolicyV1(Map<String, String> overrides, List<String> warnings) {
+      this.overrides = overrides;
+      this.warnings = warnings;
+    }
+
+    public Map<String, String> overrides() {
+      return overrides;
     }
 
     public List<String> warnings() {

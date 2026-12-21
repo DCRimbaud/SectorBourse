@@ -228,6 +228,9 @@ $profileByClass = @{
     'StarsectorProductIndexSettings' = 'rust-projection-adapter'
     'StarsectorTerminalTradingSettings' = 'rust-projection-adapter'
     'StarsectorCommodityContractSettings' = 'rust-projection-adapter'
+    'CompanyCatalogSettings' = 'rust-projection-adapter'
+    'CompanyDisplayNameSettings' = 'rust-projection-adapter'
+    'StockOnlyProductScopeV1' = 'rust-projection-adapter'
     'StarsectorWalletPort' = 'wallet-host'
 }
 

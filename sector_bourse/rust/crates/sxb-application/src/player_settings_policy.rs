@@ -12,6 +12,7 @@ use crate::npc_equity_bootstrap_valuation::{
     NpcEquityBootstrapValuationPolicyV1, DEFAULT_NPC_BOOTSTRAP_MAXIMUM_MARKET_CAP_CREDITS,
     DEFAULT_NPC_BOOTSTRAP_MINIMUM_MARKET_CAP_CREDITS,
 };
+use std::collections::BTreeMap;
 use sxb_orders::OrderReservationPolicyV1;
 use sxb_types::{
     Money, Price, RateBps, MAX_QUANTITY_UNITS, MAX_WHOLE_CREDITS, RATE_BPS_RATIO_DENOMINATOR,
@@ -102,6 +103,28 @@ const CONTRACT_MINIMUM_MULTIPLIER_UNITS: i64 = 1;
 const CONTRACT_MAXIMUM_MULTIPLIER_UNITS: i64 = 1_000_000;
 const CONTRACT_POLICY_ID: &str = "commodity-contract-v1";
 const CONTRACT_MARGIN_POLICY_ID: &str = "commodity-margin-v1";
+const PLAYER_CATALOG_OVERRIDE_KEYS: [(&str, &str); 5] = [
+    (
+        "company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026",
+        "playerCivil",
+    ),
+    (
+        "company.v1.0fad0d401fbd19aff14d4b2e073d9092163fae65ee2994db57fa929a4eb0e7b9",
+        "playerResources",
+    ),
+    (
+        "company.v1.6e53a844a2552c899835e99e0f650e9cddf09fad529470e909db1df7c8c6196d",
+        "playerIndustry",
+    ),
+    (
+        "company.v1.049060bf62bac504fa3e740f301c83939ff39bb6cf0fcea33952142fa6003e68",
+        "playerMedicalResearch",
+    ),
+    (
+        "company.v1.4695c4c60194c4ca7970d403e2a0fd59098d1cb9ab364a7b6fe5b397bfcd39c9",
+        "playerFrontier",
+    ),
+];
 
 /// 市场运行时配置的原始可选字段；缺失或类型错误均表示为 `None`。
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -342,6 +365,48 @@ pub struct CommodityContractSettingsPolicyV1 {
     pub multiplier_units: i64,
     /// 保证金策略标识。
     pub margin_policy_id: &'static str,
+    /// 稳定回退警告码。
+    pub warnings: Vec<&'static str>,
+}
+
+/// 公司显示名覆盖解析的原始输入。
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CompanyDisplayNameSettingsInputV1 {
+    /// 中文显示名覆盖原始文本。
+    pub chinese_overrides: Option<String>,
+    /// 英文显示名覆盖原始文本。
+    pub english_overrides: Option<String>,
+}
+
+/// 已校验并归一的中英文公司显示名覆盖表。
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CompanyDisplayNameSettingsPolicyV1 {
+    /// 按稳定公司编号或 `name:` 显示名别名索引的中文覆盖。
+    pub chinese: BTreeMap<String, String>,
+    /// 按稳定公司编号或 `name:` 显示名别名索引的英文覆盖。
+    pub english: BTreeMap<String, String>,
+}
+
+/// 公司目录玩家名称覆盖解析的原始输入。
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CompanyCatalogNameSettingsInputV1 {
+    /// 玩家民生公司名称。
+    pub player_civil: Option<String>,
+    /// 玩家资源公司名称。
+    pub player_resources: Option<String>,
+    /// 玩家工业公司名称。
+    pub player_industry: Option<String>,
+    /// 玩家医疗研究公司名称。
+    pub player_medical_research: Option<String>,
+    /// 玩家边境公司名称。
+    pub player_frontier: Option<String>,
+}
+
+/// 公司目录玩家名称覆盖策略。
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CompanyCatalogNameSettingsPolicyV1 {
+    /// 稳定公司编号到已校验显示名覆盖的映射；任一值非法时整体为空。
+    pub overrides: BTreeMap<String, String>,
     /// 稳定回退警告码。
     pub warnings: Vec<&'static str>,
 }
@@ -632,6 +697,123 @@ pub fn resolve_commodity_contract_settings(
     }
 }
 
+/// 解析中英文公司显示名覆盖文本；非法条目忽略，后出现的合法条目覆盖先前条目。
+#[must_use]
+pub fn resolve_company_display_name_overrides(
+    input: &CompanyDisplayNameSettingsInputV1,
+) -> CompanyDisplayNameSettingsPolicyV1 {
+    CompanyDisplayNameSettingsPolicyV1 {
+        chinese: parse_display_name_entries(input.chinese_overrides.as_deref()),
+        english: parse_display_name_entries(input.english_overrides.as_deref()),
+    }
+}
+
+/// 将玩家五个内置公司名称配置映射到稳定公司编号；任一无效值使整组覆盖回退为空。
+#[must_use]
+pub fn resolve_company_catalog_name_overrides(
+    input: &CompanyCatalogNameSettingsInputV1,
+) -> CompanyCatalogNameSettingsPolicyV1 {
+    let mut overrides = BTreeMap::new();
+    for (company_id, setting_key) in PLAYER_CATALOG_OVERRIDE_KEYS {
+        let value = match setting_key {
+            "playerCivil" => input.player_civil.as_deref(),
+            "playerResources" => input.player_resources.as_deref(),
+            "playerIndustry" => input.player_industry.as_deref(),
+            "playerMedicalResearch" => input.player_medical_research.as_deref(),
+            "playerFrontier" => input.player_frontier.as_deref(),
+            _ => None,
+        };
+        let Some(raw) = value else {
+            continue;
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !valid_display_name(trimmed) {
+            return CompanyCatalogNameSettingsPolicyV1 {
+                overrides: BTreeMap::new(),
+                warnings: vec!["COMPANY_CATALOG_NAME_OVERRIDE_INVALID"],
+            };
+        }
+        overrides.insert(company_id.to_owned(), trimmed.to_owned());
+    }
+    CompanyCatalogNameSettingsPolicyV1 {
+        overrides,
+        warnings: Vec::new(),
+    }
+}
+
+/// 归一股票优先产品范围开关；缺失配置默认启用。
+#[must_use]
+pub fn resolve_stock_only_product_scope(configured: Option<bool>) -> bool {
+    configured.unwrap_or(true)
+}
+
+fn parse_display_name_entries(raw: Option<&str>) -> BTreeMap<String, String> {
+    let mut parsed = BTreeMap::new();
+    let Some(raw) = raw else {
+        return parsed;
+    };
+    for entry in raw.split([';', '\r', '\n']) {
+        let trimmed = entry.trim();
+        let Some(separator) = trimmed.find('=') else {
+            continue;
+        };
+        if separator == 0 || separator >= trimmed.len().saturating_sub(1) {
+            continue;
+        }
+        let key = trimmed[..separator].trim();
+        let Some(name) = trimmed
+            .get(separator..)
+            .and_then(|rest| rest.strip_prefix('='))
+        else {
+            continue;
+        };
+        let name = name.trim();
+        if !valid_override_key(key) || name.is_empty() || !valid_display_name(name) {
+            continue;
+        }
+        parsed.insert(key.to_owned(), name.to_owned());
+    }
+    parsed
+}
+
+fn valid_override_key(value: &str) -> bool {
+    if is_stable_company_id(value) {
+        return true;
+    }
+    let Some(display_name) = value.strip_prefix("name:") else {
+        return false;
+    };
+    let display_name = display_name.trim();
+    !display_name.is_empty()
+        && utf16_length(display_name) <= 64
+        && !contains_iso_control(display_name)
+}
+
+fn is_stable_company_id(value: &str) -> bool {
+    if value.starts_with("company.") {
+        return true;
+    }
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn valid_display_name(value: &str) -> bool {
+    utf16_length(value) <= 64 && !contains_iso_control(value)
+}
+
+fn utf16_length(value: &str) -> usize {
+    value.encode_utf16().count()
+}
+
+fn contains_iso_control(value: &str) -> bool {
+    value.chars().any(char::is_control)
+}
+
 fn bounded(
     value: Option<i64>,
     fallback: i64,
@@ -871,12 +1053,14 @@ fn scaled_decimal_half_up(value: f64, power: u32) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::{
-        resolve_commodity_contract_settings, resolve_company_settings,
+        resolve_commodity_contract_settings, resolve_company_catalog_name_overrides,
+        resolve_company_display_name_overrides, resolve_company_settings,
         resolve_market_runtime_settings, resolve_order_settings, resolve_product_index_settings,
-        resolve_terminal_trading_settings, scaled_decimal_half_up,
-        CommodityContractSettingsInputV1, CompanySettingsInputV1, MarketRuntimeSettingsInputV1,
-        OrderSettingsInputV1, ProductIndexSettingsInputV1, TerminalTimeInForceV1,
-        TerminalTradingSettingsInputV1,
+        resolve_stock_only_product_scope, resolve_terminal_trading_settings,
+        scaled_decimal_half_up, CommodityContractSettingsInputV1,
+        CompanyCatalogNameSettingsInputV1, CompanyDisplayNameSettingsInputV1,
+        CompanySettingsInputV1, MarketRuntimeSettingsInputV1, OrderSettingsInputV1,
+        ProductIndexSettingsInputV1, TerminalTimeInForceV1, TerminalTradingSettingsInputV1,
     };
 
     #[test]
@@ -1145,5 +1329,98 @@ mod tests {
         assert_eq!(scaled_decimal_half_up(0.00005, 4), Some(1));
         assert_eq!(scaled_decimal_half_up(0.00004999, 4), Some(0));
         assert_eq!(scaled_decimal_half_up(f64::NAN, 4), None);
+    }
+
+    #[test]
+    fn display_name_overrides_filter_malformed_entries_and_last_valid_wins() {
+        let legacy_id = "c8a7cf95111db2ad985f9449998de3b8c5f8b9460a28624f7d91d16266369aa2";
+        let policy = resolve_company_display_name_overrides(&CompanyDisplayNameSettingsInputV1 {
+            chinese_overrides: Some(format!(
+                "company.a=旧名;company.a=新名; broken; other=无效; company.b=; {legacy_id}=旧编号公司; name:天工集团=新天工智造"
+            )),
+            english_overrides: Some(
+                "company.a=Old;company.a=New; company.b=Blue Sea Two; name:TianGong Group=New TianGong Works".to_owned(),
+            ),
+        });
+        assert_eq!(
+            policy.chinese.get("company.a").map(String::as_str),
+            Some("新名")
+        );
+        assert!(!policy.chinese.contains_key("other"));
+        assert!(!policy.chinese.contains_key("company.b"));
+        assert_eq!(
+            policy.chinese.get(legacy_id).map(String::as_str),
+            Some("旧编号公司")
+        );
+        assert_eq!(
+            policy.chinese.get("name:天工集团").map(String::as_str),
+            Some("新天工智造")
+        );
+        assert_eq!(
+            policy.english.get("company.a").map(String::as_str),
+            Some("New")
+        );
+        assert_eq!(
+            policy.english.get("company.b").map(String::as_str),
+            Some("Blue Sea Two")
+        );
+        assert_eq!(
+            policy
+                .english
+                .get("name:TianGong Group")
+                .map(String::as_str),
+            Some("New TianGong Works")
+        );
+        assert!(resolve_company_display_name_overrides(
+            &CompanyDisplayNameSettingsInputV1::default()
+        )
+        .chinese
+        .is_empty());
+    }
+
+    #[test]
+    fn catalog_name_overrides_map_stable_ids_and_rollback_invalid_values() {
+        let policy = resolve_company_catalog_name_overrides(&CompanyCatalogNameSettingsInputV1 {
+            player_civil: Some("  天穹民生  ".to_owned()),
+            player_resources: Some("   ".to_owned()),
+            player_industry: Some("苍穹工业".to_owned()),
+            ..CompanyCatalogNameSettingsInputV1::default()
+        });
+        assert!(policy.warnings.is_empty());
+        assert_eq!(
+            policy
+                .overrides
+                .get("company.v1.65605b7ce61c147f9bf38e7fac232211c46e6336a773d715fe0301b5df14c026")
+                .map(String::as_str),
+            Some("天穹民生")
+        );
+        assert_eq!(
+            policy
+                .overrides
+                .get("company.v1.6e53a844a2552c899835e99e0f650e9cddf09fad529470e909db1df7c8c6196d")
+                .map(String::as_str),
+            Some("苍穹工业")
+        );
+        assert!(!policy.overrides.contains_key(
+            "company.v1.0fad0d401fbd19aff14d4b2e073d9092163fae65ee2994db57fa929a4eb0e7b9"
+        ));
+
+        let invalid = resolve_company_catalog_name_overrides(&CompanyCatalogNameSettingsInputV1 {
+            player_civil: Some("合法名称".to_owned()),
+            player_resources: Some("非法\n名称".to_owned()),
+            ..CompanyCatalogNameSettingsInputV1::default()
+        });
+        assert!(invalid.overrides.is_empty());
+        assert_eq!(
+            invalid.warnings,
+            vec!["COMPANY_CATALOG_NAME_OVERRIDE_INVALID"]
+        );
+    }
+
+    #[test]
+    fn stock_only_product_scope_defaults_true_and_honors_false() {
+        assert!(resolve_stock_only_product_scope(None));
+        assert!(resolve_stock_only_product_scope(Some(true)));
+        assert!(!resolve_stock_only_product_scope(Some(false)));
     }
 }
