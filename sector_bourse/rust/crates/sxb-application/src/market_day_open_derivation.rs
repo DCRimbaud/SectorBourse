@@ -4,6 +4,9 @@
 //! 参与者输入、tick 分配、市场价格基准与完整日开事实。
 //! 边界：只做纯值计算，不读取或修改市场状态，不接收最终报价、预算或已派生哈希。
 
+use crate::fundamental_price_anchor::daily_anchor_convergence_ppm;
+use crate::live_market_price_history::{daily_closes_v1, LiveMarketPriceHistoryV1};
+use crate::market_wave_dynamics::derive_market_wave_move_v1;
 use crate::{converge_fundamental_price, LiveRuntimeError, LiveRuntimeErrorCode};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -50,6 +53,7 @@ fn failure(code: LiveRuntimeErrorCode, diagnostic: impl Into<String>) -> LiveRun
 /// 从已提交市场时钟和各 lane 的原始观察派生完整日开事实。
 pub(crate) fn derive_market_day_open_facts_for_clock(
     clock: &MarketSessionClockV1,
+    price_history: &LiveMarketPriceHistoryV1,
     observation: MarketDayOpenObservationV1,
 ) -> Result<MarketDayOpenFactsV1, LiveRuntimeError> {
     let day_id = observation.day_id();
@@ -63,12 +67,14 @@ pub(crate) fn derive_market_day_open_facts_for_clock(
                 format!("raw day-open observation is missing lane {instrument_id}"),
             )
         })?;
+        let daily_closes = daily_closes_v1(price_history.samples(instrument_id));
         let facts = derive_market_day_open_lane(
             day_id,
             &generation_id,
             clock.ticks_per_day(),
             instrument_id,
             DayOpenLaneHistoryV1::PriorCommitted(before),
+            &daily_closes,
             raw,
         )?;
         lanes.insert(instrument_id.clone(), facts);
@@ -160,6 +166,7 @@ pub(crate) fn derive_first_day_market_open_facts(
             ticks_per_day,
             &instrument_id,
             history,
+            &[],
             raw,
         )?;
         lanes.insert(instrument_id, facts);
@@ -190,6 +197,7 @@ fn derive_market_day_open_lane(
     ticks_per_day: u32,
     instrument_id: &str,
     history: DayOpenLaneHistoryV1<'_>,
+    daily_closes: &[i64],
     raw: MarketDayOpenLaneObservationV1,
 ) -> Result<MarketDayOpenLaneFactsV1, LiveRuntimeError> {
     let input = match (history, raw) {
@@ -200,6 +208,7 @@ fn derive_market_day_open_lane(
                 ticks_per_day,
                 instrument_id,
                 history,
+                daily_closes,
                 *observed,
             )?
         }
@@ -226,12 +235,23 @@ fn derive_observed_day_open_lane(
     ticks_per_day: u32,
     instrument_id: &str,
     history: DayOpenLaneHistoryV1<'_>,
+    daily_closes: &[i64],
     observed: sxb_market::MarketDayOpenObservedLaneV1,
 ) -> Result<MarketDayOpenLaneInputV1, LiveRuntimeError> {
     let opening_reference = match history {
-        DayOpenLaneHistoryV1::PriorCommitted(before) => {
-            derive_observed_opening_reference(before, observed.external_reference_price)?
-        }
+        DayOpenLaneHistoryV1::PriorCommitted(before) => derive_observed_opening_reference(
+            before,
+            observed.external_reference_price,
+            instrument_id,
+            generation_id,
+            i64::try_from(day_id).map_err(|_| {
+                failure(
+                    LiveRuntimeErrorCode::Overflow,
+                    "market day exceeds signed 64-bit range",
+                )
+            })?,
+            daily_closes,
+        )?,
         DayOpenLaneHistoryV1::NoPriorObserved => observed.external_reference_price,
         DayOpenLaneHistoryV1::NoPriorFrozen { .. } => {
             return Err(failure(
@@ -499,24 +519,31 @@ fn derive_frozen_day_open_lane(
 fn derive_observed_opening_reference(
     before: &FillStagedCommitMarketStateV1,
     external_reference: Price,
+    instrument_id: &str,
+    generation_id: &str,
+    day_id: i64,
+    daily_closes: &[i64],
 ) -> Result<Price, LiveRuntimeError> {
     let impact_move = project_player_market_impact(before.impact_state().inventory_pressure_bps())
         .open_price_move_raw_bps();
-    let moved = move_price_by_raw_bps(before.snapshot().clean_mark(), impact_move)?;
-    let converged = converge_fundamental_price(
-        moved.raw(),
-        external_reference.raw(),
-        crate::DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM,
-    )
-    .map_err(|error| {
-        failure(
-            LiveRuntimeErrorCode::InvalidCommand,
-            format!(
-                "fundamental anchor convergence failed: {}",
-                error.diagnostic_code()
-            ),
-        )
-    })?;
+    let wave = derive_market_wave_move_v1(instrument_id, generation_id, day_id, daily_closes);
+    let wave_raw_bps = wave.move_bps.saturating_mul(RATE_BPS_RAW_PER_BPS);
+    let moved = move_price_by_raw_bps(
+        before.snapshot().clean_mark(),
+        impact_move.saturating_add(wave_raw_bps),
+    )?;
+    let convergence_ppm = daily_anchor_convergence_ppm(moved.raw(), external_reference.raw());
+    let converged =
+        converge_fundamental_price(moved.raw(), external_reference.raw(), convergence_ppm)
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::InvalidCommand,
+                    format!(
+                        "fundamental anchor convergence failed: {}",
+                        error.diagnostic_code()
+                    ),
+                )
+            })?;
     Price::from_raw(converged).map_err(|error| {
         failure(
             LiveRuntimeErrorCode::InvalidCommand,

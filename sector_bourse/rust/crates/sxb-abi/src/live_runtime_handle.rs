@@ -4779,7 +4779,7 @@ mod tests {
         );
         assert_eq!(
             available_response["result"]["valuationGap"]["oneDayConvergenceMovePpm"],
-            2_632
+            3_947
         );
         assert!(available_response["result"]["valuationGap"]["unavailableReason"].is_null());
         assert_eq!(
@@ -4800,7 +4800,7 @@ mod tests {
         );
         assert_eq!(
             available_response["result"]["signalBalance"]["bullishWeightRaw"],
-            283_200
+            414_700
         );
         assert_eq!(
             available_response["result"]["signalBalance"]["bearishWeightRaw"],
@@ -4820,7 +4820,7 @@ mod tests {
         );
         assert_eq!(
             available_response["result"]["signalBalance"]["valuationContributionRaw"],
-            263_200
+            394_700
         );
 
         let unavailable_request = valuation_request(0, "equity:aaa", 19_000_000, 0);

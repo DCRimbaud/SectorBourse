@@ -4,6 +4,7 @@
 //! 不裁剪持久化数据。保存或恢复、关闭后重开以及跨年推进都必须保持同一历史视图。
 
 use crate::market_activity_projection::project_market_activity_tick_units_v1;
+use crate::market_wave_dynamics::derive_session_range_v1;
 use crate::{
     ApplicationError, ApplicationErrorCode, LiveMarketViewV1, LiveRuntimeError,
     LiveRuntimeErrorCode,
@@ -30,6 +31,10 @@ pub struct LiveMarketPriceSampleV1 {
     tick: u64,
     price_raw: i64,
     market_activity_volume_units: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_high_raw: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_low_raw: Option<i64>,
 }
 
 impl LiveMarketPriceSampleV1 {
@@ -53,7 +58,35 @@ impl LiveMarketPriceSampleV1 {
             tick,
             price_raw: price.raw(),
             market_activity_volume_units,
+            session_high_raw: None,
+            session_low_raw: None,
         })
+    }
+
+    /// 创建带模型日线高/低点的图表价格样本。
+    ///
+    /// 高/低点只扩展现有样本的区间证据；必须覆盖样本价且位于规范价格范围内。
+    pub fn new_with_session_range(
+        day_id: u64,
+        tick: u64,
+        price: Price,
+        market_activity_volume_units: u64,
+        session_high_raw: i64,
+        session_low_raw: i64,
+    ) -> Result<Self, ApplicationError> {
+        let mut sample = Self::new(day_id, tick, price, market_activity_volume_units)?;
+        if session_high_raw < price.raw()
+            || session_low_raw > price.raw()
+            || session_low_raw < 1
+            || session_high_raw > sxb_types::MAX_PRICE_RAW
+        {
+            return Err(codec_error(
+                "price sample session range must contain the sample price",
+            ));
+        }
+        sample.session_high_raw = Some(session_high_raw);
+        sample.session_low_raw = Some(session_low_raw);
+        Ok(sample)
     }
 
     /// 返回市场日。
@@ -78,6 +111,25 @@ impl LiveMarketPriceSampleV1 {
     #[must_use]
     pub const fn market_activity_volume_units(self) -> u64 {
         self.market_activity_volume_units
+    }
+
+    /// 返回模型日线高点 raw；`None` 表示旧样本或尚无区间证据。
+    #[must_use]
+    pub const fn session_high_raw(self) -> Option<i64> {
+        self.session_high_raw
+    }
+
+    /// 返回模型日线低点 raw；`None` 表示旧样本或尚无区间证据。
+    #[must_use]
+    pub const fn session_low_raw(self) -> Option<i64> {
+        self.session_low_raw
+    }
+
+    fn has_same_market_payload(self, other: Self) -> bool {
+        self.day_id == other.day_id
+            && self.tick == other.tick
+            && self.price_raw == other.price_raw
+            && self.market_activity_volume_units == other.market_activity_volume_units
     }
 
     fn key(self) -> (u64, u64) {
@@ -191,9 +243,11 @@ impl LiveMarketPriceHistoryV1 {
                 ));
             }
         }
+        let generation_id = market.clock().generation_id().to_string();
         let mut changed = false;
         for (instrument_id, sample) in next_samples {
             let history = self.instruments.entry(instrument_id.clone()).or_default();
+            let sample = with_session_range(&instrument_id, &generation_id, history, sample)?;
             changed |= append_sample(&instrument_id, history, sample).map_err(|error| {
                 LiveRuntimeError::new(LiveRuntimeErrorCode::InvalidMarketState, error.to_string())
             })?;
@@ -220,6 +274,8 @@ impl LiveMarketPriceHistoryV1 {
                 tick: snapshot.tick(),
                 price_raw: snapshot.clean_mark().raw(),
                 market_activity_volume_units: activity,
+                session_high_raw: None,
+                session_low_raw: None,
             };
             let history = self
                 .instruments
@@ -230,7 +286,7 @@ impl LiveMarketPriceHistoryV1 {
                 .last()
                 .copied()
                 .ok_or_else(|| codec_error("price history lane is empty"))?;
-            if actual != expected {
+            if !actual.has_same_market_payload(expected) {
                 return Err(codec_error(
                     "price history tail differs from the committed market lane",
                 ));
@@ -395,6 +451,13 @@ fn append_sample(
             if *last == sample {
                 return Ok(false);
             }
+            if last.has_same_market_payload(sample)
+                && (sample.session_high_raw.is_none()
+                    || (last.session_high_raw == sample.session_high_raw
+                        && last.session_low_raw == sample.session_low_raw))
+            {
+                return Ok(false);
+            }
             history.samples.pop();
             history.chain_hashes.pop();
         }
@@ -431,7 +494,75 @@ fn next_chain_hash(
         .and_then(|()| writer.signed_long("priceRaw", sample.price_raw))
         .and_then(|()| writer.signed_long("marketActivityVolumeUnits", activity))
         .map_err(|error| codec_error(error.to_string()))?;
+    if let (Some(high), Some(low)) = (sample.session_high_raw, sample.session_low_raw) {
+        writer
+            .signed_long("sessionHighRaw", high)
+            .and_then(|()| writer.signed_long("sessionLowRaw", low))
+            .map_err(|error| codec_error(error.to_string()))?;
+    }
     Ok(writer.finish_hex())
+}
+
+fn with_session_range(
+    instrument_id: &str,
+    generation_id: &str,
+    history: &InstrumentPriceHistory,
+    mut sample: LiveMarketPriceSampleV1,
+) -> Result<LiveMarketPriceSampleV1, LiveRuntimeError> {
+    let Some(last) = history.samples.last().copied() else {
+        if sample.tick == 0 {
+            let (high, low) = derive_session_range_v1(
+                instrument_id,
+                generation_id,
+                sample.day_id,
+                sample.price_raw,
+                sample.price_raw,
+                &[],
+            );
+            sample.session_high_raw = Some(high);
+            sample.session_low_raw = Some(low);
+        }
+        return Ok(sample);
+    };
+    if last.key() == sample.key() {
+        if sample.session_high_raw.is_none() && sample.session_low_raw.is_none() {
+            sample.session_high_raw = last.session_high_raw;
+            sample.session_low_raw = last.session_low_raw;
+        }
+        return Ok(sample);
+    }
+    if sample.day_id > last.day_id && sample.tick == 0 {
+        let closes = daily_closes_v1(&history.samples);
+        let (high, low) = derive_session_range_v1(
+            instrument_id,
+            generation_id,
+            sample.day_id,
+            last.price_raw,
+            sample.price_raw,
+            &closes,
+        );
+        sample.session_high_raw = Some(high);
+        sample.session_low_raw = Some(low);
+    }
+    Ok(sample)
+}
+
+/// 把按时间升序的已提交样本压缩成每日最后一个收盘价序列。
+pub(crate) fn daily_closes_v1(samples: &[LiveMarketPriceSampleV1]) -> Vec<i64> {
+    let mut closes = Vec::new();
+    let mut current_day = None;
+    for sample in samples.iter().rev() {
+        if current_day == Some(sample.day_id()) {
+            continue;
+        }
+        current_day = Some(sample.day_id());
+        closes.push(sample.price_raw());
+        if closes.len() >= 11 {
+            break;
+        }
+    }
+    closes.reverse();
+    closes
 }
 
 fn validate_instrument_id(instrument_id: &str) -> Result<(), ApplicationError> {
@@ -478,6 +609,10 @@ struct SampleDocument {
     tick: u64,
     price_raw: i64,
     market_activity_volume_units: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_high_raw: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_low_raw: Option<i64>,
 }
 
 impl From<LiveMarketPriceSampleV1> for SampleDocument {
@@ -487,6 +622,8 @@ impl From<LiveMarketPriceSampleV1> for SampleDocument {
             tick: value.tick,
             price_raw: value.price_raw,
             market_activity_volume_units: value.market_activity_volume_units,
+            session_high_raw: value.session_high_raw,
+            session_low_raw: value.session_low_raw,
         }
     }
 }
@@ -495,12 +632,25 @@ impl SampleDocument {
     fn into_domain(self) -> Result<LiveMarketPriceSampleV1, ApplicationError> {
         let price = Price::from_raw(self.price_raw)
             .map_err(|error| codec_error(format!("price history price is invalid: {error}")))?;
-        LiveMarketPriceSampleV1::new(
-            self.day_id,
-            self.tick,
-            price,
-            self.market_activity_volume_units,
-        )
+        match (self.session_high_raw, self.session_low_raw) {
+            (Some(high), Some(low)) => LiveMarketPriceSampleV1::new_with_session_range(
+                self.day_id,
+                self.tick,
+                price,
+                self.market_activity_volume_units,
+                high,
+                low,
+            ),
+            (None, None) => LiveMarketPriceSampleV1::new(
+                self.day_id,
+                self.tick,
+                price,
+                self.market_activity_volume_units,
+            ),
+            _ => Err(codec_error(
+                "price history session high and low must be provided together",
+            )),
+        }
     }
 }
 
@@ -582,6 +732,53 @@ mod tests {
         assert!(append_sample_for_test(&mut history, "equity:alpha", older).is_err());
         assert_eq!(history.encode_canonical()?, before);
         assert_eq!(history.samples("equity:alpha").len(), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn session_range_round_trips_and_changes_chain_hash() -> Result<(), Box<dyn Error>> {
+        let price = Price::from_raw(100_000)?;
+        let base = LiveMarketPriceSampleV1::new(7, 0, price, 50)?;
+        let ranged =
+            LiveMarketPriceSampleV1::new_with_session_range(7, 0, price, 50, 104_000, 97_000)?;
+        let plain_history =
+            LiveMarketPriceHistoryV1::from_ordered_samples("equity:alpha", &[base])?;
+        let ranged_history =
+            LiveMarketPriceHistoryV1::from_ordered_samples("equity:alpha", &[ranged])?;
+        assert_ne!(plain_history.state_hash(), ranged_history.state_hash());
+        let ranged_json = ranged_history.encode_canonical()?;
+        assert!(ranged_json.contains("\"sessionHighRaw\":104000"));
+        assert!(ranged_json.contains("\"sessionLowRaw\":97000"));
+        let decoded = LiveMarketPriceHistoryV1::decode_canonical(&ranged_json)?;
+        assert_eq!(decoded.samples("equity:alpha"), &[ranged]);
+        let plain_json = plain_history.encode_canonical()?;
+        assert!(!plain_json.contains("sessionHighRaw"));
+        assert_eq!(
+            LiveMarketPriceHistoryV1::decode_canonical(&plain_json)?.samples("equity:alpha"),
+            &[base]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn repeated_same_day_record_keeps_existing_session_range() -> Result<(), Box<dyn Error>> {
+        let price = Price::from_raw(100_000)?;
+        let ranged =
+            LiveMarketPriceSampleV1::new_with_session_range(7, 0, price, 50, 104_000, 97_000)?;
+        let mut history =
+            LiveMarketPriceHistoryV1::from_ordered_samples("equity:alpha", &[ranged])?;
+        let before = history.encode_canonical()?;
+        let plain = LiveMarketPriceSampleV1::new(7, 0, price, 50)?;
+        let changed = append_sample(
+            "equity:alpha",
+            history
+                .instruments
+                .get_mut("equity:alpha")
+                .ok_or("history instrument missing")?,
+            plain,
+        )?;
+        assert!(!changed);
+        assert_eq!(history.encode_canonical()?, before);
         Ok(())
     }
 }

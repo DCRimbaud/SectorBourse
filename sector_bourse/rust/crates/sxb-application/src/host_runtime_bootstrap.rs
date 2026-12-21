@@ -4005,6 +4005,7 @@ mod tests {
         let raw_observation = decoded.observation;
         let prior_facts = derive_market_day_open_facts_for_clock(
             day1.market_state.clock(),
+            day1.market_state.price_history(),
             raw_observation.clone(),
         )?;
         let frozen_contexts = BTreeMap::from([(

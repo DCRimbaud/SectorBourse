@@ -19670,6 +19670,8 @@ public final class TradingTerminalDialogPlugin
     List<CommittedPriceSampleV1> source = committedPriceHistory(snapshot, instrumentId);
     List<PriceChartProjectedSeriesV1.SampleV1> samples =
         new ArrayList<PriceChartProjectedSeriesV1.SampleV1>(source.size());
+    List<PriceChartProjectedSeriesV1.ExtremumV1> extremes =
+        new ArrayList<PriceChartProjectedSeriesV1.ExtremumV1>();
     for (CommittedPriceSampleV1 sample : source) {
       samples.add(
           new PriceChartProjectedSeriesV1.SampleV1(
@@ -19677,9 +19679,15 @@ public final class TradingTerminalDialogPlugin
               sample.tick(),
               sample.price().raw(),
               sample.marketActivityVolumeUnits()));
+      if (sample.sessionHighRaw() > 0L && sample.sessionLowRaw() > 0L) {
+        extremes.add(
+            new PriceChartProjectedSeriesV1.ExtremumV1(
+                sample.dayId(), sample.tick(), sample.sessionHighRaw()));
+        extremes.add(
+            new PriceChartProjectedSeriesV1.ExtremumV1(
+                sample.dayId(), sample.tick(), sample.sessionLowRaw()));
+      }
     }
-    List<PriceChartProjectedSeriesV1.ExtremumV1> extremes =
-        new ArrayList<PriceChartProjectedSeriesV1.ExtremumV1>();
     for (CashTradingAccountReadViewV1.FillV1 fill : snapshot.account().recentFills()) {
       if (!instrumentId.equals(fill.instrumentId())) {
         continue;

@@ -86,6 +86,7 @@ mod market_performance_period;
 mod market_period_return;
 mod market_return_presentation;
 mod market_session_codec;
+mod market_wave_dynamics;
 mod monthly_dividend_income_projection;
 mod monthly_dividend_wallet_candidates;
 mod npc_equity_bootstrap_valuation;
