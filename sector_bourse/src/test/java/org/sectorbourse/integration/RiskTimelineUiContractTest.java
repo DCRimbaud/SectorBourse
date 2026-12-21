@@ -67,11 +67,6 @@ class RiskTimelineUiContractTest {
             dialog,
             "private void refreshWorkstationDataRegions()",
             "private boolean refreshProductQuotes(");
-    String fundSection =
-        section(
-            dialog,
-            "private void renderWorkstationFundDetail(",
-            "private void renderWorkstationCommoditySummary(");
     String commoditySection =
         section(
             dialog,
@@ -96,12 +91,11 @@ class RiskTimelineUiContractTest {
     assertFalse(dialog.contains("private void renderRiskEventTimeline("));
     assertFalse(dialog.contains("private void renderCircuitBreakerEvidence("));
     assertTrue(refresh.contains("rebuildWorkstationRegion(WorkstationRegionId.QUOTE);"));
-    assertFalse(fundSection.contains("renderRiskEventTimeline("));
     assertFalse(commoditySection.contains("renderRiskEventTimeline("));
   }
 
   @Test
-  void singleCompositionRootConstructorBindsAllReadProviders() throws IOException {
+  void singleCompositionRootConstructorBindsOnlyCurrentReadProviders() throws IOException {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
     Matcher matcher = Pattern.compile("public TradingTerminalDialogPlugin\\(").matcher(dialog);
     int count = 0;
@@ -112,19 +106,74 @@ class RiskTimelineUiContractTest {
     assertEquals(1, count);
     assertTrue(dialog.contains("TerminalTestToolHost testTools)"));
     assertTrue(dialog.contains("ProductQuoteUiProvider productQuoteProvider"));
-    assertTrue(dialog.contains("FundUiProvider fundUiProvider"));
     assertTrue(dialog.contains("DividendUiProvider dividendUiProvider"));
-    assertTrue(dialog.contains("IndexLevelUiProvider indexLevelProvider"));
+    assertFalse(dialog.contains("FundUiProvider"));
+    assertFalse(dialog.contains("IndexLevelUiProvider"));
   }
 
   @Test
-  void indexFilterCannotExposeOrConfirmEquityOrders() throws IOException {
+  void deferredFundAndIndexUiRemainsRemovedFromProduction() throws IOException {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
+    String launcher = read(UI_ROOT + "TradingTerminalLauncher.java");
+    String commands = read(UI_ROOT + "TradingCommandProvider.java");
+    String[] terminalFragments = {
+      "FundUiProvider",
+      "IndexLevelUiProvider",
+      "StarsectorFund",
+      "StarsectorIndexLevel",
+      "FundCommandResultUiV1",
+      "AssetFilter.FUNDS",
+      "AssetFilter.INDEX",
+      "OPTION_SELECT_FUND_PREFIX",
+      "OPTION_FUND_",
+      "isFundWorkspaceActive",
+      "isIndexWorkspaceActive",
+      "renderFund",
+      "buildFund",
+      "sxb.ui.fund.",
+      "sxb.ui.index."
+    };
+    for (String fragment : terminalFragments) {
+      assertFalse(
+          dialog.contains(fragment), "terminal still contains deferred UI fragment: " + fragment);
+    }
+    String[] wiringFragments = {
+      "FundUiProvider",
+      "IndexLevelUiProvider",
+      "StarsectorFund",
+      "StarsectorIndexLevel",
+      "FundCommandResultUiV1",
+      "submitFundSubscription",
+      "submitFundRedemption",
+      "cancelFundOrder",
+      "prepareFundSettlement"
+    };
+    for (String fragment : wiringFragments) {
+      assertFalse(launcher.contains(fragment), "launcher still wires deferred UI: " + fragment);
+      assertFalse(
+          commands.contains(fragment), "command port still exposes deferred UI: " + fragment);
+    }
+    String[] removedTypes = {
+      "FundUiProvider.java",
+      "StarsectorFundUiProvider.java",
+      "StarsectorFundCommandAdapter.java",
+      "FundCommandResultUiV1.java",
+      "IndexLevelUiProvider.java",
+      "StarsectorIndexLevelUiProvider.java"
+    };
+    for (String removedType : removedTypes) {
+      assertFalse(Files.exists(PROJECT_ROOT.resolve(UI_ROOT + removedType)), removedType);
+    }
+    String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
+    String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
+    assertFalse(english.contains("\"sxb.ui.fund."));
+    assertFalse(english.contains("\"sxb.ui.index."));
+    assertFalse(chinese.contains("\"sxb.ui.fund."));
+    assertFalse(chinese.contains("\"sxb.ui.index."));
 
     assertFalse(dialog.contains("pendingOrder"));
     assertTrue(dialog.contains("if (!allowsEquityOrderActions())"));
-    assertTrue(dialog.contains("isIndexWorkspaceActive()"));
-    assertTrue(dialog.contains("indexLevelRefreshRequested = true"));
+    assertTrue(dialog.contains("return assetFilter != AssetFilter.FUTURES;"));
   }
 
   private static String section(String source, String start, String end) {

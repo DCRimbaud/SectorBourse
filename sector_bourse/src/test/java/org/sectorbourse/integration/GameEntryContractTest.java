@@ -188,8 +188,6 @@ class GameEntryContractTest {
             "private void openCustomPriceDialog(CashOrderTicketFactoryV1.TicketType ticketType)");
     String route = methodBody(dialog, "private boolean routeLegacyStockDialogToNativeTicket(");
     String commodityDialog = methodBody(dialog, "private void openCommodityQuantityEditor()");
-    String fundSubscribe = methodBody(dialog, "private void openFundSubscriptionInput()");
-    String fundRedeem = methodBody(dialog, "private void openFundRedemptionInput()");
 
     assertTrue(quantityDialog.contains("routeLegacyStockDialogToNativeTicket(ticketType, false)"));
     assertTrue(priceDialog.contains("routeLegacyStockDialogToNativeTicket(ticketType, true)"));
@@ -203,8 +201,6 @@ class GameEntryContractTest {
     assertTrue(route.contains("openNumericInput(NumericInputTarget.PRICE)"));
     assertTrue(route.contains("workstationInspectorOpen = true"));
     assertTrue(commodityDialog.contains("if (STOCK_ONLY_PRODUCT_SCOPE)"));
-    assertTrue(fundSubscribe.contains("if (STOCK_ONLY_PRODUCT_SCOPE)"));
-    assertTrue(fundRedeem.contains("if (STOCK_ONLY_PRODUCT_SCOPE)"));
   }
 
   @Test

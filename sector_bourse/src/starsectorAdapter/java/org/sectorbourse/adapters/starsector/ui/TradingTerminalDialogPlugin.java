@@ -421,14 +421,6 @@ public final class TradingTerminalDialogPlugin
   private static final String OPTION_COMMODITY_PREVIEW_CLOSE = "sxb.commodity.preview.close";
   private static final String OPTION_COMMODITY_CONFIRM = "sxb.commodity.confirm";
   private static final String OPTION_COMMODITY_CANCEL_DRAFT = "sxb.commodity.draft.cancel";
-  private static final String OPTION_SELECT_FUND_PREFIX = "sxb.select-fund:";
-  private static final String OPTION_FUND_SUBSCRIBE = "sxb.fund.subscribe";
-  private static final String OPTION_FUND_REDEEM = "sxb.fund.redeem";
-  private static final String OPTION_FUND_REDEEM_ALL = "sxb.fund.redeem.all";
-  private static final String OPTION_FUND_CANCEL_PREFIX = "sxb.fund.cancel:";
-  private static final String OPTION_FUND_SETTLE_PREFIX = "sxb.fund.settle:";
-  private static final String OPTION_FUND_CONFIRM = "sxb.fund.confirm";
-  private static final String OPTION_FUND_CANCEL_DRAFT = "sxb.fund.draft.cancel";
   private static final String OPTION_DIVIDEND_PAY_PREFIX = "sxb.dividend.pay:";
   private static final String OPTION_DIVIDEND_CONFIRM = "sxb.dividend.confirm";
   private static final String OPTION_DIVIDEND_CANCEL = "sxb.dividend.cancel";
@@ -461,10 +453,8 @@ public final class TradingTerminalDialogPlugin
   private final TerminalTradingSettingsV1 tradingSettings;
   private final TerminalTestToolHost testTools;
   private final Optional<ProductQuoteUiProvider> productQuoteProvider;
-  private final Optional<FundUiProvider> fundUiProvider;
   private final Optional<DividendUiProvider> dividendUiProvider;
   private final Optional<DividendPaymentUiCommandPort> dividendCommandPort;
-  private final Optional<IndexLevelUiProvider> indexLevelProvider;
   private Optional<GameEconomySnapshot> snapshot;
   private long lastEconomySnapshotRefreshNanos = System.nanoTime();
 
@@ -479,15 +469,6 @@ public final class TradingTerminalDialogPlugin
 
   /** 商品报价读取失败或为空时使用的明确状态；null 表示正常。 */
   private String productQuoteReadError;
-
-  /** 最近一次刷新周期读取的指数水平；只读，不允许 UI 自行计算或补造值。 */
-  private Optional<IndexLevelUiProvider.IndexLevelUiViewV1> indexLevelView = Optional.empty();
-
-  /** 请求下一个刷新节拍重新读取指数水平。 */
-  private boolean indexLevelRefreshRequested;
-
-  /** 指数水平读取为空时的明确状态。 */
-  private String indexLevelReadError;
 
   /** 商品名称来源快照，避免每次刷新重复扫描同一经济快照。 */
   private GameEconomySnapshot productNameSnapshot;
@@ -521,30 +502,6 @@ public final class TradingTerminalDialogPlugin
   private String commodityBookReadError;
 
   private boolean commodityBookRefreshRequested;
-
-  /** 最近一次刷新周期读取的基金视图；只由 provider 替换。 */
-  private Optional<FundUiProvider.FundUiViewV1> fundUiView = Optional.empty();
-
-  /** 当前选中基金；为空时显示基金列表。 */
-  private String selectedFundId;
-
-  /** 请求下一个刷新节拍读取基金视图。 */
-  private boolean fundRefreshRequested;
-
-  /** 基金读取为空时的明确状态。 */
-  private String fundReadError;
-
-  /** 基金命令确认前的草稿；只保存玩家选择，不保存乐观余额。 */
-  private FundActionDraft fundActionDraft;
-
-  /** 基金命令正在处理中的界面状态。 */
-  private boolean fundCommandInFlight;
-
-  /** 最近一次基金命令的本地化反馈。 */
-  private String fundActionMessage;
-
-  /** 最近一次基金命令反馈是否为错误。 */
-  private boolean fundActionMessageError;
 
   /** 最近一次已提交分红视图的展示投影。 */
   private Optional<DividendUiPresenterV1.ProjectionV1> dividendProjection = Optional.empty();
@@ -1261,10 +1218,8 @@ public final class TradingTerminalDialogPlugin
       TerminalDisplaySettingsV1 displaySettings,
       TerminalTradingSettingsV1 tradingSettings,
       ProductQuoteUiProvider productQuoteProvider,
-      FundUiProvider fundUiProvider,
       DividendUiProvider dividendUiProvider,
       DividendPaymentUiCommandPort dividendCommandPort,
-      IndexLevelUiProvider indexLevelProvider,
       TerminalTestToolHost testTools) {
     this.snapshotProvider = snapshotProvider;
     this.snapshot = initialSnapshot;
@@ -1289,12 +1244,8 @@ public final class TradingTerminalDialogPlugin
             MarginLeverageV1.DEFAULT_HALF_UNITS, tradingSettings.maximumMarginLeverageHalfUnits());
     this.productQuoteProvider =
         STOCK_ONLY_PRODUCT_SCOPE ? Optional.empty() : Optional.ofNullable(productQuoteProvider);
-    this.fundUiProvider =
-        STOCK_ONLY_PRODUCT_SCOPE ? Optional.empty() : Optional.ofNullable(fundUiProvider);
     this.dividendUiProvider = Optional.ofNullable(dividendUiProvider);
     this.dividendCommandPort = Optional.ofNullable(dividendCommandPort);
-    this.indexLevelProvider =
-        STOCK_ONLY_PRODUCT_SCOPE ? Optional.empty() : Optional.ofNullable(indexLevelProvider);
     this.testTools = Objects.requireNonNull(testTools, "testTools");
     this.orderTimeInForce = tradingSettings.defaultTimeInForce();
     this.ticketAutoBatch = true;
@@ -1445,13 +1396,6 @@ public final class TradingTerminalDialogPlugin
     this.productQuoteView = Optional.empty();
     this.productQuoteRefreshRequested = productQuoteProvider.isPresent();
     this.productQuoteReadError = null;
-    this.indexLevelView = Optional.empty();
-    this.indexLevelRefreshRequested = indexLevelProvider.isPresent();
-    this.indexLevelReadError = null;
-    this.fundUiView = Optional.empty();
-    this.selectedFundId = null;
-    this.fundRefreshRequested = fundUiProvider.isPresent();
-    this.fundReadError = null;
     this.dividendProjection = Optional.empty();
     this.dividendRefreshRequested = dividendUiProvider.isPresent();
     this.dividendReadError = null;
@@ -1510,8 +1454,6 @@ public final class TradingTerminalDialogPlugin
       deactivateWorkstationToTextFallback();
     }
     refreshProductQuotes(true);
-    refreshIndexLevels(true);
-    refreshFundView(true);
     refreshDividendView(true);
     render();
   }
@@ -1649,9 +1591,6 @@ public final class TradingTerminalDialogPlugin
     escapeWasDown = Keyboard.isKeyDown(Keyboard.KEY_ESCAPE);
     if (!productQuoteView.isPresent()) {
       refreshProductQuotes(true);
-    }
-    if (!fundUiView.isPresent()) {
-      refreshFundView(true);
     }
     render();
   }
@@ -3437,39 +3376,6 @@ public final class TradingTerminalDialogPlugin
       renderLocal();
       return;
     }
-    if (OPTION_FUND_SUBSCRIBE.equals(optionData)) {
-      openFundSubscriptionInput();
-      return;
-    }
-    if (OPTION_FUND_REDEEM.equals(optionData)) {
-      openFundRedemptionInput();
-      return;
-    }
-    if (OPTION_FUND_REDEEM_ALL.equals(optionData)) {
-      beginFundRedeemAll();
-      return;
-    }
-    if (OPTION_FUND_CONFIRM.equals(optionData)) {
-      confirmFundAction();
-      return;
-    }
-    if (OPTION_FUND_CANCEL_DRAFT.equals(optionData)) {
-      fundActionDraft = null;
-      fundActionMessage = null;
-      fundActionMessageError = false;
-      render();
-      return;
-    }
-    if (optionData instanceof String
-        && ((String) optionData).startsWith(OPTION_FUND_CANCEL_PREFIX)) {
-      beginFundCancel(((String) optionData).substring(OPTION_FUND_CANCEL_PREFIX.length()));
-      return;
-    }
-    if (optionData instanceof String
-        && ((String) optionData).startsWith(OPTION_FUND_SETTLE_PREFIX)) {
-      beginFundSettlement(((String) optionData).substring(OPTION_FUND_SETTLE_PREFIX.length()));
-      return;
-    }
     if (OPTION_TICKET_BUY.equals(optionData)) {
       ticketSide = TicketSide.BUY;
       ticketCloseMode = false;
@@ -3788,9 +3694,6 @@ public final class TradingTerminalDialogPlugin
       AssetFilter requested =
           AssetFilter.valueOf(((String) optionData).substring(OPTION_ASSET_FILTER_PREFIX.length()));
       requested = stockOnlyAssetFilter(requested);
-      if (requested == AssetFilter.INDEX && !isIndexNavigationWorkspace()) {
-        requested = AssetFilter.STOCKS;
-      }
       if (requested != AssetFilter.FUTURES) {
         selectedCommodityKey = null;
         commodityPreview = Optional.empty();
@@ -3798,12 +3701,6 @@ public final class TradingTerminalDialogPlugin
         commodityBook = Optional.empty();
         commodityBookIdentity = null;
         commodityBookAuthoritySequence = -1L;
-      }
-      if (requested != AssetFilter.FUNDS) {
-        selectedFundId = null;
-        fundActionDraft = null;
-        fundActionMessage = null;
-        fundActionMessageError = false;
       }
       if (requested != assetFilter) {
         assetFilterSlideFrom = assetFilter;
@@ -3815,8 +3712,6 @@ public final class TradingTerminalDialogPlugin
       }
       assetFilter = requested;
       productQuoteRefreshRequested = requested == AssetFilter.FUTURES;
-      indexLevelRefreshRequested = requested == AssetFilter.INDEX;
-      fundRefreshRequested = requested == AssetFilter.FUNDS;
       renderLocal();
       return;
     }
@@ -3883,7 +3778,6 @@ public final class TradingTerminalDialogPlugin
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_MARKET_SCREENER_SELECT_PREFIX)) {
       selectedCommodityKey = null;
-      selectedFundId = null;
       selectInstrument(
           ((String) optionData).substring(OPTION_MARKET_SCREENER_SELECT_PREFIX.length()));
       renderLocal();
@@ -4004,18 +3898,10 @@ public final class TradingTerminalDialogPlugin
       if (displaySettings.canNavigateTo(target)) {
         if (target != WorkspaceId.INSTRUMENT && target != WorkspaceId.MARKETS) {
           selectedCommodityKey = null;
-          selectedFundId = null;
-          if (assetFilter == AssetFilter.INDEX) {
-            assetFilter = AssetFilter.STOCKS;
-          }
         }
         if (assetFilter == AssetFilter.FUTURES
             && (target == WorkspaceId.MARKETS || target == WorkspaceId.INSTRUMENT)) {
           productQuoteRefreshRequested = true;
-        }
-        if (assetFilter == AssetFilter.FUNDS
-            && (target == WorkspaceId.MARKETS || target == WorkspaceId.INSTRUMENT)) {
-          fundRefreshRequested = true;
         }
         if (target == WorkspaceId.COMPANY_RESEARCH && dividendUiProvider.isPresent()) {
           dividendRefreshRequested = true;
@@ -4043,12 +3929,6 @@ public final class TradingTerminalDialogPlugin
       if (isProductQuoteVisible()) {
         productQuoteRefreshRequested = true;
         commodityBookRefreshRequested = true;
-      }
-      if (isIndexWorkspaceActive()) {
-        indexLevelRefreshRequested = true;
-      }
-      if (isFundWorkspaceActive()) {
-        fundRefreshRequested = true;
       }
       if (navigation.current() == WorkspaceId.COMPANY_RESEARCH) {
         dividendRefreshRequested = true;
@@ -4200,7 +4080,6 @@ public final class TradingTerminalDialogPlugin
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_SELECT_MARKET_PREFIX)) {
       selectedCommodityKey = null;
-      selectedFundId = null;
       selectInstrument(((String) optionData).substring(OPTION_SELECT_MARKET_PREFIX.length()));
       openCompactInspector();
       if (navigation.current() == WorkspaceId.MARKETS) {
@@ -4211,7 +4090,6 @@ public final class TradingTerminalDialogPlugin
     }
     if (optionData instanceof String
         && ((String) optionData).startsWith(OPTION_SELECT_COMMODITY_PREFIX)) {
-      selectedFundId = null;
       selectedCommodityKey =
           ProductQuoteUiProvider.ProductQuoteKeyV1.fromOptionToken(
               ((String) optionData).substring(OPTION_SELECT_COMMODITY_PREFIX.length()));
@@ -4253,20 +4131,6 @@ public final class TradingTerminalDialogPlugin
       commodityActionMessage = null;
       commodityActionMessageError = false;
       renderLocal();
-      return;
-    }
-    if (optionData instanceof String
-        && ((String) optionData).startsWith(OPTION_SELECT_FUND_PREFIX)) {
-      selectedFundId = ((String) optionData).substring(OPTION_SELECT_FUND_PREFIX.length());
-      selectedCommodityKey = null;
-      fundActionDraft = null;
-      fundActionMessage = null;
-      fundActionMessageError = false;
-      fundRefreshRequested = true;
-      if (navigation.current() == WorkspaceId.MARKETS) {
-        navigation = navigation.select(WorkspaceId.INSTRUMENT);
-      }
-      render();
       return;
     }
     if (OPTION_CLOSE.equals(optionData)) {
@@ -4493,9 +4357,6 @@ public final class TradingTerminalDialogPlugin
     if (value.startsWith(OPTION_SELECT_COMMODITY_PREFIX)) {
       return "select-commodity";
     }
-    if (value.startsWith(OPTION_SELECT_FUND_PREFIX)) {
-      return "select-fund";
-    }
     if (value.startsWith(OPTION_CANCEL_PREFIX)) {
       return "cancel-order";
     }
@@ -4627,24 +4488,14 @@ public final class TradingTerminalDialogPlugin
     boolean productQuotesRefreshed =
         (productQuoteRefreshRequested || (runtimeChanged && isProductQuoteVisible()))
             && refreshProductQuotes(false);
-    boolean indexLevelsRefreshed =
-        (indexLevelRefreshRequested || (runtimeChanged && isIndexWorkspaceActive()))
-            && refreshIndexLevels(false);
     boolean commodityBookRefreshed =
         (commodityBookRefreshRequested || (productQuotesRefreshed && isCommodityDetailActive()))
             && refreshCommodityBook(false);
-    boolean fundViewRefreshed =
-        (fundRefreshRequested || (runtimeChanged && isFundWorkspaceActive()))
-            && refreshFundView(false);
     boolean dividendViewRefreshed =
         (dividendRefreshRequested || (runtimeChanged && isDividendWorkspaceActive()))
             && refreshDividendView(false);
     if (!refreshPulse) {
-      if (productQuotesRefreshed
-          || indexLevelsRefreshed
-          || commodityBookRefreshed
-          || fundViewRefreshed
-          || dividendViewRefreshed) {
+      if (productQuotesRefreshed || commodityBookRefreshed || dividendViewRefreshed) {
         refreshWorkstationDataRegions();
       }
       return;
@@ -4657,9 +4508,7 @@ public final class TradingTerminalDialogPlugin
     }
     if (runtimeChanged
         || productQuotesRefreshed
-        || indexLevelsRefreshed
         || commodityBookRefreshed
-        || fundViewRefreshed
         || dividendViewRefreshed) {
       refreshWorkstationDataRegions();
     }
@@ -4902,28 +4751,6 @@ public final class TradingTerminalDialogPlugin
     return !Objects.equals(before, productQuoteFingerprint());
   }
 
-  /** 在同一个 UI 刷新节拍中读取一次已提交指数水平。 */
-  private boolean refreshIndexLevels(boolean force) {
-    if (!indexLevelProvider.isPresent()) {
-      return false;
-    }
-    if (!force && !indexLevelRefreshRequested && !isIndexWorkspaceActive()) {
-      return false;
-    }
-    String before = indexLevelFingerprint();
-    Optional<IndexLevelUiProvider.IndexLevelUiViewV1> next = indexLevelProvider.get().read();
-    indexLevelView = next;
-    indexLevelReadError =
-        next.isPresent()
-            ? null
-            : productLabel(
-                "sxb.ui.index.read_unavailable",
-                "No committed index level view is available.",
-                "当前没有已提交指数水平视图。");
-    indexLevelRefreshRequested = false;
-    return !Objects.equals(before, indexLevelFingerprint());
-  }
-
   private static boolean containsCommodity(
       ProductQuoteUiProvider.ProductQuoteUiViewV1 view,
       ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
@@ -4935,23 +4762,9 @@ public final class TradingTerminalDialogPlugin
     return false;
   }
 
-  private boolean isIndexWorkspaceActive() {
-    return isIndexNavigationWorkspace()
-        && assetFilter == AssetFilter.INDEX
-        && !isFundWorkspaceActive()
-        && !isCommodityWorkspaceActive();
-  }
-
-  private boolean isIndexNavigationWorkspace() {
-    return navigation.current() == WorkspaceId.MARKETS
-        || navigation.current() == WorkspaceId.INSTRUMENT;
-  }
-
   /** 股票订单动作只允许在股票相关筛选下进入。 */
   private boolean allowsEquityOrderActions() {
-    return assetFilter != AssetFilter.INDEX
-        && assetFilter != AssetFilter.FUTURES
-        && assetFilter != AssetFilter.FUNDS;
+    return assetFilter != AssetFilter.FUTURES;
   }
 
   private boolean isProductQuoteVisible() {
@@ -5283,51 +5096,6 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  /** 在既有刷新节拍内读取一次基金视图；点击和选择事件只设置请求位。 */
-  private boolean refreshFundView(boolean force) {
-    if (!fundUiProvider.isPresent()) {
-      return false;
-    }
-    if (!force && !fundRefreshRequested && !isFundWorkspaceActive()) {
-      return false;
-    }
-    String before = fundUiFingerprint();
-    Optional<FundUiProvider.FundUiViewV1> next = fundUiProvider.get().read();
-    fundUiView = next;
-    fundReadError =
-        next.isPresent()
-            ? null
-            : productLabel(
-                "sxb.ui.fund.read_unavailable",
-                "No committed fund view is available.",
-                "当前没有已提交基金视图。");
-    if (next.isPresent()
-        && fundActionDraft != null
-        && fundActionDraft.authoritySequence != next.get().authoritySequence()) {
-      fundActionDraft = null;
-      fundActionMessage =
-          productLabel(
-              "sxb.ui.fund.review.stale",
-              "The committed fund state changed. Review the action again.",
-              "已提交基金状态发生变化，请重新复核操作。");
-      fundActionMessageError = true;
-    }
-    fundRefreshRequested = false;
-    if (next.isPresent()
-        && selectedFundId != null
-        && !fundDefinition(next.get(), selectedFundId).isPresent()) {
-      selectedFundId = null;
-    }
-    return !Objects.equals(before, fundUiFingerprint());
-  }
-
-  private boolean isFundWorkspaceActive() {
-    boolean marketWorkspace =
-        navigation.current() == WorkspaceId.MARKETS
-            || navigation.current() == WorkspaceId.INSTRUMENT;
-    return marketWorkspace && (selectedFundId != null || assetFilter == AssetFilter.FUNDS);
-  }
-
   /** 在既有刷新节拍内读取一次 NPC 分红视图，点击事件只设置请求位。 */
   private boolean refreshDividendView(boolean force) {
     if (!dividendUiProvider.isPresent()) {
@@ -5538,393 +5306,6 @@ public final class TradingTerminalDialogPlugin
         "sxb.ui.dividend.reason.not_pay_day", "Waiting for the payment day.", "等待支付日。");
   }
 
-  private String fundUiFingerprint() {
-    if (!fundUiView.isPresent()) {
-      return "empty/"
-          + (selectedFundId == null ? "" : selectedFundId)
-          + "/"
-          + (fundReadError == null ? "" : fundReadError);
-    }
-    FundUiProvider.FundUiViewV1 view = fundUiView.get();
-    StringBuilder fingerprint = new StringBuilder(512);
-    fingerprint
-        .append(view.authoritySequence())
-        .append('/')
-        .append(selectedFundId == null ? "" : selectedFundId);
-    for (FundUiProvider.FundDefinitionUiV1 definition : view.definitions()) {
-      fingerprint
-          .append("|d:")
-          .append(definition.fundId())
-          .append(',')
-          .append(definition.fundKind().name())
-          .append(',')
-          .append(definition.managementFeePpmPerDay())
-          .append(',')
-          .append(definition.subscriptionFeePpm())
-          .append(',')
-          .append(definition.redemptionFeePpm())
-          .append(',')
-          .append(definition.dailySubscriptionAmountMinorUnits())
-          .append(',')
-          .append(definition.dailyRedemptionUnits());
-    }
-    for (FundUiProvider.FundRuntimeUiV1 runtime : view.runtimes()) {
-      fingerprint
-          .append("|r:")
-          .append(runtime.fundId())
-          .append(',')
-          .append(runtime.status().name())
-          .append(',')
-          .append(runtime.finalNavRaw().isPresent() ? runtime.finalNavRaw().getAsLong() : -1L);
-    }
-    for (FundUiProvider.FundOrderUiV1 order : view.orders()) {
-      fingerprint
-          .append("|o:")
-          .append(order.orderId())
-          .append(',')
-          .append(order.fundId())
-          .append(',')
-          .append(order.side().name())
-          .append(',')
-          .append(order.status().name())
-          .append(',')
-          .append(order.submissionSequence())
-          .append(',')
-          .append(order.confirmedNavRaw().isPresent() ? order.confirmedNavRaw().getAsLong() : -1L)
-          .append(',')
-          .append(order.queuePosition().isPresent() ? order.queuePosition().getAsLong() : -1L);
-    }
-    return fingerprint.toString();
-  }
-
-  private Optional<FundUiProvider.FundDefinitionUiV1> selectedFundDefinition() {
-    return fundUiView.isPresent() && selectedFundId != null
-        ? fundDefinition(fundUiView.get(), selectedFundId)
-        : Optional.empty();
-  }
-
-  private static Optional<FundUiProvider.FundDefinitionUiV1> fundDefinition(
-      FundUiProvider.FundUiViewV1 view, String fundId) {
-    for (FundUiProvider.FundDefinitionUiV1 definition : view.definitions()) {
-      if (definition.fundId().equals(fundId)) {
-        return Optional.of(definition);
-      }
-    }
-    return Optional.empty();
-  }
-
-  private Optional<FundUiProvider.FundRuntimeUiV1> selectedFundRuntime() {
-    return fundUiView.isPresent() && selectedFundId != null
-        ? fundRuntime(fundUiView.get(), selectedFundId)
-        : Optional.empty();
-  }
-
-  private static Optional<FundUiProvider.FundRuntimeUiV1> fundRuntime(
-      FundUiProvider.FundUiViewV1 view, String fundId) {
-    for (FundUiProvider.FundRuntimeUiV1 runtime : view.runtimes()) {
-      if (runtime.fundId().equals(fundId)) {
-        return Optional.of(runtime);
-      }
-    }
-    return Optional.empty();
-  }
-
-  private List<FundUiProvider.FundOrderUiV1> selectedFundOrders() {
-    if (!fundUiView.isPresent() || selectedFundId == null) {
-      return Collections.emptyList();
-    }
-    List<FundUiProvider.FundOrderUiV1> result = new ArrayList<FundUiProvider.FundOrderUiV1>();
-    for (FundUiProvider.FundOrderUiV1 order : fundUiView.get().orders()) {
-      if (order.fundId().equals(selectedFundId)) {
-        result.add(order);
-      }
-    }
-    Collections.sort(
-        result,
-        (left, right) -> Long.compare(right.submissionSequence(), left.submissionSequence()));
-    return result;
-  }
-
-  private OptionalLong selectedFundLatestNav() {
-    Optional<FundUiProvider.FundRuntimeUiV1> runtime = selectedFundRuntime();
-    if (runtime.isPresent()
-        && runtime.get().status() == FundUiProvider.FundLifecycleUiV1.TERMINATED
-        && runtime.get().finalNavRaw().isPresent()) {
-      return runtime.get().finalNavRaw();
-    }
-    for (FundUiProvider.FundOrderUiV1 order : selectedFundOrders()) {
-      if (order.confirmedNavRaw().isPresent()) {
-        return order.confirmedNavRaw();
-      }
-    }
-    return OptionalLong.empty();
-  }
-
-  private void openFundSubscriptionInput() {
-    if (STOCK_ONLY_PRODUCT_SCOPE) {
-      return;
-    }
-    Optional<FundUiProvider.FundDefinitionUiV1> definition = selectedFundDefinition();
-    Optional<FundUiProvider.FundUiViewV1> view = fundUiView;
-    if (!definition.isPresent() || !view.isPresent()) {
-      setFeedback(
-          label("sxb.ui.fund.action.no_selection", "Select a fund before subscribing."), true);
-      render();
-      return;
-    }
-    PlayerNumericInputDialog input =
-        new PlayerNumericInputDialog(
-            420f,
-            240f,
-            label("sxb.ui.fund.input.subscribe_title", "Subscribe to fund"),
-            label("sxb.ui.fund.input.subscribe_prompt", "Enter a whole-credit amount."),
-            "1000",
-            label("sxb.ui.fund.action.review", "Review"),
-            label("sxb.ui.command.cancel", "Cancel"),
-            label("sxb.ui.fund.input.invalid_amount", "Enter a valid whole-credit amount."),
-            value -> {
-              long credits = PLAYER_NUMERIC_INPUT.parseCredits(value);
-              long minorUnits;
-              try {
-                minorUnits = Math.multiplyExact(credits, (long) Money.MONEY_SCALE);
-              } catch (ArithmeticException failure) {
-                throw new IllegalArgumentException("fund amount is outside ledger range", failure);
-              }
-              fundActionDraft =
-                  FundActionDraft.subscribe(
-                      definition.get().fundId(), minorUnits, view.get().authoritySequence());
-              fundActionMessage =
-                  label(
-                      "sxb.ui.fund.review.subscribe",
-                      "Review the subscription amount before submitting.");
-              fundActionMessageError = false;
-            });
-    input.setOnDismissed(this::restoreWorkstationAfterInput);
-    dialog.showCustomVisualDialog(460f, 280f, input);
-  }
-
-  private void openFundRedemptionInput() {
-    if (STOCK_ONLY_PRODUCT_SCOPE) {
-      return;
-    }
-    Optional<FundUiProvider.FundDefinitionUiV1> definition = selectedFundDefinition();
-    Optional<FundUiProvider.FundUiViewV1> view = fundUiView;
-    if (!definition.isPresent() || !view.isPresent()) {
-      setFeedback(
-          label("sxb.ui.fund.action.no_selection", "Select a fund before redeeming."), true);
-      render();
-      return;
-    }
-    PlayerNumericInputDialog input =
-        new PlayerNumericInputDialog(
-            420f,
-            240f,
-            label("sxb.ui.fund.input.redeem_title", "Redeem fund units"),
-            label("sxb.ui.fund.input.redeem_prompt", "Enter a whole number of fund units."),
-            "1",
-            label("sxb.ui.fund.action.review", "Review"),
-            label("sxb.ui.command.cancel", "Cancel"),
-            label("sxb.ui.fund.input.invalid_units", "Enter a valid whole number of units."),
-            value -> {
-              long units = PLAYER_NUMERIC_INPUT.parseQuantity(value);
-              fundActionDraft =
-                  FundActionDraft.redeem(
-                      definition.get().fundId(), units, view.get().authoritySequence());
-              fundActionMessage =
-                  label(
-                      "sxb.ui.fund.review.redeem",
-                      "Review the redemption units before submitting.");
-              fundActionMessageError = false;
-            });
-    input.setOnDismissed(this::restoreWorkstationAfterInput);
-    dialog.showCustomVisualDialog(460f, 280f, input);
-  }
-
-  private void beginFundRedeemAll() {
-    setFeedback(
-        label(
-            "sxb.ui.fund.redeem_all_unavailable",
-            "All-redemption requires a committed share balance and is unavailable in this view."),
-        true);
-    render();
-  }
-
-  private void beginFundCancel(String orderId) {
-    Optional<FundUiProvider.FundOrderUiV1> order = selectedFundOrder(orderId);
-    Optional<FundUiProvider.FundUiViewV1> view = fundUiView;
-    if (!order.isPresent() || !view.isPresent() || !isFundCancellable(order.get().status())) {
-      setFeedback(
-          label(
-              "sxb.ui.fund.action.not_cancellable", "This fund order can no longer be cancelled."),
-          true);
-      render();
-      return;
-    }
-    fundActionDraft =
-        FundActionDraft.cancel(
-            order.get().fundId(), order.get().orderId(), view.get().authoritySequence());
-    fundActionMessage =
-        label("sxb.ui.fund.review.cancel", "Review the cancellation before submitting.");
-    fundActionMessageError = false;
-    render();
-  }
-
-  private void beginFundSettlement(String orderId) {
-    Optional<FundUiProvider.FundOrderUiV1> order = selectedFundOrder(orderId);
-    Optional<FundUiProvider.FundUiViewV1> view = fundUiView;
-    if (!order.isPresent()
-        || !view.isPresent()
-        || order.get().status() != FundUiProvider.FundOrderStatusUiV1.SETTLEMENT_PENDING) {
-      setFeedback(
-          label(
-              "sxb.ui.fund.action.not_settlement_pending",
-              "This fund order is not waiting for settlement."),
-          true);
-      render();
-      return;
-    }
-    fundActionDraft =
-        FundActionDraft.settle(
-            order.get().fundId(), order.get().orderId(), view.get().authoritySequence());
-    fundActionMessage =
-        label(
-            "sxb.ui.fund.review.settle",
-            "Review the settlement preflight. This does not mark the order settled.");
-    fundActionMessageError = false;
-    render();
-  }
-
-  private Optional<FundUiProvider.FundOrderUiV1> selectedFundOrder(String orderId) {
-    for (FundUiProvider.FundOrderUiV1 order : selectedFundOrders()) {
-      if (order.orderId().equals(orderId)) {
-        return Optional.of(order);
-      }
-    }
-    return Optional.empty();
-  }
-
-  private static boolean isFundCancellable(FundUiProvider.FundOrderStatusUiV1 status) {
-    return status == FundUiProvider.FundOrderStatusUiV1.SUBMITTED
-        || status == FundUiProvider.FundOrderStatusUiV1.WINDOW_ACCEPTED
-        || status == FundUiProvider.FundOrderStatusUiV1.NAV_PENDING
-        || status == FundUiProvider.FundOrderStatusUiV1.QUEUED;
-  }
-
-  private void confirmFundAction() {
-    if (fundActionDraft == null) {
-      setFeedback(
-          label("sxb.ui.fund.action.no_draft", "There is no fund action to confirm."), true);
-      render();
-      return;
-    }
-    if (fundCommandInFlight) {
-      setFeedback(
-          label("sxb.ui.fund.action.processing", "The fund action is already processing."), false);
-      render();
-      return;
-    }
-    FundActionDraft draft = fundActionDraft;
-    fundCommandInFlight = true;
-    fundActionMessage = label("sxb.ui.fund.action.processing", "Processing the fund action...");
-    fundActionMessageError = false;
-    setFeedback(fundActionMessage, false);
-    render();
-    try {
-      Optional<FundCommandResultUiV1> result = executeFundAction(draft);
-      handleFundActionResult(draft, result);
-    } catch (RuntimeException | LinkageError failure) {
-      fundActionMessage =
-          label("sxb.ui.fund.action.failed", "The fund action failed; no balance was changed.");
-      fundActionMessageError = true;
-      setFeedback(fundActionMessage, true);
-    } finally {
-      fundCommandInFlight = false;
-      fundActionDraft = null;
-      fundRefreshRequested = true;
-      render();
-    }
-  }
-
-  private Optional<FundCommandResultUiV1> executeFundAction(FundActionDraft draft) {
-    switch (draft.kind) {
-      case SUBSCRIBE:
-        return commandProvider.submitFundSubscription(
-            draft.fundId, draft.amountMinorUnits, draft.authoritySequence);
-      case REDEEM:
-        return commandProvider.submitFundRedemption(
-            draft.fundId, draft.units, draft.authoritySequence);
-      case CANCEL:
-        return commandProvider.cancelFundOrder(draft.orderId, draft.authoritySequence);
-      case SETTLE:
-        return commandProvider.prepareFundSettlement(draft.orderId, draft.authoritySequence);
-      default:
-        return Optional.empty();
-    }
-  }
-
-  private void handleFundActionResult(
-      FundActionDraft draft, Optional<FundCommandResultUiV1> result) {
-    if (!result.isPresent()) {
-      fundActionMessage =
-          label("sxb.ui.fund.action.unavailable", "The fund runtime is unavailable.");
-      fundActionMessageError = true;
-      setFeedback(fundActionMessage, true);
-      return;
-    }
-    FundCommandResultUiV1 value = result.get();
-    if (value.status() == FundCommandResultUiV1.Status.UNAVAILABLE) {
-      fundActionMessage =
-          fundErrorText(value.diagnosticCode(), "The fund command could not be completed.");
-      fundActionMessageError = true;
-    } else if (value.status() == FundCommandResultUiV1.Status.REJECTED) {
-      fundActionMessage = fundErrorText(value.reasonCode(), "The fund command was rejected.");
-      fundActionMessageError = true;
-    } else if (value.order().isPresent()
-        && value.order().get().status() == FundUiProvider.FundOrderStatusUiV1.REJECTED) {
-      fundActionMessage =
-          fundErrorText(value.order().get().reasonCode(), "The fund order was rejected.");
-      fundActionMessageError = true;
-    } else if (value.settlementIntent().isPresent()) {
-      fundActionMessage =
-          label(
-              "sxb.ui.fund.action.intent_prepared",
-              "Settlement intent prepared. Automatic ledger settlement is not connected; "
-                  + "the order was not marked settled.");
-      fundActionMessageError = false;
-    } else if (draft.kind == FundActionKind.CANCEL) {
-      fundActionMessage =
-          label("sxb.ui.fund.action.cancel_committed", "Cancellation was committed.");
-      fundActionMessageError = false;
-    } else {
-      fundActionMessage =
-          value.order().isPresent()
-              ? fundOrderSideText(value.order().get().side())
-                  + " "
-                  + fundOrderStatusText(value.order().get().status())
-              : label(
-                  "sxb.ui.fund.action.order_committed",
-                  "The fund order was accepted and will appear in the committed view.");
-      fundActionMessageError = false;
-    }
-    setFeedback(fundActionMessage, fundActionMessageError);
-  }
-
-  private String fundErrorText(String reasonCode, String fallback) {
-    if ("QUOTA_EXCEEDED".equals(reasonCode) || "DAILY_QUOTA_EXCEEDED".equals(reasonCode)) {
-      return label("sxb.ui.fund.error.quota", "The fund daily quota is full; the order is queued.");
-    }
-    if ("NAV_MISSING".equals(reasonCode) || "WAITING_NAV".equals(reasonCode)) {
-      return label("sxb.ui.fund.error.nav", "The official NAV is not available yet.");
-    }
-    if ("WINDOW_CLOSED".equals(reasonCode)) {
-      return label("sxb.ui.fund.error.window", "The current fund window is closed.");
-    }
-    if ("ORDER_NOT_FOUND".equals(reasonCode)) {
-      return label("sxb.ui.fund.error.order_missing", "The fund order is no longer available.");
-    }
-    return fallback;
-  }
-
   private String productQuoteFingerprint() {
     if (!productQuoteView.isPresent()) {
       return "empty/"
@@ -5969,36 +5350,6 @@ public final class TradingTerminalDialogPlugin
           .append(bar.lowRaw())
           .append(',')
           .append(bar.closeRaw());
-    }
-    return fingerprint.toString();
-  }
-
-  /** 生成只覆盖指数身份、类别、可用性和水平的稳定刷新指纹。 */
-  private String indexLevelFingerprint() {
-    if (!indexLevelView.isPresent()) {
-      return "empty/" + (indexLevelReadError == null ? "" : indexLevelReadError);
-    }
-    IndexLevelUiProvider.IndexLevelUiViewV1 view = indexLevelView.get();
-    StringBuilder fingerprint = new StringBuilder(256);
-    fingerprint
-        .append(view.authoritySequence())
-        .append('/')
-        .append(view.catalogStateHash())
-        .append('/')
-        .append(view.gameDay());
-    for (IndexLevelUiProvider.IndexLevelV1 index : view.indices()) {
-      fingerprint
-          .append('|')
-          .append(index.indexId())
-          .append(':')
-          .append(index.kind().name())
-          .append(',')
-          .append(index.status().name())
-          .append(',')
-          .append(index.levelRaw().isPresent() ? index.levelRaw().getAsLong() : -1L);
-      for (String missing : index.missingComponentIds()) {
-        fingerprint.append(',').append(missing);
-      }
     }
     return fingerprint.toString();
   }
@@ -6163,11 +5514,7 @@ public final class TradingTerminalDialogPlugin
             .append('/')
             .append(productQuoteFingerprint())
             .append('/')
-            .append(indexLevelFingerprint())
-            .append('/')
             .append(commodityBookFingerprint())
-            .append('/')
-            .append(fundUiFingerprint())
             .append('/')
             .append(
                 navigation.current() == WorkspaceId.COMPANY_RESEARCH
@@ -6238,12 +5585,6 @@ public final class TradingTerminalDialogPlugin
     }
     if (assetFilter == AssetFilter.FUTURES) {
       return updateCommodityMarketRows();
-    }
-    if (assetFilter == AssetFilter.INDEX) {
-      return false;
-    }
-    if (assetFilter == AssetFilter.FUNDS) {
-      return updateFundMarketRows();
     }
     Optional<CommittedSnapshotV1> displayed = displaySnapshot();
     if (!displayed.isPresent()) {
@@ -6351,60 +5692,6 @@ public final class TradingTerminalDialogPlugin
     }
     if (changed > 0) {
       logUiSummary("commodityRowsChanged=" + changed);
-    }
-    return true;
-  }
-
-  /** 基金行原地更新 NAV、订单数和生命周期，不替换整个面板。 */
-  private boolean updateFundMarketRows() {
-    if (!fundUiView.isPresent()) {
-      return false;
-    }
-    List<FundUiProvider.FundDefinitionUiV1> definitions =
-        limited(fundUiView.get().definitions(), MAX_RENDERED_WATCHLIST_ROWS);
-    List<String> fundIds = new ArrayList<String>(definitions.size());
-    for (FundUiProvider.FundDefinitionUiV1 definition : definitions) {
-      fundIds.add(definition.fundId());
-    }
-    if (!sameStringKeys(fundIds, workstationMarketButtons)) {
-      return false;
-    }
-    int changed = 0;
-    for (FundUiProvider.FundDefinitionUiV1 definition : definitions) {
-      ButtonAPI button = workstationMarketButtons.get(definition.fundId());
-      if (button == null) {
-        return false;
-      }
-      Optional<FundUiProvider.FundRuntimeUiV1> runtime =
-          fundRuntime(fundUiView.get(), definition.fundId());
-      OptionalLong nav = latestFundNav(fundUiView.get(), definition.fundId());
-      String row =
-          String.format(
-              Locale.ROOT,
-              "%-14s %12s %10s %6d %8s",
-              compactInstrumentName(fundDisplayName(definition), 14),
-              fundLifecycleText(
-                  runtime.isPresent()
-                      ? runtime.get().status()
-                      : FundUiProvider.FundLifecycleUiV1.UNKNOWN),
-              nav.isPresent() ? priceText(Price.ofRaw(nav.getAsLong())) : "-",
-              fundOrderCount(fundUiView.get(), definition.fundId()),
-              fundTerminatedText(
-                  runtime.isPresent()
-                      && runtime.get().status() == FundUiProvider.FundLifecycleUiV1.TERMINATED));
-      String text = row;
-      if (!text.equals(workstationMarketButtonTexts.get(definition.fundId()))) {
-        button.setText(text);
-        workstationMarketButtonTexts.put(definition.fundId(), text);
-        changed++;
-      }
-      boolean selected = definition.fundId().equals(selectedFundId);
-      if (button.isChecked() != selected) {
-        button.setChecked(selected);
-      }
-    }
-    if (changed > 0) {
-      logUiSummary("fundRowsChanged=" + changed);
     }
     return true;
   }
@@ -6946,12 +6233,6 @@ public final class TradingTerminalDialogPlugin
       }
       if (isCommodityDetailActive()) {
         renderCommodityQuoteText(text);
-      }
-    }
-    if (text != null && !displaySnapshot().isPresent() && isFundWorkspaceActive()) {
-      renderFundDirectoryText(text);
-      if (selectedFundId != null) {
-        renderFundDetailText(text);
       }
     }
     if (text != null && navigation.current() == WorkspaceId.COMPANY_RESEARCH) {
@@ -9061,9 +8342,7 @@ public final class TradingTerminalDialogPlugin
     if (!isAssetFilterVisible(assetFilter)) {
       assetFilter = AssetFilter.STOCKS;
     }
-    if (assetFilter != AssetFilter.FUTURES
-        && assetFilter != AssetFilter.FUNDS
-        && assetFilter != AssetFilter.INDEX) {
+    if (assetFilter != AssetFilter.FUTURES) {
       buildRetainedMarketRail();
       return;
     }
@@ -9118,10 +8397,7 @@ public final class TradingTerminalDialogPlugin
       tabX += tabWidth + tabGap;
     }
     boolean screensMarkets = navigation.current() == WorkspaceId.MARKETS;
-    if (!screensMarkets
-        && assetFilter != AssetFilter.FUTURES
-        && assetFilter != AssetFilter.FUNDS
-        && assetFilter != AssetFilter.INDEX) {
+    if (!screensMarkets && assetFilter != AssetFilter.FUTURES) {
       float controlsY = y + 45f;
       float controlGap = 3f;
       float availableWidth = WorkstationTextBudgetV1.availableWidth(width, 12f);
@@ -9171,14 +8447,6 @@ public final class TradingTerminalDialogPlugin
     }
     if (assetFilter == AssetFilter.FUTURES) {
       buildCommodityMarketRows(markets, x, y, width, height);
-      return;
-    }
-    if (assetFilter == AssetFilter.FUNDS) {
-      buildFundMarketRows(markets, x, y, width, height);
-      return;
-    }
-    if (assetFilter == AssetFilter.INDEX) {
-      buildIndexMarketRows(markets, width);
       return;
     }
     float rowX = x + 22f;
@@ -10384,213 +9652,6 @@ public final class TradingTerminalDialogPlugin
     return StarsectorCampaignTime.gameDate(gameDay) + "/" + tick;
   }
 
-  /** 构建 Stage 5 两个基金产品的只读列表。 */
-  private void buildFundMarketRows(
-      TooltipMakerAPI markets, float x, float y, float width, float height) {
-    addWorkstationTextAt(
-        x,
-        y,
-        Math.max(100f, width - 12f),
-        18f,
-        productLabel("sxb.ui.fund.list.title", "FUNDS", "基金"),
-        WORKSTATION_TEXT,
-        true);
-    addWorkstationTextAt(
-        x,
-        y + 22f,
-        Math.max(100f, width - 12f),
-        18f,
-        String.format(
-            Locale.ROOT,
-            "%-14s %12s %10s %6s %8s",
-            productLabel("sxb.ui.fund.column.name", "NAME", "名称"),
-            productLabel("sxb.ui.fund.column.status", "STATUS", "状态"),
-            productLabel("sxb.ui.fund.column.nav", "NAV", "净值"),
-            productLabel("sxb.ui.fund.column.orders", "ORD", "订单"),
-            productLabel("sxb.ui.fund.column.terminated", "CLOSED", "终止")),
-        WORKSTATION_MUTED,
-        false);
-    if (!fundUiProvider.isPresent()) {
-      addWorkstationTextAt(
-          x,
-          y + 44f,
-          Math.max(100f, width - 12f),
-          18f,
-          productLabel(
-              "sxb.ui.fund.provider_unavailable",
-              "Fund view provider is unavailable.",
-              "基金视图接口不可用。"),
-          WORKSTATION_MUTED,
-          false);
-      return;
-    }
-    if (!fundUiView.isPresent()) {
-      addWorkstationTextAt(
-          x,
-          y + 44f,
-          Math.max(100f, width - 12f),
-          18f,
-          fundReadError == null
-              ? productLabel(
-                  "sxb.ui.fund.collecting", "Waiting for the committed fund view.", "正在等待已提交基金视图。")
-              : fundReadError,
-          WORKSTATION_MUTED,
-          false);
-      return;
-    }
-    List<FundUiProvider.FundDefinitionUiV1> definitions =
-        limited(fundUiView.get().definitions(), marketRowCapacity(height - 42f));
-    if (definitions.isEmpty()) {
-      addWorkstationTextAt(
-          x,
-          y + 44f,
-          Math.max(100f, width - 12f),
-          18f,
-          productLabel("sxb.ui.fund.empty", "No Stage 5 fund is registered.", "尚未注册 Stage 5 基金。"),
-          WORKSTATION_MUTED,
-          false);
-      return;
-    }
-    for (int rowIndex = 0; rowIndex < definitions.size(); rowIndex++) {
-      FundUiProvider.FundDefinitionUiV1 definition = definitions.get(rowIndex);
-      Optional<FundUiProvider.FundRuntimeUiV1> runtime =
-          fundRuntime(fundUiView.get(), definition.fundId());
-      OptionalLong nav = latestFundNav(fundUiView.get(), definition.fundId());
-      int orders = fundOrderCount(fundUiView.get(), definition.fundId());
-      String row =
-          String.format(
-              Locale.ROOT,
-              "%-14s %12s %10s %6d %8s",
-              compactInstrumentName(fundDisplayName(definition), 14),
-              fundLifecycleText(
-                  runtime.isPresent()
-                      ? runtime.get().status()
-                      : FundUiProvider.FundLifecycleUiV1.UNKNOWN),
-              nav.isPresent() ? priceText(Price.ofRaw(nav.getAsLong())) : "-",
-              orders,
-              fundTerminatedText(
-                  runtime.isPresent()
-                      && runtime.get().status() == FundUiProvider.FundLifecycleUiV1.TERMINATED));
-      ButtonAPI button =
-          addWorkstationButtonAt(
-              x,
-              y + 44f + rowIndex * 22f,
-              WorkstationTextBudgetV1.availableWidth(width, 12f),
-              21f,
-              row,
-              OPTION_SELECT_FUND_PREFIX + definition.fundId(),
-              definition.fundId().equals(selectedFundId) ? WORKSTATION_ACCENT : WORKSTATION_TEXT,
-              definition.fundId().equals(selectedFundId)
-                  ? WORKSTATION_PANEL_ALT
-                  : WORKSTATION_PANEL,
-              true);
-      button.setChecked(definition.fundId().equals(selectedFundId));
-      button.setQuickMode(true);
-      workstationMarketButtons.put(definition.fundId(), button);
-      workstationMarketButtonTexts.put(definition.fundId(), row);
-    }
-  }
-
-  private static OptionalLong latestFundNav(FundUiProvider.FundUiViewV1 view, String fundId) {
-    Optional<FundUiProvider.FundRuntimeUiV1> runtime = fundRuntime(view, fundId);
-    if (runtime.isPresent()
-        && runtime.get().status() == FundUiProvider.FundLifecycleUiV1.TERMINATED
-        && runtime.get().finalNavRaw().isPresent()) {
-      return runtime.get().finalNavRaw();
-    }
-    OptionalLong result = OptionalLong.empty();
-    long latestSequence = Long.MIN_VALUE;
-    for (FundUiProvider.FundOrderUiV1 order : view.orders()) {
-      if (order.fundId().equals(fundId)
-          && order.confirmedNavRaw().isPresent()
-          && order.submissionSequence() > latestSequence) {
-        latestSequence = order.submissionSequence();
-        result = order.confirmedNavRaw();
-      }
-    }
-    return result;
-  }
-
-  private static int fundOrderCount(FundUiProvider.FundUiViewV1 view, String fundId) {
-    int count = 0;
-    for (FundUiProvider.FundOrderUiV1 order : view.orders()) {
-      if (order.fundId().equals(fundId)) {
-        count++;
-      }
-    }
-    return count;
-  }
-
-  private String fundDisplayName(FundUiProvider.FundDefinitionUiV1 definition) {
-    return label(definition.displayNameKey(), fundKindText(definition.fundKind()));
-  }
-
-  private String fundKindText(FundUiProvider.FundKindUiV1 kind) {
-    switch (kind) {
-      case COMPOSITE_INDEX:
-        return productLabel("sxb.ui.fund.kind.composite_index", "Composite Index Fund", "综合指数基金");
-      case MONEY_MARKET:
-        return productLabel("sxb.ui.fund.kind.money_market", "Money Market Fund", "货币基金");
-      default:
-        return productLabel("sxb.ui.fund.kind.unknown", "Unknown Fund", "未知基金");
-    }
-  }
-
-  private String fundLifecycleText(FundUiProvider.FundLifecycleUiV1 status) {
-    switch (status) {
-      case ACTIVE:
-        return productLabel("sxb.ui.fund.status.active", "ACTIVE", "正常");
-      case TERMINATION_PENDING:
-        return productLabel("sxb.ui.fund.status.termination_pending", "TERMINATING", "终止中");
-      case TERMINATED:
-        return productLabel("sxb.ui.fund.status.terminated", "TERMINATED", "已终止");
-      default:
-        return productLabel("sxb.ui.fund.status.unknown", "UNKNOWN", "未知");
-    }
-  }
-
-  private String fundOrderStatusText(FundUiProvider.FundOrderStatusUiV1 status) {
-    switch (status) {
-      case SUBMITTED:
-        return productLabel("sxb.ui.fund.order.submitted", "SUBMITTED", "已提交");
-      case WINDOW_ACCEPTED:
-        return productLabel("sxb.ui.fund.order.window_accepted", "WINDOW ACCEPTED", "窗口已接收");
-      case NAV_PENDING:
-        return productLabel("sxb.ui.fund.order.nav_pending", "NAV PENDING", "等待净值");
-      case QUEUED:
-        return productLabel("sxb.ui.fund.order.queued", "QUEUED", "排队中");
-      case CONFIRMED:
-        return productLabel("sxb.ui.fund.order.confirmed", "CONFIRMED", "已确认");
-      case SETTLEMENT_PENDING:
-        return productLabel("sxb.ui.fund.order.settlement_pending", "SETTLEMENT PENDING", "待结算");
-      case SETTLED:
-        return productLabel("sxb.ui.fund.order.settled", "SETTLED", "已结算");
-      case CANCELLED:
-        return productLabel("sxb.ui.fund.order.cancelled", "CANCELLED", "已取消");
-      case REJECTED:
-        return productLabel("sxb.ui.fund.order.rejected", "REJECTED", "已拒绝");
-      default:
-        return productLabel("sxb.ui.fund.order.unknown", "UNKNOWN", "未知");
-    }
-  }
-
-  private String fundOrderSideText(FundUiProvider.FundOrderSideUiV1 side) {
-    switch (side) {
-      case SUBSCRIBE:
-        return productLabel("sxb.ui.fund.side.subscribe", "SUBSCRIBE", "申购");
-      case REDEEM:
-        return productLabel("sxb.ui.fund.side.redeem", "REDEEM", "赎回");
-      default:
-        return productLabel("sxb.ui.fund.side.unknown", "UNKNOWN", "未知");
-    }
-  }
-
-  private String fundTerminatedText(boolean terminated) {
-    return terminated
-        ? productLabel("sxb.ui.fund.terminated.yes", "YES", "是")
-        : productLabel("sxb.ui.fund.terminated.no", "NO", "否");
-  }
-
   private List<String> marketIdsForWatchlist(CommittedSnapshotV1 snapshot) {
     return limited(sortedMarketIdsForActiveFilter(snapshot), MAX_RENDERED_WATCHLIST_ROWS);
   }
@@ -10622,9 +9683,7 @@ public final class TradingTerminalDialogPlugin
                         && !activeOrderInstruments.contains(instrumentId)
                         && !hasCurrentEconomicCoverage(snapshot, instrumentId)));
         break;
-      case INDEX:
       case FUTURES:
-      case FUNDS:
         break;
       case POSITIONS:
         Set<String> held = heldInstrumentIds(snapshot);
@@ -10821,16 +9880,6 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void toggleSelectedWatchlistInstrument() {
-    if (isFundWorkspaceActive()) {
-      setFeedback(
-          productLabel(
-              "sxb.ui.fund.watchlist_unavailable",
-              "Funds are not part of the equity watchlist.",
-              "基金不属于股票自选列表。"),
-          true);
-      render();
-      return;
-    }
     if (isCommodityWorkspaceActive()) {
       setFeedback(
           productLabel(
@@ -10920,12 +9969,8 @@ public final class TradingTerminalDialogPlugin
         return label("sxb.ui.asset.watchlist", "自选");
       case STOCKS:
         return label("sxb.ui.asset.stocks", "股票");
-      case INDEX:
-        return label("sxb.ui.asset.index", "指数");
       case FUTURES:
         return productLabel("sxb.ui.asset.commodities", "Commodities", "商品");
-      case FUNDS:
-        return productLabel("sxb.ui.asset.funds", "Funds", "基金");
       case POSITIONS:
         return label("sxb.ui.asset.positions", "持仓");
       default:
@@ -11007,17 +10052,11 @@ public final class TradingTerminalDialogPlugin
     switch (assetFilter) {
       case WATCHLIST:
         return label("sxb.ui.asset.empty.watchlist", "自选列表为空。");
-      case INDEX:
-        return productLabel(
-            "sxb.ui.asset.empty.index", "No committed index levels are available.", "当前没有已提交指数水平。");
       case FUTURES:
         return productLabel(
             "sxb.ui.commodity.empty",
             "No committed commodity quotes are available.",
             "当前没有已提交商品报价。");
-      case FUNDS:
-        return productLabel(
-            "sxb.ui.fund.empty", "No Stage 5 fund is registered.", "尚未注册 Stage 5 基金。");
       case POSITIONS:
         return label("sxb.ui.asset.empty.positions", "当前没有持仓。");
       case STOCKS:
@@ -11026,7 +10065,7 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  /** 按当前页面选择共享 retained 上下文条；基金/商品/指数旧路径保持隔离。 */
+  /** 按当前页面选择共享 retained 上下文条；商品详情保持独立渲染路径。 */
   private void buildWorkstationQuoteRegion(float x, float y, float width, float height) {
     if (usesRetainedStockContextHeader()) {
       installContextHeaderView(
@@ -11048,16 +10087,7 @@ public final class TradingTerminalDialogPlugin
     if (isSecondaryWorkspace(navigation.current())) {
       return true;
     }
-    if (assetFilter == AssetFilter.FUNDS
-        || assetFilter == AssetFilter.FUTURES
-        || assetFilter == AssetFilter.INDEX) {
-      return false;
-    }
-    return selectedFundId == null
-        && !isFundWorkspaceActive()
-        && !isCommodityDetailActive()
-        && !isCommodityWorkspaceActive()
-        && !isIndexWorkspaceActive();
+    return !isCommodityDetailActive() && !isCommodityWorkspaceActive();
   }
 
   private void installContextHeaderView(
@@ -11780,24 +10810,12 @@ public final class TradingTerminalDialogPlugin
   private void buildWorkstationCenter(float x, float y, float width, float height) {
     TooltipMakerAPI center = addWorkstationElement(x, y, width, height, false, false);
     addWorkstationFeedback(center);
-    if (isFundWorkspaceActive()) {
-      if (selectedFundId != null && navigation.current() != WorkspaceId.MARKETS) {
-        renderWorkstationFundDetail(center, width);
-      } else {
-        renderWorkstationFundSummary(center, width);
-      }
-      return;
-    }
     if (isCommodityDetailActive() && navigation.current() != WorkspaceId.MARKETS) {
       renderWorkstationCommodityQuote(center, width);
       return;
     }
     if (isCommodityWorkspaceActive()) {
       renderWorkstationCommoditySummary(center, width);
-      return;
-    }
-    if (isIndexWorkspaceActive()) {
-      renderWorkstationIndexSummary(center, width);
       return;
     }
     if (!displaySnapshot().isPresent()) {
@@ -15128,145 +14146,6 @@ public final class TradingTerminalDialogPlugin
     return riskUnavailableReasonText(snapshot.riskResult().get().reasonCode());
   }
 
-  private void renderWorkstationFundSummary(TooltipMakerAPI ui, float width) {
-    ui.setParaSmallOrbitron();
-    addFittedPara(
-        ui, productLabel("sxb.ui.fund.screener", "FUND OVERVIEW", "基金总览"), WORKSTATION_MUTED, 0f);
-    ui.setParaFontDefault();
-    if (!fundUiView.isPresent()) {
-      addFittedPara(
-          ui,
-          fundReadError == null
-              ? productLabel(
-                  "sxb.ui.fund.collecting", "Waiting for the committed fund view.", "正在等待已提交基金视图。")
-              : fundReadError,
-          WORKSTATION_MUTED,
-          6f);
-      return;
-    }
-    if (fundUiView.get().definitions().isEmpty()) {
-      addFittedPara(
-          ui,
-          productLabel("sxb.ui.fund.empty", "No Stage 5 fund is registered.", "尚未注册 Stage 5 基金。"),
-          WORKSTATION_MUTED,
-          6f);
-      return;
-    }
-    addFittedPara(
-        ui,
-        String.format(
-            Locale.ROOT,
-            "%-16s %12s %10s %6s",
-            productLabel("sxb.ui.fund.column.name", "NAME", "名称"),
-            productLabel("sxb.ui.fund.column.status", "STATUS", "状态"),
-            productLabel("sxb.ui.fund.column.nav", "NAV", "净值"),
-            productLabel("sxb.ui.fund.column.orders", "ORD", "订单")),
-        WORKSTATION_MUTED,
-        5f);
-    int count = 0;
-    for (FundUiProvider.FundDefinitionUiV1 definition :
-        limited(fundUiView.get().definitions(), displaySettings.visibleMarketLimit())) {
-      Optional<FundUiProvider.FundRuntimeUiV1> runtime =
-          fundRuntime(fundUiView.get(), definition.fundId());
-      OptionalLong nav = latestFundNav(fundUiView.get(), definition.fundId());
-      String row =
-          String.format(
-              Locale.ROOT,
-              "%-16s %12s %10s %6d",
-              compactInstrumentName(fundDisplayName(definition), 16),
-              fundLifecycleText(
-                  runtime.isPresent()
-                      ? runtime.get().status()
-                      : FundUiProvider.FundLifecycleUiV1.UNKNOWN),
-              nav.isPresent() ? priceText(Price.ofRaw(nav.getAsLong())) : "-",
-              fundOrderCount(fundUiView.get(), definition.fundId()));
-      ButtonAPI button =
-          ui.addButton(
-              row,
-              OPTION_SELECT_FUND_PREFIX + definition.fundId(),
-              definition.fundId().equals(selectedFundId) ? WORKSTATION_ACCENT : WORKSTATION_TEXT,
-              definition.fundId().equals(selectedFundId)
-                  ? WORKSTATION_PANEL_ALT
-                  : WORKSTATION_PANEL,
-              Alignment.LMID,
-              CutStyle.NONE,
-              WorkstationTextBudgetV1.availableWidth(width, 28f),
-              22f,
-              0f);
-      button.setQuickMode(true);
-      count++;
-    }
-    if (count == 0) {
-      addFittedPara(
-          ui,
-          productLabel("sxb.ui.fund.empty", "No Stage 5 fund is registered.", "尚未注册 Stage 5 基金。"),
-          WORKSTATION_MUTED,
-          6f);
-    }
-  }
-
-  private void renderWorkstationFundDetail(TooltipMakerAPI ui, float width) {
-    Optional<FundUiProvider.FundDefinitionUiV1> definition = selectedFundDefinition();
-    if (!definition.isPresent()) {
-      addFittedPara(
-          ui,
-          productLabel(
-              "sxb.ui.fund.read_unavailable",
-              "The selected fund is unavailable in the latest committed view.",
-              "最新已提交视图中缺少所选基金。"),
-          WORKSTATION_ACCENT,
-          8f);
-      return;
-    }
-    FundUiProvider.FundDefinitionUiV1 fund = definition.get();
-    Optional<FundUiProvider.FundRuntimeUiV1> runtime = selectedFundRuntime();
-    OptionalLong nav = selectedFundLatestNav();
-    ui.setParaOrbitronLarge();
-    addFittedPara(ui, fundDisplayName(fund), WORKSTATION_ACCENT, 1f);
-    ui.setParaFontDefault();
-    addFittedPara(
-        ui,
-        productLabel("sxb.ui.fund.column.status", "STATUS", "状态")
-            + "  "
-            + fundLifecycleText(
-                runtime.isPresent()
-                    ? runtime.get().status()
-                    : FundUiProvider.FundLifecycleUiV1.UNKNOWN)
-            + "     "
-            + productLabel("sxb.ui.fund.current_nav", "LATEST NAV", "最新净值")
-            + "  "
-            + (nav.isPresent()
-                ? priceText(Price.ofRaw(nav.getAsLong()))
-                : productLabel("sxb.ui.fund.nav_waiting", "WAITING FOR OFFICIAL NAV", "等待官方 NAV")),
-        WORKSTATION_TEXT,
-        4f);
-    addFittedPara(
-        ui,
-        productLabel("sxb.ui.fund.kind", "DEFINITION", "定义")
-            + "  "
-            + fundKindText(fund.fundKind())
-            + "     "
-            + productLabel("sxb.ui.fund.currency", "CURRENCY", "币种")
-            + "  "
-            + fund.baseCurrency(),
-        WORKSTATION_TEXT,
-        3f);
-    if (fundActionMessage != null && !fundActionMessage.isEmpty()) {
-      addFittedPara(
-          ui, fundActionMessage, fundActionMessageError ? WORKSTATION_SELL : WORKSTATION_INFO, 7f);
-    }
-    if (width < 300f) {
-      addFittedPara(
-          ui,
-          productLabel(
-              "sxb.ui.fund.compact_hint",
-              "Select another fund from the fund list.",
-              "请从基金列表选择其他基金。"),
-          WORKSTATION_MUTED,
-          2f);
-    }
-  }
-
   private void renderWorkstationCommoditySummary(TooltipMakerAPI ui, float width) {
     ui.setParaSmallOrbitron();
     addFittedPara(
@@ -15338,99 +14217,6 @@ public final class TradingTerminalDialogPlugin
               "当前没有已提交商品报价。"),
           WORKSTATION_MUTED,
           6f);
-    }
-  }
-
-  /** 构建指纹和指数水平只读列表，不创建任何可点击交易行。 */
-  private void buildIndexMarketRows(TooltipMakerAPI markets, float width) {
-    markets.addPara(productLabel("sxb.ui.index.title", "INDICES", "指数"), WORKSTATION_TEXT, 0f);
-    if (!indexLevelProvider.isPresent()) {
-      markets.addPara(
-          productLabel(
-              "sxb.ui.index.provider_unavailable",
-              "Index level provider is unavailable.",
-              "指数水平接口不可用。"),
-          WORKSTATION_MUTED,
-          8f);
-      return;
-    }
-    if (!indexLevelView.isPresent()) {
-      markets.addPara(
-          indexLevelReadError == null
-              ? productLabel(
-                  "sxb.ui.index.collecting",
-                  "Collecting authoritative index levels.",
-                  "正在读取权威指数水平。")
-              : indexLevelReadError,
-          WORKSTATION_MUTED,
-          8f);
-      return;
-    }
-    List<IndexLevelUiProvider.IndexLevelV1> values =
-        limited(indexLevelView.get().indices(), MAX_RENDERED_WATCHLIST_ROWS);
-    if (values.isEmpty()) {
-      markets.addPara(assetFilterEmptyText(), WORKSTATION_MUTED, 8f);
-      return;
-    }
-    for (IndexLevelUiProvider.IndexLevelV1 index : values) {
-      String row =
-          String.format(
-              Locale.ROOT,
-              "%-20s %-12s %12s",
-              indexDisplayName(index, indexLevelView.get().indices()),
-              index.status() == IndexLevelUiProvider.Status.AVAILABLE
-                  ? productLabel("sxb.ui.index.available", "AVAILABLE", "可用")
-                  : productLabel("sxb.ui.index.unavailable", "UNAVAILABLE", "不可用"),
-              index.levelRaw().isPresent()
-                  ? priceText(Price.ofRaw(index.levelRaw().getAsLong()))
-                  : "-");
-      markets.addPara(
-          markets.shortenString(row, WorkstationTextBudgetV1.availableWidth(width, 12f)),
-          index.status() == IndexLevelUiProvider.Status.AVAILABLE
-              ? WORKSTATION_TEXT
-              : WORKSTATION_MUTED,
-          3f);
-    }
-    markets.addPara(
-        productLabel(
-            "sxb.ui.index.read_only",
-            "Read-only levels; the index trading lane is not connected yet.",
-            "当前为只读指数水平，指数交易 lane 尚未接通。"),
-        WORKSTATION_MUTED,
-        6f);
-  }
-
-  private void renderWorkstationIndexSummary(TooltipMakerAPI ui, float width) {
-    ui.setParaSmallOrbitron();
-    addFittedPara(ui, productLabel("sxb.ui.index.title", "INDICES", "指数"), WORKSTATION_MUTED, 0f);
-    ui.setParaFontDefault();
-    buildIndexMarketRows(ui, width);
-  }
-
-  private String indexDisplayName(
-      IndexLevelUiProvider.IndexLevelV1 index, List<IndexLevelUiProvider.IndexLevelV1> all) {
-    int ordinal = 0;
-    for (IndexLevelUiProvider.IndexLevelV1 candidate : all) {
-      if (candidate.kind() == index.kind()) {
-        ordinal++;
-      }
-      if (candidate.indexId().equals(index.indexId())) {
-        break;
-      }
-    }
-    switch (index.kind()) {
-      case COMPOSITE:
-        return productLabel("sxb.ui.index.composite", "Sector Composite", "星区综合指数");
-      case INDUSTRY:
-        return productLabel("sxb.ui.index.industry", "Industry Index", "行业指数")
-            + " "
-            + String.format(Locale.ROOT, "%02d", ordinal);
-      case FACTION_READ_ONLY:
-        return productLabel("sxb.ui.index.faction", "Faction Index", "势力指数")
-            + " "
-            + String.format(Locale.ROOT, "%02d", ordinal);
-      default:
-        return index.indexId();
     }
   }
 
@@ -15523,24 +14309,6 @@ public final class TradingTerminalDialogPlugin
     companyResearchWidth = 0f;
     chartAxisLabels = Collections.emptyList();
     chartPriceAxisLabels = Collections.emptyList();
-    if (isFundWorkspaceActive()) {
-      buildFundNavPanel(x, y, width, height);
-      return;
-    }
-    if (isIndexWorkspaceActive()) {
-      buildPriceChartMessage(
-          x,
-          y,
-          width,
-          height,
-          productLabel("sxb.ui.index.chart_pending", "INDEX DATA", "指数数据")
-              + "\n"
-              + productLabel(
-                  "sxb.ui.index.chart_pending_detail",
-                  "The index chart will use the same committed constituent marks as the index level.",
-                  "指数图表将使用与指数水平相同的已提交成分股标记。"));
-      return;
-    }
     if (!isCommodityWorkspaceActive()) {
       buildStockPriceChart(x, y, width, height);
       return;
@@ -16618,77 +15386,6 @@ public final class TradingTerminalDialogPlugin
         + label("sxb.ui.chart.help", "Ctrl+滚轮 双轴 · Shift+滚轮 X轴 · 滚轮 Y轴 · 拖动");
   }
 
-  /** 基金页面只显示官方 NAV 状态，不把指数、目标值或随机曲线伪装成净值历史。 */
-  private void buildFundNavPanel(float x, float y, float width, float height) {
-    TooltipMakerAPI panel = addWorkstationElement(x, y, width, height, false, false);
-    panel.setParaSmallOrbitron();
-    panel.addPara(
-        productLabel("sxb.ui.fund.nav_view", "OFFICIAL NAV VIEW", "官方 NAV 视图"),
-        WORKSTATION_MUTED,
-        0f);
-    panel.setParaFontDefault();
-    Optional<FundUiProvider.FundDefinitionUiV1> definition = selectedFundDefinition();
-    if (!definition.isPresent()) {
-      panel.addPara(
-          productLabel(
-              "sxb.ui.fund.select_for_nav",
-              "Select a fund to inspect its official NAV and lifecycle.",
-              "请选择基金以查看官方 NAV 和生命周期。"),
-          WORKSTATION_MUTED,
-          8f);
-      workstationChartVisible = false;
-      workstationChartInstrumentId = null;
-      return;
-    }
-    OptionalLong nav = selectedFundLatestNav();
-    Optional<FundUiProvider.FundRuntimeUiV1> runtime = selectedFundRuntime();
-    panel.setParaOrbitronLarge();
-    panel.addPara(
-        nav.isPresent()
-            ? priceText(Price.ofRaw(nav.getAsLong()))
-            : productLabel("sxb.ui.fund.nav_waiting", "WAITING FOR OFFICIAL NAV", "等待官方 NAV"),
-        nav.isPresent() ? WORKSTATION_ACCENT : WORKSTATION_MUTED,
-        4f);
-    panel.setParaFontDefault();
-    panel.addPara(
-        fundDisplayName(definition.get())
-            + "   "
-            + fundLifecycleText(
-                runtime.isPresent()
-                    ? runtime.get().status()
-                    : FundUiProvider.FundLifecycleUiV1.UNKNOWN),
-        WORKSTATION_TEXT,
-        4f);
-    panel.addPara(
-        productLabel(
-            "sxb.ui.fund.nav_source",
-            "NAV is shown only from confirmed fund orders or a certified terminal NAV.",
-            "净值仅来自已确认基金订单或已认证终止 NAV。"),
-        WORKSTATION_MUTED,
-        5f);
-    if (runtime.isPresent() && runtime.get().finalNavRaw().isPresent()) {
-      panel.addPara(
-          productLabel("sxb.ui.fund.final_nav", "FINAL NAV", "终止 NAV")
-              + " "
-              + priceText(Price.ofRaw(runtime.get().finalNavRaw().getAsLong())),
-          WORKSTATION_INFO,
-          3f);
-    }
-    panel.addPara(
-        productLabel(
-            "sxb.ui.fund.nav_no_history",
-            "No synthetic NAV curve is drawn; the fund view exposes no certified NAV history series.",
-            "当前基金视图没有认证 NAV 历史序列，因此不绘制合成曲线。"),
-        WORKSTATION_MUTED,
-        5f);
-    workstationChartVisible = false;
-    workstationChartInstrumentId = null;
-    workstationChartX = x;
-    workstationChartY = y;
-    workstationChartWidth = width;
-    workstationChartHeight = height;
-  }
-
   /** 商品图表只消费 Rust 已提交日线；没有日线时显示收集状态并保持空白。 */
   private void buildCommodityChartBody(
       TooltipMakerAPI chart, float x, float y, float width, float height) {
@@ -16866,30 +15563,8 @@ public final class TradingTerminalDialogPlugin
   private void buildWorkstationTicket(float x, float y, float width, float height) {
     clearStaleInspectorView();
     clearTradingInspectorView();
-    if (isFundWorkspaceActive()) {
-      buildFundTicket(x, y, width, height);
-      return;
-    }
     if (isCommodityWorkspaceActive()) {
       buildCommodityTicket(x, y, width, height);
-      return;
-    }
-    if (isIndexWorkspaceActive()) {
-      TooltipMakerAPI ticket = addWorkstationElement(x, y, width, height, false, false);
-      ticket.setParaSmallOrbitron();
-      ticket.addPara(
-          productLabel("sxb.ui.index.ticket_pending", "INDEX TRADING", "指数交易"),
-          WORKSTATION_MUTED,
-          0f);
-      ticket.setParaFontDefault();
-      ticket.addPara(
-          productLabel(
-              "sxb.ui.index.ticket_pending_detail",
-              "Index levels are read-only in this build. No order is created until the "
-                  + "dedicated index market lane is connected.",
-              "当前版本指数水平只读；专用指数市场 lane 接通前不会创建订单。"),
-          WORKSTATION_ACCENT,
-          8f);
       return;
     }
     Optional<CommittedSnapshotV1> displayed = displaySnapshot();
@@ -16930,186 +15605,6 @@ public final class TradingTerminalDialogPlugin
       return;
     }
     buildTradeTicket(width, height, current, market.get());
-  }
-
-  /** 基金票据展示摘要、申赎按钮、待确认复核和可撤销订单。 */
-  private void buildFundTicket(float x, float y, float width, float height) {
-    TooltipMakerAPI ticket = addWorkstationElement(x, y, width, height, false, false);
-    ticket.setParaSmallOrbitron();
-    ticket.addPara(
-        productLabel("sxb.ui.fund.ticket.title", "FUND DETAIL", "基金详情"), WORKSTATION_MUTED, 0f);
-    ticket.setParaFontDefault();
-    Optional<FundUiProvider.FundDefinitionUiV1> definition = selectedFundDefinition();
-    if (!definition.isPresent()) {
-      ticket.addPara(
-          fundReadError == null
-              ? productLabel(
-                  "sxb.ui.fund.collecting", "Waiting for the committed fund view.", "正在等待已提交基金视图。")
-              : fundReadError,
-          WORKSTATION_ACCENT,
-          8f);
-      return;
-    }
-    FundUiProvider.FundDefinitionUiV1 fund = definition.get();
-    OptionalLong nav = selectedFundLatestNav();
-    Optional<FundUiProvider.FundRuntimeUiV1> runtime = selectedFundRuntime();
-    ticket.addPara(fundDisplayName(fund), WORKSTATION_ACCENT, 1f);
-    ticket.addPara(
-        productLabel("sxb.ui.fund.column.status", "STATUS", "状态")
-            + " "
-            + fundLifecycleText(
-                runtime.isPresent()
-                    ? runtime.get().status()
-                    : FundUiProvider.FundLifecycleUiV1.UNKNOWN)
-            + "   "
-            + productLabel("sxb.ui.fund.current_nav", "LATEST NAV", "最新净值")
-            + " "
-            + (nav.isPresent()
-                ? priceText(Price.ofRaw(nav.getAsLong()))
-                : productLabel("sxb.ui.fund.nav_waiting", "WAITING", "等待官方 NAV")),
-        WORKSTATION_TEXT,
-        4f);
-    if (fundActionMessage != null && !fundActionMessage.isEmpty()) {
-      ticket.addPara(
-          fundActionMessage, fundActionMessageError ? WORKSTATION_SELL : WORKSTATION_INFO, 7f);
-    }
-    if (fundCommandInFlight) {
-      ticket.addPara(
-          label("sxb.ui.fund.action.processing", "Processing the fund action..."),
-          WORKSTATION_INFO,
-          7f);
-    } else if (fundActionDraft != null) {
-      ticket.addButton(
-          label("sxb.ui.fund.action.confirm", "CONFIRM"),
-          OPTION_FUND_CONFIRM,
-          WORKSTATION_ACCENT,
-          WORKSTATION_PANEL_ALT,
-          Alignment.LMID,
-          CutStyle.NONE,
-          Math.max(100f, width - 18f),
-          26f,
-          4f);
-      ticket.addButton(
-          label("sxb.ui.fund.action.cancel_draft", "CANCEL"),
-          OPTION_FUND_CANCEL_DRAFT,
-          WORKSTATION_MUTED,
-          WORKSTATION_PANEL,
-          Alignment.LMID,
-          CutStyle.NONE,
-          Math.max(100f, width - 18f),
-          24f,
-          3f);
-    } else {
-      float buttonWidth = Math.max(88f, (width - 22f) / 2f);
-      ticket.addButton(
-          label("sxb.ui.fund.action.subscribe", "SUBSCRIBE"),
-          OPTION_FUND_SUBSCRIBE,
-          WORKSTATION_BUY,
-          new Color(19, 42, 33),
-          Alignment.MID,
-          CutStyle.NONE,
-          buttonWidth,
-          27f,
-          3f);
-      ticket.addButton(
-          label("sxb.ui.fund.action.redeem", "REDEEM"),
-          OPTION_FUND_REDEEM,
-          WORKSTATION_SELL,
-          new Color(48, 24, 25),
-          Alignment.MID,
-          CutStyle.NONE,
-          buttonWidth,
-          27f,
-          3f);
-    }
-    ticket.addPara(
-        label(
-            "sxb.ui.fund.balance_unavailable",
-            "All-redemption is hidden until the committed view includes a share balance."),
-        WORKSTATION_MUTED,
-        5f);
-    List<FundUiProvider.FundOrderUiV1> orders = selectedFundOrders();
-    ticket.addPara(
-        productLabel("sxb.ui.fund.orders", "ORDERS", "订单") + " " + orders.size(),
-        WORKSTATION_MUTED,
-        4f);
-    if (orders.isEmpty()) {
-      ticket.addPara(
-          productLabel(
-              "sxb.ui.fund.orders_empty", "No fund orders in this fund book.", "当前基金书没有订单。"),
-          WORKSTATION_MUTED,
-          4f);
-    } else {
-      int shown = 0;
-      for (FundUiProvider.FundOrderUiV1 order : orders) {
-        if (shown >= 5) {
-          break;
-        }
-        ticket.addPara(
-            fundOrderSideText(order.side())
-                + "  "
-                + fundOrderStatusText(order.status())
-                + "  "
-                + productLabel("sxb.ui.fund.requested", "REQUEST", "请求")
-                + " "
-                + fundOrderRequestText(order)
-                + (order.queuePosition().isPresent()
-                    ? "  #" + order.queuePosition().getAsLong()
-                    : "")
-                + "  "
-                + productLabel("sxb.ui.fund.submitted_tick", "TICK", "TICK")
-                + " "
-                + order.submittedTick(),
-            order.status().inFlight() ? WORKSTATION_INFO : WORKSTATION_MUTED,
-            2f);
-        if (isFundCancellable(order.status()) && !fundCommandInFlight) {
-          ticket.addButton(
-              label("sxb.ui.fund.action.cancel_order", "CANCEL ORDER"),
-              OPTION_FUND_CANCEL_PREFIX + order.orderId(),
-              WORKSTATION_SELL,
-              new Color(48, 24, 25),
-              Alignment.LMID,
-              CutStyle.NONE,
-              Math.max(100f, width - 18f),
-              22f,
-              2f);
-        } else if (order.status() == FundUiProvider.FundOrderStatusUiV1.SETTLEMENT_PENDING
-            && !fundCommandInFlight) {
-          ticket.addButton(
-              label("sxb.ui.fund.action.prepare_settlement", "PREPARE SETTLEMENT"),
-              OPTION_FUND_SETTLE_PREFIX + order.orderId(),
-              WORKSTATION_ACCENT,
-              WORKSTATION_PANEL_ALT,
-              Alignment.LMID,
-              CutStyle.NONE,
-              WorkstationTextBudgetV1.availableWidth(width, 18f),
-              22f,
-              2f);
-        }
-        shown++;
-      }
-    }
-    if (width < 280f) {
-      ticket.addPara(
-          productLabel(
-              "sxb.ui.fund.compact_hint",
-              "Select another fund from the fund list.",
-              "请从基金列表选择其他基金。"),
-          WORKSTATION_MUTED,
-          2f);
-    }
-  }
-
-  private String fundOrderRequestText(FundUiProvider.FundOrderUiV1 order) {
-    if (order.requestedAmountMinorUnits().isPresent()) {
-      return money(order.requestedAmountMinorUnits().getAsLong());
-    }
-    if (order.requestedUnits().isPresent()) {
-      return order.requestedUnits().getAsLong()
-          + " "
-          + productLabel("sxb.ui.fund.units", "UNITS", "份");
-    }
-    return "-";
   }
 
   /** 商品票据只从已提交 quote/book 构造，提交前必须经过 Rust preview 和确认。 */
@@ -22393,24 +20888,15 @@ public final class TradingTerminalDialogPlugin
         }
         if (navigation.current() == WorkspaceId.MARKETS
             && assetFilter != AssetFilter.FUTURES
-            && assetFilter != AssetFilter.FUNDS
             && snapshot.markets().size() > 1) {
           renderMarketDirectory(text, snapshot);
         }
         if (assetFilter == AssetFilter.FUTURES) {
           renderCommodityDirectoryText(text);
         }
-        if (isFundWorkspaceActive()) {
-          renderFundDirectoryText(text);
-        }
         if (isCommodityDetailActive()) {
           renderCommodityQuoteText(text);
-        } else if (isFundWorkspaceActive() && selectedFundId != null) {
-          renderFundDetailText(text);
-        } else if (!isCommodityWorkspaceActive()
-            && !isFundWorkspaceActive()
-            && market.isPresent()
-            && showsQuote()) {
+        } else if (!isCommodityWorkspaceActive() && market.isPresent() && showsQuote()) {
           FillStagedCommitMarketStateV1 state = market.get();
           text.addPara(
               label("sxb.ui.runtime.instrument", "Instrument")
@@ -22705,115 +21191,6 @@ public final class TradingTerminalDialogPlugin
                 lifecycle.instrumentStatus() == InstrumentStatus.DELIST_PENDING
                     && lifecycle.cashSettlementReady())
         .orElse(false);
-  }
-
-  private void renderFundDirectoryText(TextPanelAPI text) {
-    text.addPara(productLabel("sxb.ui.fund.list.title", "FUNDS", "基金"), Color.CYAN);
-    if (!fundUiProvider.isPresent()) {
-      text.addPara(
-          productLabel(
-              "sxb.ui.fund.provider_unavailable",
-              "Fund view provider is unavailable.",
-              "基金视图接口不可用。"),
-          Color.ORANGE);
-      return;
-    }
-    if (!fundUiView.isPresent()) {
-      text.addPara(
-          fundReadError == null
-              ? productLabel(
-                  "sxb.ui.fund.collecting", "Waiting for the committed fund view.", "正在等待已提交基金视图。")
-              : fundReadError,
-          Color.LIGHT_GRAY);
-      return;
-    }
-    for (FundUiProvider.FundDefinitionUiV1 definition :
-        limited(fundUiView.get().definitions(), displaySettings.visibleMarketLimit())) {
-      Optional<FundUiProvider.FundRuntimeUiV1> runtime =
-          fundRuntime(fundUiView.get(), definition.fundId());
-      OptionalLong nav = latestFundNav(fundUiView.get(), definition.fundId());
-      text.addPara(
-          fundDisplayName(definition)
-              + " | "
-              + fundLifecycleText(
-                  runtime.isPresent()
-                      ? runtime.get().status()
-                      : FundUiProvider.FundLifecycleUiV1.UNKNOWN)
-              + " | "
-              + productLabel("sxb.ui.fund.column.nav", "NAV", "净值")
-              + " "
-              + (nav.isPresent() ? priceText(Price.ofRaw(nav.getAsLong())) : "-")
-              + " | "
-              + productLabel("sxb.ui.fund.column.orders", "ORDERS", "订单")
-              + " "
-              + fundOrderCount(fundUiView.get(), definition.fundId())
-              + " | "
-              + productLabel("sxb.ui.fund.column.terminated", "CLOSED", "终止")
-              + " "
-              + fundTerminatedText(
-                  runtime.isPresent()
-                      && runtime.get().status() == FundUiProvider.FundLifecycleUiV1.TERMINATED),
-          Color.LIGHT_GRAY);
-    }
-  }
-
-  private void renderFundDetailText(TextPanelAPI text) {
-    Optional<FundUiProvider.FundDefinitionUiV1> definition = selectedFundDefinition();
-    if (!definition.isPresent()) {
-      text.addPara(
-          productLabel(
-              "sxb.ui.fund.read_unavailable",
-              "The selected fund is unavailable in the latest committed view.",
-              "最新已提交视图中缺少所选基金。"),
-          Color.ORANGE);
-      return;
-    }
-    FundUiProvider.FundDefinitionUiV1 fund = definition.get();
-    OptionalLong nav = selectedFundLatestNav();
-    Optional<FundUiProvider.FundRuntimeUiV1> runtime = selectedFundRuntime();
-    text.addPara(fundDisplayName(fund), Color.CYAN);
-    text.addPara(
-        fundKindText(fund.fundKind())
-            + " | "
-            + fundLifecycleText(
-                runtime.isPresent()
-                    ? runtime.get().status()
-                    : FundUiProvider.FundLifecycleUiV1.UNKNOWN)
-            + " | "
-            + productLabel("sxb.ui.fund.current_nav", "LATEST NAV", "最新净值")
-            + " "
-            + (nav.isPresent()
-                ? priceText(Price.ofRaw(nav.getAsLong()))
-                : productLabel("sxb.ui.fund.nav_waiting", "WAITING FOR OFFICIAL NAV", "等待官方 NAV")),
-        Color.LIGHT_GRAY);
-    if (fundActionMessage != null && !fundActionMessage.isEmpty()) {
-      text.addPara(fundActionMessage, fundActionMessageError ? Color.ORANGE : Color.CYAN);
-    }
-    List<FundUiProvider.FundOrderUiV1> orders = selectedFundOrders();
-    text.addPara(
-        productLabel("sxb.ui.fund.orders", "ORDERS", "订单") + ": " + orders.size(),
-        Color.LIGHT_GRAY);
-    int shown = 0;
-    for (FundUiProvider.FundOrderUiV1 order : orders) {
-      if (shown >= 8) {
-        break;
-      }
-      text.addPara(
-          fundOrderSideText(order.side())
-              + " | "
-              + fundOrderStatusText(order.status())
-              + " | "
-              + fundOrderRequestText(order)
-              + (order.queuePosition().isPresent()
-                  ? " | #" + order.queuePosition().getAsLong()
-                  : "")
-              + " | "
-              + productLabel("sxb.ui.fund.submitted_tick", "TICK", "TICK")
-              + " "
-              + order.submittedTick(),
-          order.status().inFlight() ? Color.CYAN : Color.LIGHT_GRAY);
-      shown++;
-    }
   }
 
   private void renderCommodityDirectoryText(TextPanelAPI text) {
@@ -24723,9 +23100,9 @@ public final class TradingTerminalDialogPlugin
     if (!allowsEquityOrderActions()) {
       setFeedback(
           productLabel(
-              "sxb.ui.index.order_blocked",
-              "Equity orders cannot be submitted while the index view is active.",
-              "指数视图激活时不能提交股票订单。"),
+              "sxb.ui.commodity.order_blocked",
+              "Equity orders cannot be submitted while the commodity view is active.",
+              "商品视图激活时不能提交股票订单。"),
           true);
       render();
       return;
@@ -25437,14 +23814,7 @@ public final class TradingTerminalDialogPlugin
       addCommoditySelectionOptions(options);
       addCommodityActionOptions(options);
     }
-    if (assetFilter == AssetFilter.FUNDS
-        && (navigation.current() == WorkspaceId.MARKETS
-            || navigation.current() == WorkspaceId.INSTRUMENT)) {
-      addFundSelectionOptions(options);
-      addFundActionOptions(options);
-    }
     if (!isCommodityWorkspaceActive()
-        && !isFundWorkspaceActive()
         && allowsEquityOrderActions()
         && current.isPresent()
         && (navigation.current() == WorkspaceId.MARKETS
@@ -25452,7 +23822,6 @@ public final class TradingTerminalDialogPlugin
       addMarketSelectionOptions(options, current.get());
     }
     if (!isCommodityWorkspaceActive()
-        && !isFundWorkspaceActive()
         && allowsEquityOrderActions()
         && current.isPresent()
         && navigation.current() == WorkspaceId.INSTRUMENT
@@ -25603,61 +23972,6 @@ public final class TradingTerminalDialogPlugin
       options.addOption(
           productLabel("sxb.ui.commodity.preview_close", "Preview FIFO close", "预览 FIFO 平仓"),
           OPTION_COMMODITY_PREVIEW_CLOSE);
-    }
-  }
-
-  private void addFundSelectionOptions(OptionPanelAPI options) {
-    if (!fundUiView.isPresent()) {
-      return;
-    }
-    for (FundUiProvider.FundDefinitionUiV1 definition :
-        limited(fundUiView.get().definitions(), displaySettings.visibleMarketLimit())) {
-      String selected = definition.fundId().equals(selectedFundId) ? "> " : "";
-      OptionalLong nav = latestFundNav(fundUiView.get(), definition.fundId());
-      options.addOption(
-          String.format(
-              Locale.ROOT,
-              selected + productLabel("sxb.ui.fund.select", "Fund: %s | NAV %s", "基金：%s | 净值 %s"),
-              fundDisplayName(definition),
-              nav.isPresent()
-                  ? priceText(Price.ofRaw(nav.getAsLong()))
-                  : productLabel("sxb.ui.fund.nav_waiting_short", "WAITING", "等待")),
-          OPTION_SELECT_FUND_PREFIX + definition.fundId());
-    }
-  }
-
-  private void addFundActionOptions(OptionPanelAPI options) {
-    if (!isFundWorkspaceActive() || fundCommandInFlight) {
-      return;
-    }
-    if (fundActionDraft != null) {
-      options.addOption(
-          label("sxb.ui.fund.action.confirm", "Confirm fund action"), OPTION_FUND_CONFIRM);
-      options.addOption(
-          label("sxb.ui.fund.action.cancel_draft", "Cancel review"), OPTION_FUND_CANCEL_DRAFT);
-      return;
-    }
-    if (!selectedFundDefinition().isPresent()) {
-      return;
-    }
-    options.addOption(label("sxb.ui.fund.action.subscribe", "Subscribe"), OPTION_FUND_SUBSCRIBE);
-    options.addOption(label("sxb.ui.fund.action.redeem", "Redeem"), OPTION_FUND_REDEEM);
-    int shown = 0;
-    for (FundUiProvider.FundOrderUiV1 order : selectedFundOrders()) {
-      if (shown >= 4) {
-        break;
-      }
-      if (isFundCancellable(order.status())) {
-        options.addOption(
-            label("sxb.ui.fund.action.cancel_order", "Cancel fund order"),
-            OPTION_FUND_CANCEL_PREFIX + order.orderId());
-        shown++;
-      } else if (order.status() == FundUiProvider.FundOrderStatusUiV1.SETTLEMENT_PENDING) {
-        options.addOption(
-            label("sxb.ui.fund.action.prepare_settlement", "Prepare settlement"),
-            OPTION_FUND_SETTLE_PREFIX + order.orderId());
-        shown++;
-      }
     }
   }
 
@@ -26933,64 +25247,11 @@ public final class TradingTerminalDialogPlugin
     }
   }
 
-  /** 等待玩家二次确认的基金操作。 */
-  private static final class FundActionDraft {
-    private final FundActionKind kind;
-    private final String fundId;
-    private final String orderId;
-    private final long amountMinorUnits;
-    private final long units;
-    private final long authoritySequence;
-
-    private FundActionDraft(
-        FundActionKind kind,
-        String fundId,
-        String orderId,
-        long amountMinorUnits,
-        long units,
-        long authoritySequence) {
-      this.kind = Objects.requireNonNull(kind, "kind");
-      this.fundId = fundId == null ? "" : fundId;
-      this.orderId = orderId == null ? "" : orderId;
-      this.amountMinorUnits = amountMinorUnits;
-      this.units = units;
-      this.authoritySequence = authoritySequence;
-    }
-
-    private static FundActionDraft subscribe(
-        String fundId, long amountMinorUnits, long authoritySequence) {
-      return new FundActionDraft(
-          FundActionKind.SUBSCRIBE, fundId, null, amountMinorUnits, 0L, authoritySequence);
-    }
-
-    private static FundActionDraft redeem(String fundId, long units, long authoritySequence) {
-      return new FundActionDraft(FundActionKind.REDEEM, fundId, null, 0L, units, authoritySequence);
-    }
-
-    private static FundActionDraft cancel(String fundId, String orderId, long authoritySequence) {
-      return new FundActionDraft(FundActionKind.CANCEL, fundId, orderId, 0L, 0L, authoritySequence);
-    }
-
-    private static FundActionDraft settle(String fundId, String orderId, long authoritySequence) {
-      return new FundActionDraft(FundActionKind.SETTLE, fundId, orderId, 0L, 0L, authoritySequence);
-    }
-  }
-
-  /** 基金操作类别。 */
-  private enum FundActionKind {
-    SUBSCRIBE,
-    REDEEM,
-    CANCEL,
-    SETTLE
-  }
-
-  /** 左侧自选表的资产类别。未实现的类别保留入口但显示空状态。 */
+  /** 左侧自选表的资产类别。 */
   private enum AssetFilter {
     WATCHLIST,
     STOCKS,
-    INDEX,
     FUTURES,
-    FUNDS,
     POSITIONS
   }
 
