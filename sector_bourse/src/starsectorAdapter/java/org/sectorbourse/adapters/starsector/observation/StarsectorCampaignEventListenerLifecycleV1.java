@@ -1,10 +1,10 @@
 /*
- * 职责：在 Sector listener 列表中建立唯一 Campaign listener，并在读档或 F8 reload 后重绑 journal。
+ * 职责：在 Sector listener 列表中建立唯一、仅属于当前 journal 的 Campaign listener。
  * 输入/输出：输入 SectorAPI 或可测试 registry port 与当前 journal；输出 ADDED/REUSED/REPAIRED。
  * 边界：按完整类名识别本模组 listener，不按接口类型误删第三方；不保留 MarketAPI 或舰队引用。
  * 失败语义：registry 读取/增删失败向调用方抛出，由游戏 adapter 记录短诊断并继续无 listener 运行。
- * 线程/生命周期：只允许 Campaign 主线程调用；读档对象可保留，但 transient journal 必须重绑。
- * 最近修改：2026-12-14。
+ * 线程/生命周期：只允许 Campaign 主线程调用；同一 journal 原地复用，换会话时移除旧 listener 并创建新实例。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Campaign listener 的单实例注册与读档恢复 owner。 */
+/** Campaign listener 的单实例注册与按 journal 会话替换 owner。 */
 public final class StarsectorCampaignEventListenerLifecycleV1 {
   private static final String LISTENER_CLASS_NAME =
       StarsectorCampaignEventJournalListenerV1.class.getName();
@@ -54,7 +54,9 @@ public final class StarsectorCampaignEventListenerLifecycleV1 {
     StarsectorCampaignEventJournalListenerV1 current = null;
     boolean repaired = false;
     for (Object listener : managed) {
-      if (current == null && listener instanceof StarsectorCampaignEventJournalListenerV1) {
+      if (current == null
+          && listener instanceof StarsectorCampaignEventJournalListenerV1
+          && ((StarsectorCampaignEventJournalListenerV1) listener).isAttachedTo(journal)) {
         current = (StarsectorCampaignEventJournalListenerV1) listener;
         continue;
       }
@@ -70,7 +72,6 @@ public final class StarsectorCampaignEventListenerLifecycleV1 {
       current.attach(journal);
       return repaired ? RegistrationResultV1.REPAIRED : RegistrationResultV1.ADDED;
     }
-    current.attach(journal);
     return repaired ? RegistrationResultV1.REPAIRED : RegistrationResultV1.REUSED;
   }
 

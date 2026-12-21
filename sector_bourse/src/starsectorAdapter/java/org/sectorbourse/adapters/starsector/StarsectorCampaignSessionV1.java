@@ -10,7 +10,9 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.Objects;
 import java.util.UUID;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
+import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
+import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1.RustWalletShortTransactionExecutorV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustHostRuntimePersistenceV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
@@ -85,6 +87,15 @@ final class StarsectorCampaignSessionV1 {
 
   /** 当前战役的公开事件端口；对象引用不存档，事件事实随 Rust live handle 保存。 */
   StarsectorCampaignEventJournalV1 campaignEventJournal;
+
+  /** 当前战役独占的瞬时市场时钟脚本；关闭时按精确引用摘除。 */
+  StarsectorMarketClockScript marketClockScript;
+
+  /** 当前战役独占的延迟引导脚本；关闭时按精确引用摘除。 */
+  StarsectorBootstrapRetryScript bootstrapRetryScript;
+
+  /** 当前战役独占的月报股息监听器；F8 同 sector 重载时替换旧实例。 */
+  StarsectorMonthlyDividendIncomeListenerV1 monthlyDividendListener;
 
   StarsectorCampaignSessionV1(SectorAPI sector) {
     this(sector, new StarsectorCampaignDiagnosticsV1(true, false));

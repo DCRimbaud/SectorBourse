@@ -1,6 +1,8 @@
 /*
  * 职责：玩家钱包出现后，以有限次数重试新战役运行时 bootstrap。
  * 边界：脚本只在战役主线程按帧推进，不进入存档、不创建后台线程，也不直接修改钱包、账本或订单。
+ * 生命周期：绑定创建时的战役会话；会话失效后迟到帧在读取回调或写诊断前立即返回。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -32,18 +34,26 @@ public final class StarsectorBootstrapRetryScript implements EveryFrameScript {
 
   private final BooleanSupplier bootstrapAttempt;
   private final LongSupplier nanoClock;
+  private final BooleanSupplier active;
   private long lastAttemptNanos;
   private int attempts;
   private boolean done;
 
   /** 创建有界的新运行时引导重试；回调必须在游戏主线程返回运行时就绪状态。 */
   public StarsectorBootstrapRetryScript(BooleanSupplier bootstrapAttempt) {
-    this(bootstrapAttempt, System::nanoTime);
+    this(bootstrapAttempt, System::nanoTime, () -> true);
   }
 
   StarsectorBootstrapRetryScript(BooleanSupplier bootstrapAttempt, LongSupplier nanoClock) {
+    this(bootstrapAttempt, nanoClock, () -> true);
+  }
+
+  /** 创建只服务一个 Campaign 会话的延迟引导脚本；会话失效后迟到帧立即无操作。 */
+  StarsectorBootstrapRetryScript(
+      BooleanSupplier bootstrapAttempt, LongSupplier nanoClock, BooleanSupplier active) {
     this.bootstrapAttempt = Objects.requireNonNull(bootstrapAttempt, "bootstrapAttempt");
     this.nanoClock = Objects.requireNonNull(nanoClock, "nanoClock");
+    this.active = Objects.requireNonNull(active, "active");
     this.lastAttemptNanos = nanoClock.getAsLong();
   }
 
@@ -59,7 +69,7 @@ public final class StarsectorBootstrapRetryScript implements EveryFrameScript {
 
   @Override
   public void advance(float amount) {
-    if (done) {
+    if (done || !active.getAsBoolean()) {
       return;
     }
     long now = nanoClock.getAsLong();

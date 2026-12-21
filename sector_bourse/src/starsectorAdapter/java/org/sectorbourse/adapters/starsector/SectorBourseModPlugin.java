@@ -9,6 +9,7 @@
 package org.sectorbourse.adapters.starsector;
 
 import com.fs.starfarer.api.BaseModPlugin;
+import com.fs.starfarer.api.EveryFrameScript;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.ModSpecAPI;
 import com.fs.starfarer.api.campaign.CampaignClockAPI;
@@ -18,11 +19,13 @@ import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
 import com.fs.starfarer.api.loading.AbilitySpecAPI;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
@@ -203,7 +206,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     return session == null ? null : session.rustTradingAuthority;
   }
 
-  private StarsectorCampaignSessionV1 ensureCampaignSession() {
+  StarsectorCampaignSessionV1 ensureCampaignSession() {
     SectorAPI sector = Global.getSector();
     if (sector == null) {
       return null;
@@ -215,43 +218,80 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     return replaceCampaignSession();
   }
 
-  private StarsectorCampaignSessionV1 replaceCampaignSession() {
+  StarsectorCampaignSessionV1 replaceCampaignSession() {
     SectorAPI sector = Global.getSector();
-    StarsectorCampaignSessionV1 previous = activeSession;
-    activeSession = null;
-    if (previous != null) {
-      closeAndDetachCampaignSession(previous);
-    }
     if (sector == null) {
+      StarsectorCampaignSessionV1 previous = activeSession;
+      activeSession = null;
+      if (previous != null) {
+        closeAndDetachCampaignSession(previous);
+      }
       return null;
     }
     ListenerManagerAPI manager = sector.getListenerManager();
+    return replaceCampaignSession(
+        sector, manager, SectorBourseDiagnosticLog::createCampaignDiagnostics);
+  }
+
+  /**
+   * 以事务顺序替换战役会话：先安装新会话，成功后才关闭旧会话。
+   *
+   * <p>安装失败时只清理本次半成品并保留上一会话；这确保读取或安装异常不会提前拆除仍有效的旧会话。
+   */
+  StarsectorCampaignSessionV1 replaceCampaignSession(
+      SectorAPI sector,
+      ListenerManagerAPI manager,
+      Supplier<StarsectorCampaignDiagnosticsV1> diagnosticsSupplier) {
+    Objects.requireNonNull(sector, "sector");
+    StarsectorCampaignSessionV1 previous = activeSession;
     if (manager == null) {
-      return null;
+      return previous;
     }
-    for (StarsectorCampaignSessionV1 stale :
-        manager.getListeners(StarsectorCampaignSessionV1.class)) {
-      if (stale != previous) {
-        closeAndDetachCampaignSession(stale);
-      }
+    final List<StarsectorCampaignSessionV1> staleSessions;
+    try {
+      staleSessions =
+          new ArrayList<StarsectorCampaignSessionV1>(
+              manager.getListeners(StarsectorCampaignSessionV1.class));
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SESSION] Existing campaign session lookup failed.", failure);
+      return previous;
     }
-    StarsectorCampaignDiagnosticsV1 diagnostics =
-        SectorBourseDiagnosticLog.createCampaignDiagnostics();
+    final StarsectorCampaignDiagnosticsV1 diagnostics;
+    try {
+      diagnostics =
+          Objects.requireNonNull(
+              diagnosticsSupplier == null ? null : diagnosticsSupplier.get(), "diagnostics");
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SESSION] Campaign diagnostics creation failed.", failure);
+      return previous;
+    }
     StarsectorCampaignSessionV1 created = new StarsectorCampaignSessionV1(sector, diagnostics);
     try {
       manager.addListener(created, true);
     } catch (RuntimeException | LinkageError failure) {
-      closeCampaignSession(created);
+      closeAndDetachCampaignSession(created);
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-CAMPAIGN-SESSION-INSTALL", "install transient campaign session", failure);
-      return null;
+      return previous;
     }
     activeSession = created;
+    if (previous != null) {
+      closeAndDetachCampaignSession(previous);
+    }
+    for (StarsectorCampaignSessionV1 stale : staleSessions) {
+      if (stale != null && stale != previous && stale != created) {
+        closeAndDetachCampaignSession(stale);
+      }
+    }
     return created;
   }
 
-  private static synchronized void closeAndDetachCampaignSession(
-      StarsectorCampaignSessionV1 session) {
+  /** 判断给定会话是否仍是当前战役的唯一有效 owner。 */
+  static synchronized boolean isCampaignSessionCurrent(StarsectorCampaignSessionV1 session) {
+    return session != null && !session.closed && currentSession() == session;
+  }
+
+  static synchronized void closeAndDetachCampaignSession(StarsectorCampaignSessionV1 session) {
     if (session == null) {
       return;
     }
@@ -266,22 +306,70 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         manager.removeListener(session);
       }
     } catch (RuntimeException | LinkageError failure) {
-      SectorBourseDiagnosticLog.warn(
-          LOG, "SXB-CAMPAIGN-SESSION-DETACH", "detach campaign session listener", failure);
+      LOG.warn("[SXB][SESSION] Campaign session listener detach failed.", failure);
     }
   }
 
-  private static synchronized void closeCampaignSession(StarsectorCampaignSessionV1 session) {
+  static synchronized void closeCampaignSession(StarsectorCampaignSessionV1 session) {
     if (session == null || session.closed) {
       return;
     }
     session.closed = true;
+    detachSessionTransientScripts(session);
     closeRuntimeSession(session);
+    StarsectorCampaignEventJournalV1 journal = session.campaignEventJournal;
+    if (journal != null) {
+      journal.close();
+    }
     session.snapshotStore = null;
     session.hostRuntimePersistence = null;
     session.campaignEventJournal = null;
+    session.marketClockScript = null;
+    session.bootstrapRetryScript = null;
+    detachSessionMonthlyListener(session);
+    session.freshBootstrapDeferred = false;
+    session.rustAuthorityRebindTerminal = false;
+    session.rustAuthorityTerminalLogged = false;
+    session.lastUiAuthorityRebindNanos = Long.MIN_VALUE;
     session.persistenceStatus = PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
     session.diagnostics.close();
+  }
+
+  private static void detachSessionTransientScripts(StarsectorCampaignSessionV1 session) {
+    SectorAPI owner = session.sector;
+    if (owner == null) {
+      return;
+    }
+    try {
+      if (session.marketClockScript != null) {
+        owner.removeTransientScript(session.marketClockScript);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SESSION] Market clock script detach failed.", failure);
+    }
+    try {
+      if (session.bootstrapRetryScript != null) {
+        owner.removeTransientScript(session.bootstrapRetryScript);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SESSION] Bootstrap retry script detach failed.", failure);
+    }
+  }
+
+  private static void detachSessionMonthlyListener(StarsectorCampaignSessionV1 session) {
+    StarsectorMonthlyDividendIncomeListenerV1 listener = session.monthlyDividendListener;
+    session.monthlyDividendListener = null;
+    if (listener == null || session.sector == null) {
+      return;
+    }
+    try {
+      ListenerManagerAPI manager = session.sector.getListenerManager();
+      if (manager != null) {
+        manager.removeListener(listener);
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      LOG.warn("[SXB][SESSION] Monthly dividend listener detach failed.", failure);
+    }
   }
 
   @Override
@@ -659,6 +747,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 钱包写入必须绑定同一活动 Rust 权威。 */
   private static boolean writableRuntimeForWallet(StarsectorCampaignSessionV1 session) {
     return session != null
+        && !session.closed
         && session.rustTradingAuthority != null
         && session.walletTransactions != null;
   }
@@ -1097,7 +1186,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   private static synchronized void setPersistenceStatus(
       StarsectorCampaignSessionV1 session, PersistenceStatusSummaryV1 status) {
-    if (session != null) {
+    if (session != null && !session.closed) {
       session.persistenceStatus = status;
     }
   }
@@ -1199,7 +1288,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     try {
       authority.close();
     } catch (RuntimeException | LinkageError failure) {
-      SectorBourseDiagnosticLog.warn(LOG, "SXB-NATIVE-CLOSE", "Rust authority close", failure);
+      LOG.warn("[SXB][RUST] Rust authority close failed during session cleanup.", failure);
     }
   }
 
@@ -1463,23 +1552,42 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 丢弃旧战役 journal；已持久 listener 会在下一次 ensure 时重绑。 */
   private void resetCampaignEventJournalBinding() {
     StarsectorCampaignSessionV1 session = currentSession();
-    if (session != null) {
+    if (session != null && session.campaignEventJournal != null) {
+      session.campaignEventJournal.close();
       session.campaignEventJournal = null;
     }
   }
 
   /** 注册一次原版经济月末收入监听；实例只读取当前活动运行时，不持有旧缺口。 */
-  private static void ensureMonthlyDividendIncomeListener() {
+  private void ensureMonthlyDividendIncomeListener() {
     SectorAPI sector = Global.getSector();
-    if (sector == null) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (sector == null || session == null) {
       return;
     }
     try {
       ListenerManagerAPI manager = sector.getListenerManager();
-      if (manager != null
-          && !manager.hasListenerOfClass(StarsectorMonthlyDividendIncomeListenerV1.class)) {
-        manager.addListener(new StarsectorMonthlyDividendIncomeListenerV1());
+      if (manager == null) {
+        return;
       }
+      if (manager.hasListenerOfClass(StarsectorMonthlyDividendIncomeListenerV1.class)) {
+        List<StarsectorMonthlyDividendIncomeListenerV1> existing =
+            manager.getListeners(StarsectorMonthlyDividendIncomeListenerV1.class);
+        if (existing != null
+            && existing.size() == 1
+            && existing.get(0) == session.monthlyDividendListener) {
+          return;
+        }
+        if (existing != null) {
+          for (StarsectorMonthlyDividendIncomeListenerV1 listener : existing) {
+            manager.removeListener(listener);
+          }
+        }
+      }
+      StarsectorMonthlyDividendIncomeListenerV1 listener =
+          new StarsectorMonthlyDividendIncomeListenerV1(session.campaignSessionId);
+      session.monthlyDividendListener = listener;
+      manager.addListener(listener);
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][DIVIDEND] Monthly dividend listener could not be registered.", failure);
     }
@@ -1507,12 +1615,12 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  private void observePersistenceState(
+  void observePersistenceState(
       StarsectorCampaignSessionV1 session,
       String event,
       PersistenceSaveEventV1 saveEvent,
       String saveEventDiagnostic) {
-    if (session == null) {
+    if (session == null || session.closed) {
       return;
     }
     if (session.snapshotStore == null || session.hostRuntimePersistence == null) {
@@ -1584,7 +1692,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    */
   private void restoreRuntimeSession() {
     StarsectorCampaignSessionV1 session = currentSession();
-    if (session == null) {
+    if (session == null || session.closed) {
       return;
     }
     closeRuntimeSession(session);
@@ -1796,10 +1904,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
    *
    * <p>只有 ABI120 成功返回已提交快照并完成唯一 key 写入后才报告成功；无运行时、拒绝或异常都返回稳定诊断， 不把尝试当作已保存。
    */
-  private String saveRuntimeSession(StarsectorCampaignSessionV1 session) {
-    RustTradingAuthorityV1 authority = session == null ? null : session.rustTradingAuthority;
+  String saveRuntimeSession(StarsectorCampaignSessionV1 session) {
+    RustTradingAuthorityV1 authority =
+        session == null || session.closed ? null : session.rustTradingAuthority;
     RustHostRuntimePersistenceV1 persistence =
-        session == null ? null : session.hostRuntimePersistence;
+        session == null || session.closed ? null : session.hostRuntimePersistence;
     if (authority == null || persistence == null) {
       LOG.info("[SXB][SAVE] Runtime session save skipped: no writable runtime.");
       return "SXB-SAVE-NO-RUNTIME";
@@ -1853,38 +1962,56 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         && sector.getPlayerFleet().getCargo().getCredits() != null;
   }
 
-  private void ensureBootstrapRetryScript() {
+  void ensureBootstrapRetryScript() {
     StarsectorCampaignSessionV1 session = currentSession();
     if (session == null || !session.freshBootstrapDeferred) {
       return;
     }
     SectorAPI sector = Global.getSector();
-    if (sector == null || sector.hasTransientScript(StarsectorBootstrapRetryScript.class)) {
+    if (sector == null) {
       return;
     }
-    sector.addTransientScript(new StarsectorBootstrapRetryScript(this::retryDeferredBootstrap));
+    List<EveryFrameScript> transientScripts = sector.getTransientScripts();
+    if (session.bootstrapRetryScript != null
+        && transientScripts != null
+        && transientScripts.contains(session.bootstrapRetryScript)) {
+      return;
+    }
+    if (transientScripts != null) {
+      for (EveryFrameScript script : new ArrayList<EveryFrameScript>(transientScripts)) {
+        if (script instanceof StarsectorBootstrapRetryScript) {
+          sector.removeTransientScript(script);
+        }
+      }
+    }
+    StarsectorBootstrapRetryScript retryScript =
+        new StarsectorBootstrapRetryScript(
+            () -> retryDeferredBootstrap(session),
+            System::nanoTime,
+            () -> isCampaignSessionCurrent(session));
+    session.bootstrapRetryScript = retryScript;
+    sector.addTransientScript(retryScript);
     LOG.info("[SXB][SAVE] Deferred fresh runtime bootstrap retry registered.");
   }
 
-  private boolean retryDeferredBootstrap() {
-    StarsectorCampaignSessionV1 session = currentSession();
-    if (session == null || !session.freshBootstrapDeferred) {
+  boolean retryDeferredBootstrap(StarsectorCampaignSessionV1 expected) {
+    if (!isCampaignSessionCurrent(expected) || !expected.freshBootstrapDeferred) {
       return true;
     }
-    if (session.rustTradingAuthority != null) {
-      session.freshBootstrapDeferred = false;
+    if (expected.rustTradingAuthority != null) {
+      expected.freshBootstrapDeferred = false;
       return true;
     }
     if (!playerWalletReady()) {
       return false;
     }
     restoreRuntimeSession();
-    if (session.rustTradingAuthority != null) {
+    if (expected.rustTradingAuthority != null) {
       ensureTerminalAbility();
       ensureMarketClockScript();
       return true;
     }
-    return !session.freshBootstrapDeferred;
+    return !expected.freshBootstrapDeferred;
   }
 
   private static void closeRuntimeSession(StarsectorCampaignSessionV1 session) {
@@ -1895,6 +2022,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     clearWalletSession(session);
     session.activeMarketDayOpenSource = null;
     session.activeCampaignStartConfiguration = null;
+    session.freshBootstrapDeferred = false;
   }
 
   private static synchronized void clearWalletSession(StarsectorCampaignSessionV1 session) {
@@ -1907,7 +2035,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   private static synchronized void bindWalletSession(StarsectorCampaignSessionV1 session) {
-    if (session == null) {
+    if (session == null || session.closed) {
       return;
     }
     session.walletTransactions = null;
@@ -1980,9 +2108,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  private static void ensureMarketClockScript() {
+  static synchronized void ensureMarketClockScript() {
     SectorAPI sector = Global.getSector();
-    if (sector == null) {
+    StarsectorCampaignSessionV1 session = currentSession();
+    if (sector == null || session == null) {
       return;
     }
     try {
@@ -1991,22 +2120,39 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         // 瞬时、可重新绑定实例替换旧实例。
         sector.removeScriptsOfClass(StarsectorMarketClockScript.class);
       }
-      if (!sector.hasTransientScript(StarsectorMarketClockScript.class)) {
-        int maximumCatchUpTicksPerFrame =
-            StarsectorMarketRuntimeSettings.loadMaximumCatchUpTicksPerFrame();
-        StarsectorCompanyLifecycleObserver companyLifecycleObserver =
-            new StarsectorCompanyLifecycleObserver(
-                sector, StarsectorCompanySettings.loadProjectionPolicy());
-        sector.addTransientScript(
-            new StarsectorMarketClockScript(
-                () -> Optional.ofNullable(currentTradingAuthority()),
-                maximumCatchUpTicksPerFrame,
-                companyLifecycleObserver::prepareObservationJson,
-                SectorBourseModPlugin::afterRustMarketAdvance));
-        SectorBourseDiagnosticLog.developer(
-            LOG, "SXB-DEV-CLOCK", "registered maxCatchUp=" + maximumCatchUpTicksPerFrame);
-        LOG.info("[SXB][CLOCK] Campaign market clock script registered.");
+      List<EveryFrameScript> transientScripts = sector.getTransientScripts();
+      if (session.marketClockScript != null
+          && transientScripts != null
+          && transientScripts.contains(session.marketClockScript)) {
+        return;
       }
+      if (transientScripts != null) {
+        for (EveryFrameScript script : new ArrayList<EveryFrameScript>(transientScripts)) {
+          if (script instanceof StarsectorMarketClockScript) {
+            sector.removeTransientScript(script);
+          }
+        }
+      }
+      int maximumCatchUpTicksPerFrame =
+          StarsectorMarketRuntimeSettings.loadMaximumCatchUpTicksPerFrame();
+      StarsectorCompanyLifecycleObserver companyLifecycleObserver =
+          new StarsectorCompanyLifecycleObserver(
+              sector, StarsectorCompanySettings.loadProjectionPolicy());
+      StarsectorMarketClockScript clockScript =
+          new StarsectorMarketClockScript(
+              () ->
+                  isCampaignSessionCurrent(session)
+                      ? Optional.ofNullable(session.rustTradingAuthority)
+                      : Optional.<RustTradingAuthorityV1>empty(),
+              maximumCatchUpTicksPerFrame,
+              companyLifecycleObserver::prepareObservationJson,
+              SectorBourseModPlugin::afterRustMarketAdvance,
+              () -> isCampaignSessionCurrent(session));
+      session.marketClockScript = clockScript;
+      sector.addTransientScript(clockScript);
+      SectorBourseDiagnosticLog.developer(
+          LOG, "SXB-DEV-CLOCK", "registered maxCatchUp=" + maximumCatchUpTicksPerFrame);
+      LOG.info("[SXB][CLOCK] Campaign market clock script registered.");
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][CLOCK] Campaign market clock script could not be registered.", failure);
     }
