@@ -29,9 +29,6 @@ const QUOTE_REGISTRY_JSON_SCHEMA_VERSION: u32 = 1;
 const QUOTE_REGISTRY_HASH_DOMAIN: &str = "SXB_COMMODITY_QUOTE_REGISTRY_V1";
 const QUOTE_SOURCE_HASH_DOMAIN: &str = "SXB_COMMODITY_MARKET_QUOTE_SOURCE_V1";
 const MAX_QUOTE_REGISTRY_BYTES: usize = 64 * 1024 * 1024;
-const MAX_QUOTE_MARKETS_PER_OBSERVATION: usize = 65_536;
-const MAX_QUOTE_COMMODITIES: usize = 4_096;
-const MAX_QUOTE_HISTORY_DAYS: usize = 8_192;
 
 /// 一个游戏市场对一种商品提供的公开供需事实。
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -402,10 +399,10 @@ impl CommodityQuoteSeriesV1 {
         latest: CommodityQuoteV1,
         daily_bars: Vec<CommodityDailyBarV1>,
     ) -> ProductResult<Self> {
-        if daily_bars.is_empty() || daily_bars.len() > MAX_QUOTE_HISTORY_DAYS {
+        if daily_bars.is_empty() {
             return Err(error(
                 ProductErrorCode::InvalidQuantity,
-                "quote history day count is outside the supported range",
+                "quote history has no daily bars",
             ));
         }
         for pair in daily_bars.windows(2) {
@@ -470,9 +467,6 @@ impl CommodityQuoteSeriesV1 {
         } else {
             let bar = CommodityDailyBarV1::from_first(&quote)?;
             self.daily_bars.push(bar);
-            if self.daily_bars.len() > MAX_QUOTE_HISTORY_DAYS {
-                self.daily_bars.remove(0);
-            }
         }
         self.latest = quote;
         Ok(true)
@@ -560,12 +554,6 @@ impl CommodityQuoteRegistryV1 {
         catalog: &ProductCatalogV1,
         observations: &[CommodityMarketQuoteV1],
     ) -> ProductResult<CommodityQuoteApplyResultV1> {
-        if observations.len() > MAX_QUOTE_MARKETS_PER_OBSERVATION {
-            return Err(error(
-                ProductErrorCode::InvalidQuantity,
-                "market quote count exceeds 65536",
-            ));
-        }
         let mut candidate = self.clone();
         let mut grouped = BTreeMap::<CommodityKeyV1, Vec<&CommodityMarketQuoteV1>>::new();
         let mut source_identities = BTreeSet::<(String, String, String)>::new();
@@ -593,13 +581,6 @@ impl CommodityQuoteRegistryV1 {
                 .or_default()
                 .push(observation);
         }
-        if grouped.len() > MAX_QUOTE_COMMODITIES {
-            return Err(error(
-                ProductErrorCode::InvalidQuantity,
-                "quoted commodity count exceeds 4096",
-            ));
-        }
-
         let mut changed_count = 0_u32;
         let mut quotes = Vec::with_capacity(grouped.len());
         for (key, mut values) in grouped {
@@ -645,12 +626,6 @@ impl CommodityQuoteRegistryV1 {
         series: Vec<CommodityQuoteSeriesV1>,
         expected_state_hash: String,
     ) -> ProductResult<Self> {
-        if series.len() > MAX_QUOTE_COMMODITIES {
-            return Err(error(
-                ProductErrorCode::InvalidQuantity,
-                "quote commodity count exceeds 4096",
-            ));
-        }
         let mut by_key = BTreeMap::new();
         for value in series {
             let key = value.latest.commodity.clone();
@@ -1376,7 +1351,7 @@ fn price(raw: i64, label: &'static str) -> ProductResult<Price> {
 mod tests {
     use super::{
         decode_commodity_quotes, encode_commodity_quotes, CommodityMarketQuoteV1,
-        CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1, MAX_QUOTE_HISTORY_DAYS,
+        CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1,
     };
     use crate::commodity::{
         CommodityKeyV1, CommodityListingPolicyV1, CommodityObservationV1, CommodityRegistryV1,
@@ -1558,10 +1533,12 @@ mod tests {
     }
 
     #[test]
-    fn quote_history_is_bounded_to_the_newest_days() -> Result<(), Box<dyn std::error::Error>> {
+    fn quote_history_retains_more_than_legacy_day_limit() -> Result<(), Box<dyn std::error::Error>>
+    {
         let ore = key("ore")?;
         let catalog = listed_catalog(std::slice::from_ref(&ore))?;
-        let bars = (0..MAX_QUOTE_HISTORY_DAYS)
+        let history_days = 8_193usize;
+        let bars = (0..history_days)
             .map(|day| -> Result<_, Box<dyn std::error::Error>> {
                 let day = u64::try_from(day)?;
                 Ok(super::CommodityDailyBarV1::from_parts(
@@ -1576,7 +1553,7 @@ mod tests {
                 )?)
             })
             .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
-        let latest_day = u64::try_from(MAX_QUOTE_HISTORY_DAYS - 1)?;
+        let latest_day = u64::try_from(history_days - 1)?;
         let latest = super::CommodityQuoteV1 {
             commodity: ore.clone(),
             game_day: latest_day,
@@ -1600,7 +1577,7 @@ mod tests {
             &[market_quote(
                 "a",
                 ore.clone(),
-                u64::try_from(MAX_QUOTE_HISTORY_DAYS)?,
+                u64::try_from(history_days)?,
                 1,
                 100,
                 100,
@@ -1609,8 +1586,8 @@ mod tests {
             )?],
         )?;
         let bars = registry.history(&ore).ok_or("history missing")?;
-        assert_eq!(bars.len(), MAX_QUOTE_HISTORY_DAYS);
-        assert_eq!(bars[0].game_day(), 1);
+        assert_eq!(bars.len(), history_days + 1);
+        assert_eq!(bars[0].game_day(), 0);
         Ok(())
     }
 }

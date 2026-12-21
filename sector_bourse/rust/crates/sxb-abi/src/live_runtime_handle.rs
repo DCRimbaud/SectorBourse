@@ -285,7 +285,6 @@ const MAX_ACTIVE_PRODUCT_CATALOG_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ACTIVE_PRODUCT_QUOTE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ACTIVE_FUND_RUNTIME_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ACTIVE_DIVIDEND_RUNTIME_BYTES: usize = 64 * 1024 * 1024;
-const MAX_CURRENT_COMMODITY_CONTRACTS: usize = 4096;
 
 static NEXT_HANDLE_ID: AtomicU64 = AtomicU64::new(1);
 static REGISTRY: OnceLock<Mutex<BTreeMap<u64, HandleSlot>>> = OnceLock::new();
@@ -2830,12 +2829,6 @@ pub(crate) fn read_current_commodity_contracts(handle_id: u64, source: &str) -> 
                     LiveFailure::with_observation("SXB-LIVE-PRODUCT-CONTRACT", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            if contracts.len() > MAX_CURRENT_COMMODITY_CONTRACTS {
-                return Err(
-                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-CONTRACT", before)
-                        .diagnostic_with("current commodity contract count exceeds 4096"),
-                );
-            }
             let encoded = contracts
                 .values()
                 .map(commodity_contract_json)

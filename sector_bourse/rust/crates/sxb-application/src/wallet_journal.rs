@@ -1,7 +1,7 @@
 //! 钱包 saga 账本的不可变投影、确定排序、领域分离哈希和规范 JSON 编解码器。
 //!
-//! 快照只接受有界意向集合，按稳定身份排序，并以精确 journal 正文计算外层哈希。解码重建全部
-//! 值和状态迁移证据；未知、重复、越界、非规范或哈希不一致的数据必须失败。
+//! 快照接受完整意向集合，按稳定身份排序，并以精确 journal 正文计算外层哈希。解码重建全部
+//! 值和状态迁移证据；未知、重复、数值越界、非规范或哈希不一致的数据必须失败。
 //!
 //! 本模块不读取实时钱包、不执行钱包调用、不提交账本、不写文件，也不自动重试。
 //! 钱包副作用和跨系统状态编排由外层编排负责。
@@ -16,7 +16,6 @@ use sxb_canonical::CanonicalWriter;
 use sxb_ledger::LedgerErrorCode;
 use sxb_types::Money;
 
-const MAX_INTENTS: usize = 256;
 const HASH_DOMAIN: &str = "SXB_WALLET_SAGA_JOURNAL_V1";
 const SCHEMA: &str = "sector_bourse.wallet_saga_journal.v1";
 
@@ -402,9 +401,6 @@ pub struct WalletSagaJournalSnapshotV1 {
 impl WalletSagaJournalSnapshotV1 {
     /// 创建一个 deduplicated 快照已排序由 wallet 意图 id。
     pub fn new(intents: Vec<WalletIntent>) -> Result<Self, ApplicationError> {
-        if intents.len() > MAX_INTENTS {
-            return Err(failure("wallet journal has too many intents"));
-        }
         let mut sorted = BTreeMap::new();
         for intent in intents {
             if sorted
@@ -514,9 +510,6 @@ pub fn decode_wallet_journal(
         .map_err(|error| failure(format!("wallet journal JSON decoding failed: {error}")))?;
     if document.schema != SCHEMA {
         return Err(failure("wallet journal schema mismatch"));
-    }
-    if document.intents.len() > MAX_INTENTS {
-        return Err(failure("wallet journal has too many intents"));
     }
     let intents = document
         .intents

@@ -36,8 +36,6 @@ pub use commodity_contract_book::{
     CommodityOpenCommandV1, CommodityPositionMarkV1, CommodityPositionSideV1,
     CommoditySettlementMarkV1, CommodityTradeOutcomeV1, COMMODITY_CONTRACT_BOOK_CANONICAL_VERSION,
     COMMODITY_CONTRACT_BOOK_SCHEMA_VERSION, MAX_COMMODITY_CONTRACT_BOOK_BYTES,
-    MAX_COMMODITY_EXPIRIES, MAX_COMMODITY_INTENTS, MAX_COMMODITY_MARKS, MAX_COMMODITY_POSITIONS,
-    MAX_COMMODITY_RECEIPTS,
 };
 pub use commodity_margin::{commodity_notional, CommodityMarginPolicyV1};
 pub use contract::CommodityContractPolicyV1;

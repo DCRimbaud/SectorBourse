@@ -1,7 +1,7 @@
 /*
  * 职责：保存最近一次完整产业观察的停产基线、观察日与规范哈希。
  * 边界：只保存可证明的设施证据，不补造永久损伤或重启成本，不读取游戏对象或写存档。
- * 失败语义：负观察日、重复设施、超限设施或非法证据在构造时拒绝。
+ * 失败语义：负观察日、重复设施或非法证据在构造时拒绝。
  */
 package org.sectorbourse.contracts.economy;
 
@@ -18,9 +18,6 @@ import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
 
 /** 停产恢复差分使用的不可变已提交基线。 */
 public final class IndustryDisruptionLedgerSnapshotV1 {
-  /** 单份基线最多保留的设施数。 */
-  public static final int MAX_FACILITIES = 10_000;
-
   private static final Comparator<IndustryDisruptionFacilityEvidenceV1> FACILITY_ORDER =
       Comparator.comparing(IndustryDisruptionFacilityEvidenceV1::facilityId);
 
@@ -43,9 +40,6 @@ public final class IndustryDisruptionLedgerSnapshotV1 {
       throw new IllegalArgumentException("lastGameDay must be non-negative");
     }
     Objects.requireNonNull(source, "facilities");
-    if (source.size() > MAX_FACILITIES) {
-      throw new IllegalArgumentException("disruption ledger exceeds facility limit");
-    }
     List<IndustryDisruptionFacilityEvidenceV1> copied =
         new ArrayList<IndustryDisruptionFacilityEvidenceV1>(source.size());
     Set<String> seen = new HashSet<String>();

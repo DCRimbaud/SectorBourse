@@ -1308,10 +1308,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   private static final Set<String> COMMODITY_BOOK_MARK_FIELDS =
       keys("contractInstrumentId", "gameDay", "priceRaw");
 
-  private static final int MAX_COMMODITY_POSITIONS = 65_536;
-  private static final int MAX_COMMODITY_EXPIRIES = 4_096;
-  private static final int MAX_COMMODITY_MARKS = 4_096;
-
   private static final Set<String> FUND_COMMAND_BODY_FIELDS =
       keys(
           "kind",
@@ -1513,11 +1509,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "remainingAmountMinorUnits",
           "ledgerSource",
           "claimHash");
-
-  private static final int MAX_DIVIDEND_ACTIONS = 4_096;
-  private static final int MAX_DIVIDEND_CLAIMS = 100_000;
-  private static final int MAX_DIVIDEND_RECEIPTS = 100_000;
-  private static final int MAX_DIVIDEND_PAYMENT_ITEMS = 100_000;
 
   private static final DividendResponseParser<DividendRuntimeMutationV1> DIVIDEND_RUNTIME_PARSER =
       LiveRuntimeClientV1::parseDividendRuntimeMutation;
@@ -3144,7 +3135,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   public CommodityMarkResultV1 markCommodityContracts(
       List<String> contractInstrumentIds, CommodityMarketReferenceV1 market) {
     Objects.requireNonNull(contractInstrumentIds, "contractInstrumentIds");
-    if (contractInstrumentIds.isEmpty() || contractInstrumentIds.size() > MAX_COMMODITY_MARKS) {
+    if (contractInstrumentIds.isEmpty()) {
       throw new IllegalArgumentException("contractInstrumentIds count is invalid");
     }
     List<String> encodedIds = new ArrayList<String>(contractInstrumentIds.size());
@@ -4759,9 +4750,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     String actionId = requireVisibleIdentifier(result, "actionId", 128, "dividend payment batch");
     List<Map<String, Object>> encodedItems =
         requiredObjectList(result, "items", "dividend payment batch items");
-    if (encodedItems.size() > MAX_DIVIDEND_PAYMENT_ITEMS) {
-      throw formatFailure("dividend payment batch exceeds its item limit");
-    }
     List<DividendPaymentItemViewV1> items =
         new ArrayList<DividendPaymentItemViewV1>(encodedItems.size());
     String previousClaimId = null;
@@ -4965,7 +4953,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     }
     List<Map<String, Object>> encoded =
         requiredObjectList(result, "settlements", "commodity expiry settlements");
-    if (encoded.isEmpty() || encoded.size() > MAX_COMMODITY_MARKS) {
+    if (encoded.isEmpty()) {
       throw formatFailure("commodity expiry settlement count is invalid");
     }
     List<CommodityExpirySettlementV1> settlements =
@@ -5008,10 +4996,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredObjectList(result, "expiries", "commodity book expiries");
     List<Map<String, Object>> encodedMarks =
         requiredObjectList(result, "marks", "commodity book marks");
-    if (encodedPositions.size() > MAX_COMMODITY_POSITIONS
-        || encodedExpiries.size() > MAX_COMMODITY_EXPIRIES
-        || encodedMarks.size() > MAX_COMMODITY_MARKS
-        || requiredNonNegativeLong(result, "positionCount") != encodedPositions.size()
+    if (requiredNonNegativeLong(result, "positionCount") != encodedPositions.size()
         || requiredNonNegativeLong(result, "expiryCount") != encodedExpiries.size()) {
       throw formatFailure("commodity book collection counts are invalid");
     }
@@ -5182,12 +5167,6 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredObjectList(result, "paymentReceipts", "dividend payment receipts");
     List<Map<String, Object>> encodedItems =
         requiredObjectList(result, "paymentItems", "dividend payment items");
-    if (encodedActions.size() > MAX_DIVIDEND_ACTIONS
-        || encodedClaims.size() > MAX_DIVIDEND_CLAIMS
-        || encodedReceipts.size() > MAX_DIVIDEND_RECEIPTS
-        || encodedItems.size() > MAX_DIVIDEND_PAYMENT_ITEMS) {
-      throw envelopeFailure("dividend view exceeds its collection limits");
-    }
     TreeMap<String, DividendActionViewV1> actions = new TreeMap<String, DividendActionViewV1>();
     for (Map<String, Object> encoded : encodedActions) {
       DividendActionViewV1 action = parseDividendAction(encoded);

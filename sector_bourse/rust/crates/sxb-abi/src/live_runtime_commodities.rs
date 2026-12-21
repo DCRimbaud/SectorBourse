@@ -35,7 +35,6 @@ use sxb_products::{
 use sxb_types::Quantity;
 
 const COMMODITY_ABI_SCHEMA_VERSION: u32 = 1;
-const MAX_MARK_CONTRACTS: usize = 4_096;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -830,7 +829,7 @@ fn sorted_unique_contract_ids(
     values: &[String],
     observation: &Observation,
 ) -> Result<Vec<String>, LiveFailure> {
-    if values.is_empty() || values.len() > MAX_MARK_CONTRACTS {
+    if values.is_empty() {
         return Err(request_failure(
             observation,
             "contractInstrumentIds count is invalid",

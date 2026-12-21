@@ -54,17 +54,14 @@ pub use dividend_runtime::{
     DividendRecordInputReceiptV1, DividendRuntimeError, DividendRuntimeErrorCodeV1,
     DividendRuntimeOutcomeV1, DividendRuntimeOwnerV1, DividendRuntimeRekeyV1,
     DividendServiceAdvanceV1, MonthlyReportPeriodResolutionV1, DIVIDEND_RUNTIME_SCHEMA_VERSION,
-    EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1, MAX_DIVIDEND_ACTIONS_V1, MAX_DIVIDEND_CLAIMS_V1,
-    MAX_DIVIDEND_PAYMENT_RECEIPTS_V1, MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1,
-    MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1,
+    EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1, MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1,
 };
 pub use dividend_runtime_codec::{
     decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
 };
 pub use ipo::ipo_codec::{
     decode_ipo_application_book_snapshot, encode_ipo_application_book_snapshot,
-    IPO_APPLICATION_BOOK_SNAPSHOT_SCHEMA_VERSION, MAX_IPO_APPLICATION_BOOK_APPLICATIONS_V1,
-    MAX_IPO_APPLICATION_BOOK_SNAPSHOT_BYTES_V1,
+    IPO_APPLICATION_BOOK_SNAPSHOT_SCHEMA_VERSION, MAX_IPO_APPLICATION_BOOK_SNAPSHOT_BYTES_V1,
 };
 pub use ipo::{
     IpoApplicationBookSnapshotV1, IpoApplicationBookV1, IpoApplicationSnapshotV1,

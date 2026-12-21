@@ -39,14 +39,6 @@ pub const DIVIDEND_RUNTIME_SCHEMA_VERSION: u32 = 2;
 pub const MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1: &str = "starsector.monthly-report-income-v1";
 /// 显式公告域 claim 的策略版本。
 pub const EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1: &str = "explicit-dividend-action-v1";
-/// 单 owner 允许的最大公告数量。
-pub const MAX_DIVIDEND_ACTIONS_V1: usize = 4_096;
-/// 单 owner 允许的最大 claim 数量。
-pub const MAX_DIVIDEND_CLAIMS_V1: usize = 100_000;
-/// 单 owner 允许的最大支付回执数量。
-pub const MAX_DIVIDEND_PAYMENT_RECEIPTS_V1: usize = 100_000;
-/// 单 owner 允许的最大快照字节数。
-pub const MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1: usize = 32 * 1024 * 1024;
 
 pub(crate) const LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION: u32 = 1;
 const GAME_DAYS_PER_DIVIDEND_PERIOD_V1: u64 = 30;
@@ -1716,9 +1708,6 @@ impl DividendRuntimeOwnerV1 {
                 "action identity has a different payload or lifecycle",
             ));
         }
-        if self.registry.actions().len() >= MAX_DIVIDEND_ACTIONS_V1 {
-            return Err(limit_error("dividend action limit is exhausted"));
-        }
         let record_period = explicit_dividend_period(action.record_day())?;
         if self.domain_claims.iter().any(|(key, claim)| {
             claim.domain() == DividendIncomeDomainKindV1::MonthlyReport
@@ -1969,9 +1958,6 @@ impl DividendRuntimeOwnerV1 {
                 }
             }
         }
-        if candidate.registry.claims().len() > MAX_DIVIDEND_CLAIMS_V1 {
-            return Err(limit_error("dividend claim limit is exhausted"));
-        }
         for claim in &claims {
             let domain_claim = DividendIncomeDomainClaimV1::explicit_dividend(&action, claim)?;
             let key = domain_claim.key()?;
@@ -2213,9 +2199,6 @@ impl DividendRuntimeOwnerV1 {
         candidate
             .payment_receipts
             .insert(claim_id.to_owned(), receipt.clone());
-        if candidate.payment_receipts.len() > MAX_DIVIDEND_PAYMENT_RECEIPTS_V1 {
-            return Err(limit_error("dividend payment receipt limit is exhausted"));
-        }
         candidate.last_payment_day = Some(
             candidate
                 .last_payment_day
@@ -2324,12 +2307,10 @@ impl DividendRuntimeOwnerV1 {
 
     fn validate_common(&self) -> Result<(), DividendRuntimeError> {
         require_identifier(self.runtime_id.clone(), "runtimeId", 128)?;
-        if self.registry.actions().len() > MAX_DIVIDEND_ACTIONS_V1
-            || self.registry.claims().len() > MAX_DIVIDEND_CLAIMS_V1
-            || self.payment_receipts.len() > MAX_DIVIDEND_PAYMENT_RECEIPTS_V1
-            || self.record_receipts.len() > self.registry.actions().len()
-        {
-            return Err(limit_error("dividend runtime collection exceeds its limit"));
+        if self.record_receipts.len() > self.registry.actions().len() {
+            return Err(corrupted(
+                "dividend record receipt count exceeds action count",
+            ));
         }
         if let Some(day) = self.service_day {
             if self.last_record_day.is_some_and(|value| value > day)
@@ -3243,16 +3224,4 @@ impl From<sxb_types::DomainError> for DividendRuntimeError {
             error.to_string(),
         )
     }
-}
-
-pub(crate) fn runtime_bounds() -> (usize, usize, usize) {
-    (
-        MAX_DIVIDEND_ACTIONS_V1,
-        MAX_DIVIDEND_CLAIMS_V1,
-        MAX_DIVIDEND_PAYMENT_RECEIPTS_V1,
-    )
-}
-
-pub(crate) fn runtime_snapshot_limit() -> usize {
-    MAX_DIVIDEND_RUNTIME_SNAPSHOT_BYTES_V1
 }

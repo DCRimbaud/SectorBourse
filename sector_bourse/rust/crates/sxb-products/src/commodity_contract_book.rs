@@ -15,17 +15,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use sxb_canonical::CanonicalWriter;
 use sxb_types::{Money, Price, Quantity, RatePpm, RATE_PPM_UNIT_DENOMINATOR};
 
-/// 单个 book 持有的最大未平仓 lot 数。
-pub const MAX_COMMODITY_POSITIONS: usize = 65_536;
-/// 单个 book 保留的最大现金流 intent 数。
-pub const MAX_COMMODITY_INTENTS: usize = 65_536;
-/// 单个 book 保留的最大命令回执数。
-pub const MAX_COMMODITY_RECEIPTS: usize = 65_536;
-/// 单个 book 保留的最大合约 mark 证据数。
-pub const MAX_COMMODITY_MARKS: usize = 4_096;
-/// 单个 book 保留的最大到期结算记录数。
-pub const MAX_COMMODITY_EXPIRIES: usize = 4_096;
-
 const COMMAND_HASH_DOMAIN: &str = "SXB_COMMODITY_CONTRACT_COMMAND_V1";
 const INTENT_HASH_DOMAIN: &str = "SXB_COMMODITY_CONTRACT_INTENT_V1";
 const MARK_HASH_DOMAIN: &str = "SXB_COMMODITY_SETTLEMENT_MARK_V1";
@@ -1244,15 +1233,6 @@ impl CommodityContractBookV1 {
                 "commodity contract account mixes different margin policy hashes",
             ));
         }
-        if self.positions.len() >= MAX_COMMODITY_POSITIONS
-            || self.intents.len() >= MAX_COMMODITY_INTENTS
-            || self.receipts.len() >= MAX_COMMODITY_RECEIPTS
-        {
-            return Err(error(
-                ProductErrorCode::InvalidQuantity,
-                "commodity contract book collection limit reached",
-            ));
-        }
         let notional = commodity_notional(
             command.entry_price(),
             command.quantity(),
@@ -1598,15 +1578,6 @@ impl CommodityContractBookV1 {
                 ));
             }
         }
-        if !same_evidence
-            && self.marks.len() >= MAX_COMMODITY_MARKS
-            && !self.marks.contains_key(&key)
-        {
-            return Err(error(
-                ProductErrorCode::InvalidQuantity,
-                "commodity mark collection limit reached",
-            ));
-        }
         let mut candidate = self.clone();
         let mut marked = Vec::new();
         for (position_id, position) in &self.positions {
@@ -1829,12 +1800,6 @@ impl CommodityContractBookV1 {
                 "commodity expiry has no remaining position",
             ));
         }
-        if candidate.expiries.len() >= MAX_COMMODITY_EXPIRIES {
-            return Err(error(
-                ProductErrorCode::InvalidQuantity,
-                "commodity expiry collection limit reached",
-            ));
-        }
         let settlement_id = format!("commodity-expiry-{}", &command_hash[..32]);
         let settlement = CommodityExpirySettlementV1 {
             settlement_id,
@@ -1898,16 +1863,10 @@ impl CommodityContractBookV1 {
     }
 
     fn validate(&self) -> ProductResult<()> {
-        if self.positions.len() > MAX_COMMODITY_POSITIONS
-            || self.intents.len() > MAX_COMMODITY_INTENTS
-            || self.receipts.len() > MAX_COMMODITY_RECEIPTS
-            || self.marks.len() > MAX_COMMODITY_MARKS
-            || self.expiries.len() > MAX_COMMODITY_EXPIRIES
-            || self.next_open_sequence == 0
-        {
+        if self.next_open_sequence == 0 {
             return Err(error(
                 ProductErrorCode::InvalidQuantity,
-                "commodity contract book collection or sequence bounds are invalid",
+                "commodity contract book sequence cursor is invalid",
             ));
         }
         let mut position_ids = BTreeSet::new();

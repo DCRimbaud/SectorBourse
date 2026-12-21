@@ -29,7 +29,6 @@ use sxb_types::Price;
 
 const FIXED_RISK_POLICY_ID: &str = "stock-risk-retail-2x-v1";
 const CIRCUIT_BREAKER_POLICY_ID: &str = "circuit-breaker-retail-v1";
-const MAX_CIRCUIT_BREAKER_EVIDENCE: usize = 4_096;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -442,13 +441,6 @@ fn circuit_breaker_views(
     market: LiveMarketViewV1<'_>,
     observation: &Observation,
 ) -> Result<Vec<RiskCircuitBreakerView>, LiveFailure> {
-    if market.instrument_count() > MAX_CIRCUIT_BREAKER_EVIDENCE {
-        return Err(risk_failure(
-            "SXB-LIVE-RISK-BREAKER",
-            observation,
-            "circuit breaker evidence exceeds the response limit",
-        ));
-    }
     if runtime.circuit_breaker_states().len() != market.instrument_count() {
         return Err(risk_failure(
             "SXB-LIVE-RISK-BREAKER",

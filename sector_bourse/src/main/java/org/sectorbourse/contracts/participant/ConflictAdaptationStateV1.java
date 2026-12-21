@@ -1,7 +1,7 @@
 /*
  * 文件职责：保存单标的的战争背景、适应、疲劳、实体损伤 surprise 和已消费来源。
  * 不变量：来源哈希严格排序且唯一；所有状态增量在领域范围内；状态哈希覆盖完整字段。
- * 失败语义：版本、日期、来源数量或哈希不合法时拒绝构造，不做静默修正。
+ * 失败语义：版本、日期或来源哈希不合法时拒绝构造，不做静默修正。
  */
 package org.sectorbourse.contracts.participant;
 
@@ -15,8 +15,6 @@ import org.sectorbourse.contracts.market.RatePpm;
 
 /** 单标的冲突背景风险和适应状态的不可变快照。 */
 public final class ConflictAdaptationStateV1 {
-  private static final int MAX_SOURCES = 64;
-
   private final int schemaVersion;
   private final int canonicalEncodingVersion;
   private final String instrumentId;
@@ -195,9 +193,6 @@ public final class ConflictAdaptationStateV1 {
 
   private static List<String> immutableSourceHashes(List<String> values) {
     Objects.requireNonNull(values, "appliedDamageSourceHashes");
-    if (values.size() > MAX_SOURCES) {
-      throw new IllegalArgumentException("appliedDamageSourceHashes exceeds 64 entries");
-    }
     List<String> copied = new ArrayList<String>(values.size());
     String previous = null;
     for (String value : values) {

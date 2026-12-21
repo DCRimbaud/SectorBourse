@@ -24,9 +24,6 @@ use sxb_types::{Money, RatePpm};
 /// 当前 IPO 登记簿快照的 schema 版本。
 pub const IPO_APPLICATION_BOOK_SNAPSHOT_SCHEMA_VERSION: u32 = 1;
 
-/// 单个 IPO 登记簿快照允许保存的最大应用数量。
-pub const MAX_IPO_APPLICATION_BOOK_APPLICATIONS_V1: usize = 100_000;
-
 /// 单个 IPO 登记簿 canonical JSON 的最大 UTF-8 字节数。
 pub const MAX_IPO_APPLICATION_BOOK_SNAPSHOT_BYTES_V1: usize = 64 * 1024 * 1024;
 
@@ -37,7 +34,6 @@ pub const MAX_IPO_APPLICATION_BOOK_SNAPSHOT_BYTES_V1: usize = 64 * 1024 * 1024;
 pub fn encode_ipo_application_book_snapshot(
     snapshot: &IpoApplicationBookSnapshotV1,
 ) -> Result<String, IpoError> {
-    check_application_limit(snapshot.applications.len())?;
     let book = IpoApplicationBookV1::restore(snapshot.clone())?;
     let canonical = book.snapshot()?;
     let document = BookDocument::from_snapshot(&canonical)?;
@@ -82,7 +78,6 @@ pub fn decode_ipo_application_book_snapshot(
         ));
     }
     check_policy(&document.policy_id, document.policy_version)?;
-    check_application_limit(document.applications.len())?;
 
     let applications = document
         .applications
@@ -932,28 +927,16 @@ fn check_policy(policy_id: &str, policy_version: u32) -> Result<(), IpoError> {
     Ok(())
 }
 
-fn check_application_limit(count: usize) -> Result<(), IpoError> {
-    if count > MAX_IPO_APPLICATION_BOOK_APPLICATIONS_V1 {
-        return Err(IpoError::new(
-            IpoErrorCodeV1::CorruptedSnapshot,
-            "IPO application book contains too many applications",
-        ));
-    }
-    Ok(())
-}
-
 fn corrupted(diagnostic: impl Into<String>) -> IpoError {
     IpoError::new(IpoErrorCodeV1::CorruptedSnapshot, diagnostic)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{check_application_limit, check_policy, MAX_IPO_APPLICATION_BOOK_APPLICATIONS_V1};
+    use super::check_policy;
 
     #[test]
-    fn collection_limit_and_policy_boundary_are_fail_closed() {
-        assert!(check_application_limit(MAX_IPO_APPLICATION_BOOK_APPLICATIONS_V1).is_ok());
-        assert!(check_application_limit(MAX_IPO_APPLICATION_BOOK_APPLICATIONS_V1 + 1).is_err());
+    fn policy_boundary_is_fail_closed() {
         assert!(check_policy("ipo-backing-v1", 1).is_ok());
         assert!(check_policy("ipo-backing-v1", 2).is_err());
         assert!(check_policy("other-policy", 1).is_err());
