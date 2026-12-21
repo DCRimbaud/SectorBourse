@@ -12795,14 +12795,28 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         requiredObjectList(result, "samples", "host runtime price history samples")) {
       requireExactKeys(
           value,
-          keys("dayId", "tick", "priceRaw", "marketActivityVolumeUnits"),
+          keys(
+              "dayId",
+              "tick",
+              "priceRaw",
+              "marketActivityVolumeUnits",
+              "sessionHighRaw",
+              "sessionLowRaw"),
           "host runtime price sample");
+      Long sessionHigh = nullablePositiveLong(value, "sessionHighRaw");
+      Long sessionLow = nullablePositiveLong(value, "sessionLowRaw");
+      if ((sessionHigh == null) != (sessionLow == null)) {
+        throw envelopeFailure(
+            "host runtime price sample session high and low must be provided together");
+      }
       samples.add(
           new CommittedPriceSampleV1(
               requiredNonNegativeLong(value, "dayId"),
               requiredNonNegativeLong(value, "tick"),
               Price.ofRaw(requiredPositiveLong(value, "priceRaw")),
-              requiredNonNegativeLong(value, "marketActivityVolumeUnits")));
+              requiredNonNegativeLong(value, "marketActivityVolumeUnits"),
+              sessionHigh == null ? 0L : sessionHigh.longValue(),
+              sessionLow == null ? 0L : sessionLow.longValue()));
     }
     if (samples.size() > maximumSamples) {
       throw envelopeFailure("host runtime price history returned more than requested");

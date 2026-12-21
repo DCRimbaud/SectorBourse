@@ -10,6 +10,30 @@ use sxb_types::{MAX_PRICE_RAW, RATE_PPM_UNIT_DENOMINATOR};
 /// 每个市场日默认向基本面锚收敛 5%。
 pub const DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM: i64 = 50_000;
 
+/// 价格高于基本面锚时每日向下收敛 3.5%，让乐观偏离可以延续更久。
+pub const UPSIDE_ANCHOR_CONVERGENCE_PPM: i64 = 35_000;
+
+/// 价格低于基本面锚时每日向上收敛 7.5%，缩短低估停留。
+pub const DOWNSIDE_ANCHOR_CONVERGENCE_PPM: i64 = 75_000;
+
+/// 按观察价相对基本面锚的方向返回日收敛比例（ppm）。
+///
+/// 观察价高于锚时返回 `UPSIDE_ANCHOR_CONVERGENCE_PPM`，低于锚时返回
+/// `DOWNSIDE_ANCHOR_CONVERGENCE_PPM`；两者相等时返回中性默认值。
+#[must_use]
+pub const fn daily_anchor_convergence_ppm(
+    current_price_raw: i64,
+    fundamental_price_raw: i64,
+) -> i64 {
+    if current_price_raw > fundamental_price_raw {
+        UPSIDE_ANCHOR_CONVERGENCE_PPM
+    } else if current_price_raw < fundamental_price_raw {
+        DOWNSIDE_ANCHOR_CONVERGENCE_PPM
+    } else {
+        DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM
+    }
+}
+
 /// 基本面价格锚输入或算术失败。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FundamentalPriceAnchorErrorV1 {

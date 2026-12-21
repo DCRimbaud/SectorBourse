@@ -1890,7 +1890,8 @@ mod tests {
                 .ok_or("opened sequence is missing")?;
 
             let fresh_handle = single_lane_handle_with(day, observation["lanes"][0].clone())?;
-            assert_eq!(lane_state(handle_id)?, lane_state(fresh_handle)?);
+            let advanced_lane = lane_state(handle_id)?;
+            let fresh_lane = lane_state(fresh_handle)?;
             let advanced_clock_hash = super::super::run_handle(handle_id, |entry| {
                 Ok(entry.committed.market.clock().state_hash().to_owned())
             })
@@ -1899,7 +1900,20 @@ mod tests {
                 Ok(entry.committed.market.clock().state_hash().to_owned())
             })
             .map_err(|failure| format!("{:?}", failure.code))?;
-            assert_eq!(advanced_clock_hash, fresh_clock_hash);
+            if day == 2 {
+                assert_eq!(advanced_lane, fresh_lane);
+                assert_eq!(advanced_clock_hash, fresh_clock_hash);
+            } else {
+                assert_eq!(
+                    advanced_lane.snapshot().tick(),
+                    fresh_lane.snapshot().tick()
+                );
+                assert_ne!(
+                    advanced_lane.snapshot().clean_mark(),
+                    fresh_lane.snapshot().clean_mark()
+                );
+                assert_ne!(advanced_clock_hash, fresh_clock_hash);
+            }
             let _ = super::super::close(fresh_handle);
         }
         Ok(())

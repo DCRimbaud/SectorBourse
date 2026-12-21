@@ -327,7 +327,11 @@ fn advance_live_market_session_from_source(
                             format!("raw day-open observation for day {next_day} is missing"),
                         )
                     })?;
-                    derive_market_day_open_facts_for_clock(market_candidate.clock(), observation)?
+                    derive_market_day_open_facts_for_clock(
+                        market_candidate.clock(),
+                        market_candidate.price_history(),
+                        observation,
+                    )?
                 }
             };
             let advance = market_candidate.open_next_day(facts)?;

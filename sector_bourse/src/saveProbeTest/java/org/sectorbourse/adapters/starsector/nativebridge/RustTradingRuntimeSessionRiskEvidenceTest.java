@@ -96,6 +96,9 @@ class RustTradingRuntimeSessionRiskEvidenceTest {
     assertEquals(2, latest.samples().size());
     assertEquals(1L, latest.samples().get(0).dayId());
     assertEquals(6L, latest.samples().get(1).tick());
+    assertEquals(118L, latest.samples().get(0).sessionHighRaw());
+    assertEquals(104L, latest.samples().get(0).sessionLowRaw());
+    assertEquals(0L, latest.samples().get(1).sessionHighRaw());
     assertEquals(1, older.samples().size());
     assertEquals(4L, older.samples().get(0).tick());
     assertEquals(1, one.size());
@@ -247,7 +250,7 @@ class RustTradingRuntimeSessionRiskEvidenceTest {
       if (hasCursor) {
         samples.add(sample(1L, 4L, 110L, 4L));
       } else {
-        samples.add(sample(1L, 5L, 111L, 5L));
+        samples.add(sample(1L, 5L, 111L, 5L, 118L, 104L));
         samples.add(sample(1L, 6L, 112L, 6L));
       }
       while (samples.size() > maximum) {
@@ -587,11 +590,23 @@ class RustTradingRuntimeSessionRiskEvidenceTest {
 
   private static Map<String, Object> sample(
       long dayId, long tick, long priceRaw, long activityVolume) {
+    return sample(dayId, tick, priceRaw, activityVolume, 0L, 0L);
+  }
+
+  private static Map<String, Object> sample(
+      long dayId,
+      long tick,
+      long priceRaw,
+      long activityVolume,
+      long sessionHighRaw,
+      long sessionLowRaw) {
     Map<String, Object> sample = new LinkedHashMap<String, Object>();
     sample.put("dayId", Long.valueOf(dayId));
     sample.put("tick", Long.valueOf(tick));
     sample.put("priceRaw", Long.valueOf(priceRaw));
     sample.put("marketActivityVolumeUnits", Long.valueOf(activityVolume));
+    sample.put("sessionHighRaw", sessionHighRaw > 0L ? Long.valueOf(sessionHighRaw) : null);
+    sample.put("sessionLowRaw", sessionLowRaw > 0L ? Long.valueOf(sessionLowRaw) : null);
     return sample;
   }
 

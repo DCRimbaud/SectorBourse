@@ -17,9 +17,7 @@
 const PPM_DENOMINATOR: i128 = 1_000_000;
 const MAX_PRICE_RAW: i128 = 1_000_000_000_000;
 
-use crate::fundamental_price_anchor::{
-    converge_fundamental_price, DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM,
-};
+use crate::fundamental_price_anchor::{converge_fundamental_price, daily_anchor_convergence_ppm};
 use crate::npc_equity_bootstrap_valuation::{
     market_cap_credits as bootstrap_market_cap_credits,
     reference_price as bootstrap_reference_price,
@@ -410,7 +408,7 @@ pub fn company_valuation_gap(
         converge_fundamental_price(
             input.current_price_raw,
             reference_price,
-            DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM,
+            daily_anchor_convergence_ppm(input.current_price_raw, reference_price),
         )
         .map_err(|_| CompanyValuationGapErrorV1::ArithmeticOverflow("oneDayConvergenceMovePpm"))?,
     );
@@ -557,7 +555,7 @@ mod tests {
     }
 
     #[test]
-    fn computes_reference_gap_and_five_percent_convergence_from_fixed_policy() {
+    fn computes_reference_gap_and_asymmetric_convergence_from_fixed_policy() {
         let outcome = company_valuation_gap(&saturated_policy_input(19_000_000, false, None))
             .expect("outcome");
         assert_eq!(
@@ -565,7 +563,21 @@ mod tests {
             CompanyValuationGapOutcomeV1::Available {
                 fundamental_reference_price_raw: 20_000_000,
                 valuation_gap_ppm: 52_632,
-                one_day_convergence_move_ppm: 2_632,
+                one_day_convergence_move_ppm: 3_947,
+            }
+        );
+    }
+
+    #[test]
+    fn upside_convergence_is_slower_than_undervaluation_recovery() {
+        let outcome = company_valuation_gap(&saturated_policy_input(21_000_000, false, None))
+            .expect("outcome");
+        assert_eq!(
+            outcome,
+            CompanyValuationGapOutcomeV1::Available {
+                fundamental_reference_price_raw: 20_000_000,
+                valuation_gap_ppm: -47_619,
+                one_day_convergence_move_ppm: -1_667,
             }
         );
     }
@@ -615,7 +627,7 @@ mod tests {
             CompanyValuationGapOutcomeV1::Available {
                 fundamental_reference_price_raw: 18_287_500,
                 valuation_gap_ppm: 547,
-                one_day_convergence_move_ppm: 27,
+                one_day_convergence_move_ppm: 41,
             }
         );
     }
