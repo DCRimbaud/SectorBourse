@@ -12,7 +12,7 @@
 //! 失败语义：
 //!   任一错误被吞、错误阶段漂移、发布失败后记录集为半状态、临时文件残留或包被截断都会失败。
 //!
-//! 最近修改：2026-12-19 22:06:27 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 #![allow(clippy::arithmetic_side_effects)]
@@ -30,6 +30,14 @@ struct Seed {
     fs: MemoryFileSystem,
     policy: StorePolicy,
     packages: [Vec<u8>; 3],
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct CommittedLedger {
+    generation: u64,
+    cash_minor_units: i64,
+    shares: u64,
+    last_order_sequence: u64,
 }
 
 fn seed() -> TestResult<Seed> {
@@ -532,5 +540,282 @@ fn rotation_delete_failure_recovers_on_next_publish_without_file_growth() -> Tes
     );
     assert_eq!(names.len(), seed.policy.max_files().saturating_add(1));
     assert_no_temporary_files(&handle)?;
+    Ok(())
+}
+
+#[test]
+fn unwritable_root_and_existing_directory_fail_closed_without_file_growth() -> TestResult {
+    let policy = StorePolicy::new(2, 1024 * 1024)?;
+    let denied = MemoryFileSystem::new();
+    let denied_handle = denied.clone();
+    denied_handle.set_fault(
+        1,
+        FaultOutcome::FailBefore(sxb_incident_store::FsErrorKind::PermissionDenied),
+    )?;
+    assert!(matches!(
+        IncidentStore::open(denied, ROOT, policy),
+        Err(StoreError::FileSystem {
+            operation: StoreOperation::CreateRoot,
+            source,
+            ..
+        }) if source.kind() == sxb_incident_store::FsErrorKind::PermissionDenied
+    ));
+    assert!(denied_handle.file_names()?.is_empty());
+
+    let seed = seed()?;
+    let fs = seed.fs.fork()?;
+    let handle = fs.clone();
+    let mut store = IncidentStore::open(fs, ROOT, seed.policy)?;
+    let initial_files = handle.file_names()?.len();
+    handle.set_operation_fault(
+        FakeOperation::WriteFile,
+        sxb_incident_store::FsErrorKind::PermissionDenied,
+    )?;
+    for attempt in 0..32_usize {
+        handle.reset_log()?;
+        let error = store
+            .publish(&seed.packages[2])
+            .err()
+            .ok_or("unwritable publish unexpectedly succeeded")?;
+        assert!(matches!(
+            error,
+            StoreError::FileSystem {
+                operation: StoreOperation::WriteTempPackage,
+                source,
+                ..
+            } if source.kind() == sxb_incident_store::FsErrorKind::PermissionDenied
+        ));
+        let expected_calls = if attempt == 0 { 1 } else { 5 };
+        assert_eq!(handle.operation_log()?.len(), expected_calls);
+        assert_eq!(
+            store
+                .records()
+                .iter()
+                .map(|item| item.sequence())
+                .collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        assert_eq!(handle.file_names()?.len(), initial_files);
+        assert_no_temporary_files(&handle)?;
+        assert!(store.is_recovery_required());
+    }
+    Ok(())
+}
+
+#[test]
+fn persistent_disk_full_writes_do_not_grow_files_and_recover_after_release() -> TestResult {
+    let seed = seed()?;
+    let fs = seed.fs.fork()?;
+    let handle = fs.clone();
+    let mut store = IncidentStore::open(fs, ROOT, seed.policy)?;
+    let initial_files = handle.file_names()?.len();
+    handle.set_operation_fault(
+        FakeOperation::WriteFile,
+        sxb_incident_store::FsErrorKind::DiskFull,
+    )?;
+
+    for attempt in 0..64_usize {
+        handle.reset_log()?;
+        let error = store
+            .publish(&seed.packages[2])
+            .err()
+            .ok_or("disk-full publish unexpectedly succeeded")?;
+        assert!(matches!(
+            error,
+            StoreError::FileSystem {
+                operation: StoreOperation::WriteTempPackage,
+                source,
+                ..
+            } if source.kind() == sxb_incident_store::FsErrorKind::DiskFull
+        ));
+        assert_eq!(
+            handle.operation_log()?.len(),
+            if attempt == 0 { 1 } else { 5 }
+        );
+        assert_eq!(handle.file_names()?.len(), initial_files);
+        assert_no_temporary_files(&handle)?;
+        assert_eq!(
+            store
+                .records()
+                .iter()
+                .map(|item| item.sequence())
+                .collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+    }
+
+    handle.clear_operation_fault(FakeOperation::WriteFile)?;
+    let summary = store.publish(&seed.packages[2])?;
+    assert_eq!(summary.stored().sequence(), 3);
+    assert_eq!(summary.evicted().len(), 1);
+    assert_eq!(summary.evicted()[0].sequence(), 1);
+    assert_eq!(package_file_count(&handle)?, 2);
+    assert_no_temporary_files(&handle)?;
+    Ok(())
+}
+
+#[test]
+fn persistent_rotation_delete_failure_remains_bounded_until_cleanup_recovers() -> TestResult {
+    let seed = seed()?;
+    let fs = seed.fs.fork()?;
+    let handle = fs.clone();
+    let mut store = IncidentStore::open(fs, ROOT, seed.policy)?;
+    handle.set_operation_fault(
+        FakeOperation::RemoveFile,
+        sxb_incident_store::FsErrorKind::ReadOnlyFilesystem,
+    )?;
+    handle.reset_log()?;
+    let first = store
+        .publish(&seed.packages[2])
+        .err()
+        .ok_or("read-only rotation deletion unexpectedly succeeded")?;
+    assert!(matches!(
+        first,
+        StoreError::RotationDeleteFailed { source, .. }
+            if source.kind() == sxb_incident_store::FsErrorKind::ReadOnlyFilesystem
+    ));
+    assert_eq!(package_file_count(&handle)?, 3);
+    assert_eq!(
+        store
+            .records()
+            .iter()
+            .map(|item| item.sequence())
+            .collect::<Vec<_>>(),
+        vec![2, 3]
+    );
+
+    let fourth = package_bytes(4, 64)?;
+    for _ in 0..32_usize {
+        handle.reset_log()?;
+        let error = store
+            .publish(&fourth)
+            .err()
+            .ok_or("persistent deletion failure unexpectedly succeeded")?;
+        assert!(matches!(
+            error,
+            StoreError::FileSystem {
+                operation: StoreOperation::CleanupOrphanedPackage,
+                source,
+                ..
+            } if source.kind() == sxb_incident_store::FsErrorKind::ReadOnlyFilesystem
+        ));
+        assert_eq!(handle.operation_log()?.len(), 5);
+        assert_eq!(package_file_count(&handle)?, 3);
+        assert_no_temporary_files(&handle)?;
+        assert!(store.is_recovery_required());
+    }
+
+    handle.clear_operation_fault(FakeOperation::RemoveFile)?;
+    let summary = store.publish(&fourth)?;
+    assert_eq!(summary.stored().sequence(), 4);
+    assert_eq!(package_file_count(&handle)?, 2);
+    assert_no_temporary_files(&handle)?;
+    Ok(())
+}
+
+#[test]
+fn critical_boundary_hard_crash_recovers_complete_incident_and_preserves_committed_ledger(
+) -> TestResult {
+    let policy = StorePolicy::new(8, 1024 * 1024)?;
+    let packages = [
+        package_bytes(101, 16)?,
+        package_bytes(102, 24)?,
+        package_bytes(103, 32)?,
+        package_bytes(104, 40)?,
+    ];
+    let base = MemoryFileSystem::new();
+    let base_handle = base.clone();
+    let mut seed_store = IncidentStore::open(base, ROOT, policy)?;
+    seed_store.publish(&packages[0])?;
+    seed_store.publish(&packages[1])?;
+    drop(seed_store);
+
+    let trace_fs = base_handle.fork()?;
+    let trace_handle = trace_fs.clone();
+    let mut trace_store = IncidentStore::open(trace_fs, ROOT, policy)?;
+    trace_handle.reset_log()?;
+    trace_store.publish(&packages[2])?;
+    let trace = trace_handle.operation_log()?;
+    assert_eq!(trace.len(), 12);
+    drop(trace_store);
+
+    let committed = CommittedLedger {
+        generation: 9,
+        cash_minor_units: 420_000_000,
+        shares: 30_000,
+        last_order_sequence: 103,
+    };
+    for call_number in 1..=trace.len() {
+        let fs = base_handle.fork()?;
+        let handle = fs.clone();
+        let mut store = IncidentStore::open(fs, ROOT, policy)?;
+        handle.reset_log()?;
+        let partial_write = trace
+            .get(call_number - 1)
+            .ok_or("trace entry missing")?
+            .operation
+            == FakeOperation::WriteFile;
+        handle.set_fault(
+            call_number,
+            FaultOutcome::After {
+                kind: sxb_incident_store::FsErrorKind::Other,
+                partial_write,
+            },
+        )?;
+        let ledger_before_diagnostic = committed.clone();
+        assert!(store.publish(&packages[2]).is_err());
+        assert_eq!(committed, ledger_before_diagnostic);
+        assert_eq!(handle.operation_log()?.len(), call_number);
+        drop(store);
+
+        let recovery_fs = handle.fork()?;
+        let recovery_handle = recovery_fs.clone();
+        let mut reopened = IncidentStore::open(recovery_fs, ROOT, policy)?;
+        let sequences = reopened
+            .records()
+            .iter()
+            .map(|item| item.sequence())
+            .collect::<Vec<_>>();
+        if call_number <= 9 {
+            assert_eq!(sequences, vec![1, 2]);
+            assert_eq!(
+                reopened.latest_record().map(|record| record.sequence()),
+                Some(2)
+            );
+            assert_eq!(reopened.read_package(2)?, packages[1]);
+        } else {
+            assert_eq!(sequences, vec![1, 2, 3]);
+            assert_eq!(
+                reopened.latest_record().map(|record| record.sequence()),
+                Some(3)
+            );
+            assert_eq!(reopened.read_package(3)?, packages[2]);
+        }
+        for sequence in reopened
+            .records()
+            .iter()
+            .map(|item| item.sequence())
+            .collect::<Vec<_>>()
+        {
+            validate_offline(&reopened.read_package(sequence)?)?;
+        }
+        assert_eq!(
+            package_file_count(&recovery_handle)?,
+            reopened.records().len()
+        );
+        assert_no_temporary_files(&recovery_handle)?;
+        assert_eq!(committed, ledger_before_diagnostic);
+    }
+
+    let durable_fs = base_handle.fork()?;
+    let durable_handle = durable_fs.clone();
+    let mut durable = IncidentStore::open(durable_fs, ROOT, policy)?;
+    assert_eq!(durable.publish(&packages[2])?.stored().sequence(), 3);
+    drop(durable);
+    let mut restarted = IncidentStore::open(durable_handle, ROOT, policy)?;
+    assert_eq!(restarted.read_package(3)?, packages[2]);
+    assert_eq!(restarted.publish(&packages[3])?.stored().sequence(), 4);
+    assert_eq!(committed.last_order_sequence, 103);
+    validate_offline(&restarted.read_package(4)?)?;
     Ok(())
 }

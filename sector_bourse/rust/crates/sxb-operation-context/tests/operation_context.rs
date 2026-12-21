@@ -13,7 +13,7 @@
 //!   任一非法输入被接受、重试改变 operationId、不同操作复用同一 attemptId 或并发结果不一致时，
 //!   测试必须失败。
 //!
-//! 最近修改：2026-12-19 21:38:16 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::collections::BTreeSet;
@@ -441,6 +441,35 @@ fn concurrent_derivation_is_pure_and_consistent() -> Result<(), Box<dyn Error>> 
             .map_err(|_| std::io::Error::other("concurrency worker panicked"))?;
         result?;
     }
+    Ok(())
+}
+
+#[test]
+fn malformed_control_flood_cannot_change_existing_context_or_digest() -> Result<(), Box<dyn Error>>
+{
+    let stable = context("op-stable", Origin::Settlement, "incident-stable")?;
+    let expected_bytes = stable.canonical_bytes()?;
+    let expected_digest = stable.canonical_digest_hex()?;
+
+    for index in 0..4_096_u32 {
+        let malformed = format!("op-{index}\u{1b}[31m\n");
+        assert_eq!(
+            error_code(OperationId::parse(&malformed)),
+            Some(OperationContextErrorCode::InvalidOperationId)
+        );
+        assert_eq!(
+            error_code(OperationId::derive_v1(Origin::UiClick, &malformed)),
+            Some(OperationContextErrorCode::InvalidLogicalKey)
+        );
+        assert_eq!(
+            error_code(IncidentId::derive_v1(stable.operation_id(), &malformed)),
+            Some(OperationContextErrorCode::InvalidFailureCode)
+        );
+    }
+
+    assert_eq!(stable.canonical_bytes()?, expected_bytes);
+    assert_eq!(stable.canonical_digest_hex()?, expected_digest);
+    assert_eq!(stable.attempt_number(), 1);
     Ok(())
 }
 

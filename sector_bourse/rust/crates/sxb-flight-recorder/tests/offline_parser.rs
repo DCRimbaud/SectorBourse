@@ -12,7 +12,7 @@
 //! 已知风险：
 //!   这些测试固定当前 v1 编码契约；字段语义变化时必须显式升级格式版本。
 //!
-//! 最近修改：2026-12-20 06:32:00 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use sha2::{Digest, Sha256};
@@ -115,6 +115,45 @@ fn snapshot_bytes_are_deterministic_and_roundtrip_after_recorder_is_gone(
         Some(RecordKind::Incident)
     );
     assert_eq!(encode_snapshot(&decoded)?, first_bytes);
+    Ok(())
+}
+
+#[test]
+fn durable_snapshot_recovers_last_committed_boundary_after_unpersisted_tail(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut recorder = FlightRecorder::new(8)?;
+    let mut committed = record(40)?;
+    committed.stage = Stage::LEDGER;
+    committed.state_hash = StateHash::from_bytes([0xa5; 32]);
+    recorder.record(committed)?;
+    let durable = encode_snapshot(&recorder.snapshot()?)?;
+
+    for sequence in 41_u64..=55_u64 {
+        let mut tail = record(sequence)?;
+        tail.state_hash = StateHash::from_bytes([sequence as u8; 32]);
+        recorder.record(tail)?;
+    }
+    drop(recorder);
+
+    let recovered = decode_snapshot(&durable)?;
+    let last = recovered
+        .records()
+        .last()
+        .ok_or("durable snapshot lost committed record")?;
+    assert_eq!(last.sequence(), 40);
+    assert_eq!(last.stage(), Stage::LEDGER);
+    assert_eq!(last.state_hash().as_bytes(), &[0xa5; 32]);
+    assert_eq!(recovered.accepted_count(), 1);
+    assert_eq!(recovered.dropped_count(), 0);
+
+    let mut corrupted = durable;
+    *corrupted
+        .last_mut()
+        .ok_or("durable snapshot missing checksum")? ^= 0x80;
+    assert_eq!(
+        decode_snapshot(&corrupted),
+        Err(SnapshotError::ChecksumMismatch)
+    );
     Ok(())
 }
 

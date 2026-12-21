@@ -12,7 +12,7 @@
 //! 失败语义：
 //!   任何路径、调用序号或字节修改失败都返回测试错误，不以 unwrap/expect/panic 代替断言。
 //!
-//! 最近修改：2026-12-19 22:06:27 +08:00
+//! 最近修改：2026-12-22 05:52:00 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 #![allow(dead_code)]
@@ -133,7 +133,7 @@ pub fn index_path(root: &Path) -> PathBuf {
     root.join("incidents.idx")
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FakeOperation {
     CreateDirectory,
     ListDirectory,
@@ -170,6 +170,7 @@ struct FakeState {
     call_count: usize,
     log: Vec<CallLog>,
     faults: BTreeMap<usize, FaultOutcome>,
+    operation_faults: BTreeMap<FakeOperation, FsErrorKind>,
 }
 
 #[derive(Clone)]
@@ -193,6 +194,7 @@ impl MemoryFileSystem {
                 call_count: 0,
                 log: Vec::new(),
                 faults: BTreeMap::new(),
+                operation_faults: borrowed.operation_faults.clone(),
             })),
         })
     }
@@ -214,6 +216,20 @@ impl MemoryFileSystem {
         }
         let mut state = self.borrow_mut()?;
         state.faults.insert(call_number, outcome);
+        Ok(())
+    }
+
+    pub fn set_operation_fault(
+        &self,
+        operation: FakeOperation,
+        kind: FsErrorKind,
+    ) -> Result<(), FsError> {
+        self.borrow_mut()?.operation_faults.insert(operation, kind);
+        Ok(())
+    }
+
+    pub fn clear_operation_fault(&self, operation: FakeOperation) -> Result<(), FsError> {
+        self.borrow_mut()?.operation_faults.remove(&operation);
         Ok(())
     }
 
@@ -292,6 +308,10 @@ impl MemoryFileSystem {
         let outcome = state.faults.get(&call_number).copied();
         match outcome {
             Some(FaultOutcome::FailBefore(kind)) => Err(FsError::new(kind)),
+            None => match state.operation_faults.get(&operation).copied() {
+                Some(kind) => Err(FsError::new(kind)),
+                None => Ok(None),
+            },
             _ => Ok(outcome),
         }
     }
