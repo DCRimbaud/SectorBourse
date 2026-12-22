@@ -525,11 +525,10 @@ fn with_session_range(
         return Ok(sample);
     };
     if last.key() == sample.key() {
-        if sample.session_high_raw.is_none() && sample.session_low_raw.is_none() {
-            sample.session_high_raw = last.session_high_raw;
-            sample.session_low_raw = last.session_low_raw;
-        }
-        return Ok(sample);
+        return extend_same_day_session_range(last, sample);
+    }
+    if sample.day_id == last.day_id {
+        return extend_same_day_session_range(last, sample);
     }
     if sample.day_id > last.day_id && sample.tick == 0 {
         let closes = daily_closes_v1(&history.samples);
@@ -544,6 +543,30 @@ fn with_session_range(
         sample.session_high_raw = Some(high);
         sample.session_low_raw = Some(low);
     }
+    Ok(sample)
+}
+
+fn extend_same_day_session_range(
+    last: LiveMarketPriceSampleV1,
+    mut sample: LiveMarketPriceSampleV1,
+) -> Result<LiveMarketPriceSampleV1, LiveRuntimeError> {
+    let (Some(last_high), Some(last_low)) = (last.session_high_raw, last.session_low_raw) else {
+        return Ok(sample);
+    };
+    let high = last_high
+        .max(sample.price_raw)
+        .max(sample.session_high_raw.unwrap_or(last_high));
+    let low = last_low
+        .min(sample.price_raw)
+        .min(sample.session_low_raw.unwrap_or(last_low));
+    if low < 1 || high > sxb_types::MAX_PRICE_RAW {
+        return Err(LiveRuntimeError::new(
+            LiveRuntimeErrorCode::InvalidMarketState,
+            "price history session range exceeded price domain",
+        ));
+    }
+    sample.session_high_raw = Some(high);
+    sample.session_low_raw = Some(low);
     Ok(sample)
 }
 
@@ -779,6 +802,53 @@ mod tests {
         )?;
         assert!(!changed);
         assert_eq!(history.encode_canonical()?, before);
+        Ok(())
+    }
+
+    #[test]
+    fn intraday_price_moves_expand_session_range_and_round_trip_snapshot(
+    ) -> Result<(), Box<dyn Error>> {
+        let instrument_id = "equity:alpha";
+        let generation_id = "0000000001";
+        let first_input = LiveMarketPriceSampleV1::new(7, 0, Price::from_raw(100_000)?, 50)?;
+        let first = with_session_range(
+            instrument_id,
+            generation_id,
+            &InstrumentPriceHistory::default(),
+            first_input,
+        )?;
+        let mut instrument = InstrumentPriceHistory::default();
+        append_sample(instrument_id, &mut instrument, first)?;
+
+        let up_input = LiveMarketPriceSampleV1::new(7, 1, Price::from_raw(300_000)?, 51)?;
+        let up = with_session_range(instrument_id, generation_id, &instrument, up_input)?;
+        assert!(up.session_high_raw() >= Some(300_000));
+        assert_eq!(up.session_low_raw(), first.session_low_raw());
+        append_sample(instrument_id, &mut instrument, up)?;
+
+        let down_input = LiveMarketPriceSampleV1::new(7, 2, Price::from_raw(20_000)?, 52)?;
+        let down = with_session_range(instrument_id, generation_id, &instrument, down_input)?;
+        assert!(down.session_low_raw() <= Some(20_000));
+        assert_eq!(down.session_high_raw(), up.session_high_raw());
+        append_sample(instrument_id, &mut instrument, down)?;
+
+        let mut instruments = BTreeMap::new();
+        instruments.insert(instrument_id.to_owned(), instrument);
+        let mut history = LiveMarketPriceHistoryV1 {
+            instruments,
+            state_hash: String::new(),
+        };
+        history.refresh_hash()?;
+        let encoded = history.encode_canonical()?;
+        let decoded = LiveMarketPriceHistoryV1::decode_canonical(&encoded)?;
+        assert_eq!(
+            decoded
+                .samples(instrument_id)
+                .last()
+                .ok_or("decoded history tail missing")?
+                .session_low_raw(),
+            Some(20_000)
+        );
         Ok(())
     }
 }
