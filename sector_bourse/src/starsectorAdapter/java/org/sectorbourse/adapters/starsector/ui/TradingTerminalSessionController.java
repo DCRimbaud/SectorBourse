@@ -501,8 +501,20 @@ final class TradingTerminalSessionController {
   /** 最近一次刷新周期读取的商品报价；只由 provider 替换，不按点击重建。 */
   Optional<ProductQuoteUiProvider.ProductQuoteUiViewV1> productQuoteView = Optional.empty();
 
+  /** 当前报价视图的历史样本归属；选择变化而新视图未到时禁止复用上一商品日线。 */
+  ProductQuoteUiProvider.ProductQuoteKeyV1 productQuoteViewHistoryKey;
+
   /** 当前选中商品；只在商品筛选页有意义。 */
   ProductQuoteUiProvider.ProductQuoteKeyV1 selectedCommodityKey;
+
+  /** 当前报价视图与所选商品共用的一份查找结果，避免稳态逐帧扫描报价表并分配键对象。 */
+  ProductQuoteUiProvider.ProductQuoteUiViewV1 selectedCommodityQuoteView;
+
+  ProductQuoteUiProvider.ProductQuoteKeyV1 selectedCommodityQuoteKey;
+
+  ProductQuoteUiProvider.ProductQuoteV1 selectedCommodityQuoteValue;
+
+  boolean selectedCommodityQuoteResolved;
 
   /** 请求下一个刷新节拍重新读取商品报价，不在按钮事件内调用 native。 */
   boolean productQuoteRefreshRequested;
@@ -850,8 +862,10 @@ final class TradingTerminalSessionController {
 
   List<PriceChartProjectedSeriesV1.CandleV1> chartProjectionCache = Collections.emptyList();
 
-  /** 商品日线投影只依赖同一不可变报价视图和所选周期。 */
+  /** 商品日线投影只依赖同一不可变报价视图、所选商品键和周期。 */
   ProductQuoteUiProvider.ProductQuoteUiViewV1 commodityChartProjectionView;
+
+  ProductQuoteUiProvider.ProductQuoteKeyV1 commodityChartProjectionKey;
 
   PriceChartPeriodV1 commodityChartProjectionPeriod;
 
@@ -894,6 +908,20 @@ final class TradingTerminalSessionController {
   int chartEventEndExclusive = -1;
 
   List<PriceChartEventMarkerProjectionV1.MarkerV1> chartEventMarkerCache = Collections.emptyList();
+
+  /** 当前可见窗口、价格范围、轴刻度和均线文本各只保留一份派生结果。 */
+  final ChartWindowMemoV1 chartWindowMemo = new ChartWindowMemoV1();
+
+  final ChartPriceRangeMemoV1 chartPriceRangeMemo = new ChartPriceRangeMemoV1();
+
+  final ChartAxisTickMemoV1 chartAxisTickMemo = new ChartAxisTickMemoV1();
+
+  final ChartTextMemoV1 chartReadoutTextMemo = new ChartTextMemoV1();
+
+  /** 商品图表图例文本随报价视图替换，不随悬停或绘制帧重新拼接。 */
+  ProductQuoteUiProvider.ProductQuoteUiViewV1 commodityLegendView;
+
+  String commodityLegendTextCache;
 
   /** 重建原生票据时保留的数量草稿。 */
   String orderQuantityDraft;
@@ -2086,12 +2114,22 @@ final class TradingTerminalSessionController {
         productQuoteView
             .map(ProductQuoteUiProvider.ProductQuoteUiViewV1::authoritySequence)
             .orElse(-1L);
+    ProductQuoteUiProvider.ProductQuoteUiViewV1 previousView = productQuoteView.orElse(null);
     String before = productQuoteFingerprint();
     Optional<ProductQuoteUiProvider.ProductQuoteUiViewV1> next =
         productQuoteProvider
             .get()
             .read(requestedKey, requestedKey == null ? 0 : PRODUCT_QUOTE_HISTORY_DAYS);
     productQuoteView = next;
+    ProductQuoteUiProvider.ProductQuoteUiViewV1 nextView = next.orElse(null);
+    if (nextView != previousView) {
+      selectedCommodityQuoteView = null;
+      selectedCommodityQuoteKey = null;
+      selectedCommodityQuoteValue = null;
+      selectedCommodityQuoteResolved = false;
+      commodityLegendView = null;
+      commodityLegendTextCache = null;
+    }
     productQuoteReadError =
         next.isPresent()
             ? null
@@ -2121,6 +2159,7 @@ final class TradingTerminalSessionController {
               "The selected commodity is no longer present in the committed quote view.",
               "已选商品不在当前已提交报价视图中。");
     }
+    productQuoteViewHistoryKey = productQuoteView.isPresent() ? requestedKey : null;
     return !Objects.equals(before, productQuoteFingerprint());
   }
 
@@ -2128,11 +2167,17 @@ final class TradingTerminalSessionController {
       ProductQuoteUiProvider.ProductQuoteUiViewV1 view,
       ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
     for (ProductQuoteUiProvider.ProductQuoteV1 quote : view.quotes()) {
-      if (quote.key().equals(key)) {
+      if (commodityQuoteMatchesKey(quote, key)) {
         return true;
       }
     }
     return false;
+  }
+
+  private static boolean commodityQuoteMatchesKey(
+      ProductQuoteUiProvider.ProductQuoteV1 quote, ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
+    return quote.sourceModId().equals(key.sourceModId())
+        && quote.commodityId().equals(key.commodityId());
   }
 
   /** 股票订单动作只允许在股票相关筛选下进入。 */
@@ -2156,15 +2201,32 @@ final class TradingTerminalSessionController {
   }
 
   Optional<ProductQuoteUiProvider.ProductQuoteV1> selectedCommodityQuote() {
+    return Optional.ofNullable(selectedCommodityQuoteOrNull());
+  }
+
+  /** 返回缓存命中或按当前报价视图查到的所选商品；稳态不构造 Optional 或临时键。 */
+  ProductQuoteUiProvider.ProductQuoteV1 selectedCommodityQuoteOrNull() {
     if (!productQuoteView.isPresent() || selectedCommodityKey == null) {
-      return Optional.empty();
+      return null;
     }
-    for (ProductQuoteUiProvider.ProductQuoteV1 quote : productQuoteView.get().quotes()) {
-      if (quote.key().equals(selectedCommodityKey)) {
-        return Optional.of(quote);
+    ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.get();
+    if (selectedCommodityQuoteResolved
+        && selectedCommodityQuoteView == view
+        && Objects.equals(selectedCommodityQuoteKey, selectedCommodityKey)) {
+      return selectedCommodityQuoteValue;
+    }
+    ProductQuoteUiProvider.ProductQuoteV1 found = null;
+    for (ProductQuoteUiProvider.ProductQuoteV1 quote : view.quotes()) {
+      if (commodityQuoteMatchesKey(quote, selectedCommodityKey)) {
+        found = quote;
+        break;
       }
     }
-    return Optional.empty();
+    selectedCommodityQuoteView = view;
+    selectedCommodityQuoteKey = selectedCommodityKey;
+    selectedCommodityQuoteValue = found;
+    selectedCommodityQuoteResolved = true;
+    return found;
   }
 
   /** 在既有刷新节拍内读取选中商品的 book；空 book 是合法状态，不伪造持仓。 */
@@ -5478,18 +5540,173 @@ final class TradingTerminalSessionController {
     }
   }
 
+  /** 当前历史源和半开索引窗口只保留一份可见切片。 */
+  static final class ChartWindowMemoV1 {
+    private List<PriceChartProjectedSeriesV1.CandleV1> source;
+    private int startIndex = -1;
+    private int endExclusive = -1;
+    private List<PriceChartProjectedSeriesV1.CandleV1> visible = Collections.emptyList();
+    private int buildCount;
+
+    List<PriceChartProjectedSeriesV1.CandleV1> resolve(
+        List<PriceChartProjectedSeriesV1.CandleV1> allCandles,
+        int nextStartIndex,
+        int nextEndExclusive) {
+      if (source == allCandles
+          && startIndex == nextStartIndex
+          && endExclusive == nextEndExclusive) {
+        return visible;
+      }
+      List<PriceChartProjectedSeriesV1.CandleV1> nextVisible =
+          allCandles.subList(nextStartIndex, nextEndExclusive);
+      source = allCandles;
+      startIndex = nextStartIndex;
+      endExclusive = nextEndExclusive;
+      visible = nextVisible;
+      buildCount++;
+      return visible;
+    }
+
+    void clear() {
+      source = null;
+      startIndex = -1;
+      endExclusive = -1;
+      visible = Collections.emptyList();
+    }
+
+    int buildCountForTests() {
+      return buildCount;
+    }
+  }
+
+  /** 同一不可变副本、渲染序列和价格轴状态只保留一份价格范围。 */
+  static final class ChartPriceRangeMemoV1 {
+    private PriceChartRenderSeriesV1 series;
+    private PriceChartPriceViewportV1 viewport;
+    private PriceChartPriceViewportV1.RangeV1 range;
+    private int buildCount;
+
+    PriceChartPriceViewportV1.RangeV1 resolve(
+        PriceChartPriceViewportV1 nextViewport, PriceChartRenderSeriesV1 nextSeries) {
+      if (range != null && series == nextSeries && Objects.equals(viewport, nextViewport)) {
+        return range;
+      }
+      PriceChartPriceViewportV1.RangeV1 nextRange =
+          nextViewport.apply(nextSeries.renderMinimumRaw(), nextSeries.renderMaximumRaw());
+      viewport = nextViewport;
+      series = nextSeries;
+      range = nextRange;
+      buildCount++;
+      return range;
+    }
+
+    void clear() {
+      series = null;
+      viewport = null;
+      range = null;
+    }
+
+    int buildCountForTests() {
+      return buildCount;
+    }
+  }
+
+  /** 同一可见窗口只投影一次时间轴刻度。 */
+  static final class ChartAxisTickMemoV1 {
+    private List<PriceChartProjectedSeriesV1.CandleV1> source;
+    private List<PriceChartAxisModelV1.AxisTickV1> ticks = Collections.emptyList();
+    private boolean resolved;
+    private int buildCount;
+
+    List<PriceChartAxisModelV1.AxisTickV1> resolve(
+        List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles) {
+      if (resolved && source == visibleCandles) {
+        return ticks;
+      }
+      List<PriceChartAxisModelV1.AxisTickV1> nextTicks = chartAxisTicks(visibleCandles);
+      source = visibleCandles;
+      ticks = nextTicks;
+      resolved = true;
+      buildCount++;
+      return ticks;
+    }
+
+    void clear() {
+      source = null;
+      ticks = Collections.emptyList();
+      resolved = false;
+    }
+
+    int buildCountForTests() {
+      return buildCount;
+    }
+  }
+
+  /** 按当前派生源只保存一份已格式化文本，避免指针移动时重复扫描指标数组。 */
+  static final class ChartTextMemoV1 {
+    private Object source;
+    private String value;
+    private int buildCount;
+
+    boolean matches(Object nextSource) {
+      return value != null && source == nextSource;
+    }
+
+    void store(Object nextSource, String nextValue) {
+      source = nextSource;
+      value = nextValue;
+      buildCount++;
+    }
+
+    String value() {
+      return value;
+    }
+
+    void clear() {
+      source = null;
+      value = null;
+    }
+
+    int buildCountForTests() {
+      return buildCount;
+    }
+  }
+
   void ensureChartViewport(String instrumentId, int totalPoints) {
     if (!Objects.equals(chartViewInstrumentId, instrumentId)) {
       chartViewInstrumentId = instrumentId;
-      chartViewport = PriceChartViewportV1.initial(totalPoints);
+      chartViewport = synchronizeChartViewport(null, totalPoints);
       chartViewportPreset = null;
       clearChartHover();
       return;
     }
-    chartViewport = chartViewport.withTotalPoints(totalPoints);
+    chartViewport = synchronizeChartViewport(chartViewport, totalPoints);
     if (chartHoveredCandleIndex >= chartViewport.visiblePointCount()) {
       clearChartHover();
     }
+  }
+
+  /** 数据总量未变时直接复用当前视口，避免稳态每帧进入 ABI136 视口更新。 */
+  static PriceChartViewportV1 synchronizeChartViewport(
+      PriceChartViewportV1 current, int totalPoints) {
+    if (current == null) {
+      return PriceChartViewportV1.initial(totalPoints);
+    }
+    if (current.totalPoints() == totalPoints) {
+      return current;
+    }
+    return current.withTotalPoints(totalPoints);
+  }
+
+  List<PriceChartProjectedSeriesV1.CandleV1> visibleChartCandles(
+      List<PriceChartProjectedSeriesV1.CandleV1> allCandles) {
+    return chartWindowMemo.resolve(
+        allCandles, chartViewport.startIndex(), chartViewport.endExclusive());
+  }
+
+  List<PriceChartAxisModelV1.AxisTickV1> visibleChartAxisTicks(
+      List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles) {
+    return chartAxisTickMemo.resolve(visibleCandles);
   }
 
   List<PriceChartProjectedSeriesV1.CandleV1> projectedChartCandles(
@@ -5578,12 +5795,24 @@ final class TradingTerminalSessionController {
    */
   List<PriceChartProjectedSeriesV1.CandleV1> projectedCommodityCandles(
       ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
-    if (!productQuoteView.isPresent() || !containsCommodity(productQuoteView.get(), key)) {
+    if (!productQuoteView.isPresent()) {
+      return Collections.emptyList();
+    }
+    if (!Objects.equals(productQuoteViewHistoryKey, key)) {
       return Collections.emptyList();
     }
     ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.get();
-    if (view == commodityChartProjectionView && chartPeriod == commodityChartProjectionPeriod) {
+    if (commodityProjectionCacheMatches(
+        view,
+        key,
+        chartPeriod,
+        commodityChartProjectionView,
+        commodityChartProjectionKey,
+        commodityChartProjectionPeriod)) {
       return commodityChartProjectionCache;
+    }
+    if (!containsCommodity(view, key)) {
+      return Collections.emptyList();
     }
     List<PriceChartProjectedSeriesV1.SampleV1> samples =
         new ArrayList<PriceChartProjectedSeriesV1.SampleV1>();
@@ -5598,11 +5827,23 @@ final class TradingTerminalSessionController {
       samples.add(new PriceChartProjectedSeriesV1.SampleV1(bar.gameDay(), tick, bar.closeRaw()));
     }
     commodityChartProjectionView = view;
+    commodityChartProjectionKey = key;
     commodityChartProjectionPeriod = chartPeriod;
     commodityChartProjectionCache =
         PriceChartProjectedSeriesV1.project(
             samples, chartPeriod, ProductQuoteUiProvider.MAX_HISTORY_DAYS);
     return commodityChartProjectionCache;
+  }
+
+  /** 只有视图实例、商品键和周期同时一致时才复用商品日线投影。 */
+  static boolean commodityProjectionCacheMatches(
+      ProductQuoteUiProvider.ProductQuoteUiViewV1 view,
+      ProductQuoteUiProvider.ProductQuoteKeyV1 key,
+      PriceChartPeriodV1 period,
+      ProductQuoteUiProvider.ProductQuoteUiViewV1 cachedView,
+      ProductQuoteUiProvider.ProductQuoteKeyV1 cachedKey,
+      PriceChartPeriodV1 cachedPeriod) {
+    return view == cachedView && Objects.equals(key, cachedKey) && period == cachedPeriod;
   }
 
   /**
@@ -5630,7 +5871,7 @@ final class TradingTerminalSessionController {
 
   /** 价格轴视口只作用于当前可见窗口的渲染范围，避免不同标的共享旧的 Y 缩放。 */
   PriceChartPriceViewportV1.RangeV1 chartPriceRange(PriceChartRenderSeriesV1 series) {
-    return chartPriceViewport.apply(series.renderMinimumRaw(), series.renderMaximumRaw());
+    return chartPriceRangeMemo.resolve(chartPriceViewport, series);
   }
 
   List<PriceChartEventMarkerProjectionV1.InputV1> chartEventInputs(
@@ -5819,6 +6060,22 @@ final class TradingTerminalSessionController {
     ui().refreshChartReadoutLabel();
   }
 
+  /** 关闭工作站时释放当前图表派生对象与商品报价查找结果，禁止跨会话保留。 */
+  void clearChartHotpathCaches() {
+    chartWindowMemo.clear();
+    chartPriceRangeMemo.clear();
+    chartAxisTickMemo.clear();
+    chartReadoutTextMemo.clear();
+    productQuoteViewHistoryKey = null;
+    commodityChartProjectionKey = null;
+    commodityLegendView = null;
+    commodityLegendTextCache = null;
+    selectedCommodityQuoteView = null;
+    selectedCommodityQuoteKey = null;
+    selectedCommodityQuoteValue = null;
+    selectedCommodityQuoteResolved = false;
+  }
+
   String chartReadoutText() {
     // 玩家抬头只保留均线读数；视口范围与模型活动量属于内部诊断，不再暴露到界面。
     return chartMovingAverageText();
@@ -5827,13 +6084,18 @@ final class TradingTerminalSessionController {
   String chartIndicatorLegendText() {
     if (isCommodityWorkspaceActive()) {
       ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.orElse(null);
-      return productLabel("sxb.ui.commodity.chart.real_daily", "REAL DAILY OHLC", "真实日线 OHLC")
-          + "   "
-          + productLabel("sxb.ui.commodity.daily_bars", "DAILY BARS", "日线")
-          + " "
-          + (view == null ? 0 : view.history().size())
-          + "   "
-          + productLabel("sxb.ui.commodity.no_volume_short", "NO VOLUME", "无成交量");
+      if (view != commodityLegendView || commodityLegendTextCache == null) {
+        commodityLegendView = view;
+        commodityLegendTextCache =
+            productLabel("sxb.ui.commodity.chart.real_daily", "REAL DAILY OHLC", "真实日线 OHLC")
+                + "   "
+                + productLabel("sxb.ui.commodity.daily_bars", "DAILY BARS", "日线")
+                + " "
+                + (view == null ? 0 : view.history().size())
+                + "   "
+                + productLabel("sxb.ui.commodity.no_volume_short", "NO VOLUME", "无成交量");
+      }
+      return commodityLegendTextCache;
     }
     if ((!displaySnapshot().isPresent() && !isCommodityWorkspaceActive())
         || workstationChartInstrumentId == null) {
@@ -6000,12 +6262,17 @@ final class TradingTerminalSessionController {
       return "";
     }
     PriceChartRenderSeriesV1 series = chartRenderSeries(candles);
-    return "   MA5 "
-        + lastIndicatorValue(series.movingAverage5(), true)
-        + "   MA10 "
-        + lastIndicatorValue(series.movingAverage10(), true)
-        + "   MA20 "
-        + lastIndicatorValue(series.movingAverage20(), true);
+    if (!chartReadoutTextMemo.matches(series)) {
+      chartReadoutTextMemo.store(
+          series,
+          "   MA5 "
+              + lastIndicatorValue(series.movingAverage5(), true)
+              + "   MA10 "
+              + lastIndicatorValue(series.movingAverage10(), true)
+              + "   MA20 "
+              + lastIndicatorValue(series.movingAverage20(), true));
+    }
+    return chartReadoutTextMemo.value();
   }
 
   static List<PriceChartAxisModelV1.AxisTickV1> chartAxisTicks(

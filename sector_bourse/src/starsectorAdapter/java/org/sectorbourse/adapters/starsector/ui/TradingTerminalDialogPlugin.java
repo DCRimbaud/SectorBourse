@@ -492,6 +492,10 @@ public final class TradingTerminalDialogPlugin
 
   private float lastChartDrawHeight;
 
+  /** 商品图表稳态绘制只保留当前几何、内容与光标的派生快照。 */
+  private final WorkstationChartDrawCacheV1 workstationChartDrawCache =
+      new WorkstationChartDrawCacheV1();
+
   /** 常驻游标/视口读数标签，避免十字光标移动时重建整个图表区域。 */
   private LabelAPI chartReadoutLabel;
 
@@ -857,6 +861,7 @@ public final class TradingTerminalDialogPlugin
     session.commodityBookReadError = null;
     session.commodityBookRefreshRequested = false;
     session.productQuoteView = Optional.empty();
+    session.productQuoteViewHistoryKey = null;
     session.productQuoteRefreshRequested = session.productQuoteProvider.isPresent();
     session.productQuoteReadError = null;
     session.dividendProjection = Optional.empty();
@@ -866,6 +871,7 @@ public final class TradingTerminalDialogPlugin
     session.dividendActionMessage = null;
     session.dividendActionMessageError = false;
     session.commodityChartProjectionView = null;
+    session.commodityChartProjectionKey = null;
     session.commodityChartProjectionPeriod = null;
     session.commodityChartProjectionCache = Collections.emptyList();
     this.lastWorkstationRefreshNanos = System.nanoTime();
@@ -1454,6 +1460,7 @@ public final class TradingTerminalDialogPlugin
     chartReadoutLabel = null;
     chartAxisLabels = Collections.emptyList();
     chartPriceAxisLabels = Collections.emptyList();
+    workstationChartDrawCache.clear();
     session.businessTitleSnapshot = null;
     session.businessTitleCache.clear();
     chartIndicatorLegendLabel = null;
@@ -1528,6 +1535,7 @@ public final class TradingTerminalDialogPlugin
     session.chartProjectionInstrumentId = null;
     session.chartProjectionPeriod = null;
     session.chartProjectionCache = Collections.emptyList();
+    session.clearChartHotpathCaches();
     session.chartRenderSource = null;
     session.chartRenderStartIndex = -1;
     session.chartRenderEndIndex = -1;
@@ -10790,8 +10798,7 @@ public final class TradingTerminalDialogPlugin
     }
     session.ensureChartViewport(instrumentId, allCandles.size());
     List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles =
-        allCandles.subList(
-            session.chartViewport.startIndex(), session.chartViewport.endExclusive());
+        session.visibleChartCandles(allCandles);
     PriceChartVerticalBudgetV1 verticalBudget =
         PriceChartVerticalBudgetV1.resolve(
             height,
@@ -11771,8 +11778,7 @@ public final class TradingTerminalDialogPlugin
     }
     session.ensureChartViewport(chartIdentity, allCandles.size());
     List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles =
-        allCandles.subList(
-            session.chartViewport.startIndex(), session.chartViewport.endExclusive());
+        session.visibleChartCandles(allCandles);
     if (visibleCandles.isEmpty()) {
       session.workstationChartVisible = false;
       session.workstationChartInstrumentId = null;
@@ -14421,28 +14427,23 @@ public final class TradingTerminalDialogPlugin
         || workstationPosition == null
         || (!session.displaySnapshot().isPresent() && !session.isCommodityWorkspaceActive())
         || session.workstationChartInstrumentId == null) {
+      workstationChartDrawCache.clear();
       return;
     }
     List<PriceChartProjectedSeriesV1.CandleV1> allCandles = session.currentChartCandles();
     if (allCandles.isEmpty()) {
+      workstationChartDrawCache.clear();
       return;
     }
     session.ensureChartViewport(session.workstationChartInstrumentId, allCandles.size());
     List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles =
-        allCandles.subList(
-            session.chartViewport.startIndex(), session.chartViewport.endExclusive());
-    long chartTick =
-        session.isCommodityWorkspaceActive()
-            ? session
-                .selectedCommodityQuote()
-                .map(ProductQuoteUiProvider.ProductQuoteV1::tick)
-                .orElse(-1L)
-            : session.displaySnapshot().isPresent()
-                ? TradingTerminalSessionController.marketForInstrument(
-                        session.displaySnapshot().get(), session.workstationChartInstrumentId)
-                    .map(value -> value.snapshot().tick())
-                    .orElse(-1L)
-                : -1L;
+        session.visibleChartCandles(allCandles);
+    if (visibleCandles.isEmpty()) {
+      workstationChartDrawCache.clear();
+      return;
+    }
+    ProductQuoteUiProvider.ProductQuoteV1 selectedQuote = session.selectedCommodityQuoteOrNull();
+    long chartTick = selectedQuote == null ? -1L : selectedQuote.tick();
     if (allCandles.size() != lastLoggedChartPointCount
         || chartTick != lastLoggedChartTick
         || !session.workstationChartInstrumentId.equals(lastLoggedChartInstrumentId)) {
@@ -14459,125 +14460,51 @@ public final class TradingTerminalDialogPlugin
               + " mode="
               + session.chartMode);
     }
-    float absoluteX = workstationPosition.getX() + workstationChartX + 12f;
-    float panelBottom =
-        workstationPosition.getY()
-            + workstationPosition.getHeight()
-            - workstationChartY
-            - workstationChartHeight;
-    PriceChartVerticalBudgetV1 verticalBudget =
-        PriceChartVerticalBudgetV1.resolve(
+    ChartFrameGeometryV1 geometry =
+        workstationChartDrawCache.frameGeometry(
+            workstationPosition.getX(),
+            workstationPosition.getY(),
+            workstationPosition.getWidth(),
+            workstationPosition.getHeight(),
+            workstationChartX,
+            workstationChartY,
+            session.workstationChartWidth,
             workstationChartHeight,
             !session.isCommodityWorkspaceActive()
                 && session.chartIndicator != PriceChartIndicatorV1.NONE,
             !session.isCommodityWorkspaceActive() && session.chartVolumeVisible);
-    float chartBottom = panelBottom + verticalBudget.bottomInset();
-    float chartTop = panelBottom + workstationChartHeight - verticalBudget.topInset();
-    float chartWidth = Math.max(20f, session.workstationChartWidth - 112f);
-    if (chartTop <= chartBottom) {
+    if (geometry == null) {
       return;
     }
-    float indicatorHeight = verticalBudget.indicatorHeight();
-    float volumeHeight = verticalBudget.volumeHeight();
-    float volumeBottom = chartBottom + (indicatorHeight > 0f ? indicatorHeight + 6f : 0f);
-    float chartPlotBottom = volumeBottom + (volumeHeight > 0f ? volumeHeight + 6f : 0f);
-    if (chartPlotBottom >= chartTop) {
-      return;
-    }
-    lastChartDrawX = absoluteX;
-    lastChartDrawBottom = chartPlotBottom;
-    lastChartDrawWidth = chartWidth;
-    lastChartDrawHeight = chartTop - chartPlotBottom;
+    lastChartDrawX = geometry.absoluteX;
+    lastChartDrawBottom = geometry.chartPlotBottom;
+    lastChartDrawWidth = geometry.chartWidth;
+    lastChartDrawHeight = geometry.chartTop - geometry.chartPlotBottom;
     PriceChartRenderSeriesV1 renderSeries = session.chartRenderSeries(allCandles);
     PriceChartPriceViewportV1.RangeV1 priceRange = session.chartPriceRange(renderSeries);
-    long minimum = priceRange.minimum();
-    long span = priceRange.span();
+    WorkstationChartPlanV1 plan =
+        workstationChartDrawCache.plan(
+            allCandles,
+            visibleCandles,
+            session.chartViewport,
+            renderSeries,
+            session.chartPriceViewport,
+            priceRange,
+            session.workstationChartInstrumentId,
+            session.chartMode,
+            session.chartIndicator,
+            geometry,
+            session.directionUp.getRGB(),
+            session.directionDown.getRGB());
+    if (plan == null) {
+      return;
+    }
     GL11.glPushAttrib(
         GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT | GL11.GL_SCISSOR_BIT);
     GL11.glEnable(GL11.GL_SCISSOR_TEST);
     GL11.glScissor(
-        Math.max(0, (int) absoluteX),
-        Math.max(0, (int) chartBottom),
-        Math.max(1, (int) chartWidth),
-        Math.max(1, (int) (chartTop - chartBottom)));
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
-    GL11.glDisable(GL11.GL_TEXTURE_2D);
-    GL11.glEnable(GL11.GL_BLEND);
-    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    GL11.glLineWidth(runtimeLineWidth(1f));
-    GL11.glBegin(GL11.GL_LINES);
-    GL11.glColor4f(
-        WORKSTATION_GRID.getRed() / 255f,
-        WORKSTATION_GRID.getGreen() / 255f,
-        WORKSTATION_GRID.getBlue() / 255f,
-        alphaMult * 0.38f);
-    for (int line = 0; line <= 4; line++) {
-      float y = chartPlotBottom + (chartTop - chartPlotBottom) * line / 4f;
-      GL11.glVertex2f(absoluteX, y);
-      GL11.glVertex2f(absoluteX + chartWidth, y);
-    }
-    GL11.glColor4f(
-        WORKSTATION_GRID.getRed() / 255f,
-        WORKSTATION_GRID.getGreen() / 255f,
-        WORKSTATION_GRID.getBlue() / 255f,
-        alphaMult * 0.24f);
-    for (int line = 1; line < 6; line++) {
-      float x = absoluteX + chartWidth * line / 6f;
-      GL11.glVertex2f(x, chartPlotBottom);
-      GL11.glVertex2f(x, chartTop);
-    }
-    GL11.glEnd();
-    GL11.glPopAttrib();
-    boolean flatPriceSpan = renderSeries.minimumRaw() == renderSeries.maximumRaw();
-    if (session.chartMode == ChartMode.CANDLE) {
-      // 单样本或横盘也必须交给蜡烛绘制器，至少保留真实开收中点扩展后的实体和影线。
-      drawCandleChart(
-          visibleCandles,
-          absoluteX,
-          chartPlotBottom,
-          chartWidth,
-          chartTop - chartPlotBottom,
-          minimum,
-          span,
-          alphaMult);
-    } else if (visibleCandles.size() == 1) {
-      // 单个已提交价格点没有横向跨度，绘制水平参考线，避免产生无限 GL 坐标或不可见的零长度线段。
-      float y = chartPlotBottom + (chartTop - chartPlotBottom) * 0.5f;
-      drawLine(absoluteX, y, absoluteX + chartWidth, y, WORKSTATION_ACCENT, alphaMult);
-    } else {
-      GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
-      GL11.glDisable(GL11.GL_TEXTURE_2D);
-      GL11.glEnable(GL11.GL_BLEND);
-      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-      GL11.glColor4f(
-          WORKSTATION_ACCENT.getRed() / 255f,
-          WORKSTATION_ACCENT.getGreen() / 255f,
-          WORKSTATION_ACCENT.getBlue() / 255f,
-          alphaMult);
-      GL11.glLineWidth(runtimeLineWidth(2f));
-      GL11.glBegin(GL11.GL_LINE_STRIP);
-      for (int index = 0; index < visibleCandles.size(); index++) {
-        float x =
-            PriceChartBarGeometryV1.centerX(absoluteX, chartWidth, visibleCandles.size(), index);
-        float normalized =
-            span == 0L ? 0.5f : (visibleCandles.get(index).close() - minimum) / (float) span;
-        float y = chartPlotBottom + (chartTop - chartPlotBottom) * normalized;
-        GL11.glVertex2f(x, y);
-      }
-      GL11.glEnd();
-      GL11.glPopAttrib();
-    }
-    if (!flatPriceSpan) {
-      drawMovingAverageChart(
-          renderSeries,
-          absoluteX,
-          chartPlotBottom,
-          chartWidth,
-          chartTop - chartPlotBottom,
-          minimum,
-          span,
-          alphaMult);
-    }
+        geometry.scissorX, geometry.scissorY, geometry.scissorWidth, geometry.scissorHeight);
+    plan.paint(GL_WORKSTATION_CHART_PAINT_TARGET, alphaMult);
     if (!session.isCommodityWorkspaceActive() && session.displaySnapshot().isPresent()) {
       drawChartEventMarkers(
           session.displaySnapshot().get(),
@@ -14585,132 +14512,60 @@ public final class TradingTerminalDialogPlugin
           session.chartViewport.startIndex(),
           session.chartViewport.endExclusive(),
           visibleCandles,
-          absoluteX,
-          chartPlotBottom,
-          chartTop,
-          chartWidth,
-          minimum,
-          span,
+          geometry.absoluteX,
+          geometry.chartPlotBottom,
+          geometry.chartTop,
+          geometry.chartWidth,
+          plan.rangeMinimum,
+          plan.rangeSpan,
           alphaMult);
       drawChartOverlays(
           session.displaySnapshot().get(),
           session.workstationChartInstrumentId,
           chartTick,
           visibleCandles,
-          absoluteX,
-          chartPlotBottom,
-          chartWidth,
-          chartTop - chartPlotBottom,
-          minimum,
-          span,
+          geometry.absoluteX,
+          geometry.chartPlotBottom,
+          geometry.chartWidth,
+          geometry.chartTop - geometry.chartPlotBottom,
+          plan.rangeMinimum,
+          plan.rangeSpan,
           alphaMult);
     }
-    if (session.chartCrosshairVisible) {
-      drawLine(
-          session.chartCrosshairX,
-          chartPlotBottom,
-          session.chartCrosshairX,
-          chartTop,
-          WORKSTATION_MUTED,
-          alphaMult * 0.9f);
-      drawLine(
-          absoluteX,
-          session.chartCrosshairY,
-          absoluteX + chartWidth,
-          session.chartCrosshairY,
-          WORKSTATION_MUTED,
-          alphaMult * 0.9f);
+    WorkstationChartCursorPlanV1 cursor =
+        workstationChartDrawCache.cursor(
+            plan, session.chartCrosshairVisible, session.chartCrosshairX, session.chartCrosshairY);
+    if (cursor != null) {
+      cursor.paint(GL_WORKSTATION_CHART_PAINT_TARGET, alphaMult);
     }
-    if (indicatorHeight > 0f) {
+    if (geometry.indicatorHeight > 0f) {
       drawTechnicalIndicator(
           renderSeries,
           session.chartIndicator,
-          absoluteX,
-          chartBottom,
-          chartWidth,
-          indicatorHeight,
+          geometry.absoluteX,
+          geometry.chartBottom,
+          geometry.chartWidth,
+          geometry.indicatorHeight,
           session.chartViewport.startIndex(),
           session.chartViewport.visiblePointCount(),
           alphaMult);
     }
-    if (volumeHeight > 0f) {
+    if (geometry.volumeHeight > 0f) {
       drawMarketActivityVolume(
-          visibleCandles, absoluteX, volumeBottom, chartWidth, volumeHeight, alphaMult);
+          visibleCandles,
+          geometry.absoluteX,
+          geometry.volumeBottom,
+          geometry.chartWidth,
+          geometry.volumeHeight,
+          alphaMult);
     }
     GL11.glDisable(GL11.GL_SCISSOR_TEST);
     GL11.glPopAttrib();
   }
 
-  private void drawCandleChart(
-      List<PriceChartProjectedSeriesV1.CandleV1> candles,
-      float chartX,
-      float chartBottom,
-      float chartWidth,
-      float chartHeight,
-      long minimum,
-      long span,
-      float alphaMult) {
-    float spacing = PriceChartBarGeometryV1.spacing(chartWidth, candles.size());
-    float plotStart = chartX;
-    float bodyWidth = PriceChartBarGeometryV1.candleBodyWidth(spacing);
-    // 全量缩放时每条蜡烛仍绘制，但把每个蜡烛的 glPushAttrib/glBegin 合并成一次批处理。
-    // 逐根 K 线调用两次独立绘制 helper，在 5000 根样本时会产生上万次状态切换。
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
-    GL11.glDisable(GL11.GL_TEXTURE_2D);
-    GL11.glEnable(GL11.GL_BLEND);
-    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    GL11.glLineWidth(runtimeLineWidth(1f));
-    GL11.glBegin(GL11.GL_LINES);
-    for (int direction : CANDLE_BATCH_DIRECTIONS) {
-      Color color = directionColor(direction);
-      GL11.glColor4f(
-          color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f, alphaMult);
-      for (int index = 0; index < candles.size(); index++) {
-        PriceChartProjectedSeriesV1.CandleV1 candle = candles.get(index);
-        if (candleDirection(candles, index) != direction) {
-          continue;
-        }
-        float x = PriceChartBarGeometryV1.centerX(plotStart, chartWidth, candles.size(), index);
-        float highY = chartY(candle.high(), chartBottom, chartHeight, minimum, span);
-        float lowY = chartY(candle.low(), chartBottom, chartHeight, minimum, span);
-        GL11.glVertex2f(x, lowY);
-        GL11.glVertex2f(x, highY);
-      }
-    }
-    GL11.glEnd();
-    GL11.glBegin(GL11.GL_QUADS);
-    for (int direction : CANDLE_BATCH_DIRECTIONS) {
-      Color color = directionColor(direction);
-      GL11.glColor4f(
-          color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f, alphaMult);
-      for (int index = 0; index < candles.size(); index++) {
-        PriceChartProjectedSeriesV1.CandleV1 candle = candles.get(index);
-        if (candleDirection(candles, index) != direction) {
-          continue;
-        }
-        float x = PriceChartBarGeometryV1.centerX(plotStart, chartWidth, candles.size(), index);
-        float openY = chartY(candle.open(), chartBottom, chartHeight, minimum, span);
-        float closeY = chartY(candle.close(), chartBottom, chartHeight, minimum, span);
-        float actualBottom = Math.min(openY, closeY);
-        float actualHeight = Math.abs(openY - closeY);
-        // 最小可见高度围绕真实开收中点扩展，不能只向上补足，否则下跌蜡烛会被画成上涨形状。
-        float bodyHeight = Math.max(3f, actualHeight);
-        float bodyBottom =
-            actualHeight >= 3f
-                ? actualBottom
-                : Math.max(chartBottom, (openY + closeY) * 0.5f - bodyHeight * 0.5f);
-        bodyBottom =
-            Math.max(chartBottom, Math.min(chartBottom + chartHeight - bodyHeight, bodyBottom));
-        float left = x - bodyWidth / 2f;
-        float right = left + bodyWidth;
-        GL11.glVertex2f(left, bodyBottom);
-        GL11.glVertex2f(right, bodyBottom);
-        GL11.glVertex2f(right, bodyBottom + bodyHeight);
-        GL11.glVertex2f(left, bodyBottom + bodyHeight);
-      }
-    }
-    GL11.glEnd();
-    GL11.glPopAttrib();
+  private static void drawCandleChart(
+      WorkstationChartPlanV1 plan, WorkstationChartPaintTargetV1 target, float alphaMult) {
+    target.drawChartCandles(plan, alphaMult);
   }
 
   /** 绘制模型市场活动量柱；量纲只用于图表比较，不能反向解释为可成交深度。 */
@@ -14773,90 +14628,848 @@ public final class TradingTerminalDialogPlugin
   }
 
   private static void drawMovingAverageChart(
-      PriceChartRenderSeriesV1 series,
-      float chartX,
-      float chartBottom,
-      float chartWidth,
-      float chartHeight,
-      long minimum,
-      long span,
-      float alphaMult) {
-    int size = series.closes().size();
-    drawMovingAverageSeries(
-        series.movingAverage5(),
-        WORKSTATION_MA5,
-        chartX,
-        chartBottom,
-        chartWidth,
-        chartHeight,
-        size,
-        minimum,
-        span,
-        alphaMult);
-    drawMovingAverageSeries(
-        series.movingAverage10(),
-        WORKSTATION_MA10,
-        chartX,
-        chartBottom,
-        chartWidth,
-        chartHeight,
-        size,
-        minimum,
-        span,
-        alphaMult);
-    drawMovingAverageSeries(
-        series.movingAverage20(),
-        WORKSTATION_MA20,
-        chartX,
-        chartBottom,
-        chartWidth,
-        chartHeight,
-        size,
-        minimum,
-        span,
-        alphaMult);
+      WorkstationChartPlanV1 plan, WorkstationChartPaintTargetV1 target, float alphaMult) {
+    target.drawChartMovingAverage(plan.movingAverage5, alphaMult);
+    target.drawChartMovingAverage(plan.movingAverage10, alphaMult);
+    target.drawChartMovingAverage(plan.movingAverage20, alphaMult);
   }
 
-  private static void drawMovingAverageSeries(
+  /** 当前图表可见窗口与显示几何的不可变快照；缓存只替换当前一份，不按帧累积。 */
+  static final class WorkstationChartPlanV1 {
+    final List<PriceChartProjectedSeriesV1.CandleV1> allCandles;
+    final List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles;
+    final PriceChartViewportV1 viewport;
+    final PriceChartRenderSeriesV1 renderSeries;
+    final PriceChartPriceViewportV1 priceViewport;
+    final String instrumentId;
+    final ChartMode chartMode;
+    final PriceChartIndicatorV1 chartIndicator;
+    final ChartFrameGeometryV1 geometry;
+    final int directionUpRgb;
+    final int directionDownRgb;
+    final int directionNeutralRgb;
+    final int gridRgb;
+    final int accentRgb;
+    final long rangeMinimum;
+    final long rangeSpan;
+    final float[] gridHorizontalVertices;
+    final float[] gridVerticalVertices;
+    final WorkstationCandleGeometryV1 positiveCandles;
+    final WorkstationCandleGeometryV1 negativeCandles;
+    final WorkstationCandleGeometryV1 neutralCandles;
+    final float[] priceLineVertices;
+    final float singleLineY;
+    final boolean flatPriceSpan;
+    final WorkstationMovingAverageGeometryV1 movingAverage5;
+    final WorkstationMovingAverageGeometryV1 movingAverage10;
+    final WorkstationMovingAverageGeometryV1 movingAverage20;
+
+    private WorkstationChartPlanV1(
+        List<PriceChartProjectedSeriesV1.CandleV1> allCandles,
+        List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles,
+        PriceChartViewportV1 viewport,
+        PriceChartRenderSeriesV1 renderSeries,
+        PriceChartPriceViewportV1 priceViewport,
+        String instrumentId,
+        ChartMode chartMode,
+        PriceChartIndicatorV1 chartIndicator,
+        ChartFrameGeometryV1 geometry,
+        int directionUpRgb,
+        int directionDownRgb,
+        int directionNeutralRgb,
+        int gridRgb,
+        int accentRgb,
+        long rangeMinimum,
+        long rangeSpan,
+        float[] gridHorizontalVertices,
+        float[] gridVerticalVertices,
+        WorkstationCandleGeometryV1 positiveCandles,
+        WorkstationCandleGeometryV1 negativeCandles,
+        WorkstationCandleGeometryV1 neutralCandles,
+        float[] priceLineVertices,
+        float singleLineY,
+        boolean flatPriceSpan,
+        WorkstationMovingAverageGeometryV1 movingAverage5,
+        WorkstationMovingAverageGeometryV1 movingAverage10,
+        WorkstationMovingAverageGeometryV1 movingAverage20) {
+      this.allCandles = allCandles;
+      this.visibleCandles = visibleCandles;
+      this.viewport = viewport;
+      this.renderSeries = renderSeries;
+      this.priceViewport = priceViewport;
+      this.instrumentId = instrumentId;
+      this.chartMode = chartMode;
+      this.chartIndicator = chartIndicator;
+      this.geometry = geometry;
+      this.directionUpRgb = directionUpRgb;
+      this.directionDownRgb = directionDownRgb;
+      this.directionNeutralRgb = directionNeutralRgb;
+      this.gridRgb = gridRgb;
+      this.accentRgb = accentRgb;
+      this.rangeMinimum = rangeMinimum;
+      this.rangeSpan = rangeSpan;
+      this.gridHorizontalVertices = gridHorizontalVertices;
+      this.gridVerticalVertices = gridVerticalVertices;
+      this.positiveCandles = positiveCandles;
+      this.negativeCandles = negativeCandles;
+      this.neutralCandles = neutralCandles;
+      this.priceLineVertices = priceLineVertices;
+      this.singleLineY = singleLineY;
+      this.flatPriceSpan = flatPriceSpan;
+      this.movingAverage5 = movingAverage5;
+      this.movingAverage10 = movingAverage10;
+      this.movingAverage20 = movingAverage20;
+    }
+
+    private boolean matches(
+        List<PriceChartProjectedSeriesV1.CandleV1> nextAllCandles,
+        List<PriceChartProjectedSeriesV1.CandleV1> nextVisibleCandles,
+        PriceChartViewportV1 nextViewport,
+        PriceChartRenderSeriesV1 nextRenderSeries,
+        PriceChartPriceViewportV1 nextPriceViewport,
+        PriceChartPriceViewportV1.RangeV1 nextPriceRange,
+        String nextInstrumentId,
+        ChartMode nextChartMode,
+        PriceChartIndicatorV1 nextChartIndicator,
+        ChartFrameGeometryV1 nextGeometry,
+        int nextDirectionUpRgb,
+        int nextDirectionDownRgb) {
+      return allCandles == nextAllCandles
+          && visibleCandles == nextVisibleCandles
+          && viewport == nextViewport
+          && renderSeries == nextRenderSeries
+          && priceViewport == nextPriceViewport
+          && rangeMinimum == nextPriceRange.minimum()
+          && rangeSpan == nextPriceRange.span()
+          && Objects.equals(instrumentId, nextInstrumentId)
+          && chartMode == nextChartMode
+          && chartIndicator == nextChartIndicator
+          && geometry == nextGeometry
+          && directionUpRgb == nextDirectionUpRgb
+          && directionDownRgb == nextDirectionDownRgb;
+    }
+
+    private static WorkstationChartPlanV1 build(
+        List<PriceChartProjectedSeriesV1.CandleV1> allCandles,
+        List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles,
+        PriceChartViewportV1 viewport,
+        PriceChartRenderSeriesV1 renderSeries,
+        PriceChartPriceViewportV1 priceViewport,
+        PriceChartPriceViewportV1.RangeV1 priceRange,
+        String instrumentId,
+        ChartMode chartMode,
+        PriceChartIndicatorV1 chartIndicator,
+        ChartFrameGeometryV1 geometry,
+        int directionUpRgb,
+        int directionDownRgb) {
+      int neutralRgb = Color.LIGHT_GRAY.getRGB();
+      int gridRgb = WORKSTATION_GRID.getRGB();
+      int accentRgb = WORKSTATION_ACCENT.getRGB();
+      long minimum = priceRange.minimum();
+      long span = priceRange.span();
+      float chartHeight = geometry.chartTop - geometry.chartPlotBottom;
+      float[] gridHorizontal = new float[5 * 4];
+      int horizontalOffset = 0;
+      for (int line = 0; line <= 4; line++) {
+        float y = geometry.chartPlotBottom + chartHeight * line / 4f;
+        gridHorizontal[horizontalOffset++] = geometry.absoluteX;
+        gridHorizontal[horizontalOffset++] = y;
+        gridHorizontal[horizontalOffset++] = geometry.absoluteX + geometry.chartWidth;
+        gridHorizontal[horizontalOffset++] = y;
+      }
+      float[] gridVertical = new float[5 * 4];
+      int verticalOffset = 0;
+      for (int line = 1; line < 6; line++) {
+        float x = geometry.absoluteX + geometry.chartWidth * line / 6f;
+        gridVertical[verticalOffset++] = x;
+        gridVertical[verticalOffset++] = geometry.chartPlotBottom;
+        gridVertical[verticalOffset++] = x;
+        gridVertical[verticalOffset++] = geometry.chartTop;
+      }
+      WorkstationCandleGeometryV1 positive = WorkstationCandleGeometryV1.EMPTY;
+      WorkstationCandleGeometryV1 negative = WorkstationCandleGeometryV1.EMPTY;
+      WorkstationCandleGeometryV1 neutral = WorkstationCandleGeometryV1.EMPTY;
+      float[] priceLineVertices = null;
+      float singleLineY = 0f;
+      if (chartMode == ChartMode.CANDLE) {
+        for (int direction : CANDLE_BATCH_DIRECTIONS) {
+          WorkstationCandleGeometryV1 batch =
+              buildWorkstationCandleGeometry(
+                  visibleCandles,
+                  direction,
+                  geometry.absoluteX,
+                  geometry.chartPlotBottom,
+                  geometry.chartWidth,
+                  chartHeight,
+                  minimum,
+                  span);
+          if (direction > 0) {
+            positive = batch;
+          } else if (direction < 0) {
+            negative = batch;
+          } else {
+            neutral = batch;
+          }
+        }
+      } else if (visibleCandles.size() == 1) {
+        singleLineY = geometry.chartPlotBottom + chartHeight * 0.5f;
+      } else {
+        priceLineVertices = new float[visibleCandles.size() * 2];
+        int offset = 0;
+        for (int index = 0; index < visibleCandles.size(); index++) {
+          float x =
+              PriceChartBarGeometryV1.centerX(
+                  geometry.absoluteX, geometry.chartWidth, visibleCandles.size(), index);
+          float normalized =
+              span == 0L ? 0.5f : (visibleCandles.get(index).close() - minimum) / (float) span;
+          priceLineVertices[offset++] = x;
+          priceLineVertices[offset++] = geometry.chartPlotBottom + chartHeight * normalized;
+        }
+      }
+      boolean flatPriceSpan = renderSeries.minimumRaw() == renderSeries.maximumRaw();
+      WorkstationMovingAverageGeometryV1 movingAverage5 = WorkstationMovingAverageGeometryV1.EMPTY;
+      WorkstationMovingAverageGeometryV1 movingAverage10 = WorkstationMovingAverageGeometryV1.EMPTY;
+      WorkstationMovingAverageGeometryV1 movingAverage20 = WorkstationMovingAverageGeometryV1.EMPTY;
+      if (!flatPriceSpan) {
+        int seriesSize = renderSeries.closes().size();
+        movingAverage5 =
+            buildWorkstationMovingAverageGeometry(
+                renderSeries.movingAverage5(),
+                seriesSize,
+                WORKSTATION_MA5.getRGB(),
+                geometry.absoluteX,
+                geometry.chartPlotBottom,
+                geometry.chartWidth,
+                chartHeight,
+                minimum,
+                span);
+        movingAverage10 =
+            buildWorkstationMovingAverageGeometry(
+                renderSeries.movingAverage10(),
+                seriesSize,
+                WORKSTATION_MA10.getRGB(),
+                geometry.absoluteX,
+                geometry.chartPlotBottom,
+                geometry.chartWidth,
+                chartHeight,
+                minimum,
+                span);
+        movingAverage20 =
+            buildWorkstationMovingAverageGeometry(
+                renderSeries.movingAverage20(),
+                seriesSize,
+                WORKSTATION_MA20.getRGB(),
+                geometry.absoluteX,
+                geometry.chartPlotBottom,
+                geometry.chartWidth,
+                chartHeight,
+                minimum,
+                span);
+      }
+      return new WorkstationChartPlanV1(
+          allCandles,
+          visibleCandles,
+          viewport,
+          renderSeries,
+          priceViewport,
+          instrumentId,
+          chartMode,
+          chartIndicator,
+          geometry,
+          directionUpRgb,
+          directionDownRgb,
+          neutralRgb,
+          gridRgb,
+          accentRgb,
+          minimum,
+          span,
+          gridHorizontal,
+          gridVertical,
+          positive,
+          negative,
+          neutral,
+          priceLineVertices,
+          singleLineY,
+          flatPriceSpan,
+          movingAverage5,
+          movingAverage10,
+          movingAverage20);
+    }
+
+    void paint(WorkstationChartPaintTargetV1 target, float alphaMult) {
+      target.drawChartGrid(this, alphaMult);
+      if (chartMode == ChartMode.CANDLE) {
+        // 单样本或横盘也必须交给蜡烛绘制器，至少保留真实开收中点扩展后的实体和影线。
+        drawCandleChart(this, target, alphaMult);
+      } else if (visibleCandles.size() == 1) {
+        // 单个已提交价格点没有横向跨度，绘制水平参考线，避免产生无限 GL 坐标或不可见的零长度线段。
+        target.drawChartSinglePriceLine(this, alphaMult);
+      } else {
+        target.drawChartLineSeries(this, alphaMult);
+      }
+      if (!flatPriceSpan) {
+        drawMovingAverageChart(this, target, alphaMult);
+      }
+    }
+  }
+
+  /** 单个方向的蜡烛影线与实体顶点；按方向聚集后保持逐蜡烛索引顺序。 */
+  static final class WorkstationCandleGeometryV1 {
+    static final WorkstationCandleGeometryV1 EMPTY =
+        new WorkstationCandleGeometryV1(new float[0], new float[0]);
+
+    final float[] wicks;
+    final float[] bodies;
+
+    WorkstationCandleGeometryV1(float[] wicks, float[] bodies) {
+      this.wicks = wicks;
+      this.bodies = bodies;
+    }
+  }
+
+  /** 一条均线的连续段顶点及每段长度；缺失值仍保持断线。 */
+  static final class WorkstationMovingAverageGeometryV1 {
+    static final WorkstationMovingAverageGeometryV1 EMPTY =
+        new WorkstationMovingAverageGeometryV1(0, new float[0], new int[0]);
+
+    final int rgb;
+    final float[] vertices;
+    final int[] runLengths;
+
+    WorkstationMovingAverageGeometryV1(int rgb, float[] vertices, int[] runLengths) {
+      this.rgb = rgb;
+      this.vertices = vertices;
+      this.runLengths = runLengths;
+    }
+  }
+
+  /** 当前刻度区域尺寸、主图/副图分隔和裁剪框；同输入复用同一对象。 */
+  static final class ChartFrameGeometryV1 {
+    final float absoluteX;
+    final float chartBottom;
+    final float chartTop;
+    final float chartWidth;
+    final float chartPlotBottom;
+    final float indicatorHeight;
+    final float volumeHeight;
+    final float volumeBottom;
+    final int scissorX;
+    final int scissorY;
+    final int scissorWidth;
+    final int scissorHeight;
+
+    ChartFrameGeometryV1(
+        float absoluteX,
+        float chartBottom,
+        float chartTop,
+        float chartWidth,
+        float chartPlotBottom,
+        float indicatorHeight,
+        float volumeHeight,
+        float volumeBottom,
+        int scissorX,
+        int scissorY,
+        int scissorWidth,
+        int scissorHeight) {
+      this.absoluteX = absoluteX;
+      this.chartBottom = chartBottom;
+      this.chartTop = chartTop;
+      this.chartWidth = chartWidth;
+      this.chartPlotBottom = chartPlotBottom;
+      this.indicatorHeight = indicatorHeight;
+      this.volumeHeight = volumeHeight;
+      this.volumeBottom = volumeBottom;
+      this.scissorX = scissorX;
+      this.scissorY = scissorY;
+      this.scissorWidth = scissorWidth;
+      this.scissorHeight = scissorHeight;
+    }
+  }
+
+  /** 仅保存当前图表计划、几何和十字光标；命中失败或尺寸非法时清空引用。 */
+  static final class WorkstationChartDrawCacheV1 {
+    private boolean frameResolved;
+    private float panelX;
+    private float panelY;
+    private float panelWidth;
+    private float panelHeight;
+    private float chartOffsetX;
+    private float chartOffsetY;
+    private float chartAllocatedWidth;
+    private float chartAllocatedHeight;
+    private boolean indicatorRequested;
+    private boolean volumeRequested;
+    private ChartFrameGeometryV1 frameGeometry;
+    private WorkstationChartPlanV1 plan;
+    private WorkstationChartCursorPlanV1 cursor;
+    private int frameGeometryBuildCount;
+    private int planBuildCount;
+    private int cursorBuildCount;
+
+    ChartFrameGeometryV1 frameGeometry(
+        float nextPanelX,
+        float nextPanelY,
+        float nextPanelWidth,
+        float nextPanelHeight,
+        float nextChartOffsetX,
+        float nextChartOffsetY,
+        float nextChartAllocatedWidth,
+        float nextChartAllocatedHeight,
+        boolean nextIndicatorRequested,
+        boolean nextVolumeRequested) {
+      if (frameResolved
+          && sameFloat(panelX, nextPanelX)
+          && sameFloat(panelY, nextPanelY)
+          && sameFloat(panelWidth, nextPanelWidth)
+          && sameFloat(panelHeight, nextPanelHeight)
+          && sameFloat(chartOffsetX, nextChartOffsetX)
+          && sameFloat(chartOffsetY, nextChartOffsetY)
+          && sameFloat(chartAllocatedWidth, nextChartAllocatedWidth)
+          && sameFloat(chartAllocatedHeight, nextChartAllocatedHeight)
+          && indicatorRequested == nextIndicatorRequested
+          && volumeRequested == nextVolumeRequested) {
+        return frameGeometry;
+      }
+      PriceChartVerticalBudgetV1 verticalBudget =
+          PriceChartVerticalBudgetV1.resolve(
+              nextChartAllocatedHeight, nextIndicatorRequested, nextVolumeRequested);
+      float panelBottom =
+          nextPanelY + nextPanelHeight - nextChartOffsetY - nextChartAllocatedHeight;
+      float chartBottom = panelBottom + verticalBudget.bottomInset();
+      float chartTop = panelBottom + nextChartAllocatedHeight - verticalBudget.topInset();
+      float chartWidth = Math.max(20f, nextChartAllocatedWidth - 112f);
+      float indicatorHeight = verticalBudget.indicatorHeight();
+      float volumeHeight = verticalBudget.volumeHeight();
+      float volumeBottom = chartBottom + (indicatorHeight > 0f ? indicatorHeight + 6f : 0f);
+      float chartPlotBottom = volumeBottom + (volumeHeight > 0f ? volumeHeight + 6f : 0f);
+      ChartFrameGeometryV1 nextGeometry = null;
+      if (chartTop > chartBottom && chartPlotBottom < chartTop) {
+        float absoluteX = nextPanelX + nextChartOffsetX + 12f;
+        nextGeometry =
+            new ChartFrameGeometryV1(
+                absoluteX,
+                chartBottom,
+                chartTop,
+                chartWidth,
+                chartPlotBottom,
+                indicatorHeight,
+                volumeHeight,
+                volumeBottom,
+                Math.max(0, (int) absoluteX),
+                Math.max(0, (int) chartBottom),
+                Math.max(1, (int) chartWidth),
+                Math.max(1, (int) (chartTop - chartBottom)));
+      }
+      panelX = nextPanelX;
+      panelY = nextPanelY;
+      panelWidth = nextPanelWidth;
+      panelHeight = nextPanelHeight;
+      chartOffsetX = nextChartOffsetX;
+      chartOffsetY = nextChartOffsetY;
+      chartAllocatedWidth = nextChartAllocatedWidth;
+      chartAllocatedHeight = nextChartAllocatedHeight;
+      indicatorRequested = nextIndicatorRequested;
+      volumeRequested = nextVolumeRequested;
+      frameResolved = true;
+      frameGeometry = nextGeometry;
+      frameGeometryBuildCount++;
+      plan = null;
+      cursor = null;
+      return frameGeometry;
+    }
+
+    WorkstationChartPlanV1 plan(
+        List<PriceChartProjectedSeriesV1.CandleV1> allCandles,
+        List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles,
+        PriceChartViewportV1 viewport,
+        PriceChartRenderSeriesV1 renderSeries,
+        PriceChartPriceViewportV1 priceViewport,
+        PriceChartPriceViewportV1.RangeV1 priceRange,
+        String instrumentId,
+        ChartMode chartMode,
+        PriceChartIndicatorV1 chartIndicator,
+        ChartFrameGeometryV1 geometry,
+        int directionUpRgb,
+        int directionDownRgb) {
+      if (plan != null
+          && plan.matches(
+              allCandles,
+              visibleCandles,
+              viewport,
+              renderSeries,
+              priceViewport,
+              priceRange,
+              instrumentId,
+              chartMode,
+              chartIndicator,
+              geometry,
+              directionUpRgb,
+              directionDownRgb)) {
+        return plan;
+      }
+      cursor = null;
+      if (geometry == null
+          || allCandles == null
+          || allCandles.isEmpty()
+          || visibleCandles == null
+          || visibleCandles.isEmpty()
+          || viewport == null
+          || renderSeries == null
+          || priceViewport == null
+          || priceRange == null
+          || chartMode == null
+          || chartIndicator == null) {
+        plan = null;
+        return null;
+      }
+      WorkstationChartPlanV1 nextPlan =
+          WorkstationChartPlanV1.build(
+              allCandles,
+              visibleCandles,
+              viewport,
+              renderSeries,
+              priceViewport,
+              priceRange,
+              instrumentId,
+              chartMode,
+              chartIndicator,
+              geometry,
+              directionUpRgb,
+              directionDownRgb);
+      plan = nextPlan;
+      planBuildCount++;
+      return plan;
+    }
+
+    WorkstationChartCursorPlanV1 cursor(
+        WorkstationChartPlanV1 currentPlan, boolean visible, float x, float y) {
+      if (!visible || currentPlan == null) {
+        cursor = null;
+        return null;
+      }
+      if (cursor != null && cursor.matches(currentPlan, x, y)) {
+        return cursor;
+      }
+      cursor = new WorkstationChartCursorPlanV1(currentPlan, x, y);
+      cursorBuildCount++;
+      return cursor;
+    }
+
+    void clear() {
+      frameResolved = false;
+      frameGeometry = null;
+      plan = null;
+      cursor = null;
+    }
+
+    int frameGeometryBuildCountForTests() {
+      return frameGeometryBuildCount;
+    }
+
+    int planBuildCountForTests() {
+      return planBuildCount;
+    }
+
+    int cursorBuildCountForTests() {
+      return cursorBuildCount;
+    }
+
+    int retainedPlanCountForTests() {
+      return plan == null ? 0 : 1;
+    }
+
+    int retainedCursorCountForTests() {
+      return cursor == null ? 0 : 1;
+    }
+
+    private static boolean sameFloat(float left, float right) {
+      return Float.floatToRawIntBits(left) == Float.floatToRawIntBits(right);
+    }
+  }
+
+  /** 十字光标只保存所属计划与两个坐标，不使静态蜡烛和均线几何失效。 */
+  static final class WorkstationChartCursorPlanV1 {
+    final WorkstationChartPlanV1 plan;
+    final float x;
+    final float y;
+
+    WorkstationChartCursorPlanV1(WorkstationChartPlanV1 plan, float x, float y) {
+      this.plan = plan;
+      this.x = x;
+      this.y = y;
+    }
+
+    boolean matches(WorkstationChartPlanV1 nextPlan, float nextX, float nextY) {
+      return plan == nextPlan
+          && Float.floatToRawIntBits(x) == Float.floatToRawIntBits(nextX)
+          && Float.floatToRawIntBits(y) == Float.floatToRawIntBits(nextY);
+    }
+
+    void paint(WorkstationChartPaintTargetV1 target, float alphaMult) {
+      target.drawChartCrosshair(plan, x, y, alphaMult);
+    }
+  }
+
+  /** 仅接收已缓存批几何的绘制目标；测试使用同一接口记录离线命令。 */
+  interface WorkstationChartPaintTargetV1 {
+    void drawChartGrid(WorkstationChartPlanV1 plan, float alphaMult);
+
+    void drawChartCandles(WorkstationChartPlanV1 plan, float alphaMult);
+
+    void drawChartSinglePriceLine(WorkstationChartPlanV1 plan, float alphaMult);
+
+    void drawChartLineSeries(WorkstationChartPlanV1 plan, float alphaMult);
+
+    void drawChartMovingAverage(WorkstationMovingAverageGeometryV1 average, float alphaMult);
+
+    void drawChartCrosshair(
+        WorkstationChartPlanV1 plan, float cursorX, float cursorY, float alphaMult);
+  }
+
+  /** 把缓存几何提交到 OpenGL 流水线，保持逐方向颜色和批次顺序。 */
+  private static final class GlWorkstationChartPaintTargetV1
+      implements WorkstationChartPaintTargetV1 {
+    @Override
+    public void drawChartGrid(WorkstationChartPlanV1 plan, float alphaMult) {
+      GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glLineWidth(runtimeLineWidth(1f));
+      GL11.glBegin(GL11.GL_LINES);
+      setWorkstationChartRgb(plan.gridRgb, alphaMult * 0.38f);
+      drawChartVertices(plan.gridHorizontalVertices);
+      setWorkstationChartRgb(plan.gridRgb, alphaMult * 0.24f);
+      drawChartVertices(plan.gridVerticalVertices);
+      GL11.glEnd();
+      GL11.glPopAttrib();
+    }
+
+    @Override
+    public void drawChartCandles(WorkstationChartPlanV1 plan, float alphaMult) {
+      GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      GL11.glLineWidth(runtimeLineWidth(1f));
+      GL11.glBegin(GL11.GL_LINES);
+      drawCandleWicks(plan.positiveCandles, plan.directionUpRgb, alphaMult);
+      drawCandleWicks(plan.negativeCandles, plan.directionDownRgb, alphaMult);
+      drawCandleWicks(plan.neutralCandles, plan.directionNeutralRgb, alphaMult);
+      GL11.glEnd();
+      GL11.glBegin(GL11.GL_QUADS);
+      drawCandleBodies(plan.positiveCandles, plan.directionUpRgb, alphaMult);
+      drawCandleBodies(plan.negativeCandles, plan.directionDownRgb, alphaMult);
+      drawCandleBodies(plan.neutralCandles, plan.directionNeutralRgb, alphaMult);
+      GL11.glEnd();
+      GL11.glPopAttrib();
+    }
+
+    @Override
+    public void drawChartSinglePriceLine(WorkstationChartPlanV1 plan, float alphaMult) {
+      drawLine(
+          plan.geometry.absoluteX,
+          plan.singleLineY,
+          plan.geometry.absoluteX + plan.geometry.chartWidth,
+          plan.singleLineY,
+          WORKSTATION_ACCENT,
+          alphaMult);
+    }
+
+    @Override
+    public void drawChartLineSeries(WorkstationChartPlanV1 plan, float alphaMult) {
+      GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      setWorkstationChartRgb(plan.accentRgb, alphaMult);
+      GL11.glLineWidth(runtimeLineWidth(2f));
+      GL11.glBegin(GL11.GL_LINE_STRIP);
+      drawChartVertices(plan.priceLineVertices);
+      GL11.glEnd();
+      GL11.glPopAttrib();
+    }
+
+    @Override
+    public void drawChartMovingAverage(
+        WorkstationMovingAverageGeometryV1 average, float alphaMult) {
+      GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
+      GL11.glDisable(GL11.GL_TEXTURE_2D);
+      GL11.glEnable(GL11.GL_BLEND);
+      GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+      setWorkstationChartRgb(average.rgb, alphaMult * 0.92f);
+      GL11.glLineWidth(runtimeLineWidth(1.4f));
+      int vertexOffset = 0;
+      for (int runLength : average.runLengths) {
+        GL11.glBegin(GL11.GL_LINE_STRIP);
+        for (int index = 0; index < runLength; index++) {
+          GL11.glVertex2f(average.vertices[vertexOffset++], average.vertices[vertexOffset++]);
+        }
+        GL11.glEnd();
+      }
+      GL11.glPopAttrib();
+    }
+
+    @Override
+    public void drawChartCrosshair(
+        WorkstationChartPlanV1 plan, float cursorX, float cursorY, float alphaMult) {
+      drawLine(
+          cursorX,
+          plan.geometry.chartPlotBottom,
+          cursorX,
+          plan.geometry.chartTop,
+          WORKSTATION_MUTED,
+          alphaMult * 0.9f);
+      drawLine(
+          plan.geometry.absoluteX,
+          cursorY,
+          plan.geometry.absoluteX + plan.geometry.chartWidth,
+          cursorY,
+          WORKSTATION_MUTED,
+          alphaMult * 0.9f);
+    }
+
+    private static void drawCandleWicks(
+        WorkstationCandleGeometryV1 geometry, int rgb, float alphaMult) {
+      setWorkstationChartRgb(rgb, alphaMult);
+      drawChartVertices(geometry.wicks);
+    }
+
+    private static void drawCandleBodies(
+        WorkstationCandleGeometryV1 geometry, int rgb, float alphaMult) {
+      setWorkstationChartRgb(rgb, alphaMult);
+      drawChartVertices(geometry.bodies);
+    }
+
+    private static void drawChartVertices(float[] vertices) {
+      for (int offset = 0; offset < vertices.length; offset += 2) {
+        GL11.glVertex2f(vertices[offset], vertices[offset + 1]);
+      }
+    }
+
+    private static void setWorkstationChartRgb(int argb, float alpha) {
+      GL11.glColor4f(
+          ((argb >> 16) & 0xff) / 255f, ((argb >> 8) & 0xff) / 255f, (argb & 0xff) / 255f, alpha);
+    }
+  }
+
+  private static final WorkstationChartPaintTargetV1 GL_WORKSTATION_CHART_PAINT_TARGET =
+      new GlWorkstationChartPaintTargetV1();
+
+  /** 按蜡烛索引顺序预计算一个方向的影线与实体顶点，稳态不再逐蜡烛计算坐标。 */
+  private static WorkstationCandleGeometryV1 buildWorkstationCandleGeometry(
+      List<PriceChartProjectedSeriesV1.CandleV1> candles,
+      int direction,
+      float absoluteX,
+      float chartBottom,
+      float chartWidth,
+      float chartHeight,
+      long minimum,
+      long span) {
+    List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles = candles;
+    float spacing = PriceChartBarGeometryV1.spacing(chartWidth, candles.size());
+    float bodyWidth = PriceChartBarGeometryV1.candleBodyWidth(spacing);
+    int count = 0;
+    for (int index = 0; index < candles.size(); index++) {
+      if (candleDirection(candles, index) == direction) {
+        count++;
+      }
+    }
+    float[] wicks = new float[count * 4];
+    float[] bodies = new float[count * 16];
+    int wickOffset = 0;
+    int bodyOffset = 0;
+    for (int index = 0; index < candles.size(); index++) {
+      if (candleDirection(candles, index) != direction) {
+        continue;
+      }
+      PriceChartProjectedSeriesV1.CandleV1 candle = candles.get(index);
+      float x =
+          PriceChartBarGeometryV1.centerX(absoluteX, chartWidth, visibleCandles.size(), index);
+      float highY = chartY(candle.high(), chartBottom, chartHeight, minimum, span);
+      float lowY = chartY(candle.low(), chartBottom, chartHeight, minimum, span);
+      wicks[wickOffset++] = x;
+      wicks[wickOffset++] = lowY;
+      wicks[wickOffset++] = x;
+      wicks[wickOffset++] = highY;
+      float openY = chartY(candle.open(), chartBottom, chartHeight, minimum, span);
+      float closeY = chartY(candle.close(), chartBottom, chartHeight, minimum, span);
+      float actualBottom = Math.min(openY, closeY);
+      float actualHeight = Math.abs(openY - closeY);
+      // 最小可见高度围绕真实开收中点扩展，不能只向上补足，否则下跌蜡烛会被画成上涨形状。
+      float bodyHeight = Math.max(3f, actualHeight);
+      float bodyBottom =
+          actualHeight >= 3f
+              ? actualBottom
+              : Math.max(chartBottom, (openY + closeY) * 0.5f - bodyHeight * 0.5f);
+      bodyBottom =
+          Math.max(chartBottom, Math.min(chartBottom + chartHeight - bodyHeight, bodyBottom));
+      float left = x - bodyWidth / 2f;
+      float right = left + bodyWidth;
+      bodies[bodyOffset++] = left;
+      bodies[bodyOffset++] = bodyBottom;
+      bodies[bodyOffset++] = right;
+      bodies[bodyOffset++] = bodyBottom;
+      bodies[bodyOffset++] = right;
+      bodies[bodyOffset++] = bodyBottom + bodyHeight;
+      bodies[bodyOffset++] = left;
+      bodies[bodyOffset++] = bodyBottom + bodyHeight;
+    }
+    return new WorkstationCandleGeometryV1(wicks, bodies);
+  }
+
+  /** 把均线连续区间压成单份顶点与段长，缺失区间保持断线。 */
+  private static WorkstationMovingAverageGeometryV1 buildWorkstationMovingAverageGeometry(
       List<OptionalLong> average,
-      Color color,
+      int size,
+      int rgb,
       float chartX,
       float chartBottom,
       float chartWidth,
       float chartHeight,
-      int size,
       long minimum,
-      long span,
-      float alphaMult) {
-    GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_CURRENT_BIT | GL11.GL_LINE_BIT);
-    GL11.glDisable(GL11.GL_TEXTURE_2D);
-    GL11.glEnable(GL11.GL_BLEND);
-    GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-    GL11.glColor4f(
-        color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f, alphaMult * 0.92f);
-    GL11.glLineWidth(runtimeLineWidth(1.4f));
-    boolean drawing = false;
+      long span) {
+    int presentCount = 0;
+    int runCount = 0;
+    boolean inRun = false;
+    for (int index = 0; index < average.size(); index++) {
+      if (average.get(index).isPresent()) {
+        presentCount++;
+        if (!inRun) {
+          runCount++;
+          inRun = true;
+        }
+      } else {
+        inRun = false;
+      }
+    }
+    float[] vertices = new float[presentCount * 2];
+    int[] runLengths = new int[runCount];
+    int vertexOffset = 0;
+    int runIndex = -1;
+    int runLength = 0;
     for (int index = 0; index < average.size(); index++) {
       if (!average.get(index).isPresent()) {
-        if (drawing) {
-          GL11.glEnd();
-          drawing = false;
+        if (runLength > 0) {
+          runLengths[runIndex] = runLength;
+          runLength = 0;
         }
         continue;
       }
-      if (!drawing) {
-        GL11.glBegin(GL11.GL_LINE_STRIP);
-        drawing = true;
+      if (runLength == 0) {
+        runIndex++;
       }
       float x = PriceChartBarGeometryV1.centerX(chartX, chartWidth, size, index);
       float normalized =
           span == 0L ? 0.5f : (average.get(index).getAsLong() - minimum) / (float) span;
-      GL11.glVertex2f(x, chartBottom + chartHeight * normalized);
+      vertices[vertexOffset++] = x;
+      vertices[vertexOffset++] = chartBottom + chartHeight * normalized;
+      runLength++;
     }
-    if (drawing) {
-      GL11.glEnd();
+    if (runLength > 0) {
+      runLengths[runIndex] = runLength;
     }
-    GL11.glPopAttrib();
+    return new WorkstationMovingAverageGeometryV1(rgb, vertices, runLengths);
   }
 
   private void drawTechnicalIndicator(
@@ -15145,7 +15758,7 @@ public final class TradingTerminalDialogPlugin
   private void updateChartHoverData(
       List<PriceChartProjectedSeriesV1.CandleV1> candles, float mouseX, float mouseY) {
     List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles =
-        candles.subList(session.chartViewport.startIndex(), session.chartViewport.endExclusive());
+        session.visibleChartCandles(candles);
     float xRatio =
         Math.max(0f, Math.min(1f, (mouseX - lastChartDrawX) / Math.max(1f, lastChartDrawWidth)));
     if (session.chartMode == ChartMode.LINE) {
@@ -15479,8 +16092,7 @@ public final class TradingTerminalDialogPlugin
       float height,
       List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles,
       PriceChartVerticalBudgetV1 verticalBudget) {
-    List<PriceChartAxisModelV1.AxisTickV1> ticks =
-        TradingTerminalSessionController.chartAxisTicks(visibleCandles);
+    List<PriceChartAxisModelV1.AxisTickV1> ticks = session.visibleChartAxisTicks(visibleCandles);
     if (ticks.isEmpty()) {
       return Collections.emptyList();
     }
@@ -15521,10 +16133,8 @@ public final class TradingTerminalDialogPlugin
     }
     session.ensureChartViewport(session.workstationChartInstrumentId, allCandles.size());
     List<PriceChartProjectedSeriesV1.CandleV1> visibleCandles =
-        allCandles.subList(
-            session.chartViewport.startIndex(), session.chartViewport.endExclusive());
-    List<PriceChartAxisModelV1.AxisTickV1> ticks =
-        TradingTerminalSessionController.chartAxisTicks(visibleCandles);
+        session.visibleChartCandles(allCandles);
+    List<PriceChartAxisModelV1.AxisTickV1> ticks = session.visibleChartAxisTicks(visibleCandles);
     int count = Math.min(chartAxisLabels.size(), ticks.size());
     for (int index = 0; index < count; index++) {
       String text = TradingTerminalSessionController.chartAxisText(ticks.get(index));
