@@ -349,6 +349,7 @@ $profileByClass = @{
     'StarsectorMarketPeriodReturnProjectionPortV1' = 'rust-projection-adapter'
     'StarsectorMarketReturnPresentationProjectionV1' = 'rust-projection-adapter'
     'StarsectorParticipantAttributionProjectionV1' = 'rust-projection-adapter'
+    'StarsectorParticipantDerivedTickProjectionV1' = 'rust-projection-adapter'
     'StarsectorPlayerNumericInputV1' = 'rust-projection-adapter'
     'StarsectorPriceChartTradeSummaryProjectionV1' = 'rust-projection-adapter'
     'StarsectorProductQuoteUiProvider' = 'ui-rust-session-adapter'

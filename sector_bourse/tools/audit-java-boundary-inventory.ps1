@@ -383,6 +383,7 @@ function Get-JavaBoundaryDecision {
                 'StarsectorMarketPeriodReturnProjectionPortV1',
                 'StarsectorMarketReturnPresentationProjectionV1',
                 'StarsectorParticipantAttributionProjectionV1',
+                'StarsectorParticipantDerivedTickProjectionV1',
                 'StarsectorPlayerNumericInputV1',
                 'StarsectorPriceChartTradeSummaryProjectionV1',
                 'StarsectorRiskEventTimelineProjectionV1',
