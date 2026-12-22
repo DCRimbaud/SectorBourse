@@ -235,6 +235,11 @@ $profiles = [ordered]@{
         lifecycle = 'Listener instance is campaign-scoped and stateless except for public tick-index learning and throttled real-time failure logging.'
         failureSemantics = 'Missing runtime, closed session, Rust rejection, domain conflict, or projection failure skips the host MonthlyReport write and never posts to the ledger.'
     }
+    'operation-context-transport' = [ordered]@{
+        threadModel = 'Live client owner thread; request context, explicit retry scope, and transport dispatch state are ThreadLocal or scoped to one client call.'
+        lifecycle = 'Each live client owns one transient coordinator; the current operation context is replaced at the next owner-thread call and no business, ledger, or persistence state is retained.'
+        failureSemantics = 'Malformed, missing, or mismatched response context fails closed; retries preserve operationId and increment attempt identity; Java stores no financial authority or fallback result.'
+    }
 }
 
 $profileByClass = @{
@@ -282,6 +287,9 @@ $profileByClass = @{
     'StarsectorWalletCreditLimitSettings' = 'rust-projection-adapter'
     'SectorBourseNativeBridge' = 'native-jni-bridge'
     'SectorBourseNativeRuntimeLoaderV1' = 'native-runtime-loader'
+    'LiveOperationProtocolV1' = 'operation-context-transport'
+    'LiveOperationTransportV1' = 'operation-context-transport'
+    'LiveRuntimeOperationContextV1' = 'operation-context-transport'
     'RustHostRuntimePersistenceV1' = 'runtime-persistence'
     'StarsectorSingleKeySnapshotStoreV1' = 'single-key-snapshot-store'
     'StarsectorCommodityQuoteObservationAdapterV1' = 'economy-scan-adapter'
