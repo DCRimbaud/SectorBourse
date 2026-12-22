@@ -293,7 +293,8 @@ class GameEntryContractTest {
     assertTrue(route.contains("openNumericInput(NumericInputTarget.QUANTITY)"));
     assertTrue(route.contains("openNumericInput(NumericInputTarget.PRICE)"));
     assertTrue(route.contains("workstationInspectorOpen = true"));
-    assertTrue(commodityDialog.contains("if (STOCK_ONLY_PRODUCT_SCOPE)"));
+    assertTrue(
+        commodityDialog.contains("if (TradingTerminalSessionController.STOCK_ONLY_PRODUCT_SCOPE)"));
   }
 
   @Test
@@ -311,7 +312,7 @@ class GameEntryContractTest {
     String side = methodBody(dialog, "private TradingFormContentV1 companySidePanelContent(");
 
     assertTrue(dialog.contains("OPTION_SELECT_CATALOG_COMPANY_PREFIX"));
-    assertTrue(dialog.contains("private String selectedCatalogCompanyId"));
+    assertTrue(dialog.contains("String selectedCatalogCompanyId;"));
     assertTrue(
         candidateProjection.contains(
             "StarsectorCompanyCatalogCandidateProjectionV1.INSTANCE.project("));
@@ -380,9 +381,11 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("drawChartOverlays("));
     assertTrue(dialog.contains("readPriceHistory("));
     assertTrue(
-        dialog.contains("TextPanelAPI text = nativeWorkstation ? null : dialog.getTextPanel()"));
+        dialog.contains(
+            "TextPanelAPI text = session.nativeWorkstation ? null : dialog.getTextPanel()"));
     assertTrue(
-        dialog.contains("renderRuntimeSession(nativeWorkstation ? null : dialog.getTextPanel())"));
+        dialog.contains(
+            "renderRuntimeSession(session.nativeWorkstation ? null : dialog.getTextPanel())"));
     assertTrue(dialog.contains("workstationMarketButtonTexts"));
     assertTrue(dialog.contains("campaignClockLines()"));
     assertTrue(dialog.contains("new TradingWorkstationHeaderViewV1("));
@@ -396,17 +399,17 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("marketRegionRebuildRequested || !updateWorkstationMarketRows()"));
     assertTrue(dialog.contains("currentSnapshot == lastWorkstationDataSnapshot"));
     assertTrue(dialog.contains("lastWorkstationSnapshotPresent"));
-    assertTrue(dialog.contains("if (!nativeWorkstation)"));
+    assertTrue(dialog.contains("if (!session.nativeWorkstation)"));
     assertTrue(dialog.contains("transparency configuration failed; keeping custom workstation"));
     assertTrue(dialog.contains("releaseWorkstationReferences()"));
     assertTrue(dialog.contains("showCenteredWorkstationPanel()"));
     assertTrue(dialog.contains("panel.getPosition().inMid()"));
     assertTrue(dialog.contains("dialog.hideVisualPanel()"));
     assertTrue(dialog.contains("refreshWorkstationQuoteRegion()"));
+    assertTrue(dialog.contains("updateStableQuotePanel("));
     assertTrue(
         dialog.contains(
-            "updateStableQuotePanel(quotePanelState.tooltip, displaySnapshot().get(),"
-                + " quote.width())"));
+            "quotePanelState.tooltip, session.displaySnapshot().get(), quote.width())"));
     assertTrue(dialog.contains("label.autoSizeToWidth("));
     assertTrue(dialog.contains("region.addHost(element)"));
     assertFalse(dialog.contains("getExternalScroller()"));
@@ -449,7 +452,8 @@ class GameEntryContractTest {
     assertFalse(dialog.contains("handleChartNavigationKey("));
     assertTrue(dialog.contains("KEY_LSHIFT"));
     assertTrue(dialog.contains("PriceChartPeriodV1.YEAR"));
-    assertTrue(dialog.contains("PersistenceStatusSummaryV1 status = safePersistenceStatus();"));
+    assertTrue(
+        dialog.contains("PersistenceStatusSummaryV1 status = session.safePersistenceStatus();"));
     assertTrue(dialog.contains("OPTION_TICKET_QUANTITY_EDIT"));
     assertTrue(dialog.contains("OPTION_TICKET_PRICE_EDIT"));
     assertTrue(dialog.contains("openNativeQuantityEditor()"));
@@ -1291,8 +1295,8 @@ class GameEntryContractTest {
 
     assertTrue(dialog.contains("import org.sectorbourse.ui.NavigationState;"));
     assertTrue(dialog.contains("import org.sectorbourse.ui.WorkspaceId;"));
-    assertTrue(dialog.contains("private static final String OPTION_WORKSPACE_PREFIX"));
-    assertTrue(dialog.contains("private static final String OPTION_WORKSPACE_BACK"));
+    assertTrue(dialog.contains("static final String OPTION_WORKSPACE_PREFIX"));
+    assertTrue(dialog.contains("static final String OPTION_WORKSPACE_BACK"));
     assertTrue(dialog.contains("NavigationState.initial("));
     assertTrue(
         dialog.contains("WorkspaceId.canonicalForNavigation(displaySettings.initialWorkspace())"));
@@ -1659,7 +1663,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("OPTION_MARKET_PERIOD_CYCLE"));
     assertTrue(dialog.contains("marketPerformancePeriod.next()"));
     assertTrue(dialog.contains("cycleMarketPerformancePeriod()"));
-    assertTrue(dialog.contains("marketPerformancePeriodText(marketPerformancePeriod) + \" >\""));
+    assertTrue(
+        dialog.contains("marketPerformancePeriodText(session.marketPerformancePeriod) + \" >\""));
     assertFalse(dialog.contains("SELECT RETURN PERIOD"));
     assertTrue(dialog.contains("OPTION_MARKET_SORT_CHANGE"));
     assertTrue(dialog.contains("OPTION_MARKET_SORT_MARKET_CAP"));
@@ -2147,7 +2152,7 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/TradingWorkstationPreview.java");
     String previewRail = read("tools/ui_preview/org/sectorbourse/preview/PreviewMarketRailV1.java");
 
-    assertTrue(dialog.contains("private boolean marketGroupByFaction"));
+    assertTrue(dialog.contains("boolean marketGroupByFaction"));
     assertTrue(dialog.contains("marketGroupByFaction = !marketGroupByFaction"));
     assertTrue(dialog.contains("factionGroupKey(left)"));
     assertTrue(dialog.contains("marketFactionGroupMarker"));
@@ -2202,7 +2207,8 @@ class GameEntryContractTest {
     assertTrue(motion.contains("return 1f - progress.value();"));
     assertTrue(overlay.contains("WORDMARK_RESOURCE"));
     assertTrue(overlay.contains("UiSizing.resolve"));
-    assertTrue(dialog.contains("new EntryTitleCrossfadeV1(displaySettings.reduceMotion())"));
+    assertTrue(
+        dialog.contains("new EntryTitleCrossfadeV1(session.displaySettings.reduceMotion())"));
     assertTrue(dialog.contains("new EntryTitleOverlayV1(entryTitleMotion)"));
     assertTrue(dialog.contains("lastEntryTitleAdvanceNanos"));
     assertTrue(dialog.contains("entryTitleMotion.advance(deltaSeconds)"));
@@ -2354,7 +2360,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("new ReadOnlyDataViewV1(viewWidth, viewHeight, content, true)"));
     assertTrue(dialog.contains("activeWorkstationPorthole()"));
     assertTrue(dialog.contains("setWorkstationPorthole("));
-    assertTrue(dialog.contains("drawRoundedLocalWithHoles("));
+    assertTrue(dialog.contains("drawRoundedLocalWithHole("));
     assertTrue(dialog.contains("drawWorkstationPortholeFrame("));
     assertTrue(dialog.contains("TradingWorkstationPortholeV1.OPENING_RADIUS"));
     assertTrue(dialog.contains("glassSheenAlpha(animationTimeNanos)"));
@@ -2486,7 +2492,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("marketSectorFilter.equals(instrumentSectorKey(instrumentId))"));
     assertTrue(dialog.contains("marketReturnScreenerTone(summary)"));
     assertTrue(dialog.contains("marketSectorDisplayName(sectorId)"));
-    assertTrue(dialog.contains("this.assetFilter = AssetFilter.STOCKS;"));
+    assertTrue(dialog.contains("session.assetFilter = AssetFilter.STOCKS;"));
     assertTrue(content.contains("enum ViewV1"));
     assertTrue(view.contains("SectorHeatmapV1"));
     assertTrue(heatmap.contains("tileBounds"));
@@ -2515,7 +2521,8 @@ class GameEntryContractTest {
         read("tools/ui_preview/org/sectorbourse/preview/PreviewReadOnlyDataV1.java");
 
     assertTrue(dialog.contains("OPTION_ACCOUNT_ACTIVITY_PREFIX"));
-    assertTrue(dialog.contains("OPTION_ACCOUNT_ACTIVITY_PREFIX + modes[index].id()"));
+    assertTrue(dialog.contains("TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX"));
+    assertTrue(dialog.contains("modes[index].id()"));
     assertTrue(dialog.contains("AccountActivityMode.fromId("));
     assertFalse(dialog.contains("accountActivityMode.next()"));
     assertTrue(dialog.contains("OPTION_ACCOUNT_ACTIVITY_PREVIOUS"));
@@ -3071,7 +3078,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("dispatchRetainedViewEvents(companyRailUiRoot, events);"));
     assertTrue(
         refresh.contains("companyRailView.updateContent(buildCompanyRailContent(viewHeight))"));
-    assertTrue(refresh.contains("lastWorkstationDataFingerprint = workstationDataFingerprint()"));
+    assertTrue(
+        refresh.contains("lastWorkstationDataFingerprint = session.workstationDataFingerprint()"));
     assertTrue(rows.contains("companyRailView.updateContent(buildCompanyRailContent(viewHeight))"));
     assertTrue(render.contains("companyRailUiRoot.paint(renderContext)"));
     assertTrue(content.contains("new CompanyRailContentV1.SearchV1("));
@@ -3181,7 +3189,8 @@ class GameEntryContractTest {
     assertTrue(content.contains("appendDiagnosticsBlocks(blocks, selected.get())"));
     assertTrue(content.contains("testTools"));
     assertTrue(content.contains("activeScenarioSummary()"));
-    assertTrue(timeline.contains("RiskEventTimelineViewV1 timeline = riskTimeline(snapshot);"));
+    assertTrue(
+        timeline.contains("RiskEventTimelineViewV1 timeline = session.riskTimeline(snapshot);"));
     assertTrue(
         timeline.contains("for (RiskEventTimelineViewV1.EventV1 event : timeline.events())"));
     assertTrue(timeline.contains("riskEventLine(event)"));
@@ -3427,7 +3436,7 @@ class GameEntryContractTest {
     assertTrue(markets.contains("marketSectorAggregates(snapshot, ids)"));
     assertTrue(markets.contains("sxb.ui.market.listed_companies"));
     assertTrue(markets.contains(".detailRight(right, ContextHeaderContentV1.ToneV1.INFO)"));
-    assertTrue(orders.contains("if (terminalOrderHistory)"));
+    assertTrue(orders.contains("if (session.terminalOrderHistory)"));
     assertTrue(orders.contains("appendCount(summary"));
     assertTrue(orders.contains("sxb.ui.orders.history_summary"));
     assertTrue(account.contains("sxb.ui.runtime.margin_ratio"));
@@ -3708,7 +3717,7 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
     Set<String> nativeActions = nativeButtonActions(source);
-    Set<String> handledActions = optionActionsInMethod(source, "private void handleOptionSelected");
+    Set<String> handledActions = optionActionsInMethod(source, "void handleOptionSelected");
 
     assertFalse(nativeActions.isEmpty());
     assertFalse(handledActions.isEmpty());
@@ -4105,8 +4114,9 @@ class GameEntryContractTest {
     String diagnostics =
         methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent(");
 
-    assertTrue(ticket.contains("Optional<CommittedSnapshotV1> displayed = displaySnapshot();"));
-    assertTrue(ticket.contains("if (isRuntimeViewStale())"));
+    assertTrue(
+        ticket.contains("Optional<CommittedSnapshotV1> displayed = session.displaySnapshot();"));
+    assertTrue(ticket.contains("if (session.isRuntimeViewStale())"));
     assertTrue(ticket.contains("buildStaleInspectorView("));
     assertTrue(clearInspector.contains("workstationInspectorPortholeBounds = UiRect.EMPTY;"));
     assertTrue(stale.contains("sxb.ui.runtime.stale_short"));
@@ -4472,10 +4482,11 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
     String previewAccents = methodBody(preview, "private static void drawPreviewHoverAccents(");
+    String runtimeAccentSource = methodBody(dialog, "private void drawWorkstationHoverAccents(");
     String runtimeAccents = methodBody(dialog, "private void drawHoveredPanelAccents(");
 
     assertTrue(previewAccents.contains("TradingWorkstationChromeV1.hoverAccentSegments("));
-    assertTrue(runtimeAccents.contains("TradingWorkstationChromeV1.hoverAccentSegments("));
+    assertTrue(runtimeAccentSource.contains("TradingWorkstationChromeV1.hoverAccentSegments("));
     assertFalse(previewAccents.contains("drawArc"));
     assertFalse(runtimeAccents.contains("Math.cos"));
     assertFalse(runtimeAccents.contains("Math.sin"));
@@ -4540,6 +4551,29 @@ class GameEntryContractTest {
     assertTrue(batch.contains("for (int index = 0; index < regionCount; index++)"));
   }
 
+  @Test
+  void retainedShellHotPathAvoidsPerFrameCollectionsAndColorObjects() throws IOException {
+    String dialog =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "TradingTerminalDialogPlugin.java");
+    String renderBelow = methodBody(dialog, "private void renderBelowFrame(");
+    String porthole = methodBody(dialog, "private void drawWorkstationPortholeFrame(");
+    String pointerRelease =
+        methodBody(dialog, "private void releaseStaleRetainedPointerCaptures()");
+    String hover = methodBody(dialog, "private void updateHoveredWorkstationRegion()");
+    String hoverAccent = methodBody(dialog, "private void drawWorkstationHoverAccents(");
+    String hoverPaint = methodBody(dialog, "private void drawHoveredPanelAccents(");
+
+    assertFalse(renderBelow.contains("new Color("));
+    assertFalse(renderBelow.contains("singletonList("));
+    assertFalse(porthole.contains("new Color("));
+    assertFalse(pointerRelease.contains("new UiRoot["));
+    assertFalse(hover.contains("WorkstationRegionId[]"));
+    assertTrue(hoverAccent.contains("hoverAccentRegion != hoveredWorkstationRegion"));
+    assertFalse(hoverPaint.contains("hoverAccentSegments("));
+  }
+
   private static void assertNoLegacyCompanyCatalogMigrationPath(Path root) throws IOException {
     List<Path> sources = new ArrayList<Path>();
     try (Stream<Path> paths = Files.walk(root)) {
@@ -4558,6 +4592,14 @@ class GameEntryContractTest {
 
   private static String methodBody(String source, String signature) {
     int signatureIndex = source.indexOf(signature);
+    if (signatureIndex < 0 && signature.startsWith("private ")) {
+      String candidate = signature.substring("private ".length());
+      signatureIndex = source.indexOf(candidate);
+      if (signatureIndex < 0 && candidate.startsWith("static ")) {
+        candidate = candidate.substring("static ".length());
+        signatureIndex = source.indexOf(candidate);
+      }
+    }
     if (signatureIndex < 0) {
       return "";
     }
@@ -4753,7 +4795,17 @@ class GameEntryContractTest {
   }
 
   private static String read(String relativePath) throws IOException {
-    return new String(
-        Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    String source =
+        new String(Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
+      String controllerPath =
+          relativePath.replace(
+              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
+      source +=
+          "\n"
+              + new String(
+                  Files.readAllBytes(PROJECT_ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
+    }
+    return source;
   }
 }

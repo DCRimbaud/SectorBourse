@@ -77,7 +77,8 @@ class RiskTimelineUiContractTest {
     assertTrue(accountPage.contains("accountActivityContent(snapshot, viewportHeight)"));
     assertTrue(accountPage.contains("blocks.addAll(activity.blocks())"));
     assertTrue(
-        accountActivity.contains("RiskEventTimelineViewV1 timeline = riskTimeline(snapshot)"));
+        accountActivity.contains(
+            "RiskEventTimelineViewV1 timeline = session.riskTimeline(snapshot)"));
     assertTrue(accountActivity.contains("TradingListWindowV1.page(timeline.events()"));
     assertFalse(accountRiskSection.contains("appendDiagnosticsRiskTimelineBlocks("));
     assertFalse(accountRiskSection.contains("RiskEventTimelineViewV1"));
@@ -178,14 +179,33 @@ class RiskTimelineUiContractTest {
 
   private static String section(String source, String start, String end) {
     int startIndex = source.indexOf(start);
+    if (startIndex < 0) {
+      startIndex = source.indexOf(withoutPrivate(start));
+    }
     int endIndex = source.indexOf(end, Math.max(0, startIndex + start.length()));
+    if (endIndex < 0) {
+      endIndex = source.indexOf(withoutPrivate(end), Math.max(0, startIndex + 1));
+    }
     assertTrue(startIndex >= 0, "missing section start: " + start);
     assertTrue(endIndex > startIndex, "missing section end: " + end);
     return source.substring(startIndex, endIndex);
   }
 
+  private static String withoutPrivate(String marker) {
+    String value = marker.startsWith("private ") ? marker.substring("private ".length()) : marker;
+    return value.startsWith("static ") ? value.substring("static ".length()) : value;
+  }
+
   private static String methodBody(String source, String signaturePrefix) {
     int startIndex = source.indexOf(signaturePrefix);
+    if (startIndex < 0 && signaturePrefix.startsWith("private ")) {
+      String candidate = signaturePrefix.substring("private ".length());
+      startIndex = source.indexOf(candidate);
+      if (startIndex < 0 && candidate.startsWith("static ")) {
+        candidate = candidate.substring("static ".length());
+        startIndex = source.indexOf(candidate);
+      }
+    }
     assertTrue(startIndex >= 0, "missing method: " + signaturePrefix);
     int braceIndex = source.indexOf('{', startIndex);
     assertTrue(braceIndex >= startIndex, "missing method body: " + signaturePrefix);
@@ -202,7 +222,17 @@ class RiskTimelineUiContractTest {
   }
 
   private static String read(String relativePath) throws IOException {
-    return new String(
-        Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    String source =
+        new String(Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
+      String controllerPath =
+          relativePath.replace(
+              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
+      source +=
+          "\n"
+              + new String(
+                  Files.readAllBytes(PROJECT_ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
+    }
+    return source;
   }
 }
