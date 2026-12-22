@@ -19,10 +19,10 @@
 //!   已提交的正式 manifest/content 文件损坏时不提供内存缓存或隐藏回退，由上层校验 fail closed。
 //!
 //! 已知风险：
-//!   Windows 标准库不能可移植地打开目录执行 fsync，因此目录同步在该平台显式退化为成功；
-//!   文件本身仍执行真实 flush 与 `sync_all`，跨掉电目录项持久性依赖目标文件系统日志语义。
+//!   Windows 目录通过带 `FILE_FLAG_BACKUP_SEMANTICS` 的目录句柄执行 `FlushFileBuffers`；
+//!   非 Unix/Windows 平台仍显式退化为成功，跨物理掉电仍由 WP8 实机验收。
 //!
-//! 最近修改：2026-12-22 20:44:52 +08:00
+//! 最近修改：2026-12-22 23:43:13 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::{SnapshotBlobStore, SnapshotError, SnapshotErrorKind};
@@ -123,12 +123,89 @@ impl SnapshotFileSystem for StdSnapshotFileSystem {
 
 #[cfg(unix)]
 fn sync_directory_impl(path: &Path) -> io::Result<()> {
-    File::open(path)?.sync_all()
+    std::fs::File::open(path)?.sync_all()
 }
 
-#[cfg(not(unix))]
+/// 在 Windows 上打开目录句柄并刷新目录项元数据。
+///
+/// 标准库不能以写权限打开目录；这里必须使用带 `FILE_FLAG_BACKUP_SEMANTICS` 的 Win32
+/// 句柄，并在成功或失败后都关闭。该函数只负责目录元数据同步，不替代文件内容 `sync_all`。
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn sync_directory_impl(path: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr::null_mut;
+
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const FILE_SHARE_READ: u32 = 0x0000_0001;
+    const FILE_SHARE_WRITE: u32 = 0x0000_0002;
+    const FILE_SHARE_DELETE: u32 = 0x0000_0004;
+    const OPEN_EXISTING: u32 = 3;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateFileW(
+            file_name: *const u16,
+            desired_access: u32,
+            share_mode: u32,
+            security_attributes: *mut std::ffi::c_void,
+            creation_disposition: u32,
+            flags_and_attributes: u32,
+            template_file: *mut std::ffi::c_void,
+        ) -> *mut std::ffi::c_void;
+        fn FlushFileBuffers(file: *mut std::ffi::c_void) -> i32;
+        fn CloseHandle(object: *mut std::ffi::c_void) -> i32;
+    }
+
+    let mut wide = path.as_os_str().encode_wide().collect::<Vec<u16>>();
+    if wide.contains(&0) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "directory path contains an interior NUL",
+        ));
+    }
+    wide.push(0);
+    // 安全：路径缓冲区以 NUL 结尾并在调用期间存活；句柄必须显式关闭。
+    let handle = unsafe {
+        CreateFileW(
+            wide.as_ptr(),
+            GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            null_mut(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            null_mut(),
+        )
+    };
+    if handle as isize == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // 安全：`handle` 来自成功的 CreateFileW，且在本函数返回前关闭。
+    let flush_result = unsafe { FlushFileBuffers(handle) };
+    let flush_error = if flush_result == 0 {
+        Some(io::Error::last_os_error())
+    } else {
+        None
+    };
+    // 安全：`handle` 只关闭一次；即使刷新失败也必须释放内核句柄。
+    let close_result = unsafe { CloseHandle(handle) };
+    let close_error = if close_result == 0 {
+        Some(io::Error::last_os_error())
+    } else {
+        None
+    };
+    if let Some(error) = flush_error {
+        return Err(error);
+    }
+    if let Some(error) = close_error {
+        return Err(error);
+    }
+    Ok(())
+}
+
+#[cfg(not(any(unix, windows)))]
 fn sync_directory_impl(_path: &Path) -> io::Result<()> {
-    // Windows 标准库没有可移植的目录句柄 fsync；调用仍可观测，文件同步仍真实执行。
     Ok(())
 }
 

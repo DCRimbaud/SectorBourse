@@ -17,7 +17,7 @@
 //! 已知风险：
 //!   本测试证明进程内真实文件系统路径与可注入故障恢复，不等价于掉电持久化或跨进程并发验收。
 //!
-//! 最近修改：2026-12-21 20:01:01 +08:00
+//! 最近修改：2026-12-22 23:43:13 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::error::Error;
@@ -69,6 +69,21 @@ impl Drop for TestDirectory {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.path);
     }
+}
+
+#[test]
+fn standard_directory_sync_flushes_existing_and_rejects_missing() -> TestResult<()> {
+    let directory = TestDirectory::new("directory-sync")?;
+    let mut file_system = StdSnapshotFileSystem;
+    file_system.sync_directory(directory.path())?;
+
+    let missing = directory.path().join("missing");
+    let error = match file_system.sync_directory(&missing) {
+        Err(error) => error,
+        Ok(()) => return Err("missing directory reported a successful sync".into()),
+    };
+    assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
