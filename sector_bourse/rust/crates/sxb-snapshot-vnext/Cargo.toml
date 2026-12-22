@@ -5,7 +5,14 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "sxb-snapshot-process-helper"
+path = "tests/support/process_helper.rs"
+test = false
+doc = false
+
 [dependencies]
+fs4.workspace = true
 sha2.workspace = true
 zstd.workspace = true
 

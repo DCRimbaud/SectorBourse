@@ -12,11 +12,12 @@
 //! 失败与恢复：
 //!   块或 manifest 回读不稳定时回滚旧 manifest；原 key 已存在的内容冲突绝不删除，
 //!   本次新写后在回读失败时尽力删除并报告；提交后回收失败只报告而不否定已确认的新快照。
+//!   恢复型重开只在完整校验通过后回收未引用候选块；普通只读重开不删除任何物理块。
 //!
 //! 已知风险：
-//!   端口不提供跨进程事务；并发 reader 可能在清理旧块前读到旧 manifest，真实宿主必须在单一保存栅栏内协调读写。
+//!   通用字节端口仍要求调用方串行化写者；真实磁盘适配器另行持有跨进程独占锁。
 //!
-//! 最近修改：2026-12-19 22:18:27 +08:00
+//! 最近修改：2026-12-22 20:44:52 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::codec::{
@@ -152,6 +153,7 @@ impl PublishedSnapshot {
 pub struct OpenedSnapshot {
     manifest: SnapshotManifest,
     payload: Vec<u8>,
+    cleanup: CleanupReport,
 }
 
 impl OpenedSnapshot {
@@ -165,6 +167,12 @@ impl OpenedSnapshot {
     #[must_use]
     pub fn payload(&self) -> &[u8] {
         &self.payload
+    }
+
+    /// 返回恢复型重开回收未引用候选块的结果；普通只读重开该报告为空。
+    #[must_use]
+    pub const fn cleanup(&self) -> &CleanupReport {
+        &self.cleanup
     }
 }
 
@@ -262,6 +270,8 @@ impl SnapshotRepository {
 
     /// 稳定读取当前 manifest 与全部引用块并完整恢复状态。
     ///
+    /// 本方法保持严格只读，不删除任何物理块，也不处理预存的冲突内容。
+    ///
     /// # 错误
     ///
     /// manifest 缺失或损坏、块缺失或哈希不符、解压越界以及状态哈希不符时 fail closed。
@@ -274,14 +284,41 @@ impl SnapshotRepository {
             payload.extend_from_slice(raw);
             Ok(())
         })?;
-        Ok(OpenedSnapshot { manifest, payload })
+        Ok(OpenedSnapshot {
+            manifest,
+            payload,
+            cleanup: CleanupReport::default(),
+        })
+    }
+
+    /// 完整校验当前快照后回收未被当前 manifest 引用的候选块。
+    ///
+    /// 该方法用于下一次打开或恢复入口清理中断发布留下的候选块；只有调用方持有独占写者锁
+    /// 或明确保证无并发写者时才能执行。任何 manifest、块、长度、hash 或状态摘要校验失败都会
+    /// 在清理前返回，不删除旧权威或预存冲突块。
+    ///
+    /// # 错误
+    ///
+    /// 快照校验失败与 [`SnapshotRepository::reopen`] 相同；清理失败不否定已完整校验的快照，
+    /// 逐项结果由 [`OpenedSnapshot::cleanup`] 返回。
+    pub fn reopen_and_reclaim_unreferenced<S>(
+        store: &mut S,
+        limits: SnapshotLimits,
+    ) -> Result<OpenedSnapshot, SnapshotError>
+    where
+        S: SnapshotBlobStore + ?Sized,
+    {
+        let mut opened = Self::reopen(store, limits)?;
+        opened.cleanup = cleanup_unreferenced(store, &opened.manifest);
+        Ok(opened)
     }
 
     /// 逐块校验、解压并写入恢复目标，不在内存中拼装完整 payload。
     ///
     /// manifest、坏块和截断错误会在对应块写入前返回；状态哈希只在末尾确认，因此
     /// `StateHashMismatch` 或目标写入失败时，目标可能已经收到部分或全部字节，调用方不得
-    /// 把部分输出当成完整状态。本方法不自动刷新目标缓冲。
+    /// 把部分输出当成完整状态。本方法不自动刷新目标缓冲，也不回收候选块；需要恢复后
+    /// 回收孤儿块时使用 [`SnapshotRepository::reopen_and_reclaim_unreferenced`]。
     ///
     /// # 错误
     ///

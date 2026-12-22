@@ -11,13 +11,14 @@
 //!   磁盘适配器只写调用方给定的独立目录，不接入现有持久化、JNI、Java 或游戏 API。
 //!
 //! 失败与恢复：
-//!   块必须先稳定回读，manifest 是唯一提交点；未确认的写入保留旧完整快照或已证明的新完整快照。
+//!   块必须先稳定回读，manifest 是唯一提交点；未确认的写入保留旧完整快照或已证明的新完整快照；
+//!   真实磁盘存储以根目录固定 OS 锁实行独占单写者语义，第二打开者稳定返回 `StoreBusy`。
 //!
 //! 已知风险：
-//!   单 key 宿主写入仍必须保证整值替换；跨进程并发写入和真实 PersistentData 行为未在本 crate 验证；
+//!   单 key 宿主写入仍必须保证整值替换；真实 PersistentData 行为未在本 crate 验证；
 //!   Windows 目录同步受标准库能力限制，只保证文件内容真实同步并显式保留平台风险。
 //!
-//! 最近修改：2026-12-21 20:01:01 +08:00
+//! 最近修改：2026-12-22 20:44:52 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 #![deny(missing_docs)]
@@ -35,7 +36,9 @@ pub use codec::{
     SNAPSHOT_SCHEMA_VERSION, ZSTD_COMPRESSION_LEVEL,
 };
 pub use error::{CleanupReport, SnapshotError, SnapshotErrorKind};
-pub use file_store::{DiskSnapshotStore, SnapshotFileSystem, StdSnapshotFileSystem};
+pub use file_store::{
+    DiskSnapshotStore, SnapshotFileSystem, StdSnapshotFileSystem, DISK_STORE_LOCK_FILE_NAME,
+};
 pub use repository::{
     MemorySnapshotStore, OpenedSnapshot, PublishedSnapshot, SnapshotBlobStore, SnapshotRepository,
 };

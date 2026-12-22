@@ -41,6 +41,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 flatbuffers = "26.12.11"
+fs4 = { version = "1.1.1", default-features = false, features = ["sync"] }
 sha2 = "0.10.9"
 jni = "0.22.4"
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
