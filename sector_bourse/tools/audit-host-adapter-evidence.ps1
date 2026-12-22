@@ -125,6 +125,11 @@ $profiles = [ordered]@{
         lifecycle = 'Transient campaign journal listener; read/load rebinds it through the owning registration path.'
         failureSemantics = 'Unbound journal, null objects, or a single unreadable callback field drops that callback without blocking the game thread.'
     }
+    'rust-campaign-event-journal' = [ordered]@{
+        threadModel = 'Campaign owner thread only; every record or window read resolves the active Rust authority synchronously.'
+        lifecycle = 'Campaign-scoped thin port with only a closed flag; all durable facts, deduplication, windows, and hashes live in Rust, and close blocks late callbacks.'
+        failureSemantics = 'Closed, unbound, mismatched-day, or mismatched-source-hash calls fail closed or return no events without writing local business state.'
+    }
     'campaign-listener-lifecycle' = [ordered]@{
         threadModel = 'Campaign main thread registry operations only.'
         lifecycle = 'Ensures one class-identified listener and rebinds the transient journal after load or F8 reload; no game object references are retained.'
@@ -139,6 +144,16 @@ $profiles = [ordered]@{
         threadModel = 'Campaign main thread reads markets, industries, commodities, factions, and source mods.'
         lifecycle = 'Produces one immutable economy snapshot without retaining game references or mutating the economy.'
         failureSemantics = 'Unavailable or invalid observations are surfaced to the caller; the adapter never fabricates missing values or mutates economy state.'
+    }
+    'market-condition-observer' = [ordered]@{
+        threadModel = 'Campaign main thread reads public market-condition getters and returns immutable observations.'
+        lifecycle = 'Ephemeral pass-through projection with no retained game objects or persistence state.'
+        failureSemantics = 'An unreadable condition is skipped and does not fabricate missing fields or block the remaining market snapshot.'
+    }
+    'campaign-event-observer' = [ordered]@{
+        threadModel = 'Campaign main thread reads ongoing public campaign events and their structured getters.'
+        lifecycle = 'Ephemeral observation scan that copies raw fields into immutable values; it retains no plugin references or signal state.'
+        failureSemantics = 'Unavailable event manager or an unreadable event yields the remaining observations without inventing event facts.'
     }
     'disruption-evidence-interface' = [ordered]@{
         threadModel = 'Invoked synchronously by the campaign-main-thread observation path.'
@@ -195,6 +210,26 @@ $profiles = [ordered]@{
         lifecycle = 'Stateless adapter using fixed 360-day game calendar math and no persisted clock state.'
         failureSemantics = 'Negative timestamps and null clocks map to day or tick zero; invalid tick ranges or checked arithmetic overflow throw explicitly.'
     }
+    'memoized-rust-projection-adapter' = [ordered]@{
+        threadModel = 'Campaign owner thread; strict Rust transport calls are synchronous and adapter-local memoization uses immutable protocol outputs only.'
+        lifecycle = 'Instance-scoped memoization of display strings or derived identity lookups; it holds no business authority and never persists across sessions.'
+        failureSemantics = 'Malformed protocol, failed native call, or rejected input fails closed and never substitutes a Java formula or legacy fallback.'
+    }
+    'ui-rust-session-adapter' = [ordered]@{
+        threadModel = 'Campaign owner thread; each UI read resolves the active Rust trading session and delegates synchronously.'
+        lifecycle = 'Transient per-dialog adapter with no retained runtime, account, or market objects; payment commands carry only a claim id.'
+        failureSemantics = 'Missing or mismatched session, native rejection, or malformed response returns empty or an explicit rejected result without mutating local financial state.'
+    }
+    'display-settings-loader' = [ordered]@{
+        threadModel = 'Caller thread reads the merged host settings source once per load and invokes stateless ABI84.'
+        lifecycle = 'Read-only settings facade with no write-back, save state, or cross-campaign business state.'
+        failureSemantics = 'Host read or native resolution failure falls back to compiled read-only UI defaults; Rust warnings are logged and valid settings are returned without Java policy recomputation.'
+    }
+    'ui-diagnostic-export' = [ordered]@{
+        threadModel = 'Campaign owner thread; report assembly and optional common-file writes execute synchronously.'
+        lifecycle = 'Transient export object or static helper; campaign diagnostics owns issue deduplication and closed-session rejection.'
+        failureSemantics = 'File or native projection failure returns unavailable/false or empty path and never changes market, ledger, order, or save authority.'
+    }
     'monthly-report-listener' = [ordered]@{
         threadModel = 'Campaign main thread EconomyTickListener callback; reads the bound committed snapshot and invokes the owner-thread Rust session.'
         lifecycle = 'Listener instance is campaign-scoped and stateless except for public tick-index learning and throttled real-time failure logging.'
@@ -217,6 +252,9 @@ $profileByClass = @{
     'StarsectorPlayerMarketImpactProjectionV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalInterpreterPortV1' = 'rust-projection-adapter'
     'StarsectorPublicMarketSignalAdapter' = 'rust-projection-adapter'
+    'StarsectorCampaignEventJournalV1' = 'rust-campaign-event-journal'
+    'StarsectorMarketConditionObserver' = 'market-condition-observer'
+    'StarsectorPublicMarketSignalObserver' = 'campaign-event-observer'
     'CashOrderTicketFactoryV1' = 'rust-projection-adapter'
     'PriceChartAxisModelV1' = 'rust-projection-adapter'
     'PriceChartAxisScaleV1' = 'rust-projection-adapter'
@@ -275,6 +313,31 @@ $profileByClass = @{
     'CompanyDisplayNameSettings' = 'rust-projection-adapter'
     'StockOnlyProductScopeV1' = 'rust-projection-adapter'
     'StarsectorWalletPort' = 'wallet-host'
+    'CompanyConditionNewsRowsV1' = 'rust-projection-adapter'
+    'DividendUiPresenterV1' = 'rust-projection-adapter'
+    'StarsectorCashSellableQuantityProjectionV1' = 'rust-projection-adapter'
+    'StarsectorCompanyCatalogCandidateProjectionV1' = 'rust-projection-adapter'
+    'StarsectorCompanyCatalogInstrumentEligibilityV1' = 'memoized-rust-projection-adapter'
+    'StarsectorCompanyNewsProjectionV1' = 'rust-projection-adapter'
+    'StarsectorCreditAmountDisplaySettings' = 'display-settings-loader'
+    'StarsectorCreditAmountFormatterPortV1' = 'memoized-rust-projection-adapter'
+    'StarsectorDividendUiProjectionV1' = 'rust-projection-adapter'
+    'StarsectorDividendUiProvider' = 'ui-rust-session-adapter'
+    'StarsectorDividendUiViewProjectionV1' = 'rust-projection-adapter'
+    'StarsectorHoldingPriceDisplayProjectionV1' = 'rust-projection-adapter'
+    'StarsectorMarketPerformancePeriodProjectionV1' = 'rust-projection-adapter'
+    'StarsectorMarketPeriodReturnProjectionPortV1' = 'rust-projection-adapter'
+    'StarsectorMarketReturnPresentationProjectionV1' = 'rust-projection-adapter'
+    'StarsectorParticipantAttributionProjectionV1' = 'rust-projection-adapter'
+    'StarsectorPlayerNumericInputV1' = 'rust-projection-adapter'
+    'StarsectorPriceChartTradeSummaryProjectionV1' = 'rust-projection-adapter'
+    'StarsectorProductQuoteUiProvider' = 'ui-rust-session-adapter'
+    'StarsectorRiskEventTimelineProjectionV1' = 'rust-projection-adapter'
+    'StarsectorStockRiskLiquidationPriceProjectionV1' = 'rust-projection-adapter'
+    'StarsectorTerminalAcceptanceReportProjectionV1' = 'rust-projection-adapter'
+    'StarsectorTerminalDisplaySettingsResolverV1' = 'rust-projection-adapter'
+    'TerminalAcceptanceReportV1' = 'ui-diagnostic-export'
+    'TerminalUiDiagnosticBundle' = 'ui-diagnostic-export'
 }
 
 function Get-ExternalApiKind {

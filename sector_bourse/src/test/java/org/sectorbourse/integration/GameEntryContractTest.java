@@ -145,6 +145,37 @@ class GameEntryContractTest {
   }
 
   @Test
+  void retiredDecomposedParticipantAdaptersAndBridgeEntriesStayDeleted() throws IOException {
+    String[] removed =
+        new String[] {
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+              + "StarsectorConflictAdaptationEngineV1.java",
+          "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+              + "StarsectorParticipantMarketDayPlanPortV1.java",
+          "src/saveProbeTest/java/org/sectorbourse/adapters/starsector/nativebridge/"
+              + "StarsectorConflictAdaptationEngineV1Test.java",
+          "src/saveProbeTest/java/org/sectorbourse/adapters/starsector/nativebridge/"
+              + "StarsectorParticipantMarketDayPlanPortV1Test.java"
+        };
+    for (String relative : removed) {
+      assertTrue(Files.notExists(PROJECT_ROOT.resolve(relative)), relative);
+    }
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
+    assertTrue(bridge.contains("LIVE_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY = 137"));
+    assertFalse(bridge.contains("LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION"));
+    assertFalse(bridge.contains("LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN"));
+    assertFalse(bridge.contains("LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS"));
+    assertFalse(bridge.contains("LIVE_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY"));
+    assertFalse(bridge.contains("projectConflictAdaptation("));
+    assertFalse(bridge.contains("prepareParticipantMarketDayPlan("));
+    assertFalse(bridge.contains("selectParticipantMarketSignals("));
+    assertFalse(bridge.contains("resolveDefaultParticipantFlowPolicy("));
+  }
+
+  @Test
   void adapterSourceContainsTheLoadableEntryAndReadOnlyDialog() throws IOException {
     String plugin =
         read(
