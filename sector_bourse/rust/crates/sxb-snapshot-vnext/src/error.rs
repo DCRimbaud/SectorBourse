@@ -11,7 +11,7 @@
 //! 失败与恢复：
 //!   同一损坏输入必须返回稳定类别；诊断文本只辅助定位，清理报告记录尽力删除的新写孤儿块。
 //!
-//! 最近修改：2026-12-19 22:18:27 +08:00
+//! 最近修改：2026-12-22 20:44:52 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::error::Error;
@@ -66,6 +66,8 @@ pub enum SnapshotErrorKind {
     ReadbackMismatch,
     /// 底层键值存储返回错误。
     StoreFailure,
+    /// 同一真实存储根已被另一个打开者持有独占锁。
+    StoreBusy,
     /// 流式编码从 `Read` 来源读取状态字节失败。
     SourceReadFailed,
     /// 流式编码写出目标或恢复目标写入失败。

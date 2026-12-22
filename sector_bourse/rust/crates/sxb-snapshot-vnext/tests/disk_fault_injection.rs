@@ -29,7 +29,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sxb_snapshot_vnext::{
     encode_snapshot, DiskSnapshotStore, SnapshotErrorKind, SnapshotFileSystem, SnapshotLimits,
-    SnapshotOptions, SnapshotRepository, StdSnapshotFileSystem, MANIFEST_KEY,
+    SnapshotOptions, SnapshotRepository, StdSnapshotFileSystem, DISK_STORE_LOCK_FILE_NAME,
+    MANIFEST_KEY,
 };
 
 const CHUNK_SIZE: u32 = 64;
@@ -876,7 +877,10 @@ fn state(byte: u8) -> Vec<u8> {
 fn physical_entry_count(root: &Path) -> TestResult<usize> {
     let mut count = 0_usize;
     for entry in fs::read_dir(root)? {
-        let _ = entry?;
+        let entry = entry?;
+        if entry.file_name().to_str() == Some(DISK_STORE_LOCK_FILE_NAME) {
+            continue;
+        }
         count = count
             .checked_add(1)
             .ok_or("physical entry count overflowed")?;

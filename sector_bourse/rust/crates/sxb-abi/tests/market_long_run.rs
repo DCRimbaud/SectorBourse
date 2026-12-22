@@ -51,7 +51,8 @@ use sxb_market::{
 use sxb_orders::{OrderSubmissionCommandV1, OrderType, TimeInForce};
 use sxb_snapshot_vnext::{
     encode_snapshot, DiskSnapshotStore, SnapshotBlobStore, SnapshotErrorKind, SnapshotFileSystem,
-    SnapshotLimits, SnapshotOptions, SnapshotRepository, StdSnapshotFileSystem, MANIFEST_KEY,
+    SnapshotLimits, SnapshotOptions, SnapshotRepository, StdSnapshotFileSystem,
+    DISK_STORE_LOCK_FILE_NAME, MANIFEST_KEY,
 };
 use sxb_types::{OrderSide, Price, Quantity};
 
@@ -1333,6 +1334,7 @@ fn persist_reload_and_compare(
     let mut store = DiskSnapshotStore::open(root)?;
     let published = SnapshotRepository::publish(&mut store, CORE_BUILD_ID, &payload, options)?;
     assert!(published.cleanup().is_complete());
+    assert!(root.join(DISK_STORE_LOCK_FILE_NAME).is_file());
     let expected_chunks = published.manifest().chunk_count();
     let expected_files = 1_usize
         .checked_add(expected_chunks)
@@ -1444,7 +1446,11 @@ fn compute_committed_state_hash(
 fn entry_names(root: &Path) -> TestResult<Vec<OsString>> {
     let mut names = Vec::new();
     for entry in fs::read_dir(root)? {
-        names.push(entry?.file_name());
+        let name = entry?.file_name();
+        if name.to_str() == Some(DISK_STORE_LOCK_FILE_NAME) {
+            continue;
+        }
+        names.push(name);
     }
     names.sort();
     Ok(names)

@@ -11,7 +11,8 @@
 //!   不截断 key，也不允许路径分隔符或 `..` 逃逸测试/存储根目录。
 //!   正式文件只在临时文件写入、flush、`sync_all` 和精确回读均成功后原子替换；
 //!   任何 rename 前失败都会尽力删除临时文件，rename 后的不确定结果交由 repository 稳定双读裁决。
-//!   同一存储根要求调用方串行化写者；跨进程互斥由上层负责，打开时清理遗留临时文件也以单写者为前提。
+//!   每个实例在打开期间通过根目录固定锁文件持有 OS 独占锁；第二打开者稳定返回 `StoreBusy`，
+//!   进程终止时内核释放锁，后续打开者先取得锁再清理遗留临时文件。
 //!
 //! 失败与恢复：
 //!   底层 I/O 错误带稳定类别与原始诊断向上返回；打开目录时清理遗留临时文件并同步目录。
@@ -21,15 +22,14 @@
 //!   Windows 标准库不能可移植地打开目录执行 fsync，因此目录同步在该平台显式退化为成功；
 //!   文件本身仍执行真实 flush 与 `sync_all`，跨掉电目录项持久性依赖目标文件系统日志语义。
 //!
-//! 最近修改：2026-12-21 20:01:01 +08:00
+//! 最近修改：2026-12-22 20:44:52 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::{SnapshotBlobStore, SnapshotError, SnapshotErrorKind};
+use fs4::{FileExt, TryLockError};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
-#[cfg(unix)]
-use std::fs::File;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -37,6 +37,8 @@ const ACTIVE_FILE_PREFIX: &str = "sxb-key-";
 const ACTIVE_FILE_SUFFIX: &str = ".bin";
 const TEMPORARY_FILE_PREFIX: &str = "sxb-tmp-";
 const TEMPORARY_FILE_SUFFIX: &str = ".tmp";
+/// 存储根内固定单写者锁文件名；它是控制元数据，不属于快照物理 key。
+pub const DISK_STORE_LOCK_FILE_NAME: &str = ".sxb-snapshot.lock";
 
 /// 真实快照磁盘适配器依赖的最小文件系统操作端口。
 ///
@@ -133,10 +135,12 @@ fn sync_directory_impl(_path: &Path) -> io::Result<()> {
 /// 将逻辑快照 key 无损映射到真实目录文件的 `SnapshotBlobStore` 实现。
 ///
 /// 目录中只回收本适配器命名格式的遗留临时文件；正式文件由 repository 在 manifest
-/// 稳定确认后按引用关系删除。一个实例不缓存 key 内容，重新打开同一目录会直接读取磁盘。
+/// 稳定确认后按引用关系删除。每个实例独占持有根目录锁文件直到关闭；一个实例不缓存 key 内容，
+/// 重新打开同一目录会直接读取磁盘。
 pub struct DiskSnapshotStore<F = StdSnapshotFileSystem> {
     root: PathBuf,
     file_system: F,
+    _writer_lock: WriterLock,
 }
 
 impl DiskSnapshotStore<StdSnapshotFileSystem> {
@@ -155,11 +159,17 @@ where
     /// 该入口用于围绕真实标准库实现包装故障注入，不改变 key 映射和提交顺序。
     pub fn open_with_file_system(
         root: impl Into<PathBuf>,
-        file_system: F,
+        mut file_system: F,
     ) -> Result<Self, SnapshotError> {
+        let root = root.into();
+        file_system
+            .create_dir_all(&root)
+            .map_err(|failure| disk_error("create storage root", &root, failure))?;
+        let writer_lock = WriterLock::acquire(&root.join(DISK_STORE_LOCK_FILE_NAME))?;
         let mut store = Self {
-            root: root.into(),
+            root,
             file_system,
+            _writer_lock: writer_lock,
         };
         store.initialize()?;
         Ok(store)
@@ -200,9 +210,6 @@ where
     }
 
     fn initialize(&mut self) -> Result<(), SnapshotError> {
-        self.file_system
-            .create_dir_all(&self.root)
-            .map_err(|failure| disk_error("create storage root", &self.root, failure))?;
         let names = self
             .file_system
             .list_file_names(&self.root)
@@ -288,6 +295,41 @@ where
                 io_failure("remove temporary file", temporary_path, &failure)
             ),
         }
+    }
+}
+
+struct WriterLock {
+    file: File,
+}
+
+impl WriterLock {
+    fn acquire(path: &Path) -> Result<Self, SnapshotError> {
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(path)
+            .map_err(|failure| disk_error("open snapshot writer lock", path, failure))?;
+        match FileExt::try_lock(&file) {
+            Ok(()) => Ok(Self { file }),
+            Err(TryLockError::WouldBlock) => Err(SnapshotError::new(
+                SnapshotErrorKind::StoreBusy,
+                format!(
+                    "snapshot store is already held by another exclusive opener: {}",
+                    path.display()
+                ),
+            )),
+            Err(TryLockError::Error(failure)) => {
+                Err(disk_error("lock snapshot store", path, failure))
+            }
+        }
+    }
+}
+
+impl Drop for WriterLock {
+    fn drop(&mut self) {
+        let _ = FileExt::unlock(&self.file);
     }
 }
 
