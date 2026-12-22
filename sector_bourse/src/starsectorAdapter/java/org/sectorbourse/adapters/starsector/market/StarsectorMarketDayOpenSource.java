@@ -23,6 +23,7 @@ import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1;
+import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -70,7 +71,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final Price bootstrapFallbackPrice;
   private final NpcEquityBootstrapValuationPolicyV1 bootstrapValuationPolicy;
   private final StarsectorNpcEquityBootstrapClientV1 bootstrapClient;
-  private final ProductionPublicSignalPortV1 publicSignalPort;
+  private final StarsectorPublicMarketSignalAdapter publicSignalAdapter;
   private final ParticipantMarketBootstrapServiceV1 participantBootstrapService =
       new ParticipantMarketBootstrapServiceV1();
 
@@ -79,7 +80,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       SectorAPI sector,
       GenerationId generationId,
       CampaignStartConfigurationV1 configuration,
-      ProductionPublicSignalPortV1 publicSignalPort) {
+      StarsectorPublicMarketSignalAdapter publicSignalAdapter) {
     this.sector = Objects.requireNonNull(sector, "sector");
     this.generationId = Objects.requireNonNull(generationId, "generationId");
     this.campaignStartConfiguration = Objects.requireNonNull(configuration, "configuration");
@@ -95,7 +96,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
         org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings.resolveValuationPolicy(
             configuration);
     this.bootstrapClient = StarsectorNpcEquityBootstrapClientV1.INSTANCE;
-    this.publicSignalPort = Objects.requireNonNull(publicSignalPort, "publicSignalPort");
+    this.publicSignalAdapter = Objects.requireNonNull(publicSignalAdapter, "publicSignalAdapter");
   }
 
   /** 已退役的完整下一日交易包入口；生产调用 fail closed，改用 {@link #observeRawNextDay}。 */
@@ -228,7 +229,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     }
     Map<String, PublicMarketSignalBatchV1> signalBatches =
         Objects.requireNonNull(
-            publicSignalPort.observe(sector, economy, projections, targetDay),
+            publicSignalAdapter.observe(sector, economy, projections, targetDay),
             "publicSignalBatches");
     return new DayInputs(selections, signalBatches);
   }

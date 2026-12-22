@@ -33,7 +33,6 @@ import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagno
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
-import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1.RustWalletShortTransactionExecutorV1;
@@ -47,6 +46,7 @@ import org.sectorbourse.adapters.starsector.nativebridge.StarsectorProductCatalo
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventListenerLifecycleV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCompanyLifecycleObserver;
+import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnapshotStoreV1;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsRegistrar;
@@ -1739,7 +1739,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           freshPlan =
               StarsectorFreshSessionBootstrap.prepare(
                   Global.getSector(),
-                  new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal));
+                  new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal));
         } finally {
           recordPersistenceStage(
               session,
@@ -1804,7 +1804,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
               Global.getSector(),
               restoredGeneration,
               configuration,
-              new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal));
+              new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal));
       session.activeCampaignStartConfiguration = configuration;
       session.activeMarketDayOpenSource = restoredDayOpenSource;
       RustTradingAuthorityV1 authority =
