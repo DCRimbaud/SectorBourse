@@ -42,7 +42,6 @@ class MarketSchemaArchitectureTest {
           "MarketBaseSnapshot.java",
           "MarketContractText.java",
           "MarketLiquidityPolicyV1.java",
-          "LiquidityImpactCostV1.java",
           "MarketSchemaVersions.java",
           "MarketSnapshotHashes.java",
           "ParticipantLiquidityInput.java",

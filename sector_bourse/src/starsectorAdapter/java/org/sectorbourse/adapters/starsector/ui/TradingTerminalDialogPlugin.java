@@ -5,7 +5,7 @@
  * 线程/生命周期：游戏对象、UI 根、布局和绘制只在战役主线程操作；对话框关闭后立即断开组件树。
  * 持久化/ABI：不直接写存档或账本；只通过 controller 的命令端口和只读 provider 读写宿主边界。
  * 已知限制：原生工作站失败时回退文本选项；完整 GL 裁剪、输入法和实机焦点仍需后端门禁验证。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -60,6 +60,7 @@ import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
 import org.sectorbourse.adapters.starsector.observation.GameRuntimeIdentity;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
+import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
 import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionController.AccountActivityMode;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionController.AssetFilter;
@@ -130,7 +131,6 @@ import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
-import org.sectorbourse.contracts.order.CashBuyReservationEstimatorV1;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderStatus;
@@ -12179,11 +12179,11 @@ public final class TradingTerminalDialogPlugin
     } catch (IllegalArgumentException ignored) {
       // 草稿无效时只禁用主操作，不在布局阶段抛错。
     }
-    Optional<CashBuyReservationEstimatorV1.EstimateV1> cashReservation =
+    Optional<OrderTicketQuantityProjectionV1.EstimateV1> cashReservation =
         session.cashReservationEstimate(market, ticketQuantity);
     boolean insufficientCashForTicket =
         cashReservation.isPresent()
-            && cashReservation.get().total().minorUnits()
+            && cashReservation.get().totalMinorUnits()
                 > session.ticketSpendableCashMinorUnits(current);
     session.ensureTicketQuantityLot(market);
     session.ensureMarginPreviewForTicket(current, market);
@@ -12710,7 +12710,7 @@ public final class TradingTerminalDialogPlugin
       long spendableCash = session.ticketSpendableCashMinorUnits(current);
       long shortfall;
       try {
-        shortfall = Math.subtractExact(cashReservation.get().total().minorUnits(), spendableCash);
+        shortfall = Math.subtractExact(cashReservation.get().totalMinorUnits(), spendableCash);
       } catch (ArithmeticException overflow) {
         shortfall = Long.MAX_VALUE;
       }
@@ -12718,7 +12718,7 @@ public final class TradingTerminalDialogPlugin
           String.format(
               Locale.ROOT,
               session.label("sxb.ui.ticket.cash_before_submit", "预计预占 %s · 可用 %s · 不足 %s"),
-              session.money(cashReservation.get().total().minorUnits()),
+              session.money(cashReservation.get().totalMinorUnits()),
               session.money(spendableCash),
               session.money(shortfall));
     } else if (session.ticketAutoBatch && session.ticketMode != TicketMode.STOP) {

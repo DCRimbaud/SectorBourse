@@ -2758,7 +2758,9 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("ticketFinancing == TicketFinancing.MARGIN_LONG"));
     assertTrue(dialog.contains("ticketMarginPreview.maxBuyQuantity().units()"));
     assertTrue(dialog.contains("clampTicketQuantityToAffordable("));
-    assertTrue(dialog.contains("CashBuyReservationEstimatorV1.estimate("));
+    assertTrue(dialog.contains("OrderTicketQuantityProjectionV1.EstimateV1"));
+    assertTrue(dialog.contains("totalMinorUnits()"));
+    assertFalse(dialog.contains("CashBuyReservationEstimatorV1"));
     assertTrue(dialog.contains("hasCurrentEconomicCoverage("));
     assertTrue(dialog.contains("activeOrderInstrumentIds("));
   }

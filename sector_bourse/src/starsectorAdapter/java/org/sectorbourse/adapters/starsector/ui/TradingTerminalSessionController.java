@@ -5,7 +5,7 @@
  * 线程/生命周期：依赖、缓存和命令只允许战役主线程访问；关闭后由入口清理，不保存跨会话静态状态。
  * 持久化/ABI：不直接写存档或账本；只通过命令端口和只读 provider 接触运行时与保存状态。
  * 已知限制：保留 main 线程同步刷新和既有权重分页口径；真实 IME、点击与保存副作用仍需实机验证。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -55,6 +55,7 @@ import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.settings.CompanyDisplayNameSettings;
 import org.sectorbourse.adapters.starsector.settings.StockOnlyProductScopeV1;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
+import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
 import org.sectorbourse.adapters.starsector.ui.StarsectorMarketReturnPresentationProjectionV1.ViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
@@ -88,16 +89,13 @@ import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.InstrumentAvailability;
 import org.sectorbourse.contracts.market.InstrumentStatus;
 import org.sectorbourse.contracts.market.Price;
-import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.order.AdvancedOrderSpecV1;
-import org.sectorbourse.contracts.order.CashBuyReservationEstimatorV1;
 import org.sectorbourse.contracts.order.MarginLeverageV1;
 import org.sectorbourse.contracts.order.MarginLongPreviewV1;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderCommandStatusV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
-import org.sectorbourse.contracts.order.OrderQuantityRulesV1;
 import org.sectorbourse.contracts.order.OrderReadViewV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
@@ -189,6 +187,9 @@ final class TradingTerminalSessionController {
 
   static final StarsectorMarketPerformancePeriodProjectionV1 MARKET_PERFORMANCE_PERIOD_PROJECTION =
       StarsectorMarketPerformancePeriodProjectionV1.INSTANCE;
+
+  static final OrderTicketQuantityProjectionV1 ORDER_TICKET_QUANTITY_PROJECTION =
+      OrderTicketQuantityProjectionV1.INSTANCE;
 
   static final StarsectorMarketReturnPresentationProjectionV1
       MARKET_RETURN_PRESENTATION_PROJECTION =
@@ -4656,7 +4657,10 @@ final class TradingTerminalSessionController {
     ticketMarginMaximumBuyQuantityKey = key;
     ticketMarginMaximumBuyQuantity = 0L;
     try {
-      long probeQuantity = OrderQuantityRulesV1.minimumQuantity(OrderSide.BUY, lotSize);
+      long probeQuantity =
+          ORDER_TICKET_QUANTITY_PROJECTION
+              .project(OrderSide.BUY, lotSize, 0L, null, null)
+              .minimumQuantityUnits();
       OrderSubmissionCommandV1 command;
       if (ticketMode == TicketMode.MARKET) {
         command =
@@ -4705,9 +4709,16 @@ final class TradingTerminalSessionController {
 
   /** “全部”结果必须先夹到可输入上限再向下对齐整手，确保写入草稿后不会被输入解析器重置。 */
   static long boundedMaximumBuyQuantity(long rawMaximumUnits, long lotSize) {
-    long capped =
-        Math.min(TerminalTradingSettingsV1.MAX_ORDER_QUANTITY, Math.max(0L, rawMaximumUnits));
-    return OrderQuantityRulesV1.maximumBuyQuantity(capped, Math.max(1L, lotSize));
+    try {
+      Long bounded =
+          ORDER_TICKET_QUANTITY_PROJECTION
+              .project(
+                  OrderSide.BUY, Math.max(1L, lotSize), 0L, Long.valueOf(rawMaximumUnits), null)
+              .boundedMaximumBuyQuantityUnits();
+      return bounded == null ? 0L : bounded.longValue();
+    } catch (RuntimeException | LinkageError failure) {
+      return 0L;
+    }
   }
 
   /**
@@ -6866,22 +6877,26 @@ final class TradingTerminalSessionController {
   /** 保证买入草稿使用整手，卖出允许任意正整数股。 */
   void ensureTicketQuantityLot(FillStagedCommitMarketStateV1 market) {
     long lotSize = Math.max(1L, market.snapshot().lotSizeUnits().units());
+    long quantity;
     try {
-      long quantity = PLAYER_NUMERIC_INPUT.parseQuantity(orderQuantityDraft);
-      if (quantitySatisfiesTicketGrid(quantity)) {
-        long clamped = clampTicketQuantityToAffordable(quantity);
-        if (clamped != quantity) {
-          orderQuantityDraft = Long.toString(clamped);
-        }
-        return;
-      }
+      quantity = PLAYER_NUMERIC_INPUT.parseQuantity(orderQuantityDraft);
     } catch (IllegalArgumentException ignored) {
-      // 空草稿或非法数量回退到当前方向允许的最小有效整手数量。
+      quantity = 0L;
     }
-    orderQuantityDraft =
-        Long.toString(
-            OrderQuantityRulesV1.minimumQuantity(
-                ticketSide == TicketSide.BUY ? OrderSide.BUY : OrderSide.SELL, lotSize));
+    OrderTicketQuantityProjectionV1.ProjectionV1 projection =
+        ORDER_TICKET_QUANTITY_PROJECTION.project(ticketOrderSide(), lotSize, quantity, null, null);
+    if (projection.requestedQuantityValid()) {
+      long clamped = clampTicketQuantityToAffordable(quantity);
+      if (clamped != quantity) {
+        orderQuantityDraft = Long.toString(clamped);
+      }
+      return;
+    }
+    orderQuantityDraft = Long.toString(projection.minimumQuantityUnits());
+  }
+
+  OrderSide ticketOrderSide() {
+    return ticketSide == TicketSide.BUY ? OrderSide.BUY : OrderSide.SELL;
   }
 
   /** 在创建预览或提交命令前校验方向相关的数量规则。 */
@@ -6895,10 +6910,9 @@ final class TradingTerminalSessionController {
   }
 
   boolean quantitySatisfiesTicketGrid(long quantity) {
-    return OrderQuantityRulesV1.isValidQuantity(
-        ticketSide == TicketSide.BUY ? OrderSide.BUY : OrderSide.SELL,
-        quantity,
-        Math.max(1L, activeLotSize()));
+    return ORDER_TICKET_QUANTITY_PROJECTION
+        .project(ticketOrderSide(), Math.max(1L, activeLotSize()), quantity, null, null)
+        .requestedQuantityValid();
   }
 
   String quantityInputErrorMessage() {
@@ -6915,8 +6929,9 @@ final class TradingTerminalSessionController {
   /** 把快捷按钮数量向上调整为至少一手。 */
   long normalizeQuickQuantity(long configuredQuantity) {
     long lotSize = Math.max(1L, activeLotSize());
-    return OrderQuantityRulesV1.normalizeRequestedQuantity(
-        ticketSide == TicketSide.BUY ? OrderSide.BUY : OrderSide.SELL, configuredQuantity, lotSize);
+    return ORDER_TICKET_QUANTITY_PROJECTION
+        .project(ticketOrderSide(), lotSize, configuredQuantity, null, null)
+        .normalizedQuantityUnits();
   }
 
   void adjustTicketQuantity(long delta) {
@@ -6928,8 +6943,9 @@ final class TradingTerminalSessionController {
     }
     long lotSize = Math.max(1L, activeLotSize());
     long step =
-        OrderQuantityRulesV1.quantityStep(
-            ticketSide == TicketSide.BUY ? OrderSide.BUY : OrderSide.SELL, lotSize);
+        ORDER_TICKET_QUANTITY_PROJECTION
+            .project(ticketOrderSide(), lotSize, current, null, null)
+            .quantityStepUnits();
     long adjusted;
     try {
       adjusted = Math.addExact(current, Math.multiplyExact(delta, step));
@@ -7518,37 +7534,40 @@ final class TradingTerminalSessionController {
     if (ticketSide != TicketSide.BUY || ticketFinancing != TicketFinancing.CASH) {
       return 0L;
     }
-    Price price;
+    Price reservationBasePrice;
     try {
-      price =
-          ticketMode == TicketMode.MARKET
-              ? market.snapshot().ask()
-              : PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
+      Price ask = market.snapshot().ask();
+      if (ticketMode == TicketMode.MARKET) {
+        reservationBasePrice = ask;
+      } else {
+        Price limit = PLAYER_NUMERIC_INPUT.parsePrice(orderPriceDraft);
+        reservationBasePrice = limit.compareTo(ask) > 0 ? limit : ask;
+      }
     } catch (IllegalArgumentException failure) {
       return 0L;
     }
     long lotSize = Math.max(1L, activeLotSize());
     long spendableCash = ticketSpendableCashMinorUnits(current);
-    long high =
-        Math.min(TerminalTradingSettingsV1.MAX_ORDER_QUANTITY, spendableCash / price.raw())
-            / lotSize
-            * lotSize;
-    long low = 0L;
-    while (low < high) {
-      long middle = low + (high - low + 1L) / 2L;
-      middle = middle / lotSize * lotSize;
-      if (middle <= low) {
-        middle = Math.min(high, low + lotSize);
+    try {
+      if (cashReservationPolicy == null) {
+        cashReservationPolicy = StarsectorOrderSettings.load();
       }
-      Optional<CashBuyReservationEstimatorV1.EstimateV1> estimate =
-          cashReservationEstimate(market, middle);
-      if (estimate.isPresent() && estimate.get().total().minorUnits() <= spendableCash) {
-        low = middle;
-      } else {
-        high = Math.max(0L, middle - lotSize);
-      }
+      OrderTicketQuantityProjectionV1.CashReservationInputV1 financing =
+          new OrderTicketQuantityProjectionV1.CashReservationInputV1(
+              reservationBasePrice,
+              market.snapshot().baseVolumeAtOpen().units(),
+              market.impactState().inventoryPressureBps(),
+              cashReservationPolicy,
+              market.snapshot().temporaryImpactCapBps(),
+              Long.valueOf(spendableCash));
+      Long maximum =
+          ORDER_TICKET_QUANTITY_PROJECTION
+              .project(OrderSide.BUY, lotSize, 0L, null, financing)
+              .maximumAffordableCashBuyQuantityUnits();
+      return maximum == null ? 0L : maximum.longValue();
+    } catch (RuntimeException | LinkageError failure) {
+      return 0L;
     }
-    return low / lotSize * lotSize;
   }
 
   long clampTicketQuantityToAffordable(long quantity) {
@@ -7611,7 +7630,7 @@ final class TradingTerminalSessionController {
     return money(ticketSpendableCashMinorUnits(current));
   }
 
-  Optional<CashBuyReservationEstimatorV1.EstimateV1> cashReservationEstimate(
+  Optional<OrderTicketQuantityProjectionV1.EstimateV1> cashReservationEstimate(
       FillStagedCommitMarketStateV1 market, long quantity) {
     if (quantity <= 0L || ticketSide != TicketSide.BUY || ticketFinancing != TicketFinancing.CASH) {
       return Optional.empty();
@@ -7627,14 +7646,18 @@ final class TradingTerminalSessionController {
       if (cashReservationPolicy == null) {
         cashReservationPolicy = StarsectorOrderSettings.load();
       }
-      return Optional.of(
-          CashBuyReservationEstimatorV1.estimate(
+      OrderTicketQuantityProjectionV1.CashReservationInputV1 financing =
+          new OrderTicketQuantityProjectionV1.CashReservationInputV1(
               basePrice,
-              Quantity.ofUnits(quantity),
               market.snapshot().baseVolumeAtOpen().units(),
               market.impactState().inventoryPressureBps(),
               cashReservationPolicy,
-              market.snapshot().temporaryImpactCapBps()));
+              market.snapshot().temporaryImpactCapBps(),
+              null);
+      return Optional.ofNullable(
+          ORDER_TICKET_QUANTITY_PROJECTION
+              .project(OrderSide.BUY, Math.max(1L, activeLotSize()), quantity, null, financing)
+              .cashReservation());
     } catch (RuntimeException | LinkageError failure) {
       return Optional.empty();
     }
