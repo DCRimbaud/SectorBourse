@@ -42,8 +42,11 @@ use crate::public_market_signal_interpreter::{
 };
 use crate::public_market_signal_sources::PublicMarketSignalKindV1;
 use sxb_market::{
-    DataQuality as MarketDataQuality, ParticipantLiquidityInput as MarketParticipantLiquidityInput,
-    ParticipantOpenInput as MarketParticipantOpenInput,
+    ConflictAdaptationStateV1, DataQuality as MarketDataQuality, ParticipantFlowPolicyV1,
+    ParticipantFlowStateV1, ParticipantLiquidityInput as MarketParticipantLiquidityInput,
+    ParticipantMarketContextV1, ParticipantMarketOpenInputV1,
+    ParticipantOpenInput as MarketParticipantOpenInput, ParticipantPublicSignalKindV1,
+    PublicMarketSignalV1,
 };
 use sxb_types::{
     Quantity, RateBps, RatePpm, RATE_BPS_MAX_MINOR_UNITS, RATE_BPS_MIN_MINOR_UNITS, RATE_PPM_MAX,
@@ -197,6 +200,8 @@ pub struct ParticipantMarketBootstrapProjectionV1 {
     pub conflict_state_hash: String,
     /// 新市场上下文规范哈希。
     pub context_hash: String,
+    /// 新市场上下文完整不可变值及规范载荷。
+    pub participant_context: ParticipantMarketContextV1,
 }
 
 /// bootstrap 编排的稳定错误类别。
@@ -494,6 +499,17 @@ pub fn bootstrap_participant_market_day(
         &source_hashes,
     )
     .map_err(|_| ParticipantMarketBootstrapErrorV1::Hash)?;
+    let participant_context = build_participant_market_context(
+        &open_input,
+        &policy,
+        &plan,
+        &state_hash,
+        &conflict_state,
+        source_signals,
+    )?;
+    if participant_context.context_hash() != context_hash {
+        return Err(ParticipantMarketBootstrapErrorV1::Hash);
+    }
 
     Ok(ParticipantMarketBootstrapProjectionV1 {
         flow_policy: policy,
@@ -510,7 +526,122 @@ pub fn bootstrap_participant_market_day(
         liquidity_input_hash,
         conflict_state_hash,
         context_hash,
+        participant_context,
     })
+}
+
+fn build_participant_market_context(
+    open_input: &MarketParticipantOpenInput,
+    policy: &ParticipantFlowPolicyProjectionV1,
+    plan: &ParticipantMarketDayPlanProjectionV1,
+    state_hash: &str,
+    conflict_state: &ConflictAdaptationProjectionV1,
+    source_signals: &[ParticipantPublicSignalFactV1],
+) -> Result<ParticipantMarketContextV1, ParticipantMarketBootstrapErrorV1> {
+    let open_input = ParticipantMarketOpenInputV1::from_current(open_input)
+        .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)?;
+    let flow_policy = ParticipantFlowPolicyV1 {
+        schema_version: policy.schema_version,
+        canonical_encoding_version: policy.canonical_encoding_version,
+        participant_policy_version: u64::try_from(policy.participant_policy_version)
+            .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)?,
+        model_version: policy.model_version.clone(),
+        retail_sentiment_weight_ppm: policy.retail_sentiment_weight_ppm,
+        institution_rebalance_weight_ppm: policy.institution_rebalance_weight_ppm,
+        faction_activation_weight_ppm: policy.faction_activation_weight_ppm,
+        retail_pressure_weight_bps: policy.retail_pressure_weight_bps,
+        institution_pressure_weight_bps: policy.institution_pressure_weight_bps,
+        faction_pressure_weight_bps: policy.faction_pressure_weight_bps,
+        pressure_cap_bps: policy.pressure_cap_bps,
+        base_liquidity_stress_ppm: policy.base_liquidity_stress_ppm,
+        retail_stress_weight_ppm: policy.retail_stress_weight_ppm,
+        institution_stress_weight_ppm: policy.institution_stress_weight_ppm,
+        faction_stress_weight_ppm: policy.faction_stress_weight_ppm,
+        stress_cap_ppm: policy.stress_cap_ppm,
+        institution_rebalance_rate_cap_ppm: policy.institution_rebalance_rate_cap_ppm,
+        faction_budget_cap_units: policy.faction_budget_cap_units,
+        external_flow_influence_ppm: policy.external_flow_influence_ppm,
+        policy_hash: policy.policy_hash.clone(),
+    };
+    let flow_state = ParticipantFlowStateV1 {
+        schema_version: 1,
+        canonical_encoding_version: 1,
+        instrument_id: open_input.instrument_id.clone(),
+        day_id: open_input.day_id,
+        state_version: u64::try_from(plan.state_version)
+            .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)?,
+        participant_model_version: policy.model_version.clone(),
+        source_generation: open_input.generation_id.clone(),
+        retail_attention_ppm: plan.retail_attention_ppm,
+        retail_sentiment_ppm: plan.retail_sentiment_ppm,
+        institution_valuation_gap_ppm: plan.institution_valuation_gap_ppm,
+        institution_target_exposure_ppm: plan.institution_target_exposure_ppm,
+        institution_rebalance_rate_ppm: plan.institution_rebalance_rate_ppm,
+        faction_budget_units: plan.faction_budget_units,
+        faction_strategic_target_ppm: plan.faction_strategic_target_ppm,
+        faction_strategic_pressure_bps: plan.faction_strategic_pressure_bps,
+        external_savings_rate_ppm: plan.external_savings_rate_ppm,
+        external_withdrawal_rate_ppm: plan.external_withdrawal_rate_ppm,
+        last_policy_hash: policy.policy_hash.clone(),
+        state_hash: state_hash.to_owned(),
+    };
+    let conflict_state = ConflictAdaptationStateV1 {
+        schema_version: 1,
+        canonical_encoding_version: 1,
+        instrument_id: conflict_state.instrument_id.clone(),
+        day_id: u64::try_from(conflict_state.day_id)
+            .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)?,
+        state_version: u64::try_from(conflict_state.state_version)
+            .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)?,
+        policy_hash: conflict_state.policy_hash.clone(),
+        war_intensity_ppm: conflict_state.war_intensity_ppm,
+        expected_war_risk_bps: conflict_state.expected_war_risk_bps,
+        war_adaptation_ppm: conflict_state.war_adaptation_ppm,
+        war_fatigue_ppm: conflict_state.war_fatigue_ppm,
+        material_damage_surprise_bps: conflict_state.material_damage_surprise_bps,
+        applied_damage_source_hashes: conflict_state.applied_damage_source_hashes.clone(),
+        state_hash: String::new(),
+    };
+    let source_signals = source_signals
+        .iter()
+        .map(|signal| {
+            let kind = ParticipantPublicSignalKindV1::from_persisted_name(signal.kind.as_str())
+                .ok_or(ParticipantMarketBootstrapErrorV1::Context)?;
+            let source_day = u64::try_from(signal.source_day)
+                .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)?;
+            Ok(PublicMarketSignalV1 {
+                schema_version: 1,
+                canonical_encoding_version: 1,
+                kind,
+                source_id: signal.source_id.clone(),
+                source_day,
+                market_id: signal.market_id.clone(),
+                faction_id: signal.faction_id.clone(),
+                related_commodity_id: signal.related_commodity_id.clone(),
+                attention_delta_ppm: signal.attention_delta_ppm,
+                pressure_delta_bps: signal.pressure_delta_bps,
+                faction_activation_ppm: signal.faction_activation_ppm,
+                liquidity_reduction_ppm: signal.liquidity_reduction_ppm,
+                source_weight_ppm: signal.source_weight_ppm,
+                capacity_loss_ppm: signal.capacity_loss_ppm,
+                output_loss_ppm: signal.output_loss_ppm,
+                route_disruption_ppm: signal.route_disruption_ppm,
+                market_access_loss_ppm: signal.market_access_loss_ppm,
+                expected_damage_bps: signal.expected_damage_bps,
+                war_intensity_ppm: signal.war_intensity_ppm,
+                expires_after_days: signal.expires_after_days,
+                source_hash: String::new(),
+            })
+        })
+        .collect::<Result<Vec<_>, ParticipantMarketBootstrapErrorV1>>()?;
+    ParticipantMarketContextV1::from_parts(
+        open_input,
+        flow_state,
+        flow_policy,
+        conflict_state,
+        source_signals,
+    )
+    .map_err(|_| ParticipantMarketBootstrapErrorV1::Context)
 }
 
 fn validate_nested_inputs(

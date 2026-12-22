@@ -309,6 +309,8 @@ struct ParticipantObservationDto {
     previous_liquidity_snapshot_hash: String,
     open: ParticipantOpenObservationDto,
     liquidity: ParticipantLiquidityObservationDto,
+    #[serde(default)]
+    context_payload: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1298,6 +1300,17 @@ fn decode_tick_policy(
 fn decode_participant_observation(
     participant: ParticipantObservationDto,
 ) -> Result<MarketDayOpenParticipantObservationV1, HostRuntimeBootstrapErrorV1> {
+    let participant_context = participant
+        .context_payload
+        .as_deref()
+        .map(sxb_market::decode_participant_market_context_v1)
+        .transpose()
+        .map_err(|failure| {
+            error(
+                HostRuntimeBootstrapErrorCodeV1::Market,
+                format!("participant context payload is invalid: {failure}"),
+            )
+        })?;
     let data_quality = parse_data_quality(&participant.open.data_quality)?;
     let open = MarketDayOpenParticipantOpenV1 {
         input_id: participant.open.input_id,
@@ -1467,6 +1480,7 @@ fn decode_participant_observation(
         previous_liquidity_snapshot_hash: participant.previous_liquidity_snapshot_hash,
         open,
         liquidity,
+        participant_context,
     })
 }
 
@@ -1677,6 +1691,7 @@ impl LegacyTestBootstrapRequestDto {
                         faction_participation_ppm: 0,
                         flow_pressure_bps_minor_units: 0,
                     },
+                    context_payload: None,
                 }),
             });
         }

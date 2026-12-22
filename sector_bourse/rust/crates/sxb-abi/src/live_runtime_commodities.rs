@@ -1522,6 +1522,7 @@ mod tests {
                                 .to_owned(),
                             instrument_status: lane.instrument_status(),
                             instrument_availability: lane.availability(),
+                            participant_context: None,
                         };
                         lanes.insert(
                             instrument_id.clone(),

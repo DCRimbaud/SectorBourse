@@ -3,7 +3,7 @@
 //! 职责：保存外部参考价、冻结策略、上游证据哈希和参与者原始字段；不承载最终报价、tick 预算、
 //! 策略/曲线/参与者输入哈希或 lane 状态。Rust 应用层根据已提交时钟现场派生全部结果。
 
-use crate::{error, DataQuality, MarketError, MarketErrorCode};
+use crate::{error, DataQuality, MarketError, MarketErrorCode, ParticipantMarketContextV1};
 use std::collections::BTreeMap;
 use sxb_types::{Price, Quantity, RateBps, RatePpm};
 
@@ -178,6 +178,8 @@ pub struct MarketDayOpenParticipantObservationV1 {
     pub open: MarketDayOpenParticipantOpenV1,
     /// 零号 tick 原始流量字段。
     pub liquidity: MarketDayOpenParticipantLiquidityV1,
+    /// 可选的完整参与者上下文；有值时由应用层校验与原始字段闭合。
+    pub participant_context: Option<ParticipantMarketContextV1>,
 }
 
 /// 观察到外部基本面参考的活跃 lane。

@@ -58,17 +58,33 @@ public final class ParticipantMarketContextCodecV1 {
     ParticipantFlowPolicyV1 policy = readPolicy(input);
     ConflictAdaptationStateV1 conflict = readConflict(input);
     int count = input.readInt();
-    if (count < 0 || count > 128) {
+    if (count < 0) {
       throw new IllegalArgumentException("participant source signal count is invalid");
     }
-    List<PublicMarketSignalV1> signals = new ArrayList<PublicMarketSignalV1>(count);
+    List<PublicMarketSignalV1> signals = new ArrayList<PublicMarketSignalV1>();
     for (int index = 0; index < count; index++) {
       signals.add(readSignal(input));
     }
     if (input.remaining() != 0) {
       throw new IllegalArgumentException("participant context contains trailing bytes");
     }
-    return ParticipantMarketContextV1.create(open, state, policy, conflict, signals);
+    ParticipantMarketContextV1 provisional =
+        ParticipantMarketContextV1.fromRustProjection(
+            open,
+            state,
+            policy,
+            conflict,
+            signals,
+            "0000000000000000000000000000000000000000000000000000000000000000",
+            "SXB-PMC-1:AA==");
+    return ParticipantMarketContextV1.fromRustProjection(
+        open,
+        state,
+        policy,
+        conflict,
+        signals,
+        ParticipantMarketContextHashVerifier.recompute(provisional),
+        source);
   }
 
   private static void writeOpen(
@@ -251,10 +267,10 @@ public final class ParticipantMarketContextCodecV1 {
     RatePpm fatigue = RatePpm.ofUnitInterval(input.readLong());
     RateBps surprise = RateBps.ofMinorUnits(input.readLong());
     int count = input.readInt();
-    if (count < 0 || count > 64) {
+    if (count < 0) {
       throw new IllegalArgumentException("applied damage source count is invalid");
     }
-    List<String> hashes = new ArrayList<String>(count);
+    List<String> hashes = new ArrayList<String>();
     for (int index = 0; index < count; index++) {
       hashes.add(input.readUTF());
     }

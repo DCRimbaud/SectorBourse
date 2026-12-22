@@ -645,6 +645,8 @@ struct HostMarketLaneView {
     snapshot: HostLiquiditySnapshotView,
     day_state: HostLiquidityDayStateView,
     impact_state: HostImpactStateView,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    participant_context: Option<sxb_market::ParticipantMarketContextV1>,
 }
 
 impl HostMarketLaneView {
@@ -657,6 +659,7 @@ impl HostMarketLaneView {
             snapshot: HostLiquiditySnapshotView::from(lane.snapshot()),
             day_state: HostLiquidityDayStateView::from(lane.day_state()),
             impact_state: HostImpactStateView::from(lane.impact_state()),
+            participant_context: lane.participant_context().cloned(),
         }
     }
 }

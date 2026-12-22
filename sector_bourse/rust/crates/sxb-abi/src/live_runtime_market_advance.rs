@@ -110,6 +110,8 @@ struct ParticipantObservationDto {
     previous_liquidity_snapshot_hash: String,
     open: ParticipantOpenObservationDto,
     liquidity: ParticipantLiquidityObservationDto,
+    #[serde(default)]
+    context_payload: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -679,6 +681,17 @@ fn decode_participant_observation(
         data_quality,
     };
     let liquidity = &participant.liquidity;
+    let participant_context = participant
+        .context_payload
+        .as_deref()
+        .map(sxb_market::decode_participant_market_context_v1)
+        .transpose()
+        .map_err(|error| {
+            request_failure(
+                before,
+                format!("participant context payload is invalid: {error}"),
+            )
+        })?;
     Ok(MarketDayOpenParticipantObservationV1 {
         expected_war_risk_bps: RateBps::from_minor_units(
             participant.expected_war_risk_bps_minor_units,
@@ -709,6 +722,7 @@ fn decode_participant_observation(
             flow_pressure_bps: RateBps::from_minor_units(liquidity.flow_pressure_bps_minor_units)
                 .map_err(|error| request_failure(before, error.to_string()))?,
         },
+        participant_context,
     })
 }
 
@@ -773,6 +787,7 @@ fn decode_legacy_day_open_facts(
                 market_base_snapshot_hash: lane.market_base_snapshot_hash.clone(),
                 instrument_status: status,
                 instrument_availability: availability,
+                participant_context: None,
             };
             let facts = MarketDayOpenLaneFactsV1::new(input)
                 .map_err(|error| request_failure(before, error.to_string()))?;
@@ -1082,6 +1097,149 @@ mod tests {
             "tickAllocationPolicyVersion": 1,
             "tickShareFactorPpm": tick_share_factor_ppm
         })
+    }
+
+    fn with_valid_participant_context(
+        mut lane: Value,
+        day_id: u64,
+    ) -> Result<(Value, String), Box<dyn std::error::Error>> {
+        let instrument_id = lane["instrumentId"]
+            .as_str()
+            .ok_or("observed lane instrumentId missing")?
+            .to_owned();
+        let input_id = lane["participant"]["open"]["inputId"]
+            .as_str()
+            .ok_or("observed lane inputId missing")?
+            .to_owned();
+        let config_hash = lane["participant"]["open"]["configHash"]
+            .as_str()
+            .ok_or("observed lane configHash missing")?
+            .to_owned();
+        let company_hash = lane["companyEvidenceHash"]
+            .as_str()
+            .ok_or("observed lane companyEvidenceHash missing")?
+            .to_owned();
+        let valuation_hash = lane["valuationEvidenceHash"]
+            .as_str()
+            .ok_or("observed lane valuationEvidenceHash missing")?
+            .to_owned();
+        let instrument_state_version = u64::try_from(
+            lane["participant"]["open"]["instrumentStateVersion"]
+                .as_i64()
+                .ok_or("observed lane instrumentStateVersion missing")?,
+        )?;
+        let policy_source = sxb_application::default_participant_flow_policy()
+            .map_err(|error| error.diagnostic_code().to_owned())?;
+        let mut policy = sxb_market::ParticipantFlowPolicyV1 {
+            schema_version: policy_source.schema_version,
+            canonical_encoding_version: policy_source.canonical_encoding_version,
+            participant_policy_version: u64::try_from(policy_source.participant_policy_version)?,
+            model_version: policy_source.model_version,
+            retail_sentiment_weight_ppm: policy_source.retail_sentiment_weight_ppm,
+            institution_rebalance_weight_ppm: policy_source.institution_rebalance_weight_ppm,
+            faction_activation_weight_ppm: policy_source.faction_activation_weight_ppm,
+            retail_pressure_weight_bps: policy_source.retail_pressure_weight_bps,
+            institution_pressure_weight_bps: policy_source.institution_pressure_weight_bps,
+            faction_pressure_weight_bps: policy_source.faction_pressure_weight_bps,
+            pressure_cap_bps: policy_source.pressure_cap_bps,
+            base_liquidity_stress_ppm: policy_source.base_liquidity_stress_ppm,
+            retail_stress_weight_ppm: policy_source.retail_stress_weight_ppm,
+            institution_stress_weight_ppm: policy_source.institution_stress_weight_ppm,
+            faction_stress_weight_ppm: policy_source.faction_stress_weight_ppm,
+            stress_cap_ppm: policy_source.stress_cap_ppm,
+            institution_rebalance_rate_cap_ppm: policy_source.institution_rebalance_rate_cap_ppm,
+            faction_budget_cap_units: policy_source.faction_budget_cap_units,
+            external_flow_influence_ppm: policy_source.external_flow_influence_ppm,
+            policy_hash: String::new(),
+        };
+        policy.policy_hash = policy.recompute_hash()?.to_owned();
+        let mut flow_state = sxb_market::ParticipantFlowStateV1 {
+            schema_version: 1,
+            canonical_encoding_version: 1,
+            instrument_id: instrument_id.clone(),
+            day_id,
+            state_version: 1,
+            participant_model_version: policy.model_version.clone(),
+            source_generation: "0000000001".to_owned(),
+            retail_attention_ppm: 0,
+            retail_sentiment_ppm: 0,
+            institution_valuation_gap_ppm: 0,
+            institution_target_exposure_ppm: 500_000,
+            institution_rebalance_rate_ppm: 100_000,
+            faction_budget_units: 100_000,
+            faction_strategic_target_ppm: 500_000,
+            faction_strategic_pressure_bps: 0,
+            external_savings_rate_ppm: 0,
+            external_withdrawal_rate_ppm: 0,
+            last_policy_hash: policy.policy_hash.clone(),
+            state_hash: String::new(),
+        };
+        flow_state.state_hash = flow_state.recompute_hash()?.to_owned();
+        let seed = i64::from_ne_bytes(
+            u64::from_str_radix(
+                valuation_hash
+                    .get(..16)
+                    .ok_or("valuationEvidenceHash prefix missing")?,
+                16,
+            )?
+            .to_ne_bytes(),
+        );
+        let open = sxb_market::ParticipantOpenInput::new(
+            1,
+            input_id,
+            instrument_id.clone(),
+            company_hash,
+            day_id,
+            "0000000001".to_owned(),
+            seed,
+            config_hash,
+            policy.participant_policy_version,
+            instrument_state_version,
+            flow_state.state_hash.clone(),
+            None,
+            valuation_hash,
+            1,
+            RatePpm::from_ppm(0)?,
+            RatePpm::from_ppm(0)?,
+            RatePpm::from_ppm(0)?,
+            RatePpm::from_unit_interval(0)?,
+            RatePpm::from_unit_interval(0)?,
+            RatePpm::from_unit_interval(0)?,
+            RateBps::from_minor_units(0)?,
+            RatePpm::from_unit_interval(0)?,
+            RatePpm::from_unit_interval(0)?,
+            Quantity::from_units(0)?,
+            sxb_market::DataQuality::Valid,
+        )?;
+        let open_snapshot = sxb_market::ParticipantMarketOpenInputV1::from_current(&open)?;
+        let conflict = sxb_market::ConflictAdaptationStateV1 {
+            schema_version: 1,
+            canonical_encoding_version: 1,
+            instrument_id,
+            day_id,
+            state_version: 1,
+            policy_hash: policy.policy_hash.clone(),
+            war_intensity_ppm: 0,
+            expected_war_risk_bps: 0,
+            war_adaptation_ppm: 0,
+            war_fatigue_ppm: 0,
+            material_damage_surprise_bps: 0,
+            applied_damage_source_hashes: Vec::new(),
+            state_hash: String::new(),
+        };
+        let context = sxb_market::ParticipantMarketContextV1::from_parts(
+            open_snapshot,
+            flow_state,
+            policy.clone(),
+            conflict,
+            Vec::new(),
+        )?;
+        lane["participant"]["open"]["participantPolicyVersion"] =
+            json!(policy.participant_policy_version);
+        lane["participant"]["open"]["participantStateHash"] =
+            json!(context.flow_state().state_hash.clone());
+        lane["participant"]["contextPayload"] = json!(context.canonical_payload());
+        Ok((lane, context.context_hash().to_owned()))
     }
 
     fn raw_day_observation(
@@ -1817,6 +1975,164 @@ mod tests {
             budgets.iter().map(|value| value.units()).sum::<i64>(),
             1_000
         );
+        Ok(())
+    }
+
+    #[test]
+    fn raw_day_open_persists_full_participant_context_through_live_snapshot_codec(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let without_context = handle(&response(&super::super::initialize_test_fixture())?)?;
+        let without_context_observation =
+            raw_day_observation(without_context, 2, 1_000_000, "c", None)?;
+        let without_context_applied = dispatch_advance(
+            without_context,
+            &raw_advance_request(
+                "raw-context-absent",
+                0,
+                2,
+                0,
+                vec![without_context_observation],
+            ),
+        )?;
+        assert_eq!(
+            without_context_applied["status"], "APPLIED",
+            "{without_context_applied}"
+        );
+
+        let with_context = handle(&response(&super::super::initialize_test_fixture())?)?;
+        let mut observation = raw_day_observation(with_context, 2, 1_000_000, "c", None)?;
+        let mut expected_hash = None;
+        for lane in observation["lanes"]
+            .as_array_mut()
+            .ok_or("raw observation lanes are missing")?
+        {
+            let lane_instrument = lane["instrumentId"].as_str().map(str::to_owned);
+            let original = lane.take();
+            let (next, context_hash) = with_valid_participant_context(original, 2)?;
+            if lane_instrument.as_deref() == Some("equity:aaa") {
+                expected_hash = Some(context_hash);
+            }
+            *lane = next;
+        }
+        let expected_hash = expected_hash.ok_or("raw observation has no lanes")?;
+        let applied = dispatch_advance(
+            with_context,
+            &raw_advance_request("raw-context-present", 0, 2, 0, vec![observation]),
+        )?;
+        assert_eq!(applied["status"], "APPLIED", "{applied}");
+        assert_ne!(applied["stateHash"], without_context_applied["stateHash"]);
+        let host_snapshot = response(
+            &dispatch_live_runtime_buffer_operation(
+                with_context,
+                crate::LIVE_BUFFER_OPERATION_READ_HOST_RUNTIME_SNAPSHOT,
+                &json!({
+                    "schemaVersion": 1,
+                    "accountId": "acct-alpha",
+                    "riskPolicyId": "stock-risk-retail-2x-v1",
+                    "expectedGeneration": "0000000001",
+                    "expectedSequence": applied["sequence"],
+                })
+                .to_string(),
+            )
+            .map_err(|status| format!("dispatch status {status}"))?,
+        )?;
+        assert_eq!(
+            host_snapshot["status"], "HOST_RUNTIME_SNAPSHOT",
+            "{host_snapshot}"
+        );
+        let host_lanes = host_snapshot["result"]["market"]["lanes"]
+            .as_array()
+            .ok_or("host snapshot lanes are missing")?;
+        let host_context = host_lanes
+            .iter()
+            .find(|lane| lane["instrumentId"] == "equity:aaa")
+            .and_then(|lane| lane.get("participantContext"))
+            .ok_or("host snapshot participant context is missing")?;
+        assert_eq!(host_context["contextHash"], expected_hash.as_str());
+        assert!(host_context["canonicalPayload"]
+            .as_str()
+            .is_some_and(|value| value.starts_with("SXB-PMC-1:")));
+
+        let (first_payload, first_hash, restored_payload, restored_hash) =
+            super::super::run_handle(with_context, |entry| {
+                let market = &entry.committed.market;
+                let state = market
+                    .clock()
+                    .lanes()
+                    .current_market_state("equity:aaa")
+                    .ok_or_else(|| {
+                        LiveFailure::diagnostic("SXB-TEST-CONTEXT", "lane is missing")
+                    })?;
+                let context = state.participant_context().ok_or_else(|| {
+                    LiveFailure::diagnostic("SXB-TEST-CONTEXT", "context is missing")
+                })?;
+                let encoded =
+                    sxb_application::encode_live_market_state(market).map_err(|error| {
+                        LiveFailure::diagnostic("SXB-TEST-CONTEXT", error.to_string())
+                    })?;
+                let decoded =
+                    sxb_application::decode_live_market_state(&encoded).map_err(|error| {
+                        LiveFailure::diagnostic("SXB-TEST-CONTEXT", error.to_string())
+                    })?;
+                let decoded_state = decoded
+                    .clock()
+                    .lanes()
+                    .current_market_state("equity:aaa")
+                    .ok_or_else(|| {
+                        LiveFailure::diagnostic("SXB-TEST-CONTEXT", "restored lane is missing")
+                    })?;
+                let decoded_context = decoded_state.participant_context().ok_or_else(|| {
+                    LiveFailure::diagnostic("SXB-TEST-CONTEXT", "restored context is missing")
+                })?;
+                Ok((
+                    context.canonical_payload().to_owned(),
+                    context.context_hash().to_owned(),
+                    decoded_context.canonical_payload().to_owned(),
+                    decoded_context.context_hash().to_owned(),
+                ))
+            })
+            .map_err(|failure| format!("{:?}: {:?}", failure.code, failure.diagnostic))?;
+        assert_eq!(first_hash, expected_hash);
+        assert_eq!(first_payload, restored_payload);
+        assert_eq!(first_hash, restored_hash);
+        Ok(())
+    }
+
+    #[test]
+    fn raw_day_open_rejects_malformed_or_mismatched_context_payload_without_commit(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let malformed = handle(&response(&super::super::initialize_test_fixture())?)?;
+        let before = response(&super::super::snapshot(malformed))?;
+        let mut observation = raw_day_observation(malformed, 2, 1_000_000, "c", None)?;
+        observation["lanes"][0]["participant"]["contextPayload"] = json!("SXB-PMC-2:AA==");
+        let rejected = dispatch_advance(
+            malformed,
+            &raw_advance_request("raw-context-malformed", 0, 2, 0, vec![observation]),
+        )?;
+        assert!(
+            matches!(rejected["status"].as_str(), Some("ERROR" | "REJECTED")),
+            "{rejected}"
+        );
+        let after = response(&super::super::snapshot(malformed))?;
+        assert_eq!(after["stateHash"], before["stateHash"]);
+
+        let mismatched = handle(&response(&super::super::initialize_test_fixture())?)?;
+        let before = response(&super::super::snapshot(mismatched))?;
+        let mut observation = raw_day_observation(mismatched, 2, 1_000_000, "c", None)?;
+        let original = observation["lanes"][0].take();
+        let (mut lane, _) = with_valid_participant_context(original, 2)?;
+        lane["participant"]["open"]["participantStateHash"] = json!("e".repeat(64));
+        observation["lanes"][0] = lane;
+        let rejected = dispatch_advance(
+            mismatched,
+            &raw_advance_request("raw-context-mismatched", 0, 2, 0, vec![observation]),
+        )?;
+        assert!(
+            matches!(rejected["status"].as_str(), Some("ERROR" | "REJECTED")),
+            "{rejected}"
+        );
+        let after = response(&super::super::snapshot(mismatched))?;
+        assert_eq!(after["stateHash"], before["stateHash"]);
         Ok(())
     }
 

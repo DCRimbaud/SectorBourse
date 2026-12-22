@@ -516,6 +516,7 @@ dependencies = [
 name = "sxb-market"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "sxb-canonical",
  "sxb-math",
  "sxb-types",

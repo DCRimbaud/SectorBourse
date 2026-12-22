@@ -498,6 +498,7 @@ pub fn advance_snapshot_to_next_tick_v1(
         before.availability(),
         next_clean_mark,
     )
+    .and_then(|state| state.with_participant_context(before.participant_context().cloned()))
     .map_err(|error| component_failure("derived market state", &error))?;
     validate_market_lane_state_v1(&next)?;
     Ok(Some(next))
@@ -593,6 +594,7 @@ pub fn close_day_v1(
         before.availability(),
         before.executable_price(),
     )
+    .and_then(|state| state.with_participant_context(before.participant_context().cloned()))
     .map_err(|error| component_failure("closed market state", &error))?;
     validate_market_lane_state_v1(&next)?;
     Ok(Some(next))
@@ -716,6 +718,7 @@ pub fn apply_fill_to_market_lane_v1(
         before.availability(),
         before.executable_price(),
     )
+    .and_then(|state| state.with_participant_context(before.participant_context().cloned()))
     .map_err(|error| component_failure("fill market state", &error))?;
     validate_market_lane_state_v1(&next)?;
     Ok(next)

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.MarketSnapshotHashes;
 import org.sectorbourse.contracts.market.RateBps;
@@ -31,16 +32,21 @@ import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
 
 class ParticipantMarketBootstrapServiceV1Test {
   private static final String INITIAL_RESPONSE =
-      resource(
-          "/org/sectorbourse/modules/participant/participant-market-bootstrap-initial-v137.json");
+      withContextPayload(
+          resource(
+              "/org/sectorbourse/modules/participant/participant-market-bootstrap-initial-v137.json"));
   private static final String ACTIVE_RESPONSE =
-      resource(
-          "/org/sectorbourse/modules/participant/participant-market-bootstrap-active-v137.json");
+      withContextPayload(
+          resource(
+              "/org/sectorbourse/modules/participant/participant-market-bootstrap-active-v137.json"));
   private static final String NEXT_RESPONSE =
-      resource("/org/sectorbourse/modules/participant/participant-market-bootstrap-next-v137.json");
+      withContextPayload(
+          resource(
+              "/org/sectorbourse/modules/participant/participant-market-bootstrap-next-v137.json"));
   private static final String CONFLICT_RESPONSE =
-      resource(
-          "/org/sectorbourse/modules/participant/participant-market-bootstrap-conflict-v137.json");
+      withContextPayload(
+          resource(
+              "/org/sectorbourse/modules/participant/participant-market-bootstrap-conflict-v137.json"));
   private static final String INSTRUMENT_SPEC_HASH = repeat('a');
   private static final String MARKET_OPEN_BASE_HASH = repeat('b');
 
@@ -78,7 +84,7 @@ class ParticipantMarketBootstrapServiceV1Test {
             + MARKET_OPEN_BASE_HASH
             + "\",\"previousDaySummaryHash\":null,\"previousLiquiditySnapshotHash\":\""
             + MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH
-            + "\",\"signalBatch\":null,\"previousContext\":null}",
+            + "\",\"signalBatch\":null,\"previousContextPayload\":null}",
         captured.get());
     assertEquals(1L, result.state().stateVersion());
     assertEquals(1L, result.openInput().instrumentStateVersion());
@@ -187,7 +193,8 @@ class ParticipantMarketBootstrapServiceV1Test {
         second.context().contextHash());
     assertTrue(
         captured.get().contains("\"previousDaySummaryHash\":\"" + first.context().contextHash()));
-    assertTrue(captured.get().contains("\"openDayId\":10"));
+    assertTrue(captured.get().contains("\"previousContextPayload\":\"SXB-PMC-1:"));
+    assertFalse(captured.get().contains("\"openDayId\":10"));
   }
 
   @Test
@@ -304,11 +311,9 @@ class ParticipantMarketBootstrapServiceV1Test {
                 repeat('c'),
                 Optional.<PublicMarketSignalBatchV1>empty(),
                 Optional.of(previous)));
-    assertTrue(captured.get().contains("\"previousContext\":{"));
-    assertTrue(captured.get().contains("\"openInstrumentId\":\"equity:a\""));
-    assertTrue(
-        captured.get().contains("\"stateHash\":\"" + previous.conflictState().stateHash() + "\""));
-    assertTrue(captured.get().contains("\"sourceSignals\":[{\"kind\":\"COMMODITY_DEFICIT\""));
+    assertTrue(captured.get().contains("\"previousContextPayload\":\"SXB-PMC-1:"));
+    assertFalse(captured.get().contains("\"previousContext\":{"));
+    assertFalse(captured.get().contains("\"openInstrumentId\":\"equity:a\""));
   }
 
   @Test
@@ -337,9 +342,13 @@ class ParticipantMarketBootstrapServiceV1Test {
     String tamperedOpenHash =
         ACTIVE_RESPONSE.replace(
             "34a936c5688db869caf85d571a6ca09bf0d27ab67bbe060af1c51e82aaebbff1", repeat('1'));
-    String tamperedContextHash =
+    String malformedContextHash =
         ACTIVE_RESPONSE.replace(
-            "b9872f8a92a2b3948456c6b81408389590bfed63e1ee6b0c1ae194227c261b2b", repeat('2'));
+            "b9872f8a92a2b3948456c6b81408389590bfed63e1ee6b0c1ae194227c261b2b",
+            "z" + repeat('2').substring(1));
+    String malformedContextPayload =
+        ACTIVE_RESPONSE.replace(
+            "\"contextPayload\":\"SXB-PMC-1:", "\"contextPayload\":\"SXB-PMC-2:");
     String missingField = ACTIVE_RESPONSE.replace("\"diagnosticCode\":null,", "");
     String extraField = ACTIVE_RESPONSE.replaceFirst("\\{", "{\"extra\":1,");
     String duplicateField = ACTIVE_RESPONSE.replaceFirst("\\{", "{\"schemaVersion\":1,");
@@ -359,7 +368,8 @@ class ParticipantMarketBootstrapServiceV1Test {
             wrongKind,
             tamperedStateHash,
             tamperedOpenHash,
-            tamperedContextHash,
+            malformedContextHash,
+            malformedContextPayload,
             eventHashMissing,
             ACTIVE_RESPONSE.replace("\"status\":\"PROJECTED\"", "\"status\":\"UNKNOWN\""));
     for (String response : malformed) {
@@ -411,6 +421,29 @@ class ParticipantMarketBootstrapServiceV1Test {
     assertThrows(NullPointerException.class, () -> new ParticipantMarketBootstrapServiceV1(null));
     assertThrows(
         NullPointerException.class, () -> ParticipantMarketBootstrapTransportV1.bind(null));
+  }
+
+  @Test
+  void parsesCommittedNativeContextSnapshotShape() {
+    ParticipantMarketContextV1 context =
+        ParticipantMarketBootstrapProtocolV1.parseNativeContextObject(
+            StrictJson.parseObject(
+                resource(
+                    "/org/sectorbourse/modules/participant/participant-market-context-native-v1.json")));
+    assertEquals(
+        "e9b83fe35e6fa386dcfb7bd454bd78fc872c721fb6ebc830c8a4dd410864a922", context.contextHash());
+    assertEquals("SXB-PMC-1:AA==", context.canonicalPayload());
+    assertEquals("participant-open-day2-0", context.openInput().inputId());
+    assertEquals(
+        "4437f61fecc4f9b98b4746bf4329a3af186dd5c897adacf139dad596ab28a835",
+        context.flowState().stateHash());
+    assertEquals(
+        "004d8e075ac1304c2aae5c32144acf2dbc32917a178dede5e6a1db45c178cd8d",
+        context.flowPolicy().policyHash());
+    assertEquals(
+        "6e7388aad7050007c3c13ab756b527aa71dd4980682b0b814e12b7bd9b76cfd4",
+        context.conflictState().stateHash());
+    assertTrue(context.sourceSignals().isEmpty());
   }
 
   private static void assertFailure(
@@ -480,5 +513,13 @@ class ParticipantMarketBootstrapServiceV1Test {
 
   private static String repeat(char value) {
     return new String(new char[64]).replace('\0', value);
+  }
+
+  private static String withContextPayload(String response) {
+    int end = response.lastIndexOf("}}");
+    if (end < 0) {
+      throw new IllegalStateException("bootstrap response fixture is malformed");
+    }
+    return response.substring(0, end) + ",\"contextPayload\":\"SXB-PMC-1:AA==\"}}";
   }
 }

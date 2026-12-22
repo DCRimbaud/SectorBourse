@@ -185,6 +185,8 @@ struct MarketDto {
     instrument_status: String,
     availability: String,
     executable_price_raw: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    participant_context_payload: Option<String>,
 }
 
 impl From<&FillStagedCommitMarketStateV1> for MarketDto {
@@ -196,6 +198,9 @@ impl From<&FillStagedCommitMarketStateV1> for MarketDto {
             instrument_status: value.instrument_status().persisted_name().to_owned(),
             availability: value.availability().persisted_name().to_owned(),
             executable_price_raw: value.executable_price().raw(),
+            participant_context_payload: value
+                .participant_context()
+                .map(|context| context.canonical_payload().to_owned()),
         }
     }
 }
@@ -780,7 +785,7 @@ fn policy_from_dto(value: &PolicyDto) -> Result<FillImpactTransitionPolicyV1, Ap
 }
 
 fn market_from_dto(value: &MarketDto) -> Result<FillStagedCommitMarketStateV1, ApplicationError> {
-    FillStagedCommitMarketStateV1::with_execution(
+    let state = FillStagedCommitMarketStateV1::with_execution(
         snapshot_from_dto(&value.snapshot)?,
         day_state_from_dto(&value.day_state)?,
         impact_state_from_dto(&value.impact_state)?,
@@ -791,7 +796,16 @@ fn market_from_dto(value: &MarketDto) -> Result<FillStagedCommitMarketStateV1, A
         Price::from_raw(value.executable_price_raw)
             .map_err(|error| failure(format!("executable_price_raw invalid: {error}")))?,
     )
-    .map_err(|error| failure(format!("market state invalid: {error}")))
+    .map_err(|error| failure(format!("market state invalid: {error}")))?;
+    let context = value
+        .participant_context_payload
+        .as_deref()
+        .map(sxb_market::decode_participant_market_context_v1)
+        .transpose()
+        .map_err(|error| failure(format!("participant context payload invalid: {error}")))?;
+    state
+        .with_participant_context(context)
+        .map_err(|error| failure(format!("market state invalid: {error}")))
 }
 
 fn snapshot_from_dto(value: &SnapshotStateDto) -> Result<LiquiditySnapshot, ApplicationError> {

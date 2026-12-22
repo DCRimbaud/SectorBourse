@@ -9,7 +9,7 @@
 //!   测试只构造内存输入；正向量期望值固定为常量或冻结 fixture，不调用被测 crate 生成期望。
 //!
 //! 已知风险：
-//!   ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝；旧参与者上下文只作为 legacy-only sidecar 保留。
+//!   ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝；旧参与者上下文以只读位置映射保留。
 //!
 //! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
