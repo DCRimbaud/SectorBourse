@@ -2,13 +2,14 @@
  * 职责：承载 Rust 已判定的 live runtime 错误严重度、恢复动作、重试语义和订单原因。
  * 边界：只校验并转发 wire 值；不得按 diagnosticCode 重新猜测错误含义。
  * 失败语义：未知枚举、非可恢复错误却声明可重试或非法订单原因时拒绝构造。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import java.io.Serializable;
-import java.math.BigInteger;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 
 /** Rust 返回给宿主的统一错误契约。 */
@@ -27,9 +28,6 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
     RECOVERY_REQUIRED,
     FATAL
   }
-
-  private static final Object HOST_COUNTER_LOCK = new Object();
-  private static BigInteger hostCounter = BigInteger.ONE;
 
   private final Severity severity;
   private final Recoverability recoverability;
@@ -185,11 +183,6 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
   }
 
   private static String nextHostOperationId() {
-    BigInteger next;
-    synchronized (HOST_COUNTER_LOCK) {
-      next = hostCounter;
-      hostCounter = hostCounter.add(BigInteger.ONE);
-    }
-    return "sxb-host-" + Long.toHexString(System.nanoTime()) + "-" + next.toString(36);
+    return "sxb-host-" + UUID.randomUUID();
   }
 }

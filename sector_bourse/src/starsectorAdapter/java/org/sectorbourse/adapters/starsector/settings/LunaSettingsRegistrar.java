@@ -4,8 +4,9 @@
  * 边界：市场模型、估值、风险阈值、订单内部参数、测试和兼容字段不进入玩家面板；
  * 开发者模式只进入性能页，并明确标注开销。
  * 失败语义：LunaLib 缺失、版本不兼容或注册失败时只记录日志，JSON 后备配置继续工作。
- * 线程/生命周期：只在应用加载主线程注册一次。
- * 最近修改：2026-12-13。
+ * 线程/生命周期：LunaLib 按 (modId, fieldId) 幂等保存字段，因此注册入口不保留进程级注册标志；
+ * 重复应用加载会更新同一组字段而不会累积条目。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.settings;
 
@@ -17,13 +18,12 @@ import org.sectorbourse.adapters.starsector.ui.TerminalLocalization;
 /** 精简后的 LunaLib 玩家设置。 */
 public final class LunaSettingsRegistrar {
   private static final Logger LOG = Global.getLogger(LunaSettingsRegistrar.class);
-  private static volatile boolean registered;
 
   private LunaSettingsRegistrar() {}
 
-  /** 在当前进程首次调用时注册玩家设置。 */
+  /** 注册或幂等刷新玩家设置；不保留跨会话的可变注册状态。 */
   public static synchronized void register() {
-    if (registered || !isLunaEnabled()) {
+    if (!isLunaEnabled()) {
       return;
     }
     LunaSettingsForeignEntryGuardV1.removeForeignEntries();
@@ -309,7 +309,6 @@ public final class LunaSettingsRegistrar {
           campaignStart);
 
       api.refresh();
-      registered = true;
       LOG.info("[SXB][SETTINGS] curated player settings registered.");
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("[SXB][SETTINGS] external settings registration failed.", failure);

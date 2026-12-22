@@ -1,8 +1,9 @@
 /*
- * 职责：使用游戏设置和 Mod 资源加载终端 UI 文本，并缓存不可变目录。
+ * 职责：使用游戏设置和 Mod 资源加载终端 UI 文本，并生成调用方独占的不可变目录。
  * 输入/输出：配置/游戏 locale 输出 TerminalLocalization；稳定 key 输出显示文本或安全英文回退。
  * 失败语义：目录加载失败不阻断终端，逐次返回 fallback，并记录明确告警。
- * 边界：本地化只影响呈现，不进入账本、订单、风险、root 或业务哈希。
+ * 边界：本地化只影响呈现，不进入账本、订单、风险、root 或业务哈希；目录引用随实例释放，不保存进程级缓存。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -35,9 +36,6 @@ public final class TerminalLocalization {
 
   /** 本地化加载和 key 解析失败的结构化日志入口。 */
   private static final Logger LOG = Global.getLogger(TerminalLocalization.class);
-
-  /** 当前游戏进程内 tooltip 和终端对话框共享的不可变目录缓存。 */
-  private static volatile UiLocalizationCatalog cachedCatalog;
 
   /** 不可变目录；加载失败时为 {@code null}，调用方必须使用英文回退文本。 */
   private final UiLocalizationCatalog catalog;
@@ -72,26 +70,14 @@ public final class TerminalLocalization {
   }
 
   private static UiLocalizationCatalog loadCatalog() throws IOException {
-    UiLocalizationCatalog current = cachedCatalog;
-    if (current != null) {
-      return current;
-    }
-    synchronized (TerminalLocalization.class) {
-      current = cachedCatalog;
-      if (current == null) {
-        // Starsector 脚本 classloader 禁止直接访问 classpath 资源；使用游戏自有读取器，同时解析已启用 Mod 目录中的文件。
-        current =
-            UiLocalizationLoader.load(
-                new UiLocalizationLoader.ResourceReader() {
-                  @Override
-                  public String read(String path) throws IOException {
-                    return Global.getSettings().loadText(path);
-                  }
-                });
-        cachedCatalog = current;
-      }
-    }
-    return current;
+    // Starsector 脚本 classloader 禁止直接访问 classpath 资源；使用游戏自有读取器，同时解析已启用 Mod 目录中的文件。
+    return UiLocalizationLoader.load(
+        new UiLocalizationLoader.ResourceReader() {
+          @Override
+          public String read(String path) throws IOException {
+            return Global.getSettings().loadText(path);
+          }
+        });
   }
 
   private static String localizationPackageLanguage() {

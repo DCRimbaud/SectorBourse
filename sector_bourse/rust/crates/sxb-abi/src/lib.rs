@@ -607,6 +607,8 @@ pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_Se
                     return Ok(status);
                 }
             }
+            // 新请求不再对应旧精确重试，先释放旧大响应，避免关闭或替换会话后继续驻留进程内存。
+            buffer_bridge::clear_pending_live_response(owner);
             let output =
                 match dispatch_live_runtime_buffer_operation(handle_id, operation, request_text) {
                     Ok(output) => output,

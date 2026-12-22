@@ -3,6 +3,8 @@
  * 输入/输出：宿主 Source 输出已解析 UiTheme；组件只读 token，不解析资源。
  * 边界：主题资源加载必须在首次 paint 之前完成；locale 文本和业务数值不进入 theme 计算。
  * 失败语义：Source 返回空、主题标识为空或版本非正时拒绝使用。
+ * 绘制例外：活动方向色只持有冻结主题实例，不引用业务、存档或会话对象；会话安装与关闭时复位为国际默认。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -488,6 +490,8 @@ public final class UiTheme {
 
   private static final UiTheme DEFAULT = createDefaults();
   private static final UiTheme CHINESE_DIRECTION = createChineseDirectionTheme(DEFAULT);
+
+  /** 纯绘制方向色例外；生命周期仍由 Campaign 会话安装和关闭显式复位。 */
   private static volatile UiTheme active = DEFAULT;
 
   /** 创建一份已解析的不可变主题；标识为空或版本非正时拒绝构造。 */

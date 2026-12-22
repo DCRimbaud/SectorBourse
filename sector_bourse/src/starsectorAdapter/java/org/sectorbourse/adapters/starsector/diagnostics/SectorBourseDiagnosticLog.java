@@ -3,7 +3,7 @@
  * 边界：普通模式只记录压缩摘要；开发者模式才输出异常堆栈和低频阶段信息，UI 详细文件仍由
  * TerminalUiRuntimeLog 管理；去重集合和开关状态只属于当前 Campaign 会话。
  * 失败语义：配置或格式化失败时静默跳过可选日志；会话外日志不建立跨战役去重状态，不阻断主线程。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -44,20 +44,23 @@ public final class SectorBourseDiagnosticLog {
     try {
       detail = CompactFailureDiagnosticV1.format(code, context, failure);
     } catch (RuntimeException | LinkageError formattingFailure) {
-      logger.warn(
+      StarsectorHostLogBoundaryV1.warn(
+          logger,
           "[SXB][DIAG] code="
               + "SXB-DIAG-FORMAT"
               + ";ctx=preencode;failure="
-              + formattingFailure.getClass().getSimpleName());
+              + formattingFailure.getClass().getSimpleName(),
+          null,
+          diagnostics);
       return;
     }
     if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       boolean developerMode =
           diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
       if (developerMode && failure != null) {
-        logger.warn("[SXB][DIAG] " + detail, failure);
+        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, failure, diagnostics);
       } else {
-        logger.warn("[SXB][DIAG] " + detail);
+        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, null, diagnostics);
       }
     }
   }
@@ -78,18 +81,21 @@ public final class SectorBourseDiagnosticLog {
         detail += ";reason=" + reason;
       }
     } catch (RuntimeException | LinkageError formattingFailure) {
-      logger.warn(
+      StarsectorHostLogBoundaryV1.warn(
+          logger,
           "[SXB][DIAG] code=SXB-DIAG-FORMAT;ctx=reason;failure="
-              + formattingFailure.getClass().getSimpleName());
+              + formattingFailure.getClass().getSimpleName(),
+          null,
+          diagnostics);
       return;
     }
     if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       boolean developerMode =
           diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
       if (developerMode && failure != null) {
-        logger.warn("[SXB][DIAG] " + detail, failure);
+        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, failure, diagnostics);
       } else {
-        logger.warn("[SXB][DIAG] " + detail);
+        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, null, diagnostics);
       }
     }
   }
@@ -117,7 +123,7 @@ public final class SectorBourseDiagnosticLog {
     }
     String detail = developerLine(code, context);
     if (diagnostics == null || diagnostics.shouldEmit(detail)) {
-      logger.info("[SXB][DEV] " + detail);
+      StarsectorHostLogBoundaryV1.info(logger, "[SXB][DEV] " + detail, null, diagnostics);
     }
   }
 
@@ -138,9 +144,9 @@ public final class SectorBourseDiagnosticLog {
     }
     if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       if (failure == null) {
-        logger.info("[SXB][DEV] " + detail);
+        StarsectorHostLogBoundaryV1.info(logger, "[SXB][DEV] " + detail, null, diagnostics);
       } else {
-        logger.info("[SXB][DEV] " + detail, failure);
+        StarsectorHostLogBoundaryV1.info(logger, "[SXB][DEV] " + detail, failure, diagnostics);
       }
     }
   }

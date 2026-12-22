@@ -3,7 +3,7 @@
  * 边界：状态只随当前战役会话创建和关闭，不写存档、不接触游戏对象，也不向其他战役共享可变集合。
  * 线程/生命周期：日志与采样由 Campaign 主线程调用；关闭后所有写入入口 fail-open 为无操作。
  * 失败语义：关闭后的迟到回调不得污染下一战役；采样与诊断失败不改变账本、订单或市场状态。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -26,6 +26,7 @@ public final class StarsectorCampaignDiagnosticsV1 {
   private String lastIssueCode;
   private long lastIssueWriteMillis = Long.MIN_VALUE;
   private long uiLogWriteChars;
+  private long hostLogFailures;
 
   /**
    * 创建只属于一个 Campaign 会话的诊断状态。
@@ -173,6 +174,22 @@ public final class StarsectorCampaignDiagnosticsV1 {
     }
   }
 
+  /**
+   * 记录一次被宿主日志边界隔离的写入失败。
+   *
+   * <p>计数器只属于当前战役；达到 {@code long} 上限后保持饱和，不回绕、不触发第二条日志。
+   */
+  synchronized void recordHostLogFailure() {
+    if (!closed && hostLogFailures < Long.MAX_VALUE) {
+      hostLogFailures++;
+    }
+  }
+
+  /** 返回当前战役内被隔离的宿主日志失败次数。 */
+  public synchronized long hostLogFailureCount() {
+    return hostLogFailures;
+  }
+
   /** 返回当前战役采样器生成的不可变统计快照。 */
   public RuntimePerformanceSamplerV1.SnapshotV1 performanceSnapshot() {
     return performanceSampler.snapshot();
@@ -208,5 +225,6 @@ public final class StarsectorCampaignDiagnosticsV1 {
     lastIssueCode = null;
     lastIssueWriteMillis = Long.MIN_VALUE;
     uiLogWriteChars = 0L;
+    hostLogFailures = 0L;
   }
 }

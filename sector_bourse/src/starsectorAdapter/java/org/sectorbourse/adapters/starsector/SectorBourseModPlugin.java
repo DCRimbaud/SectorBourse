@@ -4,7 +4,7 @@
  * 持久化：保存把 ABI120 不透明单 key 快照写入唯一 sector_bourse.save；恢复由 ABI121 原子重建同一 live handle。
  * 失败语义：命令级 native 拒绝只拒绝当前动作并保留 authority；传输、协议、恢复或发布状态不可证明时才锁定交易入口。
  * 市场推进：Java 只规划原始日开事实与公司日观察；tick/day、冲击、闭市、开盘与恢复由 ABI117 单一 committed owner 提交。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -49,8 +49,10 @@ import org.sectorbourse.adapters.starsector.observation.StarsectorCompanyLifecyc
 import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorFreshSessionBootstrap;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnapshotStoreV1;
+import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.adapters.starsector.settings.LunaSettingsRegistrar;
-import org.sectorbourse.adapters.starsector.settings.StockOnlyProductScopeV1;
+import org.sectorbourse.adapters.starsector.ui.framework.UiTheme;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletPort;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
@@ -105,9 +107,6 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 无实例字段的只读商品报价扫描器，可跨战役复用于生成观测载荷。 */
   private static final StarsectorCommodityQuoteObservationAdapterV1
       COMMODITY_QUOTE_OBSERVATION_ADAPTER = new StarsectorCommodityQuoteObservationAdapterV1();
-
-  /** 当前阶段只让股票链路参与运行时启动；非股票服务失败不得关闭股票权威。 */
-  private static final boolean STOCK_ONLY_PRODUCT_SCOPE = StockOnlyProductScopeV1.enabled();
 
   /** 插件实例仅保存当前会话引用，以便在下一 Campaign 安装前显式关闭旧 authority。 */
   private StarsectorCampaignSessionV1 activeSession;
@@ -201,6 +200,26 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
+  /** 返回当前 Campaign 会话独占的设置缓存；无会话或查找失败时返回 {@code null}。 */
+  public static synchronized LunaSettingsBridge.CacheV1 currentCampaignSettingsCache() {
+    try {
+      StarsectorCampaignSessionV1 session = currentSession();
+      return session == null || session.closed ? null : session.settingsCache;
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
+    }
+  }
+
+  /** 返回当前 Campaign 会话独占的公司目录缓存；无会话或查找失败时返回 {@code null}。 */
+  public static synchronized CompanyCatalogSettings.CacheV1 currentCampaignCompanyCatalogCache() {
+    try {
+      StarsectorCampaignSessionV1 session = currentSession();
+      return session == null || session.closed ? null : session.companyCatalogCache;
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
+    }
+  }
+
   private static RustTradingAuthorityV1 currentTradingAuthority() {
     StarsectorCampaignSessionV1 session = currentSession();
     return session == null ? null : session.rustTradingAuthority;
@@ -275,6 +294,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       return previous;
     }
     activeSession = created;
+    UiTheme.resetActiveDirectionConvention();
     if (previous != null) {
       closeAndDetachCampaignSession(previous);
     }
@@ -332,7 +352,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     session.rustAuthorityTerminalLogged = false;
     session.lastUiAuthorityRebindNanos = Long.MIN_VALUE;
     session.persistenceStatus = PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
+    session.settingsCache.close();
+    session.companyCatalogCache.close();
     session.diagnostics.close();
+    UiTheme.resetActiveDirectionConvention();
   }
 
   private static void detachSessionTransientScripts(StarsectorCampaignSessionV1 session) {

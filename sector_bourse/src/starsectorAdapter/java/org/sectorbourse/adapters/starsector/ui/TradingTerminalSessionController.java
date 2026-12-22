@@ -195,8 +195,6 @@ final class TradingTerminalSessionController {
       MARKET_RETURN_PRESENTATION_PROJECTION =
           StarsectorMarketReturnPresentationProjectionV1.INSTANCE;
 
-  static final boolean STOCK_ONLY_PRODUCT_SCOPE = StockOnlyProductScopeV1.enabled();
-
   static final long ECONOMY_SNAPSHOT_REFRESH_INTERVAL_NANOS = 2_000_000_000L;
 
   static final int PRODUCT_QUOTE_HISTORY_DAYS = 365;
@@ -474,6 +472,9 @@ final class TradingTerminalSessionController {
 
   /** 运行时公司目录；目录缺失时为空索引，不阻断终端。 */
   final CompanyCatalogV1 companyCatalog;
+
+  /** 当前终端会话冻结的产品范围开关；随控制器生命周期释放，不跨战役共享。 */
+  final boolean stockOnlyProductScope;
 
   final StarsectorCompanyCatalogInstrumentEligibilityV1 companyCatalogEligibility;
 
@@ -2514,7 +2515,7 @@ final class TradingTerminalSessionController {
       return false;
     }
     String before = dividendUiFingerprint();
-    if (STOCK_ONLY_PRODUCT_SCOPE) {
+    if (stockOnlyProductScope) {
       dividendProjection = Optional.empty();
       dividendReadError =
           productLabel(
@@ -3268,7 +3269,7 @@ final class TradingTerminalSessionController {
   }
 
   boolean economySnapshotVisible() {
-    return !STOCK_ONLY_PRODUCT_SCOPE
+    return !stockOnlyProductScope
         || navigation.current() == WorkspaceId.COMPANY_RESEARCH
         || navigation.current() == WorkspaceId.DIAGNOSTICS;
   }
@@ -4268,14 +4269,14 @@ final class TradingTerminalSessionController {
     }
   }
 
-  static boolean isAssetFilterVisible(AssetFilter filter) {
-    return !STOCK_ONLY_PRODUCT_SCOPE
+  boolean isAssetFilterVisible(AssetFilter filter) {
+    return !stockOnlyProductScope
         || filter == AssetFilter.WATCHLIST
         || filter == AssetFilter.STOCKS
         || filter == AssetFilter.POSITIONS;
   }
 
-  static AssetFilter stockOnlyAssetFilter(AssetFilter requested) {
+  AssetFilter stockOnlyAssetFilter(AssetFilter requested) {
     return isAssetFilterVisible(requested) ? requested : AssetFilter.STOCKS;
   }
 
@@ -8987,11 +8988,12 @@ final class TradingTerminalSessionController {
     this.campaignDiagnostics = SectorBourseModPlugin.currentCampaignDiagnostics();
     this.uiRuntimeLog = new TerminalUiRuntimeLog(this.displaySettings, this.campaignDiagnostics);
     this.tradingSettings = Objects.requireNonNull(tradingSettings, "tradingSettings");
+    this.stockOnlyProductScope = StockOnlyProductScopeV1.enabled();
     this.ticketMarginLeverage =
         MarginLeverageV1.clampToMaximum(
             MarginLeverageV1.DEFAULT_HALF_UNITS, tradingSettings.maximumMarginLeverageHalfUnits());
     this.productQuoteProvider =
-        STOCK_ONLY_PRODUCT_SCOPE ? Optional.empty() : Optional.ofNullable(productQuoteProvider);
+        stockOnlyProductScope ? Optional.empty() : Optional.ofNullable(productQuoteProvider);
     this.dividendUiProvider = Optional.ofNullable(dividendUiProvider);
     this.dividendCommandPort = Optional.ofNullable(dividendCommandPort);
     this.testTools = Objects.requireNonNull(testTools, "testTools");

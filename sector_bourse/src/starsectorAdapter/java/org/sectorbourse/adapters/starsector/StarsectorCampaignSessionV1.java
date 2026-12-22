@@ -2,7 +2,7 @@
  * 职责：保存单个 Campaign sector 内的运行时、持久化、钱包、诊断、产品观察节流和公开事件端口状态。
  * 生命周期：由 ListenerManager 以 transient listener 持有；切换战役、读档或 F8 重载时整体替换并关闭旧 authority。
  * 边界：不实现游戏回调，不写存档，不跨 sector 共享；静态 UI 入口只按当前 Global.getSector() 查找该对象。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -18,6 +18,8 @@ import org.sectorbourse.adapters.starsector.nativebridge.RustHostRuntimePersiste
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnapshotStoreV1;
+import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
+import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
@@ -54,6 +56,12 @@ final class StarsectorCampaignSessionV1 {
 
   /** 当前战役独占的日志去重、性能采样、异常导出节流与 UI 日志写入配额。 */
   final StarsectorCampaignDiagnosticsV1 diagnostics;
+
+  /** 当前战役独占的合并玩家设置缓存；关闭时清空，不得跨读档或 F8 重载复用。 */
+  final LunaSettingsBridge.CacheV1 settingsCache = new LunaSettingsBridge.CacheV1();
+
+  /** 当前战役独占的公司目录与显示名覆盖投影缓存。 */
+  final CompanyCatalogSettings.CacheV1 companyCatalogCache = new CompanyCatalogSettings.CacheV1();
 
   /** 产品目录观察的最近成功日与尝试日。 */
   long lastProductCatalogObservationDay = Long.MIN_VALUE;

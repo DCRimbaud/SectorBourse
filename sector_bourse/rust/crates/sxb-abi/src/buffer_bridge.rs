@@ -8,10 +8,11 @@
 //! 边界与不变量：
 //!   响应过大时前四字节写入所需长度；缓存只允许同一所属线程、handle、operation 和请求文本消费一次。
 //!
-//! 已知风险：
-//!   待重试响应保存在进程内静态缓存，进程重启或调用方未重试时不会持久化。
+//! 生命周期：
+//!   待重试响应只允许紧邻的精确请求消费；任何新变更请求都会先清除旧槽，避免已关闭会话或
+//!   未重试大响应长期留在进程内。槽内只存文本，不持有句柄、指针、游戏对象或存档引用。
 //!
-//! 最近修改：2026-12-05 22:00:30 +08:00
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 use std::sync::{Mutex, OnceLock};
 use std::thread::ThreadId;
@@ -83,6 +84,17 @@ pub(crate) fn store_pending_live_response(
     });
 }
 
+/// 丢弃当前请求线程尚未消费的旧响应；其他线程的失败绑定请求不得清掉 owner 的重试槽。
+pub(crate) fn clear_pending_live_response(owner: ThreadId) {
+    let mut pending = match pending_response().lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    if pending.as_ref().is_some_and(|value| value.owner == owner) {
+        *pending = None;
+    }
+}
+
 /// 把直接缓冲请求转换为 UTF-8 文本，且不保留来源指针。
 pub(crate) fn request_text(source: &[u8]) -> Result<&str, i32> {
     std::str::from_utf8(source).map_err(|_| STATUS_INVALID_REQUEST)
@@ -116,9 +128,9 @@ pub(crate) fn required_response_length(source: &[u8]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::{
-        request_text, required_response_length, store_pending_live_response,
-        take_pending_live_response, write_utf8_response, STATUS_INVALID_REQUEST,
-        STATUS_RESPONSE_TOO_SMALL,
+        clear_pending_live_response, request_text, required_response_length,
+        store_pending_live_response, take_pending_live_response, write_utf8_response,
+        STATUS_INVALID_REQUEST, STATUS_RESPONSE_TOO_SMALL,
     };
     use std::thread;
 
@@ -164,5 +176,24 @@ mod tests {
                 None
             );
         }
+    }
+
+    #[test]
+    fn replacing_request_clears_unconsumed_prior_response() {
+        let owner = thread::current().id();
+        let other = thread::spawn(|| thread::current().id())
+            .join()
+            .unwrap_or(owner);
+        assert_ne!(owner, other);
+        store_pending_live_response(owner, 7, 6, "old-request", "large-old-response");
+        clear_pending_live_response(other);
+        assert_eq!(
+            take_pending_live_response(owner, 7, 6, "old-request").as_deref(),
+            Some("large-old-response")
+        );
+        store_pending_live_response(owner, 7, 6, "old-request", "large-old-response");
+        clear_pending_live_response(owner);
+        assert_eq!(take_pending_live_response(owner, 7, 6, "old-request"), None);
+        assert_eq!(take_pending_live_response(owner, 8, 6, "new-request"), None);
     }
 }
