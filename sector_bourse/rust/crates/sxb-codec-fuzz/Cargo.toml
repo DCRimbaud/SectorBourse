@@ -1,0 +1,30 @@
+[package]
+name = "sxb-codec-fuzz"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+sha2.workspace = true
+sxb-application = { path = "../sxb-application" }
+sxb-corporate = { path = "../sxb-corporate" }
+sxb-flight-recorder = { path = "../sxb-flight-recorder" }
+sxb-funds = { path = "../sxb-funds" }
+sxb-incident = { path = "../sxb-incident" }
+sxb-ledger = { path = "../sxb-ledger" }
+sxb-market = { path = "../sxb-market" }
+sxb-orders = { path = "../sxb-orders" }
+sxb-positions = { path = "../sxb-positions" }
+sxb-products = { path = "../sxb-products" }
+sxb-protocol = { path = "../sxb-protocol" }
+sxb-risk = { path = "../sxb-risk" }
+sxb-settlement = { path = "../sxb-settlement" }
+sxb-short = { path = "../sxb-short" }
+sxb-snapshot-vnext = { path = "../sxb-snapshot-vnext" }
+sxb-statestore = { path = "../sxb-statestore" }
+sxb-types = { path = "../sxb-types" }
+
+[lints]
+workspace = true
