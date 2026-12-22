@@ -823,6 +823,11 @@ public final class SectorBourseNativeBridge {
     return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SNAPSHOT, "");
   }
 
+  /** 返回带请求级操作上下文的 live handle 快照。 */
+  public static String snapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_SNAPSHOT, requestJson);
+  }
+
   /**
    * 关闭 live handle。
    *
@@ -831,6 +836,11 @@ public final class SectorBourseNativeBridge {
    */
   public static String closeLiveCashStock(long handleId) {
     return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_CLOSE, "");
+  }
+
+  /** 关闭 live handle 并携带请求级操作上下文。 */
+  public static String closeLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_CLOSE, requestJson);
   }
 
   /**
@@ -1910,6 +1920,12 @@ public final class SectorBourseNativeBridge {
     return invokeLiveCashStockBuffered(handleId, LIVE_OPERATION_EXPORT_COMMITTED_SNAPSHOT, "");
   }
 
+  /** 导出 committed 快照并携带请求级操作上下文。 */
+  public static String exportCommittedSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_EXPORT_COMMITTED_SNAPSHOT, requestJson);
+  }
+
   /**
    * 使用 ABI120 导出的原始 SXB1 文本原子恢复新 handle。
    *
@@ -1920,6 +1936,12 @@ public final class SectorBourseNativeBridge {
     Objects.requireNonNull(singleKeySnapshot, "singleKeySnapshot");
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_RESTORE_COMMITTED_SNAPSHOT, singleKeySnapshot);
+  }
+
+  /** 使用带操作上下文的 JSON 请求恢复 committed 单 key 快照。 */
+  public static String restoreCommittedSnapshotLiveCashStock(long handleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        handleId, LIVE_OPERATION_RESTORE_COMMITTED_SNAPSHOT, requestJson);
   }
 
   /**

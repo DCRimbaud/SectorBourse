@@ -108,7 +108,9 @@ public final class RustTradingRuntimeSessionV1
             Optional.ofNullable(risk.riskResult()),
             risk.circuitBreakers(),
             host.positionValueMinorUnits(),
-            host.availableToWithdrawMinorUnits());
+            host.availableToWithdrawMinorUnits(),
+            host.observation().operationId().orElse(null),
+            host.observation().attemptId().orElse(null));
     cachedSnapshot = snapshot;
     cachedSnapshotAccountId = requiredAccountId;
     return snapshot;
@@ -261,7 +263,9 @@ public final class RustTradingRuntimeSessionV1
         long elapsedNanos = System.nanoTime() - startedNanos;
         if (elapsedNanos >= 2_000_000L) {
           SectorBourseDiagnosticLog.developer(
-              LOG, "SXB-DEV-STAGE-SLOW", stageCode + " elapsedUs=" + (elapsedNanos / 1_000L));
+              LOG,
+              "SXB-DEV-STAGE-SLOW",
+              stageCode + " elapsedUs=" + (elapsedNanos / 1_000L) + contextFields());
         }
       }
       return result;
@@ -277,6 +281,20 @@ public final class RustTradingRuntimeSessionV1
     } finally {
       recordJniStage(stage, System.nanoTime() - startedNanos);
     }
+  }
+
+  private static String contextFields() {
+    LiveRuntimeOperationContextV1 context = LiveOperationProtocolV1.current();
+    if (context == null) {
+      return "";
+    }
+    return " operationId="
+        + context.operationId()
+        + " attemptId="
+        + context.attemptId()
+        + " attempt="
+        + context.attemptNumber()
+        + context.incidentId().map(value -> " incidentId=" + value).orElse("");
   }
 
   private static void recordJniStage(RuntimeJniStageV1 stage, long elapsedNanos) {

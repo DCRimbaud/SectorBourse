@@ -383,6 +383,7 @@ dependencies = [
  "sxb-funds",
  "sxb-ledger",
  "sxb-market",
+ "sxb-operation-context",
  "sxb-orders",
  "sxb-positions",
  "sxb-products",

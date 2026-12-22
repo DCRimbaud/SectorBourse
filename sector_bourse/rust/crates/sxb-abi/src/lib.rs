@@ -55,6 +55,7 @@ mod live_runtime_ledger_wire;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
+mod live_runtime_operation_context;
 mod live_runtime_participant_market_bootstrap;
 mod live_runtime_player_settings_policy;
 mod live_runtime_price_chart_calculations;
@@ -611,6 +612,16 @@ pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_Se
 }
 
 fn dispatch_live_runtime_buffer_operation(
+    handle_id: u64,
+    operation: jint,
+    request: &str,
+) -> Result<String, i32> {
+    live_runtime_handle::dispatch_with_operation_context(handle_id, operation, request, |payload| {
+        dispatch_live_runtime_buffer_operation_inner(handle_id, operation, payload)
+    })
+}
+
+fn dispatch_live_runtime_buffer_operation_inner(
     handle_id: u64,
     operation: jint,
     request: &str,

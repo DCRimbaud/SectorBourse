@@ -128,43 +128,60 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
 
   /** Java 宿主状态 fence 在调用 Rust 前失败时使用；语义与 Rust 保持同一组稳定值。 */
   static LiveRuntimeErrorContractV1 hostStateFence() {
+    return hostStateFence(LiveOperationProtocolV1.current());
+  }
+
+  static LiveRuntimeErrorContractV1 hostStateFence(LiveRuntimeOperationContextV1 context) {
     return new LiveRuntimeErrorContractV1(
         Severity.ERROR,
         Recoverability.RECOVERABLE,
         true,
         "sxb.error.ui.stale_snapshot",
-        nextHostOperationId(),
+        operationId(context),
         OrderReasonCode.STALE_VERSION.name());
   }
 
   /** Java 宿主协议解析失败时使用；不得把半解析响应视为可继续 runtime。 */
   static LiveRuntimeErrorContractV1 hostProtocolFailure() {
-    return hostFatal("sxb.error.ui.recovery_required");
+    return hostProtocolFailure(LiveOperationProtocolV1.current());
+  }
+
+  static LiveRuntimeErrorContractV1 hostProtocolFailure(LiveRuntimeOperationContextV1 context) {
+    return hostFatal("sxb.error.ui.recovery_required", context);
   }
 
   /** Java 传输调用失败时使用；底层连接状态未知，必须 fail-closed。 */
   static LiveRuntimeErrorContractV1 hostTransportFailure() {
-    return hostFatal("sxb.error.ui.recovery_required");
+    return hostFatal("sxb.error.ui.recovery_required", null);
+  }
+
+  static LiveRuntimeErrorContractV1 hostTransportFailure(LiveRuntimeOperationContextV1 context) {
+    return hostFatal("sxb.error.ui.recovery_required", context);
   }
 
   /** Java owner 线程或关闭状态检查失败时使用。 */
   static LiveRuntimeErrorContractV1 hostLifecycleFailure() {
-    return hostFatal("sxb.error.ui.recovery_required");
+    return hostFatal("sxb.error.ui.recovery_required", null);
   }
 
   /** Rust 结果无法无损映射到既有 DTO 时使用。 */
   static LiveRuntimeErrorContractV1 hostDomainMappingFailure() {
-    return hostFatal("sxb.error.ui.inconsistent_snapshot");
+    return hostFatal("sxb.error.ui.inconsistent_snapshot", LiveOperationProtocolV1.current());
   }
 
-  private static LiveRuntimeErrorContractV1 hostFatal(String playerMessageKey) {
+  private static LiveRuntimeErrorContractV1 hostFatal(
+      String playerMessageKey, LiveRuntimeOperationContextV1 context) {
     return new LiveRuntimeErrorContractV1(
         Severity.CRITICAL,
         Recoverability.FATAL,
         false,
         playerMessageKey,
-        nextHostOperationId(),
+        operationId(context),
         null);
+  }
+
+  private static String operationId(LiveRuntimeOperationContextV1 context) {
+    return context == null ? nextHostOperationId() : context.operationId();
   }
 
   private static String nextHostOperationId() {

@@ -5,6 +5,7 @@
 //!
 //! 边界：只描述协议错误含义，不读取或修改金融状态；未知诊断码必须 fail-closed。
 
+use crate::live_runtime_operation_context::current_operation_id;
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -176,6 +177,11 @@ pub(super) fn live_error_contract(diagnostic_code: &str) -> LiveErrorContract {
         "SXB-LIVE-ORDER-TYPE" | "SXB-LIVE-ORDER" | "SXB-LIVE-OVERFLOW" | "SXB-LIVE-REQUEST" => {
             recoverable(PLAYER_READ_FAILED, ORDER_INVALID_COMMAND)
         }
+        "SXB-LIVE-OPERATION-CONTEXT-REQUEST"
+        | "SXB-LIVE-OPERATION-CONTEXT-VERSION"
+        | "SXB-LIVE-OPERATION-CONTEXT-ATTEMPT" => {
+            recoverable(PLAYER_READ_FAILED, ORDER_INVALID_COMMAND)
+        }
         "SXB-LIVE-POSITION"
         | "SXB-LIVE-INSUFFICIENT-BORROW"
         | "SXB-LIVE-RISK"
@@ -305,7 +311,10 @@ fn next_operation_id() -> String {
 
 /// 为失败响应构造 Rust 单源契约和本次操作标识。
 pub(super) fn attach_error_contract(code: &'static str) -> (LiveErrorContract, String) {
-    (live_error_contract(code), next_operation_id())
+    (
+        live_error_contract(code),
+        current_operation_id().unwrap_or_else(next_operation_id),
+    )
 }
 
 #[cfg(test)]
@@ -369,5 +378,77 @@ mod tests {
         let second_id = second["operationId"].as_str().expect("operation id");
         assert!(first_id.starts_with("sxb-op-"));
         assert_ne!(first_id, second_id);
+    }
+
+    #[test]
+    fn contextual_failure_and_success_share_request_identity() {
+        let operation = sxb_operation_context::OperationId::derive_v1(
+            sxb_operation_context::Origin::UiClick,
+            "diag02/error-contract/1",
+        )
+        .expect("operation id");
+        let first = crate::live_runtime_operation_context::OperationIdentity::from_parts(
+            sxb_operation_context::Origin::UiClick,
+            operation.as_str(),
+            1,
+        )
+        .expect("attempt one");
+        let second = crate::live_runtime_operation_context::OperationIdentity::from_parts(
+            sxb_operation_context::Origin::UiClick,
+            operation.as_str(),
+            2,
+        )
+        .expect("attempt two");
+        let _guard = crate::live_runtime_operation_context::enter(first.clone());
+        let failure = serde_json::to_value(LiveHandleResponse::failure(
+            None,
+            LiveFailure::new("SXB-LIVE-INSUFFICIENT-CASH"),
+        ))
+        .expect("serialize failure");
+        assert_eq!(
+            failure["operationContext"]["operationId"],
+            operation.as_str()
+        );
+        assert_eq!(
+            failure["operationContext"]["attemptId"],
+            first.response_view("SXB-LIVE-INSUFFICIENT-CASH").attempt_id
+        );
+        assert_eq!(failure["operationId"], operation.as_str());
+        let incident = failure["operationContext"]["incidentId"].clone();
+        drop(_guard);
+
+        let _guard = crate::live_runtime_operation_context::enter(second.clone());
+        let retry = serde_json::to_value(LiveHandleResponse::failure(
+            None,
+            LiveFailure::new("SXB-LIVE-INSUFFICIENT-CASH"),
+        ))
+        .expect("serialize retry");
+        assert_eq!(retry["operationContext"]["operationId"], operation.as_str());
+        assert_ne!(
+            retry["operationContext"]["attemptId"],
+            failure["operationContext"]["attemptId"]
+        );
+        assert_eq!(retry["operationContext"]["incidentId"], incident);
+        let success = serde_json::to_value(LiveHandleResponse::success(
+            "READ_VIEW",
+            1,
+            super::super::Observation {
+                sequence: 1,
+                generation: "0000000001".to_owned(),
+                day_id: 1,
+                tick: 0,
+                ledger_tick: 0,
+                state_hash: "0".repeat(64),
+            },
+            None,
+            None,
+        ))
+        .expect("serialize success");
+        assert_eq!(
+            success["operationContext"]["attemptId"],
+            second.response_view("SXB-LIVE-SUCCESS").attempt_id
+        );
+        assert!(success.get("operationId").is_none());
+        drop(_guard);
     }
 }

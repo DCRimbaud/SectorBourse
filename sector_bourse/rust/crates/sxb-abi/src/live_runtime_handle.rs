@@ -166,6 +166,9 @@ mod termination;
 #[path = "live_runtime_wallet_short_transaction.rs"]
 mod wallet_short_transaction;
 
+use crate::live_runtime_operation_context::{
+    current_response_view, enter, extract_request, OperationContextView,
+};
 pub(super) use borrow::{accrue_borrow_fee, execute_buy_in, read_borrow_pools, recall_borrow};
 pub(crate) use cash_sellable_quantity::sellable_json as cash_sellable_long_units_json;
 pub(crate) use committed_snapshot::{export_committed_snapshot, restore_committed_snapshot};
@@ -762,6 +765,8 @@ struct LiveHandleResponse {
     operation_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     domain_reason_code: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation_context: Option<OperationContextView>,
 }
 
 impl LiveHandleResponse {
@@ -791,6 +796,7 @@ impl LiveHandleResponse {
             player_message_key: None,
             operation_id: None,
             domain_reason_code: None,
+            operation_context: current_response_view("SXB-LIVE-SUCCESS"),
         }
     }
 
@@ -814,10 +820,12 @@ impl LiveHandleResponse {
             player_message_key: None,
             operation_id: None,
             domain_reason_code: None,
+            operation_context: current_response_view("SXB-LIVE-COMMAND-REJECTED"),
         }
     }
 
     fn failure(handle_id: Option<u64>, failure: LiveFailure) -> Self {
+        let operation_context = current_response_view(failure.code);
         let (contract, operation_id) = attach_error_contract(failure.code);
         let observation = failure.observation;
         Self {
@@ -839,6 +847,7 @@ impl LiveHandleResponse {
             player_message_key: Some(contract.player_message_key()),
             operation_id: Some(operation_id),
             domain_reason_code: contract.domain_reason_code(),
+            operation_context,
         }
     }
 }
@@ -1034,6 +1043,63 @@ fn guarded(handle_id: Option<u64>, operation: impl FnOnce() -> LiveHandleRespons
         Err(_) => LiveHandleResponse::failure(handle_id, LiveFailure::new("SXB-LIVE-ABI-PANIC")),
     };
     serialize_response(&response)
+}
+
+pub(crate) fn dispatch_with_operation_context(
+    handle_id: u64,
+    operation: i32,
+    source: &str,
+    dispatch: impl FnOnce(&str) -> Result<String, i32>,
+) -> Result<String, i32> {
+    let extracted = match extract_request(source) {
+        Ok(value) => value,
+        Err(error) => {
+            let failure = LiveFailure::diagnostic(error.diagnostic_code, error.detail);
+            return Ok(guarded((handle_id != 0).then_some(handle_id), || {
+                LiveHandleResponse::failure((handle_id != 0).then_some(handle_id), failure)
+            }));
+        }
+    };
+    let has_context = extracted.context.is_some();
+    let _active_context = extracted.context.map(enter);
+    let normalized;
+    let payload = if has_context
+        && matches!(
+            operation,
+            crate::LIVE_BUFFER_OPERATION_SNAPSHOT
+                | crate::LIVE_BUFFER_OPERATION_CLOSE
+                | crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
+        ) {
+        if extracted.payload.trim() == "{}" {
+            ""
+        } else {
+            return Ok(guarded((handle_id != 0).then_some(handle_id), || {
+                LiveHandleResponse::failure(
+                    (handle_id != 0).then_some(handle_id),
+                    LiveFailure::new("SXB-LIVE-REQUEST"),
+                )
+            }));
+        }
+    } else if has_context && operation == crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct SnapshotPayload {
+            single_key_snapshot: String,
+        }
+        let parsed: SnapshotPayload = match serde_json::from_str(extracted.payload.as_ref()) {
+            Ok(value) => value,
+            Err(_) => {
+                return Ok(guarded(None, || {
+                    LiveHandleResponse::failure(None, LiveFailure::new("SXB-LIVE-REQUEST"))
+                }));
+            }
+        };
+        normalized = parsed.single_key_snapshot;
+        normalized.as_str()
+    } else {
+        extracted.payload.as_ref()
+    };
+    dispatch(payload)
 }
 
 fn removed_market_operation(handle_id: u64, source: &str, reason: &'static str) -> String {
@@ -7531,6 +7597,234 @@ mod tests {
         assert_eq!(submitted["status"], "APPLIED");
         assert_eq!(submitted["sequence"], 1);
         assert_eq!(submitted["result"]["order"]["status"], "ACTIVE");
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn contextual_dispatch_preserves_retry_identity_on_success_and_error(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let initialized = response(&initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let operation_id = sxb_operation_context::OperationId::derive_v1(
+            sxb_operation_context::Origin::UiClick,
+            "diag02/contextual-read/1",
+        )?;
+        let attempt_one = sxb_operation_context::AttemptId::derive_v1(&operation_id, 1)?;
+        let attempt_two = sxb_operation_context::AttemptId::derive_v1(&operation_id, 2)?;
+        let context_one = format!(
+            "{{\"schemaVersion\":1,\"origin\":\"UI_CLICK\",\"operationId\":\"{}\",\"attemptNumber\":1,\"attemptId\":\"{}\"}}",
+            operation_id.as_str(),
+            attempt_one.as_str()
+        );
+        let success = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                handle_id,
+                crate::LIVE_BUFFER_OPERATION_SNAPSHOT,
+                &format!("{{\"operationContext\":{context_one}}}"),
+            )
+            .map_err(|status| format!("snapshot status {status}"))?,
+        )?;
+        assert_eq!(success["status"], "SNAPSHOT");
+        assert_eq!(
+            success["operationContext"]["operationId"],
+            operation_id.as_str()
+        );
+        assert_eq!(
+            success["operationContext"]["attemptId"],
+            attempt_one.as_str()
+        );
+        assert_eq!(success["operationContext"]["attemptNumber"], 1);
+        assert!(success["operationContext"]["incidentId"]
+            .as_str()
+            .is_some_and(|value| value.starts_with("sxb-incident-v1-")));
+
+        let first_error = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                handle_id,
+                crate::LIVE_BUFFER_OPERATION_READ_VIEW,
+                &format!("{{\"operationContext\":{context_one}}}"),
+            )
+            .map_err(|status| format!("read status {status}"))?,
+        )?;
+        let second_error = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                handle_id,
+                crate::LIVE_BUFFER_OPERATION_READ_VIEW,
+                &format!(
+                    "{{\"operationContext\":{{\"schemaVersion\":1,\"origin\":\"UI_CLICK\",\"operationId\":\"{}\",\"attemptNumber\":2,\"attemptId\":\"{}\"}}}}",
+                    operation_id.as_str(),
+                    attempt_two.as_str()
+                ),
+            )
+            .map_err(|status| format!("read retry status {status}"))?,
+        )?;
+        assert_eq!(first_error["status"], "ERROR");
+        assert_eq!(second_error["status"], "ERROR");
+        assert_eq!(first_error["diagnosticCode"], "SXB-LIVE-REQUEST");
+        assert_eq!(second_error["diagnosticCode"], "SXB-LIVE-REQUEST");
+        assert_eq!(
+            first_error["operationContext"]["operationId"],
+            second_error["operationContext"]["operationId"]
+        );
+        assert_ne!(
+            first_error["operationContext"]["attemptId"],
+            second_error["operationContext"]["attemptId"]
+        );
+        assert_eq!(
+            first_error["operationContext"]["incidentId"],
+            second_error["operationContext"]["incidentId"]
+        );
+        assert_eq!(
+            first_error["operationId"],
+            first_error["operationContext"]["operationId"]
+        );
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_context_request_fails_closed_without_publishing_state(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let initialized = response(&initialize_test_fixture())?;
+        let handle_id = handle(&initialized)?;
+        let before = response(&snapshot(handle_id))?;
+        let malformed = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                handle_id,
+                crate::LIVE_BUFFER_OPERATION_SNAPSHOT,
+                "{\"operationContext\":{\"schemaVersion\":2,\"origin\":\"UI_CLICK\",\"operationId\":\"sxb-op-v1-bad\",\"attemptNumber\":1,\"attemptId\":\"sxb-attempt-v1-bad\"}}",
+            )
+            .map_err(|status| format!("malformed context status {status}"))?,
+        )?;
+        assert_eq!(malformed["status"], "ERROR");
+        assert_eq!(
+            malformed["diagnosticCode"],
+            "SXB-LIVE-OPERATION-CONTEXT-VERSION"
+        );
+        assert!(malformed["operationContext"].is_null());
+        assert_eq!(response(&snapshot(handle_id))?, before);
+        assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
+        Ok(())
+    }
+
+    #[test]
+    fn contextual_dispatch_round_trips_committed_snapshot_and_preserves_legacy_shape(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let _guard = test_guard();
+        let initialized = response(&initialize_test_fixture())?;
+        assert!(initialized.get("operationContext").is_none());
+        let handle_id = handle(&initialized)?;
+        let operation_id = sxb_operation_context::OperationId::derive_v1(
+            sxb_operation_context::Origin::Save,
+            "diag02/contextual-snapshot/1",
+        )?;
+        let attempt_id = sxb_operation_context::AttemptId::derive_v1(&operation_id, 1)?;
+        let context = format!(
+            "{{\"schemaVersion\":1,\"origin\":\"SAVE\",\"operationId\":\"{}\",\"attemptNumber\":1,\"attemptId\":\"{}\"}}",
+            operation_id.as_str(),
+            attempt_id.as_str()
+        );
+        let exported = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                handle_id,
+                crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
+                &format!("{{\"operationContext\":{context}}}"),
+            )
+            .map_err(|status| format!("export status {status}"))?,
+        )?;
+        assert_eq!(exported["status"], "COMMITTED_SNAPSHOT", "{exported}");
+        assert_eq!(
+            exported["operationContext"]["operationId"],
+            operation_id.as_str()
+        );
+        let snapshot = exported["result"]["singleKeySnapshot"]
+            .as_str()
+            .ok_or("singleKeySnapshot is missing")?;
+
+        let restore_operation = sxb_operation_context::OperationId::derive_v1(
+            sxb_operation_context::Origin::Load,
+            "diag02/contextual-restore/1",
+        )?;
+        let restore_attempt = sxb_operation_context::AttemptId::derive_v1(&restore_operation, 1)?;
+        let restore_context = format!(
+            "{{\"schemaVersion\":1,\"origin\":\"LOAD\",\"operationId\":\"{}\",\"attemptNumber\":1,\"attemptId\":\"{}\"}}",
+            restore_operation.as_str(),
+            restore_attempt.as_str()
+        );
+        let restore_request = json!({
+            "singleKeySnapshot": snapshot,
+            "operationContext": {
+                "schemaVersion": 1,
+                "origin": "LOAD",
+                "operationId": restore_operation.as_str(),
+                "attemptNumber": 1,
+                "attemptId": restore_attempt.as_str(),
+            }
+        });
+        let restored = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                0,
+                crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+                &restore_request.to_string(),
+            )
+            .map_err(|status| format!("restore status {status}"))?,
+        )?;
+        assert_eq!(restored["status"], "RESTORED", "{restored}");
+        assert_eq!(
+            restored["operationContext"]["operationId"],
+            restore_operation.as_str()
+        );
+        let restored_handle = handle(&restored)?;
+
+        let malformed = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                0,
+                crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+                &format!("{{\"singleKeySnapshot\":1,\"operationContext\":{restore_context}}}"),
+            )
+            .map_err(|status| format!("malformed restore status {status}"))?,
+        )?;
+        assert_eq!(malformed["status"], "ERROR");
+        assert_eq!(malformed["diagnosticCode"], "SXB-LIVE-REQUEST");
+        assert_eq!(
+            malformed["operationContext"]["operationId"],
+            restore_operation.as_str()
+        );
+
+        let unexpected_snapshot_payload = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                restored_handle,
+                crate::LIVE_BUFFER_OPERATION_SNAPSHOT,
+                &format!("{{\"unexpected\":true,\"operationContext\":{restore_context}}}"),
+            )
+            .map_err(|status| format!("snapshot payload status {status}"))?,
+        )?;
+        assert_eq!(unexpected_snapshot_payload["status"], "ERROR");
+        assert_eq!(
+            unexpected_snapshot_payload["diagnosticCode"],
+            "SXB-LIVE-REQUEST"
+        );
+        assert_eq!(
+            unexpected_snapshot_payload["operationContext"]["operationId"],
+            restore_operation.as_str()
+        );
+
+        let closed = response(
+            &crate::dispatch_live_runtime_buffer_operation(
+                restored_handle,
+                crate::LIVE_BUFFER_OPERATION_CLOSE,
+                &format!("{{\"operationContext\":{restore_context}}}"),
+            )
+            .map_err(|status| format!("close status {status}"))?,
+        )?;
+        assert_eq!(closed["status"], "CLOSED");
+        assert_eq!(
+            closed["operationContext"]["attemptId"],
+            restore_attempt.as_str()
+        );
         assert_eq!(response(&close(handle_id))?["status"], "CLOSED");
         Ok(())
     }
