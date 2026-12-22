@@ -9,9 +9,9 @@
 //!   测试只构造内存输入；正向量期望值固定为常量或冻结 fixture，不调用被测 crate 生成期望。
 //!
 //! 已知风险：
-//!   ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝；含非空参与者上下文的旧市场状态仍显式不支持。
+//!   ACCOUNTS 引用的 ORDER v6 验证合法 `DAY` 回环及非法组合拒绝；旧参与者上下文只作为 legacy-only sidecar 保留。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 use flate2::write::DeflateEncoder;
@@ -32,9 +32,10 @@ use sxb_funds::{
 };
 use sxb_ledger::decode_snapshot;
 use sxb_legacy_snapshot_import::{
-    preview, reconstruct, LegacyDomain, LegacyDomainModel, LegacyDomainReconstruction,
-    LegacyGapCode, LegacyHistoryKind, LegacyImportPreview, LegacyImportStatus, LegacyIssueCode,
-    LegacyMarketRepresentation, LegacyReconstructionStatus, LegacySnapshotInput,
+    decode_legacy_participant_market_context, preview, reconstruct, LegacyDomain,
+    LegacyDomainModel, LegacyDomainReconstruction, LegacyGapCode, LegacyHistoryKind,
+    LegacyImportPreview, LegacyImportStatus, LegacyIssueCode, LegacyMarketRepresentation,
+    LegacyParticipantContextScopeV1, LegacyReconstructionStatus, LegacySnapshotInput,
     LegacyStorageEntry,
 };
 use sxb_orders::{decode_order_snapshot, OrderReservationPolicyV1};
@@ -74,6 +75,10 @@ const MARKET_V2_SINGLE: &str = include_str!("vectors/market-v2-single.json");
 const MARKET_V4: &str = include_str!("vectors/market-v4.json");
 const MARKET_V4_SINGLE: &str = include_str!("vectors/market-v4-single.json");
 const MARKET_V5: &str = include_str!("vectors/market-v5.json");
+const MARKET_V2_PARTICIPANT_CONTEXT: &str =
+    include_str!("vectors/market-v2-single-participant-context.json");
+const MARKET_V5_PARTICIPANT_CONTEXT: &str =
+    include_str!("vectors/market-v5-participant-context.json");
 
 const GENERATION: &str = "0000000001";
 const POLICY_HASH: &str = "30150d14607824e858dad7e091bd782cd3b5b26cfd798656b32c7277e10578d1";
@@ -1719,6 +1724,308 @@ fn sealed_market_v5_frozen_vector_reconstructs_full_source_semantics() -> TestRe
 }
 
 #[test]
+fn participant_context_single_and_sealed_vectors_reconstruct_without_loss() -> TestResult {
+    let single_source = trim(MARKET_V2_PARTICIPANT_CONTEXT);
+    let single_input = build_vector(
+        2,
+        Some("basis-v3"),
+        single_source,
+        &accounts(),
+        COMPANIES,
+        &composed_corporate(),
+        &history_v3(),
+        JOURNAL_V3,
+        DescriptorCorruption::None,
+    );
+    assert!(preview(&single_input).needs_confirmation());
+    let single_result = reconstruct(&single_input);
+    let single_market = single_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing participant-context single market domain")?;
+    assert!(single_market.is_complete(), "{single_market:?}");
+    assert!(single_market.normalized_output_is_canonical());
+    let LegacyDomainModel::Market(single_model) = single_market
+        .model()
+        .ok_or("missing participant-context single market model")?
+    else {
+        return Err("wrong single market model".into());
+    };
+    assert_eq!(single_model.encoding_version(), 2);
+    assert_eq!(single_model.primary_instrument_id(), "instrument-a");
+    assert_eq!(
+        single_model.state_hash(),
+        "88a416fce976976e32822b7a513b89ec14d923522417398353b00bdbe642690c"
+    );
+    assert!(single_model.full_portfolio().is_some());
+    assert!(single_model.legacy_participant_portfolio().is_some());
+    assert_eq!(single_model.participant_contexts().len(), 1);
+    let single_context = &single_model.participant_contexts()[0];
+    assert_eq!(
+        single_context.scope(),
+        LegacyParticipantContextScopeV1::MarketState
+    );
+    assert_eq!(single_context.instrument_id(), "instrument-a");
+    assert_eq!(single_context.market_state_index(), 0);
+    let single_decoded =
+        decode_legacy_participant_market_context(single_context.context().canonical_payload())?;
+    assert_eq!(single_context.context(), &single_decoded);
+    let normalized = single_market
+        .normalized_output()
+        .ok_or("missing normalized single portfolio")?;
+    let normalized_document: serde_json::Value = serde_json::from_str(normalized)?;
+    assert_eq!(
+        normalized_document["portfolio_hash"].as_str(),
+        Some("88a416fce976976e32822b7a513b89ec14d923522417398353b00bdbe642690c")
+    );
+    assert_eq!(
+        normalized_document["markets"][0]["fills"]["market_history"][0]
+            ["participant_context_payload"]
+            .as_str(),
+        Some(single_context.context().canonical_payload())
+    );
+
+    let sealed_source = trim(MARKET_V5_PARTICIPANT_CONTEXT);
+    let sealed_input = build_market_v5_input(sealed_source)?;
+    assert!(preview(&sealed_input).needs_confirmation());
+    let sealed_result = reconstruct(&sealed_input);
+    let sealed_market = sealed_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing participant-context sealed market domain")?;
+    assert!(sealed_market.is_complete(), "{sealed_market:?}");
+    assert!(sealed_market.normalized_output_is_canonical());
+    assert_eq!(sealed_market.normalized_output(), Some(sealed_source));
+    let LegacyDomainModel::Market(sealed_model) = sealed_market
+        .model()
+        .ok_or("missing participant-context sealed market model")?
+    else {
+        return Err("wrong sealed market model".into());
+    };
+    assert_eq!(sealed_model.encoding_version(), 5);
+    assert_eq!(
+        sealed_model.state_hash(),
+        "d6e16b2fed051638dd180d21b10de60a2f2c8415e07526b10e6f291a2a273b30"
+    );
+    assert!(sealed_model.full_portfolio().is_none());
+    assert!(sealed_model.legacy_participant_portfolio().is_none());
+    assert_eq!(sealed_model.participant_contexts().len(), 2);
+    assert_eq!(
+        sealed_model
+            .participant_contexts()
+            .iter()
+            .filter(
+                |entry| entry.scope() == LegacyParticipantContextScopeV1::SealedInitialMarketState
+            )
+            .count(),
+        1
+    );
+    assert_eq!(
+        sealed_model
+            .participant_contexts()
+            .iter()
+            .filter(|entry| entry.scope() == LegacyParticipantContextScopeV1::MarketState)
+            .count(),
+        1
+    );
+    let sealed_portfolio = sealed_model
+        .sealed_portfolio()
+        .ok_or("missing sealed portfolio model")?;
+    assert_eq!(
+        sealed_portfolio.state_hash(),
+        "d6e16b2fed051638dd180d21b10de60a2f2c8415e07526b10e6f291a2a273b30"
+    );
+    let sealed_lane = sealed_portfolio
+        .markets()
+        .get("instrument-a")
+        .ok_or("missing sealed participant-context lane")?;
+    assert_eq!(
+        sealed_lane.state_hash(),
+        "5ec330d25c5f588db3b8504db793b0ad1b004cda7d0dd3dcc117c8241d5a0cfc"
+    );
+    assert_eq!(
+        sealed_lane.retained_state_hash(),
+        "4d5832df8ed8350dfcb3bd239cc8a8b058d3fd715f07c984d44d67413ea416b3"
+    );
+    assert!(sealed_lane.initial_participant_context().is_some());
+    assert_eq!(sealed_lane.retained_participant_contexts().len(), 1);
+    assert!(sealed_lane.retained_participant_contexts()[0].is_some());
+    Ok(())
+}
+
+#[test]
+fn participant_context_compact_envelopes_keep_payload_and_business_hashes() -> TestResult {
+    let single_source = trim(MARKET_V2_PARTICIPANT_CONTEXT);
+    let single_input = build_vector(
+        2,
+        Some("basis-v3"),
+        single_source,
+        &accounts(),
+        COMPANIES,
+        &composed_corporate(),
+        &history_v3(),
+        JOURNAL_V3,
+        DescriptorCorruption::None,
+    );
+    let single_result = reconstruct(&single_input);
+    let single_market = single_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing participant-context single market")?;
+    let normalized = single_market
+        .normalized_output()
+        .ok_or("missing normalized participant-context single market")?;
+    let expanded_v2 = normalized
+        .replacen(
+            "\"canonical_encoding_version\":1,\"primary_instrument_id\"",
+            "\"canonical_encoding_version\":2,\"primary_instrument_id\"",
+            1,
+        )
+        .replacen(
+            "\"fills\":{\"schema_version\":1,\"canonical_encoding_version\":1,",
+            "\"fills\":{\"schema_version\":1,\"canonical_encoding_version\":2,",
+            1,
+        );
+    assert_ne!(expanded_v2, normalized);
+    let compact_v3 = compact_envelope(
+        &expanded_v2,
+        3,
+        "portfolio_hash",
+        "88a416fce976976e32822b7a513b89ec14d923522417398353b00bdbe642690c",
+    )?;
+    let compact_v3_input = build_vector(
+        2,
+        Some("basis-v3"),
+        &compact_v3,
+        &accounts(),
+        COMPANIES,
+        &composed_corporate(),
+        &history_v3(),
+        JOURNAL_V3,
+        DescriptorCorruption::None,
+    );
+    let compact_v3_result = reconstruct(&compact_v3_input);
+    let compact_v3_market = compact_v3_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing compact v3 participant-context market")?;
+    assert!(compact_v3_market.is_complete(), "{compact_v3_market:?}");
+    assert!(compact_v3_market.normalized_output_is_canonical());
+    assert_eq!(
+        compact_v3_market.normalized_output(),
+        Some(compact_v3.as_str())
+    );
+    let LegacyDomainModel::Market(compact_v3_model) = compact_v3_market
+        .model()
+        .ok_or("missing compact v3 participant-context model")?
+    else {
+        return Err("wrong compact v3 market model".into());
+    };
+    assert_eq!(compact_v3_model.encoding_version(), 3);
+    assert_eq!(compact_v3_model.participant_contexts().len(), 1);
+    assert_eq!(
+        compact_v3_model.state_hash(),
+        "88a416fce976976e32822b7a513b89ec14d923522417398353b00bdbe642690c"
+    );
+
+    let sealed_source = trim(MARKET_V5_PARTICIPANT_CONTEXT);
+    let compact_v5 = compact_envelope(
+        sealed_source,
+        5,
+        "portfolio_hash",
+        "d6e16b2fed051638dd180d21b10de60a2f2c8415e07526b10e6f291a2a273b30",
+    )?;
+    let compact_v5_input = build_market_v5_input(&compact_v5)?;
+    let compact_v5_result = reconstruct(&compact_v5_input);
+    let compact_v5_market = compact_v5_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing compact v5 participant-context market")?;
+    assert!(compact_v5_market.is_complete(), "{compact_v5_market:?}");
+    assert!(compact_v5_market.normalized_output_is_canonical());
+    assert_eq!(
+        compact_v5_market.normalized_output(),
+        Some(compact_v5.as_str())
+    );
+    let LegacyDomainModel::Market(compact_v5_model) = compact_v5_market
+        .model()
+        .ok_or("missing compact v5 participant-context model")?
+    else {
+        return Err("wrong compact v5 market model".into());
+    };
+    assert_eq!(compact_v5_model.encoding_version(), 5);
+    assert_eq!(compact_v5_model.participant_contexts().len(), 2);
+    assert_eq!(
+        compact_v5_model.state_hash(),
+        "d6e16b2fed051638dd180d21b10de60a2f2c8415e07526b10e6f291a2a273b30"
+    );
+    Ok(())
+}
+
+#[test]
+fn participant_context_vector_corruptions_fail_closed_without_partial_model() -> TestResult {
+    let source = trim(MARKET_V2_PARTICIPANT_CONTEXT);
+    let payload_start = source
+        .find("SXB-PMC-1:")
+        .ok_or("missing participant context payload")?;
+    let payload_end = source[payload_start..]
+        .find('"')
+        .ok_or("missing participant context payload end")?
+        .checked_add(payload_start)
+        .ok_or("participant context payload offset overflow")?;
+    let payload = &source[payload_start..payload_end];
+    let without_payload = source.replacen(
+        &format!(",\"participant_context_payload\":\"{payload}\""),
+        "",
+        1,
+    );
+    let corruptions = [
+        ("prefix", source.replacen("SXB-PMC-1:", "SXB-PMC-2:", 1)),
+        (
+            "truncated-base64",
+            source.replacen(payload, &payload[..payload.len() - 4], 1),
+        ),
+        (
+            "state-hash",
+            source.replacen(
+                "4d5832df8ed8350dfcb3bd239cc8a8b058d3fd715f07c984d44d67413ea416b3",
+                "0000000000000000000000000000000000000000000000000000000000000000",
+                1,
+            ),
+        ),
+        ("missing-payload", without_payload),
+    ];
+    for (label, corrupted) in corruptions {
+        assert_ne!(
+            corrupted, source,
+            "{label} corruption did not change vector"
+        );
+        let input = build_vector(
+            2,
+            Some("basis-v3"),
+            &corrupted,
+            &accounts(),
+            COMPANIES,
+            &composed_corporate(),
+            &history_v3(),
+            JOURNAL_V3,
+            DescriptorCorruption::None,
+        );
+        assert!(preview(&input).needs_confirmation(), "{label}");
+        let result = reconstruct(&input);
+        let market = result
+            .domain(LegacyDomain::Market)
+            .ok_or_else(|| format!("{label}: missing corrupted market domain"))?;
+        assert!(!market.is_complete(), "{label}: {market:?}");
+        let gap = market
+            .gap()
+            .ok_or_else(|| format!("{label}: missing corrupted market gap"))?;
+        assert_eq!(
+            gap.code(),
+            LegacyGapCode::MarketBusinessDecoderFailed,
+            "{label}: {gap:?}"
+        );
+        assert_eq!(market.normalized_output(), Some(corrupted.as_str()));
+    }
+    Ok(())
+}
+
+#[test]
 fn sealed_market_v5_compact_round_trips_and_rejects_length_mismatch() -> TestResult {
     let corporate = complete_empty_corporate()?;
     let expanded = trim(MARKET_V5);
@@ -1922,11 +2229,11 @@ fn sealed_market_v5_rejects_missing_unknown_noncanonical_hash_and_partition_mism
         .ok_or("participant context should remain an explicit gap")?;
     assert_eq!(
         context_gap.code(),
-        LegacyGapCode::MarketReferencedShapeUnsupported
+        LegacyGapCode::MarketBusinessDecoderFailed
     );
     assert!(context_gap
         .message()
-        .contains("participant_context_payload"));
+        .contains("participant context prefix is unsupported"));
     Ok(())
 }
 

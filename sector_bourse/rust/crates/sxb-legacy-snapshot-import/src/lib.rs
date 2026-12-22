@@ -9,9 +9,9 @@
 //!   仅读取调用方传入的原始字节，不连接持久化、JNI、游戏或生产写入路径；预览、重建与确认不修改源 bytes，也不补默认值。
 //!
 //! 已知风险：
-//!   带非空参与者上下文的市场状态无法由当前 Rust 强类型模型无损承载，必须以稳定缺口拒绝。
+//!   旧参与者上下文以只读 legacy-only 类型保留，不进入当前生产 authority 状态模型。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 #![forbid(unsafe_code)]
@@ -23,10 +23,12 @@ mod encoding;
 mod importer;
 mod json;
 mod legacy_accounts_codec;
+mod legacy_fill_snapshot;
 mod legacy_journal_codec;
 mod legacy_json;
 mod legacy_live_runtime;
 mod legacy_market_codec;
+mod legacy_participant_context;
 mod legacy_sealed_market_codec;
 mod model;
 mod reconstruction;
@@ -37,6 +39,14 @@ pub use confirmation::{
     LegacyMigrationHandoff,
 };
 pub use importer::preview;
+pub use legacy_fill_snapshot::{LegacyFillSnapshotV1, LegacyParticipantFillPortfolioV1};
+pub use legacy_participant_context::{
+    decode_legacy_participant_market_context, LegacyConflictAdaptationStateV1,
+    LegacyMarketParticipantContextV1, LegacyParticipantContextError,
+    LegacyParticipantContextScopeV1, LegacyParticipantDataQualityV1, LegacyParticipantFlowPolicyV1,
+    LegacyParticipantFlowStateV1, LegacyParticipantMarketContextV1, LegacyParticipantOpenInputV1,
+    LegacyPublicMarketSignalKindV1, LegacyPublicMarketSignalV1,
+};
 pub use legacy_sealed_market_codec::{
     LegacySealedDisplaySampleV1, LegacySealedHistoryArchiveV1, LegacySealedMarketLaneV1,
     LegacySealedMarketPortfolioV1, LegacySealedRecordSealV1,

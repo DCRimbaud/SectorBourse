@@ -9,9 +9,9 @@
 //!   只消费内存中的原始字节并调用不可变解码器，不写 StateStore、JNI 或生产路径；缺域或解码失败不补空对象。
 //!
 //! 已知风险：
-//!   带非空参与者上下文的市场状态仍无等价 Rust 强类型模型，显式返回稳定缺口；ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
+//!   旧参与者上下文保存在隔离的 legacy-only sidecar 中，不进入当前生产 live 状态；ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::encoding::{decompress_stored, hash_text};
@@ -20,6 +20,7 @@ use crate::json::{parse_object, JsonValue};
 use crate::legacy_accounts_codec::{
     decode_accounts as decode_legacy_accounts, extract_accounts_ledger, AccountsCodecError,
 };
+use crate::legacy_fill_snapshot::LegacyParticipantFillPortfolioV1;
 use crate::legacy_journal_codec::decode_journal_v3_plus;
 use crate::legacy_json::LegacyLedgerIndex;
 use crate::legacy_live_runtime::{
@@ -28,6 +29,9 @@ use crate::legacy_live_runtime::{
 };
 use crate::legacy_market_codec::{
     decode_market as decode_legacy_market, DecodedMarket, MarketCodecError,
+};
+use crate::legacy_participant_context::{
+    LegacyMarketParticipantContextV1, LegacyParticipantContextScopeV1,
 };
 use crate::legacy_sealed_market_codec::LegacySealedMarketPortfolioV1;
 use crate::model::{
@@ -152,7 +156,7 @@ pub enum LegacyGapCode {
     MarketBusinessDecoderUnavailable,
     /// MARKET v2-v5 事务引用需要已成功解码的同代 ACCOUNTS 账本。
     MarketLedgerIndexUnavailable,
-    /// MARKET v2-v4 含参与者上下文等当前 Rust 不支持的旧组件。
+    /// MARKET 旧载体形状无法由当前只读导入模型表达。
     MarketReferencedShapeUnsupported,
     /// MARKET 强类型业务解码失败。
     MarketBusinessDecoderFailed,
@@ -315,6 +319,8 @@ pub struct LegacyMarketModel {
     market_state_count: u64,
     fill_record_count: u64,
     state_hash: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    participant_contexts: Vec<LegacyMarketParticipantContextV1>,
     #[serde(skip)]
     payload: LegacyMarketPayload,
 }
@@ -324,6 +330,8 @@ pub struct LegacyMarketModel {
 pub enum LegacyMarketPayload {
     /// v1-v4 完整历史 portfolio，包含裸单市场的单 lane 包装结果。
     Full(RuntimeFillPortfolioSnapshotV1),
+    /// v2-v4 带非空旧参与者上下文 sidecar 的完整历史 portfolio。
+    ParticipantContextFull(LegacyParticipantFillPortfolioV1),
     /// v5 sealed portfolio，包含近期窗口、归档封条和展示历史。
     Sealed(LegacySealedMarketPortfolioV1),
 }
@@ -379,16 +387,30 @@ impl LegacyMarketModel {
     pub const fn full_portfolio(&self) -> Option<&RuntimeFillPortfolioSnapshotV1> {
         match &self.payload {
             LegacyMarketPayload::Full(portfolio) => Some(portfolio),
+            LegacyMarketPayload::ParticipantContextFull(portfolio) => Some(portfolio.base()),
             LegacyMarketPayload::Sealed(_) => None,
+        }
+    }
+    /// 返回带旧参与者上下文 sidecar 的完整 portfolio；无上下文或 v5 sealed 载荷返回空。
+    #[must_use]
+    pub const fn legacy_participant_portfolio(&self) -> Option<&LegacyParticipantFillPortfolioV1> {
+        match &self.payload {
+            LegacyMarketPayload::ParticipantContextFull(portfolio) => Some(portfolio),
+            LegacyMarketPayload::Full(_) | LegacyMarketPayload::Sealed(_) => None,
         }
     }
     /// 返回 v5 sealed portfolio；v1-v4 载荷返回空。
     #[must_use]
     pub const fn sealed_portfolio(&self) -> Option<&LegacySealedMarketPortfolioV1> {
         match &self.payload {
-            LegacyMarketPayload::Full(_) => None,
+            LegacyMarketPayload::Full(_) | LegacyMarketPayload::ParticipantContextFull(_) => None,
             LegacyMarketPayload::Sealed(portfolio) => Some(portfolio),
         }
+    }
+    /// 返回按所属标的、作用域和市场状态下标保留的旧参与者上下文。
+    #[must_use]
+    pub fn participant_contexts(&self) -> &[LegacyMarketParticipantContextV1] {
+        &self.participant_contexts
     }
 }
 
@@ -1274,17 +1296,18 @@ fn reconstruct_market(
                 DecodedMarket::Full {
                     portfolio,
                     normalized_output,
+                } => (LegacyMarketPayload::Full(portfolio), normalized_output),
+                DecodedMarket::ParticipantContextFull {
+                    portfolio,
+                    normalized_output,
                 } => (
-                    LegacyMarketPayload::Full(portfolio),
+                    LegacyMarketPayload::ParticipantContextFull(portfolio),
                     normalized_output,
                 ),
                 DecodedMarket::Sealed {
                     portfolio,
                     normalized_output,
-                } => (
-                    LegacyMarketPayload::Sealed(portfolio),
-                    normalized_output,
-                ),
+                } => (LegacyMarketPayload::Sealed(portfolio), normalized_output),
             };
             DomainAttempt::Complete(CompleteAttempt {
                 model: Box::new(LegacyDomainModel::Market(market_model(
@@ -1296,16 +1319,6 @@ fn reconstruct_market(
                 normalized_output_is_canonical: true,
             })
         }
-        Err(MarketCodecError::ParticipantContextUnsupported) => DomainAttempt::Gap {
-            normalized_output: normalized_market_output(source),
-            gap: LegacyReconstructionGap::new(
-                LegacyGapCode::MarketReferencedShapeUnsupported,
-                Some(LegacyDomain::Market),
-                Some(version),
-                "MARKET 旧 fill 快照携带非空 participant_context_payload，当前 Rust 强类型模型无法无损表达。",
-                MARKET_REFERENCED_EVIDENCE,
-            ),
-        },
         Err(MarketCodecError::Invalid(message)) => DomainAttempt::Gap {
             normalized_output: normalized_market_output(source),
             gap: LegacyReconstructionGap::new(
@@ -1362,6 +1375,24 @@ fn market_model(
                 .sum(),
             portfolio.state_hash().to_owned(),
         ),
+        LegacyMarketPayload::ParticipantContextFull(portfolio) => (
+            portfolio.base().generation_id().to_owned(),
+            portfolio.base().primary_instrument_id().to_owned(),
+            portfolio.base().instrument_ids().to_vec(),
+            portfolio
+                .base()
+                .markets()
+                .values()
+                .map(|lane| lane.market_history().len() as u64)
+                .sum(),
+            portfolio
+                .base()
+                .markets()
+                .values()
+                .map(|lane| lane.records().len() as u64)
+                .sum(),
+            portfolio.state_hash().to_owned(),
+        ),
         LegacyMarketPayload::Sealed(portfolio) => (
             portfolio.generation_id().to_owned(),
             portfolio.primary_instrument_id().to_owned(),
@@ -1373,6 +1404,7 @@ fn market_model(
             portfolio.state_hash().to_owned(),
         ),
     };
+    let participant_contexts = collect_participant_contexts(&payload);
     LegacyMarketModel {
         encoding_version,
         representation,
@@ -1382,7 +1414,64 @@ fn market_model(
         market_state_count,
         fill_record_count,
         state_hash,
+        participant_contexts,
         payload,
+    }
+}
+
+fn collect_participant_contexts(
+    payload: &LegacyMarketPayload,
+) -> Vec<LegacyMarketParticipantContextV1> {
+    let mut result = Vec::new();
+    match payload {
+        LegacyMarketPayload::Full(_) => {}
+        LegacyMarketPayload::ParticipantContextFull(portfolio) => {
+            for (instrument_id, fills) in portfolio.markets() {
+                append_lane_contexts(
+                    &mut result,
+                    LegacyParticipantContextScopeV1::MarketState,
+                    instrument_id,
+                    fills.participant_contexts(),
+                );
+            }
+        }
+        LegacyMarketPayload::Sealed(portfolio) => {
+            for (instrument_id, lane) in portfolio.markets() {
+                if let Some(context) = lane.initial_participant_context() {
+                    result.push(LegacyMarketParticipantContextV1::new(
+                        LegacyParticipantContextScopeV1::SealedInitialMarketState,
+                        instrument_id.clone(),
+                        0,
+                        context.clone(),
+                    ));
+                }
+                append_lane_contexts(
+                    &mut result,
+                    LegacyParticipantContextScopeV1::MarketState,
+                    instrument_id,
+                    lane.retained_participant_contexts(),
+                );
+            }
+        }
+    }
+    result
+}
+
+fn append_lane_contexts(
+    output: &mut Vec<LegacyMarketParticipantContextV1>,
+    scope: LegacyParticipantContextScopeV1,
+    instrument_id: &str,
+    contexts: &[Option<crate::legacy_participant_context::LegacyParticipantMarketContextV1>],
+) {
+    for (index, context) in contexts.iter().enumerate() {
+        if let Some(context) = context {
+            output.push(LegacyMarketParticipantContextV1::new(
+                scope,
+                instrument_id.to_owned(),
+                index,
+                context.clone(),
+            ));
+        }
     }
 }
 

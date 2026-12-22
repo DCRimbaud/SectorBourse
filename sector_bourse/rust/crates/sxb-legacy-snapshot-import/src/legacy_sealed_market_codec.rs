@@ -12,23 +12,24 @@
 //!   未知版本、缺失或未知字段、重复身份、非规范 JSON、引用缺失、窗口/展示历史失配和任一哈希不一致均拒绝。
 //!
 //! 已知风险：
-//!   带非空 `participant_context_payload` 的旧市场状态仍显式标记为不支持，不能由当前 Rust 强类型市场状态无损承载。
+//!   非空旧参与者上下文仅保存在隔离的 legacy-only 类型中，不进入当前生产状态模型。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::encoding::{is_raw_sha256, is_visible_ascii};
 use crate::json::{parse_object, JsonObject, JsonValue};
+use crate::legacy_fill_snapshot::{
+    decode_legacy_fill_snapshot_object, decode_legacy_market_state_object,
+    encode_legacy_market_state_object, LegacyFillSnapshotV1,
+};
 use crate::legacy_json::{
-    collapse_transaction_references, exact_keys, expand_transaction_references, required_array,
-    required_array_mut, required_i64, required_object, required_string, set_integer,
-    LegacyLedgerIndex,
+    exact_keys, expand_transaction_references, required_array, required_array_mut, required_i64,
+    required_object, required_string, set_integer, LegacyLedgerIndex,
 };
+use crate::legacy_participant_context::LegacyParticipantMarketContextV1;
 use std::collections::{BTreeMap, HashSet};
-use sxb_application::{
-    decode_runtime_fill_snapshot, encode_runtime_fill_snapshot, ApplicationError,
-    RuntimeFillSnapshotV1,
-};
+use sxb_application::RuntimeFillSnapshotV1;
 use sxb_canonical::CanonicalWriter;
 use sxb_types::Price;
 
@@ -36,7 +37,7 @@ const SEALED_PORTFOLIO_SCHEMA_VERSION: u32 = 1;
 const SEALED_PORTFOLIO_CANONICAL_ENCODING_VERSION: u32 = 5;
 const SEALED_SNAPSHOT_CANONICAL_ENCODING_VERSION: u32 = 2;
 const LEGACY_SEALED_SCHEMA_VERSION: u32 = 1;
-const CURRENT_SEALED_SCHEMA_VERSION: u32 = 2;
+pub(crate) const CURRENT_SEALED_SCHEMA_VERSION: u32 = 2;
 const ARCHIVE_SCHEMA_VERSION: u32 = 1;
 const ARCHIVE_CANONICAL_ENCODING_VERSION: u32 = 1;
 const SEAL_SCHEMA_VERSION: u32 = 1;
@@ -113,19 +114,12 @@ const REMOVED_PREFIX_CHAIN_DOMAIN_V2: &str = "SECTOR_BOURSE_RUNTIME_FILL_REMOVED
 /// MARKET v5 sealed 解码失败类别。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum SealedMarketCodecError {
-    ParticipantContextUnsupported,
     Invalid(String),
 }
 
 impl From<String> for SealedMarketCodecError {
     fn from(value: String) -> Self {
         Self::Invalid(value)
-    }
-}
-
-impl From<ApplicationError> for SealedMarketCodecError {
-    fn from(value: ApplicationError) -> Self {
-        Self::Invalid(value.to_string())
     }
 }
 
@@ -309,7 +303,7 @@ pub struct LegacySealedHistoryArchiveV1 {
 }
 
 impl LegacySealedHistoryArchiveV1 {
-    fn from_seals(mut seals: Vec<LegacySealedRecordSealV1>) -> Result<Self, String> {
+    pub(crate) fn from_seals(mut seals: Vec<LegacySealedRecordSealV1>) -> Result<Self, String> {
         seals.sort_by(|left, right| {
             left.journal_idempotency_key
                 .cmp(&right.journal_idempotency_key)
@@ -412,7 +406,10 @@ impl LegacySealedDisplaySampleV1 {
 pub struct LegacySealedMarketLaneV1 {
     schema_version: u32,
     initial_state_snapshot: RuntimeFillSnapshotV1,
+    initial_participant_context: Option<LegacyParticipantMarketContextV1>,
     retained_snapshot: RuntimeFillSnapshotV1,
+    retained_participant_contexts: Vec<Option<LegacyParticipantMarketContextV1>>,
+    retained_state_hash: String,
     archived_records: LegacySealedHistoryArchiveV1,
     removed_prefix_digest: String,
     display_history: Vec<LegacySealedDisplaySampleV1>,
@@ -420,10 +417,14 @@ pub struct LegacySealedMarketLaneV1 {
 }
 
 impl LegacySealedMarketLaneV1 {
-    fn from_parts(
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts(
         schema_version: u32,
         initial_state_snapshot: RuntimeFillSnapshotV1,
+        initial_participant_context: Option<LegacyParticipantMarketContextV1>,
         retained_snapshot: RuntimeFillSnapshotV1,
+        retained_participant_contexts: Vec<Option<LegacyParticipantMarketContextV1>>,
+        retained_state_hash: String,
         archived_records: LegacySealedHistoryArchiveV1,
         removed_prefix_digest: String,
         provided_display_history: Vec<LegacySealedDisplaySampleV1>,
@@ -443,11 +444,31 @@ impl LegacySealedMarketLaneV1 {
             );
         }
         let initial_market_state = &initial_state_snapshot.market_history()[0];
+        if let Some(context) = initial_participant_context.as_ref() {
+            crate::legacy_fill_snapshot::validate_context_chain(
+                &initial_state_snapshot,
+                &[Some(context.clone())],
+            )?;
+        }
         let history = retained_snapshot.market_history();
+        if retained_participant_contexts.len() != history.len() {
+            return Err(
+                "sealed retained participant context length differs from market history".to_owned(),
+            );
+        }
+        crate::legacy_fill_snapshot::validate_context_chain(
+            &retained_snapshot,
+            &retained_participant_contexts,
+        )?;
         let first_retained = history
             .first()
             .ok_or_else(|| "sealed fill retained_snapshot history must not be empty".to_owned())?;
-        let retained_window_base = if first_retained == initial_market_state {
+        let first_retained_context = retained_participant_contexts
+            .first()
+            .and_then(Option::as_ref);
+        let retained_window_base = if first_retained == initial_market_state
+            && first_retained_context == initial_participant_context.as_ref()
+        {
             None
         } else {
             Some(first_retained)
@@ -501,7 +522,9 @@ impl LegacySealedMarketLaneV1 {
         let state_hash = compute_lane_state_hash(
             schema_version,
             &initial_state_snapshot,
+            initial_participant_context.as_ref(),
             &retained_snapshot,
+            &retained_participant_contexts,
             &archived_records,
             &removed_prefix_digest,
             &display_history,
@@ -509,7 +532,10 @@ impl LegacySealedMarketLaneV1 {
         Ok(Self {
             schema_version,
             initial_state_snapshot,
+            initial_participant_context,
             retained_snapshot,
+            retained_participant_contexts,
+            retained_state_hash,
             archived_records,
             removed_prefix_digest,
             display_history,
@@ -527,10 +553,25 @@ impl LegacySealedMarketLaneV1 {
     pub const fn initial_state_snapshot(&self) -> &RuntimeFillSnapshotV1 {
         &self.initial_state_snapshot
     }
+    /// 返回原始初始市场状态绑定的旧参与者上下文。
+    #[must_use]
+    pub const fn initial_participant_context(&self) -> Option<&LegacyParticipantMarketContextV1> {
+        self.initial_participant_context.as_ref()
+    }
     /// 返回近期完整成交快照。
     #[must_use]
     pub const fn retained_snapshot(&self) -> &RuntimeFillSnapshotV1 {
         &self.retained_snapshot
+    }
+    /// 返回与近期市场历史逐项对齐的旧参与者上下文。
+    #[must_use]
+    pub fn retained_participant_contexts(&self) -> &[Option<LegacyParticipantMarketContextV1>] {
+        &self.retained_participant_contexts
+    }
+    /// 返回计入旧参与者上下文哈希后的近期快照状态哈希。
+    #[must_use]
+    pub fn retained_state_hash(&self) -> &str {
+        &self.retained_state_hash
     }
     /// 返回近期窗口内仍完整保存的市场状态数。
     #[must_use]
@@ -575,8 +616,14 @@ impl LegacySealedMarketLaneV1 {
     /// 判断近期窗口是否已经裁剪。
     #[must_use]
     pub fn is_compacted(&self) -> bool {
+        let context_differs = self
+            .retained_participant_contexts
+            .first()
+            .and_then(Option::as_ref)
+            != self.initial_participant_context.as_ref();
         self.initial_state_snapshot.market_history()[0]
             != self.retained_snapshot.market_history()[0]
+            || context_differs
     }
     /// 返回分区规范状态哈希。
     #[must_use]
@@ -596,7 +643,7 @@ pub struct LegacySealedMarketPortfolioV1 {
 }
 
 impl LegacySealedMarketPortfolioV1 {
-    fn new(
+    pub(crate) fn new(
         primary_instrument_id: String,
         markets: BTreeMap<String, LegacySealedMarketLaneV1>,
     ) -> Result<Self, String> {
@@ -820,9 +867,9 @@ fn decode_lane(
     let retained_object = required_object(&root, "retained_snapshot")?;
     let retained_source = JsonValue::Object(retained_object.clone()).to_json_text();
     let retained_snapshot = decode_referenced_fill_snapshot(&retained_source, ledger)?;
-    let initial_state_snapshot = decode_market_state_object(
+    let (initial_state_snapshot, initial_participant_context) = decode_market_state_object(
         required_object(&root, "initial_market_state")?,
-        &retained_snapshot,
+        retained_snapshot.base(),
         "sealed fill snapshot initial_market_state",
     )?;
     let archived_records = decode_archive(required_object(&root, "archived_records")?)?;
@@ -842,7 +889,10 @@ fn decode_lane(
     let lane = LegacySealedMarketLaneV1::from_parts(
         schema_version,
         initial_state_snapshot,
-        retained_snapshot,
+        initial_participant_context,
+        retained_snapshot.base().clone(),
+        retained_snapshot.participant_contexts().to_vec(),
+        retained_snapshot.state_hash().to_owned(),
         archived_records,
         removed_prefix_digest,
         provided_display_history,
@@ -862,22 +912,20 @@ fn decode_market_state_object(
     object: &JsonObject,
     policy_source: &RuntimeFillSnapshotV1,
     path: &str,
-) -> Result<RuntimeFillSnapshotV1, SealedMarketCodecError> {
-    if object
-        .get("participant_context_payload")
-        .is_some_and(|value| !matches!(value, JsonValue::Null))
-    {
-        return Err(SealedMarketCodecError::ParticipantContextUnsupported);
-    }
-    let source = JsonValue::Object(object.clone()).to_json_text();
-    RuntimeFillSnapshotV1::from_market_state_json(&source, policy_source)
-        .map_err(|error| invalid(format!("{path} invalid: {error}")))
+) -> Result<
+    (
+        RuntimeFillSnapshotV1,
+        Option<LegacyParticipantMarketContextV1>,
+    ),
+    SealedMarketCodecError,
+> {
+    decode_legacy_market_state_object(object, policy_source, path).map_err(invalid)
 }
 
 fn decode_referenced_fill_snapshot(
     source: &str,
     ledger: &LegacyLedgerIndex,
-) -> Result<RuntimeFillSnapshotV1, SealedMarketCodecError> {
+) -> Result<LegacyFillSnapshotV1, SealedMarketCodecError> {
     check_canonical_size(source)?;
     let mut object = parse_object(source)
         .map_err(|error| format!("retained fill snapshot JSON decode failed: {error}"))?;
@@ -892,27 +940,14 @@ fn decode_referenced_fill_snapshot(
             "retained fill snapshot canonical_encoding_version must be 2",
         ));
     }
-    for (index, value) in required_array(&object, "market_history")?
-        .iter()
-        .enumerate()
-    {
-        let market = value.as_object().ok_or_else(|| {
-            invalid(format!(
-                "retained fill snapshot market_history[{index}] must be an object"
-            ))
-        })?;
-        if market
-            .get("participant_context_payload")
-            .is_some_and(|value| !matches!(value, JsonValue::Null))
-        {
-            return Err(SealedMarketCodecError::ParticipantContextUnsupported);
-        }
-    }
     expand_transaction_references(required_array_mut(&mut object, "journal_records")?, ledger)?;
     set_integer(&mut object, "canonical_encoding_version", i64::from(1_u32))?;
-    let expanded = JsonValue::Object(object).to_json_text();
-    let snapshot = decode_runtime_fill_snapshot(&expanded)?;
-    if encode_referenced_fill_snapshot(&snapshot, ledger)? != source {
+    let snapshot = decode_legacy_fill_snapshot_object(object).map_err(invalid)?;
+    if snapshot
+        .encode_referenced_json(2, ledger)
+        .map_err(invalid)?
+        != source
+    {
         return Err(invalid(
             "retained fill snapshot is not exact canonical referenced JSON",
         ));
@@ -1145,11 +1180,16 @@ fn encode_lane(
     lane: &LegacySealedMarketLaneV1,
     ledger: &LegacyLedgerIndex,
 ) -> Result<String, SealedMarketCodecError> {
-    let initial = json_text_to_value(&lane.initial_state_snapshot().single_market_state_json()?)?;
-    let retained = json_text_to_value(&encode_referenced_fill_snapshot(
-        lane.retained_snapshot(),
-        ledger,
+    let initial = json_text_to_value(&encode_legacy_market_state_object(
+        lane.initial_state_snapshot(),
+        lane.initial_participant_context(),
     )?)?;
+    let retained_snapshot = LegacyFillSnapshotV1::from_verified_parts(
+        lane.retained_snapshot().clone(),
+        lane.retained_participant_contexts().to_vec(),
+        lane.retained_state_hash().to_owned(),
+    )?;
+    let retained = json_text_to_value(&retained_snapshot.encode_referenced_json(2, ledger)?)?;
     let archive = encode_archive_value(lane.archived_records())?;
     let mut members = vec![
         (
@@ -1186,7 +1226,7 @@ fn encode_lane(
     Ok(JsonValue::Object(JsonObject { members }).to_json_text())
 }
 
-fn encode_portfolio(
+pub(crate) fn encode_portfolio(
     portfolio: &LegacySealedMarketPortfolioV1,
     ledger: &LegacyLedgerIndex,
 ) -> Result<String, SealedMarketCodecError> {
@@ -1230,22 +1270,6 @@ fn encode_portfolio(
         ],
     };
     Ok(JsonValue::Object(root).to_json_text())
-}
-
-fn encode_referenced_fill_snapshot(
-    snapshot: &RuntimeFillSnapshotV1,
-    ledger: &LegacyLedgerIndex,
-) -> Result<String, String> {
-    let v1 = encode_runtime_fill_snapshot(snapshot).map_err(|error| error.to_string())?;
-    let mut object =
-        parse_object(&v1).map_err(|error| format!("encoded fill snapshot JSON failed: {error}"))?;
-    set_integer(
-        &mut object,
-        "canonical_encoding_version",
-        i64::from(SEALED_SNAPSHOT_CANONICAL_ENCODING_VERSION),
-    )?;
-    collapse_transaction_references(required_array_mut(&mut object, "journal_records")?, ledger)?;
-    Ok(JsonValue::Object(object).to_json_text())
 }
 
 fn encode_archive_value(
@@ -1359,10 +1383,13 @@ fn compute_archive_state_hash(seals: &[LegacySealedRecordSealV1]) -> Result<Stri
     Ok(writer.finish_hex())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compute_lane_state_hash(
     schema_version: u32,
     initial_state_snapshot: &RuntimeFillSnapshotV1,
+    initial_participant_context: Option<&LegacyParticipantMarketContextV1>,
     retained_snapshot: &RuntimeFillSnapshotV1,
+    retained_participant_contexts: &[Option<LegacyParticipantMarketContextV1>],
     archived_records: &LegacySealedHistoryArchiveV1,
     removed_prefix_digest: &str,
     display_history: &[LegacySealedDisplaySampleV1],
@@ -1374,12 +1401,22 @@ fn compute_lane_state_hash(
     canonical_text(&mut writer, "initial")?;
     RuntimeFillSnapshotV1::append_market_state_fields(&mut writer, initial_state_snapshot, 0)
         .map_err(|error| error.to_string())?;
+    if let Some(context) = initial_participant_context {
+        canonical_text(&mut writer, context.context_hash())?;
+    }
     let history = retained_snapshot.market_history();
-    let base_present = history[0] != initial_state_snapshot.market_history()[0];
+    let first_retained_context = retained_participant_contexts
+        .first()
+        .and_then(Option::as_ref);
+    let base_present = history[0] != initial_state_snapshot.market_history()[0]
+        || first_retained_context != initial_participant_context;
     if base_present {
         canonical_text(&mut writer, "base-present")?;
         RuntimeFillSnapshotV1::append_market_state_fields(&mut writer, retained_snapshot, 0)
             .map_err(|error| error.to_string())?;
+        if let Some(context) = first_retained_context {
+            canonical_text(&mut writer, context.context_hash())?;
+        }
     } else {
         canonical_text(&mut writer, "base-absent")?;
     }
@@ -1388,6 +1425,12 @@ fn compute_lane_state_hash(
     for index in 1..history.len() {
         RuntimeFillSnapshotV1::append_market_state_fields(&mut writer, retained_snapshot, index)
             .map_err(|error| error.to_string())?;
+        if let Some(context) = retained_participant_contexts
+            .get(index)
+            .and_then(Option::as_ref)
+        {
+            canonical_text(&mut writer, context.context_hash())?;
+        }
     }
     canonical_text(&mut writer, &retained_snapshot.records().len().to_string())?;
     for record in retained_snapshot.records() {
@@ -1424,7 +1467,7 @@ fn compute_portfolio_state_hash(
     Ok(writer.finish_hex())
 }
 
-fn empty_removed_prefix_digest(schema_version: u32) -> Result<String, String> {
+pub(crate) fn empty_removed_prefix_digest(schema_version: u32) -> Result<String, String> {
     let (domain, fields): (&str, &[&str]) = if schema_version == LEGACY_SEALED_SCHEMA_VERSION {
         (REMOVED_PREFIX_DIGEST_DOMAIN_V1, &["1", "0", "0"][..])
     } else {
@@ -1526,7 +1569,10 @@ mod tests {
         let sealed_lane = LegacySealedMarketLaneV1::from_parts(
             CURRENT_SEALED_SCHEMA_VERSION,
             initial_state_snapshot,
+            None,
             full_lane.clone(),
+            vec![None; full_lane.market_history().len()],
+            full_lane.state_hash().to_owned(),
             LegacySealedHistoryArchiveV1::from_seals(Vec::new())?,
             empty_removed_prefix_digest(CURRENT_SEALED_SCHEMA_VERSION)?,
             derive_display_samples(full_lane)?,
@@ -1551,7 +1597,10 @@ mod tests {
         let legacy_lane = LegacySealedMarketLaneV1::from_parts(
             LEGACY_SEALED_SCHEMA_VERSION,
             lane.initial_state_snapshot().clone(),
+            None,
             lane.retained_snapshot().clone(),
+            vec![None; lane.retained_snapshot().market_history().len()],
+            lane.retained_state_hash().to_owned(),
             lane.archived_records().clone(),
             empty_removed_prefix_digest(LEGACY_SEALED_SCHEMA_VERSION)?,
             Vec::new(),
