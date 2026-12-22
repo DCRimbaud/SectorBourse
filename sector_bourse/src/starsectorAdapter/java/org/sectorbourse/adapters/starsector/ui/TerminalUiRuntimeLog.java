@@ -1,66 +1,30 @@
 /*
- * 职责：把可开关的 UI 诊断记录写入有上限、可轮转的 common 文本文件。
- * 边界：只记录终端运行诊断，不写入账本、订单或存档；写入预算属于当前 Campaign，最近行缓冲属于当前终端实例。
- * 失败语义：common 文件不可写或战役已关闭时停止写入并只警告一次，不阻塞终端。
- * 最近修改：2026-12-22。
+ * 职责：把终端 UI 运行日志写入当前 Campaign 诊断 owner 的有界最近行窗口，不再整文件重写日志。
+ * 边界：不访问 SettingsAPI、文件系统或 static 会话状态；每个实例只引用当前对话框设置与会话诊断对象。
+ * 失败语义：会话关闭后忽略迟到日志与清空，不建立跨战役缓冲，也不改变终端或业务结果。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import com.fs.starfarer.api.Global;
-import java.io.IOException;
-import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
+import java.util.Objects;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 
-/** 终端专用 UI 运行日志；避免把详细记录无限追加到全局日志。 */
+/** 终端专用有界内存日志视图；持久故障证据由 Rust incident store 持有。 */
 public final class TerminalUiRuntimeLog {
-  /** 当前日志文件在 common 目录下的相对路径。 */
-  public static final String LOG_PATH = "sector_bourse/ui-runtime.log";
-
-  /** 轮转备份文件路径。 */
-  public static final String BACKUP_PATH = "sector_bourse/ui-runtime.log.1";
-
-  /** 单文件字符上限；超过后轮转一次并截断当前文件。 */
-  public static final int MAX_CHARS = 512 * 1024;
-
-  /** 单 Campaign 累计写入上限，防止多次整文件重写触发 SettingsAPI 的跨文件写限制。 */
-  static final long MAX_TOTAL_WRITE_CHARS = 16L * 1024L * 1024L;
-
   private static final int RECENT_LINE_LIMIT = 80;
-  private static final Logger LOG = Global.getLogger(TerminalUiRuntimeLog.class);
 
   private final TerminalDisplaySettingsV1 settings;
   private final StarsectorCampaignDiagnosticsV1 campaignDiagnostics;
-  private final FileAccessV1 files;
-  private final long maxTotalWriteChars;
-  private final StringBuilder pending = new StringBuilder();
-  private final Deque<String> recentLines = new ArrayDeque<String>();
-  private String currentFile;
-  private boolean writeFailureReported;
-  private long fallbackWriteChars;
+  private final Deque<String> fallbackLines = new ArrayDeque<String>();
 
-  /** 使用已解析的玩家设置和当前 Campaign 诊断状态创建日志。 */
+  /** 使用已解析设置和当前 Campaign 诊断对象创建终端日志视图。 */
   public TerminalUiRuntimeLog(
       TerminalDisplaySettingsV1 settings, StarsectorCampaignDiagnosticsV1 campaignDiagnostics) {
-    this(settings, campaignDiagnostics, globalFiles(), MAX_TOTAL_WRITE_CHARS);
-  }
-
-  TerminalUiRuntimeLog(
-      TerminalDisplaySettingsV1 settings,
-      StarsectorCampaignDiagnosticsV1 campaignDiagnostics,
-      FileAccessV1 files,
-      long maxTotalWriteChars) {
-    this.settings = settings;
+    this.settings = Objects.requireNonNull(settings, "settings");
     this.campaignDiagnostics = campaignDiagnostics;
-    this.files = files;
-    if (maxTotalWriteChars < 0L) {
-      throw new IllegalArgumentException("maxTotalWriteChars must be non-negative");
-    }
-    this.maxTotalWriteChars = maxTotalWriteChars;
   }
 
   /** 记录一条概要日志。 */
@@ -75,130 +39,47 @@ public final class TerminalUiRuntimeLog {
     }
   }
 
-  /** 把当前缓冲区写入 common 文件。 */
+  /** 显式刷写入口保留为空操作；最近窗口只存在于当前 Campaign 诊断 owner。 */
   public void flush() {
-    if (!enabled() || pending.length() == 0) {
-      return;
-    }
-    try {
-      if (currentFile == null) {
-        currentFile = files.exists(LOG_PATH) ? safeRead(LOG_PATH) : "";
-      }
-      String previousFile = currentFile;
-      if (previousFile.length() + pending.length() > MAX_CHARS) {
-        if (!previousFile.isEmpty()) {
-          if (!reserveWriteChars(previousFile.length())) {
-            pending.setLength(0);
-            return;
-          }
-          files.write(BACKUP_PATH, previousFile);
-        }
-        previousFile = "";
-      }
-      StringBuilder next = new StringBuilder(previousFile.length() + pending.length());
-      next.append(previousFile).append(pending);
-      String nextFile = next.toString();
-      long estimatedWriteChars = nextFile.length();
-      if (!reserveWriteChars(estimatedWriteChars)) {
-        pending.setLength(0);
-        return;
-      }
-      files.write(LOG_PATH, nextFile);
-      currentFile = nextFile;
-      pending.setLength(0);
-      writeFailureReported = false;
-    } catch (IOException | RuntimeException | LinkageError failure) {
-      if (!writeFailureReported) {
-        writeFailureReported = true;
-        SectorBourseDiagnosticLog.warn(LOG, "SXB-UI-LOG-WRITE", "UI diagnostic log", failure);
-      }
-      // 文件锁或磁盘瞬时失败时保留待写内容；下一次 flush 继续重试，成功后再清空。
-      if (pending.length() > MAX_CHARS) {
-        pending.delete(0, pending.length() - MAX_CHARS);
-      }
-    }
+    // 旧整文件写入路径已删除；incident 和 flight 落盘由显式 Rust 诊断 ABI 完成。
   }
 
-  /** 追加一行；缓冲区达到上限时立即落盘。 */
-  private void append(String level, String message) {
-    if (!enabled()) {
-      return;
-    }
-    String timestamp = Instant.now().toString();
-    pending.append(timestamp).append(" [").append(level).append("] ").append(message).append('\n');
-    if (recentLines.size() >= RECENT_LINE_LIMIT) {
-      recentLines.removeFirst();
-    }
-    recentLines.addLast(timestamp + " [" + level + "] " + message);
-    if (pending.length() > MAX_CHARS) {
-      pending.delete(0, pending.length() - MAX_CHARS);
-    }
-  }
-
-  /** 返回最近的已缓冲日志，供异常诊断快照使用。 */
+  /** 返回最近的已缓冲日志，供异常诊断快照或手动导出使用。 */
   public String recentLines() {
+    if (campaignDiagnostics != null) {
+      return campaignDiagnostics.recentUiLines();
+    }
     StringBuilder result = new StringBuilder();
-    for (String line : recentLines) {
+    for (String line : fallbackLines) {
       result.append(line).append('\n');
     }
     return result.toString();
   }
 
-  /** 清空单个终端会话的待写内容与最近行缓冲，不重置 Campaign 写入配额。 */
-  void resetSessionBuffer() {
-    pending.setLength(0);
-    recentLines.clear();
-    currentFile = null;
-    writeFailureReported = false;
-    fallbackWriteChars = 0L;
+  /** 清空单个终端对话框的最近行窗口，不触及 Campaign 级 incident 历史和配额。 */
+  public void resetSessionBuffer() {
+    fallbackLines.clear();
+    if (campaignDiagnostics != null) {
+      campaignDiagnostics.clearUiSessionLog();
+    }
+  }
+
+  private void append(String level, String message) {
+    if (!enabled()) {
+      return;
+    }
+    if (campaignDiagnostics != null) {
+      campaignDiagnostics.appendUiLog(level, message);
+      return;
+    }
+    if (fallbackLines.size() >= RECENT_LINE_LIMIT) {
+      fallbackLines.removeFirst();
+    }
+    fallbackLines.addLast("[" + level + "] " + (message == null ? "" : message));
   }
 
   private boolean enabled() {
     return settings.uiLoggingEnabled()
         && (campaignDiagnostics == null || !campaignDiagnostics.isClosed());
-  }
-
-  private String safeRead(String path) throws IOException {
-    String value = files.read(path);
-    return value == null ? "" : value;
-  }
-
-  private synchronized boolean reserveWriteChars(long chars) {
-    if (campaignDiagnostics != null) {
-      return campaignDiagnostics.reserveUiLogWriteChars(chars, maxTotalWriteChars);
-    }
-    if (chars < 0L || chars > maxTotalWriteChars - fallbackWriteChars) {
-      return false;
-    }
-    fallbackWriteChars += chars;
-    return true;
-  }
-
-  private static FileAccessV1 globalFiles() {
-    return new FileAccessV1() {
-      @Override
-      public boolean exists(String path) {
-        return Global.getSettings().fileExistsInCommon(path);
-      }
-
-      @Override
-      public String read(String path) throws IOException {
-        return Global.getSettings().readTextFileFromCommon(path);
-      }
-
-      @Override
-      public void write(String path, String value) throws IOException {
-        Global.getSettings().writeTextFileToCommon(path, value);
-      }
-    };
-  }
-
-  /** 诊断日志所需的 common 文件读写端口。 */
-  interface FileAccessV1 {
-    boolean exists(String path);
-
-    String read(String path) throws IOException;
-
-    void write(String path, String value) throws IOException;
   }
 }

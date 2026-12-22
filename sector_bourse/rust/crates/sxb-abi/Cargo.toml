@@ -13,9 +13,13 @@ crate-type = ["cdylib", "rlib"]
 jni.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 sxb-application = { path = "../sxb-application" }
 sxb-corporate = { path = "../sxb-corporate" }
+sxb-flight-recorder = { path = "../sxb-flight-recorder" }
 sxb-funds.workspace = true
+sxb-incident = { path = "../sxb-incident" }
+sxb-incident-store = { path = "../sxb-incident-store" }
 sxb-ledger.workspace = true
 sxb-market.workspace = true
 sxb-orders.workspace = true

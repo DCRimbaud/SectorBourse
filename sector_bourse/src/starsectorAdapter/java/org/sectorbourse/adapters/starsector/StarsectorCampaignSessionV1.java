@@ -8,7 +8,6 @@ package org.sectorbourse.adapters.starsector;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.Objects;
-import java.util.UUID;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
@@ -111,7 +110,7 @@ final class StarsectorCampaignSessionV1 {
 
   StarsectorCampaignSessionV1(SectorAPI sector, StarsectorCampaignDiagnosticsV1 diagnostics) {
     this.sector = Objects.requireNonNull(sector, "sector");
-    this.campaignSessionId = UUID.randomUUID().toString();
     this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
+    this.campaignSessionId = diagnostics.campaignSessionId();
   }
 }

@@ -8,7 +8,10 @@ license.workspace = true
 [dependencies]
 sxb-canonical.workspace = true
 sxb-corporate = { path = "../sxb-corporate" }
+sxb-flight-recorder = { path = "../sxb-flight-recorder" }
 sxb-funds.workspace = true
+sxb-incident = { path = "../sxb-incident" }
+sxb-incident-store = { path = "../sxb-incident-store" }
 sxb-ledger.workspace = true
 sxb-market.workspace = true
 sxb-math.workspace = true

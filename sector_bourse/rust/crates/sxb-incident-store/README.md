@@ -1,6 +1,8 @@
 # sxb-incident-store
 
-独立 incident 诊断包持久化核心，不接生产存档、ABI、JNI、Java 或游戏宿主。
+独立 incident 诊断包持久化核心，不直接接触生产存档、ABI、JNI、Java 或游戏宿主。
+生产由 `sxb-application` 会话 owner 经 ABI144–147 组合，并由 Java 薄适配注入
+`<saves>/common/sector_bourse/diagnostics/incidents` 绝对目录；核心只依赖注入文件系统端口。
 
 ## 存储提交
 
@@ -20,7 +22,7 @@
 - 磁盘满、只读、写入、同步、回读、rename、目录同步和轮转删除都保留操作阶段返回
   `StoreError`；失败路径不递归写诊断，避免二次异常覆盖主错误。
 - `FileSystem` 端口拆分每一步，内存 fake 用于逐步骤故障和崩溃点注入；`StdFileSystem`
-  当前只用于临时目录测试。
+  由生产诊断 owner 注入专用目录，也在独立临时目录验证真实系统调用。
 - 故障矩阵还覆盖根目录或既有目录不可写、磁盘满与轮转删除持续失败不增长、高频轮转和关键
   业务边界提交后每一下一次文件系统调用处硬崩；重开只接受完整旧提交或完整新提交，并校验
   最后成功落盘记录对应状态。

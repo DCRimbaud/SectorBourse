@@ -1,7 +1,8 @@
 /*
- * 文件职责：在共享 native 传输边界向 live 请求注入 operationContext，并保存线程最近响应上下文。
- * 边界与不变量：只附加一个协议对象，不改写业务载荷；旧的 request JSON 保持原有字段文本。
- * 失败语义：非严格对象、重复上下文键或非法上下文立即拒绝，不让畸形请求跨 JNI。
+ * 文件职责：在共享 native 传输边界向 live 请求注入 operationContext 和可选会话诊断句柄。
+ * 边界与不变量：只附加顶层协议字段，不改写业务载荷；无诊断句柄的旧 request JSON 保持原字段。
+ * 失败语义：非严格对象、重复上下文/诊断键或非法上下文立即拒绝，不让畸形请求跨 JNI。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -27,7 +28,15 @@ final class LiveOperationProtocolV1 {
   }
 
   static String attachContext(String requestJson, LiveRuntimeOperationContextV1 context) {
+    return attachContext(requestJson, context, 0L);
+  }
+
+  static String attachContext(
+      String requestJson, LiveRuntimeOperationContextV1 context, long diagnosticSessionHandleId) {
     Objects.requireNonNull(context, "context");
+    if (diagnosticSessionHandleId < 0L) {
+      throw new IllegalArgumentException("diagnosticSessionHandleId must be non-negative");
+    }
     if (requestJson == null || requestJson.length() < 2) {
       throw new IllegalArgumentException("live request must be a JSON object");
     }
@@ -37,7 +46,15 @@ final class LiveOperationProtocolV1 {
     if (requestJson.contains("\"operationContext\"")) {
       throw new IllegalArgumentException("live request already carries operationContext");
     }
-    String member = "\"operationContext\":" + contextJson(context);
+    if (diagnosticSessionHandleId > 0L && requestJson.contains("\"diagnosticSessionHandleId\"")) {
+      throw new IllegalArgumentException("live request already carries diagnosticSessionHandleId");
+    }
+    String member =
+        "\"operationContext\":"
+            + contextJson(context)
+            + (diagnosticSessionHandleId > 0L
+                ? ",\"diagnosticSessionHandleId\":" + diagnosticSessionHandleId
+                : "");
     if (requestJson.equals("{}")) {
       return "{" + member + "}";
     }
@@ -46,11 +63,24 @@ final class LiveOperationProtocolV1 {
 
   static String restoreCommittedSnapshotRequest(
       String singleKeySnapshot, LiveRuntimeOperationContextV1 context) {
+    return restoreCommittedSnapshotRequest(singleKeySnapshot, context, 0L);
+  }
+
+  static String restoreCommittedSnapshotRequest(
+      String singleKeySnapshot,
+      LiveRuntimeOperationContextV1 context,
+      long diagnosticSessionHandleId) {
     Objects.requireNonNull(singleKeySnapshot, "singleKeySnapshot");
+    if (diagnosticSessionHandleId < 0L) {
+      throw new IllegalArgumentException("diagnosticSessionHandleId must be non-negative");
+    }
     return "{\"singleKeySnapshot\":"
         + LiveRuntimeClientV1.JsonWrite.write(singleKeySnapshot)
         + ",\"operationContext\":"
         + contextJson(context)
+        + (diagnosticSessionHandleId > 0L
+            ? ",\"diagnosticSessionHandleId\":" + diagnosticSessionHandleId
+            : "")
         + "}";
   }
 

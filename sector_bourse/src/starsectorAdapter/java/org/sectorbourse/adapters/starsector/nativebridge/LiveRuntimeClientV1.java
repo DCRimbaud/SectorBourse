@@ -18,7 +18,9 @@
  * 失败语义：未知/重复/缺失字段、类型错误或 long 越界均 fail closed，失败不更新本地 observation。
  * 边界：只传值型 JSON 与 handle id，不持有原生对象，也不拥有生产写权威或持久化。
  * 风险结果同时绑定 policyId 与 policyHash，并严格解析逐标的熔断证据，任一漂移均拒绝。
- * 最近修改：2026-12-22。
+ * 会话诊断：生产 bootstrap/restore 入口可绑定当前 Campaign 诊断句柄，由统一 Transport 包装器
+ * 附加到后续请求并在 Rust 请求边界记录；离线注入替身保持无句柄兼容。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -1984,15 +1986,27 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
    * @return 已校验 RESTORED 元数据的新客户端
    */
   public static LiveRuntimeClientV1 restoreCommittedSnapshot(String singleKeySnapshot) {
-    return restoreCommittedSnapshot(singleKeySnapshot, NATIVE_TRANSPORT);
+    return restoreCommittedSnapshot(singleKeySnapshot, NATIVE_TRANSPORT, 0L);
+  }
+
+  /** 从 ABI120 单 key 快照恢复，并把后续请求边界绑定到当前 Campaign 诊断句柄。 */
+  public static LiveRuntimeClientV1 restoreCommittedSnapshot(
+      String singleKeySnapshot, long diagnosticSessionHandleId) {
+    return restoreCommittedSnapshot(singleKeySnapshot, NATIVE_TRANSPORT, diagnosticSessionHandleId);
   }
 
   static LiveRuntimeClientV1 restoreCommittedSnapshot(
       String singleKeySnapshot, Transport injectedTransport) {
+    return restoreCommittedSnapshot(singleKeySnapshot, injectedTransport, 0L);
+  }
+
+  static LiveRuntimeClientV1 restoreCommittedSnapshot(
+      String singleKeySnapshot, Transport injectedTransport, long diagnosticSessionHandleId) {
     Objects.requireNonNull(singleKeySnapshot, "singleKeySnapshot");
     Objects.requireNonNull(injectedTransport, "injectedTransport");
     boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
-    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    LiveOperationTransportV1.Coordinator coordinator =
+        new LiveOperationTransportV1.Coordinator(diagnosticSessionHandleId);
     Transport effectiveTransport =
         contextual
             ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
@@ -2060,14 +2074,26 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
    * @return 绑定新 handle 的客户端
    */
   public static LiveRuntimeClientV1 bootstrapHostRuntimeClient(String requestJson) {
-    return bootstrapHostRuntimeClient(requestJson, NATIVE_TRANSPORT);
+    return bootstrapHostRuntimeClient(requestJson, NATIVE_TRANSPORT, 0L);
+  }
+
+  /** 以宿主原始输入创建客户端，并把后续请求边界绑定到当前 Campaign 诊断句柄。 */
+  public static LiveRuntimeClientV1 bootstrapHostRuntimeClient(
+      String requestJson, long diagnosticSessionHandleId) {
+    return bootstrapHostRuntimeClient(requestJson, NATIVE_TRANSPORT, diagnosticSessionHandleId);
   }
 
   static LiveRuntimeClientV1 bootstrapHostRuntimeClient(
       String requestJson, Transport injectedTransport) {
+    return bootstrapHostRuntimeClient(requestJson, injectedTransport, 0L);
+  }
+
+  static LiveRuntimeClientV1 bootstrapHostRuntimeClient(
+      String requestJson, Transport injectedTransport, long diagnosticSessionHandleId) {
     Objects.requireNonNull(injectedTransport, "injectedTransport");
     boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
-    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    LiveOperationTransportV1.Coordinator coordinator =
+        new LiveOperationTransportV1.Coordinator(diagnosticSessionHandleId);
     Transport effectiveTransport =
         contextual
             ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)

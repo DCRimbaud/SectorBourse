@@ -1,6 +1,7 @@
 /*
  * 职责：用纯内存伪 Campaign 与真实插件生命周期入口验证会话安装、替换、关闭和迟到回调隔离。
  * 边界：只操作伪 SectorAPI、伪 ListenerManager 和丢弃式 persistent-data map，不启动游戏、不读写正式存档或原生 DLL。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector;
 
@@ -19,7 +20,9 @@ import com.fs.starfarer.api.campaign.CampaignClockAPI;
 import com.fs.starfarer.api.campaign.CampaignEventListener;
 import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -28,12 +31,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorDiagnosticIncidentSessionV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustHostRuntimePersistenceV1;
 import org.sectorbourse.adapters.starsector.observation.GamePublicEventObservation;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
@@ -99,9 +105,9 @@ class CampaignSessionOwnerTest {
 
     assertNotEquals(first.campaignSessionId, second.campaignSessionId);
     assertNotEquals(first.diagnostics, second.diagnostics);
-    assertTrue(first.diagnostics.reserveUiLogWriteChars(1L, 1L));
-    assertFalse(first.diagnostics.reserveUiLogWriteChars(1L, 1L));
-    assertTrue(second.diagnostics.reserveUiLogWriteChars(1L, 1L));
+    first.diagnostics.appendUiLog("SUMMARY", "first-session");
+    assertTrue(first.diagnostics.recentUiLines().contains("first-session"));
+    assertFalse(second.diagnostics.recentUiLines().contains("first-session"));
     assertFalse(first.closed);
     assertFalse(second.closed);
     first.closed = true;
@@ -110,8 +116,10 @@ class CampaignSessionOwnerTest {
     first.diagnostics.close();
     assertTrue(first.diagnostics.isClosed());
     assertFalse(second.diagnostics.isClosed());
-    assertFalse(first.diagnostics.reserveUiLogWriteChars(1L, 2L));
-    assertTrue(second.diagnostics.reserveUiLogWriteChars(1L, 2L));
+    first.diagnostics.appendUiLog("SUMMARY", "late-first");
+    assertEquals("", first.diagnostics.recentUiLines());
+    second.diagnostics.appendUiLog("SUMMARY", "fresh-second");
+    assertTrue(second.diagnostics.recentUiLines().contains("fresh-second"));
   }
 
   @Test
@@ -183,13 +191,13 @@ class CampaignSessionOwnerTest {
     assertFalse(newGame.transientScripts.contains(clockA));
     assertFalse(newGame.transientScripts.contains(retryA));
 
-    assertFalse(diagnosticsA.reserveUiLogWriteChars(1L, 100L));
-    assertFalse(diagnosticsA.issueCaptureAllowed("OLD_CALLBACK", 10L, 10L));
+    diagnosticsA.appendUiLog("SUMMARY", "late-old-callback");
+    assertEquals("", diagnosticsA.recentUiLines());
     diagnosticsA.recordPerformanceFrame(1_000L);
     diagnosticsA.recordPerformanceJniStage(RuntimeJniStageV1.RISK, 1_000L);
     assertEquals(0, diagnosticsA.performanceSnapshot().frameSampleCount());
-    assertTrue(diagnosticsB.reserveUiLogWriteChars(4L, 4L));
-    assertTrue(diagnosticsB.issueCaptureAllowed("NEW_RUNTIME", 10L, 10L));
+    diagnosticsB.appendUiLog("SUMMARY", "fresh-runtime-line");
+    assertTrue(diagnosticsB.recentUiLines().contains("fresh-runtime-line"));
 
     GamePublicEventObservation staleEvent =
         new GamePublicEventObservation(
@@ -271,8 +279,8 @@ class CampaignSessionOwnerTest {
     assertSame(beforeClose, plugin.ensureCampaignSession());
     assertEquals(1, secondNewGame.manager.listenersOf(StarsectorCampaignSessionV1.class).size());
 
-    SectorBourseModPlugin.closeAndDetachCampaignSession(sessionD);
-    SectorBourseModPlugin.closeAndDetachCampaignSession(sessionD);
+    plugin.closeAndDetachCampaignSession(sessionD);
+    plugin.closeAndDetachCampaignSession(sessionD);
     assertTrue(sessionD.closed);
     assertTrue(sessionD.diagnostics.isClosed());
     assertTrue(sessionD.campaignEventJournal == null);
@@ -348,13 +356,50 @@ class CampaignSessionOwnerTest {
         Collections.singletonList(replacement),
         campaign.manager.listenersOf(StarsectorCampaignSessionV1.class));
 
-    SectorBourseModPlugin.closeAndDetachCampaignSession(replacement);
-    SectorBourseModPlugin.closeAndDetachCampaignSession(replacement);
+    fixture.plugin.closeAndDetachCampaignSession(replacement);
+    fixture.plugin.closeAndDetachCampaignSession(replacement);
     assertTrue(replacement.closed);
     assertEquals(
         Collections.<StarsectorCampaignSessionV1>emptyList(),
         campaign.manager.listenersOf(StarsectorCampaignSessionV1.class));
     assertEquals("unloaded", SectorBourseModPlugin.campaignSessionId());
+  }
+
+  @Test
+  void pluginRetainsPendingNativeCloseAfterDetachAndRetriesOnNextReplacement() throws Exception {
+    FakeCampaign campaign = new FakeCampaign("retry-pending-close");
+    Global.setSector(campaign.sector);
+    SectorBourseModPlugin plugin = new SectorBourseModPlugin();
+    AtomicInteger closeCalls = new AtomicInteger();
+    StarsectorDiagnosticIncidentSessionV1 nativeSession =
+        diagnosticSessionWithCloseRetry(closeCalls, 41L);
+    StarsectorCampaignDiagnosticsV1 diagnostics =
+        campaignDiagnosticsWithIncidentSession("session-pending-close", nativeSession);
+    StarsectorCampaignSessionV1 oldSession =
+        new StarsectorCampaignSessionV1(campaign.sector, diagnostics);
+    campaign.manager.api.addListener(oldSession, true);
+
+    plugin.closeAndDetachCampaignSession(oldSession);
+
+    assertTrue(oldSession.closed);
+    assertTrue(diagnostics.isClosed());
+    assertTrue(nativeSession.hasPendingClose());
+    assertEquals(1, closeCalls.get());
+    assertEquals(0, campaign.manager.listenersOf(StarsectorCampaignSessionV1.class).size());
+
+    StarsectorCampaignDiagnosticsV1 freshDiagnostics =
+        new StarsectorCampaignDiagnosticsV1(true, false);
+    StarsectorCampaignSessionV1 replacement =
+        plugin.replaceCampaignSession(
+            campaign.sector, campaign.manager.api, () -> freshDiagnostics);
+
+    assertNotNull(replacement);
+    assertFalse(replacement.closed);
+    assertFalse(nativeSession.hasPendingClose());
+    assertEquals(2, closeCalls.get());
+    assertEquals(
+        Collections.singletonList(replacement),
+        campaign.manager.listenersOf(StarsectorCampaignSessionV1.class));
   }
 
   private static void attachSessionClockScript(
@@ -409,6 +454,82 @@ class CampaignSessionOwnerTest {
       return plugin.replaceCampaignSession(
           campaign.sector, campaign.manager.api, this::newDiagnostics);
     }
+  }
+
+  private static StarsectorCampaignDiagnosticsV1 campaignDiagnosticsWithIncidentSession(
+      String sessionId, StarsectorDiagnosticIncidentSessionV1 incidentSession) throws Exception {
+    Constructor<StarsectorCampaignDiagnosticsV1> constructor =
+        StarsectorCampaignDiagnosticsV1.class.getDeclaredConstructor(
+            String.class,
+            boolean.class,
+            boolean.class,
+            StarsectorDiagnosticIncidentSessionV1.class);
+    constructor.setAccessible(true);
+    return constructor.newInstance(sessionId, true, true, incidentSession);
+  }
+
+  private static StarsectorDiagnosticIncidentSessionV1 diagnosticSessionWithCloseRetry(
+      AtomicInteger closeCalls, long handleId) throws Exception {
+    Class<?> transportType =
+        Class.forName(
+            "org.sectorbourse.adapters.starsector.diagnostics."
+                + "StarsectorDiagnosticIncidentSessionV1$Transport");
+    Object transport =
+        Proxy.newProxyInstance(
+            transportType.getClassLoader(),
+            new Class<?>[] {transportType},
+            (proxy, method, arguments) -> {
+              if ("open".equals(method.getName())) {
+                Map<String, Object> result = new LinkedHashMap<String, Object>();
+                result.put("sessionId", "session-pending-close");
+                result.put("rootPath", "C:\\diag");
+                result.put("storeMaxFiles", 32L);
+                result.put("storeMaxBytes", 16_777_216L);
+                result.put("flightCapacity", 512L);
+                result.put("actionRingCapacity", 256L);
+                Map<String, Object> envelope = new LinkedHashMap<String, Object>();
+                envelope.put("status", "OPENED");
+                envelope.put("diagnosticCode", null);
+                envelope.put("diagnostic", null);
+                envelope.put("handleId", Long.valueOf(handleId));
+                envelope.put("result", result);
+                return LiveRuntimeJsonWriteV1.write(envelope);
+              }
+              if ("close".equals(method.getName())) {
+                if (closeCalls.incrementAndGet() == 1) {
+                  throw new IllegalStateException("simulated close transport failure");
+                }
+                Map<String, Object> envelope = new LinkedHashMap<String, Object>();
+                envelope.put("status", "CLOSED");
+                envelope.put("diagnosticCode", null);
+                envelope.put("diagnostic", null);
+                envelope.put("handleId", Long.valueOf(handleId));
+                envelope.put("result", null);
+                return LiveRuntimeJsonWriteV1.write(envelope);
+              }
+              throw new UnsupportedOperationException(method.getName());
+            });
+    Method open =
+        StarsectorDiagnosticIncidentSessionV1.class.getDeclaredMethod(
+            "open",
+            String.class,
+            String.class,
+            String.class,
+            String.class,
+            String.class,
+            boolean.class,
+            transportType);
+    open.setAccessible(true);
+    return (StarsectorDiagnosticIncidentSessionV1)
+        open.invoke(
+            null,
+            "session-pending-close",
+            "C:\\diag",
+            "0.98a-RC8",
+            "zh-CN",
+            "0.9.12-preview",
+            false,
+            transport);
   }
 
   private static final class FakeCampaign {

@@ -2,8 +2,9 @@
  * 职责：把 ABI114 fresh handle、ABI121 单 key 恢复和 ABI120 committed 导出接到唯一 sector_bourse.save 存储。
  * 边界：只拥有 live handle 的获取与不透明快照写入，不解析业务状态、不维护第二份账户或市场数据。
  * 线程/生命周期：构造、恢复、启动和保存必须在同一游戏主线程调用；句柄归调用方所有并由其关闭。
+ * 诊断接线：bootstrap/restore 创建 client 时转交当前 Campaign 诊断句柄，后续请求边界由 Rust 记录。
  * 失败语义：存储缺失、类型拒绝、恢复失败、导出失败和字段不一致都返回稳定诊断，不发布半恢复句柄或覆盖旧快照。
- * 最近修改：2026-12-20。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -42,20 +43,45 @@ public final class RustHostRuntimePersistenceV1 {
   /** 构造时绑定的游戏主线程。 */
   private final Thread ownerThread;
 
+  /** 当前 Campaign 的显式诊断句柄；离线测试或原生不可用时为零。 */
+  private final long diagnosticSessionHandleId;
+
   /**
    * 绑定游戏主线程上的唯一单 key 存储。
    *
    * @param store 当前 persistent-data map 上捕获的单 key 存储
    */
   public RustHostRuntimePersistenceV1(StarsectorSingleKeySnapshotStoreV1 store) {
-    this(store, null);
+    this(store, null, 0L);
+  }
+
+  /**
+   * 绑定单 key 存储与当前 Campaign 的显式诊断句柄。
+   *
+   * @param store 当前 persistent-data map 上捕获的单 key 存储
+   * @param diagnosticSessionHandleId 当前会话诊断句柄；零表示不可用
+   */
+  public RustHostRuntimePersistenceV1(
+      StarsectorSingleKeySnapshotStoreV1 store, long diagnosticSessionHandleId) {
+    this(store, null, diagnosticSessionHandleId);
   }
 
   /** 绑定注入传输，供同包契约测试使用。 */
   RustHostRuntimePersistenceV1(
       StarsectorSingleKeySnapshotStoreV1 store, LiveRuntimeClientV1.Transport injectedTransport) {
+    this(store, injectedTransport, 0L);
+  }
+
+  RustHostRuntimePersistenceV1(
+      StarsectorSingleKeySnapshotStoreV1 store,
+      LiveRuntimeClientV1.Transport injectedTransport,
+      long diagnosticSessionHandleId) {
+    if (diagnosticSessionHandleId < 0L) {
+      throw new IllegalArgumentException("diagnosticSessionHandleId must be non-negative");
+    }
     this.store = Objects.requireNonNull(store, "store");
     this.injectedTransport = injectedTransport;
+    this.diagnosticSessionHandleId = diagnosticSessionHandleId;
     this.ownerThread = Thread.currentThread();
   }
 
@@ -70,8 +96,10 @@ public final class RustHostRuntimePersistenceV1 {
     try {
       LiveRuntimeClientV1 client =
           injectedTransport == null
-              ? LiveRuntimeClientV1.bootstrapHostRuntimeClient(requestJson)
-              : LiveRuntimeClientV1.bootstrapHostRuntimeClient(requestJson, injectedTransport);
+              ? LiveRuntimeClientV1.bootstrapHostRuntimeClient(
+                  requestJson, diagnosticSessionHandleId)
+              : LiveRuntimeClientV1.bootstrapHostRuntimeClient(
+                  requestJson, injectedTransport, diagnosticSessionHandleId);
       return BootstrapResultV1.bootstrapped(client, client.observation());
     } catch (LiveRuntimeClientException failure) {
       return BootstrapResultV1.rejected(
@@ -106,8 +134,10 @@ public final class RustHostRuntimePersistenceV1 {
     try {
       LiveRuntimeClientV1 client =
           injectedTransport == null
-              ? LiveRuntimeClientV1.restoreCommittedSnapshot(snapshotText)
-              : LiveRuntimeClientV1.restoreCommittedSnapshot(snapshotText, injectedTransport);
+              ? LiveRuntimeClientV1.restoreCommittedSnapshot(
+                  snapshotText, diagnosticSessionHandleId)
+              : LiveRuntimeClientV1.restoreCommittedSnapshot(
+                  snapshotText, injectedTransport, diagnosticSessionHandleId);
       return RestoreResultV1.restored(client, client.observation());
     } catch (LiveRuntimeClientException failure) {
       return RestoreResultV1.rejected(

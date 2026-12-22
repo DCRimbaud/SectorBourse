@@ -1,6 +1,7 @@
 /*
- * 职责：验证 UI 诊断日志的战役配额隔离、轮转、最近行上限，以及关闭或重置后的清理行为。
- * 边界：通过包内文件端口注入纯内存存储，不触发 Global、common 文件或真实存档。
+ * 测试职责：验证终端日志只写当前 Campaign 的有界内存窗口、不跨战役泄漏且关闭后拒绝迟到行。
+ * 边界：纯内存构造，不访问 Global、SettingsAPI、common 文件或真实存档。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
@@ -8,10 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
@@ -20,84 +17,53 @@ import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
 class TerminalUiRuntimeLogLifecycleTest {
   @Test
-  void campaignWriteBudgetIsSharedAcrossDialogsAndFreshForNextCampaign() {
-    MemoryFiles files = new MemoryFiles();
-    TerminalDisplaySettingsV1 settings = displaySettings(true, true);
+  void uiRecentLinesAreOwnedByOneCampaignAndFreshForNextCampaign() {
     StarsectorCampaignDiagnosticsV1 firstCampaign =
         new StarsectorCampaignDiagnosticsV1(true, false);
-
-    TerminalUiRuntimeLog firstDialog = new TerminalUiRuntimeLog(settings, firstCampaign, files, 1L);
-    firstDialog.summary("blocked-first-dialog");
-    firstDialog.flush();
-    TerminalUiRuntimeLog secondDialog =
-        new TerminalUiRuntimeLog(settings, firstCampaign, files, 1L);
-    secondDialog.summary("blocked-second-dialog");
-    secondDialog.flush();
-
-    assertFalse(files.values.containsKey(TerminalUiRuntimeLog.LOG_PATH));
-    assertEquals(0, files.writeCount);
-
     StarsectorCampaignDiagnosticsV1 nextCampaign = new StarsectorCampaignDiagnosticsV1(true, false);
-    TerminalUiRuntimeLog nextDialog =
-        new TerminalUiRuntimeLog(settings, nextCampaign, files, 1_024L);
-    nextDialog.summary("fresh-campaign-line");
-    nextDialog.flush();
+    TerminalUiRuntimeLog firstDialog =
+        new TerminalUiRuntimeLog(displaySettings(true, true), firstCampaign);
+    TerminalUiRuntimeLog secondDialog =
+        new TerminalUiRuntimeLog(displaySettings(true, true), nextCampaign);
 
-    assertTrue(files.values.containsKey(TerminalUiRuntimeLog.LOG_PATH));
-    assertTrue(files.values.get(TerminalUiRuntimeLog.LOG_PATH).contains("fresh-campaign-line"));
+    firstDialog.summary("first-campaign-line");
+    assertTrue(firstDialog.recentLines().contains("first-campaign-line"));
+    assertFalse(secondDialog.recentLines().contains("first-campaign-line"));
+
+    firstDialog.resetSessionBuffer();
+    assertEquals("", firstDialog.recentLines());
+    secondDialog.summary("next-campaign-line");
+    assertTrue(secondDialog.recentLines().contains("next-campaign-line"));
   }
 
   @Test
-  void rotatesLargeLogAndBoundsRecentLinesUntilSessionBufferReset() {
-    MemoryFiles files = new MemoryFiles();
-    char[] oldChars = new char[TerminalUiRuntimeLog.MAX_CHARS - 5];
-    Arrays.fill(oldChars, 'x');
-    String previousFile = new String(oldChars);
-    files.values.put(TerminalUiRuntimeLog.LOG_PATH, previousFile);
+  void recentLinesStayBoundedUntilSessionBufferReset() {
     StarsectorCampaignDiagnosticsV1 diagnostics = new StarsectorCampaignDiagnosticsV1(true, false);
-    TerminalUiRuntimeLog log =
-        new TerminalUiRuntimeLog(
-            displaySettings(true, true),
-            diagnostics,
-            files,
-            TerminalUiRuntimeLog.MAX_TOTAL_WRITE_CHARS);
-
-    log.summary("rotation-line");
-    log.flush();
-
-    assertEquals(previousFile, files.values.get(TerminalUiRuntimeLog.BACKUP_PATH));
-    String rotated = files.values.get(TerminalUiRuntimeLog.LOG_PATH);
-    assertFalse(rotated.startsWith("xxxxx"));
-    assertTrue(rotated.contains("rotation-line"));
-
+    TerminalUiRuntimeLog log = new TerminalUiRuntimeLog(displaySettings(true, true), diagnostics);
     for (int index = 0; index < 90; index++) {
       log.summary("recent-" + index);
+      if ((index & 1) == 0) {
+        log.detailed("detail-" + index);
+      }
     }
     String recent = log.recentLines();
     assertEquals(80, newlineCount(recent));
     assertFalse(recent.contains("recent-0\n"));
     assertTrue(recent.contains("recent-89"));
-
-    int writesBeforeReset = files.writeCount;
     log.resetSessionBuffer();
     assertEquals("", log.recentLines());
-    log.flush();
-    assertEquals(writesBeforeReset, files.writeCount);
   }
 
   @Test
   void closedCampaignRejectsLateTerminalLogWritesAndRecentLines() {
-    MemoryFiles files = new MemoryFiles();
     StarsectorCampaignDiagnosticsV1 diagnostics = new StarsectorCampaignDiagnosticsV1(true, true);
-    TerminalUiRuntimeLog log =
-        new TerminalUiRuntimeLog(displaySettings(true, true), diagnostics, files, 4_096L);
+    TerminalUiRuntimeLog log = new TerminalUiRuntimeLog(displaySettings(true, true), diagnostics);
     diagnostics.close();
 
     log.summary("late-line");
     log.detailed("late-detail");
     log.flush();
 
-    assertEquals(0, files.writeCount);
     assertEquals("", log.recentLines());
   }
 
@@ -128,26 +94,5 @@ class TerminalUiRuntimeLogLifecycleTest {
       }
     }
     return count;
-  }
-
-  private static final class MemoryFiles implements TerminalUiRuntimeLog.FileAccessV1 {
-    private final Map<String, String> values = new LinkedHashMap<String, String>();
-    private int writeCount;
-
-    @Override
-    public boolean exists(String path) {
-      return values.containsKey(path);
-    }
-
-    @Override
-    public String read(String path) throws IOException {
-      return values.get(path);
-    }
-
-    @Override
-    public void write(String path, String value) throws IOException {
-      values.put(path, value);
-      writeCount++;
-    }
   }
 }

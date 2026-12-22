@@ -244,6 +244,7 @@ pub(crate) use wallet_short_transaction::wallet_short_transaction;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::value::RawValue;
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -682,13 +683,91 @@ enum HandleSlot {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct Observation {
-    sequence: u64,
-    generation: String,
-    day_id: u64,
-    tick: u64,
-    ledger_tick: u64,
-    state_hash: String,
+pub(crate) struct Observation {
+    pub(crate) sequence: u64,
+    pub(crate) generation: String,
+    pub(crate) day_id: u64,
+    pub(crate) tick: u64,
+    pub(crate) ledger_tick: u64,
+    pub(crate) state_hash: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct CapturedLiveResponse {
+    pub(crate) status: &'static str,
+    pub(crate) diagnostic_code: Option<&'static str>,
+    pub(crate) observation: Option<Observation>,
+}
+
+/// 一次 live 原生缓冲分派的完整元数据。
+pub(crate) struct LiveDispatchOutcome {
+    pub(crate) output: Result<String, i32>,
+    pub(crate) diagnostics_handle_id: Option<u64>,
+    pub(crate) started_tick: u64,
+    pub(crate) operation_context:
+        Option<crate::live_runtime_operation_context::OperationContextView>,
+    pub(crate) response: Option<CapturedLiveResponse>,
+}
+
+thread_local! {
+    static CAPTURED_RESPONSE: RefCell<Option<CapturedLiveResponse>> = const { RefCell::new(None) };
+}
+
+fn clear_captured_response() {
+    CAPTURED_RESPONSE.with(|capture| {
+        capture.borrow_mut().take();
+    });
+}
+
+fn take_captured_response() -> Option<CapturedLiveResponse> {
+    CAPTURED_RESPONSE.with(|capture| capture.borrow_mut().take())
+}
+
+fn capture_response(response: &LiveHandleResponse) {
+    let observation = match (
+        response.sequence,
+        response.generation.clone(),
+        response.day_id,
+        response.tick,
+        response.ledger_tick,
+        response.state_hash.clone(),
+    ) {
+        (
+            Some(sequence),
+            Some(generation),
+            Some(day_id),
+            Some(tick),
+            Some(ledger_tick),
+            Some(state_hash),
+        ) => Some(Observation {
+            sequence,
+            generation,
+            day_id,
+            tick,
+            ledger_tick,
+            state_hash,
+        }),
+        _ => None,
+    };
+    CAPTURED_RESPONSE.with(|capture| {
+        *capture.borrow_mut() = Some(CapturedLiveResponse {
+            status: response.status,
+            diagnostic_code: response.diagnostic_code,
+            observation,
+        });
+    });
+}
+
+pub(crate) fn diagnostic_error_contract(
+    code: &str,
+) -> (&'static str, &'static str, bool, &'static str) {
+    let contract = error_contract::live_error_contract(code);
+    (
+        contract.severity().as_str(),
+        contract.recoverability().as_str(),
+        contract.retryable(),
+        contract.player_message_key(),
+    )
 }
 
 impl HandleEntry {
@@ -1015,6 +1094,7 @@ fn run_handle<T>(
 }
 
 fn serialize_response(response: &LiveHandleResponse) -> String {
+    capture_response(response);
     match serde_json::to_string(response) {
         Ok(json) => json,
         Err(_) => serialization_failure_response(),
@@ -1053,56 +1133,91 @@ pub(crate) fn dispatch_with_operation_context(
     operation: i32,
     source: &str,
     dispatch: impl FnOnce(&str) -> Result<String, i32>,
-) -> Result<String, i32> {
+) -> LiveDispatchOutcome {
+    clear_captured_response();
     let extracted = match extract_request(source) {
         Ok(value) => value,
         Err(error) => {
             let failure = LiveFailure::diagnostic(error.diagnostic_code, error.detail);
-            return Ok(guarded((handle_id != 0).then_some(handle_id), || {
+            let output = guarded((handle_id != 0).then_some(handle_id), || {
                 LiveHandleResponse::failure((handle_id != 0).then_some(handle_id), failure)
-            }));
+            });
+            return LiveDispatchOutcome {
+                output: Ok(output),
+                diagnostics_handle_id: None,
+                started_tick: 0,
+                operation_context: None,
+                response: take_captured_response(),
+            };
         }
     };
+    let diagnostics_handle_id = extracted.diagnostics_handle_id;
+    let started_tick = diagnostics_handle_id
+        .and_then(crate::live_runtime_diagnostics::monotonic_tick)
+        .unwrap_or(0);
     let has_context = extracted.context.is_some();
+    let identity = extracted.context.clone();
     let _active_context = extracted.context.map(enter);
-    let normalized;
-    let payload = if has_context
-        && matches!(
-            operation,
-            crate::LIVE_BUFFER_OPERATION_SNAPSHOT
-                | crate::LIVE_BUFFER_OPERATION_CLOSE
-                | crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
-        ) {
-        if extracted.payload.trim() == "{}" {
-            ""
-        } else {
-            return Ok(guarded((handle_id != 0).then_some(handle_id), || {
-                LiveHandleResponse::failure(
-                    (handle_id != 0).then_some(handle_id),
-                    LiveFailure::new("SXB-LIVE-REQUEST"),
-                )
-            }));
-        }
-    } else if has_context && operation == crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase", deny_unknown_fields)]
-        struct SnapshotPayload {
-            single_key_snapshot: String,
-        }
-        let parsed: SnapshotPayload = match serde_json::from_str(extracted.payload.as_ref()) {
-            Ok(value) => value,
-            Err(_) => {
-                return Ok(guarded(None, || {
-                    LiveHandleResponse::failure(None, LiveFailure::new("SXB-LIVE-REQUEST"))
+    let output = (|| {
+        let normalized;
+        let payload = if has_context
+            && matches!(
+                operation,
+                crate::LIVE_BUFFER_OPERATION_SNAPSHOT
+                    | crate::LIVE_BUFFER_OPERATION_CLOSE
+                    | crate::LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT
+            ) {
+            if extracted.payload.trim() == "{}" {
+                ""
+            } else {
+                return Ok(guarded((handle_id != 0).then_some(handle_id), || {
+                    LiveHandleResponse::failure(
+                        (handle_id != 0).then_some(handle_id),
+                        LiveFailure::new("SXB-LIVE-REQUEST"),
+                    )
                 }));
             }
+        } else if has_context
+            && operation == crate::LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT
+        {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase", deny_unknown_fields)]
+            struct SnapshotPayload {
+                single_key_snapshot: String,
+            }
+            let parsed: SnapshotPayload = match serde_json::from_str(extracted.payload.as_ref()) {
+                Ok(value) => value,
+                Err(_) => {
+                    return Ok(guarded(None, || {
+                        LiveHandleResponse::failure(None, LiveFailure::new("SXB-LIVE-REQUEST"))
+                    }));
+                }
+            };
+            normalized = parsed.single_key_snapshot;
+            normalized.as_str()
+        } else {
+            extracted.payload.as_ref()
         };
-        normalized = parsed.single_key_snapshot;
-        normalized.as_str()
-    } else {
-        extracted.payload.as_ref()
+        dispatch(payload)
+    })();
+    let response = take_captured_response();
+    let result_code = match response.as_ref() {
+        Some(value) if value.status == "ERROR" => {
+            value.diagnostic_code.unwrap_or("SXB-LIVE-INTERNAL")
+        }
+        Some(value) if value.status == "REJECTED" => "SXB-LIVE-COMMAND-REJECTED",
+        Some(_) => "SXB-LIVE-SUCCESS",
+        None if output.is_err() => "SXB-LIVE-REQUEST",
+        None => "SXB-LIVE-SUCCESS",
     };
-    dispatch(payload)
+    let operation_context = identity.map(|value| value.response_view(result_code));
+    LiveDispatchOutcome {
+        output,
+        diagnostics_handle_id,
+        started_tick,
+        operation_context,
+        response,
+    }
 }
 
 fn removed_market_operation(handle_id: u64, source: &str, reason: &'static str) -> String {

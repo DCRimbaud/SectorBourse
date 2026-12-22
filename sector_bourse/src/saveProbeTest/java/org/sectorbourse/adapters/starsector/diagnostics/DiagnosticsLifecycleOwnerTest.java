@@ -1,6 +1,7 @@
 /*
- * 职责：验证战役诊断状态在去重、异常节流、写入配额、性能采样、关闭和静态字段边界上的生命周期契约。
+ * 职责：验证战役诊断状态在去重、有界 UI 最近行、性能采样、关闭和静态字段边界上的生命周期契约。
  * 边界：只操作纯内存诊断对象和类元数据，不读取游戏全局对象、存档或文件。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
@@ -32,19 +33,28 @@ class DiagnosticsLifecycleOwnerTest {
     assertFalse(first.claimDiagnosticOnce("font.load"));
     assertTrue(second.claimDiagnosticOnce("font.load"));
 
-    assertTrue(first.issueCaptureAllowed("UI_WARNING", 1_000L, 30_000L));
-    first.markIssueCaptured("UI_WARNING", 1_000L);
-    assertFalse(first.issueCaptureAllowed("UI_WARNING", 2_000L, 30_000L));
-    assertTrue(first.issueCaptureAllowed("UI_WARNING", 31_000L, 30_000L));
-    assertTrue(second.issueCaptureAllowed("UI_WARNING", 2_000L, 30_000L));
-    first.resetIssueDeduplication();
-    assertTrue(first.issueCaptureAllowed("UI_WARNING", 2_000L, 30_000L));
+    first.appendUiLog("SUMMARY", "first-owner-line");
+    assertTrue(first.recentUiLines().contains("first-owner-line"));
+    assertFalse(second.recentUiLines().contains("first-owner-line"));
+    first.clearUiSessionLog();
+    assertEquals("", first.recentUiLines());
+    second.appendUiLog("DETAIL", "second-owner-line");
+    assertTrue(second.recentUiLines().contains("second-owner-line"));
+  }
 
-    assertTrue(first.reserveUiLogWriteChars(60L, 100L));
-    assertFalse(first.reserveUiLogWriteChars(50L, 100L));
-    assertTrue(first.reserveUiLogWriteChars(40L, 100L));
-    assertFalse(first.reserveUiLogWriteChars(1L, 100L));
-    assertTrue(second.reserveUiLogWriteChars(100L, 100L));
+  @Test
+  void uiRecentLinesAreBoundedAndIgnoreControlCharacters() {
+    StarsectorCampaignDiagnosticsV1 diagnostics = new StarsectorCampaignDiagnosticsV1(true, true);
+    for (int index = 0; index < 100; index++) {
+      diagnostics.appendUiLog("SUMMARY", "line-" + index + "\n\u202e");
+    }
+    String recent = diagnostics.recentUiLines();
+    assertEquals(80, countNewlines(recent));
+    assertFalse(recent.contains("line-0\n"));
+    assertTrue(recent.contains("line-99"));
+    assertFalse(recent.contains("\u202e"));
+    diagnostics.clearUiSessionLog();
+    assertEquals("", diagnostics.recentUiLines());
   }
 
   @Test
@@ -100,8 +110,8 @@ class DiagnosticsLifecycleOwnerTest {
     assertFalse(diagnostics.logsEnabled());
     assertFalse(diagnostics.developerMode());
     assertFalse(diagnostics.shouldEmit("late-summary"));
-    assertFalse(diagnostics.issueCaptureAllowed("LATE", 1L, 30_000L));
-    assertFalse(diagnostics.reserveUiLogWriteChars(1L, 100L));
+    diagnostics.appendUiLog("SUMMARY", "late-ui-line");
+    assertEquals("", diagnostics.recentUiLines());
     diagnostics.recordPerformanceFrame(2_000_000L);
     diagnostics.recordPerformanceRenderDuration(1L);
     diagnostics.recordPerformancePersistenceStage(RuntimePersistenceStageV1.SAVE, 1L);
@@ -113,6 +123,8 @@ class DiagnosticsLifecycleOwnerTest {
   void diagnosticClassesHoldNoStaticCampaignScopedState() throws Exception {
     String[] classes = {
       "org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1",
+      "org.sectorbourse.adapters.starsector.diagnostics.StarsectorCommonDiagnosticsDirectoryV1",
+      "org.sectorbourse.adapters.starsector.diagnostics.StarsectorDiagnosticIncidentSessionV1",
       "org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog",
       "org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1",
       "org.sectorbourse.adapters.starsector.ui.TerminalUiRuntimeLog",
@@ -175,5 +187,15 @@ class DiagnosticsLifecycleOwnerTest {
       }
     }
     return true;
+  }
+
+  private static int countNewlines(String value) {
+    int count = 0;
+    for (int index = 0; index < value.length(); index++) {
+      if (value.charAt(index) == '\n') {
+        count++;
+      }
+    }
+    return count;
   }
 }

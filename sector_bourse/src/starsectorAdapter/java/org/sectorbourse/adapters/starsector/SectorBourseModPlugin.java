@@ -18,7 +18,6 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.campaign.listeners.ListenerManagerAPI;
 import com.fs.starfarer.api.loading.AbilitySpecAPI;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -30,6 +29,7 @@ import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
+import org.sectorbourse.adapters.starsector.diagnostics.StarsectorDiagnosticIncidentSessionV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
@@ -89,6 +89,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   /** 稳定模组标识。 */
   public static final String MOD_ID = "sector_bourse";
 
+  /** 当前 Mod 发布版本，仅写入会话诊断环境上下文。 */
+  public static final String MOD_VERSION = "0.9.12-preview";
+
   /** 稳定终端能力标识。 */
   public static final String ABILITY_ID = "sxb_open_market";
 
@@ -110,6 +113,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   /** 插件实例仅保存当前会话引用，以便在下一 Campaign 安装前显式关闭旧 authority。 */
   private StarsectorCampaignSessionV1 activeSession;
+
+  /** 插件实例保留待清理原生诊断句柄；条目已拒绝业务写入，仅在关闭传输失败时增长并在重试成功后移除。 */
+  private final List<StarsectorDiagnosticIncidentSessionV1> pendingDiagnosticCloses =
+      new ArrayList<StarsectorDiagnosticIncidentSessionV1>();
 
   /** 命令提交前最多执行的有界追赶轮数；每轮受 maximumCatchUpTicksPerFrame 限制。 */
   private static final int MAX_UI_COMMAND_CLOCK_ALIGNMENT_ROUNDS = 256;
@@ -138,6 +145,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   @Override
   public void onNewGameAfterEconomyLoad() {
+    retryPendingDiagnosticCloses();
     StarsectorCampaignSessionV1 session = ensureCampaignSession();
     SectorBourseDiagnosticLog.developer(LOG, "SXB-DEV-GAME-LOAD", "new game after economy load");
     ensureCampaignEventListener();
@@ -238,6 +246,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
   }
 
   StarsectorCampaignSessionV1 replaceCampaignSession() {
+    retryPendingDiagnosticCloses();
     SectorAPI sector = Global.getSector();
     if (sector == null) {
       StarsectorCampaignSessionV1 previous = activeSession;
@@ -245,6 +254,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       if (previous != null) {
         closeAndDetachCampaignSession(previous);
       }
+      retryPendingDiagnosticCloses();
       return null;
     }
     ListenerManagerAPI manager = sector.getListenerManager();
@@ -291,6 +301,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
       closeAndDetachCampaignSession(created);
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-CAMPAIGN-SESSION-INSTALL", "install transient campaign session", failure);
+      retryPendingDiagnosticCloses();
       return previous;
     }
     activeSession = created;
@@ -303,6 +314,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         closeAndDetachCampaignSession(stale);
       }
     }
+    retryPendingDiagnosticCloses();
     return created;
   }
 
@@ -311,11 +323,11 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     return session != null && !session.closed && currentSession() == session;
   }
 
-  static synchronized void closeAndDetachCampaignSession(StarsectorCampaignSessionV1 session) {
+  synchronized void closeAndDetachCampaignSession(StarsectorCampaignSessionV1 session) {
     if (session == null) {
       return;
     }
-    closeCampaignSession(session);
+    retainPendingDiagnosticClose(closeCampaignSession(session));
     SectorAPI owner = session.sector;
     if (owner == null) {
       return;
@@ -330,9 +342,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
   }
 
-  static synchronized void closeCampaignSession(StarsectorCampaignSessionV1 session) {
+  static synchronized StarsectorDiagnosticIncidentSessionV1 closeCampaignSession(
+      StarsectorCampaignSessionV1 session) {
     if (session == null || session.closed) {
-      return;
+      return null;
     }
     session.closed = true;
     detachSessionTransientScripts(session);
@@ -354,8 +367,33 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     session.persistenceStatus = PersistenceStatusSummaryV1.unavailable(PERSISTENCE_NOT_BOUND);
     session.settingsCache.close();
     session.companyCatalogCache.close();
-    session.diagnostics.close();
+    StarsectorDiagnosticIncidentSessionV1 pending = session.diagnostics.closeAndGetPendingCleanup();
     UiTheme.resetActiveDirectionConvention();
+    return pending;
+  }
+
+  private synchronized void retainPendingDiagnosticClose(
+      StarsectorDiagnosticIncidentSessionV1 pending) {
+    if (pending != null
+        && pending.hasPendingClose()
+        && !pendingDiagnosticCloses.contains(pending)) {
+      pendingDiagnosticCloses.add(pending);
+    }
+  }
+
+  /** 在宿主同 owner 线程重试所有待清理原生诊断句柄；失败条目保留到后续生命周期。 */
+  synchronized void retryPendingDiagnosticCloses() {
+    for (int index = pendingDiagnosticCloses.size() - 1; index >= 0; index--) {
+      StarsectorDiagnosticIncidentSessionV1 pending = pendingDiagnosticCloses.get(index);
+      try {
+        pending.close();
+      } catch (RuntimeException | LinkageError failure) {
+        continue;
+      }
+      if (!pending.hasPendingClose()) {
+        pendingDiagnosticCloses.remove(index);
+      }
+    }
   }
 
   private static void detachSessionTransientScripts(StarsectorCampaignSessionV1 session) {
@@ -414,6 +452,7 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
 
   @Override
   public void onGameSaveFailed() {
+    retryPendingDiagnosticCloses();
     StarsectorCampaignSessionV1 session = currentSession();
     String diagnostic = recordGameSaveFailed(session, "SXB-SAVE-CALLBACK-FAILED");
     observePersistenceState(session, "SAVE_FAILED", PersistenceSaveEventV1.SAVE_FAILED, diagnostic);
@@ -460,14 +499,16 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     if (!command.writesReport()) {
       return report;
     }
-    String path = "sector_bourse/diagnostics/" + command.fileName();
-    try {
-      Global.getSettings().writeTextFileToCommon(path, report);
-      return "SXB-DIAGNOSTIC-WRITTEN path=" + path;
-    } catch (IOException | RuntimeException | LinkageError failure) {
-      SectorBourseDiagnosticLog.warn(LOG, "SXB-DIAGNOSTIC-WRITE", path, failure);
-      return "SXB-DIAGNOSTIC-WRITE-FAILED path=" + path;
+    StarsectorCampaignDiagnosticsV1 diagnostics = session == null ? null : session.diagnostics;
+    if (diagnostics != null) {
+      Optional<StarsectorDiagnosticIncidentSessionV1.CaptureResultV1> captured =
+          diagnostics.captureManualExport(command.id(), report);
+      if (captured.isPresent()) {
+        return "SXB-DIAGNOSTIC-CAPTURED incidentId=" + captured.get().incidentId();
+      }
     }
+    SectorBourseDiagnosticLog.warn(LOG, "SXB-DIAGNOSTIC-WRITE", "incident capture unavailable");
+    return "SXB-DIAGNOSTIC-CAPTURE-FAILED";
   }
 
   /**
@@ -1624,7 +1665,9 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     }
     try {
       session.snapshotStore = new StarsectorSingleKeySnapshotStoreV1(sector);
-      session.hostRuntimePersistence = new RustHostRuntimePersistenceV1(session.snapshotStore);
+      session.hostRuntimePersistence =
+          new RustHostRuntimePersistenceV1(
+              session.snapshotStore, session.diagnostics.diagnosticSessionHandleId());
       observePersistenceState(session, "GAME_LOAD", PersistenceSaveEventV1.NOT_OBSERVED, null);
     } catch (RuntimeException | LinkageError failure) {
       session.snapshotStore = null;
@@ -1633,6 +1676,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
           session,
           PersistenceStatusSummaryV1.unavailable(PERSISTENCE_BINDING_FAILED)
               .withSaveEvent(PersistenceSaveEventV1.NOT_OBSERVED, null));
+      session.diagnostics.captureSaveFailure(
+          "save.bind", "persistent-data binding failed: " + failure.getClass().getSimpleName());
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-SAVE-BINDING-FAILED", "persistent-data binding", failure);
     }
@@ -1737,6 +1782,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
             System.nanoTime() - restoreStartedNanos);
       }
       if (restored.status() == RustHostRuntimePersistenceV1.RestoreStatusV1.REJECTED) {
+        session.diagnostics.captureSaveFailure(
+            "save.restore",
+            "single-key restore rejected: "
+                + restored.diagnosticCode().orElse("SXB-SAVE-RESTORE-REJECTED"));
         setPersistenceStatus(
             session,
             PersistenceStatusSummaryV1.unavailable(
@@ -1772,6 +1821,10 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         RustHostRuntimePersistenceV1.BootstrapResultV1 bootstrapped =
             persistence.bootstrap(freshPlan.requestJson());
         if (bootstrapped.status() == RustHostRuntimePersistenceV1.BootstrapStatusV1.REJECTED) {
+          session.diagnostics.captureSaveFailure(
+              "save.bootstrap",
+              "host bootstrap rejected: "
+                  + bootstrapped.diagnosticCode().orElse("SXB-HOST-BOOTSTRAP-REJECTED"));
           setPersistenceStatus(
               session,
               PersistenceStatusSummaryV1.unavailable(
@@ -1859,6 +1912,8 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
     } catch (RuntimeException | LinkageError failure) {
       session.freshBootstrapDeferred = false;
       closeRuntimeSession(session);
+      session.diagnostics.captureSaveFailure(
+          "save.restore", "runtime restore failed: " + failure.getClass().getSimpleName());
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-SAVE-RESTORE-FAILED", "runtime session restore", failure);
     }
@@ -1951,10 +2006,14 @@ public final class SectorBourseModPlugin extends BaseModPlugin {
         return null;
       }
       String diagnostic = result.diagnosticCode().orElse("SXB-HOST-RUNTIME-SAVE");
+      session.diagnostics.captureSaveFailure(
+          "save.commit", "single-key save not confirmed: " + diagnostic);
       SectorBourseDiagnosticLog.warn(
           LOG, "SXB-SAVE-NOT-CONFIRMED", diagnostic + "/" + result.diagnostic().orElse("none"));
       return diagnostic;
     } catch (RuntimeException | LinkageError failure) {
+      session.diagnostics.captureSaveFailure(
+          "save.commit", "runtime save failed: " + failure.getClass().getSimpleName());
       SectorBourseDiagnosticLog.warn(LOG, "SXB-SAVE-RUNTIME-FAILED", "before game save", failure);
       return "SXB-SAVE-RUNTIME-FAILED";
     } finally {
