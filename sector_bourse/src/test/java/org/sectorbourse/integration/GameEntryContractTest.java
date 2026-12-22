@@ -165,6 +165,7 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
                 + "SectorBourseNativeBridge.java");
     assertTrue(bridge.contains("LIVE_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY = 137"));
+    assertTrue(bridge.contains("LIVE_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION = 138"));
     assertFalse(bridge.contains("LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION"));
     assertFalse(bridge.contains("LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN"));
     assertFalse(bridge.contains("LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS"));
@@ -607,7 +608,8 @@ class GameEntryContractTest {
     assertFalse(commandBridge.contains("recoverWalletSaga("));
     assertTrue(commandBridge.contains("previewMarginLong("));
     assertTrue(commandBridge.contains("submitMarginLong("));
-    assertTrue(economyClassifier.contains("metricAllocation.allocate("));
+    assertTrue(economyClassifier.contains("assembleEconomyObservation"));
+    assertFalse(economyClassifier.contains("metricAllocation.allocate("));
     assertTrue(dialog.contains("OPTION_SELECT_MARKET_PREFIX"));
     assertTrue(dialog.contains("selectedMarket("));
     assertTrue(dialog.contains("snapshot.riskResult()"));
@@ -4583,12 +4585,34 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/persistence/"
                 + "StarsectorFreshSessionBootstrap.java");
+    String companyDayProjection =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorCompanyDayObservationProjectionV1.java");
 
     assertTrue(observer.contains("StarsectorIndustryDisruptionEvidenceRegistryV1::resolve"));
     assertTrue(observer.contains("disruptionEvidence.permanentDamageMinorUnits()"));
     assertTrue(observer.contains("disruptionEvidence.restartCostMinorUnits()"));
     assertTrue(classifier.contains("industry.permanentDamageMinorUnits()"));
     assertTrue(classifier.contains("industry.restartCostMinorUnits()"));
+    String companyObserver =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorCompanyLifecycleObserver.java");
+    assertTrue(companyObserver.contains("StarsectorCompanyDayObservationProjectionV1"));
+    assertFalse(companyObserver.contains("coveredMarketIds"));
+    assertFalse(companyObserver.contains("shutdownEvidence"));
+    assertTrue(companyDayProjection.contains("ASSEMBLE_COMPANY_DAY_OBSERVATION"));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                    + "StarsectorEconomyClassificationProjectionV1.java")));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                    + "StarsectorEconomyMetricAllocationProjectionV1.java")));
     assertTrue(bootstrapClient.contains("operation\", \"PLAN\""));
     assertTrue(bootstrapClient.contains("operation\", \"FALLBACK\""));
     assertTrue(projectionAdapter.contains("permanentDamageMinorUnits"));

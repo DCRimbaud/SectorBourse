@@ -1,0 +1,1979 @@
+//! 经济观察分类与公司日观察装配的单入口应用流程。
+//!
+//! 职责：从宿主原始市场观察推导行业财务分摊、商品回退、分类、公司投影、市场覆盖集合、
+//! 生命周期策略与停产证据，并生成完整公司日观察事实。
+//! 边界：只消费不可变显式事实，不访问游戏 API、JNI、UI、文件或持久化状态。
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::{Display, Formatter};
+use sxb_canonical::CanonicalWriter;
+use sxb_corporate::{
+    CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
+    CompanyObservationBatchV1, IndustryDisruptionFacilityEvidenceV1,
+};
+
+use crate::economy_company_observation_factory::EconomyCompanyObservationErrorV1;
+use crate::economy_company_observation_factory::{
+    create_economy_company_observation_batch, EconomyCompanyObservationProjectionFactV1,
+    EconomyCompanyObservationSourceFactV1, EconomyCompanyObservationSourceKindV1,
+};
+use crate::economy_company_projection::{
+    project_economy_company_batch, EconomyCompanyProjectionAggregationKeyFactV1,
+    EconomyCompanyProjectionClassificationBatchFactV1,
+    EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1,
+    EconomyCompanyProjectionObservationFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
+    EconomyCompanyProjectionPolicyFactV1, EconomyIndustryKindV1,
+};
+use crate::economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
+use crate::economy_sector_classifier::{
+    classify_economy_sectors, EconomyAggregationKindV1, EconomyClassificationStatusV1,
+    EconomyClassifierErrorV1, EconomyCommodityObservationFactV1, EconomyIndustryObservationFactV1,
+    EconomySectorClassificationDecisionV1, EconomySectorDefinitionV1, EconomySectorRoleV1,
+};
+use crate::npc_equity_bootstrap::bootstrap_npc_equity_lifecycle_policy_v1;
+
+const COMMODITY_OBSERVATION_DOMAIN: &str = "SXB_ECONOMY_COMMODITY_OBSERVATION_V1";
+const INDUSTRY_OBSERVATION_DOMAIN: &str = "SXB_ECONOMY_INDUSTRY_OBSERVATION_V1";
+const SECTOR_DEFINITION_DOMAIN: &str = "SXB_ECONOMY_SECTOR_DEFINITION_V1";
+const AGGREGATION_KEY_DOMAIN: &str = "SXB_ECONOMY_AGGREGATION_KEY_V1";
+const CLASSIFICATION_DOMAIN: &str = "SXB_ECONOMY_SECTOR_CLASSIFICATION_V1";
+const OBSERVATION_SET_DOMAIN: &str = "SXB_ECONOMY_OBSERVATION_SET_V1";
+const CLASSIFICATION_BATCH_DOMAIN: &str = "SXB_ECONOMY_CLASSIFICATION_BATCH_V1";
+const STRUCTURED_DISRUPTION_COST_MARKER: &str = "structured-disruption-cost-v1";
+const MAX_IDENTIFIER_UTF16: usize = 256;
+const MAX_DISPLAY_NAME_UTF16: usize = 512;
+const MAX_MARKET_ID_UTF16: usize = 128;
+const MAX_STABLE_SECTOR_BYTES: usize = 128;
+const FULL_DIRECT_VALUE_SCALE: i64 = 10_000;
+
+/// 经济观察分类与公司日装配的稳定失败类别。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EconomyObservationAssemblyErrorV1 {
+    /// 输入、重复身份、范围或闭合关系不合法。
+    InvalidInput,
+    /// 分类规则表、规则匹配或角色输入不合法。
+    Classifier(EconomyClassifierErrorV1),
+    /// 市场级到行业级财务分摊溢出。
+    Allocation(EconomyMetricAllocationErrorV1),
+    /// 公司投影、政策或目录闭合不合法。
+    Projection(EconomyCompanyProjectionErrorV1),
+    /// 公司观察批次构造不合法。
+    CompanyObservation(EconomyCompanyObservationErrorV1),
+}
+
+impl EconomyObservationAssemblyErrorV1 {
+    /// 返回稳定诊断码。
+    #[must_use]
+    pub const fn diagnostic_code(self) -> &'static str {
+        match self {
+            Self::InvalidInput => "SXB-ECONOMY-OBSERVATION-INPUT",
+            Self::Classifier(error) => error.diagnostic_code(),
+            Self::Allocation(error) => error.diagnostic_code(),
+            Self::Projection(error) => error.diagnostic_code(),
+            Self::CompanyObservation(error) => error.diagnostic_code(),
+        }
+    }
+}
+
+impl Display for EconomyObservationAssemblyErrorV1 {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.diagnostic_code())
+    }
+}
+
+impl std::error::Error for EconomyObservationAssemblyErrorV1 {}
+
+/// 宿主市场商品观察的不可变原始事实。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyHostCommodityObservationV1 {
+    /// 稳定商品标识。
+    pub id: String,
+    /// 展示名称。
+    pub display_name: String,
+    /// 公开标签原始值。
+    pub tags: Vec<String>,
+    /// 当前可用数量。
+    pub available_units: i32,
+    /// 最大供给数量。
+    pub max_supply_units: i32,
+    /// 最大需求数量。
+    pub max_demand_units: i32,
+    /// 基础价格，原始最小价格单位。
+    pub base_price_raw: i64,
+    /// 供给价格，原始最小价格单位。
+    pub supply_price_raw: i64,
+    /// 需求价格，原始最小价格单位。
+    pub demand_price_raw: i64,
+    /// 商品出口收入，单位万分之一信用点。
+    pub export_income: i32,
+    /// 商品需求价值，单位万分之一信用点。
+    pub demand_value: i32,
+}
+
+/// 宿主行业观察的不可变原始事实。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyHostIndustryObservationV1 {
+    /// 稳定行业标识。
+    pub id: String,
+    /// 展示名称。
+    pub display_name: String,
+    /// 是否为普通行业。
+    pub industry: bool,
+    /// 是否为结构设施。
+    pub structure: bool,
+    /// 是否为其他工业类型。
+    pub other: bool,
+    /// 当前是否运转。
+    pub functional: bool,
+    /// 当前是否停产。
+    pub disrupted: bool,
+    /// 当前是否建设中。
+    pub building: bool,
+    /// 当前是否升级中。
+    pub upgrading: bool,
+    /// 当前收入，单位万分之一信用点。
+    pub income_minor_units: Option<i64>,
+    /// 当前维护费，单位万分之一信用点。
+    pub upkeep_minor_units: Option<i64>,
+    /// 剩余停产时间，单位千分之一游戏日。
+    pub disrupted_days_milli: Option<i64>,
+    /// 公开标签原始值。
+    pub tags: Vec<String>,
+    /// 供给商品标识原始列表。
+    pub supply_commodity_ids: Vec<String>,
+    /// 需求商品标识原始列表。
+    pub demand_commodity_ids: Vec<String>,
+    /// 显式永久损伤证据。
+    pub permanent_damage_minor_units: Option<i64>,
+    /// 显式重启成本证据。
+    pub restart_cost_minor_units: Option<i64>,
+}
+
+/// 宿主市场观察的不可变原始事实。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyHostMarketObservationV1 {
+    /// 稳定市场标识。
+    pub market_id: String,
+    /// 稳定势力标识。
+    pub faction_id: String,
+    /// 市场是否由玩家拥有。
+    pub player_owned: bool,
+    /// 市场工业收入总量。
+    pub industry_income_minor_units: Option<i64>,
+    /// 市场总收入。
+    pub gross_income_minor_units: Option<i64>,
+    /// 市场净收入。
+    pub net_income_minor_units: Option<i64>,
+    /// 市场出口收入。
+    pub export_income_minor_units: Option<i64>,
+    /// 市场工业维护费总量。
+    pub industry_upkeep_minor_units: Option<i64>,
+    /// 市场工业观察。
+    pub industries: Vec<EconomyHostIndustryObservationV1>,
+    /// 市场经济商品观察。
+    pub commodities: Vec<EconomyHostCommodityObservationV1>,
+}
+
+/// 公司日观察完整性与失败计数事实。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct EconomyObservationCompletenessFactV1 {
+    /// 可见市场数。
+    pub visible_market_count: u32,
+    /// 读取失败并跳过的市场数。
+    pub failed_market_count: u32,
+    /// 读取失败并跳过的行业数。
+    pub failed_industry_count: u32,
+    /// 读取失败并跳过的商品数。
+    pub failed_commodity_count: u32,
+}
+
+/// 既有公司状态提供的目录模式与市场覆盖事实。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyCompanyCoverageFactV1 {
+    /// 公司聚合形式。
+    pub aggregation_kind: CompanyAggregationKindV1,
+    /// 可选独立市场身份。
+    pub independent_market_id: Option<String>,
+    /// 当前覆盖市场集合。
+    pub covered_market_ids: Vec<String>,
+    /// 最近完整扫描中缺失的已覆盖市场集合。
+    pub missing_market_ids: Vec<String>,
+}
+
+/// 单个商品的闭合经济观察投影。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyCommodityObservationProjectionV1 {
+    /// 稳定商品标识。
+    pub commodity_id: String,
+    /// 规范化商品标识。
+    pub normalized_commodity_id: String,
+    /// 可选展示名称。
+    pub display_name: Option<String>,
+    /// 可选源数量。
+    pub source_quantity: Option<i64>,
+    /// 规范化标签。
+    pub tags: Vec<String>,
+    /// 规范化类别。
+    pub categories: Vec<String>,
+    /// 规范观察哈希。
+    pub observation_hash: String,
+}
+
+/// 单个行业的闭合经济观察投影。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyIndustryObservationProjectionV1 {
+    /// 稳定市场标识。
+    pub market_id: String,
+    /// 稳定势力标识。
+    pub faction_id: String,
+    /// 规范化势力标识。
+    pub normalized_faction_id: String,
+    /// 稳定行业标识。
+    pub industry_id: String,
+    /// 规范化行业标识。
+    pub normalized_industry_id: String,
+    /// 可选展示名称。
+    pub industry_name: Option<String>,
+    /// 可选源数量。
+    pub source_quantity: Option<i64>,
+    /// 行业来源类型。
+    pub kind: EconomyIndustryKindV1,
+    /// 所有权与运营证据。
+    pub operational_evidence: EconomyCompanyProjectionOperationalEvidenceFactV1,
+    /// 已分摊或回退后的收入。
+    pub income_minor_units: Option<i64>,
+    /// 已分摊或回退后的维护费。
+    pub upkeep_minor_units: Option<i64>,
+    /// 剩余停产时间。
+    pub disrupted_days_milli: Option<i64>,
+    /// 显式永久损伤证据。
+    pub permanent_damage_minor_units: Option<i64>,
+    /// 显式重启成本证据。
+    pub restart_cost_minor_units: Option<i64>,
+    /// 规范化标签。
+    pub tags: Vec<String>,
+    /// 规范化类别。
+    pub categories: Vec<String>,
+    /// 已去重并规范排序的关联商品。
+    pub commodities: Vec<EconomyCommodityObservationProjectionV1>,
+    /// 规范观察哈希。
+    pub observation_hash: String,
+}
+
+/// 单条行业分类的闭合结果。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomySectorClassificationResultProjectionV1 {
+    /// 分类规范哈希。
+    pub classification_hash: String,
+    /// 分类状态。
+    pub status: EconomyClassificationStatusV1,
+    /// 胜出语义行业；仅分类成功时存在。
+    pub sector: Option<EconomySectorDefinitionV1>,
+    /// 胜出规则键；仅分类成功时存在。
+    pub selected_rule_key: Option<String>,
+    /// 最高优先级候选规则键。
+    pub candidate_rule_keys: Vec<String>,
+    /// 分类聚合键。
+    pub aggregation_key: EconomyCompanyProjectionAggregationKeyFactV1,
+    /// 完整原始行业观察。
+    pub observation: EconomyIndustryObservationProjectionV1,
+}
+
+/// 标准排序后的完整经济分类批次。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomySectorClassificationBatchProjectionV1 {
+    /// 观察集规范哈希。
+    pub observation_set_hash: String,
+    /// 分类批次规范哈希。
+    pub classification_hash: String,
+    /// 按市场、势力、行业与证据排序的结果。
+    pub results: Vec<EconomySectorClassificationResultProjectionV1>,
+}
+
+/// 公司日观察装配所需的完整领域输出。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyCompanyDayObservationAssemblyV1 {
+    /// 已关闭市场日。
+    pub game_day: i64,
+    /// 本次实际生效的公司目录。
+    pub catalog: CompanyCatalogV1,
+    /// 完整公司观察批次。
+    pub batch: CompanyObservationBatchV1,
+    /// 冻结的默认公司生命周期策略。
+    pub lifecycle_policy: CompanyLifecyclePolicyV1,
+    /// 完整停产证据；缺失表示本次未观察停产基线。
+    pub shutdown_evidence: Option<Vec<IndustryDisruptionFacilityEvidenceV1>>,
+}
+
+struct PreparedCommoditySource {
+    display_name: String,
+    tags: Vec<String>,
+    available_units: i32,
+    max_supply_units: i32,
+    max_demand_units: i32,
+    base_price_raw: i64,
+    supply_price_raw: i64,
+    demand_price_raw: i64,
+    export_income: i32,
+    demand_value: i32,
+}
+
+struct PreparedIndustrySource {
+    id: String,
+    display_name: String,
+    industry: bool,
+    structure: bool,
+    other: bool,
+    functional: bool,
+    disrupted: bool,
+    building: bool,
+    upgrading: bool,
+    income_minor_units: Option<i64>,
+    upkeep_minor_units: Option<i64>,
+    disrupted_days_milli: Option<i64>,
+    tags: Vec<String>,
+    supply_commodity_ids: Vec<String>,
+    demand_commodity_ids: Vec<String>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+}
+
+/// 从宿主原始市场观察完成财务选择、分摊、商品投影和行业分类。
+pub fn classify_economy_market_observations(
+    markets: &[EconomyHostMarketObservationV1],
+) -> Result<EconomySectorClassificationBatchProjectionV1, EconomyObservationAssemblyErrorV1> {
+    let prepared = prepare_market_observations(markets)?;
+    let decisions = classify_economy_sectors(true, &[], &prepared.classifier_observations)
+        .map_err(EconomyObservationAssemblyErrorV1::Classifier)?;
+    finish_classification(prepared.observations, decisions)
+}
+
+/// 从原始市场观察装配一个完整且可直接交给公司日事务的观察结果。
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_economy_company_day_observation(
+    completeness: EconomyObservationCompletenessFactV1,
+    markets: &[EconomyHostMarketObservationV1],
+    company_states: &[EconomyCompanyCoverageFactV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    shutdown_ledger_last_game_day: Option<i64>,
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    if game_day < 0 {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let visible_market_count = u32::try_from(markets.len())
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
+    if completeness.visible_market_count != visible_market_count {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+
+    let classification = classify_economy_market_observations(markets)?;
+    let validated_catalog = CompanyCatalogV1::of(catalog_entries.to_vec())
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
+    let catalog_continuation = validate_company_coverage_states(company_states)?;
+    let active_catalog = if catalog_continuation {
+        validated_catalog
+    } else {
+        CompanyCatalogV1::empty()
+    };
+    let expected_market_ids = expected_market_ids(company_states)?;
+    let baseline_ready = !expected_market_ids.is_empty();
+
+    let projection_input = projection_input(&classification);
+    let projection_batch = project_economy_company_batch(
+        &projection_input,
+        projection_policy,
+        active_catalog.entries(),
+        game_day,
+        1,
+    )
+    .map_err(EconomyObservationAssemblyErrorV1::Projection)?;
+    let projection_facts = projection_batch
+        .companies
+        .iter()
+        .map(|projection| EconomyCompanyObservationProjectionFactV1 {
+            faction_id: projection.company.faction_id().to_owned(),
+            normalized_sector: projection.company.normalized_sector().to_owned(),
+            income_known_sum_minor_units: projection.income.known_sum_minor_units,
+            sources: projection
+                .sources
+                .iter()
+                .map(|source| EconomyCompanyObservationSourceFactV1 {
+                    market_id: source.market_id.clone(),
+                    classification_hash: source.classification_hash.clone(),
+                    kind: source_kind(source.kind),
+                    player_owned: source.operational_evidence.player_owned,
+                    functional: source.operational_evidence.functional,
+                    disrupted: source.operational_evidence.disrupted,
+                })
+                .collect(),
+        })
+        .collect::<Vec<_>>();
+    let batch = create_economy_company_observation_batch(
+        &projection_facts,
+        &projection_batch.projection_batch_hash,
+        game_day,
+        0,
+        baseline_ready,
+        &expected_market_ids,
+    )
+    .map_err(EconomyObservationAssemblyErrorV1::CompanyObservation)?;
+    let lifecycle_policy = bootstrap_npc_equity_lifecycle_policy_v1()
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
+    let observation_complete = completeness.visible_market_count > 0
+        && completeness.failed_market_count == 0
+        && completeness.failed_industry_count == 0
+        && completeness.failed_commodity_count == 0;
+    let ledger_allows_observation =
+        shutdown_ledger_last_game_day.is_none_or(|last_day| game_day >= last_day);
+    let shutdown_evidence = if observation_complete && ledger_allows_observation {
+        let mut evidence = Vec::with_capacity(classification.results.len());
+        for result in &classification.results {
+            let observation = &result.observation;
+            evidence.push(
+                IndustryDisruptionFacilityEvidenceV1::new(
+                    format!("{}:{}", observation.market_id, observation.industry_id),
+                    observation.income_minor_units,
+                    observation.disrupted_days_milli,
+                    observation.permanent_damage_minor_units,
+                    observation.restart_cost_minor_units,
+                    observation.operational_evidence.functional,
+                    observation.operational_evidence.disrupted,
+                )
+                .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+            );
+        }
+        Some(evidence)
+    } else {
+        None
+    };
+    Ok(EconomyCompanyDayObservationAssemblyV1 {
+        game_day,
+        catalog: active_catalog,
+        batch,
+        lifecycle_policy,
+        shutdown_evidence,
+    })
+}
+
+struct PreparedObservationSet {
+    observations: Vec<EconomyIndustryObservationProjectionV1>,
+    classifier_observations: Vec<EconomyIndustryObservationFactV1>,
+}
+
+fn prepare_market_observations(
+    markets: &[EconomyHostMarketObservationV1],
+) -> Result<PreparedObservationSet, EconomyObservationAssemblyErrorV1> {
+    let mut seen_market_ids = BTreeSet::new();
+    let mut observations = Vec::new();
+    let mut classifier_observations = Vec::new();
+    for market in markets {
+        let market_id = require_identifier(&market.market_id)?;
+        let faction_id = require_identifier(&market.faction_id)?;
+        if !seen_market_ids.insert(market_id.clone()) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+        let normalized_faction_id = faction_id.to_lowercase();
+        let commodities = prepare_commodities(&market.commodities)?;
+        let industries = market
+            .industries
+            .iter()
+            .map(prepare_industry)
+            .collect::<Result<Vec<_>, _>>()?;
+        let market_income =
+            preferred_market_income(market).or_else(|| commodity_market_total(&commodities, true));
+        let market_upkeep = market
+            .industry_upkeep_minor_units
+            .filter(|value| *value > 0)
+            .or_else(|| commodity_market_total(&commodities, false));
+        let industry_income_values = industries
+            .iter()
+            .map(|industry| industry.income_minor_units)
+            .collect::<Vec<_>>();
+        let industry_upkeep_values = industries
+            .iter()
+            .map(|industry| industry.upkeep_minor_units)
+            .collect::<Vec<_>>();
+        let allocated_income = allocate_economy_metric(market_income, &industry_income_values)
+            .map_err(EconomyObservationAssemblyErrorV1::Allocation)?;
+        let allocated_upkeep = allocate_economy_metric(market_upkeep, &industry_upkeep_values)
+            .map_err(EconomyObservationAssemblyErrorV1::Allocation)?;
+        for (index, industry) in industries.into_iter().enumerate() {
+            let income = allocated_income
+                .get(index)
+                .copied()
+                .flatten()
+                .filter(|value| *value > 0)
+                .or_else(|| commodity_value(&industry.supply_commodity_ids, &commodities, true));
+            let upkeep = allocated_upkeep
+                .get(index)
+                .copied()
+                .flatten()
+                .filter(|value| *value > 0)
+                .or_else(|| commodity_value(&industry.demand_commodity_ids, &commodities, false));
+            let projected_commodities = project_industry_commodities(&industry, &commodities)?;
+            let kind = industry_kind(&industry);
+            let observation_hash = canonical_industry_observation_hash(
+                &market_id,
+                &faction_id,
+                &normalized_faction_id,
+                &industry.id,
+                &industry.id.to_lowercase(),
+                None,
+                kind,
+                EconomyCompanyProjectionOperationalEvidenceFactV1 {
+                    player_owned: market.player_owned,
+                    functional: industry.functional,
+                    disrupted: industry.disrupted,
+                    building: industry.building,
+                    upgrading: industry.upgrading,
+                },
+                income,
+                upkeep,
+                industry.disrupted_days_milli,
+                industry.permanent_damage_minor_units,
+                industry.restart_cost_minor_units,
+                &industry.tags,
+                &[],
+                &projected_commodities,
+            )?;
+            let normalized_industry_id = industry.id.to_lowercase();
+            classifier_observations.push(EconomyIndustryObservationFactV1 {
+                normalized_faction_id: normalized_faction_id.clone(),
+                normalized_industry_id: normalized_industry_id.clone(),
+                tags: industry.tags.clone(),
+                categories: Vec::new(),
+                commodities: projected_commodities
+                    .iter()
+                    .map(|commodity| EconomyCommodityObservationFactV1 {
+                        normalized_commodity_id: commodity.normalized_commodity_id.clone(),
+                        tags: commodity.tags.clone(),
+                        categories: commodity.categories.clone(),
+                    })
+                    .collect(),
+            });
+            observations.push(EconomyIndustryObservationProjectionV1 {
+                market_id: market_id.clone(),
+                faction_id: faction_id.clone(),
+                normalized_faction_id: normalized_faction_id.clone(),
+                industry_id: industry.id,
+                normalized_industry_id,
+                industry_name: Some(industry.display_name),
+                source_quantity: None,
+                kind,
+                operational_evidence: EconomyCompanyProjectionOperationalEvidenceFactV1 {
+                    player_owned: market.player_owned,
+                    functional: industry.functional,
+                    disrupted: industry.disrupted,
+                    building: industry.building,
+                    upgrading: industry.upgrading,
+                },
+                income_minor_units: income,
+                upkeep_minor_units: upkeep,
+                disrupted_days_milli: industry.disrupted_days_milli,
+                permanent_damage_minor_units: industry.permanent_damage_minor_units,
+                restart_cost_minor_units: industry.restart_cost_minor_units,
+                tags: industry.tags,
+                categories: Vec::new(),
+                commodities: projected_commodities,
+                observation_hash,
+            });
+        }
+    }
+    Ok(PreparedObservationSet {
+        observations,
+        classifier_observations,
+    })
+}
+
+fn prepare_commodities(
+    commodities: &[EconomyHostCommodityObservationV1],
+) -> Result<BTreeMap<String, PreparedCommoditySource>, EconomyObservationAssemblyErrorV1> {
+    let mut prepared = BTreeMap::new();
+    for commodity in commodities {
+        let id = require_identifier(&commodity.id)?;
+        if prepared.contains_key(&id) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+        prepared.insert(
+            id,
+            PreparedCommoditySource {
+                display_name: require_display_name(&commodity.display_name)?,
+                tags: normalize_tokens(&commodity.tags)?,
+                available_units: commodity.available_units,
+                max_supply_units: commodity.max_supply_units,
+                max_demand_units: commodity.max_demand_units,
+                base_price_raw: commodity.base_price_raw,
+                supply_price_raw: commodity.supply_price_raw,
+                demand_price_raw: commodity.demand_price_raw,
+                export_income: commodity.export_income,
+                demand_value: commodity.demand_value,
+            },
+        );
+    }
+    Ok(prepared)
+}
+
+fn prepare_industry(
+    industry: &EconomyHostIndustryObservationV1,
+) -> Result<PreparedIndustrySource, EconomyObservationAssemblyErrorV1> {
+    if industry
+        .permanent_damage_minor_units
+        .is_some_and(|value| value < 0)
+        || industry
+            .restart_cost_minor_units
+            .is_some_and(|value| value < 0)
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(PreparedIndustrySource {
+        id: require_identifier(&industry.id)?,
+        display_name: require_display_name(&industry.display_name)?,
+        industry: industry.industry,
+        structure: industry.structure,
+        other: industry.other,
+        functional: industry.functional,
+        disrupted: industry.disrupted,
+        building: industry.building,
+        upgrading: industry.upgrading,
+        income_minor_units: industry.income_minor_units,
+        upkeep_minor_units: industry.upkeep_minor_units,
+        disrupted_days_milli: industry.disrupted_days_milli,
+        tags: normalize_tokens(&industry.tags)?,
+        supply_commodity_ids: prepare_commodity_reference_list(&industry.supply_commodity_ids)?,
+        demand_commodity_ids: prepare_commodity_reference_list(&industry.demand_commodity_ids)?,
+        permanent_damage_minor_units: industry.permanent_damage_minor_units,
+        restart_cost_minor_units: industry.restart_cost_minor_units,
+    })
+}
+
+fn prepare_commodity_reference_list(
+    values: &[String],
+) -> Result<Vec<String>, EconomyObservationAssemblyErrorV1> {
+    let mut result = Vec::with_capacity(values.len());
+    let mut seen = BTreeSet::new();
+    for value in values {
+        let id = require_identifier(value)?;
+        if !seen.insert(id.clone()) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+        result.push(id);
+    }
+    Ok(result)
+}
+
+fn preferred_market_income(market: &EconomyHostMarketObservationV1) -> Option<i64> {
+    [
+        market.industry_income_minor_units,
+        market.gross_income_minor_units,
+        market.net_income_minor_units,
+        market.export_income_minor_units,
+    ]
+    .into_iter()
+    .flatten()
+    .find(|value| *value > 0)
+}
+
+fn commodity_market_total(
+    commodities: &BTreeMap<String, PreparedCommoditySource>,
+    supply: bool,
+) -> Option<i64> {
+    commodity_value_from_ids(commodities.keys().map(String::as_str), commodities, supply)
+}
+
+fn commodity_value(
+    commodity_ids: &[String],
+    commodities: &BTreeMap<String, PreparedCommoditySource>,
+    supply: bool,
+) -> Option<i64> {
+    commodity_value_from_ids(
+        commodity_ids.iter().map(String::as_str),
+        commodities,
+        supply,
+    )
+}
+
+fn commodity_value_from_ids<'a>(
+    commodity_ids: impl Iterator<Item = &'a str>,
+    commodities: &BTreeMap<String, PreparedCommoditySource>,
+    supply: bool,
+) -> Option<i64> {
+    let mut total = 0_i64;
+    let mut seen = false;
+    for commodity_id in commodity_ids {
+        let Some(commodity) = commodities.get(commodity_id) else {
+            continue;
+        };
+        let direct_value = i64::from(if supply {
+            commodity.export_income
+        } else {
+            commodity.demand_value
+        });
+        let term = if direct_value > 0 {
+            direct_value.checked_mul(FULL_DIRECT_VALUE_SCALE)?
+        } else {
+            let units = i64::from(if supply {
+                commodity.max_supply_units.max(commodity.available_units)
+            } else {
+                commodity.max_demand_units
+            });
+            let price = if supply {
+                commodity.supply_price_raw.max(commodity.base_price_raw)
+            } else {
+                commodity.demand_price_raw.max(commodity.base_price_raw)
+            };
+            if units <= 0 || price <= 0 {
+                continue;
+            }
+            units.checked_mul(price)?
+        };
+        total = total.checked_add(term)?;
+        seen = true;
+    }
+    seen.then_some(total)
+}
+
+fn project_industry_commodities(
+    industry: &PreparedIndustrySource,
+    commodities: &BTreeMap<String, PreparedCommoditySource>,
+) -> Result<Vec<EconomyCommodityObservationProjectionV1>, EconomyObservationAssemblyErrorV1> {
+    let mut seen = BTreeSet::new();
+    let mut projected = Vec::new();
+    for commodity_id in industry
+        .supply_commodity_ids
+        .iter()
+        .chain(industry.demand_commodity_ids.iter())
+    {
+        if !seen.insert(commodity_id.clone()) {
+            continue;
+        }
+        let source = commodities.get(commodity_id);
+        let normalized_commodity_id = commodity_id.to_lowercase();
+        let display_name = source.map(|value| value.display_name.clone());
+        let tags = source.map_or_else(Vec::new, |value| value.tags.clone());
+        let categories = Vec::new();
+        let observation_hash = canonical_commodity_observation_hash(
+            commodity_id,
+            &normalized_commodity_id,
+            None,
+            &tags,
+            &categories,
+        )?;
+        projected.push(EconomyCommodityObservationProjectionV1 {
+            commodity_id: commodity_id.clone(),
+            normalized_commodity_id,
+            display_name,
+            source_quantity: None,
+            tags,
+            categories,
+            observation_hash,
+        });
+    }
+    projected.sort_by(|left, right| {
+        compare_java_text(&left.commodity_id, &right.commodity_id)
+            .then_with(|| compare_optional_i64(left.source_quantity, right.source_quantity))
+            .then_with(|| compare_java_text(&left.observation_hash, &right.observation_hash))
+    });
+    Ok(projected)
+}
+
+fn industry_kind(industry: &PreparedIndustrySource) -> EconomyIndustryKindV1 {
+    if industry.structure {
+        EconomyIndustryKindV1::Structure
+    } else if industry.industry {
+        EconomyIndustryKindV1::Industry
+    } else if industry.other {
+        EconomyIndustryKindV1::Other
+    } else {
+        EconomyIndustryKindV1::Unknown
+    }
+}
+
+fn finish_classification(
+    observations: Vec<EconomyIndustryObservationProjectionV1>,
+    decisions: Vec<EconomySectorClassificationDecisionV1>,
+) -> Result<EconomySectorClassificationBatchProjectionV1, EconomyObservationAssemblyErrorV1> {
+    if observations.len() != decisions.len() {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let mut results = Vec::with_capacity(observations.len());
+    for (observation, decision) in observations.into_iter().zip(decisions) {
+        results.push(finish_classification_result(observation, decision)?);
+    }
+    results.sort_by(|left, right| compare_observations(&left.observation, &right.observation));
+    let mut source_identities = BTreeSet::new();
+    for result in &results {
+        let identity = (
+            result.observation.market_id.clone(),
+            result.observation.normalized_faction_id.clone(),
+            result.observation.normalized_industry_id.clone(),
+        );
+        if !source_identities.insert(identity) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+    }
+    let observation_set_hash = canonical_observation_set_hash(&results)?;
+    let classification_hash = canonical_classification_batch_hash(&observation_set_hash, &results)?;
+    Ok(EconomySectorClassificationBatchProjectionV1 {
+        observation_set_hash,
+        classification_hash,
+        results,
+    })
+}
+
+fn finish_classification_result(
+    observation: EconomyIndustryObservationProjectionV1,
+    decision: EconomySectorClassificationDecisionV1,
+) -> Result<EconomySectorClassificationResultProjectionV1, EconomyObservationAssemblyErrorV1> {
+    let sector = match (decision.status, decision.sector) {
+        (EconomyClassificationStatusV1::Classified, Some(sector)) => {
+            if sector.role == EconomySectorRoleV1::Unclassified {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+            Some(EconomySectorDefinitionV1 {
+                sector_id: require_stable_sector_id(&sector.sector_id)?,
+                role: sector.role,
+            })
+        }
+        (EconomyClassificationStatusV1::Classified, None)
+        | (EconomyClassificationStatusV1::Unclassified, Some(_))
+        | (EconomyClassificationStatusV1::Conflict, Some(_)) => {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput)
+        }
+        (_, None) => None,
+    };
+    let aggregation_kind = match (decision.status, sector.as_ref()) {
+        (EconomyClassificationStatusV1::Classified, Some(_)) => {
+            EconomyAggregationKindV1::FactionSector
+        }
+        _ => EconomyAggregationKindV1::FactionUnclassifiedIndustry,
+    };
+    if decision.aggregation_kind != aggregation_kind {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let aggregation_identity = match sector.as_ref() {
+        Some(sector) => {
+            if decision.aggregation_identity != sector.sector_id {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+            sector.sector_id.clone()
+        }
+        None => {
+            if decision.aggregation_identity != observation.normalized_industry_id {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+            observation.normalized_industry_id.clone()
+        }
+    };
+    let candidate_rule_keys = stable_tokens(&decision.candidate_rule_keys)?;
+    let selected_rule_key = match (decision.status, decision.selected_rule_key) {
+        (EconomyClassificationStatusV1::Classified, Some(value)) => {
+            let selected = require_identifier(&value)?;
+            if !candidate_rule_keys.contains(&selected) {
+                return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+            }
+            Some(selected)
+        }
+        (EconomyClassificationStatusV1::Classified, None)
+        | (EconomyClassificationStatusV1::Unclassified, Some(_))
+        | (EconomyClassificationStatusV1::Conflict, Some(_)) => {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput)
+        }
+        (_, None) => None,
+    };
+    if decision.status == EconomyClassificationStatusV1::Unclassified
+        && !candidate_rule_keys.is_empty()
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    if decision.status == EconomyClassificationStatusV1::Conflict && candidate_rule_keys.is_empty()
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let aggregation_key_hash = canonical_aggregation_key_hash(
+        aggregation_kind,
+        &observation.normalized_faction_id,
+        &aggregation_identity,
+    )?;
+    let classification_hash = canonical_classification_hash(
+        &observation.observation_hash,
+        decision.status,
+        sector.as_ref(),
+        selected_rule_key.as_deref(),
+        &candidate_rule_keys,
+        &aggregation_key_hash,
+    )?;
+    Ok(EconomySectorClassificationResultProjectionV1 {
+        classification_hash,
+        status: decision.status,
+        sector,
+        selected_rule_key,
+        candidate_rule_keys,
+        aggregation_key: EconomyCompanyProjectionAggregationKeyFactV1 {
+            kind: aggregation_kind,
+            faction_id: observation.faction_id.clone(),
+            normalized_faction_id: observation.normalized_faction_id.clone(),
+            aggregation_identity,
+            key_hash: aggregation_key_hash,
+        },
+        observation,
+    })
+}
+
+fn validate_company_coverage_states(
+    states: &[EconomyCompanyCoverageFactV1],
+) -> Result<bool, EconomyObservationAssemblyErrorV1> {
+    let mut catalog_continuation = true;
+    for state in states {
+        match state.aggregation_kind {
+            CompanyAggregationKindV1::FactionSectorConsortium => {
+                if state.independent_market_id.is_some() {
+                    return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+                }
+                catalog_continuation = false;
+            }
+            CompanyAggregationKindV1::IndependentMarketCompany => {
+                require_market_id(
+                    state
+                        .independent_market_id
+                        .as_deref()
+                        .ok_or(EconomyObservationAssemblyErrorV1::InvalidInput)?,
+                )?;
+            }
+            CompanyAggregationKindV1::CatalogPortableCompany => {
+                if state.independent_market_id.is_some() {
+                    return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+                }
+            }
+        }
+        validate_covered_markets(state)?;
+    }
+    Ok(catalog_continuation)
+}
+
+fn validate_covered_markets(
+    state: &EconomyCompanyCoverageFactV1,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    if state.covered_market_ids.is_empty() {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let mut covered = BTreeSet::new();
+    for market_id in &state.covered_market_ids {
+        if !covered.insert(require_market_id(market_id)?) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+    }
+    let mut missing = BTreeSet::new();
+    for market_id in &state.missing_market_ids {
+        let market_id = require_market_id(market_id)?;
+        if !missing.insert(market_id.clone()) || !covered.contains(&market_id) {
+            return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+        }
+    }
+    Ok(())
+}
+
+fn expected_market_ids(
+    states: &[EconomyCompanyCoverageFactV1],
+) -> Result<Vec<String>, EconomyObservationAssemblyErrorV1> {
+    let mut expected = BTreeSet::new();
+    for state in states {
+        for market_id in state
+            .covered_market_ids
+            .iter()
+            .chain(state.missing_market_ids.iter())
+        {
+            expected.insert(require_market_id(market_id)?);
+        }
+    }
+    let mut result = expected.into_iter().collect::<Vec<_>>();
+    result.sort_by(|left, right| compare_java_text(left, right));
+    Ok(result)
+}
+
+fn projection_input(
+    batch: &EconomySectorClassificationBatchProjectionV1,
+) -> EconomyCompanyProjectionClassificationBatchFactV1 {
+    EconomyCompanyProjectionClassificationBatchFactV1 {
+        classification_hash: batch.classification_hash.clone(),
+        results: batch
+            .results
+            .iter()
+            .map(|result| EconomyCompanyProjectionClassificationFactV1 {
+                classification_hash: result.classification_hash.clone(),
+                status: result.status,
+                role: result
+                    .sector
+                    .as_ref()
+                    .map_or(EconomySectorRoleV1::Unclassified, |sector| sector.role),
+                aggregation_key: result.aggregation_key.clone(),
+                observation: EconomyCompanyProjectionObservationFactV1 {
+                    market_id: result.observation.market_id.clone(),
+                    faction_id: result.observation.faction_id.clone(),
+                    normalized_faction_id: result.observation.normalized_faction_id.clone(),
+                    industry_id: result.observation.industry_id.clone(),
+                    normalized_industry_id: result.observation.normalized_industry_id.clone(),
+                    source_quantity: result.observation.source_quantity,
+                    kind: result.observation.kind,
+                    operational_evidence: result.observation.operational_evidence,
+                    income_minor_units: result.observation.income_minor_units,
+                    upkeep_minor_units: result.observation.upkeep_minor_units,
+                    disrupted_days_milli: result.observation.disrupted_days_milli,
+                    observation_hash: result.observation.observation_hash.clone(),
+                },
+            })
+            .collect(),
+    }
+}
+
+fn source_kind(kind: EconomyIndustryKindV1) -> EconomyCompanyObservationSourceKindV1 {
+    match kind {
+        EconomyIndustryKindV1::Industry => EconomyCompanyObservationSourceKindV1::Industry,
+        EconomyIndustryKindV1::Structure => EconomyCompanyObservationSourceKindV1::Structure,
+        EconomyIndustryKindV1::Other => EconomyCompanyObservationSourceKindV1::Other,
+        EconomyIndustryKindV1::Unknown => EconomyCompanyObservationSourceKindV1::Unknown,
+    }
+}
+
+fn trim_java(value: &str) -> &str {
+    value.trim_matches(|character| character <= '\u{20}')
+}
+
+fn require_text(
+    value: &str,
+    maximum_utf16: usize,
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let trimmed = trim_java(value);
+    if trimmed.is_empty()
+        || trimmed.encode_utf16().count() > maximum_utf16
+        || trimmed.chars().any(char::is_control)
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(trimmed.to_owned())
+}
+
+fn require_identifier(value: &str) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    require_text(value, MAX_IDENTIFIER_UTF16)
+}
+
+fn require_display_name(value: &str) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    require_text(value, MAX_DISPLAY_NAME_UTF16)
+}
+
+fn require_market_id(value: &str) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    require_text(value, MAX_MARKET_ID_UTF16)
+}
+
+fn require_stable_sector_id(value: &str) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let normalized = require_identifier(value)?.to_lowercase();
+    let mut bytes = normalized.bytes();
+    let Some(first) = bytes.next() else {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    };
+    if normalized.len() > MAX_STABLE_SECTOR_BYTES
+        || !first.is_ascii_lowercase()
+        || !bytes.all(|byte| {
+            byte.is_ascii_lowercase()
+                || byte.is_ascii_digit()
+                || matches!(byte, b'_' | b'.' | b':' | b'-')
+        })
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(normalized)
+}
+
+fn normalize_tokens(values: &[String]) -> Result<Vec<String>, EconomyObservationAssemblyErrorV1> {
+    let mut normalized = Vec::with_capacity(values.len());
+    for value in values {
+        normalized.push(require_identifier(value)?.to_lowercase());
+    }
+    normalized.sort_by(|left, right| compare_java_text(left, right));
+    normalized.dedup();
+    Ok(normalized)
+}
+
+fn stable_tokens(values: &[String]) -> Result<Vec<String>, EconomyObservationAssemblyErrorV1> {
+    let mut normalized = Vec::with_capacity(values.len());
+    for value in values {
+        normalized.push(require_identifier(value)?);
+    }
+    normalized.sort_by(|left, right| compare_java_text(left, right));
+    normalized.dedup();
+    Ok(normalized)
+}
+
+fn compare_java_text(left: &str, right: &str) -> std::cmp::Ordering {
+    left.encode_utf16().cmp(right.encode_utf16())
+}
+
+fn compare_optional_i64(left: Option<i64>, right: Option<i64>) -> std::cmp::Ordering {
+    match (left, right) {
+        (None, None) => std::cmp::Ordering::Equal,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (Some(left), Some(right)) => left.cmp(&right),
+    }
+}
+
+fn compare_observations(
+    left: &EconomyIndustryObservationProjectionV1,
+    right: &EconomyIndustryObservationProjectionV1,
+) -> std::cmp::Ordering {
+    compare_java_text(&left.market_id, &right.market_id)
+        .then_with(|| compare_java_text(&left.faction_id, &right.faction_id))
+        .then_with(|| compare_java_text(&left.industry_id, &right.industry_id))
+        .then_with(|| compare_optional_i64(left.source_quantity, right.source_quantity))
+        .then_with(|| compare_java_text(&left.observation_hash, &right.observation_hash))
+}
+
+fn canonical_commodity_observation_hash(
+    commodity_id: &str,
+    normalized_commodity_id: &str,
+    source_quantity: Option<i64>,
+    tags: &[String],
+    categories: &[String],
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(COMMODITY_OBSERVATION_DOMAIN)?;
+    write_text(&mut writer, commodity_id)?;
+    write_text(&mut writer, normalized_commodity_id)?;
+    write_optional_long(&mut writer, source_quantity)?;
+    write_text_list(&mut writer, tags)?;
+    write_text_list(&mut writer, categories)?;
+    Ok(writer.finish_hex())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn canonical_industry_observation_hash(
+    market_id: &str,
+    faction_id: &str,
+    normalized_faction_id: &str,
+    industry_id: &str,
+    normalized_industry_id: &str,
+    source_quantity: Option<i64>,
+    kind: EconomyIndustryKindV1,
+    operational_evidence: EconomyCompanyProjectionOperationalEvidenceFactV1,
+    income_minor_units: Option<i64>,
+    upkeep_minor_units: Option<i64>,
+    disrupted_days_milli: Option<i64>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+    tags: &[String],
+    categories: &[String],
+    commodities: &[EconomyCommodityObservationProjectionV1],
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(INDUSTRY_OBSERVATION_DOMAIN)?;
+    for value in [
+        market_id,
+        faction_id,
+        normalized_faction_id,
+        industry_id,
+        normalized_industry_id,
+    ] {
+        write_text(&mut writer, value)?;
+    }
+    write_optional_long(&mut writer, source_quantity)?;
+    write_text(&mut writer, kind.persisted_name())?;
+    for value in [
+        operational_evidence.player_owned,
+        operational_evidence.functional,
+        operational_evidence.disrupted,
+        operational_evidence.building,
+        operational_evidence.upgrading,
+    ] {
+        write_text(&mut writer, boolean_text(value))?;
+    }
+    write_optional_long(&mut writer, income_minor_units)?;
+    write_optional_long(&mut writer, upkeep_minor_units)?;
+    write_optional_long(&mut writer, disrupted_days_milli)?;
+    if permanent_damage_minor_units.is_some() || restart_cost_minor_units.is_some() {
+        write_text(&mut writer, STRUCTURED_DISRUPTION_COST_MARKER)?;
+        write_optional_long(&mut writer, permanent_damage_minor_units)?;
+        write_optional_long(&mut writer, restart_cost_minor_units)?;
+    }
+    write_text_list(&mut writer, tags)?;
+    write_text_list(&mut writer, categories)?;
+    write_text(&mut writer, &commodities.len().to_string())?;
+    for commodity in commodities {
+        write_text(&mut writer, &commodity.observation_hash)?;
+    }
+    Ok(writer.finish_hex())
+}
+
+fn canonical_sector_definition_hash(
+    sector: &EconomySectorDefinitionV1,
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(SECTOR_DEFINITION_DOMAIN)?;
+    write_text(&mut writer, &sector.sector_id)?;
+    write_text(&mut writer, sector.role.as_str())?;
+    Ok(writer.finish_hex())
+}
+
+fn canonical_aggregation_key_hash(
+    kind: EconomyAggregationKindV1,
+    normalized_faction_id: &str,
+    aggregation_identity: &str,
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(AGGREGATION_KEY_DOMAIN)?;
+    write_text(&mut writer, kind.as_str())?;
+    write_text(&mut writer, normalized_faction_id)?;
+    write_text(&mut writer, aggregation_identity)?;
+    Ok(writer.finish_hex())
+}
+
+fn canonical_classification_hash(
+    observation_hash: &str,
+    status: EconomyClassificationStatusV1,
+    sector: Option<&EconomySectorDefinitionV1>,
+    selected_rule_key: Option<&str>,
+    candidate_rule_keys: &[String],
+    aggregation_key_hash: &str,
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(CLASSIFICATION_DOMAIN)?;
+    write_text(&mut writer, observation_hash)?;
+    write_text(&mut writer, status.as_str())?;
+    if let Some(sector) = sector {
+        write_text(&mut writer, "sector")?;
+        write_text(&mut writer, &canonical_sector_definition_hash(sector)?)?;
+    } else {
+        write_text(&mut writer, "no-sector")?;
+    }
+    write_optional_text(&mut writer, selected_rule_key)?;
+    write_text_list(&mut writer, candidate_rule_keys)?;
+    write_text(&mut writer, aggregation_key_hash)?;
+    Ok(writer.finish_hex())
+}
+
+fn canonical_observation_set_hash(
+    results: &[EconomySectorClassificationResultProjectionV1],
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(OBSERVATION_SET_DOMAIN)?;
+    write_text(&mut writer, &results.len().to_string())?;
+    for result in results {
+        write_text(&mut writer, &result.observation.observation_hash)?;
+    }
+    Ok(writer.finish_hex())
+}
+
+fn canonical_classification_batch_hash(
+    observation_set_hash: &str,
+    results: &[EconomySectorClassificationResultProjectionV1],
+) -> Result<String, EconomyObservationAssemblyErrorV1> {
+    let mut writer = canonical_writer(CLASSIFICATION_BATCH_DOMAIN)?;
+    write_text(&mut writer, observation_set_hash)?;
+    write_text(&mut writer, &results.len().to_string())?;
+    for result in results {
+        write_text(&mut writer, &result.classification_hash)?;
+    }
+    Ok(writer.finish_hex())
+}
+
+fn canonical_writer(domain: &str) -> Result<CanonicalWriter, EconomyObservationAssemblyErrorV1> {
+    CanonicalWriter::new(domain).map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)
+}
+
+fn write_text(
+    writer: &mut CanonicalWriter,
+    value: &str,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    writer
+        .text(value)
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)
+}
+
+fn write_optional_long(
+    writer: &mut CanonicalWriter,
+    value: Option<i64>,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    match value {
+        Some(value) => {
+            write_text(writer, "some")?;
+            write_text(writer, &value.to_string())
+        }
+        None => write_text(writer, "none"),
+    }
+}
+
+fn write_optional_text(
+    writer: &mut CanonicalWriter,
+    value: Option<&str>,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    match value {
+        Some(value) => {
+            write_text(writer, "some")?;
+            write_text(writer, value)
+        }
+        None => write_text(writer, "none"),
+    }
+}
+
+fn write_text_list(
+    writer: &mut CanonicalWriter,
+    values: &[String],
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    write_text(writer, &values.len().to_string())?;
+    for value in values {
+        write_text(writer, value)?;
+    }
+    Ok(())
+}
+
+fn boolean_text(value: bool) -> &'static str {
+    if value {
+        "true"
+    } else {
+        "false"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        assemble_economy_company_day_observation, canonical_industry_observation_hash,
+        classify_economy_market_observations, finish_classification, EconomyCompanyCoverageFactV1,
+        EconomyCompanyProjectionOperationalEvidenceFactV1, EconomyHostCommodityObservationV1,
+        EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1, EconomyIndustryKindV1,
+        EconomyObservationAssemblyErrorV1, EconomyObservationCompletenessFactV1,
+    };
+    use crate::economy_company_projection::{
+        EconomyCompanyProjectionPolicyFactV1, EconomyIndustryKindV1 as ProjectionIndustryKindV1,
+    };
+    use crate::economy_metric_allocation::EconomyMetricAllocationErrorV1;
+    use crate::economy_sector_classifier::{
+        EconomyAggregationKindV1, EconomyClassificationStatusV1,
+        EconomySectorClassificationDecisionV1 as Decision, EconomySectorDefinitionV1,
+        EconomySectorRoleV1,
+    };
+    use sxb_corporate::{CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyMarketOwnership};
+
+    fn npc_operating() -> EconomyCompanyProjectionOperationalEvidenceFactV1 {
+        EconomyCompanyProjectionOperationalEvidenceFactV1 {
+            player_owned: false,
+            functional: true,
+            disrupted: false,
+            building: false,
+            upgrading: false,
+        }
+    }
+
+    fn industry(id: &str, kind_flag: &str) -> EconomyHostIndustryObservationV1 {
+        EconomyHostIndustryObservationV1 {
+            id: id.to_owned(),
+            display_name: id.to_owned(),
+            industry: kind_flag == "industry",
+            structure: kind_flag == "structure",
+            other: kind_flag == "other",
+            functional: true,
+            disrupted: false,
+            building: false,
+            upgrading: false,
+            income_minor_units: None,
+            upkeep_minor_units: None,
+            disrupted_days_milli: None,
+            tags: Vec::new(),
+            supply_commodity_ids: Vec::new(),
+            demand_commodity_ids: Vec::new(),
+            permanent_damage_minor_units: None,
+            restart_cost_minor_units: None,
+        }
+    }
+
+    fn commodity(id: &str) -> EconomyHostCommodityObservationV1 {
+        EconomyHostCommodityObservationV1 {
+            id: id.to_owned(),
+            display_name: id.to_owned(),
+            tags: Vec::new(),
+            available_units: 0,
+            max_supply_units: 0,
+            max_demand_units: 0,
+            base_price_raw: 0,
+            supply_price_raw: 0,
+            demand_price_raw: 0,
+            export_income: 0,
+            demand_value: 0,
+        }
+    }
+
+    fn market(id: &str) -> EconomyHostMarketObservationV1 {
+        EconomyHostMarketObservationV1 {
+            market_id: id.to_owned(),
+            faction_id: "Hegemony".to_owned(),
+            player_owned: false,
+            industry_income_minor_units: None,
+            gross_income_minor_units: None,
+            net_income_minor_units: None,
+            export_income_minor_units: None,
+            industry_upkeep_minor_units: None,
+            industries: vec![industry("heavyindustry", "industry")],
+            commodities: Vec::new(),
+        }
+    }
+
+    fn default_policy() -> EconomyCompanyProjectionPolicyFactV1 {
+        EconomyCompanyProjectionPolicyFactV1 {
+            policy_version: "npc-equity-operating-company-v2".to_owned(),
+            eligible_roles: vec![
+                EconomySectorRoleV1::Productive,
+                EconomySectorRoleV1::Processing,
+                EconomySectorRoleV1::Manufacturing,
+                EconomySectorRoleV1::Logistics,
+                EconomySectorRoleV1::Services,
+                EconomySectorRoleV1::Research,
+                EconomySectorRoleV1::Finance,
+            ],
+            eligible_kinds: vec![ProjectionIndustryKindV1::Industry],
+            allow_player_owned: true,
+            allow_non_functional: false,
+            allow_building: false,
+            allow_upgrading: false,
+        }
+    }
+
+    fn complete_observation(markets: usize) -> EconomyObservationCompletenessFactV1 {
+        EconomyObservationCompletenessFactV1 {
+            visible_market_count: u32::try_from(markets).expect("market count"),
+            failed_market_count: 0,
+            failed_industry_count: 0,
+            failed_commodity_count: 0,
+        }
+    }
+
+    fn catalog_entry() -> CompanyCatalogEntryV1 {
+        CompanyCatalogEntryV1::new(
+            "company.v1.5e4f46ef686d8bd43e9034386067a5e29364cb5fff711320119928b39bd8bd82"
+                .to_owned(),
+            "company.hegemony.industry_group".to_owned(),
+            "vanilla".to_owned(),
+            "hegemony".to_owned(),
+            "industry".to_owned(),
+            "测试公司".to_owned(),
+            "Test Company".to_owned(),
+            "TST".to_owned(),
+            "MANUAL".to_owned(),
+            "PUBLIC".to_owned(),
+        )
+        .expect("catalog entry")
+    }
+
+    fn income_for<'a>(
+        batch: &'a super::EconomySectorClassificationBatchProjectionV1,
+        market_id: &str,
+    ) -> Option<i64> {
+        batch
+            .results
+            .iter()
+            .find(|result| result.observation.market_id == market_id)
+            .and_then(|result| result.observation.income_minor_units)
+    }
+
+    fn upkeep_for<'a>(
+        batch: &'a super::EconomySectorClassificationBatchProjectionV1,
+        market_id: &str,
+    ) -> Option<i64> {
+        batch
+            .results
+            .iter()
+            .find(|result| result.observation.market_id == market_id)
+            .and_then(|result| result.observation.upkeep_minor_units)
+    }
+
+    #[test]
+    fn market_income_uses_priority_then_supply_commodity_fallback(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut industry_total = market("income-industry");
+        industry_total.industry_income_minor_units = Some(100);
+        industry_total.gross_income_minor_units = Some(999);
+        let mut gross = market("income-gross");
+        gross.gross_income_minor_units = Some(200);
+        gross.net_income_minor_units = Some(999);
+        let mut net = market("income-net");
+        net.net_income_minor_units = Some(300);
+        net.export_income_minor_units = Some(999);
+        let mut export = market("income-export");
+        export.export_income_minor_units = Some(400);
+        let mut fallback = market("income-commodity");
+        fallback.industry_income_minor_units = Some(0);
+        fallback.net_income_minor_units = Some(-5);
+        let mut ore = commodity("ore");
+        ore.export_income = 2;
+        fallback.commodities.push(ore);
+        fallback.industries[0]
+            .supply_commodity_ids
+            .push("ore".to_owned());
+
+        let batch =
+            classify_economy_market_observations(&[industry_total, gross, net, export, fallback])?;
+
+        assert_eq!(Some(100), income_for(&batch, "income-industry"));
+        assert_eq!(Some(200), income_for(&batch, "income-gross"));
+        assert_eq!(Some(300), income_for(&batch, "income-net"));
+        assert_eq!(Some(400), income_for(&batch, "income-export"));
+        assert_eq!(Some(20_000), income_for(&batch, "income-commodity"));
+        Ok(())
+    }
+
+    #[test]
+    fn upkeep_prefers_positive_market_total_and_falls_back_to_demand(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut direct_total = market("upkeep-total");
+        direct_total.industry_upkeep_minor_units = Some(70);
+        direct_total.commodities.push({
+            let mut value = commodity("fuel");
+            value.demand_value = 3;
+            value
+        });
+        direct_total.industries[0]
+            .demand_commodity_ids
+            .push("fuel".to_owned());
+
+        let mut zero_total = market("upkeep-zero-fallback");
+        zero_total.industry_upkeep_minor_units = Some(0);
+        zero_total.commodities.push({
+            let mut value = commodity("fuel");
+            value.demand_value = 3;
+            value
+        });
+        zero_total.industries[0]
+            .demand_commodity_ids
+            .push("fuel".to_owned());
+
+        let mut unit_fallback = market("upkeep-units");
+        unit_fallback.commodities.push({
+            let mut value = commodity("parts");
+            value.max_demand_units = 4;
+            value.base_price_raw = 9;
+            value.demand_price_raw = 5;
+            value
+        });
+        unit_fallback.industries[0]
+            .demand_commodity_ids
+            .push("parts".to_owned());
+
+        let batch =
+            classify_economy_market_observations(&[direct_total, zero_total, unit_fallback])?;
+
+        assert_eq!(Some(70), upkeep_for(&batch, "upkeep-total"));
+        assert_eq!(Some(30_000), upkeep_for(&batch, "upkeep-zero-fallback"));
+        assert_eq!(Some(36), upkeep_for(&batch, "upkeep-units"));
+        Ok(())
+    }
+
+    #[test]
+    fn overflowing_market_total_preserves_finite_industry_fallbacks(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut overflow = market("overflow-fallback");
+        overflow.industries[0]
+            .supply_commodity_ids
+            .push("commodity-a".to_owned());
+        let mut second = industry("orbitalworks", "industry");
+        second.supply_commodity_ids.push("commodity-b".to_owned());
+        overflow.industries.push(second);
+        for id in ["commodity-a", "commodity-b"] {
+            let mut value = commodity(id);
+            value.max_supply_units = 2_000_000_000;
+            value.base_price_raw = 3_000_000_000;
+            value.supply_price_raw = 3_000_000_000;
+            overflow.commodities.push(value);
+        }
+        let mut absent = market("all-absent");
+        absent.commodities.push(commodity("inert"));
+        absent.industries[0]
+            .supply_commodity_ids
+            .push("inert".to_owned());
+
+        let batch = classify_economy_market_observations(&[overflow, absent])?;
+
+        assert_eq!(
+            Some(6_000_000_000_000_000_000),
+            income_for(&batch, "overflow-fallback")
+        );
+        assert_eq!(None, income_for(&batch, "all-absent"));
+        assert_eq!(None, upkeep_for(&batch, "all-absent"));
+        Ok(())
+    }
+
+    #[test]
+    fn overflowing_allocation_fails_closed() {
+        let mut market = market("allocation-overflow");
+        market.industry_income_minor_units = Some(i64::MAX);
+        market.industries[0].income_minor_units = Some(i64::MAX);
+        let mut second = industry("orbitalworks", "industry");
+        second.income_minor_units = Some(i64::MAX);
+        market.industries.push(second);
+
+        let error = classify_economy_market_observations(&[market]).expect_err("overflow");
+        assert_eq!(
+            EconomyObservationAssemblyErrorV1::Allocation(
+                EconomyMetricAllocationErrorV1::ArithmeticOverflow
+            ),
+            error
+        );
+        assert_eq!("SXB-ECONOMY-ALLOCATION-OVERFLOW", error.diagnostic_code());
+    }
+
+    #[test]
+    fn industry_kind_and_commodity_projection_are_stable() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mut market = market("kind-market");
+        market.industries = vec![
+            industry("kind-structure", "structure"),
+            industry("kind-industry", "industry"),
+            industry("kind-other", "other"),
+            industry("kind-unknown", "unknown"),
+        ];
+        market.industries[0].industry = true;
+        market.industries[0].other = true;
+        market.industries[1].supply_commodity_ids =
+            vec!["zeta".to_owned(), "alpha".to_owned(), "missing".to_owned()];
+        market.industries[1].demand_commodity_ids = vec!["alpha".to_owned(), "middle".to_owned()];
+        let mut alpha = commodity("alpha");
+        alpha.tags = vec!["Beta".to_owned(), "alpha".to_owned(), "ALPHA".to_owned()];
+        market.commodities = vec![commodity("zeta"), alpha, commodity("middle")];
+
+        let batch = classify_economy_market_observations(&[market])?;
+        let kind_result = |id: &str| {
+            batch
+                .results
+                .iter()
+                .find(|result| result.observation.industry_id == id)
+                .map(|result| result.observation.kind)
+                .expect("kind result")
+        };
+        assert_eq!(
+            ProjectionIndustryKindV1::Structure,
+            kind_result("kind-structure")
+        );
+        assert_eq!(
+            ProjectionIndustryKindV1::Industry,
+            kind_result("kind-industry")
+        );
+        assert_eq!(ProjectionIndustryKindV1::Other, kind_result("kind-other"));
+        assert_eq!(
+            ProjectionIndustryKindV1::Unknown,
+            kind_result("kind-unknown")
+        );
+
+        let projected = batch
+            .results
+            .iter()
+            .find(|result| result.observation.industry_id == "kind-industry")
+            .expect("industry result")
+            .observation
+            .commodities
+            .clone();
+        assert_eq!(
+            vec!["alpha", "middle", "missing", "zeta"],
+            projected
+                .iter()
+                .map(|value| value.commodity_id.as_str())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            1,
+            projected
+                .iter()
+                .filter(|value| value.commodity_id == "alpha")
+                .count()
+        );
+        assert_eq!(vec!["alpha", "beta"], projected[0].tags);
+        assert_eq!(None, projected[2].display_name);
+        Ok(())
+    }
+
+    #[test]
+    fn canonical_hashes_match_frozen_economy_projection_fixture(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        assert_eq!(
+            "671863fbe09262b90f9e4f9e0a9b5853287ca5fea0e7996ee3e3958dd9e6b312",
+            super::canonical_commodity_observation_hash(
+                "ore",
+                "ore",
+                None,
+                &["industrial".to_owned()],
+                &[],
+            )?
+        );
+        fn observation(
+            market_id: &str,
+            industry_id: &str,
+            kind: EconomyIndustryKindV1,
+            income: Option<i64>,
+            upkeep: Option<i64>,
+            disruption: Option<i64>,
+        ) -> Result<super::EconomyIndustryObservationProjectionV1, EconomyObservationAssemblyErrorV1>
+        {
+            let normalized_industry_id = industry_id.to_lowercase();
+            let hash = canonical_industry_observation_hash(
+                market_id,
+                "Hegemony",
+                "hegemony",
+                industry_id,
+                &normalized_industry_id,
+                None,
+                kind,
+                npc_operating(),
+                income,
+                upkeep,
+                disruption,
+                None,
+                None,
+                &[],
+                &[],
+                &[],
+            )?;
+            Ok(super::EconomyIndustryObservationProjectionV1 {
+                market_id: market_id.to_owned(),
+                faction_id: "Hegemony".to_owned(),
+                normalized_faction_id: "hegemony".to_owned(),
+                industry_id: industry_id.to_owned(),
+                normalized_industry_id,
+                industry_name: Some(industry_id.to_owned()),
+                source_quantity: None,
+                kind,
+                operational_evidence: npc_operating(),
+                income_minor_units: income,
+                upkeep_minor_units: upkeep,
+                disrupted_days_milli: disruption,
+                permanent_damage_minor_units: None,
+                restart_cost_minor_units: None,
+                tags: Vec::new(),
+                categories: Vec::new(),
+                commodities: Vec::new(),
+                observation_hash: hash,
+            })
+        }
+
+        fn classified_decision() -> Decision {
+            Decision {
+                status: EconomyClassificationStatusV1::Classified,
+                sector: Some(EconomySectorDefinitionV1 {
+                    sector_id: "manufacturing".to_owned(),
+                    role: EconomySectorRoleV1::Manufacturing,
+                }),
+                selected_rule_key: Some("rule-manufacturing".to_owned()),
+                candidate_rule_keys: vec!["rule-manufacturing".to_owned()],
+                aggregation_kind: EconomyAggregationKindV1::FactionSector,
+                aggregation_identity: "manufacturing".to_owned(),
+            }
+        }
+
+        let observations = vec![
+            observation(
+                "market-a",
+                "heavy-industry",
+                EconomyIndustryKindV1::Industry,
+                Some(100),
+                Some(20),
+                Some(0),
+            )?,
+            observation(
+                "market-b",
+                "orbital-works",
+                EconomyIndustryKindV1::Industry,
+                Some(250),
+                None,
+                Some(500),
+            )?,
+            observation(
+                "market-c",
+                "station-structure",
+                EconomyIndustryKindV1::Structure,
+                Some(999),
+                Some(999),
+                Some(999),
+            )?,
+            observation(
+                "market-d",
+                "unknown-workshop",
+                EconomyIndustryKindV1::Industry,
+                None,
+                None,
+                None,
+            )?,
+        ];
+        assert_eq!(
+            "20cf500e45af506b9290f02153f54e7c179181df95f76472e7b2d6acff75eedf",
+            observations[0].observation_hash
+        );
+        assert_eq!(
+            "f4ae895123d72c305606c802082de9f63bccf357601837dd82686d4735ad8f48",
+            observations[1].observation_hash
+        );
+        assert_eq!(
+            "f207ba47b618e0fa530217cf1a771280a0b1525b9b325f501b53d8fb7705ca3d",
+            observations[2].observation_hash
+        );
+        assert_eq!(
+            "2333b8ae3dfe2a19b2512f7317f53b83df2c3509d1705a9565d4e9b03a17b26a",
+            observations[3].observation_hash
+        );
+        let decisions = vec![
+            classified_decision(),
+            classified_decision(),
+            classified_decision(),
+            Decision {
+                status: EconomyClassificationStatusV1::Unclassified,
+                sector: None,
+                selected_rule_key: None,
+                candidate_rule_keys: Vec::new(),
+                aggregation_kind: EconomyAggregationKindV1::FactionUnclassifiedIndustry,
+                aggregation_identity: "unknown-workshop".to_owned(),
+            },
+        ];
+        let batch = finish_classification(observations, decisions)?;
+        assert_eq!(
+            "582e87b11ef28961cda0c815cb3e982f52ace7267a816129f8a38ae8ab74212a",
+            batch.results[0].aggregation_key.key_hash
+        );
+        assert_eq!(
+            "db5e7177032cc7c5b0e558c3fca328f7a62a7cddaf2e3687b0ab6937661ef80c",
+            batch.results[0].classification_hash
+        );
+        assert_eq!(
+            "fe0c92648083c5d8a32dfca080995c3a772139ef39b6071a2493c7839202481e",
+            batch.results[1].classification_hash
+        );
+        assert_eq!(
+            "83a9a8e535ffd11068d9fb17d7e7fe08e83c523b05be37577d83eb76396a5c48",
+            batch.results[2].classification_hash
+        );
+        assert_eq!(
+            "30b8d2ce3eb50c60f0d01542347b5d5486298c954eb7f12e0f177bbc67bc3949",
+            batch.results[3].classification_hash
+        );
+        assert_eq!(
+            "e6c69726b0decc04e6ba5d8f710b94fb7392d8e85a770df5b7a6ab7d98b3d67e",
+            batch.classification_hash
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn assembly_unions_company_coverage_and_uses_legacy_catalog_mode(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut market = market("market-b");
+        market.industry_income_minor_units = Some(100);
+        let states = vec![
+            EconomyCompanyCoverageFactV1 {
+                aggregation_kind: CompanyAggregationKindV1::FactionSectorConsortium,
+                independent_market_id: None,
+                covered_market_ids: vec!["market-b".to_owned(), "market-a".to_owned()],
+                missing_market_ids: vec!["market-a".to_owned()],
+            },
+            EconomyCompanyCoverageFactV1 {
+                aggregation_kind: CompanyAggregationKindV1::IndependentMarketCompany,
+                independent_market_id: Some("market-c".to_owned()),
+                covered_market_ids: vec!["market-c".to_owned()],
+                missing_market_ids: Vec::new(),
+            },
+        ];
+        let assembly = assemble_economy_company_day_observation(
+            complete_observation(1),
+            &[market],
+            &states,
+            &[catalog_entry()],
+            &default_policy(),
+            12,
+            None,
+        )?;
+
+        assert!(assembly.catalog.entries().is_empty());
+        assert!(assembly.batch.baseline_ready());
+        assert_eq!(
+            vec!["market-a".to_owned(), "market-c".to_owned()],
+            assembly.batch.deletion_evidence_market_ids()
+        );
+        assert_eq!(1, assembly.batch.observations().len());
+        assert_eq!("market-b", assembly.batch.observations()[0].market_id());
+        assert_eq!(
+            CompanyMarketOwnership::Npc,
+            assembly.batch.observations()[0].ownership()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn shutdown_evidence_requires_complete_observation_and_non_stale_day(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut market = market("market-a");
+        market.industries[0].income_minor_units = Some(100);
+        market.industries[0].functional = false;
+        market.industries[0].disrupted = true;
+        let catalog = [catalog_entry()];
+        let empty_states: [EconomyCompanyCoverageFactV1; 0] = [];
+
+        let no_ledger = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&market),
+            &empty_states,
+            &catalog,
+            &default_policy(),
+            12,
+            None,
+        )?;
+        assert_eq!(1, no_ledger.catalog.entries().len());
+        assert!(!no_ledger.batch.baseline_ready());
+        let evidence = no_ledger
+            .shutdown_evidence
+            .as_ref()
+            .expect("shutdown evidence");
+        assert_eq!(1, evidence.len());
+        assert_eq!("market-a:heavyindustry", evidence[0].facility_id());
+        assert_eq!(Some(100), evidence[0].monthly_income_minor_units());
+        assert!(!evidence[0].functional());
+        assert!(evidence[0].disrupted());
+
+        let equal_day = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&market),
+            &empty_states,
+            &catalog,
+            &default_policy(),
+            12,
+            Some(12),
+        )?;
+        assert!(equal_day.shutdown_evidence.is_some());
+
+        let stale_day = assemble_economy_company_day_observation(
+            complete_observation(1),
+            std::slice::from_ref(&market),
+            &empty_states,
+            &catalog,
+            &default_policy(),
+            12,
+            Some(13),
+        )?;
+        assert!(stale_day.shutdown_evidence.is_none());
+
+        let mut incomplete = complete_observation(1);
+        incomplete.failed_commodity_count = 1;
+        let incomplete_assembly = assemble_economy_company_day_observation(
+            incomplete,
+            std::slice::from_ref(&market),
+            &empty_states,
+            &catalog,
+            &default_policy(),
+            12,
+            None,
+        )?;
+        assert!(incomplete_assembly.shutdown_evidence.is_none());
+
+        let mut mismatched = complete_observation(1);
+        mismatched.visible_market_count = 2;
+        assert_eq!(
+            Err(EconomyObservationAssemblyErrorV1::InvalidInput),
+            assemble_economy_company_day_observation(
+                mismatched,
+                std::slice::from_ref(&market),
+                &empty_states,
+                &catalog,
+                &default_policy(),
+                12,
+                None,
+            )
+        );
+        Ok(())
+    }
+}

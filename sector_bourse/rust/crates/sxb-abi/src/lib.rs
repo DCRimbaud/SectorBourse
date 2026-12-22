@@ -22,6 +22,7 @@
 //!   ABI134 以无状态单入口把终端票据类型、报价、杠杆与高级条款构造成完整现金订单命令。
 //!   ABI135 以无状态单入口承载图表移动平均、MACD、KDJ、价格轴整档刻度与轴模型纯计算。
 //!   ABI136 以无状态单入口承载图表周期投影、视口、价格轴、覆盖层、事件标记与渲染序列投影。
+//!   ABI138 以无状态单入口承载经济分类流水线与公司日观察装配。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -47,6 +48,7 @@ mod generation_assembly_shadow;
 mod live_runtime_campaign_start_configuration;
 mod live_runtime_cash_order_ticket_factory;
 mod live_runtime_company_lifecycle_wire;
+mod live_runtime_economy_observation_assembly;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
 mod live_runtime_handle;
@@ -228,6 +230,8 @@ pub const LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART: jint = 135;
 pub const LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART_PROJECTION: jint = 136;
 /// ABI137：无状态编排参与者市场日初 bootstrap、流投影、冲突状态和上下文哈希。
 pub const LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY: jint = 137;
+/// ABI138：无状态完成原始市场经济分类、公司投影、覆盖集合与停产证据装配。
+pub const LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION: jint = 138;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1014,6 +1018,12 @@ fn dispatch_live_runtime_buffer_operation_inner(
         LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION if handle_id == 0 => Ok(
+            live_runtime_economy_observation_assembly::evaluate_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND => Ok(
             live_runtime_handle::company_lifecycle_command(handle_id, request),
         ),
@@ -1349,6 +1359,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES,
         LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION,
         LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC,
+        LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION,
         LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
         LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE,
@@ -1944,6 +1955,30 @@ mod tests {
             super::dispatch_live_runtime_buffer_operation(
                 1,
                 LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn economy_observation_assembly_uses_stateless_abi_138() {
+        assert_eq!(LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION, 138);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION
+        ));
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION,
+            "{}",
+        )
+        .expect("invalid observation request response");
+        assert!(invalid.contains("\"status\":\"INVALID_INPUT\""));
+        assert!(invalid.contains("\"diagnosticCode\":\"SXB-ECONOMY-OBSERVATION-REQUEST\""));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION,
                 "{}",
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)

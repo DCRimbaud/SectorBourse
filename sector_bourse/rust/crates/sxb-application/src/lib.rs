@@ -56,6 +56,7 @@ mod dividend_ui_view_projection;
 mod economy_company_observation_factory;
 mod economy_company_projection;
 mod economy_metric_allocation;
+mod economy_observation_assembly;
 mod economy_sector_classifier;
 mod equity_market_liquidity_policy;
 mod equity_valuation;
@@ -243,6 +244,15 @@ pub use economy_company_projection::{
     EconomyMetricAggregateV1, EquityInstrumentLinkV1,
 };
 pub use economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
+pub use economy_observation_assembly::{
+    assemble_economy_company_day_observation, classify_economy_market_observations,
+    EconomyCommodityObservationProjectionV1, EconomyCompanyCoverageFactV1,
+    EconomyCompanyDayObservationAssemblyV1, EconomyHostCommodityObservationV1,
+    EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1,
+    EconomyIndustryObservationProjectionV1, EconomyObservationAssemblyErrorV1,
+    EconomyObservationCompletenessFactV1, EconomySectorClassificationBatchProjectionV1,
+    EconomySectorClassificationResultProjectionV1,
+};
 pub use economy_sector_classifier::{
     classify_economy_sectors, EconomyAggregationKindV1, EconomyClassificationStatusV1,
     EconomyClassifierErrorV1, EconomyCommodityObservationFactV1, EconomyIndustryObservationFactV1,
