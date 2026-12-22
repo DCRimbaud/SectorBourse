@@ -227,6 +227,14 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP1/CLK-01' 'Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
+            $operationContextHostBridge = @(
+                'LiveOperationProtocolV1',
+                'LiveOperationTransportV1',
+                'LiveRuntimeOperationContextV1'
+            )
+            if ($operationContextHostBridge -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP5' 'Owner-thread request-context wrapping, native transport correlation, and deterministic protocol identity values only; request validation, state transitions, and error semantics remain authoritative in Rust.'
+            }
             if ($ClassName -eq 'RustHostRuntimePersistenceV1') {
                 return New-Decision 'host-required' 'WP1/WP2' 'Owner-thread lifecycle wrapper over ABI114/120/121 and the opaque Starsector single-key store; it parses no snapshot state and owns no second runtime.'
             }
