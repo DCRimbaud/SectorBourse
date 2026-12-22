@@ -9,12 +9,13 @@
 //! 边界与不变量：
 //!   编解码只处理内存字节，不读取时钟、文件或环境；编码先校验快照容量与计数守恒，解析要求
 //!   magic、版本、头长、载荷长度、容量计数守恒、最小记录载荷、标识符、耗时规范性和尾部
-//!   SHA-256 全部匹配。编码在一次性保留输出缓冲区后不再增长，失败返回错误而不 panic。
+//!   SHA-256 全部匹配。计数必须满足固定窗口生命周期关系；异常位必须与已保留历史一致，
+//!   无淘汰历史时还要求双向精确。编码在一次性保留输出缓冲区后不再增长，失败返回错误而不 panic。
 //!
 //! 已知风险：
 //!   格式版本一经发布不得复用；任何字段顺序、宽度或校验范围变化都必须提升格式版本。
 //!
-//! 最近修改：2026-12-20 06:32:00 +08:00
+//! 最近修改：2026-12-22 18:43:19 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use sha2::{Digest, Sha256};
@@ -58,13 +59,13 @@ pub fn encode_snapshot(snapshot: &FlightSnapshot) -> Result<Vec<u8>, SnapshotErr
     if retained_count > capacity {
         return Err(SnapshotError::RecordCountOutOfRange);
     }
-    let expected_accepted = snapshot
-        .dropped_count()
-        .checked_add(u128::from(retained_count))
-        .ok_or(SnapshotError::AccountingMismatch)?;
-    if snapshot.accepted_count() != expected_accepted {
-        return Err(SnapshotError::AccountingMismatch);
-    }
+    validate_snapshot_accounting(
+        snapshot.capacity(),
+        snapshot.len(),
+        snapshot.accepted_count(),
+        snapshot.dropped_count(),
+    )?;
+    validate_record_history(snapshot.records(), snapshot.dropped_count() > 0)?;
     let payload_length_u64 =
         u64::try_from(payload_length).map_err(|_| SnapshotError::LengthOverflow)?;
 
@@ -135,12 +136,7 @@ pub fn decode_snapshot(source: &[u8]) -> Result<FlightSnapshot, SnapshotError> {
     }
     let accepted_count = header.read_u128()?;
     let dropped_count = header.read_u128()?;
-    let expected_accepted = dropped_count
-        .checked_add(u128::from(retained_u64))
-        .ok_or(SnapshotError::AccountingMismatch)?;
-    if accepted_count != expected_accepted {
-        return Err(SnapshotError::AccountingMismatch);
-    }
+    validate_snapshot_accounting(capacity, retained_count, accepted_count, dropped_count)?;
     let payload_length_u64 = header.read_u64()?;
     let payload_length =
         usize::try_from(payload_length_u64).map_err(|_| SnapshotError::PayloadLengthMismatch)?;
@@ -171,6 +167,7 @@ pub fn decode_snapshot(source: &[u8]) -> Result<FlightSnapshot, SnapshotError> {
     if !payload_reader.is_empty() {
         return Err(SnapshotError::TrailingBytes);
     }
+    validate_record_history(&records, dropped_count > 0)?;
 
     Ok(FlightSnapshot::from_parts(
         capacity,
@@ -178,6 +175,63 @@ pub fn decode_snapshot(source: &[u8]) -> Result<FlightSnapshot, SnapshotError> {
         dropped_count,
         records,
     ))
+}
+
+fn validate_snapshot_accounting(
+    capacity: usize,
+    retained_count: usize,
+    accepted_count: u128,
+    dropped_count: u128,
+) -> Result<(), SnapshotError> {
+    let capacity_width = u128::try_from(capacity).map_err(|_| SnapshotError::AccountingMismatch)?;
+    let retained_width =
+        u128::try_from(retained_count).map_err(|_| SnapshotError::AccountingMismatch)?;
+    let expected_retained = accepted_count.min(capacity_width);
+    let expected_dropped = accepted_count
+        .checked_sub(expected_retained)
+        .ok_or(SnapshotError::AccountingMismatch)?;
+    if retained_width != expected_retained || dropped_count != expected_dropped {
+        return Err(SnapshotError::AccountingMismatch);
+    }
+    Ok(())
+}
+
+fn validate_record_history(
+    records: &[RecordedBoundary],
+    has_dropped_history: bool,
+) -> Result<(), SnapshotError> {
+    let mut max_started_at: Option<MonotonicTimestamp> = None;
+    for (index, current) in records.iter().enumerate() {
+        let anomalies = current.anomalies();
+        let known_out_of_order =
+            max_started_at.is_some_and(|previous| current.started_at() < previous);
+        let out_of_order_flagged = anomalies.contains(AnomalyFlags::OUT_OF_ORDER_TIMESTAMP);
+        if known_out_of_order && !out_of_order_flagged {
+            return Err(SnapshotError::InvalidAnomalyFlags(anomalies.bits()));
+        }
+
+        let known_duplicate = records.get(..index).unwrap_or(&[]).iter().any(|previous| {
+            current
+                .record()
+                .duplicate_identity_matches(&previous.record())
+        });
+        let duplicate_flagged = anomalies.contains(AnomalyFlags::DUPLICATE_STAGE);
+        if known_duplicate && !duplicate_flagged {
+            return Err(SnapshotError::InvalidAnomalyFlags(anomalies.bits()));
+        }
+
+        if !has_dropped_history
+            && (out_of_order_flagged != known_out_of_order || duplicate_flagged != known_duplicate)
+        {
+            return Err(SnapshotError::InvalidAnomalyFlags(anomalies.bits()));
+        }
+
+        max_started_at = match max_started_at {
+            Some(previous) if previous >= current.started_at() => Some(previous),
+            _ => Some(current.started_at()),
+        };
+    }
+    Ok(())
 }
 
 fn payload_length(records: &[RecordedBoundary]) -> Result<usize, SnapshotError> {
