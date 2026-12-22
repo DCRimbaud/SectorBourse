@@ -440,6 +440,9 @@ public final class SectorBourseNativeBridge {
   /** 无状态派生参与者模型 tick 投影、事件应用与闭合规范哈希的 ABI141。 */
   public static final int LIVE_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK = 141;
 
+  /** 无状态投影行情周期回看窗口与 committed 历史样本预算的 ABI142。 */
+  public static final int LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE = 142;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -1618,6 +1621,17 @@ public final class SectorBourseNativeBridge {
   public static String projectMarketPerformancePeriod(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影行情周期的回看窗口与历史样本预算。
+   *
+   * @param requestJson 严格 camelCase 的周期枚举名
+   * @return 正回看天数、正样本预算或稳定诊断
+   */
+  public static String projectMarketPerformancePeriodProfile(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE, requestJson);
   }
 
   /**

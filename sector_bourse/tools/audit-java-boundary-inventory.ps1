@@ -151,17 +151,14 @@ function Get-JavaBoundaryDecision {
             if ($abi136Protocol -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP6' 'Strict ABI136 request serialization, native call binding, response parsing, and immutable DTO reconstruction only; all chart projection and series formulas live in Rust.'
             }
-            $businessUi = @('MarketPerformancePeriodV1')
-            if ($businessUi -contains $ClassName) {
-                return New-Decision 'migrate-rust' 'WP1/WP6' 'Display period to lookback-day mapping is still consumed by Java return requests and must move to Rust committed view models.'
-            }
             $uiPresentationState = @(
+                'MarketPerformancePeriodV1',
                 'PriceChartIndicatorV1',
                 'PriceChartPeriodV1',
                 'RuntimeSnapshotDisplayPolicyV1'
             )
             if ($uiPresentationState -contains $ClassName) {
-                return New-Decision 'ui-host-required' 'WP6' 'Pure UI control enum or transient stale-display selection; no market, chart, account, risk, or persistence computation is performed.'
+                return New-Decision 'ui-host-required' 'WP6' 'Pure UI control enum, localized label/cycle order, or transient stale-display selection; lookback windows and market calculations come from Rust.'
             }
             return New-Decision 'ui-host-required' 'WP6' 'Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results.'
         }

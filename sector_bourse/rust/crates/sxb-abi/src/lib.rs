@@ -26,6 +26,7 @@
 //!   ABI139 以无状态单入口组合管理事件、已持久化事件与经济事实并生成生产公开市场信号批次。
 //!   ABI140 以无状态单入口承载玩家诊断命令解析、用法、报告与紧凑失败摘要渲染。
 //!   ABI141 以无状态单入口派生参与者模型 tick 投影、事件应用和闭合规范哈希。
+//!   ABI142 以无状态单入口投影行情周期的回看窗口与 committed 历史样本预算。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -243,6 +244,8 @@ pub const LIVE_BUFFER_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS: jint 
 pub const LIVE_BUFFER_OPERATION_RESOLVE_DIAGNOSTICS: jint = 140;
 /// ABI141：无状态派生参与者模型 tick 投影、事件应用与闭合规范哈希。
 pub const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK: jint = 141;
+/// ABI142：无状态投影行情周期回看窗口与 committed 历史样本预算。
+pub const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE: jint = 142;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -875,6 +878,12 @@ fn dispatch_live_runtime_buffer_operation_inner(
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE if handle_id == 0 => {
+            Ok(live_runtime_handle::project_market_performance_period_profile_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION if handle_id == 0 => {
             Ok(live_runtime_handle::project_market_return_presentation_json(request))
         }
@@ -1429,6 +1438,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI, LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW,
         LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD,
+        LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION,
         LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME,
@@ -1521,6 +1531,10 @@ mod tests {
         assert_eq!(LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT, 71);
         assert_eq!(LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC, 72);
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD, 73);
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE,
+            142
+        );
         assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION, 74);
         assert_eq!(
             LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY,
@@ -1915,6 +1929,34 @@ mod tests {
                 1,
                 LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK,
                 "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn market_period_profile_uses_stateless_abi_142() {
+        assert_eq!(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE,
+            142
+        );
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE,
+            r#"{"period":"YEAR"}"#,
+        )
+        .expect("market period profile response");
+        assert!(response.contains("\"status\":\"PROJECTED\""));
+        assert!(response.contains("\"lookbackDays\":365"));
+        assert!(response.contains("\"historySampleLimit\":366"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE,
+                r#"{"period":"YEAR"}"#,
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
         );

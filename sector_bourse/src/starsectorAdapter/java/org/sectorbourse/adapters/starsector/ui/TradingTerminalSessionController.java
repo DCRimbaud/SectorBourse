@@ -3028,11 +3028,11 @@ final class TradingTerminalSessionController {
     if (cached != null) {
       return cached;
     }
+    StarsectorMarketPerformancePeriodProjectionV1.ProfileV1 periodProfile =
+        MARKET_PERFORMANCE_PERIOD_PROJECTION.profile(marketPerformancePeriod);
     long displayPrice = market.snapshot().cleanMark().raw();
     Optional<List<CommittedPriceSampleV1>> history =
-        readPriceHistoryResult(
-            instrumentId,
-            MARKET_PERFORMANCE_PERIOD_PROJECTION.historySampleLimit(marketPerformancePeriod));
+        readPriceHistoryResult(instrumentId, periodProfile.historySampleLimit());
     if (!history.isPresent()) {
       ViewV1 failed = MARKET_RETURN_PRESENTATION_PROJECTION.historyUnavailable(displayPrice);
       periodReturnSummaries.put(instrumentId, failed);
@@ -3040,7 +3040,7 @@ final class TradingTerminalSessionController {
     }
     OptionalLong reference =
         periodReturnProjection.referencePriceRaw(
-            history.get(), dayId, marketPerformancePeriod.lookbackDays());
+            history.get(), dayId, periodProfile.lookbackDays());
     ViewV1 summary =
         reference.isPresent() && reference.getAsLong() > 0L
             ? MARKET_RETURN_PRESENTATION_PROJECTION.available(displayPrice, reference.getAsLong())

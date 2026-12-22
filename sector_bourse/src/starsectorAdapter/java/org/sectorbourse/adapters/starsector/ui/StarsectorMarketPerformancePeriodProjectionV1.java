@@ -1,6 +1,6 @@
 /*
- * 职责：把行情观察周期枚举名转发给无状态 Rust ABI73，并严格解析历史样本预算。
- * 边界：只编码枚举名、校验协议和映射整数，不执行周/月/季/半年/年预算公式。
+ * 职责：把行情观察周期枚举名转发给无状态 Rust ABI142，并严格解析回看窗口与历史样本预算。
+ * 边界：只编码枚举名、校验协议和映射整数，不执行周/月/季/半年/年窗口或预算公式。
  * 失败语义：畸形协议或未知周期 fail-closed，禁止回退到 Java 预算计算。
  */
 package org.sectorbourse.adapters.starsector.ui;
@@ -22,11 +22,16 @@ final class StarsectorMarketPerformancePeriodProjectionV1 {
   private static final Set<String> RESULT_FIELDS =
       Collections.unmodifiableSet(
           new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "historySampleLimit", "diagnosticCode")));
+              Arrays.asList(
+                  "schemaVersion",
+                  "status",
+                  "lookbackDays",
+                  "historySampleLimit",
+                  "diagnosticCode")));
 
   static final StarsectorMarketPerformancePeriodProjectionV1 INSTANCE =
       new StarsectorMarketPerformancePeriodProjectionV1(
-          SectorBourseNativeBridge::projectMarketPerformancePeriod);
+          SectorBourseNativeBridge::projectMarketPerformancePeriodProfile);
 
   private final UnaryOperator<String> nativeCall;
 
@@ -34,7 +39,7 @@ final class StarsectorMarketPerformancePeriodProjectionV1 {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
-  int historySampleLimit(MarketPerformancePeriodV1 period) {
+  ProfileV1 profile(MarketPerformancePeriodV1 period) {
     Objects.requireNonNull(period, "period");
     return parseResponse(nativeCall.apply(requestJson(period.name())));
   }
@@ -43,7 +48,7 @@ final class StarsectorMarketPerformancePeriodProjectionV1 {
     return "{\"period\":\"" + Objects.requireNonNull(periodName, "periodName") + "\"}";
   }
 
-  static int parseResponse(String response) {
+  static ProfileV1 parseResponse(String response) {
     if (response == null) {
       throw new IllegalStateException("market period response is null");
     }
@@ -61,21 +66,51 @@ final class StarsectorMarketPerformancePeriodProjectionV1 {
       throw new IllegalStateException("market period response schema is unsupported");
     }
     Object status = root.get("status");
+    Object lookback = root.get("lookbackDays");
     Object limit = root.get("historySampleLimit");
     Object diagnostic = root.get("diagnosticCode");
     if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty() || limit != null) {
+      if (!(diagnostic instanceof String)
+          || ((String) diagnostic).isEmpty()
+          || lookback != null
+          || limit != null) {
         throw new IllegalStateException("market period failure payload is inconsistent");
       }
       throw new IllegalArgumentException((String) diagnostic);
     }
     if (!"PROJECTED".equals(status)
         || diagnostic != null
+        || !(lookback instanceof Long)
+        || ((Long) lookback).longValue() <= 0L
+        || ((Long) lookback).longValue() > Integer.MAX_VALUE
         || !(limit instanceof Long)
         || ((Long) limit).longValue() <= 0L
-        || ((Long) limit).longValue() > Integer.MAX_VALUE) {
+        || ((Long) limit).longValue() > Integer.MAX_VALUE
+        || ((Long) lookback).longValue() >= ((Long) limit).longValue()) {
       throw new IllegalStateException("market period projected payload is inconsistent");
     }
-    return ((Long) limit).intValue();
+    return new ProfileV1(((Long) lookback).intValue(), ((Long) limit).intValue());
+  }
+
+  /** Rust 投影出的周期回看天数与历史样本预算。 */
+  static final class ProfileV1 {
+    private final int lookbackDays;
+    private final int historySampleLimit;
+
+    private ProfileV1(int lookbackDays, int historySampleLimit) {
+      if (lookbackDays <= 0 || historySampleLimit <= lookbackDays) {
+        throw new IllegalArgumentException("market period profile must preserve window ordering");
+      }
+      this.lookbackDays = lookbackDays;
+      this.historySampleLimit = historySampleLimit;
+    }
+
+    int lookbackDays() {
+      return lookbackDays;
+    }
+
+    int historySampleLimit() {
+      return historySampleLimit;
+    }
   }
 }

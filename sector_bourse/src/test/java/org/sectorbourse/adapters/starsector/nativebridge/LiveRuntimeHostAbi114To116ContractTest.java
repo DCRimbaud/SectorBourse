@@ -101,6 +101,9 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertEquals(140, bridge.getField("LIVE_OPERATION_RESOLVE_DIAGNOSTICS").getInt(null));
     assertEquals(
         141, bridge.getField("LIVE_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK").getInt(null));
+    assertEquals(
+        142,
+        bridge.getField("LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE").getInt(null));
 
     Method bootstrap = bridge.getMethod("bootstrapHostRuntimeBuffered", String.class);
     Method readView =

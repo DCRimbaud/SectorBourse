@@ -99,6 +99,8 @@ mod market_day_open_quote;
 mod market_liquidity_bootstrap;
 #[path = "live_runtime_market_performance_period.rs"]
 mod market_performance_period;
+#[path = "live_runtime_market_performance_period_profile.rs"]
+mod market_performance_period_profile;
 #[path = "live_runtime_market_period_return.rs"]
 mod market_period_return;
 #[path = "live_runtime_market_price_transition.rs"]
@@ -202,6 +204,7 @@ pub(crate) use market_advance::advance_market_session;
 pub(crate) use market_day_open_quote::evaluate_json as calculate_market_day_open_quote_json;
 pub(crate) use market_liquidity_bootstrap::calculate_json as calculate_market_liquidity_bootstrap_json;
 pub(crate) use market_performance_period::project_json as project_market_performance_period_json;
+pub(crate) use market_performance_period_profile::project_profile_json as project_market_performance_period_profile_json;
 pub(crate) use market_period_return::reference_price_json;
 pub(crate) use market_price_transition::evaluate_json as transition_market_price_json;
 pub(crate) use market_return_presentation::project_json as project_market_return_presentation_json;
