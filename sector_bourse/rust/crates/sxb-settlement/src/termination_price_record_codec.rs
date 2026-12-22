@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   样本排序、窗口边界和哈希字段必须与冻结兼容向量一致。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-22 23:11:17 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
 use sxb_types::{Price, RatePpm};
@@ -279,6 +279,7 @@ fn parse_reason_code(value: &str) -> Result<TerminationPriceReasonCodeV1, Settle
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settlement_codec_corruption_matrix::{canonical_round_trip, exercise_codec};
 
     const JSON: &str =
         include_str!("../../../fixtures/settlement/termination-price-record-v1.json");
@@ -314,5 +315,17 @@ mod tests {
             1,
         );
         assert!(decode_termination_price_record(&unknown).is_err());
+    }
+
+    #[test]
+    fn deferred_price_record_stays_canonical_or_rejects_fixed_seed_corruption(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let source = JSON.trim_end_matches(['\r', '\n']);
+        exercise_codec("price-record/deferred", source, |candidate| {
+            canonical_round_trip(
+                decode_termination_price_record(candidate),
+                encode_termination_price_record,
+            )
+        })
     }
 }
