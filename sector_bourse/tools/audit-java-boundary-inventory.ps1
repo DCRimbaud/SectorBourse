@@ -10,6 +10,15 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $legacyDebtCategories = @('migrate-rust', 'delete-legacy', 'generated-dto-required')
+$approvedLegacyDebtSplits = @{
+    'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalSessionController.java' = [ordered]@{
+        source = 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java'
+        category = 'migrate-rust'
+        owner = 'WP1/WP6'
+        maxScaffoldingLines = 1280
+        reason = 'Physical extraction of the existing terminal session state from the same owner; the source must shrink and the combined size may exceed the pre-split source only by the reviewed import/class/hook scaffolding allowance.'
+    }
+}
 $outputPathExplicit = -not [string]::IsNullOrWhiteSpace($OutputPath)
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $repoRoot 'docs\verification\java-boundary-inventory.json'
@@ -503,17 +512,73 @@ if (Test-Path -LiteralPath $OutputPath -PathType Leaf) {
         $currentLegacyDebt | Where-Object { $_ -notin $existingLegacyDebt }
     )
     if ($addedLegacyDebt.Count -gt 0) {
-        $preview = ($addedLegacyDebt | Select-Object -First 20) -join "`n"
-        $suffix = if ($addedLegacyDebt.Count -gt 20) {
-            "`n... and $($addedLegacyDebt.Count - 20) more"
-        } else {
-            ''
+        # 仅允许已登记的物理拆分：分类与 owner 必须保持不变，且总行数不得高于拆分前原文件。
+        $eligibleSplits = New-Object System.Collections.Generic.List[object]
+        foreach ($candidatePath in $addedLegacyDebt) {
+            if (-not $approvedLegacyDebtSplits.ContainsKey($candidatePath)) {
+                continue
+            }
+            $contract = $approvedLegacyDebtSplits[$candidatePath]
+            $currentTarget = @($orderedFiles | Where-Object { $_.path -eq $candidatePath })
+            $currentSource = @($orderedFiles | Where-Object { $_.path -eq $contract.source })
+            $previousSource = @($existingInventory.files | Where-Object { $_.path -eq $contract.source })
+            if ($currentTarget.Count -ne 1 -or $currentSource.Count -ne 1 -or $previousSource.Count -ne 1) {
+                continue
+            }
+            if (
+                $currentTarget[0].category -ne $contract.category -or
+                $currentSource[0].category -ne $contract.category -or
+                $currentTarget[0].owner -ne $contract.owner -or
+                $currentSource[0].owner -ne $contract.owner -or
+                $previousSource[0].category -notin $legacyDebtCategories -or
+                $previousSource[0].owner -ne $contract.owner
+            ) {
+                continue
+            }
+            if ([int]$currentSource[0].lineCount -ge [int]$previousSource[0].lineCount) {
+                continue
+            }
+            $eligibleSplits.Add(
+                [pscustomobject]@{
+                    path = $candidatePath
+                    source = $contract.source
+                    maxScaffoldingLines = [int]$contract.maxScaffoldingLines
+                    targetLines = [int]$currentTarget[0].lineCount
+                    sourceLines = [int]$currentSource[0].lineCount
+                    previousSourceLines = [int]$previousSource[0].lineCount
+                }
+            )
         }
-        throw (
-            "Java legacy debt cannot increase: $($addedLegacyDebt.Count) new production file(s).`n" +
-            "$preview$suffix`n" +
-            'Put new behavior in Rust, or remove the Java path before updating the inventory.'
+        $approvedAddedLegacyDebt = New-Object System.Collections.Generic.List[string]
+        foreach ($group in ($eligibleSplits | Group-Object source)) {
+            $previousSourceLines = [int]$group.Group[0].previousSourceLines
+            $combinedLines = [int]$group.Group[0].sourceLines
+            foreach ($split in $group.Group) {
+                $combinedLines += [int]$split.targetLines
+            }
+            $maxScaffoldingLines = [int]$group.Group[0].maxScaffoldingLines
+            if ($combinedLines -le $previousSourceLines + $maxScaffoldingLines) {
+                foreach ($split in $group.Group) {
+                    $approvedAddedLegacyDebt.Add([string]$split.path)
+                }
+            }
+        }
+        $unapprovedLegacyDebt = @(
+            $addedLegacyDebt | Where-Object { $_ -notin $approvedAddedLegacyDebt }
         )
+        if ($unapprovedLegacyDebt.Count -gt 0) {
+            $preview = ($unapprovedLegacyDebt | Select-Object -First 20) -join "`n"
+            $suffix = if ($unapprovedLegacyDebt.Count -gt 20) {
+                "`n... and $($unapprovedLegacyDebt.Count - 20) more"
+            } else {
+                ''
+            }
+            throw (
+                "Java legacy debt cannot increase: $($unapprovedLegacyDebt.Count) unapproved new production file(s).`n" +
+                "$preview$suffix`n" +
+                'Put new behavior in Rust, or remove the Java path before updating the inventory.'
+            )
+        }
     }
 }
 

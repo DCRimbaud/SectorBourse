@@ -315,6 +315,11 @@ function Get-MaxBoundaryRecords {
                 $classification = 'transport'
                 $reason = 'Compression codec window constants bound one encoded block, not business collection size.'
             } elseif (
+                $pathAndName -match 'src/main/java/org/sectorbourse/diagnostics/CompactFailureDiagnosticV1\.java::MAX_FAILURE_TYPE_NODES$'
+            ) {
+                $classification = 'transport'
+                $reason = 'This bounds the flattened Throwable cause chain carried in one ABI140 failure diagnostic request; it never limits stored business state.'
+            } elseif (
                 $pathAndName -match 'rust/crates/sxb-incident/src/(codec|redaction)\.rs::MAX_(SECTIONS|ACTION_RING_CAPACITY)$' -or
                 $pathAndName -match 'rust/crates/sxb-protocol/src/fragment\.rs::DEFAULT_MAX_CHUNKS$' -or
                 $pathAndName -match 'rust/crates/sxb-protocol/src/generated/sxb_protocol_generated\.rs::(ENUM_MAX[A-Z0-9_]*|VT_MAX_SUPPORTED_SCHEMA_VERSION)$' -or
