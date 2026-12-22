@@ -57,7 +57,36 @@ public final class GameMarketConditionObservation {
     this.displayName = optionalDisplayName(displayName);
     this.relatedCommodityIds = normalizedIds(relatedCommodityIds, "relatedCommodityIds");
     this.tags = normalizedTags(tags);
-    this.sourceHash = GameObservationHash.marketCondition(this);
+    this.sourceHash = null;
+  }
+
+  private GameMarketConditionObservation(
+      String conditionId,
+      String instanceId,
+      String sourceModId,
+      String displayName,
+      List<String> relatedCommodityIds,
+      List<String> tags,
+      String sourceHash) {
+    this.conditionId = conditionId;
+    this.instanceId = instanceId;
+    this.sourceModId = sourceModId;
+    this.displayName = displayName;
+    this.relatedCommodityIds = relatedCommodityIds;
+    this.tags = tags;
+    this.sourceHash = requireProjectedSourceHash(sourceHash);
+  }
+
+  /** 返回绑定 Rust 投影来源哈希的新不可变观察。 */
+  GameMarketConditionObservation withProjectedSourceHash(String projectedSourceHash) {
+    return new GameMarketConditionObservation(
+        conditionId,
+        instanceId,
+        sourceModId,
+        displayName,
+        relatedCommodityIds,
+        tags,
+        projectedSourceHash);
   }
 
   public String conditionId() {
@@ -91,7 +120,25 @@ public final class GameMarketConditionObservation {
   }
 
   public String sourceHash() {
+    if (sourceHash == null) {
+      throw new IllegalStateException(
+          "market condition observation source hash must be projected by Rust ABI138");
+    }
     return sourceHash;
+  }
+
+  private static String requireProjectedSourceHash(String value) {
+    if (value == null || value.length() != 64) {
+      throw new IllegalArgumentException("sourceHash must be 64 lower-case hexadecimal characters");
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+        throw new IllegalArgumentException(
+            "sourceHash must be 64 lower-case hexadecimal characters");
+      }
+    }
+    return value;
   }
 
   private static String requireStableId(String value, String field) {

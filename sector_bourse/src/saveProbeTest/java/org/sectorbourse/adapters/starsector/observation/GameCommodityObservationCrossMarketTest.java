@@ -15,14 +15,25 @@ import org.junit.jupiter.api.Test;
 /** 商品跨市场观察 DTO 测试。 */
 class GameCommodityObservationCrossMarketTest {
   @Test
-  void crossMarketEvidenceRoundTripsAndChangesTheSourceHash() {
+  void crossMarketEvidenceRoundTripsAndRequiresRustProjectedSourceHash() {
     GameCommodityObservation baseline = observation(OptionalLong.empty(), OptionalLong.empty());
     GameCommodityObservation enriched =
         observation(OptionalLong.of(250_000L), OptionalLong.of(1_235_000L));
 
     assertEquals(250_000L, enriched.exportMarketSharePpm().getAsLong());
     assertEquals(1_235_000L, enriched.marketValueRaw().getAsLong());
-    assertNotEquals(baseline.sourceHash(), enriched.sourceHash());
+    assertThrows(IllegalStateException.class, baseline::sourceHash);
+    GameCommodityObservation projected =
+        baseline.withProjectedSourceHash(
+            "59214e5da9bce9434d7b6417d5470b76c51af26b06710d0e2f4266e0a0d0b240");
+    assertEquals(
+        "59214e5da9bce9434d7b6417d5470b76c51af26b06710d0e2f4266e0a0d0b240", projected.sourceHash());
+    assertNotEquals(
+        projected.sourceHash(),
+        projected
+            .withProjectedSourceHash(
+                "bb0a3fcc0056c9ac32b3e094e10b3253f63fb2a7d8070ccdf9591958133bc1e9")
+            .sourceHash());
   }
 
   @Test

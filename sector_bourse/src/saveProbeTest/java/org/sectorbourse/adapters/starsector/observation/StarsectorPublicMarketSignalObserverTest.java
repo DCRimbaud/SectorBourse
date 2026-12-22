@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.persistence.memory.StrictJson;
 
 /** 公开市场信号观察器测试。 */
 class StarsectorPublicMarketSignalObserverTest {
@@ -42,8 +43,7 @@ class StarsectorPublicMarketSignalObserverTest {
                 priceUpdate(firstMarket, commodity("ore")),
                 priceUpdate(secondMarket, commodity("ore"))));
 
-    List<GamePublicEventObservation> observed =
-        new StarsectorPublicMarketSignalObserver().observe(sector(event));
+    List<GamePublicEventObservation> observed = observer().observe(sector(event));
 
     assertEquals(2, observed.size());
     assertEquals("market-a", observed.get(0).marketId());
@@ -75,8 +75,7 @@ class StarsectorPublicMarketSignalObserverTest {
             Arrays.asList(
                 priceUpdate(target, commodity("ore")), priceUpdate(unrelated, commodity("fuel"))));
 
-    List<GamePublicEventObservation> observed =
-        new StarsectorPublicMarketSignalObserver().observe(sector(event));
+    List<GamePublicEventObservation> observed = observer().observe(sector(event));
 
     assertEquals(1, observed.size());
     assertEquals("market-a", observed.get(0).marketId());
@@ -95,11 +94,41 @@ class StarsectorPublicMarketSignalObserverTest {
             Collections.<String>emptyList(),
             Collections.singletonList(priceUpdate(updateMarket, commodity("ore"))));
 
-    List<GamePublicEventObservation> observed =
-        new StarsectorPublicMarketSignalObserver().observe(sector(event));
+    List<GamePublicEventObservation> observed = observer().observe(sector(event));
 
     assertEquals(1, observed.size());
     assertEquals("hegemony", observed.get(0).factionId());
+  }
+
+  private static StarsectorPublicMarketSignalObserver observer() {
+    GameObservationSourceProjectionV1 projector =
+        new GameObservationSourceProjectionV1(
+            request -> {
+              Map<String, Object> root = StrictJson.parseObject(request);
+              List<?> updates = (List<?>) root.get("priceUpdates");
+              StringBuilder response = new StringBuilder();
+              response
+                  .append("{\"schemaVersion\":1,\"status\":\"PROJECTED\",\"diagnosticCode\":null,")
+                  .append("\"classification\":null,\"companyDayObservation\":null,")
+                  .append(
+                      "\"sourceProjection\":{\"industries\":[],\"commodities\":[],"
+                          + "\"conditions\":[],\"priceUpdates\":[");
+              for (int index = 0; index < updates.size(); index++) {
+                if (index > 0) {
+                  response.append(',');
+                }
+                response.append("{\"sourceHash\":\"").append(hash(index)).append("\"}");
+              }
+              response.append("],\"markets\":[]}}");
+              return response.toString();
+            });
+    return new StarsectorPublicMarketSignalObserver(projector);
+  }
+
+  private static String hash(int index) {
+    char[] characters = new char[64];
+    Arrays.fill(characters, (char) ('a' + index));
+    return new String(characters);
   }
 
   private static SectorAPI sector(CampaignEventPlugin event) {

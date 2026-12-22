@@ -1,7 +1,7 @@
 /*
- * 职责：冻结一个可见市场的身份、稳定性、收入、工业、商品和 source hash。
+ * 职责：冻结一个可见市场的身份、稳定性、收入、工业、商品和 Rust 投影 source hash。
  * 边界：稳定性/收入保留原始定点单位，OptionalLong 区分缺失与零；不持有可变市场引用。
- * 不变量：标签去重排序，工业/商品顺序由观察器固定，哈希覆盖同一 field order；所有列表在构造时冻结，读取不再复制。
+ * 不变量：标签去重排序，工业/商品顺序由观察器固定，来源哈希由 Rust ABI138 按固定 field order 投影。
  * 最近修改：2026-12-13。
  */
 package org.sectorbourse.adapters.starsector.observation;
@@ -17,8 +17,8 @@ import java.util.TreeSet;
 /**
  * 一个可见战役市场的不可变只读投影。
  *
- * <p>数值保留观测单位（稳定性为千分之一，收入为万分之一信用点），可选值区分“无数据”和零。标签排序， 工业/商品列表按调用方提供的稳定顺序复制，并由 {@link
- * GameObservationHash} 以固定 field order 生成 source hash； 类型不持有市场 API 引用。
+ * <p>数值保留观测单位（稳定性为千分之一，收入为万分之一信用点），可选值区分“无数据”和零。标签排序， 工业/商品列表按调用方提供的稳定顺序复制；source hash 来自 Rust
+ * ABI138 投影，类型不持有市场 API 引用。
  */
 public final class GameMarketObservation {
   /** 稳定市场标识。 */
@@ -78,7 +78,7 @@ public final class GameMarketObservation {
   /** 按条件 ID 和实例 token 排序的市场条件观察。 */
   private final List<GameMarketConditionObservation> conditions;
 
-  /** 固定 field order 计算的市场 source hash。 */
+  /** Rust ABI138 投影返回的市场 source hash；尚未投影时为空。 */
   private final String sourceHash;
 
   /** 构造不含工业/商品明细的兼容投影。 */
@@ -210,7 +210,85 @@ public final class GameMarketObservation {
         Collections.unmodifiableList(
             new ArrayList<GameMarketConditionObservation>(
                 Objects.requireNonNull(conditions, "conditions")));
-    this.sourceHash = GameObservationHash.market(this);
+    this.sourceHash = null;
+  }
+
+  private GameMarketObservation(
+      String marketId,
+      String name,
+      String factionId,
+      String factionName,
+      int size,
+      boolean playerOwned,
+      OptionalLong stabilityMilli,
+      OptionalLong netIncomeMinorUnits,
+      OptionalLong grossIncomeMinorUnits,
+      OptionalLong exportIncomeMinorUnits,
+      OptionalLong industryIncomeMinorUnits,
+      OptionalLong industryUpkeepMinorUnits,
+      List<String> tags,
+      List<String> industryNames,
+      List<String> industryIds,
+      int economicCommodityCount,
+      List<GameIndustryObservation> industries,
+      List<GameCommodityObservation> commodities,
+      List<GameMarketConditionObservation> conditions,
+      String sourceHash) {
+    this.marketId = marketId;
+    this.name = name;
+    this.factionId = factionId;
+    this.factionName = factionName;
+    this.size = size;
+    this.playerOwned = playerOwned;
+    this.stabilityMilli = stabilityMilli;
+    this.netIncomeMinorUnits = netIncomeMinorUnits;
+    this.grossIncomeMinorUnits = grossIncomeMinorUnits;
+    this.exportIncomeMinorUnits = exportIncomeMinorUnits;
+    this.industryIncomeMinorUnits = industryIncomeMinorUnits;
+    this.industryUpkeepMinorUnits = industryUpkeepMinorUnits;
+    this.tags = tags;
+    this.industryNames = industryNames;
+    this.industryIds = industryIds;
+    this.economicCommodityCount = economicCommodityCount;
+    this.industries = industries;
+    this.commodities = commodities;
+    this.conditions = conditions;
+    this.sourceHash = requireProjectedSourceHash(sourceHash);
+  }
+
+  /** 返回绑定 Rust 已投影子观察和来源哈希的新不可变市场观察。 */
+  GameMarketObservation withProjectedSources(
+      List<GameIndustryObservation> projectedIndustries,
+      List<GameCommodityObservation> projectedCommodities,
+      List<GameMarketConditionObservation> projectedConditions,
+      String projectedSourceHash) {
+    return new GameMarketObservation(
+        marketId,
+        name,
+        factionId,
+        factionName,
+        size,
+        playerOwned,
+        stabilityMilli,
+        netIncomeMinorUnits,
+        grossIncomeMinorUnits,
+        exportIncomeMinorUnits,
+        industryIncomeMinorUnits,
+        industryUpkeepMinorUnits,
+        tags,
+        industryNames,
+        industryIds,
+        economicCommodityCount,
+        Collections.unmodifiableList(
+            new ArrayList<GameIndustryObservation>(
+                Objects.requireNonNull(projectedIndustries, "projectedIndustries"))),
+        Collections.unmodifiableList(
+            new ArrayList<GameCommodityObservation>(
+                Objects.requireNonNull(projectedCommodities, "projectedCommodities"))),
+        Collections.unmodifiableList(
+            new ArrayList<GameMarketConditionObservation>(
+                Objects.requireNonNull(projectedConditions, "projectedConditions"))),
+        projectedSourceHash);
   }
 
   public String marketId() {
@@ -316,7 +394,25 @@ public final class GameMarketObservation {
   }
 
   public String sourceHash() {
+    if (sourceHash == null) {
+      throw new IllegalStateException(
+          "market observation source hash must be projected by Rust ABI138");
+    }
     return sourceHash;
+  }
+
+  private static String requireProjectedSourceHash(String value) {
+    if (value == null || value.length() != 64) {
+      throw new IllegalArgumentException("sourceHash must be 64 lower-case hexadecimal characters");
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+        throw new IllegalArgumentException(
+            "sourceHash must be 64 lower-case hexadecimal characters");
+      }
+    }
+    return value;
   }
 
   private static List<String> immutableSorted(List<String> values, String label) {

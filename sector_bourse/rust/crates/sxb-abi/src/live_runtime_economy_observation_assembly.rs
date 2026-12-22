@@ -1,7 +1,8 @@
-//! 经济分类与公司日观察装配的无状态 ABI138。
+//! 经济分类、游戏观察来源哈希/停产证据合并与公司日观察装配的无状态 ABI138。
 //!
 //! 职责：严格解析原始市场、已分类批次、完整性计数、公司覆盖、目录、投影政策与可选启动 fallback，
-//! 调用 `sxb-application` 单入口，返回分类批次或 ABI117/ABI114 可直接消费的公司日观察对象。
+//! 并批量投影五类游戏观察来源哈希与逐工业停产证据；调用 `sxb-application` 单入口，返回分类批次、
+//! 来源投影或 ABI117/ABI114 可直接消费的公司日观察对象。
 //! 边界：只接受 handle 0，不读取 live handle、游戏 API、文件或持久化状态。
 //! 失败语义：未知、重复、缺失、错误类型或显式空值违反协议时返回稳定诊断，不返回半成品。
 
@@ -15,13 +16,18 @@ use super::live_runtime_handle::economy_company_projection::{
 use serde::{Deserialize, Deserializer, Serialize};
 use sxb_application::{
     assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
-    classify_economy_market_observations, EconomyCompanyBootstrapFallbackFactV1,
-    EconomyCompanyCoverageFactV1, EconomyCompanyDayObservationAssemblyV1,
-    EconomyCompanyProjectionPolicyFactV1, EconomyHostCommodityObservationV1,
-    EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1, EconomyIndustryKindV1,
-    EconomyObservationCompletenessFactV1, EconomySectorClassificationBatchProjectionV1,
-    EconomySectorClassificationResultProjectionV1, EconomySectorRoleV1,
-    FallbackCompanyObservationIdentityFactV1,
+    classify_economy_market_observations, project_game_observation_sources_v1,
+    EconomyCompanyBootstrapFallbackFactV1, EconomyCompanyCoverageFactV1,
+    EconomyCompanyDayObservationAssemblyV1, EconomyCompanyProjectionPolicyFactV1,
+    EconomyHostCommodityObservationV1, EconomyHostIndustryObservationV1,
+    EconomyHostMarketObservationV1, EconomyIndustryKindV1, EconomyObservationCompletenessFactV1,
+    EconomySectorClassificationBatchProjectionV1, EconomySectorClassificationResultProjectionV1,
+    EconomySectorRoleV1, FallbackCompanyObservationIdentityFactV1,
+    GameCommodityObservationSourceV1, GameIndustryObservationSourceV1,
+    GameMarketConditionObservationSourceV1, GameMarketObservationSourceV1,
+    GameObservationSourcesProjectionV1, GameObservationSourcesV1,
+    GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1,
+    IndustryDisruptionEvidenceSourceOutcomeV1, IndustryDisruptionEvidenceSourceV1,
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
@@ -79,6 +85,13 @@ enum Request {
         projection_policy: ProjectionPolicyRequest,
         #[serde(default, deserialize_with = "deserialize_present_nullable")]
         bootstrap_fallback: Option<PresentNullable<BootstrapFallbackRequest>>,
+    },
+    ProjectObservationSources {
+        industries: Vec<ObservationIndustryRequest>,
+        commodities: Vec<ObservationCommodityRequest>,
+        conditions: Vec<ObservationConditionRequest>,
+        price_updates: Vec<ObservationPriceUpdateRequest>,
+        markets: Vec<ObservationMarketRequest>,
     },
 }
 
@@ -222,6 +235,137 @@ struct BootstrapFallbackRequest {
     player_owned: bool,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationIndustryRequest {
+    id: String,
+    source_mod_id: String,
+    tags: Vec<String>,
+    industry: bool,
+    structure: bool,
+    other: bool,
+    functional: bool,
+    disrupted: bool,
+    building: bool,
+    upgrading: bool,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    upkeep_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    disrupted_days_milli: Option<PresentNullable<i64>>,
+    supply_commodity_ids: Vec<String>,
+    demand_commodity_ids: Vec<String>,
+    evidence_sources: Vec<ObservationEvidenceSourceRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "status",
+    rename_all = "SCREAMING_SNAKE_CASE",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum ObservationEvidenceSourceRequest {
+    Value {
+        source_id: String,
+        #[serde(default, deserialize_with = "deserialize_present_nullable")]
+        permanent_damage_minor_units: Option<PresentNullable<i64>>,
+        #[serde(default, deserialize_with = "deserialize_present_nullable")]
+        restart_cost_minor_units: Option<PresentNullable<i64>>,
+    },
+    Unavailable {
+        source_id: String,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationCommodityRequest {
+    id: String,
+    source_mod_id: String,
+    tags: Vec<String>,
+    available_units: i32,
+    max_supply_units: i32,
+    max_demand_units: i32,
+    stockpile_units: i64,
+    base_price_raw: i64,
+    supply_price_raw: i64,
+    demand_price_raw: i64,
+    export_income: i32,
+    demand_value: i32,
+    deficit_units: i32,
+    excess_units: i32,
+    illegal: bool,
+    supply_legal: bool,
+    demand_legal: bool,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    export_market_share_ppm: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    market_value_share_ppm: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    max_export_global: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    max_export_for_faction: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    market_value_raw: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    market_value_outside_faction_raw: Option<PresentNullable<i64>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationConditionRequest {
+    condition_id: String,
+    instance_id: String,
+    source_mod_id: String,
+    related_commodity_ids: Vec<String>,
+    tags: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationPriceUpdateRequest {
+    market_id: String,
+    commodity_id: String,
+    state: String,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    supply_price_raw: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    demand_price_raw: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    demand_raw: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    available_raw: Option<PresentNullable<i64>>,
+    timestamp: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationMarketRequest {
+    market_id: String,
+    faction_id: String,
+    size: i32,
+    player_owned: bool,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    stability_milli: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    net_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    gross_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    export_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    industry_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    industry_upkeep_minor_units: Option<PresentNullable<i64>>,
+    tags: Vec<String>,
+    industry_ids: Vec<String>,
+    industry_refs: Vec<u32>,
+    commodity_refs: Vec<u32>,
+    condition_refs: Vec<u32>,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Response {
@@ -230,6 +374,8 @@ struct Response {
     diagnostic_code: Option<&'static str>,
     classification: Option<ClassificationBatchView>,
     company_day_observation: Option<CompanyDayObservationView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source_projection: Option<SourceProjectionView>,
 }
 
 impl Response {
@@ -240,6 +386,7 @@ impl Response {
             diagnostic_code: Some(diagnostic_code),
             classification: None,
             company_day_observation: None,
+            source_projection: None,
         }
     }
 
@@ -250,6 +397,7 @@ impl Response {
             diagnostic_code: None,
             classification: Some(classification),
             company_day_observation: None,
+            source_projection: None,
         }
     }
 
@@ -260,6 +408,7 @@ impl Response {
             diagnostic_code: None,
             classification: None,
             company_day_observation: Some(observation),
+            source_projection: None,
         }
     }
 
@@ -270,8 +419,88 @@ impl Response {
             diagnostic_code: None,
             classification: None,
             company_day_observation: Some(observation),
+            source_projection: None,
         }
     }
+
+    fn projected(projection: SourceProjectionView) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            diagnostic_code: None,
+            classification: None,
+            company_day_observation: None,
+            source_projection: Some(projection),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceProjectionView {
+    industries: Vec<ProjectedIndustryView>,
+    commodities: Vec<ProjectedHashView>,
+    conditions: Vec<ProjectedHashView>,
+    price_updates: Vec<ProjectedHashView>,
+    markets: Vec<ProjectedHashView>,
+}
+
+impl SourceProjectionView {
+    fn from_projection(projection: GameObservationSourcesProjectionV1) -> Self {
+        Self {
+            industries: projection
+                .industries
+                .into_iter()
+                .map(|industry| ProjectedIndustryView {
+                    source_hash: industry.source_hash,
+                    permanent_damage_minor_units: industry.evidence.permanent_damage_minor_units,
+                    restart_cost_minor_units: industry.evidence.restart_cost_minor_units,
+                })
+                .collect(),
+            commodities: projection
+                .commodities
+                .into_iter()
+                .map(|item| ProjectedHashView {
+                    source_hash: item.source_hash,
+                })
+                .collect(),
+            conditions: projection
+                .conditions
+                .into_iter()
+                .map(|item| ProjectedHashView {
+                    source_hash: item.source_hash,
+                })
+                .collect(),
+            price_updates: projection
+                .price_updates
+                .into_iter()
+                .map(|item| ProjectedHashView {
+                    source_hash: item.source_hash,
+                })
+                .collect(),
+            markets: projection
+                .markets
+                .into_iter()
+                .map(|item| ProjectedHashView {
+                    source_hash: item.source_hash,
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectedIndustryView {
+    source_hash: String,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectedHashView {
+    source_hash: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -827,7 +1056,191 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 CompanyDayObservationView::try_from_initialization(assembly)?,
             ))
         }
+        Request::ProjectObservationSources {
+            industries,
+            commodities,
+            conditions,
+            price_updates,
+            markets,
+        } => {
+            let input = GameObservationSourcesV1 {
+                industries: industries
+                    .into_iter()
+                    .map(prepare_observation_industry)
+                    .collect::<Result<Vec<_>, _>>()?,
+                commodities: commodities
+                    .into_iter()
+                    .map(prepare_observation_commodity)
+                    .collect::<Result<Vec<_>, _>>()?,
+                conditions: conditions
+                    .into_iter()
+                    .map(prepare_observation_condition)
+                    .collect(),
+                price_updates: price_updates
+                    .into_iter()
+                    .map(prepare_observation_price_update)
+                    .collect::<Result<Vec<_>, _>>()?,
+                markets: markets
+                    .into_iter()
+                    .map(prepare_observation_market)
+                    .collect::<Result<Vec<_>, _>>()?,
+            };
+            let projection = project_game_observation_sources_v1(&input)
+                .map_err(|error| error.diagnostic_code())?;
+            Ok(Response::projected(SourceProjectionView::from_projection(
+                projection,
+            )))
+        }
     }
+}
+
+fn prepare_observation_industry(
+    request: ObservationIndustryRequest,
+) -> Result<GameIndustryObservationSourceV1, &'static str> {
+    let evidence_sources = request
+        .evidence_sources
+        .into_iter()
+        .map(prepare_observation_evidence_source)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(GameIndustryObservationSourceV1 {
+        id: request.id,
+        source_mod_id: request.source_mod_id,
+        tags: request.tags,
+        industry: request.industry,
+        structure: request.structure,
+        other: request.other,
+        functional: request.functional,
+        disrupted: request.disrupted,
+        building: request.building,
+        upgrading: request.upgrading,
+        income_minor_units: required_nullable(request.income_minor_units)?,
+        upkeep_minor_units: required_nullable(request.upkeep_minor_units)?,
+        disrupted_days_milli: required_nullable(request.disrupted_days_milli)?,
+        supply_commodity_ids: request.supply_commodity_ids,
+        demand_commodity_ids: request.demand_commodity_ids,
+        evidence_sources,
+    })
+}
+
+fn prepare_observation_evidence_source(
+    request: ObservationEvidenceSourceRequest,
+) -> Result<IndustryDisruptionEvidenceSourceV1, &'static str> {
+    match request {
+        ObservationEvidenceSourceRequest::Value {
+            source_id,
+            permanent_damage_minor_units,
+            restart_cost_minor_units,
+        } => Ok(IndustryDisruptionEvidenceSourceV1 {
+            source_id,
+            outcome: IndustryDisruptionEvidenceSourceOutcomeV1::Value {
+                permanent_damage_minor_units: required_nullable(permanent_damage_minor_units)?,
+                restart_cost_minor_units: required_nullable(restart_cost_minor_units)?,
+            },
+        }),
+        ObservationEvidenceSourceRequest::Unavailable { source_id } => {
+            Ok(IndustryDisruptionEvidenceSourceV1 {
+                source_id,
+                outcome: IndustryDisruptionEvidenceSourceOutcomeV1::Unavailable,
+            })
+        }
+    }
+}
+
+fn prepare_observation_commodity(
+    request: ObservationCommodityRequest,
+) -> Result<GameCommodityObservationSourceV1, &'static str> {
+    Ok(GameCommodityObservationSourceV1 {
+        id: request.id,
+        source_mod_id: request.source_mod_id,
+        tags: request.tags,
+        available_units: request.available_units,
+        max_supply_units: request.max_supply_units,
+        max_demand_units: request.max_demand_units,
+        stockpile_units: request.stockpile_units,
+        base_price_raw: request.base_price_raw,
+        supply_price_raw: request.supply_price_raw,
+        demand_price_raw: request.demand_price_raw,
+        export_income: request.export_income,
+        demand_value: request.demand_value,
+        deficit_units: request.deficit_units,
+        excess_units: request.excess_units,
+        illegal: request.illegal,
+        supply_legal: request.supply_legal,
+        demand_legal: request.demand_legal,
+        export_market_share_ppm: required_nullable(request.export_market_share_ppm)?,
+        market_value_share_ppm: required_nullable(request.market_value_share_ppm)?,
+        max_export_global: required_nullable(request.max_export_global)?,
+        max_export_for_faction: required_nullable(request.max_export_for_faction)?,
+        market_value_raw: required_nullable(request.market_value_raw)?,
+        market_value_outside_faction_raw: required_nullable(
+            request.market_value_outside_faction_raw,
+        )?,
+    })
+}
+
+fn prepare_observation_condition(
+    request: ObservationConditionRequest,
+) -> GameMarketConditionObservationSourceV1 {
+    GameMarketConditionObservationSourceV1 {
+        condition_id: request.condition_id,
+        instance_id: request.instance_id,
+        source_mod_id: request.source_mod_id,
+        related_commodity_ids: request.related_commodity_ids,
+        tags: request.tags,
+    }
+}
+
+fn prepare_observation_price_update(
+    request: ObservationPriceUpdateRequest,
+) -> Result<GamePriceUpdateObservationSourceV1, &'static str> {
+    let state = GamePriceUpdateStateV1::parse(&request.state).map_err(|_| INPUT_DIAGNOSTIC)?;
+    Ok(GamePriceUpdateObservationSourceV1 {
+        market_id: request.market_id,
+        commodity_id: request.commodity_id,
+        state,
+        supply_price_raw: required_nullable(request.supply_price_raw)?,
+        demand_price_raw: required_nullable(request.demand_price_raw)?,
+        demand_raw: required_nullable(request.demand_raw)?,
+        available_raw: required_nullable(request.available_raw)?,
+        timestamp: request.timestamp,
+    })
+}
+
+fn prepare_observation_market(
+    request: ObservationMarketRequest,
+) -> Result<GameMarketObservationSourceV1, &'static str> {
+    let industry_refs = request
+        .industry_refs
+        .into_iter()
+        .map(|index| usize::try_from(index).map_err(|_| INPUT_DIAGNOSTIC))
+        .collect::<Result<Vec<_>, _>>()?;
+    let commodity_refs = request
+        .commodity_refs
+        .into_iter()
+        .map(|index| usize::try_from(index).map_err(|_| INPUT_DIAGNOSTIC))
+        .collect::<Result<Vec<_>, _>>()?;
+    let condition_refs = request
+        .condition_refs
+        .into_iter()
+        .map(|index| usize::try_from(index).map_err(|_| INPUT_DIAGNOSTIC))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(GameMarketObservationSourceV1 {
+        market_id: request.market_id,
+        faction_id: request.faction_id,
+        size: request.size,
+        player_owned: request.player_owned,
+        stability_milli: required_nullable(request.stability_milli)?,
+        net_income_minor_units: required_nullable(request.net_income_minor_units)?,
+        gross_income_minor_units: required_nullable(request.gross_income_minor_units)?,
+        export_income_minor_units: required_nullable(request.export_income_minor_units)?,
+        industry_income_minor_units: required_nullable(request.industry_income_minor_units)?,
+        industry_upkeep_minor_units: required_nullable(request.industry_upkeep_minor_units)?,
+        tags: request.tags,
+        industry_ids: request.industry_ids,
+        industry_refs,
+        commodity_refs,
+        condition_refs,
+    })
 }
 
 fn prepare_market(request: MarketRequest) -> Result<EconomyHostMarketObservationV1, &'static str> {
@@ -1479,6 +1892,284 @@ mod tests {
         assert_eq!(
             missing_response["diagnosticCode"],
             "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+    }
+
+    fn projection_request() -> Value {
+        json!({
+            "operation": "PROJECT_OBSERVATION_SOURCES",
+            "industries": [
+                {
+                    "id": "heavy-industry",
+                    "sourceModId": "vanilla",
+                    "tags": ["Manufacturing", "Industrial"],
+                    "industry": true,
+                    "structure": false,
+                    "other": false,
+                    "functional": true,
+                    "disrupted": false,
+                    "building": false,
+                    "upgrading": false,
+                    "incomeMinorUnits": 30000,
+                    "upkeepMinorUnits": 10000,
+                    "disruptedDaysMilli": 60000,
+                    "supplyCommodityIds": ["ore"],
+                    "demandCommodityIds": ["supplies"],
+                    "evidenceSources": [
+                        {
+                            "status": "VALUE",
+                            "sourceId": "provider.a",
+                            "permanentDamageMinorUnits": 500,
+                            "restartCostMinorUnits": 300
+                        },
+                        {
+                            "status": "VALUE",
+                            "sourceId": "provider.b",
+                            "permanentDamageMinorUnits": 500,
+                            "restartCostMinorUnits": 300
+                        }
+                    ]
+                },
+                {
+                    "id": "orbital-works",
+                    "sourceModId": "mod.industry",
+                    "tags": ["Orbital"],
+                    "industry": true,
+                    "structure": false,
+                    "other": false,
+                    "functional": true,
+                    "disrupted": false,
+                    "building": false,
+                    "upgrading": false,
+                    "incomeMinorUnits": null,
+                    "upkeepMinorUnits": 4000,
+                    "disruptedDaysMilli": 0,
+                    "supplyCommodityIds": ["machinery", "fuel"],
+                    "demandCommodityIds": [],
+                    "evidenceSources": [
+                        {
+                            "status": "VALUE",
+                            "sourceId": "provider.a",
+                            "permanentDamageMinorUnits": null,
+                            "restartCostMinorUnits": null
+                        },
+                        {
+                            "status": "VALUE",
+                            "sourceId": "provider.b",
+                            "permanentDamageMinorUnits": 700,
+                            "restartCostMinorUnits": 100
+                        }
+                    ]
+                }
+            ],
+            "commodities": [
+                {
+                    "id": "ore",
+                    "sourceModId": "vanilla",
+                    "tags": ["Raw", "Industrial"],
+                    "availableUnits": 10,
+                    "maxSupplyUnits": 20,
+                    "maxDemandUnits": 5,
+                    "stockpileUnits": 30,
+                    "basePriceRaw": 100000,
+                    "supplyPriceRaw": 110000,
+                    "demandPriceRaw": 90000,
+                    "exportIncome": 3,
+                    "demandValue": 2,
+                    "deficitUnits": 2,
+                    "excessUnits": 0,
+                    "illegal": false,
+                    "supplyLegal": true,
+                    "demandLegal": true,
+                    "exportMarketSharePpm": 250000,
+                    "marketValueSharePpm": 400000,
+                    "maxExportGlobal": 1000,
+                    "maxExportForFaction": 500,
+                    "marketValueRaw": null,
+                    "marketValueOutsideFactionRaw": null
+                },
+                {
+                    "id": "fuel",
+                    "sourceModId": "mod.resource",
+                    "tags": [],
+                    "availableUnits": 15,
+                    "maxSupplyUnits": 20,
+                    "maxDemandUnits": 10,
+                    "stockpileUnits": 40,
+                    "basePriceRaw": 50000,
+                    "supplyPriceRaw": 55000,
+                    "demandPriceRaw": 45000,
+                    "exportIncome": 0,
+                    "demandValue": 0,
+                    "deficitUnits": 0,
+                    "excessUnits": 3,
+                    "illegal": true,
+                    "supplyLegal": false,
+                    "demandLegal": true,
+                    "exportMarketSharePpm": null,
+                    "marketValueSharePpm": null,
+                    "maxExportGlobal": 800,
+                    "maxExportForFaction": null,
+                    "marketValueRaw": null,
+                    "marketValueOutsideFactionRaw": null
+                }
+            ],
+            "conditions": [
+                {
+                    "conditionId": "recent_unrest",
+                    "instanceId": "unrest-a",
+                    "sourceModId": "vanilla",
+                    "relatedCommodityIds": ["ore"],
+                    "tags": ["Unrest", "Event"]
+                },
+                {
+                    "conditionId": "trade_disruption",
+                    "instanceId": "trade-b",
+                    "sourceModId": "mod.events",
+                    "relatedCommodityIds": ["ore", "fuel"],
+                    "tags": ["Trade", "Disruption"]
+                }
+            ],
+            "priceUpdates": [
+                {
+                    "marketId": "market-a",
+                    "commodityId": "ore",
+                    "state": "EXPENSIVE",
+                    "supplyPriceRaw": 100000,
+                    "demandPriceRaw": null,
+                    "demandRaw": 500,
+                    "availableRaw": null,
+                    "timestamp": 44
+                }
+            ],
+            "markets": [
+                {
+                    "marketId": "market-a",
+                    "factionId": "Hegemony",
+                    "size": 5,
+                    "playerOwned": false,
+                    "stabilityMilli": 50000,
+                    "netIncomeMinorUnits": 10000,
+                    "grossIncomeMinorUnits": null,
+                    "exportIncomeMinorUnits": 2000,
+                    "industryIncomeMinorUnits": 30000,
+                    "industryUpkeepMinorUnits": 10000,
+                    "tags": ["Industrial", "Core"],
+                    "industryIds": ["orbital-works", "heavy-industry"],
+                    "industryRefs": [0, 1],
+                    "commodityRefs": [0, 1],
+                    "conditionRefs": [0, 1]
+                }
+            ]
+        })
+    }
+
+    #[test]
+    fn project_observation_sources_returns_hashes_and_merged_evidence() {
+        let request = projection_request();
+        let response = parse(&evaluate_json(&request.to_string()));
+        assert_eq!(response["status"], "PROJECTED");
+        assert!(response["diagnosticCode"].is_null());
+        assert!(response["classification"].is_null());
+        assert!(response["companyDayObservation"].is_null());
+        let projection = &response["sourceProjection"];
+        assert_eq!(projection["industries"].as_array().map(Vec::len), Some(2));
+        assert_eq!(
+            projection["industries"][0]["sourceHash"],
+            "6efa8c6500c2ca9037756070f5e59e82632c25acc2ba9c36ff5274dfd4eb5d66"
+        );
+        assert_eq!(
+            projection["industries"][0]["permanentDamageMinorUnits"],
+            500
+        );
+        assert_eq!(projection["industries"][0]["restartCostMinorUnits"], 300);
+        assert_eq!(
+            projection["industries"][1]["sourceHash"],
+            "7258fb54253452192609ad8e44a4497d11557c13b049717fc882b0a35643dcab"
+        );
+        assert_eq!(
+            projection["industries"][1]["permanentDamageMinorUnits"],
+            700
+        );
+        assert_eq!(projection["industries"][1]["restartCostMinorUnits"], 100);
+        assert_eq!(
+            projection["commodities"][0]["sourceHash"],
+            "59214e5da9bce9434d7b6417d5470b76c51af26b06710d0e2f4266e0a0d0b240"
+        );
+        assert_eq!(
+            projection["commodities"][1]["sourceHash"],
+            "bb0a3fcc0056c9ac32b3e094e10b3253f63fb2a7d8070ccdf9591958133bc1e9"
+        );
+        assert_eq!(
+            projection["conditions"][0]["sourceHash"],
+            "36a2ee8ff7991709c4f87886d5474dc85409cd7ff56a50f7dc9f68266129ddd7"
+        );
+        assert_eq!(
+            projection["conditions"][1]["sourceHash"],
+            "681a7b27ca1a5a2115a1d394ebcbc9a1cda3df49b6531e50da5e5e3914f9904c"
+        );
+        assert_eq!(
+            projection["priceUpdates"][0]["sourceHash"],
+            "683fc14d0f89dd292fc46d341fe5808b1b103dacc520c28e13c22c39c48f8e58"
+        );
+        assert_eq!(
+            projection["markets"][0]["sourceHash"],
+            "64846d3a4683542205c77f484c91a8fbd3371d6d95537b34c16010b2b0ea14f6"
+        );
+    }
+
+    #[test]
+    fn project_observation_sources_rejects_unknown_missing_duplicate_and_bad_refs() {
+        let mut missing = projection_request();
+        missing["markets"][0]
+            .as_object_mut()
+            .expect("market")
+            .remove("grossIncomeMinorUnits");
+        let missing_response = parse(&evaluate_json(&missing.to_string()));
+        assert_eq!(missing_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            missing_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let mut extra = projection_request();
+        extra["industries"][0]["evidenceSources"][0]["extra"] = json!(true);
+        let extra_response = parse(&evaluate_json(&extra.to_string()));
+        assert_eq!(extra_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            extra_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let mut duplicate = projection_request();
+        let source = duplicate["industries"][0]["evidenceSources"][0].clone();
+        duplicate["industries"][0]["evidenceSources"]
+            .as_array_mut()
+            .expect("evidence sources")
+            .push(source);
+        let duplicate_response = parse(&evaluate_json(&duplicate.to_string()));
+        assert_eq!(duplicate_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            duplicate_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-INPUT"
+        );
+
+        let mut bad_source = projection_request();
+        bad_source["industries"][0]["evidenceSources"][0]["sourceId"] = json!("bad source");
+        let bad_source_response = parse(&evaluate_json(&bad_source.to_string()));
+        assert_eq!(bad_source_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            bad_source_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-INPUT"
+        );
+
+        let mut bad_ref = projection_request();
+        bad_ref["markets"][0]["conditionRefs"] = json!([99]);
+        let bad_ref_response = parse(&evaluate_json(&bad_ref.to_string()));
+        assert_eq!(bad_ref_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            bad_ref_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-INPUT"
         );
     }
 }

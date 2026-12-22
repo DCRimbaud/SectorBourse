@@ -67,7 +67,7 @@ public final class GameIndustryObservation {
   /** 需求商品 ID，排序后冻结。 */
   private final List<String> demandCommodityIds;
 
-  /** 固定 field order 计算的 source hash。 */
+  /** Rust ABI138 投影返回的规范 source hash；尚未投影时为空。 */
   private final String sourceHash;
 
   /** 收支单位为万分之一信用点，停产剩余时间单位为千分之一游戏日；商品列表排序后复制。 */
@@ -148,7 +148,75 @@ public final class GameIndustryObservation {
     this.restartCostMinorUnits = requireNonNegative(restartCostMinorUnits, "restartCostMinorUnits");
     this.supplyCommodityIds = immutableSorted(supplyCommodityIds, "supplyCommodityIds");
     this.demandCommodityIds = immutableSorted(demandCommodityIds, "demandCommodityIds");
-    this.sourceHash = GameObservationHash.industry(this);
+    this.sourceHash = null;
+  }
+
+  private GameIndustryObservation(
+      String id,
+      String displayName,
+      String sourceModId,
+      List<String> tags,
+      boolean industry,
+      boolean structure,
+      boolean other,
+      boolean functional,
+      boolean disrupted,
+      boolean building,
+      boolean upgrading,
+      OptionalLong incomeMinorUnits,
+      OptionalLong upkeepMinorUnits,
+      OptionalLong disruptedDaysMilli,
+      OptionalLong permanentDamageMinorUnits,
+      OptionalLong restartCostMinorUnits,
+      List<String> supplyCommodityIds,
+      List<String> demandCommodityIds,
+      String sourceHash) {
+    this.id = id;
+    this.displayName = displayName;
+    this.sourceModId = sourceModId;
+    this.tags = tags;
+    this.industry = industry;
+    this.structure = structure;
+    this.other = other;
+    this.functional = functional;
+    this.disrupted = disrupted;
+    this.building = building;
+    this.upgrading = upgrading;
+    this.incomeMinorUnits = incomeMinorUnits;
+    this.upkeepMinorUnits = upkeepMinorUnits;
+    this.disruptedDaysMilli = disruptedDaysMilli;
+    this.permanentDamageMinorUnits = permanentDamageMinorUnits;
+    this.restartCostMinorUnits = restartCostMinorUnits;
+    this.supplyCommodityIds = supplyCommodityIds;
+    this.demandCommodityIds = demandCommodityIds;
+    this.sourceHash = requireProjectedSourceHash(sourceHash);
+  }
+
+  /** 返回绑定 Rust 已合并停产证据和来源哈希的新不可变观察。 */
+  GameIndustryObservation withProjectedEvidence(
+      OptionalLong mergedPermanentDamageMinorUnits,
+      OptionalLong mergedRestartCostMinorUnits,
+      String projectedSourceHash) {
+    return new GameIndustryObservation(
+        id,
+        displayName,
+        sourceModId,
+        tags,
+        industry,
+        structure,
+        other,
+        functional,
+        disrupted,
+        building,
+        upgrading,
+        incomeMinorUnits,
+        upkeepMinorUnits,
+        disruptedDaysMilli,
+        requireNonNegative(mergedPermanentDamageMinorUnits, "permanentDamageMinorUnits"),
+        requireNonNegative(mergedRestartCostMinorUnits, "restartCostMinorUnits"),
+        supplyCommodityIds,
+        demandCommodityIds,
+        projectedSourceHash);
   }
 
   public String id() {
@@ -224,7 +292,25 @@ public final class GameIndustryObservation {
   }
 
   public String sourceHash() {
+    if (sourceHash == null) {
+      throw new IllegalStateException(
+          "industry observation source hash must be projected by Rust ABI138");
+    }
     return sourceHash;
+  }
+
+  private static String requireProjectedSourceHash(String value) {
+    if (value == null || value.length() != 64) {
+      throw new IllegalArgumentException("sourceHash must be 64 lower-case hexadecimal characters");
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+        throw new IllegalArgumentException(
+            "sourceHash must be 64 lower-case hexadecimal characters");
+      }
+    }
+    return value;
   }
 
   private static OptionalLong requireNonNegative(OptionalLong value, String field) {

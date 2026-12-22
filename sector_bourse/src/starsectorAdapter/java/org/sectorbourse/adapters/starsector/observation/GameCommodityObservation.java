@@ -1,5 +1,5 @@
 /*
- * 职责：冻结一个市场商品的供需单位、价格、合法性、标签和规范 source hash。
+ * 职责：冻结一个市场商品的供需单位、价格、合法性、标签和 Rust 投影 source hash。
  * 边界：价格保留万分之一信用点单位；列表去空白/去重/排序，类型不持有游戏 API 对象。
  */
 package org.sectorbourse.adapters.starsector.observation;
@@ -85,7 +85,7 @@ public final class GameCommodityObservation {
   /** 当前势力以外商品市场价值，单位为万分之一信用点。 */
   private final OptionalLong marketValueOutsideFactionRaw;
 
-  /** 固定 field order 计算的 64 位小写 source hash。 */
+  /** Rust ABI138 投影返回的 64 位小写 source hash；尚未投影时为空。 */
   private final String sourceHash;
 
   /** 价格字段单位为万分之一信用点；标签排序后防御性复制，并据此生成稳定观察哈希。 */
@@ -189,7 +189,90 @@ public final class GameCommodityObservation {
     this.marketValueRaw = requireOptionalNonNegative(marketValueRaw, "marketValueRaw");
     this.marketValueOutsideFactionRaw =
         requireOptionalNonNegative(marketValueOutsideFactionRaw, "marketValueOutsideFactionRaw");
-    this.sourceHash = GameObservationHash.commodity(this);
+    this.sourceHash = null;
+  }
+
+  private GameCommodityObservation(
+      String id,
+      String displayName,
+      String sourceModId,
+      List<String> tags,
+      int availableUnits,
+      int maxSupplyUnits,
+      int maxDemandUnits,
+      long stockpileUnits,
+      long basePriceRaw,
+      long supplyPriceRaw,
+      long demandPriceRaw,
+      int exportIncome,
+      int demandValue,
+      int deficitUnits,
+      int excessUnits,
+      boolean illegal,
+      boolean supplyLegal,
+      boolean demandLegal,
+      OptionalLong exportMarketSharePpm,
+      OptionalLong marketValueSharePpm,
+      OptionalLong maxExportGlobal,
+      OptionalLong maxExportForFaction,
+      OptionalLong marketValueRaw,
+      OptionalLong marketValueOutsideFactionRaw,
+      String sourceHash) {
+    this.id = id;
+    this.displayName = displayName;
+    this.sourceModId = sourceModId;
+    this.tags = tags;
+    this.availableUnits = availableUnits;
+    this.maxSupplyUnits = maxSupplyUnits;
+    this.maxDemandUnits = maxDemandUnits;
+    this.stockpileUnits = stockpileUnits;
+    this.basePriceRaw = basePriceRaw;
+    this.supplyPriceRaw = supplyPriceRaw;
+    this.demandPriceRaw = demandPriceRaw;
+    this.exportIncome = exportIncome;
+    this.demandValue = demandValue;
+    this.deficitUnits = deficitUnits;
+    this.excessUnits = excessUnits;
+    this.illegal = illegal;
+    this.supplyLegal = supplyLegal;
+    this.demandLegal = demandLegal;
+    this.exportMarketSharePpm = exportMarketSharePpm;
+    this.marketValueSharePpm = marketValueSharePpm;
+    this.maxExportGlobal = maxExportGlobal;
+    this.maxExportForFaction = maxExportForFaction;
+    this.marketValueRaw = marketValueRaw;
+    this.marketValueOutsideFactionRaw = marketValueOutsideFactionRaw;
+    this.sourceHash = requireProjectedSourceHash(sourceHash);
+  }
+
+  /** 返回绑定 Rust 投影来源哈希的新不可变观察。 */
+  GameCommodityObservation withProjectedSourceHash(String projectedSourceHash) {
+    return new GameCommodityObservation(
+        id,
+        displayName,
+        sourceModId,
+        tags,
+        availableUnits,
+        maxSupplyUnits,
+        maxDemandUnits,
+        stockpileUnits,
+        basePriceRaw,
+        supplyPriceRaw,
+        demandPriceRaw,
+        exportIncome,
+        demandValue,
+        deficitUnits,
+        excessUnits,
+        illegal,
+        supplyLegal,
+        demandLegal,
+        exportMarketSharePpm,
+        marketValueSharePpm,
+        maxExportGlobal,
+        maxExportForFaction,
+        marketValueRaw,
+        marketValueOutsideFactionRaw,
+        projectedSourceHash);
   }
 
   public String id() {
@@ -289,7 +372,25 @@ public final class GameCommodityObservation {
   }
 
   public String sourceHash() {
+    if (sourceHash == null) {
+      throw new IllegalStateException(
+          "commodity observation source hash must be projected by Rust ABI138");
+    }
     return sourceHash;
+  }
+
+  private static String requireProjectedSourceHash(String value) {
+    if (value == null || value.length() != 64) {
+      throw new IllegalArgumentException("sourceHash must be 64 lower-case hexadecimal characters");
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+        throw new IllegalArgumentException(
+            "sourceHash must be 64 lower-case hexadecimal characters");
+      }
+    }
+    return value;
   }
 
   private static List<String> immutableSorted(List<String> values) {

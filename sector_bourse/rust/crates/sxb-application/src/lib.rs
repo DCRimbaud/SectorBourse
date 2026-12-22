@@ -67,6 +67,7 @@ mod fill_record;
 mod fill_stage3;
 mod fund_ledger;
 mod fundamental_price_anchor;
+mod game_observation_source_projection;
 mod generation_assembly;
 mod holding_price_display;
 mod host_runtime_bootstrap;
@@ -292,6 +293,16 @@ pub use fund_ledger::{
 pub use fundamental_price_anchor::{
     converge_fundamental_price, FundamentalPriceAnchorErrorV1,
     DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM,
+};
+pub use game_observation_source_projection::{
+    project_game_observation_sources_v1, GameCommodityObservationSourceV1,
+    GameIndustryObservationSourceV1, GameMarketConditionObservationSourceV1,
+    GameMarketObservationSourceV1, GameObservationSourceProjectionErrorV1,
+    GameObservationSourcesProjectionV1, GameObservationSourcesV1,
+    GamePriceUpdateObservationSourceV1, GamePriceUpdateStateV1,
+    IndustryDisruptionEvidenceProjectionV1, IndustryDisruptionEvidenceSourceOutcomeV1,
+    IndustryDisruptionEvidenceSourceV1, ProjectedIndustryObservationV1,
+    ProjectedObservationSourceHashV1,
 };
 pub use generation_assembly::{
     decode_history_part, DecodedGenerationOwnersV1, GenerationAssemblyRequestV1,

@@ -16,10 +16,22 @@ import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalLong;
 
 /** 商品公开字段到交易契约观察值的唯一适配器。 */
 public final class StarsectorCommodityObservationAdapterV1 {
+  private final GameObservationSourceProjectionV1 sourceProjection;
+
+  /** 使用默认 ABI138 批量来源投影创建适配器。 */
+  public StarsectorCommodityObservationAdapterV1() {
+    this(new GameObservationSourceProjectionV1());
+  }
+
+  StarsectorCommodityObservationAdapterV1(GameObservationSourceProjectionV1 sourceProjection) {
+    this.sourceProjection = Objects.requireNonNull(sourceProjection, "sourceProjection");
+  }
+
   /**
    * 读取一个市场商品。
    *
@@ -28,6 +40,16 @@ public final class StarsectorCommodityObservationAdapterV1 {
    * @return 不可变商品观察
    */
   public GameCommodityObservation observe(MarketAPI market, CommodityOnMarketAPI commodity) {
+    GameCommodityObservation captured = capture(market, commodity);
+    List<String> hashes = sourceProjection.projectCommodities(Collections.singletonList(captured));
+    if (hashes.size() != 1) {
+      throw new IllegalStateException("commodity source projection count differs");
+    }
+    return captured.withProjectedSourceHash(hashes.get(0));
+  }
+
+  /** 读取未投影商品观察，供经济快照与其他来源一次批量投影。 */
+  GameCommodityObservation capture(MarketAPI market, CommodityOnMarketAPI commodity) {
     String rawCommodityId = safe(commodity.getId(), "unknown");
     String commodityId = stableIdentity(rawCommodityId, "unknown", false);
     CommoditySpecAPI spec = commodity.getCommodity();

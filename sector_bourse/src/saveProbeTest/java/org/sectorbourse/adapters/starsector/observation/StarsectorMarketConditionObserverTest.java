@@ -6,6 +6,7 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fs.starfarer.api.ModSpecAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /** 市场条件公开观察器测试。 */
@@ -38,7 +40,7 @@ class StarsectorMarketConditionObserverTest {
         proxy(MarketAPI.class, values("getConditions", Collections.singletonList(condition)));
 
     List<GameMarketConditionObservation> observed =
-        new StarsectorMarketConditionObserver().observe(market);
+        new StarsectorMarketConditionObserver(projectionReturning(fixtureHash(1))).observe(market);
 
     assertEquals(1, observed.size());
     assertEquals("event_food_shortage", observed.get(0).conditionId());
@@ -69,7 +71,7 @@ class StarsectorMarketConditionObserverTest {
         proxy(MarketAPI.class, values("getConditions", Arrays.asList(missingToken, null, valid)));
 
     List<GameMarketConditionObservation> observed =
-        new StarsectorMarketConditionObserver().observe(market);
+        new StarsectorMarketConditionObserver(projectionReturning(fixtureHash(2))).observe(market);
 
     assertEquals(1, observed.size());
     assertEquals("unrest_a", observed.get(0).instanceId());
@@ -94,17 +96,46 @@ class StarsectorMarketConditionObserverTest {
             Collections.<String>emptyList());
 
     GameMarketConditionObservation firstObservation =
-        new StarsectorMarketConditionObserver()
+        new StarsectorMarketConditionObserver(projectionReturning(fixtureHash(3)))
             .observe(
                 proxy(MarketAPI.class, values("getConditions", Collections.singletonList(first))))
             .get(0);
+    AtomicReference<String> secondRequest = new AtomicReference<String>();
+    GameObservationSourceProjectionV1 projector =
+        new GameObservationSourceProjectionV1(
+            request -> {
+              secondRequest.set(request);
+              return conditionProjectionResponse(fixtureHash(4));
+            });
     GameMarketConditionObservation secondObservation =
-        new StarsectorMarketConditionObserver()
+        new StarsectorMarketConditionObserver(projector)
             .observe(
                 proxy(MarketAPI.class, values("getConditions", Collections.singletonList(second))))
             .get(0);
 
     assertNotEquals(firstObservation.sourceHash(), secondObservation.sourceHash());
+    assertTrue(secondRequest.get().contains("\"relatedCommodityIds\":[\"fuel\"]"));
+  }
+
+  private static GameObservationSourceProjectionV1 projectionReturning(String sourceHash) {
+    return new GameObservationSourceProjectionV1(
+        request -> conditionProjectionResponse(sourceHash));
+  }
+
+  private static String fixtureHash(int seed) {
+    char value = (char) ('a' + seed);
+    char[] characters = new char[64];
+    Arrays.fill(characters, value);
+    return new String(characters);
+  }
+
+  private static String conditionProjectionResponse(String sourceHash) {
+    return "{\"schemaVersion\":1,\"status\":\"PROJECTED\",\"diagnosticCode\":null,"
+        + "\"classification\":null,\"companyDayObservation\":null,"
+        + "\"sourceProjection\":{\"industries\":[],\"commodities\":[],"
+        + "\"conditions\":[{\"sourceHash\":\""
+        + sourceHash
+        + "\"}],\"priceUpdates\":[],\"markets\":[]}}";
   }
 
   private static MarketConditionAPI condition(

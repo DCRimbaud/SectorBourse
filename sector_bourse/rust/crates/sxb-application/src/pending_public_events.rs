@@ -10,11 +10,12 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sxb_canonical::CanonicalWriter;
 
+use crate::game_observation_source_projection::encode_price_update_source_hash_v1;
+
 /// 公开事件事实快照 schema 版本。
 pub const PUBLIC_EVENT_STORE_SCHEMA_VERSION: u32 = 1;
 const PUBLIC_EVENT_STORE_HASH_DOMAIN_V1: &str = "SXB_PUBLIC_EVENT_STORE_V1";
 const PUBLIC_EVENT_HASH_DOMAIN_V2: &str = "SXB_GAME_PUBLIC_EVENT_V2";
-const PRICE_UPDATE_HASH_DOMAIN_V1: &str = "SXB_GAME_PRICE_UPDATE_V1";
 const MAX_EVENT_TEXT_UTF16_UNITS: usize = 256;
 const MAX_STABLE_ID_LENGTH: usize = 128;
 const MAX_COMMODITY_ID_LENGTH: usize = 96;
@@ -145,10 +146,10 @@ impl PublicPriceUpdateFactV1 {
         if timestamp < 0 {
             return Err(invalid("timestamp must be non-negative"));
         }
-        let source_hash = price_update_source_hash(
+        let source_hash = encode_price_update_source_hash_v1(
             &market_id,
             &commodity_id,
-            state,
+            state.as_str(),
             supply_price_raw,
             demand_price_raw,
             demand_raw,
@@ -710,60 +711,6 @@ fn update_length_prefixed_text(digest: &mut Sha256, value: &str) {
     let length = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
     digest.update(length.to_be_bytes());
     digest.update(bytes);
-}
-
-#[allow(clippy::too_many_arguments)]
-fn price_update_source_hash(
-    market_id: &str,
-    commodity_id: &str,
-    state: PublicPriceUpdateStateV1,
-    supply_price_raw: Option<i64>,
-    demand_price_raw: Option<i64>,
-    demand_raw: Option<i64>,
-    available_raw: Option<i64>,
-    timestamp: i64,
-) -> String {
-    let mut canonical = Vec::new();
-    canonical.extend_from_slice(PRICE_UPDATE_HASH_DOMAIN_V1.as_bytes());
-    append_hash_text(&mut canonical, market_id);
-    append_hash_text(&mut canonical, commodity_id);
-    append_hash_text(&mut canonical, state.as_str());
-    append_hash_optional(&mut canonical, supply_price_raw);
-    append_hash_optional(&mut canonical, demand_price_raw);
-    append_hash_optional(&mut canonical, demand_raw);
-    append_hash_optional(&mut canonical, available_raw);
-    append_hash_number(&mut canonical, timestamp);
-    lower_hex(Sha256::digest(&canonical).as_slice())
-}
-
-fn append_hash_text(output: &mut Vec<u8>, value: &str) {
-    output.push(b'|');
-    for byte in value.len().to_string().bytes() {
-        output.push(byte);
-    }
-    output.push(b':');
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for byte in value.as_bytes() {
-        output.push(HEX[usize::from(byte >> 4)]);
-        output.push(HEX[usize::from(byte & 0x0f)]);
-    }
-}
-
-fn append_hash_number(output: &mut Vec<u8>, value: i64) {
-    output.push(b'|');
-    for byte in value.to_string().bytes() {
-        output.push(byte);
-    }
-}
-
-fn append_hash_optional(output: &mut Vec<u8>, value: Option<i64>) {
-    match value {
-        None => output.extend_from_slice(b"|n"),
-        Some(number) => {
-            output.extend_from_slice(b"|v");
-            append_hash_number(output, number);
-        }
-    }
 }
 
 fn lower_hex(bytes: &[u8]) -> String {

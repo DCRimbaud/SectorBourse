@@ -134,14 +134,15 @@ public final class StarsectorCampaignEventJournalV1 {
       }
       priceUpdates.add(
           new GamePriceUpdateObservation(
-              update.marketId(),
-              update.commodityId(),
-              state,
-              update.supplyPriceRaw(),
-              update.demandPriceRaw(),
-              update.demandRaw(),
-              update.availableRaw(),
-              update.timestamp()));
+                  update.marketId(),
+                  update.commodityId(),
+                  state,
+                  update.supplyPriceRaw(),
+                  update.demandPriceRaw(),
+                  update.demandRaw(),
+                  update.availableRaw(),
+                  update.timestamp())
+              .withProjectedSourceHash(update.sourceHash()));
     }
     GamePublicEventObservation observation =
         new GamePublicEventObservation(
