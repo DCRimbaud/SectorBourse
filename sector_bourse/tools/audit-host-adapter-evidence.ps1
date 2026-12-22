@@ -85,6 +85,11 @@ $profiles = [ordered]@{
         lifecycle = 'Call-scoped protocol adapter with no independent business state; Rust owns income/upkeep selection, allocation, commodity projection, classification, coverage, company-day initialization, shutdown evidence gating, and canonical hashes.'
         failureSemantics = 'Unknown, duplicate, missing, or malformed fields and Rust or domain rejection fail closed without a Java fallback formula or partial response.'
     }
+    'industry-evidence-source-registry' = [ordered]@{
+        threadModel = 'Campaign owner thread registers and resolves read-only disruption evidence providers synchronously; CopyOnWriteArrayList publishes registration changes without workers.'
+        lifecycle = 'Process-scoped registrations live only for each idempotent close handle and retain no game objects, business evidence, ledger, or persistence state.'
+        failureSemantics = 'Duplicate or invalid source ids reject at registration; provider null or exception becomes an UNAVAILABLE raw candidate, while Rust ABI138 rejects malformed or duplicate sources and owns conflict merge and fail-closed output.'
+    }
     'bootstrap-request-encoding' = [ordered]@{
         threadModel = 'Campaign owner thread; one synchronous fresh-session observation and ABI126/138 bootstrap request encoding with no workers.'
         lifecycle = 'Static per-campaign helper that reads only live host objects for the call, returns the request plan and host day-open source, and retains no native handle or second business state.'
@@ -311,6 +316,8 @@ $profileByClass = @{
     'StarsectorCompanyDayObservationProjectionV1' = 'economy-observation-assembly'
     'StarsectorCompanyLifecycleObserver' = 'economy-observation-assembly'
     'StarsectorEconomyClassifierAdapter' = 'economy-observation-assembly'
+    'GameObservationSourceProjectionV1' = 'economy-observation-assembly'
+    'StarsectorIndustryDisruptionEvidenceRegistryV1' = 'industry-evidence-source-registry'
     'StarsectorFreshSessionBootstrap' = 'bootstrap-request-encoding'
     'StarsectorEconomyObserver' = 'economy-observer'
     'StarsectorIndustryDisruptionEvidenceProviderV1' = 'disruption-evidence-interface'

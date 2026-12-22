@@ -261,12 +261,14 @@ function Get-JavaBoundaryDecision {
             $hostObservation = @(
                 'StarsectorCampaignEventJournalV1',
                 'StarsectorMarketConditionObserver',
-                'StarsectorPublicMarketSignalObserver'
+                'StarsectorPublicMarketSignalObserver',
+                'StarsectorIndustryDisruptionEvidenceRegistryV1'
             )
             if ($hostObservation -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market API observation or Rust-backed event journal adapter only; pressure interpretation, signal formulas, lifecycle decisions, and durable state remain in Rust.'
             }
             $abi138Protocol = @(
+                'GameObservationSourceProjectionV1',
                 'StarsectorCompanyDayObservationProjectionV1',
                 'StarsectorCompanyLifecycleObserver',
                 'StarsectorEconomyClassifierAdapter'
@@ -290,13 +292,11 @@ function Get-JavaBoundaryDecision {
                 'GamePriceUpdateObservation',
                 'GamePublicEventObservation',
                 'GameRuntimeIdentity',
-                'ObservationFixedPointV1'
+                'ObservationFixedPointV1',
+                'StarsectorIndustryDisruptionEvidenceV1'
             )
             if ($generatedDto -contains $ClassName) {
                 return New-Decision 'generated-dto-required' 'WP3' 'Immutable host observation data must become generated IDL/binary boundary data or be constructed directly for Rust.'
-            }
-            if ($ClassName -in @('GameObservationHash', 'StarsectorIndustryDisruptionEvidenceV1', 'StarsectorIndustryDisruptionEvidenceRegistryV1')) {
-                return New-Decision 'migrate-rust' 'WP1/WP5' 'Canonical observation hashing, evidence validation, and the disruption-evidence registry remain handwritten Java responsibilities until replaced by Rust or generated boundary data.'
             }
             return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it.'
         }
