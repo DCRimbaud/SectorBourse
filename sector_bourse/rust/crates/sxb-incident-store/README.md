@@ -8,8 +8,10 @@
   `incidents.idx.tmp` 与 `incident.tmp`。
 - 每个包依次执行临时写入、文件同步、临时回读、rename、目录同步、最终回读，随后索引执行
   相同提交步骤。索引完整发布后才更新内存记录，再删除数量/字节配额淘汰的旧包。
-- 恢复会清理固定临时文件和未被索引引用的包，并校验索引尾 SHA-256、每条文件 SHA-256、
-  长度与 `sxb-incident::validate_offline`；缺失或损坏 fail closed。
+- 存在已提交索引时，恢复会清理固定临时文件和未被索引引用的包，并校验索引尾 SHA-256、
+  每条文件 SHA-256、长度与 `sxb-incident::validate_offline`；缺失或损坏 fail closed。
+- 索引缺失但目录仍有派生包文件时无法区分未提交孤儿与已提交数据丢失，返回
+  `IndexMissingWithPackages` 并保留全部包文件，不静默清理。
 
 ## 容量与失败
 

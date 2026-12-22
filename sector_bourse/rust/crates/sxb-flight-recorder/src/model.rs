@@ -684,7 +684,7 @@ pub enum SnapshotError {
     RecordCountOutOfRange,
     /// 载荷长度与输入实际长度不符。
     PayloadLengthMismatch,
-    /// 累计接收、保留与丢弃计数不满足守恒关系。
+    /// 累计接收、保留与丢弃计数不满足固定窗口生命周期关系。
     AccountingMismatch,
     /// SHA-256 校验和不匹配。
     ChecksumMismatch,
@@ -700,7 +700,7 @@ pub enum SnapshotError {
     InvalidIdentifier,
     /// 耗时存在标记、值或与开始/结束时间的关系不符合规范。
     InvalidElapsedEncoding,
-    /// 异常标记包含未知位或与时间范围矛盾。
+    /// 异常标记包含未知位、与时间范围矛盾或与已保留记录历史不一致。
     InvalidAnomalyFlags(u16),
     /// 声明的记录载荷解码后仍有剩余字节。
     TrailingBytes,
@@ -731,9 +731,9 @@ impl Display for SnapshotError {
             Self::PayloadLengthMismatch => {
                 formatter.write_str("snapshot payload length does not match input")
             }
-            Self::AccountingMismatch => {
-                formatter.write_str("snapshot accepted count does not equal retained plus dropped")
-            }
+            Self::AccountingMismatch => formatter.write_str(
+                "snapshot counters do not match fixed-window retained and dropped counts",
+            ),
             Self::ChecksumMismatch => formatter.write_str("snapshot checksum does not match"),
             Self::InvalidRecordKind(code) => write!(formatter, "invalid record kind {code}"),
             Self::NonZeroReservedByte(value) => {
@@ -748,7 +748,10 @@ impl Display for SnapshotError {
                 formatter.write_str("snapshot elapsed encoding is not canonical")
             }
             Self::InvalidAnomalyFlags(bits) => {
-                write!(formatter, "snapshot anomaly flags are invalid: {bits:#06x}")
+                write!(
+                    formatter,
+                    "snapshot anomaly flags are invalid or inconsistent with retained history: {bits:#06x}"
+                )
             }
             Self::TrailingBytes => formatter.write_str("snapshot contains trailing bytes"),
             Self::AllocationFailed => formatter.write_str("snapshot allocation failed"),

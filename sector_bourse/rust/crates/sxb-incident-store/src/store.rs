@@ -8,7 +8,8 @@
 //! 边界与不变量：
 //!   根目录只创建固定索引、固定包临时文件、固定索引临时文件和派生名称的不可变包文件；
 //!   包必须先稳定回读并 rename 且完成目录同步，索引才可提交，内存索引只在索引完整回读后
-//!   更新；轮转在索引提交后删除旧包，恢复删除未引用包与临时文件。
+//!   更新；轮转在索引提交后删除旧包。存在已提交索引时，恢复删除未引用包与临时文件；
+//!   索引缺失但仍有派生包文件时无法判定提交归属，必须保留文件并明确失败。
 //!
 //! 失败语义：
 //!   提交前失败保留旧索引；提交后清理失败返回明确删除/同步错误并标记待恢复；
@@ -18,7 +19,7 @@
 //!   临时文件采用单 owner 固定名，不支持多个写者并发打开同一目录；固定容量只约束诊断
 //!   历史配额，不会截断 incident 包或业务状态。
 //!
-//! 最近修改：2026-12-19 22:06:27 +08:00
+//! 最近修改：2026-12-22 18:43:19 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::error::{ReadbackStage, StoreError, StoreOperation};
@@ -136,7 +137,10 @@ pub struct IncidentStore<F: FileSystem> {
 }
 
 impl<F: FileSystem> IncidentStore<F> {
-    /// 创建或打开存储根目录并立即恢复、清理临时/未引用产物及校验索引。
+    /// 创建或打开存储根目录并恢复已提交现场。
+    ///
+    /// 存在索引时清理临时/未引用产物并完整校验；索引缺失但仍存在派生包文件时保留文件并
+    /// 返回 [`StoreError::IndexMissingWithPackages`]。
     pub fn open(
         mut fs: F,
         root: impl Into<PathBuf>,
@@ -188,6 +192,9 @@ impl<F: FileSystem> IncidentStore<F> {
     }
 
     /// 显式重新读取索引、校验引用并清理固定临时文件和未引用包。
+    ///
+    /// 索引缺失但仍有派生包文件时不会把包当作孤儿删除，而是返回
+    /// [`StoreError::IndexMissingWithPackages`]。
     pub fn recover(&mut self) -> Result<RecoveryReport, StoreError> {
         self.recovery_required = true;
         let (report, records) = self.recover_internal()?;
@@ -353,6 +360,10 @@ impl<F: FileSystem> IncidentStore<F> {
                 })?;
         }
 
+        let package_files = artifacts
+            .keys()
+            .filter(|name| parse_package_sequence(name).is_some())
+            .count();
         let index_path = self.root.join(INDEX_FILE_NAME);
         let records = match artifacts.get(INDEX_FILE_NAME) {
             Some(entry) => {
@@ -366,6 +377,9 @@ impl<F: FileSystem> IncidentStore<F> {
                             source,
                         })?;
                 decode_index(&bytes, &self.policy)?
+            }
+            None if package_files > 0 => {
+                return Err(StoreError::IndexMissingWithPackages { package_files });
             }
             None => Vec::new(),
         };

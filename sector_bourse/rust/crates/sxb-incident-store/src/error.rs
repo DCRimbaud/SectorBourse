@@ -7,12 +7,12 @@
 //!
 //! 边界与不变量：
 //!   错误不包含 incident 包文本；文件系统错误保留操作阶段、路径、类别和原始 OS 错误码，
-//!   使磁盘满、只读、写入、rename、目录同步和轮转删除都能直接分支处理。
+//!   使缺索引冲突、磁盘满、只读、写入、rename、目录同步和轮转删除都能直接分支处理。
 //!
 //! 失败语义：
 //!   每个错误只描述一次已发生的主失败；存储层不会为了报告错误再次写入文件系统。
 //!
-//! 最近修改：2026-12-19 22:06:27 +08:00
+//! 最近修改：2026-12-22 18:43:19 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::fs::{FsError, FsErrorKind};
@@ -261,6 +261,11 @@ pub enum StoreError {
     },
     /// 已提交索引结构或摘要无效。
     IndexCorrupt(IndexCorruption),
+    /// 索引缺失但目录中仍存在派生包文件，无法区分未提交孤儿与已提交数据丢失。
+    IndexMissingWithPackages {
+        /// 目录中发现的派生包文件数量。
+        package_files: usize,
+    },
     /// 索引引用的包文件缺失。
     ReferencedPackageMissing {
         /// 缺失包的序号。
@@ -369,6 +374,10 @@ impl Display for StoreError {
                 path.display()
             ),
             Self::IndexCorrupt(reason) => write!(formatter, "incident index is corrupt: {reason}"),
+            Self::IndexMissingWithPackages { package_files } => write!(
+                formatter,
+                "incident index is missing while {package_files} derived package files remain"
+            ),
             Self::ReferencedPackageMissing { sequence, path } => write!(
                 formatter,
                 "referenced incident package {sequence} is missing at {}",
