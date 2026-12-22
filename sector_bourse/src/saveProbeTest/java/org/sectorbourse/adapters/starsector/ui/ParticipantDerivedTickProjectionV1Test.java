@@ -7,23 +7,18 @@ package org.sectorbourse.adapters.starsector.ui;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Collections;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
-import org.sectorbourse.contracts.market.MarketSnapshotHashes;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
-import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
-import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
+import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
-import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
 
 class ParticipantDerivedTickProjectionV1Test {
   @Test
@@ -45,25 +40,8 @@ class ParticipantDerivedTickProjectionV1Test {
             RatePpm.ofUnitInterval(800_000L),
             7);
     ParticipantMarketContextV1 context =
-        new ParticipantMarketBootstrapServiceV1(
-                TestPublicMarketSignalInterpreterPortV1.INSTANCE,
-                TestParticipantFlowCalculatorV1.INSTANCE,
-                TestConflictAdaptationEngineV1.INSTANCE,
-                TestParticipantMarketDayPlanPortV1.INSTANCE)
-            .create(
-                "0000000001",
-                "equity:a",
-                10L,
-                42L,
-                10_000_000L,
-                1_000_000L,
-                repeat('a'),
-                repeat('b'),
-                Optional.<String>empty(),
-                MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-                new PublicMarketSignalBatchV1("equity:a", Collections.singletonList(signal)),
-                Optional.<ParticipantMarketContextV1>empty())
-            .context();
+        ParticipantTestContextFactoryV1.context(
+            "equity:a", 10L, java.util.Collections.singletonList(signal));
 
     ParticipantDerivedTickProjectionV1.ResultV1 first =
         ParticipantDerivedTickProjectionV1.project(

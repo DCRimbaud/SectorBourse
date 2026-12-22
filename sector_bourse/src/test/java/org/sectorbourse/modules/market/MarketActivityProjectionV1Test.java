@@ -10,26 +10,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
-import org.sectorbourse.contracts.market.MarketSnapshotHashes;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.participant.ConflictAdaptationPolicyV1;
-import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.runtime.MarketActivityProjectionV1;
-import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
-import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
-import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
-import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
-import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
+import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
 
 class MarketActivityProjectionV1Test {
   @Test
@@ -93,42 +85,7 @@ class MarketActivityProjectionV1Test {
 
   private static ParticipantMarketContextV1 context(String sourceId, long pressureBps) {
     PublicMarketSignalBatchV1 batch = batch(sourceId, pressureBps);
-    ParticipantMarketBootstrapServiceV1.ResultV1 result =
-        new ParticipantMarketBootstrapServiceV1(
-                TestPublicMarketSignalInterpreterPortV1.INSTANCE,
-                TestParticipantFlowCalculatorV1.INSTANCE,
-                TestConflictAdaptationEngineV1.INSTANCE,
-                TestParticipantMarketDayPlanPortV1.INSTANCE)
-            .create(
-                "0000000001",
-                "equity:alpha",
-                10L,
-                42L,
-                10_000_000L,
-                1_000_000L,
-                repeat('a'),
-                repeat('b'),
-                Optional.<String>empty(),
-                MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-                batch,
-                Optional.<ParticipantMarketContextV1>empty());
-    ConflictAdaptationPolicyV1 policy = ConflictAdaptationPolicyV1.currentDefault();
-    ConflictAdaptationStateV1 conflict =
-        ConflictAdaptationStateV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            "equity:alpha",
-            10L,
-            1L,
-            policy.policyHash(),
-            RatePpm.ofUnitInterval(500_000L),
-            RateBps.ofMinorUnits(5_000_000L),
-            RatePpm.ofUnitInterval(100_000L),
-            RatePpm.ofUnitInterval(50_000L),
-            RateBps.ofMinorUnits(1_000_000L),
-            Collections.<String>emptyList());
-    return ParticipantMarketContextV1.create(
-        result.openInput(), result.state(), result.policy(), conflict, batch.signals());
+    return ParticipantTestContextFactoryV1.context("equity:alpha", 10L, batch.signals());
   }
 
   private static PublicMarketSignalBatchV1 batch(String sourceId, long pressureBps) {
@@ -149,11 +106,5 @@ class MarketActivityProjectionV1Test {
             RatePpm.ofUnitInterval(800_000L),
             3);
     return new PublicMarketSignalBatchV1("equity:alpha", Arrays.asList(signal));
-  }
-
-  private static String repeat(char value) {
-    char[] result = new char[64];
-    Arrays.fill(result, value);
-    return new String(result);
   }
 }

@@ -20,10 +20,13 @@
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::economy_sector_classifier::EconomySectorRoleV1;
+use crate::participant_contract_hashes::{
+    public_signal_batch_hash as shared_public_signal_batch_hash,
+    public_signal_hash as shared_public_signal_hash, PublicSignalHashFieldsV1,
+};
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
-use sxb_canonical::CanonicalWriter;
 
 const STABILITY_STRESS_THRESHOLD_MILLI: i64 = 5_000;
 // 这些常量是来源贡献权重，不是统计置信度或发生概率。
@@ -49,8 +52,6 @@ const INDUSTRY_DISRUPTION_PRESSURE_BPS: i64 = -45_000;
 const COMMODITY_PRESSURE_BPS: i64 = 25_000;
 const EVENT_PRESSURE_BPS: i64 = -35_000;
 const CONDITION_MARKET_PRESSURE_BPS: i64 = 20_000;
-const PUBLIC_SIGNAL_SCHEMA_VERSION: u32 = 1;
-const PUBLIC_SIGNAL_CANONICAL_ENCODING_VERSION: u32 = 1;
 const RATE_PPM_MIN: i64 = -100_000_000;
 const RATE_PPM_MAX: i64 = 100_000_000;
 const RATE_UNIT_MAX: i64 = 1_000_000;
@@ -119,6 +120,32 @@ impl PublicMarketSignalKindV1 {
             Self::StationRemoved => "STATION_REMOVED",
             Self::GatewayOpened => "GATEWAY_OPENED",
             Self::TerraformingCompleted => "TERRAFORMING_COMPLETED",
+        }
+    }
+
+    /// 从稳定协议名称解析公开信号类别。
+    #[must_use]
+    pub fn from_name(value: &str) -> Option<Self> {
+        match value {
+            "MARKET_STRESS" => Some(Self::MarketStress),
+            "MARKET_RECOVERY" => Some(Self::MarketRecovery),
+            "INDUSTRY_DISRUPTION" => Some(Self::IndustryDisruption),
+            "INDUSTRY_ONLINE" => Some(Self::IndustryOnline),
+            "INDUSTRY_UPGRADED" => Some(Self::IndustryUpgraded),
+            "INDUSTRY_OFFLINE" => Some(Self::IndustryOffline),
+            "COMMODITY_DEFICIT" => Some(Self::CommodityDeficit),
+            "COMMODITY_EXCESS" => Some(Self::CommodityExcess),
+            "CAMPAIGN_EVENT" => Some(Self::CampaignEvent),
+            "FACTION_HOSTILITY" => Some(Self::FactionHostility),
+            "COLONY_ESTABLISHED" => Some(Self::ColonyEstablished),
+            "COLONY_LOST" => Some(Self::ColonyLost),
+            "MARKET_UPGRADED" => Some(Self::MarketUpgraded),
+            "MARKET_DOWNGRADED" => Some(Self::MarketDowngraded),
+            "STATION_ADDED" => Some(Self::StationAdded),
+            "STATION_REMOVED" => Some(Self::StationRemoved),
+            "GATEWAY_OPENED" => Some(Self::GatewayOpened),
+            "TERRAFORMING_COMPLETED" => Some(Self::TerraformingCompleted),
+            _ => None,
         }
     }
 }
@@ -1657,95 +1684,41 @@ fn stable_source_id(
 }
 
 fn public_signal_hash(signal: &SignalDraft) -> Result<String, PublicMarketSignalSourcesErrorV1> {
-    let mut writer = CanonicalWriter::new("PUBLIC_MARKET_SIGNAL_V1")
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .unsigned_int("schemaVersion", PUBLIC_SIGNAL_SCHEMA_VERSION)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .unsigned_int(
-            "canonicalEncodingVersion",
-            PUBLIC_SIGNAL_CANONICAL_ENCODING_VERSION,
-        )
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .text("kind")
-        .and_then(|()| writer.text(signal.kind.as_str()))
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .text("sourceId")
-        .and_then(|()| writer.text(&signal.source_id))
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .signed_long("sourceDay", signal.source_day)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .text("marketId")
-        .and_then(|()| writer.text(&signal.market_id))
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .text("factionId")
-        .and_then(|()| writer.text(&signal.faction_id))
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .optional_text("relatedCommodityId", signal.related_commodity_id.as_deref())
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .signed_long("attentionDeltaPpm", signal.attention_delta_ppm)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .signed_long("pressureDeltaBps", signal.pressure_delta_bps)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .signed_long("factionActivationPpm", signal.faction_activation_ppm)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .signed_long("liquidityReductionPpm", signal.liquidity_reduction_ppm)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .signed_long("confidencePpm", signal.source_weight_ppm)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    for tag in [
-        "capacityLossPpm",
-        "outputLossPpm",
-        "routeDisruptionPpm",
-        "marketAccessLossPpm",
-        "expectedDamageBps",
-        "warIntensityPpm",
-    ] {
-        writer
-            .optional_signed_long(tag, None)
-            .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    }
     let expires = u32::try_from(signal.expires_after_days)
         .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .unsigned_int("expiresAfterDays", expires)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    Ok(writer.finish_hex())
+    shared_public_signal_hash(&PublicSignalHashFieldsV1 {
+        kind: signal.kind.as_str(),
+        source_id: &signal.source_id,
+        source_day: signal.source_day,
+        market_id: &signal.market_id,
+        faction_id: &signal.faction_id,
+        related_commodity_id: signal.related_commodity_id.as_deref(),
+        attention_delta_ppm: signal.attention_delta_ppm,
+        pressure_delta_bps: signal.pressure_delta_bps,
+        faction_activation_ppm: signal.faction_activation_ppm,
+        liquidity_reduction_ppm: signal.liquidity_reduction_ppm,
+        source_weight_ppm: signal.source_weight_ppm,
+        capacity_loss_ppm: None,
+        output_loss_ppm: None,
+        route_disruption_ppm: None,
+        market_access_loss_ppm: None,
+        expected_damage_bps: None,
+        war_intensity_ppm: None,
+        expires_after_days: expires,
+    })
+    .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)
 }
 
 fn public_signal_batch_hash(
     instrument_id: &str,
     signals: &[PublicMarketSignalOutputV1],
 ) -> Result<String, PublicMarketSignalSourcesErrorV1> {
-    let mut writer = CanonicalWriter::new("PUBLIC_MARKET_SIGNAL_BATCH_V1")
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .text("instrumentId")
-        .and_then(|()| writer.text(instrument_id))
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    let count =
-        u32::try_from(signals.len()).map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    writer
-        .unsigned_int("signalCount", count)
-        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    for signal in signals {
-        writer
-            .hash_reference("sourceHash", &signal.source_hash)
-            .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)?;
-    }
-    Ok(writer.finish_hex())
+    let source_hashes = signals
+        .iter()
+        .map(|signal| signal.source_hash.as_str())
+        .collect::<Vec<_>>();
+    shared_public_signal_batch_hash(instrument_id, &source_hashes)
+        .map_err(|_| PublicMarketSignalSourcesErrorV1::OutputHash)
 }
 
 fn java_string_cmp(left: &str, right: &str) -> Ordering {
