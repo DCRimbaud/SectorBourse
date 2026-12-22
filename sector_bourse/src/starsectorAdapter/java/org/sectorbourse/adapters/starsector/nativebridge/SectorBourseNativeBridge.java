@@ -8,7 +8,7 @@
  * ABI134 承载现金订单票据到完整订单命令的无状态构造，ABI135 承载图表基础算法，
  * ABI136 承载图表周期、视口、覆盖层与渲染序列投影，ABI137 承载参与者市场日初 bootstrap 编排，
  * ABI138 承载经济分类流水线与公司日观察装配，ABI139 承载生产公开信号来源组合，
- * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染。
+ * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染，ABI141 承载参与者派生 tick 投影。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-22。
@@ -436,6 +436,9 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态解析玩家诊断命令、返回用法、渲染报告与编码紧凑失败摘要的 ABI140。 */
   public static final int LIVE_OPERATION_RESOLVE_DIAGNOSTICS = 140;
+
+  /** 无状态派生参与者模型 tick 投影、事件应用与闭合规范哈希的 ABI141。 */
+  public static final int LIVE_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK = 141;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1816,6 +1819,17 @@ public final class SectorBourseNativeBridge {
    */
   public static String projectParticipantFlow(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_PARTICIPANT_FLOW, requestJson);
+  }
+
+  /**
+   * 以纯值方式派生一个参与者模型 tick 投影。
+   *
+   * @param requestJson 严格 camelCase 的参与者上下文载荷、市场哈希、合成活动与 tick
+   * @return 闭合派生投影、无可用上下文或稳定诊断
+   */
+  public static String projectParticipantDerivedTick(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK, requestJson);
   }
 
   /**

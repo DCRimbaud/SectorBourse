@@ -25,6 +25,7 @@
 //!   ABI138 以无状态单入口承载经济分类流水线与公司日观察装配。
 //!   ABI139 以无状态单入口组合管理事件、已持久化事件与经济事实并生成生产公开市场信号批次。
 //!   ABI140 以无状态单入口承载玩家诊断命令解析、用法、报告与紧凑失败摘要渲染。
+//!   ABI141 以无状态单入口派生参与者模型 tick 投影、事件应用和闭合规范哈希。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -61,6 +62,7 @@ mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
 mod live_runtime_operation_context;
+mod live_runtime_participant_derived_tick;
 mod live_runtime_participant_market_bootstrap;
 mod live_runtime_player_settings_policy;
 mod live_runtime_price_chart_calculations;
@@ -239,6 +241,8 @@ pub const LIVE_BUFFER_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION: jint = 138;
 pub const LIVE_BUFFER_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS: jint = 139;
 /// ABI140：无状态解析玩家只读诊断命令、返回用法、渲染持久化摘要或编码紧凑失败摘要。
 pub const LIVE_BUFFER_OPERATION_RESOLVE_DIAGNOSTICS: jint = 140;
+/// ABI141：无状态派生参与者模型 tick 投影、事件应用与闭合规范哈希。
+pub const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK: jint = 141;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -1164,6 +1168,12 @@ fn dispatch_live_runtime_buffer_operation_inner(
             Ok(live_runtime_diagnostic_report::resolve_json(request))
         }
         LIVE_BUFFER_OPERATION_RESOLVE_DIAGNOSTICS => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK if handle_id == 0 => {
+            Ok(live_runtime_participant_derived_tick::project_json(request))
+        }
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT if handle_id != 0 => {
             Ok(live_runtime_handle::record_public_event(handle_id, request))
         }
@@ -1423,6 +1433,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION,
         LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME,
         LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION,
+        LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK,
         LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW,
         LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL,
         LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT,
@@ -1872,6 +1883,38 @@ mod tests {
                 1,
                 LIVE_BUFFER_OPERATION_RESOLVE_DIAGNOSTICS,
                 r#"{"schemaVersion":1,"operation":"COMMAND_USAGE"}"#,
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn participant_derived_tick_projection_uses_stateless_abi_141() {
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK, 141);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK,
+            r#"{"participantContextPayload":null,"marketBaseSnapshotHash":"5555555555555555555555555555555555555555555555555555555555555555","previousLiquiditySnapshotHash":"6666666666666666666666666666666666666666666666666666666666666666","syntheticActivityUnits":1000000,"tick":2}"#,
+        )
+        .expect("derived tick response");
+        assert!(response.contains("\"status\":\"UNAVAILABLE\""));
+        assert!(response.contains("\"result\":null"));
+
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK,
+            "{}",
+        )
+        .expect("invalid derived tick response");
+        assert!(invalid.contains("\"diagnosticCode\":\"SXB-PARTICIPANT-DERIVED-REQUEST\""));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK,
+                "{}",
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
         );

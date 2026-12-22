@@ -99,6 +99,8 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertEquals(132, bridge.getField("LIVE_OPERATION_RECORD_PUBLIC_EVENT").getInt(null));
     assertEquals(133, bridge.getField("LIVE_OPERATION_READ_PENDING_PUBLIC_EVENTS").getInt(null));
     assertEquals(140, bridge.getField("LIVE_OPERATION_RESOLVE_DIAGNOSTICS").getInt(null));
+    assertEquals(
+        141, bridge.getField("LIVE_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK").getInt(null));
 
     Method bootstrap = bridge.getMethod("bootstrapHostRuntimeBuffered", String.class);
     Method readView =
@@ -126,6 +128,8 @@ class LiveRuntimeHostAbi114To116ContractTest {
     Method readPendingPublicEvents =
         bridge.getMethod("readPendingPublicEventsLiveCashStock", long.class, String.class);
     Method resolveDiagnostics = bridge.getMethod("resolveDiagnostics", String.class);
+    Method projectParticipantDerivedTick =
+        bridge.getMethod("projectParticipantDerivedTick", String.class);
     assertTrue(bootstrap.getReturnType().equals(String.class));
     assertTrue(readView.getReturnType().equals(String.class));
     assertTrue(observe.getReturnType().equals(String.class));
@@ -141,6 +145,7 @@ class LiveRuntimeHostAbi114To116ContractTest {
     assertTrue(recordPublicEvent.getReturnType().equals(String.class));
     assertTrue(readPendingPublicEvents.getReturnType().equals(String.class));
     assertTrue(resolveDiagnostics.getReturnType().equals(String.class));
+    assertTrue(projectParticipantDerivedTick.getReturnType().equals(String.class));
     Class<?> handle =
         Class.forName(
             "org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge$LiveCashStockHandle",
