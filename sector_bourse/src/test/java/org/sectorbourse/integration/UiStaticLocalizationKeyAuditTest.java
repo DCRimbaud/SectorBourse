@@ -39,18 +39,20 @@ class UiStaticLocalizationKeyAuditTest {
   }
 
   private static Set<String> staticKeys() throws Exception {
+    Path uiRoot =
+        Paths.get(
+            "src",
+            "starsectorAdapter",
+            "java",
+            "org",
+            "sectorbourse",
+            "adapters",
+            "starsector",
+            "ui");
     String source =
-        read(
-            Paths.get(
-                "src",
-                "starsectorAdapter",
-                "java",
-                "org",
-                "sectorbourse",
-                "adapters",
-                "starsector",
-                "ui",
-                "TradingTerminalDialogPlugin.java"));
+        read(uiRoot.resolve("TradingTerminalDialogPlugin.java"))
+            + "\n"
+            + read(uiRoot.resolve("TradingTerminalSessionController.java"));
     Matcher matcher = STATIC_KEY.matcher(source);
     Set<String> keys = new TreeSet<String>();
     while (matcher.find()) {

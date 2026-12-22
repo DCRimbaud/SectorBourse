@@ -79,9 +79,9 @@ class CompanyCatalogMigrationUiContractTest {
     assertTrue(dialog.contains("new ContextHeaderContentV1.ActionV1("));
     assertTrue(dialog.contains("diagnosticsSidePanelContent()"));
     assertTrue(
-        inputCapture.indexOf("if (companyCatalogMigrationModalOpen)")
-            < inputCapture.indexOf("if (numericInputTarget != null)"));
-    assertTrue(inputCapture.contains("this::closeCompanyCatalogMigrationModal"));
+        inputCapture.indexOf("if (session.companyCatalogMigrationModalOpen)")
+            < inputCapture.indexOf("if (session.numericInputTarget != null)"));
+    assertTrue(inputCapture.contains("session::closeCompanyCatalogMigrationModal"));
     assertTrue(dialog.contains("ModalInputCaptureV1.captureResidual(events)"));
   }
 
@@ -119,7 +119,17 @@ class CompanyCatalogMigrationUiContractTest {
   }
 
   private static String read(String relativePath) throws IOException {
-    return new String(
-        Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    String source =
+        new String(Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
+      String controllerPath =
+          relativePath.replace(
+              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
+      source +=
+          "\n"
+              + new String(
+                  Files.readAllBytes(PROJECT_ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
+    }
+    return source;
   }
 }

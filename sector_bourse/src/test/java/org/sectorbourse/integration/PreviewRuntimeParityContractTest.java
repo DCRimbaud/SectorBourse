@@ -227,9 +227,9 @@ class PreviewRuntimeParityContractTest {
         "marketIdsForWatchlist(current)",
         "marketRailTone(current, instrumentId, market)",
         "instrumentDisplayName(",
-        "buttonPressed(OPTION_SELECT_MARKET_PREFIX",
+        "buttonPressed(TradingTerminalSessionController.OPTION_SELECT_MARKET_PREFIX",
         "toggleWatchlistInstrument(",
-        "buttonPressed(OPTION_MARKET_PREVIOUS_PAGE)");
+        "buttonPressed(TradingTerminalSessionController.OPTION_MARKET_PREVIOUS_PAGE)");
     assertContainsAll(
         "company rail",
         methodBody(dialog, "private CompanyRailContentV1 buildCompanyRailContent(int viewHeight)"),
@@ -238,7 +238,7 @@ class PreviewRuntimeParityContractTest {
         "companySelectionDisplayName(",
         "companySelectionStatusText(",
         "companySelectionActivation(",
-        "buttonPressed(OPTION_COMPANY_FACTION_CYCLE)");
+        "buttonPressed(TradingTerminalSessionController.OPTION_COMPANY_FACTION_CYCLE)");
     assertContainsAll(
         "market screener",
         methodBody(dialog, "private MarketScreenerContentV1 marketScreenerContent("),
@@ -246,8 +246,8 @@ class PreviewRuntimeParityContractTest {
         "marketSectorAggregates(snapshot, universe)",
         "marketScreenerRows(snapshot",
         "marketSectorHeatTiles(",
-        "buttonPressed(OPTION_MARKET_SORT_CHANGE)",
-        "buttonPressed(OPTION_MARKET_SCREENER_SELECT_PREFIX");
+        "buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SORT_CHANGE)",
+        "buttonPressed(TradingTerminalSessionController.OPTION_MARKET_SCREENER_SELECT_PREFIX");
     assertContainsAll(
         "stock chart",
         methodBody(dialog, "private void buildStockPriceChart("),
@@ -263,7 +263,7 @@ class PreviewRuntimeParityContractTest {
         "filteredOrders(snapshot)",
         "ensureSelectedOrder(snapshot, filtered)",
         "orderStatusText(",
-        "buttonPressed(OPTION_SELECT_ORDER_PREFIX");
+        "buttonPressed(TradingTerminalSessionController.OPTION_SELECT_ORDER_PREFIX");
     assertContainsAll(
         "account page",
         methodBody(dialog, "private ReadOnlyDataContentV1 accountPageContent("),
@@ -282,7 +282,7 @@ class PreviewRuntimeParityContractTest {
         "snapshot.account().recentLedgerEvents()",
         "snapshot.account().recentFills()",
         "riskTimeline(snapshot)",
-        "buttonPressed(OPTION_ACCOUNT_ACTIVITY_PREFIX");
+        "buttonPressed(TradingTerminalSessionController.OPTION_ACCOUNT_ACTIVITY_PREFIX");
     assertContainsAll(
         "diagnostics",
         methodBody(dialog, "private ReadOnlyDataContentV1 diagnosticsMainContent("),
@@ -306,7 +306,7 @@ class PreviewRuntimeParityContractTest {
         "appendPositionExitPriceBlocks(blocks, snapshot, instrumentId, entryRaw)",
         "OPTION_POSITION_EXIT_PLAN",
         "OPTION_TICKET_CANCEL_AUTO_BATCH",
-        "buttonPressed(OPTION_POSITION_CLOSE)");
+        "buttonPressed(TradingTerminalSessionController.OPTION_POSITION_CLOSE)");
     assertContainsAll(
         "company side panel",
         methodBody(dialog, "private TradingFormContentV1 companySidePanelContent("),
@@ -361,8 +361,11 @@ class PreviewRuntimeParityContractTest {
   }
 
   private static void assertContainsAll(String label, String source, String... expected) {
+    String normalizedSource = source.replaceAll("\\s+", "");
     for (String value : expected) {
-      assertTrue(source.contains(value), label + " missing preview/runtime token: " + value);
+      assertTrue(
+          normalizedSource.contains(value.replaceAll("\\s+", "")),
+          label + " missing preview/runtime token: " + value);
     }
   }
 
@@ -406,11 +409,26 @@ class PreviewRuntimeParityContractTest {
   }
 
   private static String read(String path) throws IOException {
-    return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+    String source = new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8);
+    if (path.endsWith("TradingTerminalDialogPlugin.java")) {
+      String controllerPath =
+          path.replace("TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
+      source +=
+          "\n" + new String(Files.readAllBytes(Paths.get(controllerPath)), StandardCharsets.UTF_8);
+    }
+    return source;
   }
 
   private static String methodBody(String source, String signature) {
     int signatureIndex = source.indexOf(signature);
+    if (signatureIndex < 0 && signature.startsWith("private ")) {
+      String candidate = signature.substring("private ".length());
+      signatureIndex = source.indexOf(candidate);
+      if (signatureIndex < 0 && candidate.startsWith("static ")) {
+        candidate = candidate.substring("static ".length());
+        signatureIndex = source.indexOf(candidate);
+      }
+    }
     if (signatureIndex < 0) {
       return "";
     }

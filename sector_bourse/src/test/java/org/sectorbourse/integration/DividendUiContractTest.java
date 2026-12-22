@@ -90,6 +90,17 @@ class DividendUiContractTest {
   }
 
   private static String read(String relativePath) throws IOException {
-    return new String(Files.readAllBytes(ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    String source =
+        new String(Files.readAllBytes(ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
+      String controllerPath =
+          relativePath.replace(
+              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
+      source +=
+          "\n"
+              + new String(
+                  Files.readAllBytes(ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
+    }
+    return source;
   }
 }

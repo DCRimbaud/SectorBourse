@@ -304,9 +304,26 @@ class UiPlayerCopyContractTest {
 
   private static String methodBody(String source, String signature, String endSignature) {
     int start = source.indexOf(signature);
+    if (start < 0 && signature.startsWith("private ")) {
+      String candidate = signature.substring("private ".length());
+      start = source.indexOf(candidate);
+      if (start < 0 && candidate.startsWith("static ")) {
+        start = source.indexOf(candidate.substring("static ".length()));
+      }
+    }
     assertTrue(start >= 0, "missing method: " + signature);
     if (endSignature != null) {
       int end = source.indexOf(endSignature, start + signature.length());
+      if (end < 0) {
+        String candidate =
+            endSignature.startsWith("private ")
+                ? endSignature.substring("private ".length())
+                : endSignature;
+        end = source.indexOf(candidate, start + 1);
+        if (end < 0 && candidate.startsWith("static ")) {
+          end = source.indexOf(candidate.substring("static ".length()), start + 1);
+        }
+      }
       assertTrue(end > start, "missing section boundary: " + endSignature);
       return source.substring(start, end);
     }
@@ -358,7 +375,17 @@ class UiPlayerCopyContractTest {
   }
 
   private static String read(String relativePath) throws IOException {
-    return new String(
-        Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    String source =
+        new String(Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
+    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
+      String controllerPath =
+          relativePath.replace(
+              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
+      source +=
+          "\n"
+              + new String(
+                  Files.readAllBytes(PROJECT_ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
+    }
+    return source;
   }
 }
