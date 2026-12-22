@@ -160,6 +160,19 @@ struct MarketStateDocument {
     state_hash: String,
 }
 
+// 旧 v1 持久化文本没有 priceHistoryJson；独立字段集用于拒绝空白、重排和额外空字段。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyMarketStateDocumentV1 {
+    codec_version: u32,
+    clock_json: String,
+    impact_policy_json: String,
+    ledger_tick: u64,
+    receipts: Vec<LiveMarketAdvanceReceiptV1>,
+    official_close_history_json: String,
+    state_hash: String,
+}
+
 fn failure(message: impl Into<String>) -> ApplicationError {
     ApplicationError::new(ApplicationErrorCode::StateStore, message)
 }
@@ -578,6 +591,25 @@ pub fn encode_live_market_state(state: &LiveMarketStateV1) -> Result<String, App
     serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
 }
 
+fn encode_live_market_state_v1_canonical(
+    state: &LiveMarketStateV1,
+    legacy_state_hash: &str,
+) -> Result<String, ApplicationError> {
+    let document = LegacyMarketStateDocumentV1 {
+        codec_version: 1,
+        clock_json: encode_market_session_clock(state.clock())?,
+        impact_policy_json: encode_market_impact_policy(state.impact_policy())?,
+        ledger_tick: state.ledger_tick(),
+        receipts: state.receipts().values().cloned().collect(),
+        official_close_history_json: state
+            .official_close_history()
+            .encode_canonical()
+            .map_err(|error| failure(error.to_string()))?,
+        state_hash: legacy_state_hash.to_owned(),
+    };
+    serde_json::to_string(&document).map_err(|error| failure(error.to_string()))
+}
+
 /// 解码并复核完整 committed 市场 owner。
 pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, ApplicationError> {
     let document: MarketStateDocument =
@@ -605,6 +637,7 @@ pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, Appli
         }
     }
     if document.codec_version == 1 {
+        let legacy_state_hash = document.state_hash.clone();
         let state = LiveMarketStateV1::new(
             clock,
             impact_policy,
@@ -616,9 +649,12 @@ pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, Appli
         if state
             .compute_legacy_v1_hash()
             .map_err(|error| failure(error.to_string()))?
-            != document.state_hash
+            != legacy_state_hash
         {
             return Err(failure("legacy live market state hash does not re-derive"));
+        }
+        if encode_live_market_state_v1_canonical(&state, &legacy_state_hash)? != source {
+            return Err(failure("legacy live market state JSON is not canonical"));
         }
         return Ok(state);
     }
