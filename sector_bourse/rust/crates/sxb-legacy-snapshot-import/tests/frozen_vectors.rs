@@ -79,6 +79,8 @@ const MARKET_V2_PARTICIPANT_CONTEXT: &str =
     include_str!("vectors/market-v2-single-participant-context.json");
 const MARKET_V5_PARTICIPANT_CONTEXT: &str =
     include_str!("vectors/market-v5-participant-context.json");
+const MARKET_V5_COMPACTED_PARTICIPANT_CONTEXT: &str =
+    include_str!("vectors/market-v5-compacted-participant-context.json");
 
 const GENERATION: &str = "0000000001";
 const POLICY_HASH: &str = "30150d14607824e858dad7e091bd782cd3b5b26cfd798656b32c7277e10578d1";
@@ -1756,7 +1758,7 @@ fn participant_context_single_and_sealed_vectors_reconstruct_without_loss() -> T
         single_model.state_hash(),
         "88a416fce976976e32822b7a513b89ec14d923522417398353b00bdbe642690c"
     );
-    assert!(single_model.full_portfolio().is_some());
+    assert!(single_model.full_portfolio().is_none());
     assert!(single_model.legacy_participant_portfolio().is_some());
     assert_eq!(single_model.participant_contexts().len(), 1);
     let single_context = &single_model.participant_contexts()[0];
@@ -1848,6 +1850,112 @@ fn participant_context_single_and_sealed_vectors_reconstruct_without_loss() -> T
     assert!(sealed_lane.initial_participant_context().is_some());
     assert_eq!(sealed_lane.retained_participant_contexts().len(), 1);
     assert!(sealed_lane.retained_participant_contexts()[0].is_some());
+    Ok(())
+}
+
+#[test]
+fn compacted_participant_context_sealed_vector_preserves_initial_and_tail_state_contexts(
+) -> TestResult {
+    let source = trim(MARKET_V5_COMPACTED_PARTICIPANT_CONTEXT);
+    let input = build_market_v5_input(source)?;
+    assert!(preview(&input).needs_confirmation());
+    let result = reconstruct(&input);
+    let market = result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing compacted participant-context sealed market")?;
+    assert!(market.is_complete(), "{market:?}");
+    assert!(market.normalized_output_is_canonical());
+    assert_eq!(market.normalized_output(), Some(source));
+    let LegacyDomainModel::Market(model) = market
+        .model()
+        .ok_or("missing compacted participant-context sealed model")?
+    else {
+        return Err("wrong compacted sealed market model".into());
+    };
+    assert_eq!(
+        model.state_hash(),
+        "af78728b181b47310a28b8e77901ce8b52a48fbcde42bddd8451143f5bbf6f09"
+    );
+    assert!(model.full_portfolio().is_none());
+    assert!(model.legacy_participant_portfolio().is_none());
+    assert_eq!(model.participant_contexts().len(), 3);
+    assert_eq!(
+        model
+            .participant_contexts()
+            .iter()
+            .filter(
+                |entry| entry.scope() == LegacyParticipantContextScopeV1::SealedInitialMarketState
+            )
+            .count(),
+        1
+    );
+    let retained_entries: Vec<_> = model
+        .participant_contexts()
+        .iter()
+        .filter(|entry| entry.scope() == LegacyParticipantContextScopeV1::MarketState)
+        .collect();
+    assert_eq!(retained_entries.len(), 2);
+    assert_eq!(retained_entries[0].market_state_index(), 0);
+    assert_eq!(retained_entries[1].market_state_index(), 1);
+    assert_eq!(
+        retained_entries[0].context().canonical_payload(),
+        retained_entries[1].context().canonical_payload()
+    );
+
+    let sealed = model
+        .sealed_portfolio()
+        .ok_or("missing compacted sealed portfolio")?;
+    assert_eq!(
+        sealed.state_hash(),
+        "af78728b181b47310a28b8e77901ce8b52a48fbcde42bddd8451143f5bbf6f09"
+    );
+    let lane = sealed
+        .markets()
+        .get("instrument-a")
+        .ok_or("missing compacted sealed lane")?;
+    assert!(lane.is_compacted());
+    assert_eq!(
+        lane.state_hash(),
+        "efdd541ba7b6008c970376fe760b8516d8c5d2a674a32830845ecc0607f959ad"
+    );
+    assert_eq!(
+        lane.retained_state_hash(),
+        "ccd77a52934da42bf8ebdf48edaa494afd47750c4f473d76c94ad9f7b78decda"
+    );
+    assert_eq!(
+        lane.removed_prefix_digest(),
+        "daf367092b393a462f146952f66fa265420c3a685e40a0d14df7c2a77a977139"
+    );
+    assert!(lane.initial_participant_context().is_some());
+    assert_eq!(lane.retained_participant_contexts().len(), 2);
+    assert!(lane
+        .retained_participant_contexts()
+        .iter()
+        .all(Option::is_some));
+    assert_ne!(
+        lane.initial_participant_context()
+            .zip(
+                lane.retained_participant_contexts()
+                    .first()
+                    .and_then(Option::as_ref)
+            )
+            .map(|(initial, retained)| initial == retained),
+        Some(true)
+    );
+
+    let compact = compact_envelope(
+        source,
+        5,
+        "portfolio_hash",
+        "af78728b181b47310a28b8e77901ce8b52a48fbcde42bddd8451143f5bbf6f09",
+    )?;
+    let compact_result = reconstruct(&build_market_v5_input(&compact)?);
+    let compact_market = compact_result
+        .domain(LegacyDomain::Market)
+        .ok_or("missing compacted compact participant-context market")?;
+    assert!(compact_market.is_complete(), "{compact_market:?}");
+    assert_eq!(compact_market.normalized_output(), Some(compact.as_str()));
+    assert!(compact_market.normalized_output_is_canonical());
     Ok(())
 }
 

@@ -2593,6 +2593,25 @@ mod tests {
     }
 
     #[test]
+    fn base64_round_trips_all_padding_lengths_and_rejects_nonzero_bits() -> Result<(), String> {
+        for bytes in [
+            Vec::new(),
+            vec![0],
+            vec![0, 1],
+            vec![0, 1, 2],
+            vec![0, 1, 2, 255],
+        ] {
+            let encoded = encode_base64(&bytes);
+            assert_eq!(decode_base64_canonical(&encoded)?, bytes);
+        }
+        assert_eq!(decode_base64_canonical("AA==")?, vec![0]);
+        assert_eq!(decode_base64_canonical("AAA=")?, vec![0, 0]);
+        assert!(decode_base64_canonical("AB==").is_err());
+        assert!(decode_base64_canonical("AAB=").is_err());
+        Ok(())
+    }
+
+    #[test]
     fn rejects_invalid_counts_relations_ranges_hashes_and_enums() -> Result<(), String> {
         let base = fixture_context()?;
         let mut no_signals = base.clone();
@@ -2695,8 +2714,42 @@ mod tests {
         bad_enum[quality_bytes..quality_bytes + 5].copy_from_slice(b"BOGUS");
         assert!(decode_legacy_participant_market_context(&payload_from_binary(&bad_enum)).is_err());
 
+        let signal_kind_bytes = find_subslice(&binary, b"COMMODITY_DEFICIT")
+            .ok_or_else(|| "signal kind bytes are missing".to_owned())?;
+        let mut bad_signal_kind = binary.clone();
+        bad_signal_kind[signal_kind_bytes..signal_kind_bytes + 17]
+            .copy_from_slice(b"UNKNOWN_SIGNAL_XX");
+        assert!(
+            decode_legacy_participant_market_context(&payload_from_binary(&bad_signal_kind))
+                .is_err()
+        );
+
         let mut reader = BinaryReader::new(&[2]);
         assert!(reader.read_bool("optional").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn modified_utf8_handles_nul_and_rejects_three_byte_overlong_and_surrogates(
+    ) -> Result<(), String> {
+        let mut writer = BinaryWriter::default();
+        writer.write_utf("\0")?;
+        assert_eq!(writer.bytes, [0, 2, 0xc0, 0x80]);
+        let mut reader = BinaryReader::new(&writer.bytes);
+        assert_eq!(reader.read_modified_utf8("utf")?, "\0");
+
+        for invalid in [
+            vec![0, 3, 0xe0, 0x80, 0x80],
+            vec![0, 3, 0xed, 0xa0, 0x80],
+            vec![0, 2, 0xc2],
+            vec![0, 2, 0xc2, 0x41],
+        ] {
+            let mut reader = BinaryReader::new(&invalid);
+            assert!(
+                reader.read_modified_utf8("utf").is_err(),
+                "invalid modified UTF-8 unexpectedly accepted: {invalid:?}"
+            );
+        }
         Ok(())
     }
 

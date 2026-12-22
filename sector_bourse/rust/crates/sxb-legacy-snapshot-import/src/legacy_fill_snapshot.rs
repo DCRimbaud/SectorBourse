@@ -143,6 +143,19 @@ impl LegacyFillSnapshotV1 {
         participant_contexts: Vec<Option<LegacyParticipantMarketContextV1>>,
         state_hash: String,
     ) -> Result<Self, String> {
+        validate_context_chain(&base, &participant_contexts)?;
+        let expected = compute_context_aware_snapshot_hash(&base, &participant_contexts)?;
+        if state_hash != expected {
+            return Err("participant fill snapshot state_hash mismatch".to_owned());
+        }
+        Self::from_parts_unchecked(base, participant_contexts, state_hash)
+    }
+
+    fn from_parts_unchecked(
+        base: RuntimeFillSnapshotV1,
+        participant_contexts: Vec<Option<LegacyParticipantMarketContextV1>>,
+        state_hash: String,
+    ) -> Result<Self, String> {
         if participant_contexts.len() != base.market_history().len() {
             return Err("participant context map length differs from market history".to_owned());
         }
@@ -287,7 +300,7 @@ pub(crate) fn decode_legacy_fill_snapshot_object(
     if !has_context {
         let snapshot = decode_runtime_fill_snapshot(&JsonValue::Object(object).to_json_text())
             .map_err(|error| format!("fill snapshot business decoding failed: {error}"))?;
-        return LegacyFillSnapshotV1::from_verified_parts(
+        return LegacyFillSnapshotV1::from_parts_unchecked(
             snapshot.clone(),
             vec![None; snapshot.market_history().len()],
             snapshot.state_hash().to_owned(),
@@ -332,7 +345,7 @@ pub(crate) fn decode_legacy_fill_snapshot_object(
     if stored_state_hash != legacy_hash {
         return Err("fill snapshot state_hash mismatch".to_owned());
     }
-    LegacyFillSnapshotV1::from_verified_parts(base, contexts, stored_state_hash)
+    LegacyFillSnapshotV1::from_parts_unchecked(base, contexts, stored_state_hash)
 }
 
 /// 解码 sealed 分区的单个市场状态对象并同时保留可选参与者上下文。
@@ -1260,6 +1273,7 @@ struct LotDto {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::encoding::hash_text;
     use crate::legacy_accounts_codec::extract_accounts_ledger;
     use crate::legacy_json::expand_transaction_references;
     use crate::legacy_market_codec::{decode_market, DecodedMarket};
@@ -1272,9 +1286,22 @@ mod tests {
         LegacySealedHistoryArchiveV1, LegacySealedMarketLaneV1, LegacySealedMarketPortfolioV1,
         CURRENT_SEALED_SCHEMA_VERSION,
     };
+    use flate2::write::DeflateEncoder;
+    use flate2::Compression;
+    use std::io::Write as _;
+    use sxb_application::FillStagedCommitRecordV1;
+    use sxb_ledger::{
+        AccountCode, LedgerPosting, LedgerSnapshot, LedgerStatus, LedgerTransaction,
+        LedgerTransactionKind,
+    };
     use sxb_market::{
-        DataQuality, FillImpactTransitionPolicyV1, InstrumentAvailability, InstrumentStatus,
+        DataQuality, FillImpactTransitionPolicyV1, FillJournalEntryV1,
+        FillParticipantImpactRecordV1, ImpactState, InstrumentAvailability, InstrumentStatus,
         ParticipantOpenInput,
+    };
+    use sxb_orders::{
+        ExecutionIntentV1, FillProposalV1, OrderFillPolicy, OrderRiskPriority, OrderSide,
+        OrderSortKeyV1, OrderType,
     };
     use sxb_types::GenerationId;
 
@@ -1290,43 +1317,9 @@ mod tests {
         include_context: bool,
     ) -> Result<FillFixture, String> {
         let (flow_policy, flow_state) = test_fixture_policy_state(instrument_id, 1, "0000000001")?;
-        let open = ParticipantOpenInput::new(
-            1,
-            "open-input-1".to_owned(),
-            instrument_id.to_owned(),
-            "b".repeat(64),
-            1,
-            "0000000001".to_owned(),
-            123_456,
-            "c".repeat(64),
-            flow_policy.participant_policy_version,
-            9,
-            flow_state.state_hash.clone(),
-            None,
-            "f".repeat(64),
-            1,
-            RatePpm::from_ppm(-250_000).map_err(|error| error.to_string())?,
-            RatePpm::from_ppm(100_000).map_err(|error| error.to_string())?,
-            RatePpm::from_ppm(0).map_err(|error| error.to_string())?,
-            RatePpm::from_unit_interval(500_000).map_err(|error| error.to_string())?,
-            RatePpm::from_unit_interval(300_000).map_err(|error| error.to_string())?,
-            RatePpm::from_unit_interval(200_000).map_err(|error| error.to_string())?,
-            RateBps::from_minor_units(-12_345).map_err(|error| error.to_string())?,
-            RatePpm::from_unit_interval(750_000).map_err(|error| error.to_string())?,
-            RatePpm::from_unit_interval(250_000).map_err(|error| error.to_string())?,
-            Quantity::from_units(1_000).map_err(|error| error.to_string())?,
-            DataQuality::Valid,
-        )
-        .map_err(|error| error.to_string())?;
+        let open = build_open_input(instrument_id, 1, &flow_policy, &flow_state)?;
         let context = test_fixture_context_from_open(open.clone(), flow_policy, flow_state)?;
-        let fill_policy = FillImpactTransitionPolicyV1::create(
-            RatePpm::from_unit_interval(500_000).map_err(|error| error.to_string())?,
-            RateBps::from_minor_units(20).map_err(|error| error.to_string())?,
-            RateBps::from_minor_units(100).map_err(|error| error.to_string())?,
-            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
-            "market-math-v1".to_owned(),
-        )
-        .map_err(|error| error.to_string())?;
+        let fill_policy = build_fill_policy()?;
         let state = build_market_state(
             instrument_id,
             &open,
@@ -1355,9 +1348,259 @@ mod tests {
         })
     }
 
+    fn build_fill_policy() -> Result<FillImpactTransitionPolicyV1, String> {
+        FillImpactTransitionPolicyV1::create(
+            RatePpm::from_unit_interval(500_000).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(20).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(100).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            "market-math-v1".to_owned(),
+        )
+        .map_err(|error| error.to_string())
+    }
+
     fn build_market_state(
         instrument_id: &str,
         open: &ParticipantOpenInput,
+        tick: u64,
+        state_version: u64,
+        permanent_impact: RateBps,
+        inventory_pressure: RateBps,
+        liquidity_policy_hash: &str,
+    ) -> Result<FillStagedCommitMarketStateV1, String> {
+        build_market_state_for_day(
+            instrument_id,
+            open,
+            1,
+            tick,
+            state_version,
+            permanent_impact,
+            inventory_pressure,
+            liquidity_policy_hash,
+        )
+    }
+
+    fn build_open_input(
+        instrument_id: &str,
+        day_id: u64,
+        flow_policy: &crate::legacy_participant_context::LegacyParticipantFlowPolicyV1,
+        flow_state: &crate::legacy_participant_context::LegacyParticipantFlowStateV1,
+    ) -> Result<ParticipantOpenInput, String> {
+        ParticipantOpenInput::new(
+            1,
+            "open-input-1".to_owned(),
+            instrument_id.to_owned(),
+            "b".repeat(64),
+            day_id,
+            "0000000001".to_owned(),
+            123_456,
+            "c".repeat(64),
+            flow_policy.participant_policy_version,
+            9,
+            flow_state.state_hash.clone(),
+            None,
+            "f".repeat(64),
+            1,
+            RatePpm::from_ppm(-250_000).map_err(|error| error.to_string())?,
+            RatePpm::from_ppm(100_000).map_err(|error| error.to_string())?,
+            RatePpm::from_ppm(0).map_err(|error| error.to_string())?,
+            RatePpm::from_unit_interval(500_000).map_err(|error| error.to_string())?,
+            RatePpm::from_unit_interval(300_000).map_err(|error| error.to_string())?,
+            RatePpm::from_unit_interval(200_000).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(-12_345).map_err(|error| error.to_string())?,
+            RatePpm::from_unit_interval(750_000).map_err(|error| error.to_string())?,
+            RatePpm::from_unit_interval(250_000).map_err(|error| error.to_string())?,
+            Quantity::from_units(1_000).map_err(|error| error.to_string())?,
+            DataQuality::Valid,
+        )
+        .map_err(|error| error.to_string())
+    }
+
+    fn build_context_for_day(
+        instrument_id: &str,
+        day_id: u64,
+    ) -> Result<(ParticipantOpenInput, LegacyParticipantMarketContextV1), String> {
+        let (flow_policy, flow_state) =
+            test_fixture_policy_state(instrument_id, day_id, "0000000001")?;
+        let open = build_open_input(instrument_id, day_id, &flow_policy, &flow_state)?;
+        let context = test_fixture_context_from_open(open.clone(), flow_policy, flow_state)?;
+        Ok((open, context))
+    }
+
+    fn removed_prefix_chain_digest(
+        initial_snapshot: &RuntimeFillSnapshotV1,
+        context: Option<&LegacyParticipantMarketContextV1>,
+    ) -> Result<String, String> {
+        let empty = empty_removed_prefix_digest(CURRENT_SEALED_SCHEMA_VERSION)?;
+        let mut writer = CanonicalWriter::new("SECTOR_BOURSE_RUNTIME_FILL_REMOVED_PREFIX_CHAIN_V2")
+            .map_err(|error| error.to_string())?;
+        canonical_text(&mut writer, &empty)?;
+        canonical_text(&mut writer, "state")?;
+        RuntimeFillSnapshotV1::append_market_state_fields(&mut writer, initial_snapshot, 0)
+            .map_err(|error| error.to_string())?;
+        if let Some(context) = context {
+            canonical_text(&mut writer, context.context_hash())?;
+        }
+        canonical_text(&mut writer, "0")?;
+        Ok(writer.finish_hex())
+    }
+
+    fn build_cross_day_legacy_fill(
+        instrument_id: &str,
+    ) -> Result<
+        (
+            LegacyFillSnapshotV1,
+            LegacyParticipantMarketContextV1,
+            LegacyParticipantMarketContextV1,
+        ),
+        String,
+    > {
+        let fill_policy = build_fill_policy()?;
+        let (open_day_one, context_day_one) = build_context_for_day(instrument_id, 1)?;
+        let (open_day_two, context_day_two) = build_context_for_day(instrument_id, 2)?;
+        let first = build_market_state_for_day(
+            instrument_id,
+            &open_day_one,
+            1,
+            0,
+            1,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let second = build_market_state_for_day(
+            instrument_id,
+            &open_day_two,
+            2,
+            0,
+            1,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let base = RuntimeFillSnapshotV1::new(vec![first, second], Vec::new(), fill_policy)
+            .map_err(|error| error.to_string())?;
+        let contexts = vec![Some(context_day_one.clone()), Some(context_day_two.clone())];
+        let state_hash = compute_context_aware_snapshot_hash(&base, &contexts)?;
+        Ok((
+            LegacyFillSnapshotV1::from_verified_parts(base, contexts, state_hash)?,
+            context_day_one,
+            context_day_two,
+        ))
+    }
+
+    fn encode_v4_portfolio(
+        portfolio: &LegacyParticipantFillPortfolioV1,
+        ledger: &LegacyLedgerIndex,
+    ) -> Result<String, String> {
+        let markets = portfolio
+            .markets()
+            .iter()
+            .map(|(instrument_id, fills)| {
+                let fills_object = parse_object(&fills.encode_referenced_json(4, ledger)?)
+                    .map_err(|error| error.to_string())?;
+                Ok(JsonValue::Object(JsonObject {
+                    members: vec![
+                        (
+                            "instrument_id".to_owned(),
+                            JsonValue::String(instrument_id.clone()),
+                        ),
+                        ("fills".to_owned(), JsonValue::Object(fills_object)),
+                    ],
+                }))
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let root = JsonObject {
+            members: vec![
+                ("schema_version".to_owned(), JsonValue::Integer(1)),
+                (
+                    "canonical_encoding_version".to_owned(),
+                    JsonValue::Integer(4),
+                ),
+                (
+                    "primary_instrument_id".to_owned(),
+                    JsonValue::String(portfolio.base().primary_instrument_id().to_owned()),
+                ),
+                ("markets".to_owned(), JsonValue::Array(markets)),
+                (
+                    "portfolio_hash".to_owned(),
+                    JsonValue::String(portfolio.state_hash().to_owned()),
+                ),
+            ],
+        };
+        Ok(JsonValue::Object(root).to_json_text())
+    }
+
+    fn compact_envelope(
+        expanded: &str,
+        version: u32,
+        business_hash: &str,
+    ) -> Result<String, String> {
+        let mut encoder = DeflateEncoder::new(Vec::new(), Compression::default());
+        encoder
+            .write_all(expanded.as_bytes())
+            .map_err(|error| error.to_string())?;
+        let compressed = encoder.finish().map_err(|error| error.to_string())?;
+        let payload = format!("SXBZ1:{}", base64_encode(&compressed));
+        Ok(format!(
+            concat!(
+                "{{\"schema_version\":1,\"canonical_encoding_version\":{},",
+                "\"payload_codec\":\"SXBZ1\",\"expanded_java_chars\":{},",
+                "\"payload_java_chars\":{},\"expanded_sha256\":\"{}\",",
+                "\"payload_sha256\":\"{}\",\"portfolio_hash\":\"{}\",",
+                "\"payload\":\"{}\"}}"
+            ),
+            version,
+            expanded.encode_utf16().count(),
+            payload.encode_utf16().count(),
+            hash_text(expanded),
+            hash_text(&payload),
+            business_hash,
+            payload
+        ))
+    }
+
+    fn base64_encode(source: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut output = String::new();
+        let mut chunks = source.chunks_exact(3);
+        for chunk in &mut chunks {
+            output.push(char::from(TABLE[usize::from(chunk[0] >> 2)]));
+            output.push(char::from(
+                TABLE[usize::from(((chunk[0] & 0x03) << 4) | (chunk[1] >> 4))],
+            ));
+            output.push(char::from(
+                TABLE[usize::from(((chunk[1] & 0x0f) << 2) | (chunk[2] >> 6))],
+            ));
+            output.push(char::from(TABLE[usize::from(chunk[2] & 0x3f)]));
+        }
+        match chunks.remainder() {
+            [first] => {
+                output.push(char::from(TABLE[usize::from(first >> 2)]));
+                output.push(char::from(TABLE[usize::from((first & 0x03) << 4)]));
+                output.push('=');
+                output.push('=');
+            }
+            [first, second] => {
+                output.push(char::from(TABLE[usize::from(first >> 2)]));
+                output.push(char::from(
+                    TABLE[usize::from(((first & 0x03) << 4) | (second >> 4))],
+                ));
+                output.push(char::from(TABLE[usize::from((second & 0x0f) << 2)]));
+                output.push('=');
+            }
+            [] => {}
+            _ => {}
+        }
+        output
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_market_state_for_day(
+        instrument_id: &str,
+        open: &ParticipantOpenInput,
+        day_id: u64,
         tick: u64,
         state_version: u64,
         permanent_impact: RateBps,
@@ -1385,7 +1628,7 @@ mod tests {
             1,
             instrument_id.to_owned(),
             tick,
-            1,
+            day_id,
             "0000000001".to_owned(),
             Price::from_raw(10_000).map_err(|error| error.to_string())?,
             Price::from_raw(9_900).map_err(|error| error.to_string())?,
@@ -1418,7 +1661,7 @@ mod tests {
             1,
             1,
             instrument_id.to_owned(),
-            1,
+            day_id,
             "0000000001".to_owned(),
             1,
             liquidity_policy_hash.to_owned(),
@@ -1440,6 +1683,7 @@ mod tests {
             RatePpm::from_unit_interval(1_000_000).map_err(|error| error.to_string())?,
             Quantity::from_units(20).map_err(|error| error.to_string())?,
             Quantity::from_units(0).map_err(|error| error.to_string())?,
+            // 每个游戏日独立从零开始累计，避免把前一日耗尽状态带入新日开盘。
             vec![
                 Quantity::from_units(0).map_err(|error| error.to_string())?,
                 Quantity::from_units(0).map_err(|error| error.to_string())?,
@@ -1458,6 +1702,355 @@ mod tests {
             Price::from_raw(10_000).map_err(|error| error.to_string())?,
         )
         .map_err(|error| error.to_string())
+    }
+
+    fn record_quantity(value: i64) -> Result<Quantity, String> {
+        Quantity::from_units(value).map_err(|error| error.to_string())
+    }
+
+    fn record_price(value: i64) -> Result<Price, String> {
+        Price::from_raw(value).map_err(|error| error.to_string())
+    }
+
+    fn record_bps(value: i64) -> Result<RateBps, String> {
+        RateBps::from_minor_units(value).map_err(|error| error.to_string())
+    }
+
+    fn record_ppm(value: i64) -> Result<RatePpm, String> {
+        RatePpm::from_unit_interval(value).map_err(|error| error.to_string())
+    }
+
+    fn build_recorded_context_fixture(
+        instrument_id: &str,
+    ) -> Result<
+        (
+            LegacyFillSnapshotV1,
+            LegacyLedgerIndex,
+            LegacyParticipantMarketContextV1,
+        ),
+        String,
+    > {
+        let policy = build_fill_policy()?;
+        let (open, context) = build_context_for_day(instrument_id, 1)?;
+        let generation = "0000000001".to_owned();
+        let generation_id = GenerationId::parse(&generation).map_err(|error| error.to_string())?;
+        let liquidity_input_hash = "a".repeat(64);
+        let market_base_hash = "b".repeat(64);
+        let liquidity_policy_hash = "c".repeat(64);
+        let tick_policy_hash = "d".repeat(64);
+        let curve_hash = "e".repeat(64);
+        let before_impact = ImpactState::new(
+            1,
+            1,
+            instrument_id.to_owned(),
+            record_bps(0)?,
+            record_bps(100)?,
+            record_bps(0)?,
+            record_bps(100)?,
+            None,
+            None,
+            0,
+            0,
+            "market-math-v1".to_owned(),
+            1,
+        )
+        .map_err(|error| error.to_string())?;
+        let after_impact = policy
+            .transition(
+                &before_impact,
+                OrderSide::Buy,
+                record_quantity(10)?,
+                record_quantity(100)?,
+                liquidity_input_hash.clone(),
+                "fill-1".to_owned(),
+                0,
+                1,
+                record_bps(5)?,
+                2,
+            )
+            .map_err(|error| error.to_string())?;
+        let before_snapshot = LiquiditySnapshot::new(
+            1,
+            1,
+            instrument_id.to_owned(),
+            0,
+            1,
+            generation.clone(),
+            record_price(10_000)?,
+            record_price(9_900)?,
+            record_price(10_100)?,
+            record_bps(0)?,
+            record_bps(0)?,
+            record_quantity(1)?,
+            record_quantity(100)?,
+            record_quantity(10)?,
+            record_quantity(20)?,
+            record_quantity(0)?,
+            before_impact.permanent_impact(),
+            record_bps(20)?,
+            before_impact.permanent_impact_cap_bps(),
+            before_impact.inventory_pressure_bps(),
+            before_impact.inventory_pressure_cap_bps(),
+            1,
+            before_impact.impact_state_hash().to_owned(),
+            1,
+            liquidity_policy_hash.clone(),
+            market_base_hash.clone(),
+            open.input_id().to_owned(),
+            open.input_hash().to_owned(),
+            "liquidity-input-1".to_owned(),
+            liquidity_input_hash.clone(),
+            1,
+        )
+        .map_err(|error| error.to_string())?;
+        let after_snapshot = LiquiditySnapshot::new(
+            1,
+            1,
+            instrument_id.to_owned(),
+            0,
+            1,
+            generation.clone(),
+            record_price(10_000)?,
+            record_price(9_900)?,
+            record_price(10_100)?,
+            record_bps(0)?,
+            record_bps(0)?,
+            record_quantity(1)?,
+            record_quantity(100)?,
+            record_quantity(10)?,
+            record_quantity(20)?,
+            record_quantity(10)?,
+            after_impact.permanent_impact(),
+            record_bps(20)?,
+            after_impact.permanent_impact_cap_bps(),
+            after_impact.inventory_pressure_bps(),
+            after_impact.inventory_pressure_cap_bps(),
+            2,
+            after_impact.impact_state_hash().to_owned(),
+            1,
+            liquidity_policy_hash.clone(),
+            market_base_hash.clone(),
+            open.input_id().to_owned(),
+            open.input_hash().to_owned(),
+            "liquidity-input-1".to_owned(),
+            liquidity_input_hash.clone(),
+            2,
+        )
+        .map_err(|error| error.to_string())?;
+        let before_day = LiquidityDayState::new(
+            1,
+            1,
+            instrument_id.to_owned(),
+            1,
+            generation.clone(),
+            1,
+            liquidity_policy_hash.clone(),
+            open.input_id().to_owned(),
+            open.input_hash().to_owned(),
+            record_quantity(100)?,
+            2,
+            1,
+            tick_policy_hash.clone(),
+            vec![record_quantity(10)?, record_quantity(20)?],
+            vec![record_quantity(10)?, record_quantity(10)?],
+            curve_hash.clone(),
+            record_ppm(1_000_000)?,
+            record_quantity(20)?,
+            record_quantity(0)?,
+            vec![record_quantity(0)?, record_quantity(0)?],
+            0,
+            0,
+            1,
+        )
+        .map_err(|error| error.to_string())?;
+        let after_day = LiquidityDayState::new(
+            1,
+            1,
+            instrument_id.to_owned(),
+            1,
+            generation,
+            1,
+            liquidity_policy_hash,
+            open.input_id().to_owned(),
+            open.input_hash().to_owned(),
+            record_quantity(100)?,
+            2,
+            1,
+            tick_policy_hash,
+            vec![record_quantity(10)?, record_quantity(20)?],
+            vec![record_quantity(10)?, record_quantity(10)?],
+            curve_hash,
+            record_ppm(1_000_000)?,
+            record_quantity(20)?,
+            record_quantity(10)?,
+            vec![record_quantity(10)?, record_quantity(0)?],
+            1,
+            1,
+            2,
+        )
+        .map_err(|error| error.to_string())?;
+        let before = FillStagedCommitMarketStateV1::with_execution(
+            before_snapshot.clone(),
+            before_day.clone(),
+            before_impact.clone(),
+            InstrumentStatus::Active,
+            InstrumentAvailability::Tradable,
+            record_price(10_000)?,
+        )
+        .map_err(|error| error.to_string())?;
+        let after = FillStagedCommitMarketStateV1::with_execution(
+            after_snapshot.clone(),
+            after_day.clone(),
+            after_impact.clone(),
+            InstrumentStatus::Active,
+            InstrumentAvailability::Tradable,
+            record_price(10_000)?,
+        )
+        .map_err(|error| error.to_string())?;
+        let intent = ExecutionIntentV1::new(
+            "intent-fill-1".to_owned(),
+            "client-fill-1".to_owned(),
+            generation_id,
+            instrument_id.to_owned(),
+            OrderSide::Buy,
+            record_quantity(10)?,
+            OrderType::Market,
+            OrderFillPolicy::RemainingActive,
+            None,
+            None,
+            None,
+            OrderSortKeyV1::new(
+                OrderRiskPriority::Normal,
+                record_price(10_000)?,
+                0,
+                1,
+                "order-fill-1".to_owned(),
+            )
+            .map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?;
+        let proposal = FillProposalV1::new(
+            "proposal-fill-1".to_owned(),
+            intent.intent_id().to_owned(),
+            generation_id,
+            0,
+            record_quantity(10)?,
+            record_price(10_000)?,
+            record_price(10_000)?,
+            record_bps(1)?,
+            record_bps(2)?,
+            record_bps(5)?,
+            None,
+            liquidity_input_hash.clone(),
+            market_base_hash.clone(),
+        )
+        .map_err(|error| error.to_string())?;
+        let attribution = FillParticipantImpactRecordV1::new(
+            "impact-fill-1".to_owned(),
+            "fill-1".to_owned(),
+            generation_id,
+            instrument_id.to_owned(),
+            0,
+            1,
+            liquidity_input_hash.clone(),
+            market_base_hash.clone(),
+            record_quantity(10)?,
+            record_price(10_000)?,
+            record_quantity(0)?,
+            record_quantity(10)?,
+            record_quantity(0)?,
+            record_quantity(10)?,
+            before_impact.permanent_impact(),
+            after_impact.permanent_impact(),
+            before_impact.inventory_pressure_bps(),
+            after_impact.inventory_pressure_bps(),
+            before_snapshot.snapshot_hash().to_owned(),
+            after_snapshot.snapshot_hash().to_owned(),
+            before_day.liquidity_day_state_hash().to_owned(),
+            after_day.liquidity_day_state_hash().to_owned(),
+            before_impact.impact_state_hash().to_owned(),
+            after_impact.impact_state_hash().to_owned(),
+            "fill-ledger-1".to_owned(),
+        )
+        .map_err(|error| error.to_string())?;
+        let journal = FillJournalEntryV1::new(
+            "fill-journal/0000000001/fill-1/fill-ledger-1/impact-fill-1".to_owned(),
+            "fill-1".to_owned(),
+            generation_id,
+            liquidity_input_hash,
+            market_base_hash,
+            "fill-ledger-1".to_owned(),
+            1,
+            "impact-fill-1".to_owned(),
+            "proposal-fill-1".to_owned(),
+            None,
+            record_quantity(10)?,
+            record_price(10_000)?,
+            before_snapshot.snapshot_hash().to_owned(),
+            after_snapshot.snapshot_hash().to_owned(),
+            before_day.liquidity_day_state_hash().to_owned(),
+            after_day.liquidity_day_state_hash().to_owned(),
+            before_impact.impact_state_hash().to_owned(),
+            after_impact.impact_state_hash().to_owned(),
+            policy.policy_hash().to_owned(),
+            None,
+        )
+        .map_err(|error| error.to_string())?;
+        let ledger_transaction = LedgerTransaction::new(
+            "fill-ledger-1".to_owned(),
+            "account-fill".to_owned(),
+            "idem/fill-1".to_owned(),
+            0,
+            LedgerTransactionKind::TradeSettlement,
+            LedgerStatus::Committed,
+            Some("fill-1".to_owned()),
+            Some("sector_bourse.fill/fill-1".to_owned()),
+            None,
+            None,
+            vec![
+                LedgerPosting::debit_posting(
+                    AccountCode::LongPosition,
+                    Money::from_minor_units(100_000),
+                )
+                .map_err(|error| error.to_string())?,
+                LedgerPosting::credit_posting(
+                    AccountCode::CashFree,
+                    Money::from_minor_units(100_000),
+                )
+                .map_err(|error| error.to_string())?,
+            ],
+        )
+        .map_err(|error| error.to_string())?;
+        let record = FillStagedCommitRecordV1::new_envelope(
+            "fill-1".to_owned(),
+            "account-fill".to_owned(),
+            generation_id,
+            before.clone(),
+            after.clone(),
+            intent,
+            proposal,
+            None,
+            ledger_transaction.clone(),
+            Money::from_minor_units(0),
+            "fill-ledger-1".to_owned(),
+            attribution,
+            journal,
+            policy.clone(),
+            None,
+        )
+        .map_err(|error| error.to_string())?;
+        let base = RuntimeFillSnapshotV1::new(vec![before, after], vec![record], policy)
+            .map_err(|error| error.to_string())?;
+        let contexts = vec![Some(context.clone()), Some(context.clone())];
+        let state_hash = compute_context_aware_snapshot_hash(&base, &contexts)?;
+        let legacy = LegacyFillSnapshotV1::from_verified_parts(base, contexts, state_hash)?;
+        let ledger_snapshot = LedgerSnapshot::new(BTreeMap::from([(
+            "account-fill".to_owned(),
+            vec![ledger_transaction],
+        )]))
+        .map_err(|error| error.to_string())?;
+        let ledger = LegacyLedgerIndex::from_snapshot(&ledger_snapshot)?;
+        Ok((legacy, ledger, context))
     }
 
     #[test]
@@ -1588,7 +2181,7 @@ mod tests {
                 .map_err(|error| error.to_string())?;
         let contexts = vec![Some(context), Some(changed)];
         let hash = compute_context_aware_snapshot_hash(&base, &contexts)?;
-        let legacy = LegacyFillSnapshotV1::from_verified_parts(base, contexts, hash)?;
+        let legacy = LegacyFillSnapshotV1::from_parts_unchecked(base, contexts, hash)?;
         let encoded = legacy.encode_v1_json()?;
         let error = match decode_legacy_fill_snapshot_object(
             parse_object(&encoded).map_err(|error| error.to_string())?,
@@ -1669,7 +2262,7 @@ mod tests {
         )?;
         let sealed = LegacySealedMarketPortfolioV1::new(
             "instrument-a".to_owned(),
-            BTreeMap::from([("instrument-a".to_owned(), lane)]),
+            BTreeMap::from([("instrument-a".to_owned(), lane.clone())]),
         )?;
         let sealed_json =
             encode_portfolio(&sealed, &ledger).map_err(|error| format!("{error:?}"))?;
@@ -1689,6 +2282,44 @@ mod tests {
             decoded_lane.retained_participant_contexts(),
             std::slice::from_ref(&first.context)
         );
+
+        let second_initial = RuntimeFillSnapshotV1::new(
+            vec![second.base.market_history()[0].clone()],
+            Vec::new(),
+            second.policy.clone(),
+        )
+        .map_err(|error| error.to_string())?;
+        let second_lane = LegacySealedMarketLaneV1::from_parts(
+            CURRENT_SEALED_SCHEMA_VERSION,
+            second_initial,
+            second.context.clone(),
+            second.base.clone(),
+            vec![second.context.clone()],
+            second.legacy.state_hash().to_owned(),
+            LegacySealedHistoryArchiveV1::from_seals(Vec::new())?,
+            empty_removed_prefix_digest(CURRENT_SEALED_SCHEMA_VERSION)?,
+            Vec::new(),
+        )?;
+        let multi_lane_sealed = LegacySealedMarketPortfolioV1::new(
+            "instrument-a".to_owned(),
+            BTreeMap::from([
+                ("instrument-a".to_owned(), lane),
+                ("instrument-b".to_owned(), second_lane),
+            ]),
+        )?;
+        let multi_lane_json =
+            encode_portfolio(&multi_lane_sealed, &ledger).map_err(|error| format!("{error:?}"))?;
+        let decoded_multi_lane = decode_sealed_market_portfolio_v1(&multi_lane_json, &ledger)
+            .map_err(|error| format!("{error:?}"))?;
+        assert_eq!(decoded_multi_lane, multi_lane_sealed);
+        assert_eq!(
+            decoded_multi_lane.instrument_ids(),
+            &["instrument-a", "instrument-b"]
+        );
+        assert!(decoded_multi_lane
+            .markets()
+            .values()
+            .all(|lane| lane.initial_participant_context().is_some()));
         Ok(())
     }
 
@@ -1717,6 +2348,472 @@ mod tests {
             Some(&fixture.legacy)
         );
         assert_eq!(normalized_output, portfolio.encode_v1_json()?);
+        Ok(())
+    }
+
+    #[test]
+    fn valid_cross_day_context_change_round_trips_through_v4_delta() -> Result<(), String> {
+        let fill_policy = build_fill_policy()?;
+        let (open_day_one, context_day_one) = build_context_for_day("instrument-a", 1)?;
+        let (open_day_two, context_day_two) = build_context_for_day("instrument-a", 2)?;
+        let first = build_market_state_for_day(
+            "instrument-a",
+            &open_day_one,
+            1,
+            0,
+            1,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let second = build_market_state_for_day(
+            "instrument-a",
+            &open_day_two,
+            2,
+            0,
+            1,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let base = RuntimeFillSnapshotV1::new(vec![first, second], Vec::new(), fill_policy.clone())
+            .map_err(|error| error.to_string())?;
+        let contexts = vec![Some(context_day_one.clone()), Some(context_day_two.clone())];
+        let state_hash = compute_context_aware_snapshot_hash(&base, &contexts)?;
+        let legacy = LegacyFillSnapshotV1::from_verified_parts(base, contexts, state_hash)?;
+        let ledger = LegacyLedgerIndex::default();
+        let delta = legacy.encode_referenced_json(4, &ledger)?;
+        assert!(
+            delta.contains("\"path\":\"participant_context_payload\""),
+            "{delta}"
+        );
+        let decoded = decode_market(
+            &delta,
+            4,
+            GenerationId::parse("0000000001").map_err(|error| error.to_string())?,
+            &ledger,
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        let DecodedMarket::ParticipantContextFull {
+            portfolio,
+            normalized_output,
+        } = decoded
+        else {
+            return Err("expected participant-context v4 portfolio".to_owned());
+        };
+        let decoded_fill = portfolio
+            .markets()
+            .get("instrument-a")
+            .ok_or("missing participant-context v4 lane")?;
+        assert_eq!(decoded_fill, &legacy);
+        assert_eq!(
+            decoded_fill.participant_contexts(),
+            [Some(context_day_one), Some(context_day_two)]
+        );
+        assert_eq!(normalized_output, portfolio.encode_v1_json()?);
+        Ok(())
+    }
+
+    #[test]
+    fn v4_portfolio_and_compact_envelope_preserve_context_delta() -> Result<(), String> {
+        let (legacy, _, _) = build_cross_day_legacy_fill("instrument-a")?;
+        let portfolio = LegacyParticipantFillPortfolioV1::new(
+            "instrument-a".to_owned(),
+            BTreeMap::from([("instrument-a".to_owned(), legacy)]),
+        )?;
+        let ledger = LegacyLedgerIndex::default();
+        let expanded = encode_v4_portfolio(&portfolio, &ledger)?;
+        assert!(expanded.contains("\"path\":\"participant_context_payload\""));
+        let generation = GenerationId::parse("0000000001").map_err(|error| error.to_string())?;
+
+        let decoded = decode_market(&expanded, 4, generation, &ledger)
+            .map_err(|error| format!("{error:?}"))?;
+        let DecodedMarket::ParticipantContextFull {
+            portfolio: decoded_portfolio,
+            normalized_output,
+        } = decoded
+        else {
+            return Err("expected participant-context v4 portfolio".to_owned());
+        };
+        assert_eq!(decoded_portfolio, portfolio);
+        assert_eq!(normalized_output, expanded);
+
+        let compact = compact_envelope(&expanded, 4, portfolio.state_hash())?;
+        let decoded_compact = decode_market(&compact, 4, generation, &ledger)
+            .map_err(|error| format!("{error:?}"))?;
+        let DecodedMarket::ParticipantContextFull {
+            portfolio: decoded_compact_portfolio,
+            normalized_output: compact_normalized,
+        } = decoded_compact
+        else {
+            return Err("expected compact participant-context v4 portfolio".to_owned());
+        };
+        assert_eq!(decoded_compact_portfolio, portfolio);
+        assert_eq!(compact_normalized, compact);
+        Ok(())
+    }
+
+    #[test]
+    fn compacted_sealed_lane_preserves_initial_base_and_tail_contexts() -> Result<(), String> {
+        let fill_policy = build_fill_policy()?;
+        let (open_day_one, context_day_one) = build_context_for_day("instrument-a", 1)?;
+        let (open_day_two, context_day_two) = build_context_for_day("instrument-a", 2)?;
+        let initial_state = build_market_state_for_day(
+            "instrument-a",
+            &open_day_one,
+            1,
+            0,
+            1,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let window_base = build_market_state_for_day(
+            "instrument-a",
+            &open_day_two,
+            2,
+            0,
+            1,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let window_tail = build_market_state_for_day(
+            "instrument-a",
+            &open_day_two,
+            2,
+            1,
+            2,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            RateBps::from_minor_units(0).map_err(|error| error.to_string())?,
+            fill_policy.policy_hash(),
+        )?;
+        let initial_snapshot =
+            RuntimeFillSnapshotV1::new(vec![initial_state], Vec::new(), fill_policy.clone())
+                .map_err(|error| error.to_string())?;
+        let retained_snapshot = RuntimeFillSnapshotV1::new(
+            vec![window_base.clone(), window_tail],
+            Vec::new(),
+            fill_policy.clone(),
+        )
+        .map_err(|error| error.to_string())?;
+        let retained_contexts = vec![Some(context_day_two.clone()), Some(context_day_two.clone())];
+        let retained_state_hash =
+            compute_context_aware_snapshot_hash(&retained_snapshot, &retained_contexts)?;
+        let removed_prefix_digest =
+            removed_prefix_chain_digest(&initial_snapshot, Some(&context_day_one))?;
+        let lane = LegacySealedMarketLaneV1::from_parts(
+            CURRENT_SEALED_SCHEMA_VERSION,
+            initial_snapshot.clone(),
+            Some(context_day_one.clone()),
+            retained_snapshot.clone(),
+            retained_contexts.clone(),
+            retained_state_hash.clone(),
+            LegacySealedHistoryArchiveV1::from_seals(Vec::new())?,
+            removed_prefix_digest.clone(),
+            Vec::new(),
+        )?;
+        assert!(lane.is_compacted());
+        assert_eq!(lane.retained_state_hash(), retained_state_hash);
+        assert_eq!(lane.retained_market_state_count(), 2);
+        assert_eq!(lane.display_history().len(), 2);
+
+        let portfolio = LegacySealedMarketPortfolioV1::new(
+            "instrument-a".to_owned(),
+            BTreeMap::from([("instrument-a".to_owned(), lane)]),
+        )?;
+        let ledger = LegacyLedgerIndex::default();
+        let encoded =
+            encode_portfolio(&portfolio, &ledger).map_err(|error| format!("{error:?}"))?;
+        let decoded = decode_sealed_market_portfolio_v1(&encoded, &ledger)
+            .map_err(|error| format!("{error:?}"))?;
+        assert_eq!(decoded, portfolio);
+        let decoded_lane = decoded
+            .markets()
+            .get("instrument-a")
+            .ok_or("missing compacted sealed lane")?;
+        assert!(decoded_lane.is_compacted());
+        assert_eq!(
+            decoded_lane.initial_participant_context(),
+            Some(&context_day_one)
+        );
+        assert_eq!(
+            decoded_lane.retained_participant_contexts(),
+            retained_contexts.as_slice()
+        );
+        assert_eq!(decoded_lane.removed_prefix_digest(), removed_prefix_digest);
+
+        let single_base =
+            RuntimeFillSnapshotV1::new(vec![window_base], Vec::new(), fill_policy.clone())
+                .map_err(|error| error.to_string())?;
+        let changed_context = test_fixture_context_with_added_signal(&context_day_two)?;
+        let changed_contexts = vec![Some(changed_context)];
+        let changed_hash = compute_context_aware_snapshot_hash(&single_base, &changed_contexts)?;
+        let error = LegacySealedMarketLaneV1::from_parts(
+            CURRENT_SEALED_SCHEMA_VERSION,
+            single_base.clone(),
+            Some(context_day_two),
+            single_base.clone(),
+            changed_contexts,
+            changed_hash,
+            LegacySealedHistoryArchiveV1::from_seals(Vec::new())?,
+            empty_removed_prefix_digest(CURRENT_SEALED_SCHEMA_VERSION)?,
+            Vec::new(),
+        )
+        .err()
+        .ok_or("context-only compaction should require a non-empty removed prefix digest")?;
+        assert!(
+            error.contains("must commit a non-empty removed prefix digest"),
+            "{error}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn mixed_context_and_plain_lanes_keep_sidecar_alignment() -> Result<(), String> {
+        let with_context = build_fill_fixture("instrument-a", true)?;
+        let plain = build_fill_fixture("instrument-b", false)?;
+        let portfolio = LegacyParticipantFillPortfolioV1::new(
+            "instrument-a".to_owned(),
+            BTreeMap::from([
+                ("instrument-a".to_owned(), with_context.legacy.clone()),
+                ("instrument-b".to_owned(), plain.legacy.clone()),
+            ]),
+        )?;
+        let mut encoded =
+            parse_object(&portfolio.encode_v1_json()?).map_err(|error| error.to_string())?;
+        set_integer(&mut encoded, "canonical_encoding_version", 2)?;
+        for value in required_array_mut(&mut encoded, "markets")? {
+            let lane = value.as_object_mut().ok_or("lane must be an object")?;
+            let fills = lane
+                .members
+                .iter_mut()
+                .find_map(|(key, value)| {
+                    (key == "fills")
+                        .then_some(value)
+                        .and_then(JsonValue::as_object_mut)
+                })
+                .ok_or("lane fills missing")?;
+            set_integer(fills, "canonical_encoding_version", 2)?;
+        }
+        let source = JsonValue::Object(encoded).to_json_text();
+        let ledger = LegacyLedgerIndex::default();
+        let decoded = decode_market(
+            &source,
+            2,
+            GenerationId::parse("0000000001").map_err(|error| error.to_string())?,
+            &ledger,
+        )
+        .map_err(|error| format!("{error:?}"))?;
+        let DecodedMarket::ParticipantContextFull {
+            portfolio: decoded_portfolio,
+            normalized_output,
+        } = decoded
+        else {
+            return Err("expected mixed participant-context portfolio".to_owned());
+        };
+        assert_eq!(decoded_portfolio, portfolio);
+        assert_eq!(normalized_output, source);
+        assert!(decoded_portfolio.markets()["instrument-a"].has_participant_contexts());
+        assert!(!decoded_portfolio.markets()["instrument-b"].has_participant_contexts());
+        assert_eq!(
+            decoded_portfolio.markets()["instrument-b"].participant_contexts(),
+            &[None]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn context_snapshot_with_fill_record_round_trips_referenced_and_sealed() -> Result<(), String> {
+        let (legacy, ledger, context) = build_recorded_context_fixture("instrument-fill")?;
+        assert_eq!(legacy.base().records().len(), 1);
+        let encoded_v1 = legacy.encode_v1_json()?;
+        let decoded_v1 = decode_legacy_fill_snapshot_object(
+            parse_object(&encoded_v1).map_err(|error| error.to_string())?,
+        )?;
+        assert_eq!(decoded_v1, legacy);
+        assert_eq!(decoded_v1.base().records().len(), 1);
+
+        let generation = GenerationId::parse("0000000001").map_err(|error| error.to_string())?;
+        for version in [2, 4] {
+            let referenced = legacy.encode_referenced_json(version, &ledger)?;
+            assert!(
+                referenced.contains("\"transaction_id\":\"fill-ledger-1\""),
+                "v{version} referenced fill record was not collapsed"
+            );
+            assert!(
+                !referenced.contains("\"transaction\":{"),
+                "v{version} kept an embedded transaction"
+            );
+            let decoded = decode_market(&referenced, version, generation, &ledger)
+                .map_err(|error| format!("{error:?}"))?;
+            let DecodedMarket::ParticipantContextFull {
+                portfolio,
+                normalized_output,
+            } = decoded
+            else {
+                return Err(format!("expected participant-context v{version} portfolio"));
+            };
+            assert_eq!(portfolio.markets()["instrument-fill"], legacy);
+            assert_eq!(normalized_output, portfolio.encode_v1_json()?);
+        }
+
+        let initial_snapshot = RuntimeFillSnapshotV1::new(
+            vec![legacy.base().market_history()[0].clone()],
+            Vec::new(),
+            legacy.base().impact_transition_policy().clone(),
+        )
+        .map_err(|error| error.to_string())?;
+        let archive = LegacySealedHistoryArchiveV1::from_seals(Vec::new())?;
+        let removed_prefix_digest = empty_removed_prefix_digest(CURRENT_SEALED_SCHEMA_VERSION)?;
+        let retained_contexts = legacy.participant_contexts().to_vec();
+        let lane = LegacySealedMarketLaneV1::from_parts(
+            CURRENT_SEALED_SCHEMA_VERSION,
+            initial_snapshot.clone(),
+            Some(context.clone()),
+            legacy.base().clone(),
+            retained_contexts.clone(),
+            legacy.state_hash().to_owned(),
+            archive.clone(),
+            removed_prefix_digest.clone(),
+            Vec::new(),
+        )?;
+        assert_eq!(lane.retained_records().len(), 1);
+        let portfolio = LegacySealedMarketPortfolioV1::new(
+            "instrument-fill".to_owned(),
+            BTreeMap::from([("instrument-fill".to_owned(), lane)]),
+        )?;
+        let encoded =
+            encode_portfolio(&portfolio, &ledger).map_err(|error| format!("{error:?}"))?;
+        assert!(encoded.contains("\"transaction_id\":\"fill-ledger-1\""));
+        let decoded = decode_sealed_market_portfolio_v1(&encoded, &ledger)
+            .map_err(|error| format!("{error:?}"))?;
+        assert_eq!(decoded, portfolio);
+        assert_eq!(decoded.retained_fill_record_count(), 1);
+        assert_eq!(
+            decoded.markets()["instrument-fill"].retained_participant_contexts(),
+            retained_contexts.as_slice()
+        );
+
+        let error = LegacySealedMarketLaneV1::from_parts(
+            CURRENT_SEALED_SCHEMA_VERSION,
+            initial_snapshot,
+            Some(context),
+            legacy.base().clone(),
+            retained_contexts,
+            "0".repeat(64),
+            archive,
+            removed_prefix_digest,
+            Vec::new(),
+        )
+        .err()
+        .ok_or("tampered sealed retained state_hash was accepted")?;
+        assert!(
+            error.contains("sealed retained snapshot state_hash mismatch"),
+            "{error}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn cross_day_context_presence_changes_round_trip_and_same_day_removal_is_rejected(
+    ) -> Result<(), String> {
+        let fill_policy = build_fill_policy()?;
+        let (open_day_one, context_day_one) = build_context_for_day("instrument-a", 1)?;
+        let (open_day_two, context_day_two) = build_context_for_day("instrument-a", 2)?;
+        let first = build_market_state_for_day(
+            "instrument-a",
+            &open_day_one,
+            1,
+            0,
+            1,
+            record_bps(0)?,
+            record_bps(0)?,
+            fill_policy.policy_hash(),
+        )?;
+        let second = build_market_state_for_day(
+            "instrument-a",
+            &open_day_two,
+            2,
+            0,
+            1,
+            record_bps(0)?,
+            record_bps(0)?,
+            fill_policy.policy_hash(),
+        )?;
+        let base = RuntimeFillSnapshotV1::new(vec![first, second], Vec::new(), fill_policy.clone())
+            .map_err(|error| error.to_string())?;
+        let ledger = LegacyLedgerIndex::default();
+        let generation = GenerationId::parse("0000000001").map_err(|error| error.to_string())?;
+
+        for (label, contexts) in [
+            ("added", vec![None, Some(context_day_two.clone())]),
+            ("removed", vec![Some(context_day_one.clone()), None]),
+        ] {
+            let state_hash = compute_context_aware_snapshot_hash(&base, &contexts)?;
+            let legacy = LegacyFillSnapshotV1::from_verified_parts(
+                base.clone(),
+                contexts.clone(),
+                state_hash,
+            )?;
+            let delta = legacy.encode_referenced_json(4, &ledger)?;
+            assert!(
+                delta.contains("\"path\":\"\""),
+                "{label} context presence change was not represented by a root replacement: {delta}"
+            );
+            let decoded = decode_market(&delta, 4, generation, &ledger)
+                .map_err(|error| format!("{error:?}"))?;
+            let DecodedMarket::ParticipantContextFull {
+                portfolio,
+                normalized_output,
+            } = decoded
+            else {
+                return Err(format!(
+                    "expected participant-context v4 portfolio for {label} context change"
+                ));
+            };
+            let decoded_fill = &portfolio.markets()["instrument-a"];
+            assert_eq!(decoded_fill.participant_contexts(), contexts.as_slice());
+            assert_eq!(normalized_output, portfolio.encode_v1_json()?);
+        }
+
+        let same_day_first = build_market_state_for_day(
+            "instrument-a",
+            &open_day_one,
+            1,
+            0,
+            1,
+            record_bps(0)?,
+            record_bps(0)?,
+            fill_policy.policy_hash(),
+        )?;
+        let same_day_second = build_market_state_for_day(
+            "instrument-a",
+            &open_day_one,
+            1,
+            1,
+            2,
+            record_bps(0)?,
+            record_bps(0)?,
+            fill_policy.policy_hash(),
+        )?;
+        let same_day_base = RuntimeFillSnapshotV1::new(
+            vec![same_day_first, same_day_second],
+            Vec::new(),
+            fill_policy,
+        )
+        .map_err(|error| error.to_string())?;
+        let error = LegacyFillSnapshotV1::from_verified_parts(
+            same_day_base,
+            vec![Some(context_day_one), None],
+            String::new(),
+        )
+        .err()
+        .ok_or("same-day context removal was accepted")?;
+        assert!(
+            error.contains("same-day transition changes participant context"),
+            "{error}"
+        );
         Ok(())
     }
 

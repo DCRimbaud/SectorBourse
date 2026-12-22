@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   测试向量只覆盖当前确认契约版本的令牌与交接摘要域；格式版本变化时必须同步更新冻结期望。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
 use sha2::{Digest, Sha256};
@@ -28,6 +28,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const MARKET: &str = include_str!("../../../fixtures/fill/runtime-fill-portfolio-snapshot-v1.json");
 const MARKET_V5: &str = include_str!("vectors/market-v5.json");
+const MARKET_V2_PARTICIPANT_CONTEXT: &str =
+    include_str!("vectors/market-v2-single-participant-context.json");
 const POSITIONS: &str = include_str!("../../../fixtures/position/position-v1.json");
 const ORDERS: &str = include_str!("../../../fixtures/order/order-fill-restore-snapshot-v1.json");
 const LEDGER: &str = include_str!("../../../fixtures/ledger/opening-balance-snapshot-v1.json");
@@ -193,6 +195,49 @@ fn confirms_complete_sealed_market_v5_without_sealed_gap() -> TestResult {
         .ok_or("tampered v5 market should report a business gap")?;
     assert_eq!(gap.code(), LegacyGapCode::MarketBusinessDecoderFailed);
     assert!(gap.message().contains("state_hash mismatch"), "{gap:?}");
+    Ok(())
+}
+
+#[test]
+fn confirmation_handoff_preserves_participant_context_in_reconstruction() -> TestResult {
+    let input = sealed_market_v5_input(trim(MARKET_V2_PARTICIPANT_CONTEXT))?;
+    let original = input.clone();
+    let derived_preview = preview(&input);
+    assert_eq!(
+        derived_preview.status(),
+        LegacyImportStatus::NeedsConfirmation,
+        "{derived_preview:?}"
+    );
+    let token = LegacyConfirmationToken::from_preview(&derived_preview)?;
+    let handoff = confirm(&input, &token)?;
+    assert_eq!(input, original);
+    assert_eq!(
+        handoff.reconstruction().status(),
+        LegacyReconstructionStatus::ReadyForConfirmation
+    );
+    assert!(handoff.reconstruction().gaps().is_empty());
+    let market = handoff
+        .reconstruction()
+        .domain(LegacyDomain::Market)
+        .ok_or("missing confirmed participant-context market")?;
+    assert!(market.is_complete());
+    assert!(market
+        .normalized_output()
+        .ok_or("missing confirmed participant-context normalized output")?
+        .contains("SXB-PMC-1:"));
+    let LegacyDomainModel::Market(model) = market
+        .model()
+        .ok_or("missing confirmed participant-context market model")?
+    else {
+        return Err("wrong participant-context market model".into());
+    };
+    assert_eq!(model.participant_contexts().len(), 1);
+    assert!(model.full_portfolio().is_none());
+    assert!(model.legacy_participant_portfolio().is_some());
+
+    let serialized = serde_json::to_string(&handoff)?;
+    assert!(serialized.contains("\"participant_contexts\":"));
+    assert!(serialized.contains("SXB-PMC-1:"));
     Ok(())
 }
 
