@@ -50,14 +50,16 @@ class StarsectorPublicMarketSignalAdapterTest {
   void productionEventHashesMatchFrozenRustCanonicalVectors() {
     GamePriceUpdateObservation update =
         new GamePriceUpdateObservation(
-            "market-a",
-            "food",
-            GamePriceUpdateObservation.StateV1.EXPENSIVE,
-            OptionalLong.of(100L),
-            OptionalLong.empty(),
-            OptionalLong.of(50L),
-            OptionalLong.of(10L),
-            44L);
+                "market-a",
+                "food",
+                GamePriceUpdateObservation.StateV1.EXPENSIVE,
+                OptionalLong.of(100L),
+                OptionalLong.empty(),
+                OptionalLong.of(50L),
+                OptionalLong.of(10L),
+                44L)
+            .withProjectedSourceHash(
+                "0c7f09eabaf57cba771a9f51257545259365e5988080dac5d3bf39a8900c428c");
     assertEquals(
         "0c7f09eabaf57cba771a9f51257545259365e5988080dac5d3bf39a8900c428c", update.sourceHash());
     GamePublicEventObservation priced =
@@ -804,22 +806,24 @@ class StarsectorPublicMarketSignalAdapterTest {
             Collections.singletonList(commodity("ore", "mod-a", 2, 0)),
             Collections.singletonList(
                 new GameMarketConditionObservation(
-                    "recent_unrest",
-                    "unrest-a",
-                    "vanilla",
-                    Collections.singletonList("ore"),
-                    Collections.emptyList())));
+                        "recent_unrest",
+                        "unrest-a",
+                        "vanilla",
+                        Collections.singletonList("ore"),
+                        Collections.emptyList())
+                    .withProjectedSourceHash(projectedHash('c'))));
     Fixture fixture = fixture(Collections.singletonList(marketFixture), false);
     GamePriceUpdateObservation update =
         new GamePriceUpdateObservation(
-            "market-a",
-            "ore",
-            GamePriceUpdateObservation.StateV1.EXPENSIVE,
-            OptionalLong.of(100_000L),
-            OptionalLong.of(120_000L),
-            OptionalLong.of(1_000L),
-            OptionalLong.of(500L),
-            DAY);
+                "market-a",
+                "ore",
+                GamePriceUpdateObservation.StateV1.EXPENSIVE,
+                OptionalLong.of(100_000L),
+                OptionalLong.of(120_000L),
+                OptionalLong.of(1_000L),
+                OptionalLong.of(500L),
+                DAY)
+            .withProjectedSourceHash(projectedHash('d'));
     return new Fixture(
         fixture.snapshot,
         fixture.projections,
@@ -987,6 +991,12 @@ class StarsectorPublicMarketSignalAdapterTest {
 
   private static Set<String> fields(String... names) {
     return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
+  }
+
+  private static String projectedHash(char value) {
+    char[] characters = new char[64];
+    Arrays.fill(characters, value);
+    return new String(characters);
   }
 
   private static final class Fixture {

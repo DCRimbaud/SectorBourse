@@ -32,6 +32,16 @@ import org.apache.log4j.Logger;
 /** 从公共战役事件 API 捕获结构化公开信号的只读观察器。 */
 public final class StarsectorPublicMarketSignalObserver {
   private static final Logger LOG = Global.getLogger(StarsectorPublicMarketSignalObserver.class);
+  private final GameObservationSourceProjectionV1 sourceProjection;
+
+  /** 使用默认 ABI138 批量来源投影创建观察器。 */
+  public StarsectorPublicMarketSignalObserver() {
+    this(new GameObservationSourceProjectionV1());
+  }
+
+  StarsectorPublicMarketSignalObserver(GameObservationSourceProjectionV1 sourceProjection) {
+    this.sourceProjection = Objects.requireNonNull(sourceProjection, "sourceProjection");
+  }
 
   private static final Comparator<GamePublicEventObservation> EVENT_ORDER =
       new Comparator<GamePublicEventObservation>() {
@@ -98,18 +108,55 @@ public final class StarsectorPublicMarketSignalObserver {
       return Collections.emptyList();
     }
 
-    List<GamePublicEventObservation> result =
-        new ArrayList<GamePublicEventObservation>(source.size());
+    List<PendingEventV1> pending = new ArrayList<PendingEventV1>(source.size());
     for (CampaignEventPlugin event : source) {
       if (event == null) {
         continue;
       }
       try {
-        result.addAll(observeEvent(event));
+        pending.addAll(observeEvent(event));
       } catch (RuntimeException | LinkageError failure) {
         // 单个第三方事件插件损坏不应阻断经济快照和本模组自己的事件处理。
         LOG.warn("Sector Bourse skipped an unreadable public campaign event.", failure);
       }
+    }
+    return materialize(pending);
+  }
+
+  private List<GamePublicEventObservation> materialize(List<PendingEventV1> pending) {
+    List<GamePriceUpdateObservation> unresolved = new ArrayList<GamePriceUpdateObservation>();
+    for (PendingEventV1 event : pending) {
+      unresolved.addAll(event.priceUpdates);
+    }
+    List<GamePriceUpdateObservation> resolved =
+        new ArrayList<GamePriceUpdateObservation>(unresolved.size());
+    if (!unresolved.isEmpty()) {
+      List<String> sourceHashes = sourceProjection.projectPriceUpdates(unresolved);
+      if (sourceHashes.size() != unresolved.size()) {
+        throw new IllegalStateException("price update source projection count differs");
+      }
+      for (int index = 0; index < unresolved.size(); index++) {
+        resolved.add(unresolved.get(index).withProjectedSourceHash(sourceHashes.get(index)));
+      }
+    }
+    List<GamePublicEventObservation> result =
+        new ArrayList<GamePublicEventObservation>(pending.size());
+    int cursor = 0;
+    for (PendingEventV1 event : pending) {
+      List<GamePriceUpdateObservation> eventUpdates =
+          new ArrayList<GamePriceUpdateObservation>(event.priceUpdates.size());
+      for (int index = 0; index < event.priceUpdates.size(); index++) {
+        eventUpdates.add(resolved.get(cursor++));
+      }
+      result.add(
+          new GamePublicEventObservation(
+              event.eventType,
+              event.eventId,
+              event.stage,
+              event.marketId,
+              event.factionId,
+              event.relatedCommodityIds,
+              eventUpdates));
     }
     Collections.sort(result, EVENT_ORDER);
     return Collections.unmodifiableList(result);
@@ -133,7 +180,7 @@ public final class StarsectorPublicMarketSignalObserver {
     return Collections.unmodifiableMap(result);
   }
 
-  private static List<GamePublicEventObservation> observeEvent(CampaignEventPlugin event) {
+  private static List<PendingEventV1> observeEvent(CampaignEventPlugin event) {
     String eventType = requiredText(event.getEventType(), "eventType");
     String eventId = requiredText(event.getId(), "eventId");
     String stage = stageHint(event);
@@ -216,7 +263,7 @@ public final class StarsectorPublicMarketSignalObserver {
         }
       }
       return Collections.singletonList(
-          new GamePublicEventObservation(
+          new PendingEventV1(
               eventType,
               eventId,
               stage,
@@ -229,13 +276,12 @@ public final class StarsectorPublicMarketSignalObserver {
     }
 
     if (!marketUpdates.isEmpty()) {
-      List<GamePublicEventObservation> result =
-          new ArrayList<GamePublicEventObservation>(marketUpdates.size());
+      List<PendingEventV1> result = new ArrayList<PendingEventV1>(marketUpdates.size());
       for (Map.Entry<String, MarketUpdate> entry : marketUpdates.entrySet()) {
         Set<String> commodityIds = new LinkedHashSet<String>(eventCommodityIds);
         commodityIds.addAll(entry.getValue().commodityIds);
         result.add(
-            new GamePublicEventObservation(
+            new PendingEventV1(
                 eventType,
                 eventId,
                 stage,
@@ -248,7 +294,7 @@ public final class StarsectorPublicMarketSignalObserver {
     }
 
     return Collections.singletonList(
-        new GamePublicEventObservation(
+        new PendingEventV1(
             eventType,
             eventId,
             stage,
@@ -359,6 +405,39 @@ public final class StarsectorPublicMarketSignalObserver {
       return OptionalLong.empty();
     }
     return OptionalLong.of(Math.round(scaled));
+  }
+
+  private static final class PendingEventV1 {
+    private final String eventType;
+    private final String eventId;
+    private final String stage;
+    private final String marketId;
+    private final String factionId;
+    private final Set<String> relatedCommodityIds;
+    private final List<GamePriceUpdateObservation> priceUpdates;
+
+    private PendingEventV1(
+        String eventType,
+        String eventId,
+        String stage,
+        String marketId,
+        String factionId,
+        Set<String> relatedCommodityIds,
+        List<GamePriceUpdateObservation> priceUpdates) {
+      this.eventType = eventType;
+      this.eventId = eventId;
+      this.stage = stage;
+      this.marketId = marketId;
+      this.factionId = factionId;
+      this.relatedCommodityIds =
+          Collections.unmodifiableSet(
+              new LinkedHashSet<String>(
+                  Objects.requireNonNull(relatedCommodityIds, "relatedCommodityIds")));
+      this.priceUpdates =
+          Collections.unmodifiableList(
+              new ArrayList<GamePriceUpdateObservation>(
+                  Objects.requireNonNull(priceUpdates, "priceUpdates")));
+    }
   }
 
   private static final class MarketUpdate {

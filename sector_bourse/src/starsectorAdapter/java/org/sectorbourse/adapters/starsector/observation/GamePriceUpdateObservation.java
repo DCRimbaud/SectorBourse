@@ -51,7 +51,42 @@ public final class GamePriceUpdateObservation {
       throw new IllegalArgumentException("timestamp must be non-negative");
     }
     this.timestamp = timestamp;
-    this.sourceHash = GameObservationHash.priceUpdate(this);
+    this.sourceHash = null;
+  }
+
+  private GamePriceUpdateObservation(
+      String marketId,
+      String commodityId,
+      StateV1 state,
+      OptionalLong supplyPriceRaw,
+      OptionalLong demandPriceRaw,
+      OptionalLong demandRaw,
+      OptionalLong availableRaw,
+      long timestamp,
+      String sourceHash) {
+    this.marketId = marketId;
+    this.commodityId = commodityId;
+    this.state = state;
+    this.supplyPriceRaw = supplyPriceRaw;
+    this.demandPriceRaw = demandPriceRaw;
+    this.demandRaw = demandRaw;
+    this.availableRaw = availableRaw;
+    this.timestamp = timestamp;
+    this.sourceHash = requireProjectedSourceHash(sourceHash);
+  }
+
+  /** 返回绑定 Rust 投影来源哈希的新不可变观察。 */
+  GamePriceUpdateObservation withProjectedSourceHash(String projectedSourceHash) {
+    return new GamePriceUpdateObservation(
+        marketId,
+        commodityId,
+        state,
+        supplyPriceRaw,
+        demandPriceRaw,
+        demandRaw,
+        availableRaw,
+        timestamp,
+        projectedSourceHash);
   }
 
   public String marketId() {
@@ -87,7 +122,25 @@ public final class GamePriceUpdateObservation {
   }
 
   public String sourceHash() {
+    if (sourceHash == null) {
+      throw new IllegalStateException(
+          "price update observation source hash must be projected by Rust ABI138");
+    }
     return sourceHash;
+  }
+
+  private static String requireProjectedSourceHash(String value) {
+    if (value == null || value.length() != 64) {
+      throw new IllegalArgumentException("sourceHash must be 64 lower-case hexadecimal characters");
+    }
+    for (int index = 0; index < value.length(); index++) {
+      char character = value.charAt(index);
+      if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f'))) {
+        throw new IllegalArgumentException(
+            "sourceHash must be 64 lower-case hexadecimal characters");
+      }
+    }
+    return value;
   }
 
   private static String requireStableId(String value, String field) {

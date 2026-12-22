@@ -1,6 +1,6 @@
 /*
- * 职责：在战役主线程读取市场、工业、商品、阵营和来源模组并生成不可变原始观察。
- * 边界：不保留游戏对象引用、不修改经济、不推导分类或回退；分类由 Rust ABI138 产生。
+ * 职责：在战役主线程读取市场、工业、商品、条件和停产证据来源并生成不可变原始观察。
+ * 边界：不保留游戏对象引用、不修改经济、不推导分类或回退；来源哈希、停产证据合并和分类由 Rust ABI138 产生。
  * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.observation;
@@ -20,12 +20,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 import org.apache.log4j.Logger;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
@@ -36,8 +39,9 @@ import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 /**
  * 在战役主线程读取公共 Starsector 经济对象并转换为不可变值快照。
  *
- * <p>观察器只复制市场、工业、商品、阵营和来源模组数据，随后排序稳定身份并计算规范 source hash；不保留
- * 可变游戏对象引用，也不修改经济。单个不可读市场/工业/商品会记录失败计数并跳过，时钟不可用时使用空身份； 其他公共 API 异常在边界处转换为诊断，而不是向调用方发布不完整对象。
+ * <p>观察器只复制市场、工业、商品、阵营和来源模组数据，随后排序稳定身份并交给 Rust ABI138
+ * 批量投影来源哈希与合并停产证据；不保留可变游戏对象引用，也不修改经济。单个不可读市场/工业/商品会记录失败计数并跳过，时钟不可用时使用空身份；其他公共 API
+ * 异常在边界处转换为诊断，而不是向调用方发布不完整对象。
  */
 public final class StarsectorEconomyObserver {
   private static final Logger LOG = Global.getLogger(StarsectorEconomyObserver.class);
@@ -47,18 +51,30 @@ public final class StarsectorEconomyObserver {
       new StarsectorMarketConditionObserver();
   private final StarsectorCommodityObservationAdapterV1 commodityObserver =
       new StarsectorCommodityObservationAdapterV1();
-  private final StarsectorIndustryDisruptionEvidenceProviderV1 disruptionEvidenceProvider;
+  private final Function<
+          Industry, List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+      disruptionEvidenceSourceProvider;
+  private final GameObservationSourceProjectionV1 sourceProjection;
 
   /** 使用进程内注册的结构化停产成本提供者创建观察器。 */
   public StarsectorEconomyObserver() {
-    this(StarsectorIndustryDisruptionEvidenceRegistryV1::resolve);
+    this(
+        StarsectorIndustryDisruptionEvidenceRegistryV1::resolve,
+        new GameObservationSourceProjectionV1());
   }
 
-  /** 使用显式只读提供者创建观察器，供受控组合与测试注入。 */
-  public StarsectorEconomyObserver(
-      StarsectorIndustryDisruptionEvidenceProviderV1 disruptionEvidenceProvider) {
-    this.disruptionEvidenceProvider =
-        Objects.requireNonNull(disruptionEvidenceProvider, "disruptionEvidenceProvider");
+  StarsectorEconomyObserver(GameObservationSourceProjectionV1 sourceProjection) {
+    this(StarsectorIndustryDisruptionEvidenceRegistryV1::resolve, sourceProjection);
+  }
+
+  StarsectorEconomyObserver(
+      Function<Industry, List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+          disruptionEvidenceSourceProvider,
+      GameObservationSourceProjectionV1 sourceProjection) {
+    this.disruptionEvidenceSourceProvider =
+        Objects.requireNonNull(
+            disruptionEvidenceSourceProvider, "disruptionEvidenceSourceProvider");
+    this.sourceProjection = Objects.requireNonNull(sourceProjection, "sourceProjection");
   }
 
   /** 在游戏主线程捕获只读经济快照；sector 不能为空。 */
@@ -105,6 +121,13 @@ public final class StarsectorEconomyObserver {
     Set<String> commodityIds = new TreeSet<String>();
     Set<String> sourceModIds = new TreeSet<String>();
     List<GameMarketObservation> visibleMarkets = new ArrayList<GameMarketObservation>();
+    Map<
+            GameIndustryObservation,
+            List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>
+        industryEvidenceSources =
+            new IdentityHashMap<
+                GameIndustryObservation,
+                List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>>();
     int hiddenMarketCount = 0;
     int conditionOnlyMarketCount = 0;
     int failedMarketCount = 0;
@@ -140,8 +163,10 @@ public final class StarsectorEconomyObserver {
               continue;
             }
             try {
-              GameIndustryObservation observation = observeIndustry(industry);
+              IndustryCaptureV1 captured = observeIndustry(industry);
+              GameIndustryObservation observation = captured.observation();
               observedIndustries.add(observation);
+              industryEvidenceSources.put(observation, captured.evidenceSources());
               industryIds.add(observation.id());
               economicSourceModIds.add(observation.sourceModId());
               industryInstanceCount++;
@@ -173,7 +198,7 @@ public final class StarsectorEconomyObserver {
               continue;
             }
             try {
-              GameCommodityObservation observation = commodityObserver.observe(market, commodity);
+              GameCommodityObservation observation = commodityObserver.capture(market, commodity);
               observedCommodities.add(observation);
               commodityIds.add(observation.id());
               economicSourceModIds.add(observation.sourceModId());
@@ -189,7 +214,7 @@ public final class StarsectorEconomyObserver {
         observedCommodities.sort(
             Comparator.comparing(GameCommodityObservation::displayName)
                 .thenComparing(GameCommodityObservation::id));
-        List<GameMarketConditionObservation> observedConditions = conditionObserver.observe(market);
+        List<GameMarketConditionObservation> observedConditions = conditionObserver.capture(market);
         for (GameMarketConditionObservation condition : observedConditions) {
           economicSourceModIds.add(condition.sourceModId());
         }
@@ -236,6 +261,11 @@ public final class StarsectorEconomyObserver {
         Comparator.comparingInt(GameMarketObservation::size)
             .reversed()
             .thenComparing(GameMarketObservation::name));
+    if (!visibleMarkets.isEmpty()) {
+      List<GameObservationSourceProjectionV1.MarketProjectionV1> projections =
+          sourceProjection.projectMarkets(visibleMarkets, industryEvidenceSources);
+      visibleMarkets = applyProjection(visibleMarkets, projections);
+    }
     GameRuntimeIdentity identity =
         new GameRuntimeIdentity(
             safe(Global.getSettings().getGameVersion(), "unknown"),
@@ -293,7 +323,7 @@ public final class StarsectorEconomyObserver {
     return trimmed.isEmpty() ? fallback : trimmed;
   }
 
-  private GameIndustryObservation observeIndustry(Industry industry) {
+  private IndustryCaptureV1 observeIndustry(Industry industry) {
     String industryId = safe(industry.getId(), "unknown");
     IndustrySpecAPI spec = industry.getSpec();
     String industryName = spec == null ? industryId : safe(spec.getName(), industryId);
@@ -306,34 +336,43 @@ public final class StarsectorEconomyObserver {
         spec == null || spec.getTags() == null
             ? Collections.<String>emptyList()
             : new ArrayList<String>(spec.getTags());
-    StarsectorIndustryDisruptionEvidenceV1 disruptionEvidence = readDisruptionEvidence(industry);
-    return new GameIndustryObservation(
-        industryId,
-        industryName,
-        sourceModId,
-        tags,
-        industry.isIndustry(),
-        industry.isStructure(),
-        industry.isOther(),
-        industry.isFunctional(),
-        industry.isDisrupted(),
-        industry.isBuilding(),
-        industry.isUpgrading(),
-        safelyOptionalIncome(industry),
-        safelyOptionalUpkeep(industry),
-        safelyOptionalDisruption(industry),
-        commodityIds(industry.getAllSupply()),
-        commodityIds(industry.getAllDemand()),
-        disruptionEvidence.permanentDamageMinorUnits(),
-        disruptionEvidence.restartCostMinorUnits());
+    List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
+        disruptionEvidenceSources = readDisruptionEvidenceSources(industry);
+    GameIndustryObservation observation =
+        new GameIndustryObservation(
+            industryId,
+            industryName,
+            sourceModId,
+            tags,
+            industry.isIndustry(),
+            industry.isStructure(),
+            industry.isOther(),
+            industry.isFunctional(),
+            industry.isDisrupted(),
+            industry.isBuilding(),
+            industry.isUpgrading(),
+            safelyOptionalIncome(industry),
+            safelyOptionalUpkeep(industry),
+            safelyOptionalDisruption(industry),
+            commodityIds(industry.getAllSupply()),
+            commodityIds(industry.getAllDemand()),
+            OptionalLong.empty(),
+            OptionalLong.empty());
+    return new IndustryCaptureV1(observation, disruptionEvidenceSources);
   }
 
-  private StarsectorIndustryDisruptionEvidenceV1 readDisruptionEvidence(Industry industry) {
+  private List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
+      readDisruptionEvidenceSources(Industry industry) {
     try {
-      StarsectorIndustryDisruptionEvidenceV1 evidence = disruptionEvidenceProvider.read(industry);
-      return evidence == null ? StarsectorIndustryDisruptionEvidenceV1.empty() : evidence;
+      List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1> sources =
+          disruptionEvidenceSourceProvider.apply(industry);
+      return sources == null
+          ? Collections
+              .<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>emptyList()
+          : sources;
     } catch (RuntimeException | LinkageError failure) {
-      return StarsectorIndustryDisruptionEvidenceV1.empty();
+      return Collections
+          .<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>emptyList();
     }
   }
 
@@ -396,6 +435,86 @@ public final class StarsectorEconomyObserver {
 
   private static OptionalLong optionalFixed(float value, double scale) {
     return ObservationFixedPointV1.optionalFixed(value, scale);
+  }
+
+  static List<GameMarketObservation> applyProjection(
+      List<GameMarketObservation> markets,
+      List<GameObservationSourceProjectionV1.MarketProjectionV1> projections) {
+    if (markets.size() != projections.size()) {
+      throw new IllegalStateException("observation source projection market count differs");
+    }
+    List<GameMarketObservation> result = new ArrayList<GameMarketObservation>(markets.size());
+    for (int marketIndex = 0; marketIndex < markets.size(); marketIndex++) {
+      GameMarketObservation sourceMarket = markets.get(marketIndex);
+      GameObservationSourceProjectionV1.MarketProjectionV1 marketProjection =
+          Objects.requireNonNull(projections.get(marketIndex), "marketProjection");
+      if (sourceMarket.industries().size() != marketProjection.industries().size()
+          || sourceMarket.commodities().size() != marketProjection.commodities().size()
+          || sourceMarket.conditions().size() != marketProjection.conditions().size()) {
+        throw new IllegalStateException("observation source projection child count differs");
+      }
+      List<GameIndustryObservation> industries =
+          new ArrayList<GameIndustryObservation>(sourceMarket.industries().size());
+      for (int index = 0; index < sourceMarket.industries().size(); index++) {
+        GameIndustryObservation sourceIndustry = sourceMarket.industries().get(index);
+        GameObservationSourceProjectionV1.IndustryProjectionV1 industryProjection =
+            marketProjection.industries().get(index);
+        StarsectorIndustryDisruptionEvidenceV1 disruptionEvidence =
+            Objects.requireNonNull(industryProjection.evidence(), "disruptionEvidence");
+        industries.add(
+            sourceIndustry.withProjectedEvidence(
+                disruptionEvidence.permanentDamageMinorUnits(),
+                disruptionEvidence.restartCostMinorUnits(),
+                industryProjection.sourceHash()));
+      }
+      List<GameCommodityObservation> commodities =
+          new ArrayList<GameCommodityObservation>(sourceMarket.commodities().size());
+      for (int index = 0; index < sourceMarket.commodities().size(); index++) {
+        commodities.add(
+            sourceMarket
+                .commodities()
+                .get(index)
+                .withProjectedSourceHash(marketProjection.commodities().get(index)));
+      }
+      List<GameMarketConditionObservation> conditions =
+          new ArrayList<GameMarketConditionObservation>(sourceMarket.conditions().size());
+      for (int index = 0; index < sourceMarket.conditions().size(); index++) {
+        conditions.add(
+            sourceMarket
+                .conditions()
+                .get(index)
+                .withProjectedSourceHash(marketProjection.conditions().get(index)));
+      }
+      result.add(
+          sourceMarket.withProjectedSources(
+              industries, commodities, conditions, marketProjection.sourceHash()));
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  private static final class IndustryCaptureV1 {
+    private final GameIndustryObservation observation;
+    private final List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
+        evidenceSources;
+
+    private IndustryCaptureV1(
+        GameIndustryObservation observation,
+        List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1> evidenceSources) {
+      this.observation = Objects.requireNonNull(observation, "observation");
+      this.evidenceSources =
+          Collections.unmodifiableList(
+              new ArrayList<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>(
+                  Objects.requireNonNull(evidenceSources, "evidenceSources")));
+    }
+
+    private GameIndustryObservation observation() {
+      return observation;
+    }
+
+    private List<StarsectorIndustryDisruptionEvidenceRegistryV1.SourceCandidateV1>
+        evidenceSources() {
+      return evidenceSources;
+    }
   }
 
   /** 一次不可变宿主经济观察；只携带原始市场与完整性计数，不包含分类或业务决策。 */

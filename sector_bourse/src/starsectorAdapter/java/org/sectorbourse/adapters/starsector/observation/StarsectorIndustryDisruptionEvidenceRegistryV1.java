@@ -1,13 +1,15 @@
 /*
- * 职责：管理可在运行时存在期间注册的结构化停产成本提供者，并合并同一工业的只读证据。
- * 边界：不保存游戏对象引用，不修改工业或存档；注册须成对释放。
- * 失败语义：重复来源、非法标识、提供者异常或同字段值冲突均不发布冲突数值。
+ * 职责：管理可在运行时存在期间注册的结构化停产成本提供者，并采集每个来源的原始读取结果。
+ * 边界：不保存游戏对象引用，不修改工业或存档；注册须成对释放；冲突合并策略由 Rust ABI138 决定。
+ * 失败语义：重复来源和非法标识在注册时拒绝；提供者异常或空结果只记录为不可用来源。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
 import com.fs.starfarer.api.campaign.econ.Industry;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
-import java.util.OptionalLong;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -41,50 +43,25 @@ public final class StarsectorIndustryDisruptionEvidenceRegistryV1 {
   }
 
   /**
-   * 合并全部已注册提供者对一个工业的显式证据。
-   *
-   * <p>相同值重复出现保持幂等；任一同字段冲突或提供者抛错时该字段保持缺失。
+   * 读取全部已注册提供者对一个工业的原始结果，不在此处决定字段合并。
    *
    * @param industry 当前工业实例
-   * @return 无冲突的结构化证据
+   * @return 按注册顺序冻结的来源结果；提供者异常或空返回记为不可用来源
    */
-  public static StarsectorIndustryDisruptionEvidenceV1 resolve(Industry industry) {
-    // 提供者可以只读取外部结构来源；若其实现需要当前实例会自行校验，异常时按缺失处理。
-    OptionalLong permanentDamage = OptionalLong.empty();
-    OptionalLong restartCost = OptionalLong.empty();
-    boolean[] permanentConflict = {false};
-    boolean[] restartConflict = {false};
+  public static List<SourceCandidateV1> resolve(Industry industry) {
+    List<SourceCandidateV1> result = new ArrayList<SourceCandidateV1>(PROVIDERS.size());
     for (RegistrationV1 registration : PROVIDERS) {
-      StarsectorIndustryDisruptionEvidenceV1 observed;
       try {
-        observed = registration.provider.read(industry);
+        StarsectorIndustryDisruptionEvidenceV1 observed = registration.provider.read(industry);
+        result.add(
+            observed == null
+                ? SourceCandidateV1.unavailable(registration.sourceId)
+                : SourceCandidateV1.value(registration.sourceId, observed));
       } catch (RuntimeException | LinkageError failure) {
-        return StarsectorIndustryDisruptionEvidenceV1.empty();
+        result.add(SourceCandidateV1.unavailable(registration.sourceId));
       }
-      if (observed == null) {
-        return StarsectorIndustryDisruptionEvidenceV1.empty();
-      }
-      permanentDamage =
-          merge(permanentDamage, observed.permanentDamageMinorUnits(), permanentConflict);
-      restartCost = merge(restartCost, observed.restartCostMinorUnits(), restartConflict);
     }
-    return StarsectorIndustryDisruptionEvidenceV1.of(
-        permanentConflict[0] ? OptionalLong.empty() : permanentDamage,
-        restartConflict[0] ? OptionalLong.empty() : restartCost);
-  }
-
-  private static OptionalLong merge(
-      OptionalLong current, OptionalLong incoming, boolean[] conflict) {
-    if (!incoming.isPresent()) {
-      return current;
-    }
-    if (!current.isPresent()) {
-      return incoming;
-    }
-    if (current.getAsLong() != incoming.getAsLong()) {
-      conflict[0] = true;
-    }
-    return current;
+    return Collections.unmodifiableList(result);
   }
 
   private static String requireSourceId(String sourceId) {
@@ -122,6 +99,44 @@ public final class StarsectorIndustryDisruptionEvidenceRegistryV1 {
       if (closed.compareAndSet(false, true)) {
         PROVIDERS.remove(this);
       }
+    }
+  }
+
+  /** 单个已注册提供者读取出的原始证据结果。 */
+  public static final class SourceCandidateV1 {
+    private final String sourceId;
+    private final boolean available;
+    private final StarsectorIndustryDisruptionEvidenceV1 evidence;
+
+    private SourceCandidateV1(
+        String sourceId, boolean available, StarsectorIndustryDisruptionEvidenceV1 evidence) {
+      this.sourceId = Objects.requireNonNull(sourceId, "sourceId");
+      this.available = available;
+      this.evidence = Objects.requireNonNull(evidence, "evidence");
+    }
+
+    static SourceCandidateV1 value(
+        String sourceId, StarsectorIndustryDisruptionEvidenceV1 evidence) {
+      return new SourceCandidateV1(sourceId, true, Objects.requireNonNull(evidence, "evidence"));
+    }
+
+    static SourceCandidateV1 unavailable(String sourceId) {
+      return new SourceCandidateV1(sourceId, false, StarsectorIndustryDisruptionEvidenceV1.empty());
+    }
+
+    /** 返回注册时使用的稳定来源标识。 */
+    public String sourceId() {
+      return sourceId;
+    }
+
+    /** 返回提供者是否返回了非空值。 */
+    public boolean available() {
+      return available;
+    }
+
+    /** 返回提供者原始证据；不可用来源返回全空证据。 */
+    public StarsectorIndustryDisruptionEvidenceV1 evidence() {
+      return evidence;
     }
   }
 }

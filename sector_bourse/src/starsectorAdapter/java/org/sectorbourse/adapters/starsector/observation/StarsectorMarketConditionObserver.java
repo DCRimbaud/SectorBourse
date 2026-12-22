@@ -21,6 +21,16 @@ import org.apache.log4j.Logger;
 /** 把基础或 Mod 市场条件转换为不可变公开观察。 */
 public final class StarsectorMarketConditionObserver {
   private static final Logger LOG = Logger.getLogger(StarsectorMarketConditionObserver.class);
+  private final GameObservationSourceProjectionV1 sourceProjection;
+
+  /** 使用默认 ABI138 批量来源投影创建观察器。 */
+  public StarsectorMarketConditionObserver() {
+    this(new GameObservationSourceProjectionV1());
+  }
+
+  StarsectorMarketConditionObserver(GameObservationSourceProjectionV1 sourceProjection) {
+    this.sourceProjection = Objects.requireNonNull(sourceProjection, "sourceProjection");
+  }
 
   /**
    * 读取一个市场的条件实例。
@@ -29,6 +39,24 @@ public final class StarsectorMarketConditionObserver {
    * @return 按条件 ID 和实例 token 排序的不可变列表
    */
   public List<GameMarketConditionObservation> observe(MarketAPI market) {
+    List<GameMarketConditionObservation> captured = capture(market);
+    if (captured.isEmpty()) {
+      return captured;
+    }
+    List<String> sourceHashes = sourceProjection.projectConditions(captured);
+    if (sourceHashes.size() != captured.size()) {
+      throw new IllegalStateException("condition source projection count differs");
+    }
+    List<GameMarketConditionObservation> result =
+        new ArrayList<GameMarketConditionObservation>(captured.size());
+    for (int index = 0; index < captured.size(); index++) {
+      result.add(captured.get(index).withProjectedSourceHash(sourceHashes.get(index)));
+    }
+    return Collections.unmodifiableList(result);
+  }
+
+  /** 在主线程读取未投影条件观察，供经济快照与其他来源一次批量投影。 */
+  List<GameMarketConditionObservation> capture(MarketAPI market) {
     Objects.requireNonNull(market, "market");
     List<MarketConditionAPI> source = market.getConditions();
     if (source == null || source.isEmpty()) {
