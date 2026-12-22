@@ -14,12 +14,13 @@ use sxb_corporate::{
 
 use crate::economy_company_observation_factory::EconomyCompanyObservationErrorV1;
 use crate::economy_company_observation_factory::{
-    create_economy_company_observation_batch, EconomyCompanyObservationProjectionFactV1,
-    EconomyCompanyObservationSourceFactV1, EconomyCompanyObservationSourceKindV1,
+    create_economy_company_observation_batch, create_fallback_company_observation_batch,
+    EconomyCompanyObservationProjectionFactV1, EconomyCompanyObservationSourceFactV1,
+    EconomyCompanyObservationSourceKindV1, FallbackCompanyObservationIdentityFactV1,
 };
 use crate::economy_company_projection::{
     project_economy_company_batch, EconomyCompanyProjectionAggregationKeyFactV1,
-    EconomyCompanyProjectionClassificationBatchFactV1,
+    EconomyCompanyProjectionBatchV1, EconomyCompanyProjectionClassificationBatchFactV1,
     EconomyCompanyProjectionClassificationFactV1, EconomyCompanyProjectionErrorV1,
     EconomyCompanyProjectionObservationFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
     EconomyCompanyProjectionPolicyFactV1, EconomyIndustryKindV1,
@@ -30,6 +31,7 @@ use crate::economy_sector_classifier::{
     EconomyClassifierErrorV1, EconomyCommodityObservationFactV1, EconomyIndustryObservationFactV1,
     EconomySectorClassificationDecisionV1, EconomySectorDefinitionV1, EconomySectorRoleV1,
 };
+use crate::industry_disruption_valuation::IndustryDisruptionClassificationV1;
 use crate::npc_equity_bootstrap::bootstrap_npc_equity_lifecycle_policy_v1;
 
 const COMMODITY_OBSERVATION_DOMAIN: &str = "SXB_ECONOMY_COMMODITY_OBSERVATION_V1";
@@ -305,6 +307,19 @@ pub struct EconomyCompanyDayObservationAssemblyV1 {
     pub shutdown_evidence: Option<Vec<IndustryDisruptionFacilityEvidenceV1>>,
 }
 
+/// 首日启动时可由 Rust 直接生成的公司日初始化 fallback 来源。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EconomyCompanyBootstrapFallbackFactV1 {
+    /// fallback 公司的稳定身份。
+    pub company: FallbackCompanyObservationIdentityFactV1,
+    /// fallback 来源市场标识。
+    pub market_id: String,
+    /// 来源市场的规范证据哈希。
+    pub source_evidence_hash: String,
+    /// 来源市场是否由玩家拥有。
+    pub player_owned: bool,
+}
+
 struct PreparedCommoditySource {
     display_name: String,
     tags: Vec<String>,
@@ -359,37 +374,134 @@ pub fn assemble_economy_company_day_observation(
     game_day: i64,
     shutdown_ledger_last_game_day: Option<i64>,
 ) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
-    if game_day < 0 {
-        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
-    }
-    let visible_market_count = u32::try_from(markets.len())
-        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
-    if completeness.visible_market_count != visible_market_count {
-        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
-    }
-
+    validate_observation_input(completeness, markets, game_day)?;
     let classification = classify_economy_market_observations(markets)?;
+    assemble_from_classification(
+        completeness,
+        &classification,
+        company_states,
+        catalog_entries,
+        projection_policy,
+        game_day,
+        shutdown_ledger_last_game_day,
+    )
+}
+
+/// 从已由 Rust 生成的分类事实装配首日公司日初始化对象。
+///
+/// 无 `fallback` 时按公司投影生成普通观察批次；存在 `fallback` 时生成单市场非基本面批次。
+/// 无论走哪条路径，都会校验完整分类事实、目录与投影政策，并在观察完整时才导出停产证据。
+#[allow(clippy::too_many_arguments)]
+pub fn assemble_economy_company_day_initialization(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    fallback: Option<&EconomyCompanyBootstrapFallbackFactV1>,
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    validate_initialization_observation(completeness, classification, disruptions, game_day)?;
     let validated_catalog = CompanyCatalogV1::of(catalog_entries.to_vec())
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
-    let catalog_continuation = validate_company_coverage_states(company_states)?;
-    let active_catalog = if catalog_continuation {
-        validated_catalog
-    } else {
-        CompanyCatalogV1::empty()
-    };
-    let expected_market_ids = expected_market_ids(company_states)?;
-    let baseline_ready = !expected_market_ids.is_empty();
-
-    let projection_input = projection_input(&classification);
     let projection_batch = project_economy_company_batch(
-        &projection_input,
+        classification,
         projection_policy,
-        active_catalog.entries(),
+        catalog_entries,
         game_day,
         1,
     )
     .map_err(EconomyObservationAssemblyErrorV1::Projection)?;
-    let projection_facts = projection_batch
+    let batch = if let Some(fallback) = fallback {
+        create_fallback_company_observation_batch(
+            &fallback.company,
+            &fallback.market_id,
+            &fallback.source_evidence_hash,
+            fallback.player_owned,
+            game_day,
+            false,
+        )
+        .map_err(EconomyObservationAssemblyErrorV1::CompanyObservation)?
+    } else {
+        create_economy_company_observation_batch(
+            &observation_projection_facts(&projection_batch),
+            &projection_batch.projection_batch_hash,
+            game_day,
+            0,
+            false,
+            &[],
+        )
+        .map_err(EconomyObservationAssemblyErrorV1::CompanyObservation)?
+    };
+    let lifecycle_policy = bootstrap_npc_equity_lifecycle_policy_v1()
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
+    let shutdown_evidence = if observation_is_complete(completeness) {
+        let mut evidence = Vec::with_capacity(disruptions.len());
+        for disruption in disruptions {
+            let observation = &disruption.observation;
+            evidence.push(
+                IndustryDisruptionFacilityEvidenceV1::new(
+                    format!("{}:{}", observation.market_id, observation.industry_id),
+                    observation.monthly_income_minor_units,
+                    observation.remaining_disrupted_days_milli,
+                    observation.permanent_damage_minor_units,
+                    observation.restart_cost_minor_units,
+                    observation.functional,
+                    observation.disrupted,
+                )
+                .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?,
+            );
+        }
+        Some(evidence)
+    } else {
+        None
+    };
+    Ok(EconomyCompanyDayObservationAssemblyV1 {
+        game_day,
+        catalog: validated_catalog,
+        batch,
+        lifecycle_policy,
+        shutdown_evidence,
+    })
+}
+
+fn validate_initialization_observation(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomyCompanyProjectionClassificationBatchFactV1,
+    disruptions: &[IndustryDisruptionClassificationV1],
+    game_day: i64,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    if game_day < 0 {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    if completeness.visible_market_count == 0 && !classification.results.is_empty() {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    if classification.results.len() != disruptions.len()
+        || classification
+            .results
+            .iter()
+            .zip(disruptions)
+            .any(|(result, disruption)| {
+                result.classification_hash != disruption.classification_hash
+            })
+    {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(())
+}
+
+fn observation_is_complete(completeness: EconomyObservationCompletenessFactV1) -> bool {
+    completeness.visible_market_count > 0
+        && completeness.failed_market_count == 0
+        && completeness.failed_industry_count == 0
+        && completeness.failed_commodity_count == 0
+}
+
+fn observation_projection_facts(
+    projection_batch: &EconomyCompanyProjectionBatchV1,
+) -> Vec<EconomyCompanyObservationProjectionFactV1> {
+    projection_batch
         .companies
         .iter()
         .map(|projection| EconomyCompanyObservationProjectionFactV1 {
@@ -409,7 +521,56 @@ pub fn assemble_economy_company_day_observation(
                 })
                 .collect(),
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
+
+fn validate_observation_input(
+    completeness: EconomyObservationCompletenessFactV1,
+    markets: &[EconomyHostMarketObservationV1],
+    game_day: i64,
+) -> Result<(), EconomyObservationAssemblyErrorV1> {
+    if game_day < 0 {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    let visible_market_count = u32::try_from(markets.len())
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
+    if completeness.visible_market_count != visible_market_count {
+        return Err(EconomyObservationAssemblyErrorV1::InvalidInput);
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn assemble_from_classification(
+    completeness: EconomyObservationCompletenessFactV1,
+    classification: &EconomySectorClassificationBatchProjectionV1,
+    company_states: &[EconomyCompanyCoverageFactV1],
+    catalog_entries: &[CompanyCatalogEntryV1],
+    projection_policy: &EconomyCompanyProjectionPolicyFactV1,
+    game_day: i64,
+    shutdown_ledger_last_game_day: Option<i64>,
+) -> Result<EconomyCompanyDayObservationAssemblyV1, EconomyObservationAssemblyErrorV1> {
+    let validated_catalog = CompanyCatalogV1::of(catalog_entries.to_vec())
+        .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
+    let catalog_continuation = validate_company_coverage_states(company_states)?;
+    let active_catalog = if catalog_continuation {
+        validated_catalog
+    } else {
+        CompanyCatalogV1::empty()
+    };
+    let expected_market_ids = expected_market_ids(company_states)?;
+    let baseline_ready = !expected_market_ids.is_empty();
+
+    let projection_input = projection_input(classification);
+    let projection_batch = project_economy_company_batch(
+        &projection_input,
+        projection_policy,
+        active_catalog.entries(),
+        game_day,
+        1,
+    )
+    .map_err(EconomyObservationAssemblyErrorV1::Projection)?;
+    let projection_facts = observation_projection_facts(&projection_batch);
     let batch = create_economy_company_observation_batch(
         &projection_facts,
         &projection_batch.projection_batch_hash,
@@ -421,10 +582,7 @@ pub fn assemble_economy_company_day_observation(
     .map_err(EconomyObservationAssemblyErrorV1::CompanyObservation)?;
     let lifecycle_policy = bootstrap_npc_equity_lifecycle_policy_v1()
         .map_err(|_| EconomyObservationAssemblyErrorV1::InvalidInput)?;
-    let observation_complete = completeness.visible_market_count > 0
-        && completeness.failed_market_count == 0
-        && completeness.failed_industry_count == 0
-        && completeness.failed_commodity_count == 0;
+    let observation_complete = observation_is_complete(completeness);
     let ledger_allows_observation =
         shutdown_ledger_last_game_day.is_none_or(|last_day| game_day >= last_day);
     let shutdown_evidence = if observation_complete && ledger_allows_observation {
@@ -1331,12 +1489,16 @@ fn boolean_text(value: bool) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{
-        assemble_economy_company_day_observation, canonical_industry_observation_hash,
-        classify_economy_market_observations, finish_classification, EconomyCompanyCoverageFactV1,
-        EconomyCompanyProjectionOperationalEvidenceFactV1, EconomyHostCommodityObservationV1,
-        EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1, EconomyIndustryKindV1,
-        EconomyObservationAssemblyErrorV1, EconomyObservationCompletenessFactV1,
+        assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
+        canonical_industry_observation_hash, classify_economy_market_observations,
+        finish_classification, projection_input, EconomyCompanyBootstrapFallbackFactV1,
+        EconomyCompanyCoverageFactV1, EconomyCompanyProjectionOperationalEvidenceFactV1,
+        EconomyHostCommodityObservationV1, EconomyHostIndustryObservationV1,
+        EconomyHostMarketObservationV1, EconomyIndustryKindV1, EconomyObservationAssemblyErrorV1,
+        EconomyObservationCompletenessFactV1,
     };
+    use crate::economy_company_observation_factory::FallbackCompanyObservationIdentityFactV1;
+    use crate::economy_company_projection::EconomyCompanyProjectionClassificationBatchFactV1;
     use crate::economy_company_projection::{
         EconomyCompanyProjectionPolicyFactV1, EconomyIndustryKindV1 as ProjectionIndustryKindV1,
     };
@@ -1345,6 +1507,9 @@ mod tests {
         EconomyAggregationKindV1, EconomyClassificationStatusV1,
         EconomySectorClassificationDecisionV1 as Decision, EconomySectorDefinitionV1,
         EconomySectorRoleV1,
+    };
+    use crate::industry_disruption_valuation::{
+        IndustryDisruptionClassificationV1, IndustryDisruptionObservationV1,
     };
     use sxb_corporate::{CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyMarketOwnership};
 
@@ -1591,6 +1756,18 @@ mod tests {
         );
         assert_eq!(None, income_for(&batch, "all-absent"));
         assert_eq!(None, upkeep_for(&batch, "all-absent"));
+        Ok(())
+    }
+
+    #[test]
+    fn absent_optional_financial_values_remain_missing() -> Result<(), Box<dyn std::error::Error>> {
+        let batch = classify_economy_market_observations(&[market("all-missing-finance")])?;
+        let observation = &batch.results[0].observation;
+        assert_eq!(None, observation.income_minor_units);
+        assert_eq!(None, observation.upkeep_minor_units);
+        assert_eq!(None, observation.disrupted_days_milli);
+        assert_eq!(None, observation.permanent_damage_minor_units);
+        assert_eq!(None, observation.restart_cost_minor_units);
         Ok(())
     }
 
@@ -1968,6 +2145,116 @@ mod tests {
                 mismatched,
                 std::slice::from_ref(&market),
                 &empty_states,
+                &catalog,
+                &default_policy(),
+                12,
+                None,
+            )
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn initialization_builds_normal_or_fallback_batch_and_gates_shutdown_evidence(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut market = market("market-a");
+        market.industry_income_minor_units = Some(100);
+        let classification = classify_economy_market_observations(std::slice::from_ref(&market))?;
+        let projection_input: EconomyCompanyProjectionClassificationBatchFactV1 =
+            projection_input(&classification);
+        let disruptions = classification
+            .results
+            .iter()
+            .map(|result| IndustryDisruptionClassificationV1 {
+                classification_hash: result.classification_hash.clone(),
+                observation: IndustryDisruptionObservationV1 {
+                    market_id: result.observation.market_id.clone(),
+                    industry_id: result.observation.industry_id.clone(),
+                    monthly_income_minor_units: result.observation.income_minor_units,
+                    remaining_disrupted_days_milli: result.observation.disrupted_days_milli,
+                    permanent_damage_minor_units: result.observation.permanent_damage_minor_units,
+                    restart_cost_minor_units: result.observation.restart_cost_minor_units,
+                    functional: result.observation.operational_evidence.functional,
+                    disrupted: result.observation.operational_evidence.disrupted,
+                },
+            })
+            .collect::<Vec<_>>();
+        let catalog = [catalog_entry()];
+        let normal = assemble_economy_company_day_initialization(
+            complete_observation(1),
+            &projection_input,
+            &disruptions,
+            &catalog,
+            &default_policy(),
+            12,
+            None,
+        )?;
+
+        assert!(!normal.batch.baseline_ready());
+        assert_eq!(1, normal.catalog.entries().len());
+        assert_eq!(1, normal.batch.observations().len());
+        assert_eq!("market-a", normal.batch.observations()[0].market_id());
+        let evidence = normal
+            .shutdown_evidence
+            .as_ref()
+            .ok_or("missing shutdown evidence")?;
+        assert_eq!(1, evidence.len());
+        assert_eq!("market-a:heavyindustry", evidence[0].facility_id());
+
+        let mut incomplete = complete_observation(1);
+        incomplete.failed_commodity_count = 1;
+        let incomplete_assembly = assemble_economy_company_day_initialization(
+            incomplete,
+            &projection_input,
+            &disruptions,
+            &catalog,
+            &default_policy(),
+            12,
+            None,
+        )?;
+        assert!(incomplete_assembly.shutdown_evidence.is_none());
+
+        let source_hash = "b".repeat(64);
+        let fallback = EconomyCompanyBootstrapFallbackFactV1 {
+            company: FallbackCompanyObservationIdentityFactV1 {
+                aggregation_kind: CompanyAggregationKindV1::FactionSectorConsortium,
+                faction_id: "Hegemony".to_owned(),
+                normalized_sector: "heavy-industry".to_owned(),
+                independent_market_id: None,
+            },
+            market_id: "market-a".to_owned(),
+            source_evidence_hash: source_hash.clone(),
+            player_owned: false,
+        };
+        let fallback_assembly = assemble_economy_company_day_initialization(
+            complete_observation(1),
+            &projection_input,
+            &disruptions,
+            &catalog,
+            &default_policy(),
+            12,
+            Some(&fallback),
+        )?;
+        assert_eq!(1, fallback_assembly.batch.observations().len());
+        assert_eq!(
+            source_hash,
+            fallback_assembly.batch.observations()[0].market_fingerprint_hash()
+        );
+        assert_eq!(
+            Some("Hegemony"),
+            fallback_assembly.batch.observations()[0].owner_faction_id()
+        );
+        assert_eq!(
+            "heavy-industry",
+            fallback_assembly.batch.observations()[0].normalized_sector()
+        );
+
+        assert_eq!(
+            Err(EconomyObservationAssemblyErrorV1::InvalidInput),
+            assemble_economy_company_day_initialization(
+                complete_observation(1),
+                &projection_input,
+                &[],
                 &catalog,
                 &default_policy(),
                 12,

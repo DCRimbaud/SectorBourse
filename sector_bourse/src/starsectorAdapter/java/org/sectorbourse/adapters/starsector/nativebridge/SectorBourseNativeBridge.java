@@ -307,9 +307,6 @@ public final class SectorBourseNativeBridge {
   /** 从公司生命周期与策略规划产品指数定义替换体。 */
   public static final int LIVE_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS = 90;
 
-  /** 从经济公司投影构建确定性生命周期观察或 fallback 批次。 */
-  public static final int LIVE_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY = 91;
-
   /** 将完整参与者交易日的有序条目聚合为下一日策略状态。 */
   public static final int LIVE_OPERATION_ACCUMULATE_PARTICIPANT_DAY = 93;
 
@@ -1762,17 +1759,6 @@ public final class SectorBourseNativeBridge {
   public static String planProductIndexDefinitions(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS, requestJson);
-  }
-
-  /**
-   * 以纯值方式构建经济公司生命周期观察或 fallback 批次。
-   *
-   * @param requestJson 严格 camelCase 的投影、完整批次或 fallback 请求
-   * @return 规范观察、批次或稳定诊断
-   */
-  public static String evaluateCompanyObservationFactory(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_EVALUATE_COMPANY_OBSERVATION_FACTORY, requestJson);
   }
 
   /**

@@ -245,8 +245,9 @@ pub use economy_company_projection::{
 };
 pub use economy_metric_allocation::{allocate_economy_metric, EconomyMetricAllocationErrorV1};
 pub use economy_observation_assembly::{
-    assemble_economy_company_day_observation, classify_economy_market_observations,
-    EconomyCommodityObservationProjectionV1, EconomyCompanyCoverageFactV1,
+    assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
+    classify_economy_market_observations, EconomyCommodityObservationProjectionV1,
+    EconomyCompanyBootstrapFallbackFactV1, EconomyCompanyCoverageFactV1,
     EconomyCompanyDayObservationAssemblyV1, EconomyHostCommodityObservationV1,
     EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1,
     EconomyIndustryObservationProjectionV1, EconomyObservationAssemblyErrorV1,

@@ -3523,12 +3523,17 @@ class GameEntryContractTest {
                 + "StarsectorFreshSessionBootstrap.java");
 
     assertTrue(bootstrap.contains("StarsectorNpcEquityBootstrapClientV1"));
-    assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
+    assertTrue(bootstrap.contains("economyObserver.observe(sector)"));
+    assertTrue(bootstrap.contains("assembleCompanyDayInitializationJson("));
+    assertTrue(bootstrap.contains("companyDayInitializationJson"));
     assertTrue(
         bootstrap.contains("CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load()"));
-    assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE"));
+    assertFalse(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
+    assertFalse(bootstrap.contains("StarsectorCompanyObservationFactoryV1"));
     assertFalse(bootstrap.contains("EconomyCompanyProjectionService"));
-    assertTrue(bootstrap.contains("encodeCompanyDayInitialization("));
+    assertFalse(bootstrap.contains("encodeCompanyDayInitialization("));
+    assertFalse(bootstrap.contains("completeObservation("));
+    assertFalse(bootstrap.contains("shutdownEvidence"));
     assertTrue(bootstrap.contains("companyCatalog,"));
     assertFalse(bootstrap.contains("commodity-"));
     assertFalse(bootstrap.contains("GameCommodityObservation"));
@@ -3575,8 +3580,10 @@ class GameEntryContractTest {
     assertTrue(bootstrap.contains("StarsectorCampaignStartSettings.loadCurrent()"));
     assertTrue(bootstrap.contains("campaignStartConfiguration.companyProjectionPolicy()"));
     assertTrue(bootstrap.contains("campaignStartConfiguration.bootstrapFallbackPrice()"));
-    assertTrue(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project"));
-    assertTrue(bootstrap.contains("companyPolicy, companyCatalog, day"));
+    assertTrue(bootstrap.contains("economyObserver.observe(sector)"));
+    assertTrue(bootstrap.contains("assembleCompanyDayInitializationJson("));
+    assertTrue(bootstrap.contains("Optional.ofNullable(fallback)"));
+    assertFalse(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project"));
     assertTrue(dayOpen.contains("CampaignStartConfigurationV1 configuration"));
     assertTrue(dayOpen.contains("configuration.companyProjectionPolicy()"));
     assertTrue(dayOpen.contains("configuration.bootstrapSharesOutstandingUnits()"));
@@ -3995,7 +4002,7 @@ class GameEntryContractTest {
     assertTrue(source.contains("implements MarketDayOpenSourceV1"));
     assertTrue(source.contains("StarsectorEconomyObserver"));
     assertTrue(source.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
-    assertTrue(source.contains("ProjectionPortV1"));
+    assertFalse(source.contains("ProjectionPortV1"));
     assertFalse(source.contains("EconomyCompanyProjectionService"));
     assertTrue(source.contains("CompanyCatalogIdentityModeV1.catalogMarketSet"));
     assertTrue(source.contains("CompanyCatalogV1 activeCatalog"));
@@ -4601,6 +4608,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
                 + "StarsectorCompanyDayObservationProjectionV1.java");
+    String economySnapshot =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "GameEconomySnapshot.java");
 
     assertTrue(observer.contains("StarsectorIndustryDisruptionEvidenceRegistryV1::resolve"));
     assertTrue(observer.contains("disruptionEvidence.permanentDamageMinorUnits()"));
@@ -4615,6 +4626,9 @@ class GameEntryContractTest {
     assertFalse(companyObserver.contains("coveredMarketIds"));
     assertFalse(companyObserver.contains("shutdownEvidence"));
     assertTrue(companyDayProjection.contains("ASSEMBLE_COMPANY_DAY_OBSERVATION"));
+    assertTrue(companyDayProjection.contains("ASSEMBLE_COMPANY_DAY_INITIALIZATION"));
+    assertTrue(companyDayProjection.contains("classificationBatchMap"));
+    assertTrue(companyDayProjection.contains("bootstrapFallback"));
     assertTrue(
         Files.notExists(
             PROJECT_ROOT.resolve(
@@ -4638,8 +4652,25 @@ class GameEntryContractTest {
     assertTrue(bootstrapClient.contains("bootstrapMarkets"));
     assertFalse(marketOpen.contains("projectForCompanies("));
     assertFalse(freshBootstrap.contains("projectForCompanies("));
+    assertFalse(freshBootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
+    assertFalse(freshBootstrap.contains("StarsectorCompanyObservationFactoryV1"));
+    assertFalse(freshBootstrap.contains("completeObservation("));
+    assertFalse(freshBootstrap.contains("shutdownEvidence"));
+    assertTrue(freshBootstrap.contains("assembleCompanyDayInitializationJson("));
+    assertTrue(freshBootstrap.contains("Optional.ofNullable(fallback)"));
+    assertFalse(economySnapshot.contains("completeObservation("));
     assertTrue(marketOpen.contains("bootstrapClient"));
     assertTrue(freshBootstrap.contains("bootstrapClient.plan("));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                    + "StarsectorCompanyObservationFactoryV1.java")));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/main/java/org/sectorbourse/modules/equity/"
+                    + "EconomyCompanyObservationFactoryPortV1.java")));
   }
 
   private static void collectCallActions(String source, String marker, Set<String> actions) {

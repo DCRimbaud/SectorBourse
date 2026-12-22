@@ -113,6 +113,137 @@ class StarsectorCompanyDayObservationProjectionV1Test {
             IllegalArgumentException.class,
             () -> StarsectorCompanyDayObservationProjectionV1.parseResponse(invalid, 12L));
     assertEquals("SXB-ECONOMY-OBSERVATION-INPUT", invalidFailure.getMessage());
+
+    String initializationExtra =
+        initializedResponse(12L)
+            .replace("\"classification\":", "\"extra\":true,\"classification\":");
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorCompanyDayObservationProjectionV1.parseInitializationResponse(
+                initializationExtra, 12L));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorCompanyDayObservationProjectionV1.parseInitializationResponse(
+                initializedResponse(12L), 13L));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorCompanyDayObservationProjectionV1.parseInitializationResponse(
+                initializedResponse(12L)
+                    .replace("\"classification\":null", "\"classification\":{}"),
+                12L));
+
+    Map<String, Object> missingEvidenceRoot = new LinkedHashMap<String, Object>();
+    missingEvidenceRoot.put("schemaVersion", Long.valueOf(1L));
+    missingEvidenceRoot.put("status", "INITIALIZED");
+    missingEvidenceRoot.put("diagnosticCode", null);
+    missingEvidenceRoot.put("classification", null);
+    missingEvidenceRoot.put("companyDayObservation", observation(12L, false));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorCompanyDayObservationProjectionV1.parseInitializationResponse(
+                LiveRuntimeJsonWriteV1.write(missingEvidenceRoot), 12L));
+
+    Map<String, Object> emptyEvidenceObservation = observation(12L, true);
+    emptyEvidenceObservation.put("shutdownEvidence", Collections.emptyList());
+    Map<String, Object> emptyEvidenceRoot = new LinkedHashMap<String, Object>();
+    emptyEvidenceRoot.put("schemaVersion", Long.valueOf(1L));
+    emptyEvidenceRoot.put("status", "INITIALIZED");
+    emptyEvidenceRoot.put("diagnosticCode", null);
+    emptyEvidenceRoot.put("classification", null);
+    emptyEvidenceRoot.put("companyDayObservation", emptyEvidenceObservation);
+    Map<String, Object> emptyEvidence =
+        StrictJson.parseObject(
+            StarsectorCompanyDayObservationProjectionV1.parseInitializationResponse(
+                LiveRuntimeJsonWriteV1.write(emptyEvidenceRoot), 12L));
+    assertEquals(Collections.emptyList(), emptyEvidence.get("shutdownEvidence"));
+  }
+
+  @Test
+  void initializationEncodesClassifiedBatchAndReturnsWireObject() {
+    AtomicReference<String> captured = new AtomicReference<String>();
+    StarsectorCompanyDayObservationProjectionV1 projection =
+        new StarsectorCompanyDayObservationProjectionV1(
+            request -> {
+              captured.set(request);
+              return initializedResponse(12L);
+            });
+
+    GameEconomySnapshot economy =
+        capture().withClassification(StarsectorEconomyClassifierAdapterTest.expectedBatch());
+    String result =
+        projection.assembleInitialization(
+            economy,
+            CompanyCatalogV1.empty(),
+            EconomyCompanyProjectionPolicyV1.defaultPolicy(),
+            12L,
+            Optional.empty());
+
+    assertTrue(captured.get().contains("\"operation\":\"ASSEMBLE_COMPANY_DAY_INITIALIZATION\""));
+    assertTrue(captured.get().contains("\"observation\":{"));
+    assertTrue(captured.get().contains("\"classification\":{"));
+    assertTrue(captured.get().contains("\"classificationHash\":"));
+    assertTrue(captured.get().contains("\"catalog\":[]"));
+    assertTrue(captured.get().contains("\"projectionPolicy\":"));
+    assertTrue(captured.get().contains("\"bootstrapFallback\":null"));
+    assertFalse(captured.get().contains("\"markets\":"));
+    assertFalse(captured.get().contains("\"companyStates\""));
+    assertFalse(captured.get().contains("\"shutdownLedgerLastGameDay\""));
+    Map<String, Object> observation = StrictJson.parseObject(result);
+    assertEquals(Long.valueOf(12L), observation.get("gameDay"));
+    assertEquals(
+        "market-a:heavyindustry",
+        ((Map<?, ?>) ((List<?>) observation.get("shutdownEvidence")).get(0)).get("facilityId"));
+  }
+
+  @Test
+  void initializationEncodesFallbackSelectionWithoutLocalBatchAssembly() {
+    AtomicReference<String> captured = new AtomicReference<String>();
+    StarsectorCompanyDayObservationProjectionV1 projection =
+        new StarsectorCompanyDayObservationProjectionV1(
+            request -> {
+              captured.set(request);
+              return initializedResponse(12L);
+            });
+    CompanyIdentityV1 company =
+        CompanyIdentityV1.fromCanonicalFields(
+            repeat('f', 64),
+            CompanyAggregationKindV1.FACTION_SECTOR_CONSORTIUM,
+            "hegemony",
+            "heavy_industry",
+            Optional.<String>empty(),
+            0L,
+            "sxb.company.equity.fallback",
+            Optional.empty());
+    StarsectorCompanyDayObservationProjectionV1.BootstrapFallbackV1 fallback =
+        new StarsectorCompanyDayObservationProjectionV1.BootstrapFallbackV1(
+            company, "market-a", repeat('a', 64), false);
+    GameEconomySnapshot economy =
+        capture().withClassification(StarsectorEconomyClassifierAdapterTest.expectedBatch());
+
+    String output =
+        projection.assembleInitialization(
+            economy,
+            CompanyCatalogV1.empty(),
+            EconomyCompanyProjectionPolicyV1.defaultPolicy(),
+            12L,
+            Optional.of(fallback));
+
+    assertTrue(captured.get().contains("\"bootstrapFallback\":{"));
+    assertTrue(captured.get().contains("\"aggregationKind\":\"FACTION_SECTOR_CONSORTIUM\""));
+    assertTrue(captured.get().contains("\"factionId\":\"hegemony\""));
+    assertTrue(captured.get().contains("\"normalizedSector\":\"heavy_industry\""));
+    assertTrue(captured.get().contains("\"independentMarketId\":null"));
+    assertTrue(captured.get().contains("\"marketId\":\"market-a\""));
+    assertTrue(captured.get().contains("\"sourceEvidenceHash\":\"" + repeat('a', 64) + "\""));
+    assertTrue(captured.get().contains("\"playerOwned\":false"));
+    assertEquals(
+        "market-a:heavyindustry",
+        ((Map<?, ?>) ((List<?>) StrictJson.parseObject(output).get("shutdownEvidence")).get(0))
+            .get("facilityId"));
   }
 
   private static StarsectorEconomyObserver.CaptureV1 capture() {
@@ -214,6 +345,26 @@ class StarsectorCompanyDayObservationProjectionV1Test {
   }
 
   private static String assembledResponse(long gameDay, boolean includeShutdownEvidence) {
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("schemaVersion", Long.valueOf(1L));
+    root.put("status", "ASSEMBLED");
+    root.put("diagnosticCode", null);
+    root.put("classification", null);
+    root.put("companyDayObservation", observation(gameDay, includeShutdownEvidence));
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  private static String initializedResponse(long gameDay) {
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("schemaVersion", Long.valueOf(1L));
+    root.put("status", "INITIALIZED");
+    root.put("diagnosticCode", null);
+    root.put("classification", null);
+    root.put("companyDayObservation", observation(gameDay, true));
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  private static Map<String, Object> observation(long gameDay, boolean includeShutdownEvidence) {
     Map<String, Object> observation = new LinkedHashMap<String, Object>();
     observation.put("gameDay", Long.valueOf(gameDay));
     observation.put("catalogJson", "{\"entries\":[]}");
@@ -230,13 +381,7 @@ class StarsectorCompanyDayObservationProjectionV1Test {
       evidence.put("disrupted", Boolean.FALSE);
       observation.put("shutdownEvidence", Collections.singletonList(evidence));
     }
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("schemaVersion", Long.valueOf(1L));
-    root.put("status", "ASSEMBLED");
-    root.put("diagnosticCode", null);
-    root.put("classification", null);
-    root.put("companyDayObservation", observation);
-    return LiveRuntimeJsonWriteV1.write(root);
+    return observation;
   }
 
   private static Map<String, Object> batch() {

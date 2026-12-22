@@ -44,7 +44,6 @@ import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
-import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.ProjectionPortV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 
 /**
@@ -64,7 +63,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final CampaignStartConfigurationV1 campaignStartConfiguration;
   private final int ticksPerDay;
   private final StarsectorEconomyObserver economyObserver;
-  private final ProjectionPortV1 projectionPort;
+  private final StarsectorEconomyCompanyProjectionAdapterV1 projectionPort;
   private final CompanyCatalogV1 companyCatalog;
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final long bootstrapSharesOutstandingUnits;

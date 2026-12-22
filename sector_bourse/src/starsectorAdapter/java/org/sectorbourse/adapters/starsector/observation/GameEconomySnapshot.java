@@ -277,12 +277,4 @@ public final class GameEconomySnapshot {
   public EconomySectorClassificationBatchV1 classification() {
     return classification;
   }
-
-  /** 返回本次扫描是否覆盖了全部可见市场、工业与商品而没有读取失败。 */
-  public boolean completeObservation() {
-    return visibleMarketCount > 0
-        && failedMarketCount == 0
-        && failedIndustryCount == 0
-        && failedCommodityCount == 0;
-  }
 }

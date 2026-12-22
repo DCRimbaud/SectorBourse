@@ -1,18 +1,27 @@
 //! 经济分类与公司日观察装配的无状态 ABI138。
 //!
-//! 职责：严格解析原始市场、公司覆盖、目录与投影政策请求，调用 `sxb-application` 单入口，
-//! 返回完整经济分类批次或 ABI117 可直接消费的公司日观察对象。
+//! 职责：严格解析原始市场、已分类批次、完整性计数、公司覆盖、目录、投影政策与可选启动 fallback，
+//! 调用 `sxb-application` 单入口，返回分类批次或 ABI117/ABI114 可直接消费的公司日观察对象。
 //! 边界：只接受 handle 0，不读取 live handle、游戏 API、文件或持久化状态。
 //! 失败语义：未知、重复、缺失、错误类型或显式空值违反协议时返回稳定诊断，不返回半成品。
 
+use super::live_runtime_handle::economy_company_projection::{
+    prepare_catalog as prepare_projection_catalog, prepare_classification_batch_with_disruptions,
+    prepare_policy as prepare_projection_policy,
+    CatalogEntryRequest as ProjectionCatalogEntryRequest,
+    ClassificationBatchRequest as ProjectionClassificationBatchRequest,
+    PolicyRequest as ProjectionPolicyRequest,
+};
 use serde::{Deserialize, Deserializer, Serialize};
 use sxb_application::{
-    assemble_economy_company_day_observation, classify_economy_market_observations,
+    assemble_economy_company_day_initialization, assemble_economy_company_day_observation,
+    classify_economy_market_observations, EconomyCompanyBootstrapFallbackFactV1,
     EconomyCompanyCoverageFactV1, EconomyCompanyDayObservationAssemblyV1,
     EconomyCompanyProjectionPolicyFactV1, EconomyHostCommodityObservationV1,
     EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1, EconomyIndustryKindV1,
     EconomyObservationCompletenessFactV1, EconomySectorClassificationBatchProjectionV1,
     EconomySectorClassificationResultProjectionV1, EconomySectorRoleV1,
+    FallbackCompanyObservationIdentityFactV1,
 };
 use sxb_corporate::{
     CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
@@ -62,6 +71,15 @@ enum Request {
         #[serde(default, deserialize_with = "deserialize_present_nullable")]
         shutdown_ledger_last_game_day: Option<PresentNullable<i64>>,
     },
+    AssembleCompanyDayInitialization {
+        game_day: i64,
+        observation: CompletenessRequest,
+        classification: ProjectionClassificationBatchRequest,
+        catalog: Vec<ProjectionCatalogEntryRequest>,
+        projection_policy: ProjectionPolicyRequest,
+        #[serde(default, deserialize_with = "deserialize_present_nullable")]
+        bootstrap_fallback: Option<PresentNullable<BootstrapFallbackRequest>>,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -72,6 +90,15 @@ struct ObservationRequest {
     failed_industry_count: u32,
     failed_commodity_count: u32,
     markets: Vec<MarketRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompletenessRequest {
+    visible_market_count: u32,
+    failed_market_count: u32,
+    failed_industry_count: u32,
+    failed_commodity_count: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -176,6 +203,25 @@ struct PolicyRequest {
     allow_upgrading: bool,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BootstrapFallbackCompanyRequest {
+    aggregation_kind: String,
+    faction_id: String,
+    normalized_sector: String,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    independent_market_id: Option<PresentNullable<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct BootstrapFallbackRequest {
+    company: BootstrapFallbackCompanyRequest,
+    market_id: String,
+    source_evidence_hash: String,
+    player_owned: bool,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Response {
@@ -211,6 +257,16 @@ impl Response {
         Self {
             schema_version: SCHEMA_VERSION,
             status: "ASSEMBLED",
+            diagnostic_code: None,
+            classification: None,
+            company_day_observation: Some(observation),
+        }
+    }
+
+    fn initialized(observation: CompanyDayObservationView) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            status: "INITIALIZED",
             diagnostic_code: None,
             classification: None,
             company_day_observation: Some(observation),
@@ -406,6 +462,28 @@ impl CompanyDayObservationView {
                     .map(ShutdownEvidenceView::from_evidence)
                     .collect()
             }),
+        })
+    }
+
+    fn try_from_initialization(
+        assembly: EconomyCompanyDayObservationAssemblyV1,
+    ) -> Result<Self, &'static str> {
+        let shutdown_evidence = assembly
+            .shutdown_evidence
+            .as_ref()
+            .map(|values| {
+                values
+                    .iter()
+                    .map(ShutdownEvidenceView::from_evidence)
+                    .collect()
+            })
+            .unwrap_or_default();
+        Ok(Self {
+            game_day: assembly.game_day,
+            catalog_json: encode_catalog(&assembly.catalog)?,
+            batch: CompanyObservationBatchView::from_batch(&assembly.batch),
+            policy: CompanyLifecyclePolicyView::from_policy(&assembly.lifecycle_policy),
+            shutdown_evidence: Some(shutdown_evidence),
         })
     }
 }
@@ -711,6 +789,44 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
                 CompanyDayObservationView::try_from_assembly(assembly)?,
             ))
         }
+        Request::AssembleCompanyDayInitialization {
+            game_day,
+            observation,
+            classification,
+            catalog,
+            projection_policy,
+            bootstrap_fallback,
+        } => {
+            let completeness = EconomyObservationCompletenessFactV1 {
+                visible_market_count: observation.visible_market_count,
+                failed_market_count: observation.failed_market_count,
+                failed_industry_count: observation.failed_industry_count,
+                failed_commodity_count: observation.failed_commodity_count,
+            };
+            let (classification, disruptions) =
+                prepare_classification_batch_with_disruptions(classification)
+                    .map_err(|error| error.diagnostic_code())?;
+            let catalog =
+                prepare_projection_catalog(catalog).map_err(|error| error.diagnostic_code())?;
+            let projection_policy = prepare_projection_policy(projection_policy)
+                .map_err(|error| error.diagnostic_code())?;
+            let bootstrap_fallback = required_nullable(bootstrap_fallback)?
+                .map(prepare_bootstrap_fallback)
+                .transpose()?;
+            let assembly = assemble_economy_company_day_initialization(
+                completeness,
+                &classification,
+                &disruptions,
+                &catalog,
+                &projection_policy,
+                game_day,
+                bootstrap_fallback.as_ref(),
+            )
+            .map_err(|error| error.diagnostic_code())?;
+            Ok(Response::initialized(
+                CompanyDayObservationView::try_from_initialization(assembly)?,
+            ))
+        }
     }
 }
 
@@ -797,6 +913,29 @@ fn prepare_company_state(
         independent_market_id: required_nullable(request.independent_market_id)?,
         covered_market_ids: request.covered_market_ids,
         missing_market_ids: request.missing_market_ids,
+    })
+}
+
+fn prepare_bootstrap_fallback(
+    request: BootstrapFallbackRequest,
+) -> Result<EconomyCompanyBootstrapFallbackFactV1, &'static str> {
+    let aggregation_kind = match request.company.aggregation_kind.as_str() {
+        "FACTION_SECTOR_CONSORTIUM" => CompanyAggregationKindV1::FactionSectorConsortium,
+        "INDEPENDENT_MARKET_COMPANY" => CompanyAggregationKindV1::IndependentMarketCompany,
+        "CATALOG_PORTABLE_COMPANY" => CompanyAggregationKindV1::CatalogPortableCompany,
+        _ => return Err(INPUT_DIAGNOSTIC),
+    };
+    let independent_market_id = required_nullable(request.company.independent_market_id)?;
+    Ok(EconomyCompanyBootstrapFallbackFactV1 {
+        company: FallbackCompanyObservationIdentityFactV1 {
+            aggregation_kind,
+            faction_id: request.company.faction_id,
+            normalized_sector: request.company.normalized_sector,
+            independent_market_id,
+        },
+        market_id: request.market_id,
+        source_evidence_hash: request.source_evidence_hash,
+        player_owned: request.player_owned,
     })
 }
 
@@ -954,6 +1093,89 @@ mod tests {
         })
     }
 
+    fn classification_request() -> Value {
+        let classify_request = json!({
+            "operation": "CLASSIFY_MARKETS",
+            "markets": [market_json(false)]
+        });
+        let response = parse(&evaluate_json(&classify_request.to_string()));
+        let batch = response["classification"]
+            .as_object()
+            .expect("classification batch");
+        let results = batch["results"]
+            .as_array()
+            .expect("classification results")
+            .iter()
+            .map(|result| {
+                let observation = result["observation"]
+                    .as_object()
+                    .expect("classification observation");
+                json!({
+                    "classificationHash": result["classificationHash"].clone(),
+                    "status": result["status"].clone(),
+                    "role": result["sector"]["role"].clone(),
+                    "aggregationKey": result["aggregationKey"].clone(),
+                    "observation": {
+                        "marketId": observation["marketId"].clone(),
+                        "factionId": observation["factionId"].clone(),
+                        "normalizedFactionId": observation["normalizedFactionId"].clone(),
+                        "industryId": observation["industryId"].clone(),
+                        "normalizedIndustryId": observation["normalizedIndustryId"].clone(),
+                        "sourceQuantity": observation["sourceQuantity"].clone(),
+                        "kind": observation["kind"].clone(),
+                        "playerOwned": observation["playerOwned"].clone(),
+                        "functional": observation["functional"].clone(),
+                        "disrupted": observation["disrupted"].clone(),
+                        "building": observation["building"].clone(),
+                        "upgrading": observation["upgrading"].clone(),
+                        "incomeMinorUnits": observation["incomeMinorUnits"].clone(),
+                        "upkeepMinorUnits": observation["upkeepMinorUnits"].clone(),
+                        "disruptedDaysMilli": observation["disruptedDaysMilli"].clone(),
+                        "permanentDamageMinorUnits":
+                            observation["permanentDamageMinorUnits"].clone(),
+                        "restartCostMinorUnits": observation["restartCostMinorUnits"].clone(),
+                        "observationHash": observation["observationHash"].clone()
+                    }
+                })
+            })
+            .collect::<Vec<_>>();
+        json!({
+            "classificationHash": batch["classificationHash"].clone(),
+            "results": results
+        })
+    }
+
+    fn initialization_request(bootstrap_fallback: Value) -> Value {
+        json!({
+            "operation": "ASSEMBLE_COMPANY_DAY_INITIALIZATION",
+            "gameDay": 7,
+            "observation": {
+                "visibleMarketCount": 1,
+                "failedMarketCount": 0,
+                "failedIndustryCount": 0,
+                "failedCommodityCount": 0
+            },
+            "classification": classification_request(),
+            "catalog": [],
+            "projectionPolicy": policy_json(),
+            "bootstrapFallback": bootstrap_fallback
+        })
+    }
+
+    fn fallback_json(source_hash: &str) -> Value {
+        json!({
+            "company": {
+                "aggregationKind": "FACTION_SECTOR_CONSORTIUM",
+                "factionId": "Hegemony",
+                "normalizedSector": "heavyindustry",
+                "independentMarketId": null
+            },
+            "marketId": "market-a",
+            "sourceEvidenceHash": source_hash,
+            "playerOwned": false
+        })
+    }
+
     #[test]
     fn classify_markets_returns_closed_classification_batch() {
         let request = json!({
@@ -1105,6 +1327,116 @@ mod tests {
         assert_eq!(
             observation["shutdownEvidence"][0]["monthlyIncomeMinorUnits"],
             30000
+        );
+    }
+
+    #[test]
+    fn initialization_returns_company_day_object_from_classified_observation() {
+        let request = initialization_request(Value::Null);
+        let response = parse(&evaluate_json(&request.to_string()));
+
+        assert_eq!(response["status"], "INITIALIZED");
+        assert!(response["diagnosticCode"].is_null());
+        assert!(response["classification"].is_null());
+        let observation = &response["companyDayObservation"];
+        assert_eq!(observation["gameDay"], 7);
+        assert_eq!(
+            observation["batch"]["sourceObservationHash"]
+                .as_str()
+                .map(str::len),
+            Some(64)
+        );
+        assert!(!observation["batch"]["baselineReady"]
+            .as_bool()
+            .expect("baseline"));
+        assert_eq!(
+            observation["batch"]["observations"][0]["marketId"],
+            "market-a"
+        );
+        assert_eq!(
+            observation["shutdownEvidence"][0]["facilityId"],
+            "market-a:heavyindustry"
+        );
+        assert_eq!(
+            observation["shutdownEvidence"][0]["monthlyIncomeMinorUnits"],
+            30000
+        );
+    }
+
+    #[test]
+    fn initialization_fallback_batch_and_incomplete_shutdown_wire_are_closed() {
+        let source_hash = "a".repeat(64);
+        let fallback = fallback_json(&source_hash);
+        let mut complete_request = initialization_request(fallback.clone());
+        complete_request["observation"]["failedCommodityCount"] = json!(0);
+        let complete = parse(&evaluate_json(&complete_request.to_string()));
+        assert_eq!(complete["status"], "INITIALIZED");
+        let observation = &complete["companyDayObservation"];
+        let batch_observation = &observation["batch"]["observations"][0];
+        assert_eq!(batch_observation["marketId"], "market-a");
+        assert_eq!(batch_observation["marketFingerprintHash"], source_hash);
+        assert_eq!(
+            batch_observation["marketInstanceId"],
+            "eqm-aaaaaaaaaaaaaaaaaaaaaaaa"
+        );
+        assert_eq!(batch_observation["ownership"], "NPC");
+        assert_eq!(batch_observation["ownerFactionId"], "Hegemony");
+        assert_eq!(batch_observation["normalizedSector"], "heavyindustry");
+        assert_eq!(
+            observation["shutdownEvidence"][0]["facilityId"],
+            "market-a:heavyindustry"
+        );
+
+        let mut incomplete_request = initialization_request(fallback);
+        incomplete_request["observation"]["failedCommodityCount"] = json!(1);
+        let incomplete = parse(&evaluate_json(&incomplete_request.to_string()));
+        assert_eq!(incomplete["status"], "INITIALIZED");
+        assert!(incomplete["companyDayObservation"]["shutdownEvidence"].is_array());
+        assert!(incomplete["companyDayObservation"]["shutdownEvidence"]
+            .as_array()
+            .expect("shutdown evidence array")
+            .is_empty());
+    }
+
+    #[test]
+    fn initialization_rejects_missing_unknown_duplicate_and_invalid_fallback_fields() {
+        let mut extra = initialization_request(Value::Null);
+        extra["extra"] = json!(true);
+        let extra_response = parse(&evaluate_json(&extra.to_string()));
+        assert_eq!(extra_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            extra_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let mut missing = initialization_request(Value::Null);
+        missing
+            .as_object_mut()
+            .expect("request object")
+            .remove("bootstrapFallback");
+        let missing_response = parse(&evaluate_json(&missing.to_string()));
+        assert_eq!(missing_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            missing_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let duplicate = initialization_request(Value::Null)
+            .to_string()
+            .replace("\"gameDay\":7", "\"gameDay\":7,\"gameDay\":8");
+        let duplicate_response = parse(&evaluate_json(&duplicate));
+        assert_eq!(duplicate_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            duplicate_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let invalid_fallback = initialization_request(fallback_json("not-a-sha256"));
+        let invalid_response = parse(&evaluate_json(&invalid_fallback.to_string()));
+        assert_eq!(invalid_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            invalid_response["diagnosticCode"],
+            "SXB-COMPANY-OBSERVATION-INPUT"
         );
     }
 

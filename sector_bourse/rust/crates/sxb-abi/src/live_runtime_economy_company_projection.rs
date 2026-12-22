@@ -58,7 +58,7 @@ enum ProjectionRequest {
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct PolicyRequest {
     policy_version: String,
@@ -70,14 +70,14 @@ pub(crate) struct PolicyRequest {
     allow_upgrading: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ClassificationBatchRequest {
     classification_hash: String,
     results: Vec<ClassificationRequest>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ClassificationRequest {
     classification_hash: String,
@@ -87,7 +87,7 @@ struct ClassificationRequest {
     observation: ObservationRequest,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AggregationKeyRequest {
     kind: String,
@@ -97,7 +97,7 @@ struct AggregationKeyRequest {
     key_hash: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ObservationRequest {
     market_id: String,
@@ -120,7 +120,7 @@ struct ObservationRequest {
     observation_hash: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct CatalogEntryRequest {
     company_id: String,
