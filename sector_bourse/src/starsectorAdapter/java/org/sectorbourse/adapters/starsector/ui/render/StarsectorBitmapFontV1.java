@@ -5,6 +5,7 @@
  * 边界：不创建 Label/Tooltip、不执行本地化、不拥有布局、输入或业务状态。
  * 失败语义：FNT、图集或 Sprite 无法加载时返回 null；渲染路径跳过文本，不让异常逃回主循环。
  * 资源缓存：字体度量按路径进程级复用，不保存战役对象；失败诊断去重属于当前 Campaign。
+ * 热路径：字形查询使用一次构建的 primitive 码点开放寻址表，绘制按行批量提交 ARGB 字形。
  * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui.render;
@@ -16,6 +17,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -41,7 +43,9 @@ public final class StarsectorBitmapFontV1 {
   private final int scaleHeight;
   private final int fontLineHeight;
   private final float renderScale;
-  private final Map<Integer, GlyphV1> glyphs;
+  private final int[] glyphCodePoints;
+  private final GlyphV1[] glyphBySlot;
+  private final int glyphSlotMask;
   private final GlyphV1 fallbackGlyph;
   // 只在战役 UI 主线程顺序读取字形；复用批处理暂存区避免每个文本行都分配新数组。
   private float[] regionScratch = new float[128];
@@ -60,8 +64,22 @@ public final class StarsectorBitmapFontV1 {
     this.scaleHeight = scaleHeight;
     this.fontLineHeight = fontLineHeight;
     this.renderScale = renderScale;
-    this.glyphs = glyphs;
-    fallbackGlyph = glyphs.get(Integer.valueOf('?'));
+    // 开放寻址表按字形数保持半满以内，热路径查询只读 primitive 码点数组，避免 Integer 装箱。
+    int capacity = glyphTableCapacity(glyphs.size());
+    glyphSlotMask = capacity - 1;
+    glyphCodePoints = new int[capacity];
+    Arrays.fill(glyphCodePoints, -1);
+    glyphBySlot = new GlyphV1[capacity];
+    for (Map.Entry<Integer, GlyphV1> entry : glyphs.entrySet()) {
+      int codePoint = entry.getKey().intValue();
+      int slot = glyphSlot(codePoint, glyphSlotMask);
+      while (glyphCodePoints[slot] != -1 && glyphCodePoints[slot] != codePoint) {
+        slot = (slot + 1) & glyphSlotMask;
+      }
+      glyphCodePoints[slot] = codePoint;
+      glyphBySlot[slot] = entry.getValue();
+    }
+    fallbackGlyph = findGlyph('?');
   }
 
   /** 预加载字体，供页面构建阶段集中完成磁盘读取。 */
@@ -132,7 +150,7 @@ public final class StarsectorBitmapFontV1 {
     }
     for (int offset = 0; offset < text.length(); ) {
       int codePoint = text.codePointAt(offset);
-      if (!Character.isWhitespace(codePoint) && !glyphs.containsKey(Integer.valueOf(codePoint))) {
+      if (!Character.isWhitespace(codePoint) && findGlyph(codePoint) == null) {
         return false;
       }
       offset += Character.charCount(codePoint);
@@ -157,14 +175,10 @@ public final class StarsectorBitmapFontV1 {
       StarsectorUiRenderContext context,
       String text,
       UiRect bounds,
-      Color color,
+      int argb,
       float opacity,
       UiTextAlignment alignment) {
-    if (context == null
-        || text == null
-        || bounds == null
-        || !bounds.isPositive()
-        || color == null) {
+    if (context == null || text == null || bounds == null || !bounds.isPositive()) {
       return;
     }
     float textWidth = measureWidth(text);
@@ -207,8 +221,22 @@ public final class StarsectorBitmapFontV1 {
       offset += Character.charCount(codePoint);
     }
     if (regionCount > 0) {
-      context.drawSpriteRegionsAtHost(texturePath, regionScratch, regionCount, color, opacity);
+      context.drawSpriteRegionsAtHost(texturePath, regionScratch, regionCount, argb, opacity);
     }
+  }
+
+  /** 兼容已有宿主 Color 入口；调用方只做颜色传递，字形度量与批量绘制仍走整数 ARGB。 */
+  public void drawLine(
+      StarsectorUiRenderContext context,
+      String text,
+      UiRect bounds,
+      Color color,
+      float opacity,
+      UiTextAlignment alignment) {
+    if (color == null) {
+      return;
+    }
+    drawLine(context, text, bounds, color.getRGB(), opacity, alignment);
   }
 
   public String fontPath() {
@@ -216,11 +244,44 @@ public final class StarsectorBitmapFontV1 {
   }
 
   private GlyphV1 glyph(int codePoint) {
-    GlyphV1 glyph = glyphs.get(Integer.valueOf(codePoint));
+    GlyphV1 glyph = findGlyph(codePoint);
     if (glyph != null) {
       return glyph;
     }
     return fallbackGlyph == null ? GlyphV1.EMPTY : fallbackGlyph;
+  }
+
+  private GlyphV1 findGlyph(int codePoint) {
+    int slot = glyphSlot(codePoint, glyphSlotMask);
+    while (true) {
+      int candidate = glyphCodePoints[slot];
+      if (candidate == -1) {
+        return null;
+      }
+      if (candidate == codePoint) {
+        return glyphBySlot[slot];
+      }
+      slot = (slot + 1) & glyphSlotMask;
+    }
+  }
+
+  private static int glyphTableCapacity(int glyphCount) {
+    long target = Math.max(16L, (long) glyphCount * 2L);
+    int capacity = 16;
+    while ((long) capacity < target) {
+      if (capacity >= (1 << 30)) {
+        throw new IllegalStateException("bitmap font glyph table exceeds addressable size");
+      }
+      capacity <<= 1;
+    }
+    return capacity;
+  }
+
+  private static int glyphSlot(int codePoint, int mask) {
+    int mixed = codePoint ^ (codePoint >>> 16);
+    mixed *= 0x45d9f3b;
+    mixed ^= mixed >>> 16;
+    return mixed & mask;
   }
 
   /** 将 FNT 行盒居中到调用方分配的单行绘制矩形；与 Java2D 后端语义一致。 */

@@ -3,6 +3,8 @@
  * 边界：不解析业务状态、不持有订单或账本；所有资源由宿主路径或 Global 设置提供。
  * 线程/生命周期：只在战役 UI 主线程的 render/renderBelow 调用，不能在后台线程持有上下文。
  * 资源缓存：纹理句柄与尺寸属于进程资源缓存；字体绘制失败去重属于当前 Campaign。
+ * 热路径：嵌套裁剪只在最外层保存一次 GL scissor 状态，颜色直接按 ARGB 位运算拆分，
+ * 屏幕缩放每个渲染上下文最多读取一次。
  * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui.render;
@@ -12,6 +14,7 @@ import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
 import java.awt.Color;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -43,7 +46,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   private static final int SPRITE_STATE_MASK =
       GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT;
   private final Deque<UiRect> clips = new ArrayDeque<UiRect>();
-  private final Deque<Float> opacities = new ArrayDeque<Float>();
+  private float[] opacityStack = new float[8];
+  private int opacityDepth;
+  private boolean screenScaleRead;
+  private boolean screenScaleAvailable;
+  private float screenScaleMult;
 
   /** 创建绑定到当前工作站位置和主题的绘制上下文。 */
   public StarsectorUiRenderContext(PositionAPI position, float alphaMult, UiTheme theme) {
@@ -76,7 +83,7 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     try {
-      font.drawLine(this, text, bounds, color(argb), opacity, alignment);
+      font.drawLine(this, text, bounds, argb, opacity, alignment);
     } catch (RuntimeException | LinkageError failure) {
       if (markFontDrawFailureLogged()) {
         SectorBourseDiagnosticLog.warnWithReason(
@@ -110,15 +117,20 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
     setColor(argb, opacity);
     GL11.glBegin(GL11.GL_QUADS);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
     for (UiRect rect : bounds) {
       if (rect == null || !rect.isPositive()) {
         continue;
       }
-      ScreenRect screen = screenRect(rect);
-      GL11.glVertex2f(screen.x, screen.y);
-      GL11.glVertex2f(screen.x + screen.width, screen.y);
-      GL11.glVertex2f(screen.x + screen.width, screen.y + screen.height);
-      GL11.glVertex2f(screen.x, screen.y + screen.height);
+      float left = originX + rect.x();
+      float bottom = originTop - rect.y() - rect.height();
+      float right = left + rect.width();
+      float top = bottom + rect.height();
+      GL11.glVertex2f(left, bottom);
+      GL11.glVertex2f(right, bottom);
+      GL11.glVertex2f(right, top);
+      GL11.glVertex2f(left, top);
     }
     GL11.glEnd();
     GL11.glPopAttrib();
@@ -148,9 +160,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
     GL11.glLineWidth(scaledLineWidth(width));
     setColor(argb, opacity);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
     GL11.glBegin(GL11.GL_LINES);
-    GL11.glVertex2f(position.getX() + x1, position.getY() + position.getHeight() - y1);
-    GL11.glVertex2f(position.getX() + x2, position.getY() + position.getHeight() - y2);
+    GL11.glVertex2f(originX + x1, originTop - y1);
+    GL11.glVertex2f(originX + x2, originTop - y2);
     GL11.glEnd();
     GL11.glPopAttrib();
   }
@@ -168,15 +182,15 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     GL11.glHint(GL11.GL_LINE_SMOOTH_HINT, GL11.GL_NICEST);
     GL11.glLineWidth(scaledLineWidth(width));
     setColor(argb, opacity);
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
     GL11.glBegin(GL11.GL_LINES);
     for (LineSegment line : lines) {
       if (line == null) {
         continue;
       }
-      GL11.glVertex2f(
-          position.getX() + line.x1(), position.getY() + position.getHeight() - line.y1());
-      GL11.glVertex2f(
-          position.getX() + line.x2(), position.getY() + position.getHeight() - line.y2());
+      GL11.glVertex2f(originX + line.x1(), originTop - line.y1());
+      GL11.glVertex2f(originX + line.x2(), originTop - line.y2());
     }
     GL11.glEnd();
     GL11.glPopAttrib();
@@ -478,14 +492,14 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   /**
    * 一次绑定纹理并批量提交同一图集内的多个局部矩形，避免每个字形都进入 Sprite 状态机。
    *
-   * <p>每个区域占 8 个 float：局部 x/y/宽/高与归一化纹理 u/v/宽/高。调用方只传同一张图集 的区域；空白或非法区域会被跳过，不改变裁剪或透明度栈。
+   * <p>每个区域占 8 个 float：局部 x/y/宽/高与归一化纹理 u/v/宽/高。调用方只传同一张图集的区域；空白或非法区域会被跳过，不改变裁剪或透明度栈。
    */
   public void drawSpriteRegionsAtHost(
-      String resourceKey, float[] regions, int regionCount, Color tint, float opacity) {
+      String resourceKey, float[] regions, int regionCount, int tintArgb, float opacity) {
     if (resourceKey == null
         || regions == null
         || regionCount <= 0
-        || regions.length < regionCount * 8) {
+        || (long) regionCount * 8L > regions.length) {
       return;
     }
     SpriteAPI sprite;
@@ -497,11 +511,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     if (sprite.getTextureId() <= 0) {
       return;
     }
-    Color drawColor = tint == null ? Color.WHITE : tint;
-    float alpha = clamp(drawColor.getAlpha() / 255f * effectiveOpacity(opacity));
-    float red = drawColor.getRed() / 255f;
-    float green = drawColor.getGreen() / 255f;
-    float blue = drawColor.getBlue() / 255f;
+    float alpha = clamp(((tintArgb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity));
+    float red = ((tintArgb >>> 16) & 0xff) / 255f;
+    float green = ((tintArgb >>> 8) & 0xff) / 255f;
+    float blue = (tintArgb & 0xff) / 255f;
+    float originX = position.getX();
+    float originTop = position.getY() + position.getHeight();
     GL11.glPushAttrib(SPRITE_STATE_MASK);
     try {
       sprite.bindTexture();
@@ -526,15 +541,18 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
             || textureHeight <= 0f) {
           continue;
         }
-        ScreenRect screen = screenRect(regions[offset], regions[offset + 1], width, height);
+        float left = originX + regions[offset];
+        float bottom = originTop - regions[offset + 1] - height;
+        float right = left + width;
+        float top = bottom + height;
         GL11.glTexCoord2f(textureX, textureY);
-        GL11.glVertex2f(screen.x, screen.y);
+        GL11.glVertex2f(left, bottom);
         GL11.glTexCoord2f(textureX, textureY + textureHeight);
-        GL11.glVertex2f(screen.x, screen.y + screen.height);
+        GL11.glVertex2f(left, top);
         GL11.glTexCoord2f(textureX + textureWidth, textureY + textureHeight);
-        GL11.glVertex2f(screen.x + screen.width, screen.y + screen.height);
+        GL11.glVertex2f(right, top);
         GL11.glTexCoord2f(textureX + textureWidth, textureY);
-        GL11.glVertex2f(screen.x + screen.width, screen.y);
+        GL11.glVertex2f(right, bottom);
       }
       GL11.glEnd();
     } finally {
@@ -593,8 +611,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   @Override
   public void pushClip(UiRect clip) {
     UiRect requested = clip == null ? UiRect.EMPTY : clip;
-    UiRect effective = clips.isEmpty() ? requested : clips.peekLast().intersection(requested);
-    GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+    boolean outermost = clips.isEmpty();
+    UiRect effective = outermost ? requested : clips.peekLast().intersection(requested);
+    // 只有最外层保存 GL scissor 状态；内层仅重设交集，弹出时按 Java 栈恢复父级裁剪。
+    if (outermost) {
+      GL11.glPushAttrib(GL11.GL_SCISSOR_BIT);
+    }
     clips.addLast(effective);
     applyClip(effective);
   }
@@ -605,7 +627,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
       return;
     }
     clips.removeLast();
-    GL11.glPopAttrib();
+    if (clips.isEmpty()) {
+      GL11.glPopAttrib();
+    } else {
+      applyClip(clips.peekLast());
+    }
   }
 
   @Override
@@ -613,13 +639,16 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     if (Float.isNaN(opacity) || Float.isInfinite(opacity) || opacity < 0f || opacity > 1f) {
       throw new IllegalArgumentException("opacity must be in [0, 1]");
     }
-    opacities.addLast(opacity);
+    if (opacityDepth == opacityStack.length) {
+      opacityStack = Arrays.copyOf(opacityStack, opacityStack.length * 2);
+    }
+    opacityStack[opacityDepth++] = opacity;
   }
 
   @Override
   public void popOpacity() {
-    if (!opacities.isEmpty()) {
-      opacities.removeLast();
+    if (opacityDepth > 0) {
+      opacityDepth--;
     }
   }
 
@@ -665,8 +694,12 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
         GL11.glScissor(0, 0, 0, 0);
         return;
       }
+      if (!ensureScreenScaleLoaded()) {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        return;
+      }
       ScreenRect screen = screenRect(clip);
-      float scale = Math.max(0.01f, Global.getSettings().getScreenScaleMult());
+      float scale = Math.max(0.01f, screenScaleMult);
       int screenHeight = Display.getHeight();
       int x = Math.round(screen.x * scale);
       int y = Math.round(screen.y * scale);
@@ -690,12 +723,11 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
   }
 
   private void setColor(int argb, float opacity) {
-    Color value = color(argb);
     GL11.glColor4f(
-        value.getRed() / 255f,
-        value.getGreen() / 255f,
-        value.getBlue() / 255f,
-        clamp(value.getAlpha() / 255f * effectiveOpacity(opacity)));
+        ((argb >>> 16) & 0xff) / 255f,
+        ((argb >>> 8) & 0xff) / 255f,
+        (argb & 0xff) / 255f,
+        clamp(((argb >>> 24) & 0xff) / 255f * effectiveOpacity(opacity)));
   }
 
   private void drawPatch(
@@ -789,20 +821,30 @@ public final class StarsectorUiRenderContext implements UiRenderContext {
     return Math.max(0f, Math.min(1f, value));
   }
 
-  private static float scaledLineWidth(float logicalWidth) {
-    float scale = 1f;
-    try {
-      scale = Math.max(1f, Global.getSettings().getScreenScaleMult());
-    } catch (RuntimeException | LinkageError ignored) {
-      scale = 1f;
-    }
+  private float scaledLineWidth(float logicalWidth) {
+    float scale = ensureScreenScaleLoaded() ? Math.max(1f, screenScaleMult) : 1f;
     return Math.max(1f, logicalWidth * scale);
+  }
+
+  private boolean ensureScreenScaleLoaded() {
+    if (screenScaleRead) {
+      return screenScaleAvailable;
+    }
+    screenScaleRead = true;
+    try {
+      screenScaleMult = Global.getSettings().getScreenScaleMult();
+      screenScaleAvailable = true;
+    } catch (RuntimeException | LinkageError ignored) {
+      // 查询失败后保持上下文内 fail closed，避免每节点重复访问宿主设置。
+      screenScaleAvailable = false;
+    }
+    return screenScaleAvailable;
   }
 
   private float effectiveOpacity(float opacity) {
     float result = alphaMult * clamp(opacity);
-    for (Float parent : opacities) {
-      result *= parent.floatValue();
+    for (int index = 0; index < opacityDepth; index++) {
+      result *= opacityStack[index];
     }
     return clamp(result);
   }

@@ -1,7 +1,7 @@
 /*
  * 职责：静态验证可加载 Mod 入口、Ability/Plugin、adapter 窄边界和本地化目录契约。
  * 边界：测试只读取源码与资源，不启动游戏或访问正式存档；任一入口或键集合漂移都应在此失败。
- * 最近修改：2026-12-21。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.integration;
 
@@ -4460,6 +4460,21 @@ class GameEntryContractTest {
     assertTrue(renderer.contains("clips.peekLast()"));
     assertTrue(renderer.contains(".intersection(requested)"));
     assertTrue(renderer.contains("GL11.glScissor(0, 0, 0, 0)"));
+    String drawText = methodBody(renderer, "public void drawText(");
+    assertTrue(drawText.contains("font.drawLine(this, text, bounds, argb, opacity, alignment)"));
+    assertFalse(drawText.contains("color(argb)"));
+    String pushClip = methodBody(renderer, "public void pushClip(");
+    String popClip = methodBody(renderer, "public void popClip(");
+    String setColor = methodBody(renderer, "private void setColor(");
+    assertTrue(pushClip.contains("boolean outermost = clips.isEmpty()"));
+    assertTrue(pushClip.contains("if (outermost)"));
+    assertEquals(1, countOccurrences(pushClip, "GL11.glPushAttrib("));
+    assertTrue(popClip.contains("if (clips.isEmpty())"));
+    assertEquals(1, countOccurrences(popClip, "GL11.glPopAttrib()"));
+    assertTrue(popClip.contains("applyClip(clips.peekLast())"));
+    assertEquals(1, countOccurrences(renderer, ".getScreenScaleMult()"));
+    assertTrue(setColor.contains("(argb >>> 24)"));
+    assertFalse(setColor.contains("new Color"));
     assertTrue(previewRenderer.contains("graphics.setClip(0, 0, 0, 0)"));
     assertTrue(previewRenderer.contains("UiLogicalFontV1.resolve(fontKey)"));
   }
@@ -4547,7 +4562,14 @@ class GameEntryContractTest {
     String batch = methodBody(context, "public void drawSpriteRegionsAtHost(");
 
     assertTrue(font.contains("private float[] regionScratch"));
+    assertTrue(font.contains("private final int[] glyphCodePoints"));
+    assertTrue(font.contains("private final GlyphV1[] glyphBySlot"));
+    assertFalse(font.contains("private final Map<Integer, GlyphV1> glyphs"));
+    assertFalse(methodBody(font, "public boolean supportsText(").contains("Integer.valueOf("));
+    assertFalse(methodBody(font, "public float measureWidth(").contains("Integer.valueOf("));
+    assertFalse(methodBody(font, "private GlyphV1 findGlyph(").contains("Integer.valueOf("));
     assertTrue(drawLine.contains("regionScratch[regionOffset + 7] = textureHeight"));
+    assertFalse(drawLine.contains("Integer.valueOf("));
     assertTrue(
         drawLine.contains(
             "context.drawSpriteRegionsAtHost(texturePath, regionScratch, regionCount"));
@@ -4556,6 +4578,8 @@ class GameEntryContractTest {
     assertTrue(batch.contains("GL11.glBegin(GL11.GL_QUADS)"));
     assertTrue(batch.contains("GL11.glTexCoord2f(textureX, textureY)"));
     assertTrue(batch.contains("for (int index = 0; index < regionCount; index++)"));
+    assertTrue(batch.contains("(tintArgb >>> 24)"));
+    assertFalse(batch.contains("new Color"));
   }
 
   private static void assertNoLegacyCompanyCatalogMigrationPath(Path root) throws IOException {
