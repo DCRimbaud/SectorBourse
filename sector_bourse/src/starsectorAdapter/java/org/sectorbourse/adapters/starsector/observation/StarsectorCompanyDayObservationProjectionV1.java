@@ -1,5 +1,5 @@
 /*
- * 职责：把原始经济观察、公司覆盖与目录政策编码为 ABI138 公司日装配请求，并严格校验 Rust 返回的观察对象。
+ * 职责：把原始经济观察、已分类批次、公司覆盖与目录政策编码为 ABI138 请求，并严格校验 Rust 返回的观察对象。
  * 边界：只做宿主字段序列化、协议白名单校验和原样 JSON 回传；覆盖集合、目录模式、投影、策略、停产门控
  * 与证据装配全部由 Rust 持有。
  * 失败语义：未知/重复/缺失字段、类型错误、哈希或协议闭合失败均 fail closed。
@@ -22,6 +22,7 @@ import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
+import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
@@ -148,6 +149,24 @@ final class StarsectorCompanyDayObservationProjectionV1 {
 
   private final UnaryOperator<String> nativeCall;
 
+  static final class BootstrapFallbackV1 {
+    private final CompanyIdentityV1 company;
+    private final String marketId;
+    private final String sourceEvidenceHash;
+    private final boolean playerOwned;
+
+    BootstrapFallbackV1(
+        CompanyIdentityV1 company,
+        String marketId,
+        String sourceEvidenceHash,
+        boolean playerOwned) {
+      this.company = Objects.requireNonNull(company, "company");
+      this.marketId = Objects.requireNonNull(marketId, "marketId");
+      this.sourceEvidenceHash = Objects.requireNonNull(sourceEvidenceHash, "sourceEvidenceHash");
+      this.playerOwned = playerOwned;
+    }
+  }
+
   StarsectorCompanyDayObservationProjectionV1(UnaryOperator<String> nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
@@ -165,12 +184,7 @@ final class StarsectorCompanyDayObservationProjectionV1 {
     Objects.requireNonNull(projectionPolicy, "projectionPolicy");
     Objects.requireNonNull(ledger, "ledger");
 
-    Map<String, Object> observation = new LinkedHashMap<String, Object>();
-    observation.put("visibleMarketCount", Integer.valueOf(capture.visibleMarketCount()));
-    observation.put("failedMarketCount", Integer.valueOf(capture.failedMarketCount()));
-    observation.put("failedIndustryCount", Integer.valueOf(capture.failedIndustryCount()));
-    observation.put("failedCommodityCount", Integer.valueOf(capture.failedCommodityCount()));
-    observation.put("markets", StarsectorEconomyClassifierAdapter.marketsMap(capture.markets()));
+    Map<String, Object> observation = observationRequest(capture);
 
     List<Map<String, Object>> states = new ArrayList<Map<String, Object>>(companyStates.size());
     for (CompanyLifecycleStateV1 state : companyStates) {
@@ -200,13 +214,73 @@ final class StarsectorCompanyDayObservationProjectionV1 {
         "shutdownLedgerLastGameDay",
         ledger.isPresent() ? Long.valueOf(ledger.get().lastGameDay()) : null);
 
-    String response;
+    String response = invoke(LiveRuntimeJsonWriteV1.write(request));
+    return parseResponse(response, gameDay);
+  }
+
+  String assembleInitialization(
+      GameEconomySnapshot economy,
+      CompanyCatalogV1 companyCatalog,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      long gameDay,
+      Optional<BootstrapFallbackV1> bootstrapFallback) {
+    Objects.requireNonNull(economy, "economy");
+    Objects.requireNonNull(projectionPolicy, "projectionPolicy");
+    Objects.requireNonNull(companyCatalog, "companyCatalog");
+    Objects.requireNonNull(bootstrapFallback, "bootstrapFallback");
+    Map<String, Object> observation = new LinkedHashMap<String, Object>();
+    observation.put("visibleMarketCount", Integer.valueOf(economy.visibleMarketCount()));
+    observation.put("failedMarketCount", Integer.valueOf(economy.failedMarketCount()));
+    observation.put("failedIndustryCount", Integer.valueOf(economy.failedIndustryCount()));
+    observation.put("failedCommodityCount", Integer.valueOf(economy.failedCommodityCount()));
+
+    Map<String, Object> request = new LinkedHashMap<String, Object>();
+    request.put("operation", "ASSEMBLE_COMPANY_DAY_INITIALIZATION");
+    request.put("gameDay", Long.valueOf(gameDay));
+    request.put("observation", observation);
+    request.put(
+        "classification",
+        StarsectorEconomyCompanyProjectionAdapterV1.classificationBatchMap(
+            economy.classification()));
+    request.put("catalog", StarsectorEconomyCompanyProjectionAdapterV1.catalogMap(companyCatalog));
+    request.put(
+        "projectionPolicy",
+        StarsectorEconomyCompanyProjectionAdapterV1.policyMap(projectionPolicy));
+    Map<String, Object> fallbackMap = null;
+    if (bootstrapFallback.isPresent()) {
+      BootstrapFallbackV1 fallback = bootstrapFallback.get();
+      Map<String, Object> company = new LinkedHashMap<String, Object>();
+      company.put("aggregationKind", fallback.company.aggregationKind().name());
+      company.put("factionId", fallback.company.factionId());
+      company.put("normalizedSector", fallback.company.normalizedSector());
+      company.put("independentMarketId", fallback.company.independentMarketId().orElse(null));
+      fallbackMap = new LinkedHashMap<String, Object>();
+      fallbackMap.put("company", company);
+      fallbackMap.put("marketId", fallback.marketId);
+      fallbackMap.put("sourceEvidenceHash", fallback.sourceEvidenceHash);
+      fallbackMap.put("playerOwned", Boolean.valueOf(fallback.playerOwned));
+    }
+    request.put("bootstrapFallback", fallbackMap);
+    return parseInitializationResponse(invoke(LiveRuntimeJsonWriteV1.write(request)), gameDay);
+  }
+
+  private static Map<String, Object> observationRequest(
+      StarsectorEconomyObserver.CaptureV1 capture) {
+    Map<String, Object> observation = new LinkedHashMap<String, Object>();
+    observation.put("visibleMarketCount", Integer.valueOf(capture.visibleMarketCount()));
+    observation.put("failedMarketCount", Integer.valueOf(capture.failedMarketCount()));
+    observation.put("failedIndustryCount", Integer.valueOf(capture.failedIndustryCount()));
+    observation.put("failedCommodityCount", Integer.valueOf(capture.failedCommodityCount()));
+    observation.put("markets", StarsectorEconomyClassifierAdapter.marketsMap(capture.markets()));
+    return observation;
+  }
+
+  private String invoke(String request) {
     try {
-      response = nativeCall.apply(LiveRuntimeJsonWriteV1.write(request));
+      return nativeCall.apply(request);
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("company day observation native call failed", failure);
     }
-    return parseResponse(response, gameDay);
   }
 
   static String parseResponse(String response, long expectedGameDay) {
@@ -233,13 +307,43 @@ final class StarsectorCompanyDayObservationProjectionV1 {
       throw new IllegalStateException("company day assembly payload is invalid");
     }
     Map<?, ?> observation = (Map<?, ?>) observationValue;
-    validateObservation(observation, expectedGameDay);
+    validateObservation(observation, expectedGameDay, false);
     return LiveRuntimeJsonWriteV1.write(observation);
   }
 
-  private static void validateObservation(Map<?, ?> observation, long expectedGameDay) {
+  static String parseInitializationResponse(String response, long expectedGameDay) {
+    Map<String, Object> root = parseObject(response, "company day initialization response");
+    requireFields(root, RESPONSE_FIELDS, "company day initialization response");
+    requireSchema(root);
+    Object status = root.get("status");
+    Object diagnostic = root.get("diagnosticCode");
+    Object classificationValue = root.get("classification");
+    Object observationValue = root.get("companyDayObservation");
+    if ("INVALID_INPUT".equals(status)) {
+      if (classificationValue != null
+          || observationValue != null
+          || !(diagnostic instanceof String)
+          || ((String) diagnostic).trim().isEmpty()) {
+        throw new IllegalStateException("company day initialization failure payload is not closed");
+      }
+      throw failureForDiagnostic((String) diagnostic);
+    }
+    if (!"INITIALIZED".equals(status)
+        || diagnostic != null
+        || classificationValue != null
+        || !(observationValue instanceof Map)) {
+      throw new IllegalStateException("company day initialization payload is invalid");
+    }
+    Map<?, ?> observation = (Map<?, ?>) observationValue;
+    validateObservation(observation, expectedGameDay, true);
+    return LiveRuntimeJsonWriteV1.write(observation);
+  }
+
+  private static void validateObservation(
+      Map<?, ?> observation, long expectedGameDay, boolean requireShutdownEvidence) {
     Set<?> fields = observation.keySet();
-    if (!fields.equals(OBSERVATION_FIELDS) && !fields.equals(OBSERVATION_WITH_EVIDENCE_FIELDS)) {
+    if (!fields.equals(OBSERVATION_WITH_EVIDENCE_FIELDS)
+        && (requireShutdownEvidence || !fields.equals(OBSERVATION_FIELDS))) {
       throw new IllegalStateException("company day observation fields are not canonical");
     }
     long gameDay = requireLong(observation.get("gameDay"), "gameDay");

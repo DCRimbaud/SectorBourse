@@ -22,12 +22,16 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeSet;
 import org.apache.log4j.Logger;
+import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySourceModIdsV1;
+import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
+import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 
 /**
  * 在战役主线程读取公共 Starsector 经济对象并转换为不可变值快照。
@@ -61,6 +65,31 @@ public final class StarsectorEconomyObserver {
   public GameEconomySnapshot observe(SectorAPI sector) {
     CaptureV1 capture = capture(sector);
     return capture.withClassification(classifierAdapter.classify(capture.markets()));
+  }
+
+  /** 把已由 Rust 分类的观察和已由 ABI126 选出的可选 fallback 交由 Rust 装配首日公司日对象。 */
+  public String assembleCompanyDayInitializationJson(
+      GameEconomySnapshot economy,
+      EconomyCompanyProjectionPolicyV1 projectionPolicy,
+      CompanyCatalogV1 companyCatalog,
+      long gameDay,
+      Optional<StarsectorNpcEquityBootstrapClientV1.FallbackResultV1> fallback) {
+    Objects.requireNonNull(economy, "economy");
+    Objects.requireNonNull(projectionPolicy, "projectionPolicy");
+    Objects.requireNonNull(companyCatalog, "companyCatalog");
+    Objects.requireNonNull(fallback, "fallback");
+    Optional<StarsectorCompanyDayObservationProjectionV1.BootstrapFallbackV1> bootstrapFallback =
+        fallback.map(
+            value -> {
+              NpcEquityBootstrapPlanV1.SelectionV1 selection = value.plan().primary();
+              return new StarsectorCompanyDayObservationProjectionV1.BootstrapFallbackV1(
+                  selection.instrument().company(),
+                  value.source().marketId(),
+                  value.source().sourceEvidenceHash(),
+                  value.source().playerOwned());
+            });
+    return StarsectorCompanyDayObservationProjectionV1.INSTANCE.assembleInitialization(
+        economy, companyCatalog, projectionPolicy, gameDay, bootstrapFallback);
   }
 
   /** 在游戏主线程捕获未分类原始经济观察；分类由 Rust 单入口完成。 */

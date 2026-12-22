@@ -39,22 +39,6 @@ public final class IndustryDisruptionFacilityEvidenceV1 {
     this.disrupted = disrupted;
   }
 
-  /** 从真实经济行业观察提取可见财务与期限证据，不补造永久损伤或重启成本。 */
-  public static IndustryDisruptionFacilityEvidenceV1 from(
-      EconomyIndustryObservationV1 observation) {
-    Objects.requireNonNull(observation, "observation");
-    String facilityId = observation.marketId() + ":" + observation.industryId();
-    EconomyIndustryOperationalEvidenceV1 operational = observation.operationalEvidence();
-    return new IndustryDisruptionFacilityEvidenceV1(
-        facilityId,
-        observation.incomeMinorUnits(),
-        observation.disruptedDaysMilli(),
-        observation.permanentDamageMinorUnits(),
-        observation.restartCostMinorUnits(),
-        operational.functional(),
-        operational.disrupted());
-  }
-
   /** 使用显式证据创建停产估值输入。 */
   public static IndustryDisruptionFacilityEvidenceV1 of(
       String facilityId,

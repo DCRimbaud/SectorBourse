@@ -1,6 +1,6 @@
 /*
  * 职责：从活动 Starsector 经济、钱包和首日原始观察编码 ABI114 host bootstrap 请求计划。
- * 边界：bootstrap 选择、fallback、证据哈希、市场范围与 ABI114 顺序全部来自 Rust ABI126，本类只做宿主观察和协议编码。
+ * 边界：bootstrap 选择、fallback、证据哈希与市场范围来自 Rust ABI126，分类与公司日初始化装配来自 Rust ABI138，本类只做宿主观察和协议编码。
  * 生命周期：只在游戏主线程读取平台对象；本类不创建 native handle，也不保存第二份业务状态。
  * 失败语义：无有效钱包/市场、重复工具、编码闭合失败一律 fail closed，不返回半份请求。
  * 已知风险：开局配置仍由宿主读取设置后编码，Rust 负责校验、冻结并绑定 committed 快照；设置观察源尚未迁入 Rust。
@@ -19,19 +19,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings;
 import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyLifecycleAuthorityV1;
-import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameIndustryObservation;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
 import org.sectorbourse.adapters.starsector.observation.GameRuntimeIdentity;
-import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorPlayerWalletObserver;
@@ -39,10 +37,6 @@ import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSi
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
-import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
-import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
-import org.sectorbourse.contracts.economy.IndustryDisruptionFacilityEvidenceV1;
-import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.market.InstrumentSpec;
@@ -55,7 +49,6 @@ import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.StockRiskPolicyV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.MarketRuntimeConfigurationV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapLifecyclePolicyV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
@@ -85,8 +78,7 @@ public final class StarsectorFreshSessionBootstrap {
       SectorAPI sector, StarsectorPublicMarketSignalAdapter publicSignalAdapter) {
     Objects.requireNonNull(sector, "sector");
     Objects.requireNonNull(publicSignalAdapter, "publicSignalAdapter");
-    GameEconomySnapshot economy = new StarsectorEconomyObserver().observe(sector);
-    logEconomyEvidence(economy);
+    StarsectorEconomyObserver economyObserver = new StarsectorEconomyObserver();
     GameWalletObservation wallet =
         new StarsectorPlayerWalletObserver(StarsectorWalletCreditLimitSettings.load())
             .observe(sector);
@@ -104,9 +96,8 @@ public final class StarsectorFreshSessionBootstrap {
         campaignStartConfiguration.companyProjectionPolicy();
     long bootstrapSharesOutstanding = campaignStartConfiguration.bootstrapSharesOutstandingUnits();
     Price bootstrapFallbackPrice = campaignStartConfiguration.bootstrapFallbackPrice();
-    EconomyCompanyProjectionBatchV1 companyProjections =
-        StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project(
-            economy.classification(), companyPolicy, companyCatalog, day);
+    GameEconomySnapshot economy = economyObserver.observe(sector);
+    logEconomyEvidence(economy);
     StarsectorNpcEquityBootstrapClientV1 bootstrapClient =
         StarsectorNpcEquityBootstrapClientV1.INSTANCE;
     StarsectorNpcEquityBootstrapClientV1.PlanResultV1 bootstrapPlan =
@@ -119,14 +110,8 @@ public final class StarsectorFreshSessionBootstrap {
             bootstrapFallbackPrice,
             campaignStartConfiguration);
     NpcEquityBootstrapPlanV1 equityPlan = bootstrapPlan.plan();
-    NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy = bootstrapPlan.lifecyclePolicy();
     List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets = bootstrapPlan.bootstrapMarkets();
-    logEquityPlan(
-        companyProjections,
-        equityPlan,
-        boardLotSize,
-        bootstrapValuationPolicy,
-        bootstrapFallbackPrice);
+    logEquityPlan(equityPlan, boardLotSize, bootstrapValuationPolicy, bootstrapFallbackPrice);
     StarsectorNpcEquityBootstrapClientV1.FallbackResultV1 fallback = null;
     if (!equityPlan.hasSelection()) {
       fallback =
@@ -138,7 +123,6 @@ public final class StarsectorFreshSessionBootstrap {
               bootstrapSharesOutstanding,
               boardLotSize);
       equityPlan = fallback.plan();
-      lifecyclePolicy = fallback.lifecyclePolicy();
       bootstrapMarkets = fallback.bootstrapMarkets();
       LOG.warn(
           "[SXB][BOOTSTRAP] No classified NPC company is eligible; using non-fundamental "
@@ -146,6 +130,9 @@ public final class StarsectorFreshSessionBootstrap {
               + fallback.source().marketId()
               + ".");
     }
+    String companyDayInitializationJson =
+        economyObserver.assembleCompanyDayInitializationJson(
+            economy, companyPolicy, companyCatalog, day, Optional.ofNullable(fallback));
     NpcEquityBootstrapPlanV1.SelectionV1 selected = equityPlan.primary();
     MarketRuntimeConfigurationV1 marketConfiguration =
         campaignStartConfiguration.marketRuntimeConfiguration(selected.instrumentId());
@@ -158,17 +145,6 @@ public final class StarsectorFreshSessionBootstrap {
             sector, generation, campaignStartConfiguration, publicSignalAdapter);
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 rawPlan =
         initialDaySource.observeRawInitialDay(day, bootstrapMarkets);
-    CompanyObservationBatchV1 initialCompanyObservations =
-        fallback == null
-            ? StarsectorCompanyObservationFactoryV1.INSTANCE.create(
-                companyProjections, day, 0L, false)
-            : StarsectorCompanyObservationFactoryV1.INSTANCE.createFallback(
-                selected.instrument().company(),
-                fallback.source().marketId(),
-                fallback.source().sourceEvidenceHash(),
-                fallback.source().playerOwned(),
-                day,
-                false);
     Map<String, Object> request =
         encodeRequest(
             runtimeId,
@@ -181,10 +157,7 @@ public final class StarsectorFreshSessionBootstrap {
             bootstrapMarkets,
             rawPlan.dayJson(),
             wallet,
-            companyCatalog,
-            initialCompanyObservations,
-            economy,
-            lifecyclePolicy);
+            companyDayInitializationJson);
     return new FreshBootstrapPlanV1(
         LiveRuntimeJsonWriteV1.write(request),
         initialDaySource,
@@ -203,10 +176,7 @@ public final class StarsectorFreshSessionBootstrap {
       List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets,
       String rawObservationJson,
       GameWalletObservation wallet,
-      CompanyCatalogV1 companyCatalog,
-      CompanyObservationBatchV1 companyObservations,
-      GameEconomySnapshot economy,
-      NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy) {
+      String companyDayInitializationJson) {
     Map<String, Object> request = new LinkedHashMap<String, Object>();
     request.put("schemaVersion", Integer.valueOf(1));
     request.put("runtimeId", runtimeId);
@@ -230,8 +200,8 @@ public final class StarsectorFreshSessionBootstrap {
     Map<String, Object> sideDomains = new LinkedHashMap<String, Object>();
     sideDomains.put(
         "companyDayInitialization",
-        encodeCompanyDayInitialization(
-            day, companyCatalog, companyObservations, economy, lifecyclePolicy));
+        StrictJson.parseObject(
+            Objects.requireNonNull(companyDayInitializationJson, "companyDayInitializationJson")));
     request.put("sideDomains", sideDomains);
     return request;
   }
@@ -308,44 +278,6 @@ public final class StarsectorFreshSessionBootstrap {
     return accounts;
   }
 
-  private static Map<String, Object> encodeCompanyDayInitialization(
-      long day,
-      CompanyCatalogV1 companyCatalog,
-      CompanyObservationBatchV1 observations,
-      GameEconomySnapshot economy,
-      NpcEquityBootstrapLifecyclePolicyV1 policy) {
-    Map<String, Object> initialization = new LinkedHashMap<String, Object>();
-    initialization.put(
-        "catalogJson", StarsectorCompanyLifecycleAuthorityV1.encodeCatalog(companyCatalog));
-    initialization.put("batch", StarsectorCompanyLifecycleAuthorityV1.encodeBatch(observations));
-    initialization.put("policy", StarsectorCompanyLifecycleAuthorityV1.encodePolicy(policy));
-    initialization.put("gameDay", Long.valueOf(day));
-    List<Object> evidenceValues = new ArrayList<Object>();
-    if (economy.completeObservation()) {
-      for (EconomySectorClassificationV1 classification : economy.classification().results()) {
-        IndustryDisruptionFacilityEvidenceV1 evidence =
-            IndustryDisruptionFacilityEvidenceV1.from(classification.observation());
-        Map<String, Object> item = new LinkedHashMap<String, Object>();
-        item.put("facilityId", evidence.facilityId());
-        putOptionalLong(item, "monthlyIncomeMinorUnits", evidence.monthlyIncomeMinorUnits());
-        putOptionalLong(
-            item, "remainingDisruptedDaysMilli", evidence.remainingDisruptedDaysMilli());
-        putOptionalLong(item, "permanentDamageMinorUnits", evidence.permanentDamageMinorUnits());
-        putOptionalLong(item, "restartCostMinorUnits", evidence.restartCostMinorUnits());
-        item.put("functional", Boolean.valueOf(evidence.functional()));
-        item.put("disrupted", Boolean.valueOf(evidence.disrupted()));
-        evidenceValues.add(item);
-      }
-    }
-    initialization.put("shutdownEvidence", evidenceValues);
-    return initialization;
-  }
-
-  private static void putOptionalLong(
-      Map<String, Object> target, String field, java.util.OptionalLong value) {
-    target.put(field, value.isPresent() ? Long.valueOf(value.getAsLong()) : null);
-  }
-
   private static void logEconomyEvidence(GameEconomySnapshot economy) {
     int marketIncomeEvidence = 0;
     int marketUpkeepEvidence = 0;
@@ -381,7 +313,6 @@ public final class StarsectorFreshSessionBootstrap {
   }
 
   private static void logEquityPlan(
-      EconomyCompanyProjectionBatchV1 projections,
       NpcEquityBootstrapPlanV1 plan,
       long boardLotSize,
       NpcEquityBootstrapValuationPolicyV1 valuationPolicy,
@@ -399,9 +330,7 @@ public final class StarsectorFreshSessionBootstrap {
           Math.max(maximumReferencePriceRaw, selection.referencePrice().raw());
     }
     LOG.info(
-        "[SXB][BOOTSTRAP] rawObserved=true projections="
-            + projections.companies().size()
-            + " selections="
+        "[SXB][BOOTSTRAP] rawObserved=true selections="
             + plan.selections().size()
             + " fundamental="
             + fundamentalSelections

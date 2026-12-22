@@ -57,8 +57,6 @@ mod company_day;
 mod company_lifecycle;
 #[path = "live_runtime_company_news_projection.rs"]
 mod company_news_projection;
-#[path = "live_runtime_company_observation_factory.rs"]
-mod company_observation_factory;
 #[path = "live_runtime_company_rekey.rs"]
 mod company_rekey;
 #[path = "live_runtime_company_valuation.rs"]
@@ -186,7 +184,6 @@ pub(crate) use company_news_projection::{
     project_condition_rows_json as project_company_condition_news_rows_json,
     project_feed_json as project_company_news_feed_json,
 };
-pub(crate) use company_observation_factory::evaluate_json as evaluate_company_observation_factory_json;
 pub(crate) use company_rekey::rekey_company_catalog_history;
 pub(crate) use conflict_adaptation::project_json as project_conflict_adaptation_json;
 pub(crate) use credit_amount_format::format_json;

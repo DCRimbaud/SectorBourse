@@ -80,6 +80,16 @@ $profiles = [ordered]@{
         lifecycle = 'Stateless or process-scoped adapter with no independent business state; Rust owns event merge, override, ordering, hashes, and signal formulas.'
         failureSemantics = 'Unavailable persisted public events may skip only that source while managed/economy facts continue with explicit degraded status; malformed protocol, invalid result, or Rust rejection fails closed without a Java formula fallback.'
     }
+    'economy-observation-assembly' = [ordered]@{
+        threadModel = 'Campaign owner thread; synchronous host capture and stateless ABI138 request/response with no workers.'
+        lifecycle = 'Call-scoped protocol adapter with no independent business state; Rust owns income/upkeep selection, allocation, commodity projection, classification, coverage, company-day initialization, shutdown evidence gating, and canonical hashes.'
+        failureSemantics = 'Unknown, duplicate, missing, or malformed fields and Rust or domain rejection fail closed without a Java fallback formula or partial response.'
+    }
+    'bootstrap-request-encoding' = [ordered]@{
+        threadModel = 'Campaign owner thread; one synchronous fresh-session observation and ABI126/138 bootstrap request encoding with no workers.'
+        lifecycle = 'Static per-campaign helper that reads only live host objects for the call, returns the request plan and host day-open source, and retains no native handle or second business state.'
+        failureSemantics = 'Missing wallet game day, incomplete company-day initialization, malformed native payload, or Rust rejection fails closed; Rust owns classification, initialization, eligibility, fallback, ordering, and hashes.'
+    }
     'market-clock-script' = [ordered]@{
         threadModel = 'Campaign main thread EveryFrameScript; each frame performs a bounded clock read and catch-up.'
         lifecycle = 'Registered for the active campaign, reads only a bound live runtime, and never writes to a closed or unbound runtime.'
@@ -298,9 +308,10 @@ $profileByClass = @{
     'StarsectorCampaignEventJournalListenerV1' = 'campaign-event-journal'
     'StarsectorCampaignEventListenerLifecycleV1' = 'campaign-listener-lifecycle'
     'StarsectorCommodityObservationAdapterV1' = 'commodity-observation'
-    'StarsectorCompanyDayObservationProjectionV1' = 'rust-projection-adapter'
-    'StarsectorCompanyLifecycleObserver' = 'rust-projection-adapter'
-    'StarsectorEconomyClassifierAdapter' = 'rust-projection-adapter'
+    'StarsectorCompanyDayObservationProjectionV1' = 'economy-observation-assembly'
+    'StarsectorCompanyLifecycleObserver' = 'economy-observation-assembly'
+    'StarsectorEconomyClassifierAdapter' = 'economy-observation-assembly'
+    'StarsectorFreshSessionBootstrap' = 'bootstrap-request-encoding'
     'StarsectorEconomyObserver' = 'economy-observer'
     'StarsectorIndustryDisruptionEvidenceProviderV1' = 'disruption-evidence-interface'
     'StarsectorPlayerWalletObserver' = 'wallet-observation'

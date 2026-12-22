@@ -49,10 +49,9 @@ import org.sectorbourse.contracts.market.InstrumentStatus;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.SettlementMode;
-import org.sectorbourse.modules.equity.EconomyCompanyObservationFactoryPortV1.ProjectionPortV1;
 
 /** 经济公司投影与公司工具链接的 Starsector Rust ABI102 适配器。 */
-public final class StarsectorEconomyCompanyProjectionAdapterV1 implements ProjectionPortV1 {
+public final class StarsectorEconomyCompanyProjectionAdapterV1 {
   private static final long SCHEMA_VERSION = 1L;
   private static final String OVERFLOW_DIAGNOSTIC = "SXB-EQUITY-PROJECTION-OVERFLOW";
 
@@ -161,8 +160,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
-  /** {@inheritDoc} */
-  @Override
+  /** 通过 Rust 规范化公司投影策略。 */
   public EconomyCompanyProjectionPolicyV1 canonicalPolicy(
       String policyVersion,
       Set<EconomySectorRoleV1> eligibleRoles,
@@ -200,8 +198,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     return policy;
   }
 
-  /** {@inheritDoc} */
-  @Override
+  /** 通过 Rust 投影分类批次。 */
   public EconomyCompanyProjectionBatchV1 project(
       EconomySectorClassificationBatchV1 classifications,
       EconomyCompanyProjectionPolicyV1 policy,
@@ -251,8 +248,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     }
   }
 
-  /** {@inheritDoc} */
-  @Override
+  /** 通过 Rust 按目录优选唯一公司投影。 */
   public List<EconomyCompanyProjectionV1> selectUniqueCatalogCompanies(
       List<EconomyCompanyProjectionV1> projections, CompanyCatalogV1 companyCatalog) {
     Objects.requireNonNull(projections, "projections");
@@ -294,8 +290,7 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 implements Projec
     return Collections.unmodifiableList(selected);
   }
 
-  /** {@inheritDoc} */
-  @Override
+  /** 通过 Rust 构造公司工具链接。 */
   public EquityInstrumentLinkV1 createInstrumentLink(
       CompanyIdentityV1 company,
       CompanyCatalogV1 companyCatalog,

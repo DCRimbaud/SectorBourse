@@ -184,7 +184,7 @@ class StarsectorEconomyClassifierAdapterTest {
         Collections.singletonList(commodity));
   }
 
-  private static EconomySectorClassificationBatchV1 expectedBatch() {
+  static EconomySectorClassificationBatchV1 expectedBatch() {
     EconomyCommodityObservationV1 commodity =
         new EconomyCommodityObservationV1(
             "ore",

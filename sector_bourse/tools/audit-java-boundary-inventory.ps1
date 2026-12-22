@@ -172,6 +172,9 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'ui-host-required' 'WP6' 'OpenGL and bitmap-font rendering adapter is host-forced Java and must remain a thin renderer.'
         }
         if ($Package -match '^org\.sectorbourse\.adapters\.starsector\.persistence(\.|$)') {
+            if ($ClassName -eq 'StarsectorFreshSessionBootstrap') {
+                return New-Decision 'host-required' 'WP1' 'Campaign-owner one-shot host observation plus strict ABI126/138 bootstrap request encoding and DTO mapping only; classification, company-day initialization, eligibility, fallback, ordering, and hashes live in Rust.'
+            }
             if ($ClassName -eq 'StarsectorSingleKeySnapshotStoreV1') {
                 return New-Decision 'host-required' 'WP1/WP2' 'Starsector persistent-data map binding and owner-thread single-key read/write are host-forced; the adapter must stay opaque and parse no snapshot state.'
             }
@@ -263,7 +266,11 @@ function Get-JavaBoundaryDecision {
                 'StarsectorEconomyClassifierAdapter'
             )
             if ($abi138Protocol -contains $ClassName) {
-                return New-Decision 'host-required' 'WP1' 'Campaign-thread capture plus strict ABI138 raw-observation request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, projection, coverage sets, shutdown gating and canonical hashes live in Rust.'
+                return New-Decision 'host-required' 'WP1' 'Campaign-thread capture plus strict ABI138 raw-observation and classified-batch request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, company-day initialization, projection, coverage sets, shutdown gating and canonical hashes live in Rust.'
+            }
+            $abi102Protocol = @('StarsectorEconomyCompanyProjectionAdapterV1')
+            if ($abi102Protocol -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Strict ABI102 request serialization, native binding, response validation and DTO reconstruction only; policy canonicalization, projection grouping, catalog selection, instrument links and hashes live in Rust.'
             }
             if ($ClassName -eq 'StarsectorPublicMarketSignalAdapter') {
                 return New-Decision 'host-required' 'WP1' 'Captures managed and persisted public event facts, isolates persisted-journal read failure, serializes ABI131/ABI139 requests, and strictly maps Rust signal batches; source merge, override, ordering, selection, hashes, and formulas live in Rust.'
