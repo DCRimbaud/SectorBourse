@@ -23,12 +23,11 @@ import org.sectorbourse.contracts.participant.ParticipantEventInputV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowPolicyV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
-import org.sectorbourse.contracts.participant.ParticipantMarketDayPlanPortV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketDayPlanV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 
 /** 测试专用参与者日初状态转移实现。 */
-public final class TestParticipantMarketDayPlanPortV1 implements ParticipantMarketDayPlanPortV1 {
+public final class TestParticipantMarketDayPlanPortV1 {
   private static final long NEUTRAL_EXPOSURE_PPM = 500_000L;
 
   /** 无状态测试单例。 */
@@ -37,8 +36,7 @@ public final class TestParticipantMarketDayPlanPortV1 implements ParticipantMark
 
   private TestParticipantMarketDayPlanPortV1() {}
 
-  /** {@inheritDoc} */
-  @Override
+  /** 返回当前版本化默认参与者资金流策略。 */
   public ParticipantFlowPolicyV1 currentDefaultPolicy() {
     return ParticipantFlowPolicyV1.create(
         MarketSchemaVersions.SCHEMA_VERSION,
@@ -62,8 +60,7 @@ public final class TestParticipantMarketDayPlanPortV1 implements ParticipantMark
         RatePpm.ofUnitInterval(100_000L));
   }
 
-  /** {@inheritDoc} */
-  @Override
+  /** 规划一个市场日的参与者状态、开盘输入与稳定 tick 身份。 */
   public ParticipantMarketDayPlanV1 plan(
       String generationId,
       String instrumentId,
@@ -174,8 +171,7 @@ public final class TestParticipantMarketDayPlanPortV1 implements ParticipantMark
     return new ParticipantMarketDayPlanV1(state, open, tickInputId);
   }
 
-  /** {@inheritDoc} */
-  @Override
+  /** 返回目标日首次出现或载荷变化的源信号索引，并保持源列表顺序。 */
   public List<Integer> selectCurrentSignals(
       long dayId,
       List<PublicMarketSignalV1> previousSignals,

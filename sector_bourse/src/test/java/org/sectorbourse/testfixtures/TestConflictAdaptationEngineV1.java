@@ -16,13 +16,12 @@ import java.util.TreeSet;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.participant.ConflictAdaptationEnginePortV1;
 import org.sectorbourse.contracts.participant.ConflictAdaptationPolicyV1;
 import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 
 /** 测试专用冲突适应独立实现。 */
-public final class TestConflictAdaptationEngineV1 implements ConflictAdaptationEnginePortV1 {
+public final class TestConflictAdaptationEngineV1 {
   private static final long PPM_SCALE = RatePpm.RATIO_DENOMINATOR;
 
   /** 无状态测试单例。 */
@@ -32,7 +31,6 @@ public final class TestConflictAdaptationEngineV1 implements ConflictAdaptationE
   private TestConflictAdaptationEngineV1() {}
 
   /** 从指定日期的公开信号建立首个冲突适应状态。 */
-  @Override
   public ConflictAdaptationStateV1 initialize(
       ConflictAdaptationPolicyV1 policy,
       String instrumentId,
@@ -97,7 +95,6 @@ public final class TestConflictAdaptationEngineV1 implements ConflictAdaptationE
         new ArrayList<String>(applied));
   }
 
-  @Override
   public ConflictAdaptationStateV1 advance(
       ConflictAdaptationStateV1 previous,
       ConflictAdaptationPolicyV1 policy,
