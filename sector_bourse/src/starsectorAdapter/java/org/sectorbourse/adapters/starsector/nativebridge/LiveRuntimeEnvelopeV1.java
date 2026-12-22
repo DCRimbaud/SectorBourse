@@ -89,6 +89,7 @@ final class LiveRuntimeEnvelopeV1 {
   final Map<String, Object> result;
   final String snapshotJson;
   final LiveRuntimeErrorContractV1 errorContract;
+  final LiveRuntimeOperationContextV1 operationContext;
 
   LiveRuntimeEnvelopeV1(
       StatusV1 status,
@@ -98,7 +99,8 @@ final class LiveRuntimeEnvelopeV1 {
       LiveRuntimeClientV1.ObservationV1 observation,
       Map<String, Object> result,
       String snapshotJson,
-      LiveRuntimeErrorContractV1 errorContract) {
+      LiveRuntimeErrorContractV1 errorContract,
+      LiveRuntimeOperationContextV1 operationContext) {
     this.status = status;
     this.diagnosticCode = diagnosticCode;
     this.diagnostic = diagnostic;
@@ -107,5 +109,6 @@ final class LiveRuntimeEnvelopeV1 {
     this.result = result;
     this.snapshotJson = snapshotJson;
     this.errorContract = errorContract;
+    this.operationContext = operationContext;
   }
 }

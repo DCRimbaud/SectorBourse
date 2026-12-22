@@ -19,6 +19,7 @@ sxb-funds.workspace = true
 sxb-ledger.workspace = true
 sxb-market.workspace = true
 sxb-orders.workspace = true
+sxb-operation-context.workspace = true
 sxb-products.workspace = true
 sxb-risk = { path = "../sxb-risk" }
 sxb-settlement = { path = "../sxb-settlement" }

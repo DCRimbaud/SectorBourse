@@ -55,6 +55,7 @@ sxb-ledger = { path = "crates/sxb-ledger" }
 sxb-market = { path = "crates/sxb-market" }
 sxb-math = { path = "crates/sxb-math" }
 sxb-orders = { path = "crates/sxb-orders" }
+sxb-operation-context = { path = "crates/sxb-operation-context" }
 sxb-positions = { path = "crates/sxb-positions" }
 sxb-products = { path = "crates/sxb-products" }
 sxb-risk = { path = "crates/sxb-risk" }

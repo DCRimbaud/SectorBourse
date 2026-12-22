@@ -7,6 +7,7 @@ package org.sectorbourse.adapters.starsector.nativebridge;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1.ObservationV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 
@@ -29,6 +30,9 @@ public final class LiveRuntimeClientException extends RuntimeException {
   /** Rust 单源错误契约；宿主不得按诊断码重新分类。 */
   private final LiveRuntimeErrorContractV1 errorContract;
 
+  /** 请求级 operationId/attemptId 上下文；旧兼容路径可能为空。 */
+  private final transient LiveRuntimeOperationContextV1 operationContext;
+
   /**
    * 创建一个 fail-closed 客户端错误。
    *
@@ -47,13 +51,36 @@ public final class LiveRuntimeClientException extends RuntimeException {
       Throwable cause,
       LiveRuntimeErrorContractV1 errorContract) {
     this(
-        compactMessage(diagnosticCode, nativeStatus, diagnostic),
         diagnosticCode,
         nativeStatus,
         diagnostic,
         observation,
         cause,
-        errorContract);
+        errorContract,
+        inferContext(errorContract));
+  }
+
+  LiveRuntimeClientException(
+      String diagnosticCode,
+      String nativeStatus,
+      String diagnostic,
+      ObservationV1 observation,
+      Throwable cause,
+      LiveRuntimeErrorContractV1 errorContract,
+      LiveRuntimeOperationContextV1 operationContext) {
+    this(
+        compactMessage(
+            diagnosticCode,
+            nativeStatus,
+            diagnostic,
+            resolveOperationContext(operationContext, diagnosticCode)),
+        diagnosticCode,
+        nativeStatus,
+        diagnostic,
+        observation,
+        cause,
+        errorContract,
+        resolveOperationContext(operationContext, diagnosticCode));
   }
 
   private LiveRuntimeClientException(
@@ -63,17 +90,22 @@ public final class LiveRuntimeClientException extends RuntimeException {
       String diagnostic,
       ObservationV1 observation,
       Throwable cause,
-      LiveRuntimeErrorContractV1 errorContract) {
+      LiveRuntimeErrorContractV1 errorContract,
+      LiveRuntimeOperationContextV1 operationContext) {
     super(message, cause);
     this.diagnosticCode = Objects.requireNonNull(diagnosticCode, "diagnosticCode");
     this.nativeStatus = nativeStatus == null ? "" : nativeStatus;
     this.diagnostic = diagnostic;
     this.observation = observation;
     this.errorContract = Objects.requireNonNull(errorContract, "errorContract");
+    this.operationContext = operationContext;
   }
 
   private static String compactMessage(
-      String diagnosticCode, String nativeStatus, String diagnostic) {
+      String diagnosticCode,
+      String nativeStatus,
+      String diagnostic,
+      LiveRuntimeOperationContextV1 context) {
     StringBuilder message =
         new StringBuilder(Objects.requireNonNull(diagnosticCode, "diagnosticCode"));
     if (nativeStatus != null && !nativeStatus.trim().isEmpty()) {
@@ -82,7 +114,36 @@ public final class LiveRuntimeClientException extends RuntimeException {
     if (diagnostic != null && !diagnostic.trim().isEmpty()) {
       message.append(':').append(diagnostic.trim());
     }
+    if (context != null) {
+      message
+          .append(" [operationId=")
+          .append(context.operationId())
+          .append(" attemptId=")
+          .append(context.attemptId())
+          .append(" attempt=")
+          .append(context.attemptNumber());
+      if (context.incidentId().isPresent()) {
+        message.append(" incidentId=").append(context.incidentId().get());
+      }
+      message.append(']');
+    }
     return message.toString();
+  }
+
+  private static LiveRuntimeOperationContextV1 inferContext(LiveRuntimeErrorContractV1 contract) {
+    LiveRuntimeOperationContextV1 current = LiveOperationProtocolV1.current();
+    if (current != null && current.operationId().equals(contract.operationId())) {
+      return current;
+    }
+    return null;
+  }
+
+  private static LiveRuntimeOperationContextV1 resolveOperationContext(
+      LiveRuntimeOperationContextV1 context, String diagnosticCode) {
+    if (context == null || context.incidentId().isPresent()) {
+      return context;
+    }
+    return context.forResult(diagnosticCode);
   }
 
   /**
@@ -144,6 +205,37 @@ public final class LiveRuntimeClientException extends RuntimeException {
   /** 返回贯穿本次错误响应的操作标识。 */
   public String operationId() {
     return errorContract.operationId();
+  }
+
+  /** 返回请求级不可变操作上下文；旧兼容路径为空。 */
+  public Optional<LiveRuntimeOperationContextV1> operationContext() {
+    return Optional.ofNullable(operationContext);
+  }
+
+  /** 返回单次尝试标识；旧兼容路径为空。 */
+  public Optional<String> attemptId() {
+    return operationContext == null
+        ? Optional.<String>empty()
+        : Optional.of(operationContext.attemptId());
+  }
+
+  /** 返回单次尝试号；旧兼容路径为空。 */
+  public OptionalLong attemptNumber() {
+    return operationContext == null
+        ? OptionalLong.empty()
+        : OptionalLong.of(operationContext.attemptNumber());
+  }
+
+  /** 返回操作来源；旧兼容路径为空。 */
+  public Optional<LiveRuntimeOperationContextV1.Origin> operationOrigin() {
+    return operationContext == null
+        ? Optional.<LiveRuntimeOperationContextV1.Origin>empty()
+        : Optional.of(operationContext.origin());
+  }
+
+  /** 返回 Rust 响应派生的 incidentId；旧兼容路径为空。 */
+  public Optional<String> incidentId() {
+    return operationContext == null ? Optional.<String>empty() : operationContext.incidentId();
   }
 
   /** 返回 Rust 已判定的订单域原因码；非订单可恢复错误为空。 */

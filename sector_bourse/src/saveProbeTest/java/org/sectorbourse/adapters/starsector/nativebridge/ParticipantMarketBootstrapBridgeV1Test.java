@@ -38,4 +38,19 @@ class ParticipantMarketBootstrapBridgeV1Test {
     assertNotNull(call);
     assertTrue(call instanceof UnaryOperator);
   }
+
+  @Test
+  void exposesContextualLiveTransportOverloadsWithoutLoadingNativeLibrary() throws Exception {
+    assertContextualBridge("snapshotLiveCashStock", long.class, String.class);
+    assertContextualBridge("closeLiveCashStock", long.class, String.class);
+    assertContextualBridge("exportCommittedSnapshotLiveCashStock", long.class, String.class);
+    assertContextualBridge("restoreCommittedSnapshotLiveCashStock", long.class, String.class);
+  }
+
+  private static void assertContextualBridge(String name, Class<?>... parameters) throws Exception {
+    Method method = SectorBourseNativeBridge.class.getMethod(name, parameters);
+    assertTrue(Modifier.isPublic(method.getModifiers()));
+    assertTrue(Modifier.isStatic(method.getModifiers()));
+    assertEquals(String.class, method.getReturnType());
+  }
 }

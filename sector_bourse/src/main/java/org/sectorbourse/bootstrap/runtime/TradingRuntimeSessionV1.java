@@ -138,6 +138,8 @@ public interface TradingRuntimeSessionV1
     private final long positionValueMinorUnits;
     private final long availableToWithdrawMinorUnits;
     private final List<CashTradingAccountReadViewV1.LotV1> positionLots;
+    private final String operationId;
+    private final String attemptId;
 
     /**
      * 创建同一 Rust observation 的只读视图组合。
@@ -168,6 +170,44 @@ public interface TradingRuntimeSessionV1
         List<CircuitBreakerEvidenceV1> circuitBreakerEvidence,
         long positionValueMinorUnits,
         long availableToWithdrawMinorUnits) {
+      this(
+          observation,
+          revisionKey,
+          account,
+          orders,
+          markets,
+          primary,
+          previousCleanMarks,
+          recentCleanMarks,
+          riskResult,
+          circuitBreakerEvidence,
+          positionValueMinorUnits,
+          availableToWithdrawMinorUnits,
+          null,
+          null);
+    }
+
+    /**
+     * 创建携带同一 Rust 只读请求 operationId/attemptId 的已提交快照。
+     *
+     * @param operationId 产生该快照的稳定 operationId；旧兼容路径可为 null
+     * @param attemptId 对应单次 attemptId；必须与 operationId 同时存在
+     */
+    public CommittedSnapshotV1(
+        CashTradingObservationV1 observation,
+        String revisionKey,
+        CashTradingAccountReadViewV1 account,
+        CashTradingOrderReadViewV1 orders,
+        Map<String, FillStagedCommitMarketStateV1> markets,
+        FillStagedCommitMarketStateV1 primary,
+        Map<String, Price> previousCleanMarks,
+        Map<String, List<Price>> recentCleanMarks,
+        Optional<StockRiskResultV1> riskResult,
+        List<CircuitBreakerEvidenceV1> circuitBreakerEvidence,
+        long positionValueMinorUnits,
+        long availableToWithdrawMinorUnits,
+        String operationId,
+        String attemptId) {
       this.observation = Objects.requireNonNull(observation, "observation");
       this.revisionKey = requireText(revisionKey, "revisionKey");
       this.account = Objects.requireNonNull(account, "account");
@@ -204,6 +244,11 @@ public interface TradingRuntimeSessionV1
                   Objects.requireNonNull(circuitBreakerEvidence, "circuitBreakerEvidence")));
       this.positionValueMinorUnits = positionValueMinorUnits;
       this.availableToWithdrawMinorUnits = availableToWithdrawMinorUnits;
+      if ((operationId == null) != (attemptId == null)) {
+        throw new IllegalArgumentException("operationId and attemptId must be paired");
+      }
+      this.operationId = operationId == null ? null : requireText(operationId, "operationId");
+      this.attemptId = attemptId == null ? null : requireText(attemptId, "attemptId");
       List<CashTradingAccountReadViewV1.LotV1> lots =
           new ArrayList<CashTradingAccountReadViewV1.LotV1>();
       for (CashTradingAccountReadViewV1.PositionV1 position : account.positions()) {
@@ -315,6 +360,16 @@ public interface TradingRuntimeSessionV1
     /** 返回 Rust 已计算可提现金额。 */
     public long availableToWithdrawMinorUnits() {
       return availableToWithdrawMinorUnits;
+    }
+
+    /** 返回产生该只读快照的请求 operationId；旧兼容路径为空。 */
+    public Optional<String> operationId() {
+      return Optional.ofNullable(operationId);
+    }
+
+    /** 返回产生该只读快照的单次 attemptId；旧兼容路径为空。 */
+    public Optional<String> attemptId() {
+      return Optional.ofNullable(attemptId);
     }
 
     private static String requireText(String value, String label) {

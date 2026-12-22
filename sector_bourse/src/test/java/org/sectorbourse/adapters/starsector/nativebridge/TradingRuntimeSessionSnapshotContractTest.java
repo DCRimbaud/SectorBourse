@@ -6,12 +6,14 @@ package org.sectorbourse.adapters.starsector.nativebridge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
@@ -73,6 +75,74 @@ class TradingRuntimeSessionSnapshotContractTest {
     assertFalse(fill.realizedPnlMinorUnits().isPresent());
     assertEquals(7L, account.ledgerVersion().getAsLong());
     assertEquals(HASH, account.ledgerHash().get());
+  }
+
+  @Test
+  void carriesOperationIdentityOnlyAsAPairedValue() {
+    CashTradingObservationV1 observation =
+        new CashTradingObservationV1(GenerationId.of(1L), 2L, 9L, 4L, HASH);
+    CashTradingAccountReadViewV1 account = account();
+    CashTradingOrderReadViewV1 orders =
+        new CashTradingOrderReadViewV1(
+            observation,
+            "account-1",
+            null,
+            null,
+            CashTradingOrderScopeV1.ALL,
+            Collections.emptyList());
+    TradingRuntimeSessionV1.CommittedSnapshotV1 snapshot =
+        new TradingRuntimeSessionV1.CommittedSnapshotV1(
+            observation,
+            "rev:0:" + HASH,
+            account,
+            orders,
+            Collections.emptyMap(),
+            null,
+            Collections.emptyMap(),
+            Collections.emptyMap(),
+            java.util.Optional.empty(),
+            Collections.emptyList(),
+            0L,
+            0L,
+            operationId(),
+            attemptId());
+
+    assertEquals(operationId(), snapshot.operationId().orElseThrow(AssertionError::new));
+    assertEquals(attemptId(), snapshot.attemptId().orElseThrow(AssertionError::new));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new TradingRuntimeSessionV1.CommittedSnapshotV1(
+                observation,
+                "rev:0:" + HASH,
+                account,
+                orders,
+                Collections.emptyMap(),
+                null,
+                Collections.emptyMap(),
+                Collections.emptyMap(),
+                java.util.Optional.empty(),
+                Collections.emptyList(),
+                0L,
+                0L,
+                operationId(),
+                null));
+  }
+
+  private static String operationId() {
+    return "sxb-op-v1-" + repeated('a', 64);
+  }
+
+  private static String attemptId() {
+    return "sxb-attempt-v1-" + repeated('b', 64);
+  }
+
+  private static String repeated(char value, int count) {
+    StringBuilder output = new StringBuilder(count);
+    for (int index = 0; index < count; index++) {
+      output.append(value);
+    }
+    return output.toString();
   }
 
   private static OrderReadViewV1 orderView(

@@ -226,6 +226,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "operationId",
           "domainReasonCode");
 
+  private static final Set<String> OPERATION_CONTEXT_FIELDS =
+      keys("schemaVersion", "origin", "operationId", "attemptNumber", "attemptId", "incidentId");
+
   private static final Set<String> ENVELOPE_ALL_FIELDS =
       keys(
           "status",
@@ -245,7 +248,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "retryable",
           "playerMessageKey",
           "operationId",
-          "domainReasonCode");
+          "domainReasonCode",
+          "operationContext");
 
   private static final Set<String> PREVIEW_FIELDS =
       keys(
@@ -1928,11 +1932,18 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   private final long handleId;
   private final Thread ownerThread;
   private final Transport transport;
+  private final boolean contextualTransport;
+  private final LiveOperationTransportV1.Coordinator operationCoordinator;
   private ObservationV1 observation;
   private volatile boolean closed;
 
   private LiveRuntimeClientV1(
-      long handleId, Transport transport, ObservationV1 observation, Thread ownerThread) {
+      long handleId,
+      Transport transport,
+      ObservationV1 observation,
+      Thread ownerThread,
+      boolean contextualTransport,
+      LiveOperationTransportV1.Coordinator operationCoordinator) {
     if (handleId <= 0L) {
       throw new IllegalArgumentException("handleId must be positive");
     }
@@ -1940,6 +1951,9 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     this.transport = Objects.requireNonNull(transport, "transport");
     this.observation = Objects.requireNonNull(observation, "observation");
     this.ownerThread = Objects.requireNonNull(ownerThread, "ownerThread");
+    this.contextualTransport = contextualTransport;
+    this.operationCoordinator =
+        Objects.requireNonNull(operationCoordinator, "operationCoordinator");
   }
 
   /**
@@ -1976,11 +1990,19 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       String singleKeySnapshot, Transport injectedTransport) {
     Objects.requireNonNull(singleKeySnapshot, "singleKeySnapshot");
     Objects.requireNonNull(injectedTransport, "injectedTransport");
+    boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
     long decodedEnvelopeLen = validateSingleKeySnapshotText(singleKeySnapshot, "singleKeySnapshot");
     LiveRuntimeEnvelopeV1 response =
         invokeTransport(
-            () -> injectedTransport.restoreCommittedSnapshot(0L, singleKeySnapshot),
-            "restoreCommittedSnapshot");
+            () -> effectiveTransport.restoreCommittedSnapshot(0L, singleKeySnapshot),
+            "restoreCommittedSnapshot",
+            coordinator,
+            contextual);
     requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.RESTORED);
     if (response.snapshotJson != null) {
       throw envelopeFailure("committed snapshot restore response must not carry snapshotJson");
@@ -1993,9 +2015,11 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         "committed snapshot restore result");
     return new LiveRuntimeClientV1(
         response.handleId.longValue(),
-        injectedTransport,
+        effectiveTransport,
         response.observation,
-        Thread.currentThread());
+        Thread.currentThread(),
+        contextual,
+        coordinator);
   }
 
   /**
@@ -2012,9 +2036,18 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       String requestJson, Transport injectedTransport) {
     Objects.requireNonNull(injectedTransport, "injectedTransport");
     String request = requireStrictJsonObjectText(requestJson, "bootstrapHostRuntime request");
+    boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
     HostEnvelopeV1 response =
         invokeHostTransport(
-            () -> injectedTransport.bootstrapHostRuntime(request), "bootstrapHostRuntime");
+            () -> effectiveTransport.bootstrapHostRuntime(request),
+            "bootstrapHostRuntime",
+            coordinator,
+            contextual);
     requireHostStatus(response, HostStatusV1.BOOTSTRAPPED);
     return parseBootstrapHostRuntimeResult(response);
   }
@@ -2032,9 +2065,28 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   static LiveRuntimeClientV1 bootstrapHostRuntimeClient(
       String requestJson, Transport injectedTransport) {
     Objects.requireNonNull(injectedTransport, "injectedTransport");
-    BootstrapHostRuntimeResultV1 result = bootstrapHostRuntime(requestJson, injectedTransport);
+    boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
+    String request = requireStrictJsonObjectText(requestJson, "bootstrapHostRuntime request");
+    HostEnvelopeV1 response =
+        invokeHostTransport(
+            () -> effectiveTransport.bootstrapHostRuntime(request),
+            "bootstrapHostRuntime",
+            coordinator,
+            contextual);
+    requireHostStatus(response, HostStatusV1.BOOTSTRAPPED);
+    BootstrapHostRuntimeResultV1 result = parseBootstrapHostRuntimeResult(response);
     return new LiveRuntimeClientV1(
-        result.handleId(), injectedTransport, result.observation(), Thread.currentThread());
+        result.handleId(),
+        effectiveTransport,
+        result.observation(),
+        Thread.currentThread(),
+        contextual,
+        coordinator);
   }
 
   /**
@@ -2095,21 +2147,56 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   static LiveRuntimeClientV1 initialize(String configJson, Transport injectedTransport) {
+    return initializeInternal(configJson, injectedTransport, false);
+  }
+
+  static LiveRuntimeClientV1 initializeContextual(String configJson, Transport injectedTransport) {
+    return initializeInternal(configJson, injectedTransport, true);
+  }
+
+  private static LiveRuntimeClientV1 initializeInternal(
+      String configJson, Transport injectedTransport, boolean contextOverride) {
     Objects.requireNonNull(configJson, "configJson");
+    Objects.requireNonNull(injectedTransport, "injectedTransport");
+    boolean contextual =
+        contextOverride || injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
     LiveRuntimeEnvelopeV1 response =
-        invokeTransport(() -> injectedTransport.initialize(configJson), "initialize");
+        invokeTransport(
+            () -> effectiveTransport.initialize(configJson), "initialize", coordinator, contextual);
     requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.INITIALIZED);
     return new LiveRuntimeClientV1(
-        response.handleId, injectedTransport, response.observation, Thread.currentThread());
+        response.handleId,
+        effectiveTransport,
+        response.observation,
+        Thread.currentThread(),
+        contextual,
+        coordinator);
   }
 
   static LiveRuntimeClientV1 restore(String snapshotJson, Transport injectedTransport) {
     Objects.requireNonNull(snapshotJson, "snapshotJson");
+    boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
     LiveRuntimeEnvelopeV1 response =
-        invokeTransport(() -> injectedTransport.restore(snapshotJson), "restore");
+        invokeTransport(
+            () -> effectiveTransport.restore(snapshotJson), "restore", coordinator, contextual);
     requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.RESTORED);
     return new LiveRuntimeClientV1(
-        response.handleId, injectedTransport, response.observation, Thread.currentThread());
+        response.handleId,
+        effectiveTransport,
+        response.observation,
+        Thread.currentThread(),
+        contextual,
+        coordinator);
   }
 
   static LiveRuntimeClientV1 restoreCommitted(
@@ -2139,6 +2226,12 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       String companyLifecycleJson,
       String companyCatalogJson,
       Transport injectedTransport) {
+    boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
     String request =
         committedRestoreRequest(
             snapshotJson,
@@ -2149,13 +2242,19 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             companyLifecycleJson,
             companyCatalogJson);
     LiveRuntimeEnvelopeV1 response =
-        invokeTransport(() -> injectedTransport.restore(request), "restoreCommitted");
+        invokeTransport(
+            () -> effectiveTransport.restore(request), "restoreCommitted", coordinator, contextual);
     requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.RESTORED);
     if (response.result != null || response.snapshotJson != null) {
       throw envelopeFailure("committed restore response payload is invalid");
     }
     return new LiveRuntimeClientV1(
-        response.handleId, injectedTransport, response.observation, Thread.currentThread());
+        response.handleId,
+        effectiveTransport,
+        response.observation,
+        Thread.currentThread(),
+        contextual,
+        coordinator);
   }
 
   /**
@@ -2172,15 +2271,27 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       SnapshotResultV1 snapshot, Transport injectedTransport) {
     Objects.requireNonNull(snapshot, "snapshot");
     Objects.requireNonNull(injectedTransport, "injectedTransport");
+    boolean contextual = injectedTransport instanceof LiveRuntimeNativeTransportV1;
+    LiveOperationTransportV1.Coordinator coordinator = new LiveOperationTransportV1.Coordinator();
+    Transport effectiveTransport =
+        contextual
+            ? LiveOperationTransportV1.wrap(injectedTransport, coordinator)
+            : injectedTransport;
     String request = committedRestoreRequest(snapshot);
     LiveRuntimeEnvelopeV1 response =
-        invokeTransport(() -> injectedTransport.restore(request), "restoreCommitted");
+        invokeTransport(
+            () -> effectiveTransport.restore(request), "restoreCommitted", coordinator, contextual);
     requireStatus(response, LiveRuntimeEnvelopeV1.StatusV1.RESTORED);
     if (response.result != null || response.snapshotJson != null) {
       throw envelopeFailure("committed restore response payload is invalid");
     }
     return new LiveRuntimeClientV1(
-        response.handleId, injectedTransport, response.observation, Thread.currentThread());
+        response.handleId,
+        effectiveTransport,
+        response.observation,
+        Thread.currentThread(),
+        contextual,
+        coordinator);
   }
 
   /** 把原始 canonical JSON 对象嵌入单个恢复信封，绝不在 Java 重新序列化领域载荷。 */
@@ -12683,36 +12794,39 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     return accountId;
   }
 
-  private static HostEnvelopeV1 invokeHostTransport(Invocation invocation, String operation) {
-    String source;
-    try {
-      source = invocation.call();
-    } catch (LiveRuntimeClientException exception) {
-      throw exception;
-    } catch (RuntimeException exception) {
-      throw new LiveRuntimeClientException(
-          TRANSPORT_DIAGNOSTIC,
-          "",
-          operation + " transport failed: " + exception.getMessage(),
-          null,
-          exception,
-          LiveRuntimeErrorContractV1.hostTransportFailure());
+  private static HostEnvelopeV1 invokeHostTransport(
+      Invocation invocation,
+      String operation,
+      LiveOperationTransportV1.Coordinator coordinator,
+      boolean contextual) {
+    InvocationOutcomeV1 outcome = executeInvocation(invocation, operation, coordinator);
+    LiveRuntimeOperationContextV1 expected = contextual ? outcome.context : null;
+    HostEnvelopeV1 response = parseHostEnvelope(outcome.source);
+    if (response.operationContext != null) {
+      LiveOperationProtocolV1.setCurrent(response.operationContext);
     }
-    HostEnvelopeV1 response = parseHostEnvelope(source);
+    requireResponseContext(
+        expected, response.operationContext, response.status.name(), response.diagnosticCode);
     if (response.status == HostStatusV1.ERROR) {
+      LiveRuntimeOperationContextV1 context =
+          response.operationContext != null ? response.operationContext : expected;
+      outcome.pending.failed(response.errorContract.retryable());
       throw new LiveRuntimeClientException(
           response.diagnosticCode,
           response.status.name(),
           response.diagnostic,
           response.observation,
           null,
-          response.errorContract);
+          response.errorContract,
+          context);
     }
+    outcome.pending.failed(false);
     return response;
   }
 
   private HostEnvelopeV1 invokeHost(Invocation invocation, String operation) {
-    HostEnvelopeV1 response = invokeHostTransport(invocation, operation);
+    HostEnvelopeV1 response =
+        invokeHostTransport(invocation, operation, operationCoordinator, contextualTransport);
     if (response.handleId == null || response.handleId.longValue() != handleId) {
       throw envelopeFailure(operation + " response handle id differs");
     }
@@ -12726,8 +12840,16 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     HostStatusV1 status =
         enumValue(HostStatusV1.class, requiredText(root, "status"), "host live status");
     String diagnosticCode = nullableNonBlankText(root, "diagnosticCode");
+    if (status == HostStatusV1.ERROR && diagnosticCode == null) {
+      throw envelopeFailure("ERROR requires diagnosticCode");
+    }
     String diagnostic = nullableText(root, "diagnostic");
     Long handleId = nullablePositiveLong(root, "handleId");
+    String operationResultCode = operationResultCode(status, diagnosticCode);
+    LiveRuntimeOperationContextV1 operationContext =
+        root.containsKey("operationContext")
+            ? parseOperationContext(root.get("operationContext"), operationResultCode)
+            : null;
     ObservationV1 observation =
         parseNullableObservation(
             nullableLong(root, "sequence"),
@@ -12735,7 +12857,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             nullableLong(root, "dayId"),
             nullableLong(root, "tick"),
             nullableLong(root, "ledgerTick"),
-            nullableText(root, "stateHash"));
+            nullableText(root, "stateHash"),
+            operationContext);
     Object resultValue = root.get("result");
     Map<String, Object> result = resultValue == null ? null : strictObject(resultValue, "result");
     String snapshotJson = nullableNonBlankText(root, "snapshotJson");
@@ -12748,6 +12871,10 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         throw envelopeFailure("ERROR must not carry success payload");
       }
       errorContract = parseErrorContract(root);
+      if (operationContext != null
+          && !errorContract.operationId().equals(operationContext.operationId())) {
+        throw envelopeFailure("ERROR contract operationId differs from operationContext");
+      }
     } else {
       for (String field : ERROR_CONTRACT_FIELDS) {
         if (root.containsKey(field)) {
@@ -12768,7 +12895,14 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
     }
     return new HostEnvelopeV1(
-        status, diagnosticCode, diagnostic, handleId, observation, result, errorContract);
+        status,
+        diagnosticCode,
+        diagnostic,
+        handleId,
+        observation,
+        result,
+        errorContract,
+        operationContext);
   }
 
   private static Map<String, Object> requireHostResult(HostEnvelopeV1 response) {
@@ -12831,7 +12965,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             Long.valueOf(requiredNonNegativeLong(observationValue, "dayId")),
             Long.valueOf(requiredNonNegativeLong(observationValue, "tick")),
             Long.valueOf(requiredNonNegativeLong(observationValue, "ledgerTick")),
-            requiredText(observationValue, "stateHash"));
+            requiredText(observationValue, "stateHash"),
+            null);
     if (embeddedObservation == null || !embeddedObservation.equals(response.observation)) {
       throw envelopeFailure("host view observation differs from its envelope observation");
     }
@@ -14749,8 +14884,16 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         enumValue(
             LiveRuntimeEnvelopeV1.StatusV1.class, requiredText(root, "status"), "live status");
     String diagnosticCode = nullableNonBlankText(root, "diagnosticCode");
+    if (status == LiveRuntimeEnvelopeV1.StatusV1.ERROR && diagnosticCode == null) {
+      throw envelopeFailure("ERROR requires diagnosticCode");
+    }
     String diagnostic = nullableText(root, "diagnostic");
     Long handleId = nullablePositiveLong(root, "handleId");
+    String operationResultCode = operationResultCode(status, diagnosticCode);
+    LiveRuntimeOperationContextV1 operationContext =
+        root.containsKey("operationContext")
+            ? parseOperationContext(root.get("operationContext"), operationResultCode)
+            : null;
     ObservationV1 observation =
         parseNullableObservation(
             nullableLong(root, "sequence"),
@@ -14758,7 +14901,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             nullableLong(root, "dayId"),
             nullableLong(root, "tick"),
             nullableLong(root, "ledgerTick"),
-            nullableText(root, "stateHash"));
+            nullableText(root, "stateHash"),
+            operationContext);
     Object resultValue = root.get("result");
     Map<String, Object> result = resultValue == null ? null : strictObject(resultValue, "result");
     String snapshotJson = nullableNonBlankText(root, "snapshotJson");
@@ -14771,6 +14915,10 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         throw envelopeFailure("ERROR must not carry success payload");
       }
       errorContract = parseErrorContract(root);
+      if (operationContext != null
+          && !errorContract.operationId().equals(operationContext.operationId())) {
+        throw envelopeFailure("ERROR contract operationId differs from operationContext");
+      }
     } else {
       for (String field : ERROR_CONTRACT_FIELDS) {
         if (root.containsKey(field)) {
@@ -14796,7 +14944,51 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         observation,
         result,
         snapshotJson,
-        errorContract);
+        errorContract,
+        operationContext);
+  }
+
+  private static String operationResultCode(
+      LiveRuntimeEnvelopeV1.StatusV1 status, String diagnosticCode) {
+    if (status == LiveRuntimeEnvelopeV1.StatusV1.ERROR) {
+      return diagnosticCode;
+    }
+    if (status == LiveRuntimeEnvelopeV1.StatusV1.REJECTED) {
+      return "SXB-LIVE-COMMAND-REJECTED";
+    }
+    return "SXB-LIVE-SUCCESS";
+  }
+
+  private static String operationResultCode(HostStatusV1 status, String diagnosticCode) {
+    return status == HostStatusV1.ERROR ? diagnosticCode : "SXB-LIVE-SUCCESS";
+  }
+
+  private static LiveRuntimeOperationContextV1 parseOperationContext(
+      Object raw, String resultCode) {
+    Map<String, Object> values = strictObject(raw, "operationContext");
+    requireExactKeys(values, OPERATION_CONTEXT_FIELDS, "operationContext");
+    if (requiredPositiveU32(values, "schemaVersion") != 1L) {
+      throw envelopeFailure("operationContext schemaVersion is unsupported");
+    }
+    try {
+      LiveRuntimeOperationContextV1.Origin origin =
+          enumValue(
+              LiveRuntimeOperationContextV1.Origin.class,
+              requiredText(values, "origin"),
+              "operationContext origin");
+      long attemptNumber = requiredPositiveU32(values, "attemptNumber");
+      LiveRuntimeOperationContextV1 context =
+          LiveRuntimeOperationContextV1.response(
+              origin,
+              requireText(requiredText(values, "operationId"), "operationContext operationId"),
+              attemptNumber,
+              requireText(requiredText(values, "attemptId"), "operationContext attemptId"),
+              requireText(requiredText(values, "incidentId"), "operationContext incidentId"));
+      context.validateResponse(resultCode);
+      return context;
+    } catch (IllegalArgumentException failure) {
+      throw formatFailure("invalid operationContext: " + failure.getMessage(), failure);
+    }
   }
 
   private static LiveRuntimeErrorContractV1 parseErrorContract(Map<String, Object> root) {
@@ -14820,7 +15012,13 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   private static ObservationV1 parseNullableObservation(
-      Long sequence, String generation, Long dayId, Long tick, Long ledgerTick, String stateHash) {
+      Long sequence,
+      String generation,
+      Long dayId,
+      Long tick,
+      Long ledgerTick,
+      String stateHash,
+      LiveRuntimeOperationContextV1 operationContext) {
     boolean none =
         sequence == null
             && generation == null
@@ -14854,7 +15052,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           dayId.longValue(),
           tick.longValue(),
           ledgerTick.longValue(),
-          stateHash);
+          stateHash,
+          operationContext);
     } catch (IllegalArgumentException exception) {
       throw formatFailure("observation identity is invalid", exception);
     }
@@ -14867,6 +15066,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   private void requireOwnerThread() {
+    LiveOperationProtocolV1.clearCurrent();
     if (Thread.currentThread() != ownerThread) {
       throw new LiveRuntimeClientException(
           THREAD_DIAGNOSTIC,
@@ -14891,39 +15091,131 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   private LiveRuntimeEnvelopeV1 invoke(Invocation invocation, String operation) {
-    LiveRuntimeEnvelopeV1 response = invokeTransport(invocation, operation);
+    LiveRuntimeEnvelopeV1 response =
+        invokeTransport(invocation, operation, operationCoordinator, contextualTransport);
     if (response.handleId == null || response.handleId.longValue() != handleId) {
       throw envelopeFailure(operation + " response handle id differs");
     }
     return response;
   }
 
-  private static LiveRuntimeEnvelopeV1 invokeTransport(Invocation invocation, String operation) {
-    String source;
-    try {
-      source = invocation.call();
-    } catch (LiveRuntimeClientException exception) {
-      throw exception;
-    } catch (RuntimeException exception) {
-      throw new LiveRuntimeClientException(
-          TRANSPORT_DIAGNOSTIC,
-          "",
-          operation + " transport failed: " + exception.getMessage(),
-          null,
-          exception,
-          LiveRuntimeErrorContractV1.hostTransportFailure());
+  private static LiveRuntimeEnvelopeV1 invokeTransport(
+      Invocation invocation,
+      String operation,
+      LiveOperationTransportV1.Coordinator coordinator,
+      boolean contextual) {
+    InvocationOutcomeV1 outcome = executeInvocation(invocation, operation, coordinator);
+    LiveRuntimeOperationContextV1 expected = contextual ? outcome.context : null;
+    LiveRuntimeEnvelopeV1 response = parseEnvelope(outcome.source);
+    if (response.operationContext != null) {
+      LiveOperationProtocolV1.setCurrent(response.operationContext);
     }
-    LiveRuntimeEnvelopeV1 response = parseEnvelope(source);
+    requireResponseContext(
+        expected, response.operationContext, response.status.name(), response.diagnosticCode);
     if (response.status == LiveRuntimeEnvelopeV1.StatusV1.ERROR) {
+      LiveRuntimeOperationContextV1 context =
+          response.operationContext != null ? response.operationContext : expected;
+      outcome.pending.failed(response.errorContract.retryable());
       throw new LiveRuntimeClientException(
           response.diagnosticCode,
           response.status.name(),
           response.diagnostic,
           response.observation,
           null,
-          response.errorContract);
+          response.errorContract,
+          context);
     }
+    outcome.pending.failed(false);
     return response;
+  }
+
+  private static InvocationOutcomeV1 executeInvocation(
+      Invocation invocation, String operation, LiveOperationTransportV1.Coordinator coordinator) {
+    LiveOperationProtocolV1.clearCurrent();
+    LiveOperationTransportV1.DispatchV1 pending =
+        LiveOperationTransportV1.begin(operation, coordinator, null);
+    try {
+      String source = invocation.call();
+      pending = LiveOperationTransportV1.finish(pending);
+      if (pending.resolvedContext != null) {
+        LiveOperationProtocolV1.setCurrent(pending.resolvedContext);
+      }
+      return new InvocationOutcomeV1(source, pending);
+    } catch (LiveRuntimeClientException exception) {
+      LiveOperationTransportV1.finish(pending);
+      pending.failed(false);
+      throw exception;
+    } catch (RuntimeException exception) {
+      LiveOperationTransportV1.finish(pending);
+      pending.failed(false);
+      LiveRuntimeOperationContextV1 context = pending.resolvedContext;
+      if (context != null) {
+        LiveOperationProtocolV1.setCurrent(context);
+      }
+      throw new LiveRuntimeClientException(
+          TRANSPORT_DIAGNOSTIC,
+          "",
+          operation + " transport failed: " + exception.getMessage(),
+          null,
+          exception,
+          LiveRuntimeErrorContractV1.hostTransportFailure(context),
+          context);
+    } catch (Error error) {
+      LiveOperationTransportV1.finish(pending);
+      pending.failed(false);
+      throw error;
+    }
+  }
+
+  private static final class InvocationOutcomeV1 {
+    final String source;
+    final LiveOperationTransportV1.DispatchV1 pending;
+    final LiveRuntimeOperationContextV1 context;
+
+    InvocationOutcomeV1(String source, LiveOperationTransportV1.DispatchV1 pending) {
+      this.source = source;
+      this.pending = pending;
+      this.context = pending.resolvedContext;
+    }
+  }
+
+  private static void requireResponseContext(
+      LiveRuntimeOperationContextV1 expected,
+      LiveRuntimeOperationContextV1 actual,
+      String status,
+      String diagnosticCode) {
+    if (expected == null) {
+      return;
+    }
+    if (actual == null || !actual.matchesRequest(expected)) {
+      throw new LiveRuntimeClientException(
+          ENVELOPE_DIAGNOSTIC,
+          status,
+          "response operationContext differs from request " + diagnosticCode,
+          null,
+          null,
+          LiveRuntimeErrorContractV1.hostProtocolFailure(expected),
+          expected);
+    }
+  }
+
+  /**
+   * 以显式不可变上下文执行一次 live 请求；该上下文只消费一次。
+   *
+   * <p>调用方应从失败异常取得 operationContext，并用 {@link LiveRuntimeOperationContextV1#retry()} 为原样重试递增
+   * attempt。
+   */
+  public <T> T withOperationContext(
+      LiveRuntimeOperationContextV1 context, java.util.function.Supplier<T> action) {
+    requireOwnerThread();
+    requireOpen();
+    Objects.requireNonNull(action, "action");
+    LiveOperationTransportV1.ExplicitScopeV1 scope = LiveOperationTransportV1.pushExplicit(context);
+    try {
+      return action.get();
+    } finally {
+      LiveOperationTransportV1.popExplicit(scope);
+    }
   }
 
   private static void requireStatus(
@@ -16199,6 +16491,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     private final ObservationV1 observation;
     private final Map<String, Object> result;
     private final LiveRuntimeErrorContractV1 errorContract;
+    private final LiveRuntimeOperationContextV1 operationContext;
 
     private HostEnvelopeV1(
         HostStatusV1 status,
@@ -16207,7 +16500,8 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         Long handleId,
         ObservationV1 observation,
         Map<String, Object> result,
-        LiveRuntimeErrorContractV1 errorContract) {
+        LiveRuntimeErrorContractV1 errorContract,
+        LiveRuntimeOperationContextV1 operationContext) {
       this.status = Objects.requireNonNull(status, "status");
       this.diagnosticCode = diagnosticCode;
       this.diagnostic = diagnostic;
@@ -16215,6 +16509,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       this.observation = observation;
       this.result = result;
       this.errorContract = errorContract;
+      this.operationContext = operationContext;
     }
   }
 
@@ -16342,6 +16637,15 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
           "committed snapshot export transport is not configured");
     }
 
+    /** ABI120 带请求上下文的 committed 快照导出；生产 native 传输直接透传。 */
+    default String exportCommittedSnapshotWithRequest(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.exportCommittedSnapshotLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException(
+          "committed snapshot contextual export transport is not configured");
+    }
+
     /** ABI121 以 handle 0 恢复单个 SXB1 文本。 */
     default String restoreCommittedSnapshot(long handleId, String singleKeySnapshot) {
       if (this instanceof LiveRuntimeNativeTransportV1) {
@@ -16352,6 +16656,16 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
       }
       throw new UnsupportedOperationException(
           "committed snapshot restore transport is not configured");
+    }
+
+    /** ABI121 带请求上下文恢复单个 SXB1 文本。 */
+    default String restoreCommittedSnapshotWithRequest(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.restoreCommittedSnapshotLiveCashStock(
+            handleId, requestJson);
+      }
+      throw new UnsupportedOperationException(
+          "committed snapshot contextual restore transport is not configured");
     }
 
     String preview(long handleId, String requestJson);
@@ -16608,7 +16922,23 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
 
     String snapshot(long handleId);
 
+    /** 带请求上下文读取快照；测试替身可覆盖。 */
+    default String snapshotWithRequest(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.snapshotLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException("contextual snapshot transport is not configured");
+    }
+
     String close(long handleId);
+
+    /** 带请求上下文关闭 handle；测试替身可覆盖。 */
+    default String closeWithRequest(long handleId, String requestJson) {
+      if (this instanceof LiveRuntimeNativeTransportV1) {
+        return SectorBourseNativeBridge.closeLiveCashStock(handleId, requestJson);
+      }
+      throw new UnsupportedOperationException("contextual close transport is not configured");
+    }
   }
 
   /** 一个已完整校验的不可变 observation。 */
@@ -16619,6 +16949,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
     private final long tick;
     private final long ledgerTick;
     private final String stateHash;
+    private final LiveRuntimeOperationContextV1 operationContext;
 
     private ObservationV1(
         long sequence,
@@ -16627,6 +16958,17 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         long tick,
         long ledgerTick,
         String stateHash) {
+      this(sequence, generation, dayId, tick, ledgerTick, stateHash, null);
+    }
+
+    private ObservationV1(
+        long sequence,
+        GenerationId generation,
+        long dayId,
+        long tick,
+        long ledgerTick,
+        String stateHash,
+        LiveRuntimeOperationContextV1 operationContext) {
       if (sequence < 0L || dayId < 0L || tick < 0L || ledgerTick < 0L) {
         throw new IllegalArgumentException("observation counters must be non-negative");
       }
@@ -16639,6 +16981,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         throw new IllegalArgumentException("stateHash must be 64 lowercase hexadecimal digits");
       }
       this.stateHash = stateHash;
+      this.operationContext = operationContext;
     }
 
     /** 返回 handle 当前权威 sequence。 范围：大于等于 0。 fence 不一致时客户端不得把响应 observation 写回本地状态。 */
@@ -16673,6 +17016,25 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
      */
     public String stateHash() {
       return stateHash;
+    }
+
+    /** 返回产生该 observation 的请求级操作上下文；旧兼容响应为空。 */
+    public Optional<LiveRuntimeOperationContextV1> operationContext() {
+      return Optional.ofNullable(operationContext);
+    }
+
+    /** 返回请求 operationId；旧兼容响应为空。 */
+    public Optional<String> operationId() {
+      return operationContext == null
+          ? Optional.<String>empty()
+          : Optional.of(operationContext.operationId());
+    }
+
+    /** 返回单次 attemptId；旧兼容响应为空。 */
+    public Optional<String> attemptId() {
+      return operationContext == null
+          ? Optional.<String>empty()
+          : Optional.of(operationContext.attemptId());
     }
 
     @Override
