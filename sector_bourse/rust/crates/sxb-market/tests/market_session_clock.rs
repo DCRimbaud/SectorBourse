@@ -176,6 +176,7 @@ fn lane_fact_input(
         market_base_snapshot_hash: hash('b'),
         instrument_status: InstrumentStatus::Active,
         instrument_availability: InstrumentAvailability::Tradable,
+        participant_context: None,
     })
 }
 

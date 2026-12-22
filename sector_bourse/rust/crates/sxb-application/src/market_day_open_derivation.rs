@@ -284,6 +284,43 @@ fn derive_observed_day_open_lane(
         &observed.valuation_evidence_hash,
         &observed.participant,
     )?;
+    let participant_context = observed.participant.participant_context.clone();
+    if let Some(context) = participant_context.as_ref() {
+        context
+            .validate_snapshot_binding(
+                instrument_id,
+                day_id,
+                generation_id,
+                participant_open.input_id(),
+                participant_open.input_hash(),
+            )
+            .map_err(|error| {
+                failure(
+                    LiveRuntimeErrorCode::InvalidCommand,
+                    format!("participant context binding is invalid: {error}"),
+                )
+            })?;
+        let context_open = context.to_current_open_input().map_err(|error| {
+            failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                format!("participant context open input is invalid: {error}"),
+            )
+        })?;
+        if context_open != participant_open {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "participant context open input differs from the raw lane observation",
+            ));
+        }
+        if context.conflict_state().expected_war_risk_bps
+            != observed.participant.expected_war_risk_bps.minor_units()
+        {
+            return Err(failure(
+                LiveRuntimeErrorCode::InvalidCommand,
+                "participant context conflict state differs from expectedWarRiskBps",
+            ));
+        }
+    }
     let expected_war_risk = observed.participant.expected_war_risk_bps.minor_units();
     let flow_pressure = observed
         .participant
@@ -374,6 +411,7 @@ fn derive_observed_day_open_lane(
         market_base_snapshot_hash: participant_open.market_open_base_snapshot_hash().to_owned(),
         instrument_status: InstrumentStatus::Active,
         instrument_availability: InstrumentAvailability::Tradable,
+        participant_context,
     })
 }
 
@@ -513,6 +551,7 @@ fn derive_frozen_day_open_lane(
         market_base_snapshot_hash: market_base_hash,
         instrument_status,
         instrument_availability: InstrumentAvailability::Halted,
+        participant_context: None,
     })
 }
 

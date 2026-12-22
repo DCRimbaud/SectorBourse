@@ -74,7 +74,6 @@ import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1;
-import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.CompanyMarketObservationV1;
@@ -124,6 +123,7 @@ import org.sectorbourse.contracts.order.ReservationKind;
 import org.sectorbourse.contracts.order.ReservationState;
 import org.sectorbourse.contracts.order.ReservationV1;
 import org.sectorbourse.contracts.order.TimeInForce;
+import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.risk.CircuitBreakerEvidenceV1;
@@ -161,6 +161,7 @@ import org.sectorbourse.contracts.settlement.TerminationPriceRecordV1;
 import org.sectorbourse.contracts.settlement.TerminationPriceSampleV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementCommandV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
+import org.sectorbourse.modules.participant.ParticipantMarketBootstrapProtocolV1;
 
 /**
  * 面向一个 ABI40 live cash-stock handle 的 owner 线程强类型客户端。
@@ -14086,17 +14087,33 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
   }
 
   private static HostMarketLaneV1 parseHostMarketLane(Map<String, Object> value) {
-    requireExactKeys(
-        value,
-        keys(
-            "instrumentId",
-            "instrumentStatus",
-            "availability",
-            "executablePriceRaw",
-            "snapshot",
-            "dayState",
-            "impactState"),
-        "host runtime market lane");
+    boolean hasParticipantContext = value.containsKey("participantContext");
+    if (hasParticipantContext) {
+      requireExactKeys(
+          value,
+          keys(
+              "instrumentId",
+              "instrumentStatus",
+              "availability",
+              "executablePriceRaw",
+              "snapshot",
+              "dayState",
+              "impactState",
+              "participantContext"),
+          "host runtime market lane");
+    } else {
+      requireExactKeys(
+          value,
+          keys(
+              "instrumentId",
+              "instrumentStatus",
+              "availability",
+              "executablePriceRaw",
+              "snapshot",
+              "dayState",
+              "impactState"),
+          "host runtime market lane");
+    }
     String instrumentId = requiredText(value, "instrumentId");
     InstrumentStatus status =
         enumValue(
@@ -14116,6 +14133,13 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
         parseLiquidityDayState(requiredObject(value, "dayState", "host runtime liquidity day"));
     ImpactState impactState =
         parseImpactState(requiredObject(value, "impactState", "host runtime impact state"));
+    Optional<ParticipantMarketContextV1> participantContext =
+        hasParticipantContext
+            ? Optional.of(
+                ParticipantMarketBootstrapProtocolV1.parseNativeContextObject(
+                    requiredObject(
+                        value, "participantContext", "host runtime participant context")))
+            : Optional.<ParticipantMarketContextV1>empty();
     FillStagedCommitMarketStateV1 state =
         new FillStagedCommitMarketStateV1(
             snapshot,
@@ -14124,7 +14148,7 @@ public final class LiveRuntimeClientV1 implements CashTradingKernelCommandPortV1
             status,
             availability,
             executablePrice,
-            Optional.empty());
+            participantContext);
     return new HostMarketLaneV1(instrumentId, state);
   }
 

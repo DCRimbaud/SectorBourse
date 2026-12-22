@@ -43,6 +43,8 @@ struct LaneDocument {
     snapshot: SnapshotDocument,
     day_state: DayStateDocument,
     impact_state: ImpactStateDocument,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    participant_context_payload: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -409,6 +411,9 @@ pub fn encode_market_session_clock(
             snapshot: state.snapshot().into(),
             day_state: state.day_state().into(),
             impact_state: state.impact_state().into(),
+            participant_context_payload: state
+                .participant_context()
+                .map(|context| context.canonical_payload().to_owned()),
         });
     }
     serde_json::to_string(&ClockDocument {
@@ -462,6 +467,17 @@ pub fn decode_market_session_clock(source: &str) -> Result<MarketSessionClockV1,
             executable,
         )
         .map_err(|e| failure(e.to_string()))?;
+        let state = match lane.participant_context_payload {
+            Some(payload) => {
+                let context = sxb_market::decode_participant_market_context_v1(&payload).map_err(
+                    |error| failure(format!("participant context payload invalid: {error}")),
+                )?;
+                state
+                    .with_participant_context(Some(context))
+                    .map_err(|e| failure(e.to_string()))?
+            }
+            None => state,
+        };
         sxb_market::validate_market_lane_state_v1(&state).map_err(|e| failure(e.to_string()))?;
         lanes.insert(instrument_id, state);
     }

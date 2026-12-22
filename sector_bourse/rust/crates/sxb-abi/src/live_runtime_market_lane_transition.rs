@@ -56,6 +56,8 @@ pub(super) struct MarketStateRequest {
     instrument_status: String,
     availability: String,
     executable_price_raw: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    participant_context_payload: Option<String>,
 }
 
 impl MarketStateRequest {
@@ -69,7 +71,7 @@ impl MarketStateRequest {
             .ok_or(INPUT_DIAGNOSTIC)?;
         let executable_price =
             Price::from_raw(self.executable_price_raw).map_err(|_| INPUT_DIAGNOSTIC)?;
-        FillStagedCommitMarketStateV1::with_execution(
+        let state = FillStagedCommitMarketStateV1::with_execution(
             snapshot,
             day_state,
             impact_state,
@@ -77,7 +79,16 @@ impl MarketStateRequest {
             availability,
             executable_price,
         )
-        .map_err(|_| INPUT_DIAGNOSTIC)
+        .map_err(|_| INPUT_DIAGNOSTIC)?;
+        let participant_context = self
+            .participant_context_payload
+            .as_deref()
+            .map(sxb_market::decode_participant_market_context_v1)
+            .transpose()
+            .map_err(|_| INPUT_DIAGNOSTIC)?;
+        state
+            .with_participant_context(participant_context)
+            .map_err(|_| INPUT_DIAGNOSTIC)
     }
 
     #[cfg(test)]
@@ -89,6 +100,9 @@ impl MarketStateRequest {
             instrument_status: state.instrument_status().persisted_name().to_owned(),
             availability: state.availability().persisted_name().to_owned(),
             executable_price_raw: state.executable_price().raw(),
+            participant_context_payload: state
+                .participant_context()
+                .map(|context| context.canonical_payload().to_owned()),
         }
     }
 }
@@ -733,6 +747,9 @@ mod tests {
             instrument_status: state.instrument_status().persisted_name().to_owned(),
             availability: state.availability().persisted_name().to_owned(),
             executable_price_raw: state.executable_price().raw(),
+            participant_context_payload: state
+                .participant_context()
+                .map(|context| context.canonical_payload().to_owned()),
         };
         serde_json::to_string(&if close {
             RequestJson::CloseDay { state: body }

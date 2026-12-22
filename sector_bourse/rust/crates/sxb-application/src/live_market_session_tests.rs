@@ -158,6 +158,7 @@ fn day_facts(
             market_base_snapshot_hash: snapshot.market_base_snapshot_hash().to_owned(),
             instrument_status: lane.instrument_status(),
             instrument_availability: lane.availability(),
+            participant_context: None,
         })?;
         lanes.insert(instrument_id.clone(), facts);
     }

@@ -84,7 +84,20 @@ public final class ParticipantTestContextFactoryV1 {
     ConflictAdaptationStateV1 conflict =
         TestConflictAdaptationEngineV1.INSTANCE.initialize(
             ConflictAdaptationPolicyV1.currentDefault(), instrumentId, dayId, copied);
-    return ParticipantMarketContextV1.create(open, state, policy, conflict, copied);
+    ParticipantMarketContextV1 provisional =
+        ParticipantMarketContextV1.fromRustProjection(
+            open, state, policy, conflict, copied, repeat('0'), "SXB-PMC-1:AA==");
+    String payload =
+        org.sectorbourse.contracts.participant.ParticipantMarketContextCodecV1.encode(provisional);
+    return ParticipantMarketContextV1.fromRustProjection(
+        open,
+        state,
+        policy,
+        conflict,
+        copied,
+        org.sectorbourse.contracts.participant.ParticipantMarketContextHashVerifier.recompute(
+            provisional),
+        payload);
   }
 
   private static String repeat(char value) {

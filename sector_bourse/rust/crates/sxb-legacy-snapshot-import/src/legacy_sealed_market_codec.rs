@@ -12,7 +12,7 @@
 //!   未知版本、缺失或未知字段、重复身份、非规范 JSON、引用缺失、窗口/展示历史失配和任一哈希不一致均拒绝。
 //!
 //! 已知风险：
-//!   非空旧参与者上下文仅保存在隔离的 legacy-only 类型中，不进入当前生产状态模型。
+//!   旧快照不能反推已裁剪的完整前缀；非空参与者上下文保留规范载荷并可按需合并为生产市场状态。
 //!
 //! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
@@ -31,6 +31,7 @@ use crate::legacy_participant_context::LegacyParticipantMarketContextV1;
 use std::collections::{BTreeMap, HashSet};
 use sxb_application::RuntimeFillSnapshotV1;
 use sxb_canonical::CanonicalWriter;
+use sxb_market::FillStagedCommitMarketStateV1;
 use sxb_types::Price;
 
 const SEALED_PORTFOLIO_SCHEMA_VERSION: u32 = 1;
@@ -575,6 +576,42 @@ impl LegacySealedMarketLaneV1 {
     #[must_use]
     pub fn retained_participant_contexts(&self) -> &[Option<LegacyParticipantMarketContextV1>] {
         &self.retained_participant_contexts
+    }
+
+    /// 返回与原始初始市场状态合并后的生产市场状态。
+    pub fn initial_market_state_with_context(
+        &self,
+    ) -> Result<FillStagedCommitMarketStateV1, String> {
+        let state = self
+            .initial_state_snapshot
+            .market_history()
+            .first()
+            .cloned()
+            .ok_or_else(|| "sealed initial market state is missing".to_owned())?;
+        state
+            .with_participant_context(self.initial_participant_context.clone())
+            .map_err(|error| error.to_string())
+    }
+
+    /// 返回与近期窗口上下文逐项合并后的生产市场状态。
+    pub fn retained_market_states_with_context(
+        &self,
+    ) -> Result<Vec<FillStagedCommitMarketStateV1>, String> {
+        if self.retained_snapshot.market_history().len() != self.retained_participant_contexts.len()
+        {
+            return Err("sealed retained context count is inconsistent".to_owned());
+        }
+        self.retained_snapshot
+            .market_history()
+            .iter()
+            .cloned()
+            .zip(self.retained_participant_contexts.iter().cloned())
+            .map(|(state, context)| {
+                state
+                    .with_participant_context(context)
+                    .map_err(|error| error.to_string())
+            })
+            .collect()
     }
     /// 返回计入旧参与者上下文哈希后的近期快照状态哈希。
     #[must_use]

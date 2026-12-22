@@ -30,7 +30,6 @@ final class CanonicalParticipantHash {
   private static final String PUBLIC_ASSIGNMENT_DOMAIN = "PUBLIC_MARKET_SIGNAL_ASSIGNMENT_V1";
   private static final String CONFLICT_POLICY_DOMAIN = "CONFLICT_ADAPTATION_POLICY_V1";
   private static final String CONFLICT_STATE_DOMAIN = "CONFLICT_ADAPTATION_STATE_V1";
-  private static final String MARKET_CONTEXT_DOMAIN = "PARTICIPANT_MARKET_CONTEXT_V1";
   private static final ThreadLocal<MessageDigest> SHA_256 =
       new ThreadLocal<MessageDigest>() {
         @Override
@@ -252,19 +251,6 @@ final class CanonicalParticipantHash {
     writer.unsignedInt("appliedDamageSourceCount", value.appliedDamageSourceHashes().size());
     for (String sourceHash : value.appliedDamageSourceHashes()) {
       writer.hashRef("damageSourceHash", sourceHash);
-    }
-    return writer.finish();
-  }
-
-  static String marketContext(ParticipantMarketContextV1 value) {
-    CanonicalWriter writer = new CanonicalWriter(MARKET_CONTEXT_DOMAIN);
-    writer.hashRef("openInputHash", value.openInput().inputHash());
-    writer.hashRef("flowStateHash", value.flowState().stateHash());
-    writer.hashRef("flowPolicyHash", value.flowPolicy().policyHash());
-    writer.hashRef("conflictStateHash", value.conflictState().stateHash());
-    writer.unsignedInt("sourceSignalCount", value.sourceSignals().size());
-    for (PublicMarketSignalV1 signal : value.sourceSignals()) {
-      writer.hashRef("sourceSignalHash", signal.sourceHash());
     }
     return writer.finish();
   }

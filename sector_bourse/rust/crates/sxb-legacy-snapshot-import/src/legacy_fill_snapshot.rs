@@ -4,7 +4,7 @@
 //!
 //! 职责：
 //!   在隔离的旧快照导入层解析带 `participant_context_payload` 的 fill 快照、组合与单市场状态，
-//!   保留只读 legacy-only 上下文 sidecar，并按旧协议同时校验上下文感知快照/组合哈希。
+//!   保留只读上下文映射，并按旧协议同时校验上下文感知快照/组合哈希；映射结果可合并为生产市场状态。
 //!
 //! 边界与不变量：
 //!   当前生产成交状态模型不保存参与者上下文；本模块不改变生产 schema、不伪造 live context，
@@ -94,6 +94,34 @@ impl LegacyFillSnapshotV1 {
     #[must_use]
     pub fn has_participant_contexts(&self) -> bool {
         self.participant_contexts.iter().any(Option::is_some)
+    }
+
+    /// 将指定历史状态与已验证上下文合并为生产市场状态。
+    pub fn market_state_with_context(
+        &self,
+        index: usize,
+    ) -> Result<FillStagedCommitMarketStateV1, String> {
+        let state = self
+            .base
+            .market_history()
+            .get(index)
+            .cloned()
+            .ok_or_else(|| "market history index is outside the snapshot".to_owned())?;
+        state
+            .with_participant_context(
+                self.participant_contexts
+                    .get(index)
+                    .cloned()
+                    .ok_or_else(|| "participant context index is missing".to_owned())?,
+            )
+            .map_err(|error| error.to_string())
+    }
+
+    /// 将全部历史状态与已验证上下文逐项合并为生产市场状态。
+    pub fn market_states_with_context(&self) -> Result<Vec<FillStagedCommitMarketStateV1>, String> {
+        (0..self.base.market_history().len())
+            .map(|index| self.market_state_with_context(index))
+            .collect()
     }
 
     /// 返回按旧协议计入上下文哈希后的快照状态哈希。
@@ -2068,6 +2096,17 @@ mod tests {
             fixture.legacy.participant_contexts()
         );
         assert_ne!(decoded.state_hash(), decoded.base().state_hash());
+        let production_states = decoded.market_states_with_context()?;
+        assert_eq!(
+            production_states.len(),
+            decoded.base().market_history().len()
+        );
+        assert_eq!(
+            production_states[0].participant_context_hash(),
+            decoded.participant_contexts()[0]
+                .as_ref()
+                .map(crate::LegacyParticipantMarketContextV1::context_hash)
+        );
 
         let without_context = build_fill_fixture("instrument-fill", false)?;
         let plain = without_context.legacy.encode_v1_json()?;
@@ -2082,6 +2121,11 @@ mod tests {
         .participant_contexts()
         .iter()
         .all(Option::is_none));
+        assert!(without_context
+            .legacy
+            .market_states_with_context()?
+            .iter()
+            .all(|state| state.participant_context().is_none()));
         Ok(())
     }
 
@@ -2281,6 +2325,17 @@ mod tests {
         assert_eq!(
             decoded_lane.retained_participant_contexts(),
             std::slice::from_ref(&first.context)
+        );
+        let initial_production = decoded_lane.initial_market_state_with_context()?;
+        let retained_production = decoded_lane.retained_market_states_with_context()?;
+        assert_eq!(
+            initial_production.participant_context(),
+            first.context.as_ref()
+        );
+        assert_eq!(retained_production.len(), 1);
+        assert_eq!(
+            retained_production[0].participant_context(),
+            first.context.as_ref()
         );
 
         let second_initial = RuntimeFillSnapshotV1::new(

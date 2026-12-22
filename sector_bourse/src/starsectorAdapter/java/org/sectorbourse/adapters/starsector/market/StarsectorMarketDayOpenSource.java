@@ -1,9 +1,9 @@
 /*
- * 职责：从主线程实时经济观察采集 ABI117 原始日开输入和参与者证据。
+ * 职责：从主线程实时经济观察采集 ABI117 原始日开输入、参与者载荷和信号批次输入。
  * 输入：当前日、精确 instrument 集合、generation、tick 节奏、流动性和公司策略。
- * 边界：只输出原始 OBSERVED/FROZEN lane，不选择或重排、不构造最终报价、预算、哈希或 lane 状态；
- * 旧完整开盘包入口保持 fail closed，最终市场状态只能由 Rust live handle 提交。
- * 最近修改：2026-12-21。
+ * 边界：只输出原始 OBSERVED/FROZEN lane，不构造最终报价、预算或 lane 状态；信号合并保持既有输入语义，
+ * 上下文关系与哈希由 Rust 校验，最终市场状态只能由 Rust live handle 提交。
+ * 已退役完整开盘包入口保持 fail closed。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -278,6 +278,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     encoded.put(
         "expectedWarRiskBpsMinorUnits",
         Long.valueOf(participant.context().conflictState().expectedWarRiskBps().minorUnits()));
+    encoded.put("contextPayload", participant.context().canonicalPayload());
     encoded.put("previousLiquiditySnapshotHash", liquidity.previousLiquiditySnapshotHash());
     Map<String, Object> openFields = new LinkedHashMap<String, Object>();
     openFields.put("inputId", open.inputId());

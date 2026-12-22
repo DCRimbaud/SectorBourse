@@ -8,7 +8,6 @@
 package org.sectorbourse.contracts.runtime;
 
 import java.util.Objects;
-import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.market.Price;
 
 /** 图表多周期所需的有时间身份 committed 价格样本。 */
@@ -86,21 +85,6 @@ public final class CommittedPriceSampleV1 implements Comparable<CommittedPriceSa
     this.marketActivityVolumeUnits = marketActivityVolumeUnits;
     this.sessionHighRaw = sessionHighRaw;
     this.sessionLowRaw = sessionLowRaw;
-  }
-
-  /**
-   * 从同一已提交市场状态创建图表样本。
-   *
-   * @param market 已提交市场状态
-   * @return 带时间身份、价格与模型活动量的不可变样本
-   */
-  public static CommittedPriceSampleV1 fromMarketState(FillStagedCommitMarketStateV1 market) {
-    Objects.requireNonNull(market, "market");
-    return new CommittedPriceSampleV1(
-        market.snapshot().dayId(),
-        market.snapshot().tick(),
-        market.snapshot().cleanMark(),
-        MarketActivityProjectionV1.estimateTick(market));
   }
 
   /** 返回市场日。 */

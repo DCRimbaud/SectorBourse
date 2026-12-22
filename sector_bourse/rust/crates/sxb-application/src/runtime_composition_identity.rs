@@ -194,6 +194,16 @@ impl RuntimeCompositionMarketV1 {
     ) -> Result<Self, RuntimeCompositionErrorV1> {
         validate_market_lane_state_v1(&state)
             .map_err(|_| RuntimeCompositionErrorV1::HashMismatch)?;
+        let state_context_hash = state.participant_context_hash().map(str::to_owned);
+        if let (Some(state_hash), Some(explicit_hash)) = (
+            state_context_hash.as_deref(),
+            participant_context_hash.as_deref(),
+        ) {
+            if state_hash != explicit_hash {
+                return Err(RuntimeCompositionErrorV1::HashMismatch);
+            }
+        }
+        let participant_context_hash = participant_context_hash.or(state_context_hash);
         if let Some(hash) = &participant_context_hash {
             require_hash_reference(hash)?;
         }

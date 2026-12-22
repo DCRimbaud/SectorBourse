@@ -13,8 +13,8 @@ use crate::{
     require_visible_identifier, validate_market_lane_state_v1, FillImpactTransitionPolicyV1,
     FillStagedCommitMarketStateV1, ImpactState, InstrumentAvailability, InstrumentStatus,
     LiquidityDayState, LiquiditySnapshot, MarketDayOpenBundleV1, MarketError,
-    MarketLaneErrorCodeV1, MarketLaneErrorV1, MarketLaneSetV1, MARKET_CANONICAL_ENCODING_VERSION,
-    MARKET_SCHEMA_VERSION,
+    MarketLaneErrorCodeV1, MarketLaneErrorV1, MarketLaneSetV1, ParticipantMarketContextV1,
+    MARKET_CANONICAL_ENCODING_VERSION, MARKET_SCHEMA_VERSION,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -278,6 +278,8 @@ pub struct MarketDayOpenLaneInputV1 {
     pub instrument_status: InstrumentStatus,
     /// 开日执行可用性。
     pub instrument_availability: InstrumentAvailability,
+    /// 可选的完整参与者市场上下文。
+    pub participant_context: Option<ParticipantMarketContextV1>,
 }
 
 /// 已校验并派生规范哈希的单 lane 外部日开事实。
@@ -303,6 +305,7 @@ pub struct MarketDayOpenLaneFactsV1 {
     market_base_snapshot_hash: String,
     instrument_status: InstrumentStatus,
     instrument_availability: InstrumentAvailability,
+    participant_context: Option<ParticipantMarketContextV1>,
     fact_hash: String,
 }
 
@@ -369,6 +372,24 @@ impl MarketDayOpenLaneFactsV1 {
         let market_base_snapshot_hash =
             require_non_genesis_hash(input.market_base_snapshot_hash, "marketBaseSnapshotHash")
                 .map_err(domain_fact)?;
+        if let Some(context) = input.participant_context.as_ref() {
+            context.to_current_open_input().map_err(|error| {
+                failure(
+                    MarketClockErrorCodeV1::InvalidDayOpenFacts,
+                    format!("participant context binding is invalid: {error}"),
+                )
+            })?;
+            let open = context.open_input();
+            if open.input_id != participant_open_input_id
+                || open.input_hash != participant_open_input_hash
+                || open.instrument_id != instrument_id
+            {
+                return Err(failure(
+                    MarketClockErrorCodeV1::InvalidDayOpenFacts,
+                    "participant context does not match lane open-input fields",
+                ));
+            }
+        }
         let mut facts = Self {
             schema_version: MARKET_SCHEMA_VERSION,
             canonical_encoding_version: MARKET_CANONICAL_ENCODING_VERSION,
@@ -390,6 +411,7 @@ impl MarketDayOpenLaneFactsV1 {
             market_base_snapshot_hash,
             instrument_status: input.instrument_status,
             instrument_availability: input.instrument_availability,
+            participant_context: input.participant_context,
             fact_hash: String::new(),
         };
         facts.fact_hash = facts.compute_hash()?;
@@ -523,7 +545,18 @@ impl MarketDayOpenLaneFactsV1 {
             "instrumentAvailability",
             self.instrument_availability.persisted_name(),
         )?;
+        if let Some(context) = &self.participant_context {
+            writer
+                .hash_reference("participantContextHash", context.context_hash())
+                .map_err(clock_canonical)?;
+        }
         Ok(writer.finish_hex())
+    }
+
+    /// 返回可选的完整参与者上下文。
+    #[must_use]
+    pub fn participant_context(&self) -> Option<&ParticipantMarketContextV1> {
+        self.participant_context.as_ref()
     }
 }
 
@@ -616,6 +649,22 @@ impl MarketDayOpenFactsV1 {
                     MarketClockErrorCodeV1::InvalidDayOpenFacts,
                     "day-open lane fact hash does not re-derive",
                 ));
+            }
+            if let Some(context) = facts.participant_context() {
+                context
+                    .validate_snapshot_binding(
+                        instrument_id,
+                        day_id,
+                        &generation_id.to_string(),
+                        &facts.participant_open_input_id,
+                        &facts.participant_open_input_hash,
+                    )
+                    .map_err(|error| {
+                        failure(
+                            MarketClockErrorCodeV1::InvalidDayOpenFacts,
+                            format!("participant context does not match day-open facts: {error}"),
+                        )
+                    })?;
             }
         }
         let mut facts = Self {
@@ -1462,6 +1511,11 @@ impl MarketSessionClockV1 {
             writer
                 .signed_long("executablePrice", state.executable_price().raw())
                 .map_err(clock_canonical)?;
+            if let Some(context) = state.participant_context() {
+                writer
+                    .hash_reference("participantContextHash", context.context_hash())
+                    .map_err(clock_canonical)?;
+            }
         }
         Ok(writer.finish_hex())
     }
@@ -2013,6 +2067,9 @@ pub fn build_market_day_open_lane_v1(
         quote.ask(),
     )
     .map_err(domain_fact)?;
+    let state = state
+        .with_participant_context(facts.participant_context().cloned())
+        .map_err(domain_fact)?;
     validate_market_lane_state_v1(&state).map_err(lane_failure)?;
     Ok(state)
 }

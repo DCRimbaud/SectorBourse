@@ -1,57 +1,67 @@
 /*
- * 文件职责：保存市场参与者模型的跨 tick/跨日可重放来源上下文。
- * 不变量：开盘、状态、策略、冲突状态和信号列表必须在标的、日期、代际和策略上闭合。
- * 边界：不保存市场预算、报价、账户、订单或第二份账本；当前流动性输入仍由快照所有。
+ * 文件职责：保存 Rust 原生边界返回的参与者市场上下文只读镜像及规范载荷。
+ * 不变量：镜像只由 Rust 投影构造，字段关系、排序、哈希和载荷 canonicality 由 Rust 持有。
+ * 边界：不保存市场预算、报价、账户、订单或第二份账本；不计算上下文哈希或业务关系。
  */
 package org.sectorbourse.contracts.participant;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
 
 /** 单个标的的生产参与者不可变来源上下文。 */
 public final class ParticipantMarketContextV1 {
-  private static final Comparator<PublicMarketSignalV1> SOURCE_ORDER =
-      new Comparator<PublicMarketSignalV1>() {
-        @Override
-        public int compare(PublicMarketSignalV1 left, PublicMarketSignalV1 right) {
-          return left.sourceHash().compareTo(right.sourceHash());
-        }
-      };
-
   private final ParticipantOpenInput openInput;
   private final ParticipantFlowStateV1 flowState;
   private final ParticipantFlowPolicyV1 flowPolicy;
   private final ConflictAdaptationStateV1 conflictState;
   private final List<PublicMarketSignalV1> sourceSignals;
   private final String contextHash;
+  private final String canonicalPayload;
 
   private ParticipantMarketContextV1(
       ParticipantOpenInput openInput,
       ParticipantFlowStateV1 flowState,
       ParticipantFlowPolicyV1 flowPolicy,
       ConflictAdaptationStateV1 conflictState,
-      List<PublicMarketSignalV1> sourceSignals) {
+      List<PublicMarketSignalV1> sourceSignals,
+      String contextHash,
+      String canonicalPayload) {
     this.openInput = Objects.requireNonNull(openInput, "openInput");
     this.flowState = Objects.requireNonNull(flowState, "flowState");
     this.flowPolicy = Objects.requireNonNull(flowPolicy, "flowPolicy");
     this.conflictState = Objects.requireNonNull(conflictState, "conflictState");
-    this.sourceSignals = immutableSignals(sourceSignals);
-    validateRelations();
-    this.contextHash = CanonicalParticipantHash.marketContext(this);
+    this.sourceSignals = copySignals(sourceSignals);
+    this.contextHash = ParticipantContractText.requireHashRef(contextHash, "contextHash");
+    if (canonicalPayload == null || !canonicalPayload.startsWith("SXB-PMC-1:")) {
+      throw new IllegalArgumentException("participant context canonical payload is invalid");
+    }
+    this.canonicalPayload = canonicalPayload;
   }
 
-  public static ParticipantMarketContextV1 create(
+  /**
+   * 从 Rust 返回的规范投影建立只读镜像。
+   *
+   * <p>关系、排序、哈希和载荷 canonicality 由 Rust 原生边界负责；这里只校验协议字段形态。
+   */
+  public static ParticipantMarketContextV1 fromRustProjection(
       ParticipantOpenInput openInput,
       ParticipantFlowStateV1 flowState,
       ParticipantFlowPolicyV1 flowPolicy,
       ConflictAdaptationStateV1 conflictState,
-      List<PublicMarketSignalV1> sourceSignals) {
+      List<PublicMarketSignalV1> sourceSignals,
+      String contextHash,
+      String canonicalPayload) {
     return new ParticipantMarketContextV1(
-        openInput, flowState, flowPolicy, conflictState, sourceSignals);
+        openInput,
+        flowState,
+        flowPolicy,
+        conflictState,
+        sourceSignals,
+        contextHash,
+        canonicalPayload);
   }
 
   public ParticipantOpenInput openInput() {
@@ -78,6 +88,11 @@ public final class ParticipantMarketContextV1 {
     return contextHash;
   }
 
+  /** 返回 Rust 持有的完整规范 `SXB-PMC-1:` 载荷。 */
+  public String canonicalPayload() {
+    return canonicalPayload;
+  }
+
   @Override
   public boolean equals(Object other) {
     if (this == other) {
@@ -92,40 +107,27 @@ public final class ParticipantMarketContextV1 {
         && flowPolicy.equals(that.flowPolicy)
         && conflictState.equals(that.conflictState)
         && sourceSignals.equals(that.sourceSignals)
-        && contextHash.equals(that.contextHash);
+        && contextHash.equals(that.contextHash)
+        && canonicalPayload.equals(that.canonicalPayload);
   }
 
   @Override
   public int hashCode() {
     return Objects.hash(
-        openInput, flowState, flowPolicy, conflictState, sourceSignals, contextHash);
+        openInput,
+        flowState,
+        flowPolicy,
+        conflictState,
+        sourceSignals,
+        contextHash,
+        canonicalPayload);
   }
 
-  private void validateRelations() {
-    if (!openInput.instrumentId().equals(flowState.instrumentId())
-        || !openInput.instrumentId().equals(conflictState.instrumentId())
-        || openInput.dayId() != flowState.dayId()
-        || openInput.dayId() != conflictState.dayId()
-        || !openInput.generationId().equals(flowState.sourceGeneration())
-        || !openInput.participantStateHash().equals(flowState.stateHash())
-        || openInput.participantPolicyVersion() != flowPolicy.participantPolicyVersion()
-        || !flowState.participantModelVersion().equals(flowPolicy.modelVersion())
-        || !flowState.lastPolicyHash().equals(flowPolicy.policyHash())) {
-      throw new IllegalArgumentException("participant context identities or hashes disagree");
-    }
-  }
-
-  private static List<PublicMarketSignalV1> immutableSignals(List<PublicMarketSignalV1> values) {
+  private static List<PublicMarketSignalV1> copySignals(List<PublicMarketSignalV1> values) {
     Objects.requireNonNull(values, "sourceSignals");
     List<PublicMarketSignalV1> copied = new ArrayList<PublicMarketSignalV1>(values.size());
     for (PublicMarketSignalV1 value : values) {
       copied.add(Objects.requireNonNull(value, "sourceSignal"));
-    }
-    Collections.sort(copied, SOURCE_ORDER);
-    for (int index = 1; index < copied.size(); index++) {
-      if (copied.get(index - 1).sourceHash().equals(copied.get(index).sourceHash())) {
-        throw new IllegalArgumentException("sourceSignals contain a duplicate source");
-      }
     }
     return Collections.unmodifiableList(copied);
   }

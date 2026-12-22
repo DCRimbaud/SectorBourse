@@ -20,6 +20,7 @@ const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-REQUEST";
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-CAPACITY";
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-SERIALIZE";
+const PREVIOUS_CONTEXT_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-PREVIOUS-CONTEXT";
 
 #[derive(Clone, Copy, Debug)]
 struct PresentNullable<T>(Option<T>);
@@ -52,6 +53,8 @@ struct BootstrapRequest {
     signal_batch: Option<PresentNullable<SignalBatchRequest>>,
     #[serde(default, deserialize_with = "deserialize_present_nullable")]
     previous_context: Option<PresentNullable<PreviousContextRequest>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    previous_context_payload: Option<PresentNullable<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -179,6 +182,7 @@ struct BootstrapResultView {
     liquidity_input_hash: String,
     conflict_state_hash: String,
     context_hash: String,
+    context_payload: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -327,9 +331,14 @@ fn into_fact(request: BootstrapRequest) -> Result<ParticipantMarketBootstrapFact
     let signal_batch = optional_present(request.signal_batch)?
         .map(into_batch)
         .transpose()?;
-    let previous_context = optional_present(request.previous_context)?
-        .map(into_previous_context)
-        .transpose()?;
+    let detailed_context = maybe_present(request.previous_context);
+    let encoded_context = maybe_present(request.previous_context_payload);
+    let previous_context = match (detailed_context, encoded_context) {
+        (Some(_), Some(_)) => return Err(REQUEST_DIAGNOSTIC),
+        (Some(context), None) => Some(into_previous_context(context)?),
+        (None, Some(payload)) => Some(payload_previous_context(&payload)?),
+        (None, None) => None,
+    };
     Ok(ParticipantMarketBootstrapFactV1 {
         generation_id: request.generation_id,
         instrument_id: request.instrument_id,
@@ -343,6 +352,80 @@ fn into_fact(request: BootstrapRequest) -> Result<ParticipantMarketBootstrapFact
         previous_liquidity_snapshot_hash: request.previous_liquidity_snapshot_hash,
         signal_batch,
         previous_context,
+    })
+}
+
+fn payload_previous_context(
+    payload: &str,
+) -> Result<ParticipantMarketBootstrapPreviousContextFactV1, &'static str> {
+    let context = sxb_market::decode_participant_market_context_v1(payload)
+        .map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?;
+    let open = context.open_input();
+    let state = context.flow_state();
+    let conflict = context.conflict_state();
+    let source_signals = context
+        .source_signals()
+        .iter()
+        .map(|signal| {
+            let kind =
+                sxb_application::PublicMarketSignalKindV1::from_name(signal.kind.persisted_name())
+                    .ok_or(PREVIOUS_CONTEXT_DIAGNOSTIC)?;
+            Ok(ParticipantPublicSignalFactV1 {
+                kind,
+                source_id: signal.source_id.clone(),
+                source_day: i64::try_from(signal.source_day)
+                    .map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?,
+                market_id: signal.market_id.clone(),
+                faction_id: signal.faction_id.clone(),
+                related_commodity_id: signal.related_commodity_id.clone(),
+                attention_delta_ppm: signal.attention_delta_ppm,
+                pressure_delta_bps: signal.pressure_delta_bps,
+                faction_activation_ppm: signal.faction_activation_ppm,
+                liquidity_reduction_ppm: signal.liquidity_reduction_ppm,
+                source_weight_ppm: signal.source_weight_ppm,
+                capacity_loss_ppm: signal.capacity_loss_ppm,
+                output_loss_ppm: signal.output_loss_ppm,
+                route_disruption_ppm: signal.route_disruption_ppm,
+                market_access_loss_ppm: signal.market_access_loss_ppm,
+                expected_damage_bps: signal.expected_damage_bps,
+                war_intensity_ppm: signal.war_intensity_ppm,
+                expires_after_days: signal.expires_after_days,
+                source_hash: signal.source_hash.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>, &'static str>>()?;
+    Ok(ParticipantMarketBootstrapPreviousContextFactV1 {
+        open_instrument_id: open.instrument_id.clone(),
+        open_day_id: i64::try_from(open.day_id).map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?,
+        generation_id: open.generation_id.clone(),
+        instrument_state_version: i64::try_from(open.instrument_state_version)
+            .map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?,
+        context_hash: context.context_hash().to_owned(),
+        flow_state: sxb_application::ParticipantPreviousFlowStateFactV1 {
+            state_version: i64::try_from(state.state_version)
+                .map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?,
+            retail_attention_ppm: state.retail_attention_ppm,
+            retail_sentiment_ppm: state.retail_sentiment_ppm,
+            institution_valuation_gap_ppm: state.institution_valuation_gap_ppm,
+            faction_strategic_pressure_bps: state.faction_strategic_pressure_bps,
+        },
+        conflict_state: ParticipantConflictStateSnapshotV1 {
+            fact: ConflictAdaptationStateFactV1 {
+                instrument_id: conflict.instrument_id.clone(),
+                day_id: i64::try_from(conflict.day_id).map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?,
+                state_version: i64::try_from(conflict.state_version)
+                    .map_err(|_| PREVIOUS_CONTEXT_DIAGNOSTIC)?,
+                policy_hash: conflict.policy_hash.clone(),
+                war_intensity_ppm: conflict.war_intensity_ppm,
+                expected_war_risk_bps: conflict.expected_war_risk_bps,
+                war_adaptation_ppm: conflict.war_adaptation_ppm,
+                war_fatigue_ppm: conflict.war_fatigue_ppm,
+                material_damage_surprise_bps: conflict.material_damage_surprise_bps,
+                applied_damage_source_hashes: conflict.applied_damage_source_hashes.clone(),
+            },
+            state_hash: conflict.state_hash.clone(),
+        },
+        source_signals,
     })
 }
 
@@ -430,6 +513,10 @@ fn optional_present<T>(value: Option<PresentNullable<T>>) -> Result<Option<T>, &
     value.map(|present| present.0).ok_or(REQUEST_DIAGNOSTIC)
 }
 
+fn maybe_present<T>(value: Option<PresentNullable<T>>) -> Option<T> {
+    value.and_then(|present| present.0)
+}
+
 fn error_diagnostic(error: ParticipantMarketBootstrapErrorV1) -> &'static str {
     error.diagnostic_code()
 }
@@ -437,6 +524,10 @@ fn error_diagnostic(error: ParticipantMarketBootstrapErrorV1) -> &'static str {
 fn result_view(
     projection: sxb_application::ParticipantMarketBootstrapProjectionV1,
 ) -> BootstrapResultView {
+    let context_payload = projection
+        .participant_context
+        .canonical_payload()
+        .to_owned();
     BootstrapResultView {
         kind: "PARTICIPANT_MARKET_BOOTSTRAP",
         flow_policy: policy_view(projection.flow_policy),
@@ -457,6 +548,7 @@ fn result_view(
         liquidity_input_hash: projection.liquidity_input_hash,
         conflict_state_hash: projection.conflict_state_hash,
         context_hash: projection.context_hash,
+        context_payload,
     }
 }
 
@@ -677,7 +769,7 @@ mod tests {
     #[test]
     fn first_day_without_signals_returns_closed_projection() {
         let response = parse(&bootstrap_json(&initial_request("")));
-        assert_eq!(response["status"], "PROJECTED");
+        assert_eq!(response["status"], "PROJECTED", "{response}");
         assert_eq!(response["result"]["kind"], "PARTICIPANT_MARKET_BOOTSTRAP");
         assert_eq!(response["result"]["plan"]["stateVersion"], 1);
         assert_eq!(response["result"]["plan"]["instrumentStateVersion"], 1);
@@ -759,6 +851,44 @@ mod tests {
         assert_ne!(
             response["result"]["contextHash"],
             "76493ca33ab2074a9768fb77f391737202bdfe3252e90b972d6820f9b414f809"
+        );
+    }
+
+    #[test]
+    fn previous_context_payload_round_trips_as_the_only_previous_context_wire_value() {
+        let initial = parse(&bootstrap_json(&initial_request("")));
+        assert_eq!(initial["status"], "PROJECTED");
+        let context_hash = initial["result"]["contextHash"]
+            .as_str()
+            .expect("initial context hash");
+        let context_payload = initial["result"]["contextPayload"]
+            .as_str()
+            .expect("initial context payload");
+        assert!(context_payload.starts_with("SXB-PMC-1:"));
+
+        let request = initial_request("")
+            .replace("\"dayId\":10", "\"dayId\":11")
+            .replace(
+                "\"previousDaySummaryHash\":null",
+                &format!("\"previousDaySummaryHash\":\"{context_hash}\""),
+            )
+            .replace(
+                "\"previousLiquiditySnapshotHash\":\"0000000000000000000000000000000000000000000000000000000000000000\"",
+                "\"previousLiquiditySnapshotHash\":\"ded2168e963fe66b02ea80f205a326c915451da3c8955e60b9a57144cfc93681\"",
+            )
+            .replace(
+                "\"previousContext\":null",
+                &format!("\"previousContextPayload\":\"{context_payload}\""),
+            );
+        let next = parse(&bootstrap_json(&request));
+        assert_eq!(next["status"], "PROJECTED", "{next}");
+        assert_eq!(next["result"]["plan"]["stateVersion"], 2);
+        assert_ne!(next["result"]["contextHash"], context_hash);
+
+        let invalid = request.replacen("SXB-PMC-1:", "SXB-PMC-2:", 1);
+        assert_eq!(
+            parse(&bootstrap_json(&invalid))["diagnosticCode"],
+            "SXB-PARTICIPANT-BOOTSTRAP-PREVIOUS-CONTEXT"
         );
     }
 

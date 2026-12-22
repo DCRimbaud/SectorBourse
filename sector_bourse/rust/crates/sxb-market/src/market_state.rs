@@ -9,7 +9,11 @@
 //!
 //! 最近修改：2026-12-19 15:26:51 +08:00
 
-use super::{ImpactState, LiquidityDayState, LiquiditySnapshot, MarketError, MarketErrorCode};
+use super::{
+    ImpactState, LiquidityDayState, LiquiditySnapshot, MarketError, MarketErrorCode,
+    ParticipantMarketContextV1,
+};
+use std::sync::Arc;
 use sxb_types::Price;
 
 /// 标的的长期生命周期状态。
@@ -105,6 +109,7 @@ pub struct FillStagedCommitMarketStateV1 {
     instrument_status: InstrumentStatus,
     availability: InstrumentAvailability,
     executable_price: Price,
+    participant_context: Option<Arc<ParticipantMarketContextV1>>,
 }
 
 impl FillStagedCommitMarketStateV1 {
@@ -153,7 +158,33 @@ impl FillStagedCommitMarketStateV1 {
             instrument_status,
             availability,
             executable_price,
+            participant_context: None,
         })
+    }
+
+    /// 绑定可选参与者上下文，并校验其与当前流动性快照逐字段闭合。
+    pub fn with_participant_context(
+        mut self,
+        participant_context: Option<ParticipantMarketContextV1>,
+    ) -> Result<Self, MarketError> {
+        if let Some(context) = participant_context.as_ref() {
+            context
+                .validate_snapshot_binding(
+                    self.snapshot.instrument_id(),
+                    self.snapshot.day_id(),
+                    self.snapshot.generation_id(),
+                    self.snapshot.participant_open_input_id(),
+                    self.snapshot.participant_open_input_hash(),
+                )
+                .map_err(|error| {
+                    MarketError::new(
+                        MarketErrorCode::InvalidState,
+                        format!("participant context binding is invalid: {error}"),
+                    )
+                })?;
+        }
+        self.participant_context = participant_context.map(Arc::new);
+        Ok(self)
     }
 
     /// 返回最终流动性快照。
@@ -190,6 +221,20 @@ impl FillStagedCommitMarketStateV1 {
     #[must_use]
     pub const fn executable_price(&self) -> Price {
         self.executable_price
+    }
+
+    /// 返回可选的完整参与者市场上下文。
+    #[must_use]
+    pub fn participant_context(&self) -> Option<&ParticipantMarketContextV1> {
+        self.participant_context.as_deref()
+    }
+
+    /// 返回可选参与者上下文哈希。
+    #[must_use]
+    pub fn participant_context_hash(&self) -> Option<&str> {
+        self.participant_context
+            .as_deref()
+            .map(ParticipantMarketContextV1::context_hash)
     }
 }
 

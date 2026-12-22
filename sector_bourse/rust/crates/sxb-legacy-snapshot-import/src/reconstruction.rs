@@ -9,7 +9,8 @@
 //!   只消费内存中的原始字节并调用不可变解码器，不写 StateStore、JNI 或生产路径；缺域或解码失败不补空对象。
 //!
 //! 已知风险：
-//!   旧参与者上下文保存在隔离的 legacy-only sidecar 中，不进入当前生产 live 状态；ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
+//!   非空参与者上下文由生产参与者模型严格解码并以只读位置视图保留，可按需合并到生产市场状态；
+//!   ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
 //!
 //! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END

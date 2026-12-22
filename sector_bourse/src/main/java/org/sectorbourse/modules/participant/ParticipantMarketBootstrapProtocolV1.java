@@ -1,10 +1,10 @@
 /*
- * 文件职责：为参与者市场日初 bootstrap ABI137 序列化严格请求并解析闭合投影响应。
- * 边界与不变量：只做字段映射、严格键集合/类型/哈希校验与既有不可变 DTO 重建；
- * 信号选择、事件解释、策略读取、日计划、流投影、冲突适应和上下文哈希全部由 Rust 持有。
- * 失败语义：协议损坏、未知/缺失字段、哈希不一致或关系不闭合立即抛出 IllegalStateException，
- * 稳定领域诊断映射为对应运行时异常，不返回部分结果。
- * 线程与生命周期：无状态静态入口，每次调用局部构造请求或响应树。
+ * 文件职责：映射参与者市场日初 bootstrap ABI137 请求/响应与 host snapshot 原生上下文对象。
+ * 边界与不变量：只做字段映射、严格键集合/类型/既有子 DTO 校验与规范载荷转运；
+ * 信号选择、事件解释、策略读取、日计划、流投影、冲突适应、上下文关系及上下文哈希由 Rust 持有。
+ * 失败语义：协议损坏、未知/缺失字段、子 DTO 哈希不一致或载荷形态错误立即抛出
+ * IllegalStateException；稳定领域诊断映射为对应运行时异常，不返回部分结果。
+ * 线程与生命周期：无状态静态入口，每次调用局部构造请求、响应树或原生上下文镜像。
  */
 package org.sectorbourse.modules.participant;
 
@@ -39,7 +39,7 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 
 /** ABI137 请求/响应映射器。 */
-final class ParticipantMarketBootstrapProtocolV1 {
+public final class ParticipantMarketBootstrapProtocolV1 {
   private static final long SCHEMA_VERSION = 1L;
   private static final Set<String> RESPONSE_FIELDS =
       fields("schemaVersion", "status", "diagnosticCode", "result");
@@ -59,7 +59,8 @@ final class ParticipantMarketBootstrapProtocolV1 {
           "observationHash",
           "liquidityInputHash",
           "conflictStateHash",
-          "contextHash");
+          "contextHash",
+          "contextPayload");
   private static final Set<String> POLICY_FIELDS =
       fields(
           "schemaVersion",
@@ -144,6 +145,79 @@ final class ParticipantMarketBootstrapProtocolV1 {
           "warFatiguePpm",
           "materialDamageSurpriseBps",
           "appliedDamageSourceHashes");
+  private static final Set<String> CONTEXT_FIELDS =
+      fields(
+          "openInput",
+          "flowState",
+          "flowPolicy",
+          "conflictState",
+          "sourceSignals",
+          "contextHash",
+          "canonicalPayload");
+  private static final Set<String> CONTEXT_OPEN_FIELDS =
+      fields(
+          "schemaVersion",
+          "inputId",
+          "instrumentId",
+          "instrumentSpecHash",
+          "dayId",
+          "generationId",
+          "seed",
+          "configHash",
+          "participantPolicyVersion",
+          "instrumentStateVersion",
+          "participantStateHash",
+          "previousDaySummaryHash",
+          "marketOpenBaseSnapshotHash",
+          "canonicalEncodingVersion",
+          "retailActivityDeltaPpm",
+          "institutionActivityDeltaPpm",
+          "factionActivityDeltaPpm",
+          "retailParticipationPpm",
+          "institutionParticipationPpm",
+          "factionParticipationPpm",
+          "externalFlowPressureBps",
+          "attentionPpm",
+          "liquidityStressPpm",
+          "borrowSupplyHintUnits",
+          "dataQuality",
+          "inputHash");
+  private static final Set<String> CONTEXT_FLOW_STATE_FIELDS =
+      fields(
+          "schemaVersion",
+          "canonicalEncodingVersion",
+          "instrumentId",
+          "dayId",
+          "stateVersion",
+          "participantModelVersion",
+          "sourceGeneration",
+          "retailAttentionPpm",
+          "retailSentimentPpm",
+          "institutionValuationGapPpm",
+          "institutionTargetExposurePpm",
+          "institutionRebalanceRatePpm",
+          "factionBudgetUnits",
+          "factionStrategicTargetPpm",
+          "factionStrategicPressureBps",
+          "externalSavingsRatePpm",
+          "externalWithdrawalRatePpm",
+          "lastPolicyHash",
+          "stateHash");
+  private static final Set<String> CONTEXT_CONFLICT_FIELDS =
+      fields(
+          "schemaVersion",
+          "canonicalEncodingVersion",
+          "instrumentId",
+          "dayId",
+          "stateVersion",
+          "policyHash",
+          "warIntensityPpm",
+          "expectedWarRiskBps",
+          "warAdaptationPpm",
+          "warFatiguePpm",
+          "materialDamageSurpriseBps",
+          "appliedDamageSourceHashes",
+          "stateHash");
   private static final Set<String> SIGNAL_FIELDS =
       fields(
           "kind",
@@ -173,6 +247,179 @@ final class ParticipantMarketBootstrapProtocolV1 {
               ParticipantClassV1.FACTION_FUND));
 
   private ParticipantMarketBootstrapProtocolV1() {}
+
+  /**
+   * 把 Rust 已提交快照中的完整参与者上下文 JSON 投影为不可变 Java 只读镜像。
+   *
+   * <p>上下文关系、规范哈希与载荷 canonicality 均由 Rust 校验；本方法只做字段映射和既有子 DTO 形态校验。
+   */
+  public static ParticipantMarketContextV1 parseNativeContextObject(Map<String, Object> values) {
+    Objects.requireNonNull(values, "values");
+    requireExactFields(values, CONTEXT_FIELDS, "participantContext");
+    ParticipantOpenInput open =
+        parseNativeOpen(requireMap(values.get("openInput"), "participantContext.openInput"));
+    ParticipantFlowStateV1 state =
+        parseNativeFlowState(requireMap(values.get("flowState"), "participantContext.flowState"));
+    ParticipantFlowPolicyV1 policy =
+        reconstructPolicy(requireMap(values.get("flowPolicy"), "participantContext.flowPolicy"));
+    ConflictAdaptationStateV1 conflict =
+        parseNativeConflict(
+            requireMap(values.get("conflictState"), "participantContext.conflictState"));
+    List<Object> rawSignals =
+        requireList(values.get("sourceSignals"), "participantContext.sourceSignals");
+    List<PublicMarketSignalV1> signals = new ArrayList<PublicMarketSignalV1>(rawSignals.size());
+    for (Object raw : rawSignals) {
+      Map<String, Object> signal =
+          new LinkedHashMap<String, Object>(requireMap(raw, "participantContext.sourceSignal"));
+      if (preciseInt(requireLong(signal.remove("schemaVersion"), "schemaVersion"), "schemaVersion")
+              != MarketSchemaVersions.SCHEMA_VERSION
+          || preciseInt(
+                  requireLong(
+                      signal.remove("canonicalEncodingVersion"), "canonicalEncodingVersion"),
+                  "canonicalEncodingVersion")
+              != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
+        throw new IllegalStateException("native participant signal schema is unsupported");
+      }
+      signals.add(reconstructSignal(signal));
+    }
+    return ParticipantMarketContextV1.fromRustProjection(
+        open,
+        state,
+        policy,
+        conflict,
+        signals,
+        requireHash(values.get("contextHash"), "participantContext.contextHash"),
+        requireText(values.get("canonicalPayload"), "participantContext.canonicalPayload"));
+  }
+
+  private static ParticipantOpenInput parseNativeOpen(Map<String, Object> values) {
+    requireExactFields(values, CONTEXT_OPEN_FIELDS, "participantContext.openInput");
+    ParticipantOpenInput result =
+        ParticipantOpenInput.create(
+            preciseInt(requireLong(values.get("schemaVersion"), "schemaVersion"), "schemaVersion"),
+            requireText(values.get("inputId"), "inputId"),
+            requireText(values.get("instrumentId"), "instrumentId"),
+            requireText(values.get("instrumentSpecHash"), "instrumentSpecHash"),
+            requireLong(values.get("dayId"), "dayId"),
+            requireText(values.get("generationId"), "generationId"),
+            requireLong(values.get("seed"), "seed"),
+            requireText(values.get("configHash"), "configHash"),
+            requireLong(values.get("participantPolicyVersion"), "participantPolicyVersion"),
+            requireLong(values.get("instrumentStateVersion"), "instrumentStateVersion"),
+            requireText(values.get("participantStateHash"), "participantStateHash"),
+            optionalText(values.get("previousDaySummaryHash"), "previousDaySummaryHash"),
+            requireText(values.get("marketOpenBaseSnapshotHash"), "marketOpenBaseSnapshotHash"),
+            preciseInt(
+                requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
+                "canonicalEncodingVersion"),
+            RatePpm.ofPpm(
+                requireLong(values.get("retailActivityDeltaPpm"), "retailActivityDeltaPpm")),
+            RatePpm.ofPpm(
+                requireLong(
+                    values.get("institutionActivityDeltaPpm"), "institutionActivityDeltaPpm")),
+            RatePpm.ofPpm(
+                requireLong(values.get("factionActivityDeltaPpm"), "factionActivityDeltaPpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("retailParticipationPpm"), "retailParticipationPpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(
+                    values.get("institutionParticipationPpm"), "institutionParticipationPpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("factionParticipationPpm"), "factionParticipationPpm")),
+            RateBps.ofMinorUnits(
+                requireLong(values.get("externalFlowPressureBps"), "externalFlowPressureBps")),
+            RatePpm.ofUnitInterval(requireLong(values.get("attentionPpm"), "attentionPpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("liquidityStressPpm"), "liquidityStressPpm")),
+            Quantity.ofUnits(
+                requireLong(values.get("borrowSupplyHintUnits"), "borrowSupplyHintUnits")),
+            DataQuality.valueOf(requireText(values.get("dataQuality"), "dataQuality")));
+    if (!result.inputHash().equals(requireHash(values.get("inputHash"), "inputHash"))) {
+      throw new IllegalStateException("native participant open input hash is inconsistent");
+    }
+    return result;
+  }
+
+  private static ParticipantFlowStateV1 parseNativeFlowState(Map<String, Object> values) {
+    requireExactFields(values, CONTEXT_FLOW_STATE_FIELDS, "participantContext.flowState");
+    ParticipantFlowStateV1 result =
+        ParticipantFlowStateV1.create(
+            preciseInt(requireLong(values.get("schemaVersion"), "schemaVersion"), "schemaVersion"),
+            preciseInt(
+                requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
+                "canonicalEncodingVersion"),
+            requireText(values.get("instrumentId"), "instrumentId"),
+            requireLong(values.get("dayId"), "dayId"),
+            requireLong(values.get("stateVersion"), "stateVersion"),
+            requireText(values.get("participantModelVersion"), "participantModelVersion"),
+            requireText(values.get("sourceGeneration"), "sourceGeneration"),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("retailAttentionPpm"), "retailAttentionPpm")),
+            RatePpm.ofPpm(requireLong(values.get("retailSentimentPpm"), "retailSentimentPpm")),
+            RatePpm.ofPpm(
+                requireLong(
+                    values.get("institutionValuationGapPpm"), "institutionValuationGapPpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(
+                    values.get("institutionTargetExposurePpm"), "institutionTargetExposurePpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(
+                    values.get("institutionRebalanceRatePpm"), "institutionRebalanceRatePpm")),
+            Quantity.ofUnits(requireLong(values.get("factionBudgetUnits"), "factionBudgetUnits")),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("factionStrategicTargetPpm"), "factionStrategicTargetPpm")),
+            RateBps.ofMinorUnits(
+                requireLong(
+                    values.get("factionStrategicPressureBps"), "factionStrategicPressureBps")),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("externalSavingsRatePpm"), "externalSavingsRatePpm")),
+            RatePpm.ofUnitInterval(
+                requireLong(values.get("externalWithdrawalRatePpm"), "externalWithdrawalRatePpm")),
+            requireText(values.get("lastPolicyHash"), "lastPolicyHash"));
+    if (!result.stateHash().equals(requireHash(values.get("stateHash"), "stateHash"))) {
+      throw new IllegalStateException("native participant flow state hash is inconsistent");
+    }
+    return result;
+  }
+
+  private static ConflictAdaptationStateV1 parseNativeConflict(Map<String, Object> values) {
+    requireExactFields(values, CONTEXT_CONFLICT_FIELDS, "participantContext.conflictState");
+    List<Object> rawHashes =
+        requireList(values.get("appliedDamageSourceHashes"), "appliedDamageSourceHashes");
+    List<String> hashes = new ArrayList<String>(rawHashes.size());
+    for (Object raw : rawHashes) {
+      hashes.add(requireHash(raw, "damageSourceHash"));
+    }
+    ConflictAdaptationStateV1 result =
+        ConflictAdaptationStateV1.create(
+            preciseInt(requireLong(values.get("schemaVersion"), "schemaVersion"), "schemaVersion"),
+            preciseInt(
+                requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
+                "canonicalEncodingVersion"),
+            requireText(values.get("instrumentId"), "instrumentId"),
+            requireLong(values.get("dayId"), "dayId"),
+            requireLong(values.get("stateVersion"), "stateVersion"),
+            requireHash(values.get("policyHash"), "policyHash"),
+            RatePpm.ofUnitInterval(requireLong(values.get("warIntensityPpm"), "warIntensityPpm")),
+            RateBps.ofMinorUnits(
+                requireLong(values.get("expectedWarRiskBps"), "expectedWarRiskBps")),
+            RatePpm.ofUnitInterval(requireLong(values.get("warAdaptationPpm"), "warAdaptationPpm")),
+            RatePpm.ofUnitInterval(requireLong(values.get("warFatiguePpm"), "warFatiguePpm")),
+            RateBps.ofMinorUnits(
+                requireLong(values.get("materialDamageSurpriseBps"), "materialDamageSurpriseBps")),
+            hashes);
+    if (!result.stateHash().equals(requireHash(values.get("stateHash"), "stateHash"))) {
+      throw new IllegalStateException("native conflict state hash is inconsistent");
+    }
+    return result;
+  }
+
+  private static int preciseInt(long value, String label) {
+    if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+      throw new IllegalStateException(label + " is outside the int range");
+    }
+    return (int) value;
+  }
 
   static String requestJson(
       String generationId,
@@ -222,9 +469,9 @@ final class ParticipantMarketBootstrapProtocolV1 {
     } else {
       out.append("null");
     }
-    out.append(",\"previousContext\":");
+    out.append(",\"previousContextPayload\":");
     if (previousContext.isPresent()) {
-      appendPreviousContext(out, previousContext.get());
+      appendString(out, previousContext.get().canonicalPayload());
     } else {
       out.append("null");
     }
@@ -549,12 +796,14 @@ final class ParticipantMarketBootstrapProtocolV1 {
       throw new IllegalStateException(
           "participant source signals disagree with request signal batch");
     }
-    ParticipantMarketContextV1 participantContext =
-        ParticipantMarketContextV1.create(open, state, policy, conflict, sourceSignals);
     String contextHash = requireHash(values.get("contextHash"), "contextHash");
-    if (!contextHash.equals(participantContext.contextHash())) {
-      throw new IllegalStateException("participant context hash is inconsistent");
+    String contextPayload = requireText(values.get("contextPayload"), "contextPayload");
+    if (!contextPayload.startsWith("SXB-PMC-1:")) {
+      throw new IllegalStateException("participant context payload prefix is inconsistent");
     }
+    ParticipantMarketContextV1 participantContext =
+        ParticipantMarketContextV1.fromRustProjection(
+            open, state, policy, conflict, sourceSignals, contextHash, contextPayload);
     return new ParticipantMarketBootstrapServiceV1.ResultV1(
         open, state, policy, event, projection, participantContext);
   }
@@ -687,52 +936,6 @@ final class ParticipantMarketBootstrapProtocolV1 {
     appendString(out, batch.batchHash());
     out.append(",\"signals\":");
     appendSignals(out, batch.signals());
-    out.append('}');
-  }
-
-  private static void appendPreviousContext(StringBuilder out, ParticipantMarketContextV1 context) {
-    out.append("{\"openInstrumentId\":");
-    appendString(out, context.openInput().instrumentId());
-    out.append(",\"openDayId\":").append(context.openInput().dayId()).append(",\"generationId\":");
-    appendString(out, context.openInput().generationId());
-    out.append(",\"instrumentStateVersion\":")
-        .append(context.openInput().instrumentStateVersion())
-        .append(",\"contextHash\":");
-    appendString(out, context.contextHash());
-    out.append(",\"flowState\":{\"stateVersion\":")
-        .append(context.flowState().stateVersion())
-        .append(",\"retailAttentionPpm\":")
-        .append(context.flowState().retailAttentionPpm().ppm())
-        .append(",\"retailSentimentPpm\":")
-        .append(context.flowState().retailSentimentPpm().ppm())
-        .append(",\"institutionValuationGapPpm\":")
-        .append(context.flowState().institutionValuationGapPpm().ppm())
-        .append(",\"factionStrategicPressureBps\":")
-        .append(context.flowState().factionStrategicPressureBps().minorUnits())
-        .append("},\"conflictState\":{\"instrumentId\":");
-    appendString(out, context.conflictState().instrumentId());
-    out.append(",\"dayId\":")
-        .append(context.conflictState().dayId())
-        .append(",\"stateVersion\":")
-        .append(context.conflictState().stateVersion())
-        .append(",\"policyHash\":");
-    appendString(out, context.conflictState().policyHash());
-    out.append(",\"warIntensityPpm\":")
-        .append(context.conflictState().warIntensityPpm().ppm())
-        .append(",\"expectedWarRiskBps\":")
-        .append(context.conflictState().expectedWarRiskBps().minorUnits())
-        .append(",\"warAdaptationPpm\":")
-        .append(context.conflictState().warAdaptationPpm().ppm())
-        .append(",\"warFatiguePpm\":")
-        .append(context.conflictState().warFatiguePpm().ppm())
-        .append(",\"materialDamageSurpriseBps\":")
-        .append(context.conflictState().materialDamageSurpriseBps().minorUnits())
-        .append(",\"appliedDamageSourceHashes\":");
-    appendStringArray(out, context.conflictState().appliedDamageSourceHashes());
-    out.append(",\"stateHash\":");
-    appendString(out, context.conflictState().stateHash());
-    out.append("},\"sourceSignals\":");
-    appendSignals(out, context.sourceSignals());
     out.append('}');
   }
 

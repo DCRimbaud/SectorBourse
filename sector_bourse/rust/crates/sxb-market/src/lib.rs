@@ -22,6 +22,7 @@ mod market_session_clock;
 mod market_state;
 mod market_tick_allocation;
 mod participant_liquidity;
+mod participant_market_context;
 mod participant_open;
 mod player_market_impact_projection;
 mod snapshot;
@@ -69,6 +70,12 @@ pub use market_tick_allocation::{
     derive_market_tick_allocation_v1, DerivedMarketTickAllocationV1, MarketTickAllocationInputV1,
 };
 pub use participant_liquidity::ParticipantLiquidityInput;
+pub use participant_market_context::{
+    decode_participant_market_context_v1, ConflictAdaptationStateV1, ParticipantDataQualityV1,
+    ParticipantFlowPolicyV1, ParticipantFlowStateV1, ParticipantMarketContextErrorV1,
+    ParticipantMarketContextV1, ParticipantMarketOpenInputV1, ParticipantPublicSignalKindV1,
+    PublicMarketSignalV1,
+};
 pub use participant_open::{DataQuality, ParticipantOpenInput};
 pub use player_market_impact_projection::{
     project_player_market_impact, PlayerMarketImpactProjectionV1,

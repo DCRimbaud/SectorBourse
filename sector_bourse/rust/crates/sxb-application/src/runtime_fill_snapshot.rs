@@ -255,6 +255,10 @@ fn validate_market_transition(
                         .ok_or_else(|| failure("snapshot version overflow"))?,
             "same-day market version transition is invalid",
         )?;
+        require(
+            after.participant_context() == before.participant_context(),
+            "same-day market transition must preserve participant context",
+        )?;
     }
     if let Some(record) = fill_record {
         require(
@@ -360,6 +364,10 @@ fn validate_market_transition(
             && after.availability() == before.availability()
             && after.executable_price() == before.executable_price(),
         "market-only history transition is inconsistent",
+    )?;
+    require(
+        after.participant_context() == before.participant_context(),
+        "same-day market tick transition must preserve participant context",
     )
 }
 
@@ -394,7 +402,11 @@ fn append_market_state(
     text(writer, state.impact_state().impact_state_hash())?;
     text(writer, state.instrument_status().persisted_name())?;
     text(writer, state.availability().persisted_name())?;
-    text(writer, &state.executable_price().raw().to_string())
+    text(writer, &state.executable_price().raw().to_string())?;
+    if let Some(context) = state.participant_context() {
+        text(writer, context.context_hash())?;
+    }
+    Ok(())
 }
 
 fn append_record(
