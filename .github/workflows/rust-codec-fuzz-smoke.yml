@@ -1,0 +1,52 @@
+name: Rust Codec Fuzz Smoke
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/rust-codec-fuzz-smoke.yml"
+      - "sector_bourse/rust/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codec-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sector_bourse/rust
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install nightly Rust
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+
+      - name: Run fixed-seed codec mutation matrix
+        run: cargo +nightly test --locked -p sxb-codec-fuzz --tests -- --nocapture
+
+      - name: Run coverage-guided fuzz smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in application_json domain_json settlement_json binary_codecs; do
+            mkdir -p "fuzz/corpus/$target"
+            cargo +nightly fuzz run "$target" "fuzz/corpus/$target" \
+              --sanitizer none --codegen-units 16 -- \
+              -runs=4096 -max_len=65536 -timeout=10
+          done
+
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-codec-fuzz-artifacts
+          path: sector_bourse/rust/fuzz/artifacts
+          if-no-files-found: ignore

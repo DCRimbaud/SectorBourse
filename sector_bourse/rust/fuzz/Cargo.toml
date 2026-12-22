@@ -1,0 +1,43 @@
+[package]
+name = "sector-bourse-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+sxb-codec-fuzz = { path = "../crates/sxb-codec-fuzz" }
+
+[[bin]]
+name = "application_json"
+path = "fuzz_targets/application_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "domain_json"
+path = "fuzz_targets/domain_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "settlement_json"
+path = "fuzz_targets/settlement_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "binary_codecs"
+path = "fuzz_targets/binary_codecs.rs"
+test = false
+doc = false
+bench = false
+
+[lints]
+workspace = true

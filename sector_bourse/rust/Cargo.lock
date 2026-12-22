@@ -9,6 +9,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "arbitrary"
+version = "1.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -234,6 +240,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "libfuzzer-sys"
+version = "0.4.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a9fd2f41a1cba099f79a0b6b6c35656cf7c03351a7bae8ff0f28f25270f929d2"
+dependencies = [
+ "arbitrary",
+ "cc",
+]
+
+[[package]]
 name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -320,6 +336,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "sector-bourse-fuzz"
+version = "0.0.0"
+dependencies = [
+ "libfuzzer-sys",
+ "sxb-codec-fuzz",
 ]
 
 [[package]]
@@ -461,6 +485,30 @@ name = "sxb-canonical"
 version = "0.1.0"
 dependencies = [
  "sha2",
+]
+
+[[package]]
+name = "sxb-codec-fuzz"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+ "sxb-application",
+ "sxb-corporate",
+ "sxb-flight-recorder",
+ "sxb-funds",
+ "sxb-incident",
+ "sxb-ledger",
+ "sxb-market",
+ "sxb-orders",
+ "sxb-positions",
+ "sxb-products",
+ "sxb-protocol",
+ "sxb-risk",
+ "sxb-settlement",
+ "sxb-short",
+ "sxb-snapshot-vnext",
+ "sxb-statestore",
+ "sxb-types",
 ]
 
 [[package]]

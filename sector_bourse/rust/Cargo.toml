@@ -30,6 +30,8 @@ members = [
   "crates/sxb-incident",
   "crates/sxb-incident-store",
   "crates/sxb-sim",
+  "crates/sxb-codec-fuzz",
+  "fuzz",
 ]
 resolver = "2"
 
