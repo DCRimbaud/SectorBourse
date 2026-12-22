@@ -28,6 +28,8 @@
 //!   ABI141 以无状态单入口派生参与者模型 tick 投影、事件应用和闭合规范哈希。
 //!   ABI142 以无状态单入口投影行情周期的回看窗口与 committed 历史样本预算。
 //!   ABI143 以无状态单入口投影订单整数数量规则、现金买入预占与最大可买数量。
+//!   ABI144–147 承载会话独占诊断句柄打开、宿主故障 incident 捕获、显式刷盘恢复与关闭；
+//!   live 请求顶层 `diagnosticSessionHandleId` 在原生请求边界自动记录 flight 与故障 incident。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
@@ -54,6 +56,7 @@ mod live_runtime_campaign_start_configuration;
 mod live_runtime_cash_order_ticket_factory;
 mod live_runtime_company_lifecycle_wire;
 mod live_runtime_diagnostic_report;
+mod live_runtime_diagnostics;
 mod live_runtime_economy_observation_assembly;
 mod live_runtime_fill_impact_transition;
 mod live_runtime_fill_market_state_transition;
@@ -249,6 +252,14 @@ pub const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK: jint = 141;
 pub const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE: jint = 142;
 /// ABI143：无状态投影订单整数数量规则、现金买入预占与最大可买数量。
 pub const LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY: jint = 143;
+/// ABI144：打开单个 Campaign 会话独占的诊断句柄并恢复固定配额 incident store。
+pub const LIVE_BUFFER_OPERATION_OPEN_DIAGNOSTIC_SESSION: jint = 144;
+/// ABI145：捕获 Java 宿主侧故障边界、更新重复 incident 累计并发布不可变 incident 包。
+pub const LIVE_BUFFER_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT: jint = 145;
+/// ABI146：显式恢复 incident store 并原子写出可离线解析的最后完整 flight 快照。
+pub const LIVE_BUFFER_OPERATION_FLUSH_DIAGNOSTIC_SESSION: jint = 146;
+/// ABI147：关闭诊断句柄并留下永久关闭水位，迟到回调不得写入或复活新会话。
+pub const LIVE_BUFFER_OPERATION_CLOSE_DIAGNOSTIC_SESSION: jint = 147;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -639,9 +650,19 @@ fn dispatch_live_runtime_buffer_operation(
     operation: jint,
     request: &str,
 ) -> Result<String, i32> {
-    live_runtime_handle::dispatch_with_operation_context(handle_id, operation, request, |payload| {
-        dispatch_live_runtime_buffer_operation_inner(handle_id, operation, payload)
-    })
+    let outcome = live_runtime_handle::dispatch_with_operation_context(
+        handle_id,
+        operation,
+        request,
+        |payload| dispatch_live_runtime_buffer_operation_inner(handle_id, operation, payload),
+    );
+    live_runtime_diagnostics::record_live_dispatch(
+        outcome.diagnostics_handle_id,
+        handle_id,
+        operation,
+        &outcome,
+    );
+    outcome.output
 }
 
 fn dispatch_live_runtime_buffer_operation_inner(
@@ -1224,6 +1245,28 @@ fn dispatch_live_runtime_buffer_operation_inner(
         | LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_OPEN_DIAGNOSTIC_SESSION if handle_id == 0 => {
+            Ok(live_runtime_diagnostics::open(request))
+        }
+        LIVE_BUFFER_OPERATION_OPEN_DIAGNOSTIC_SESSION => Err(buffer_bridge::STATUS_INVALID_REQUEST),
+        LIVE_BUFFER_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT if handle_id != 0 => {
+            Ok(live_runtime_diagnostics::capture(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_FLUSH_DIAGNOSTIC_SESSION if handle_id != 0 => {
+            Ok(live_runtime_diagnostics::flush(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_FLUSH_DIAGNOSTIC_SESSION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
+        LIVE_BUFFER_OPERATION_CLOSE_DIAGNOSTIC_SESSION if handle_id != 0 => {
+            Ok(live_runtime_diagnostics::close(handle_id, request))
+        }
+        LIVE_BUFFER_OPERATION_CLOSE_DIAGNOSTIC_SESSION => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_SNAPSHOT if request.is_empty() => {
             Ok(live_runtime_handle::snapshot(handle_id))
         }
@@ -1280,6 +1323,10 @@ fn is_mutating_live_operation(operation: jint) -> bool {
             | LIVE_BUFFER_OPERATION_EXECUTE_NPC_TERMINATION
             | LIVE_BUFFER_OPERATION_RECORD_PUBLIC_EVENT
             | LIVE_BUFFER_OPERATION_CLOSE
+            | LIVE_BUFFER_OPERATION_OPEN_DIAGNOSTIC_SESSION
+            | LIVE_BUFFER_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT
+            | LIVE_BUFFER_OPERATION_FLUSH_DIAGNOSTIC_SESSION
+            | LIVE_BUFFER_OPERATION_CLOSE_DIAGNOSTIC_SESSION
     )
 }
 

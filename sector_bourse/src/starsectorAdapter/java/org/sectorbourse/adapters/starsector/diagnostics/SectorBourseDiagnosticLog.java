@@ -1,12 +1,14 @@
 /*
  * 职责：按玩家配置把 SXB 运行期异常和开发者阶段日志写成预编码、去重的游戏日志。
- * 边界：普通模式只记录压缩摘要；开发者模式才输出异常堆栈和低频阶段信息，UI 详细文件仍由
- * TerminalUiRuntimeLog 管理；去重集合和开关状态只属于当前 Campaign 会话。
+ * 边界：普通模式只记录压缩摘要；开发者模式才输出异常堆栈和低频阶段信息；唯一告警同时交给
+ * 当前会话诊断句柄形成 Rust incident，Java 不写 latest JSON 或整文件 UI 日志。
  * 失败语义：配置或格式化失败时静默跳过可选日志；会话外日志不建立跨战役去重状态，不阻断主线程。
  * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.diagnostics;
 
+import com.fs.starfarer.api.Global;
+import java.util.UUID;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.ui.StarsectorCreditAmountDisplaySettings;
@@ -20,7 +22,21 @@ public final class SectorBourseDiagnosticLog {
   /** 为新的 Campaign 会话读取当前设置并创建独立诊断状态。 */
   public static StarsectorCampaignDiagnosticsV1 createCampaignDiagnostics() {
     LogPolicyV1 policy = loadPolicy();
-    return new StarsectorCampaignDiagnosticsV1(policy.enabled, policy.developerMode);
+    String gameVersion = "unavailable";
+    try {
+      String loaded = Global.getSettings().getGameVersion();
+      if (loaded != null && !loaded.trim().isEmpty()) {
+        gameVersion = loaded;
+      }
+    } catch (RuntimeException | LinkageError failure) {
+      gameVersion = "unavailable";
+    }
+    return StarsectorCampaignDiagnosticsV1.createProduction(
+        UUID.randomUUID().toString(),
+        policy.enabled,
+        policy.developerMode,
+        gameVersion,
+        SectorBourseModPlugin.MOD_VERSION);
   }
 
   private static LogPolicyV1 loadPolicy() {
@@ -57,10 +73,19 @@ public final class SectorBourseDiagnosticLog {
     if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       boolean developerMode =
           diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
+      String incidentId =
+          diagnostics == null
+              ? ""
+              : diagnostics
+                  .captureUiWarning(code, detail)
+                  .map(StarsectorDiagnosticIncidentSessionV1.CaptureResultV1::incidentId)
+                  .orElse("");
+      String line =
+          "[SXB][DIAG]" + (incidentId.isEmpty() ? " " : " incidentId=" + incidentId + " ") + detail;
       if (developerMode && failure != null) {
-        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, failure, diagnostics);
+        StarsectorHostLogBoundaryV1.warn(logger, line, failure, diagnostics);
       } else {
-        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, null, diagnostics);
+        StarsectorHostLogBoundaryV1.warn(logger, line, null, diagnostics);
       }
     }
   }
@@ -92,10 +117,19 @@ public final class SectorBourseDiagnosticLog {
     if (diagnostics == null || diagnostics.shouldEmit(detail)) {
       boolean developerMode =
           diagnostics == null ? bootstrapPolicy.developerMode : diagnostics.developerMode();
+      String incidentId =
+          diagnostics == null
+              ? ""
+              : diagnostics
+                  .captureUiWarning(code, detail)
+                  .map(StarsectorDiagnosticIncidentSessionV1.CaptureResultV1::incidentId)
+                  .orElse("");
+      String line =
+          "[SXB][DIAG]" + (incidentId.isEmpty() ? " " : " incidentId=" + incidentId + " ") + detail;
       if (developerMode && failure != null) {
-        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, failure, diagnostics);
+        StarsectorHostLogBoundaryV1.warn(logger, line, failure, diagnostics);
       } else {
-        StarsectorHostLogBoundaryV1.warn(logger, "[SXB][DIAG] " + detail, null, diagnostics);
+        StarsectorHostLogBoundaryV1.warn(logger, line, null, diagnostics);
       }
     }
   }

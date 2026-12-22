@@ -1,6 +1,7 @@
 # sxb-incident
 
-独立离线 incident 诊断包 crate，不接生产存档、ABI、JNI、游戏宿主或 UI。
+独立 incident 诊断包核心 crate，不直接接触生产存档、ABI、JNI、游戏宿主或 UI。
+生产由 `sxb-application` 会话 owner 经 ABI144–147 组合，核心只接收已脱敏模型与注入时间。
 
 ## v1 契约
 

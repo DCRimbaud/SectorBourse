@@ -1,9 +1,17 @@
-//! live runtime 请求级 operationId/attemptId 上下文协议。
+//! SXB-RUST-FILE-HEADER:BEGIN
+//! 文件：rust/crates/sxb-abi/src/live_runtime_operation_context.rs
+//! Crate：sxb-abi
 //!
-//! 职责：严格解析请求对象顶层的 `operationContext`，校验 Rust 操作上下文派生关系，
-//! 在原请求中只移除该字段并把剩余 JSON 原文交给既有操作解析器。
-//! 边界：不读取游戏、handle、报价、账户或持久化；缺失上下文视为旧客户端兼容模式。
-//! 失败语义：重复、未知、缺失、旧版本或尝试身份不匹配时 fail-closed，不发布请求。
+//! 职责：
+//!   严格解析请求对象顶层的 `operationContext` 与可选 `diagnosticSessionHandleId`，校验操作
+//!   上下文派生关系，只移除这两个协议字段并把剩余载荷交给既有操作解析器。
+//! 边界与不变量：
+//!   不读取游戏、handle、报价、账户或持久化；旧无上下文字段保持原请求字节兼容，诊断句柄只
+//!   作为可选正整数提取且不进入业务 JSON。
+//! 失败语义：
+//!   重复、未知、缺失、旧版本、零句柄或尝试身份不匹配时 fail-closed，不发布请求。
+//! 最近修改：2026-12-23
+//! SXB-RUST-FILE-HEADER:END
 
 use serde::de::{DeserializeSeed, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -20,6 +28,7 @@ pub(crate) const VERSION_DIAGNOSTIC: &str = "SXB-LIVE-OPERATION-CONTEXT-VERSION"
 pub(crate) const ATTEMPT_DIAGNOSTIC: &str = "SXB-LIVE-OPERATION-CONTEXT-ATTEMPT";
 
 const CONTEXT_MARKER: &str = "\"operationContext\"";
+const DIAGNOSTICS_HANDLE_MARKER: &str = "\"diagnosticSessionHandleId\"";
 const REQUEST_INCIDENT_CODE: &str = "SXB-LIVE-REQUEST";
 
 thread_local! {
@@ -102,6 +111,7 @@ pub(crate) struct OperationContextView {
 #[derive(Debug)]
 pub(crate) struct ExtractedOperationRequest<'a> {
     pub(crate) context: Option<OperationIdentity>,
+    pub(crate) diagnostics_handle_id: Option<u64>,
     pub(crate) payload: Cow<'a, str>,
 }
 
@@ -163,9 +173,12 @@ pub(crate) fn current_response_view(result_code: &str) -> Option<OperationContex
 pub(crate) fn extract_request<'a>(
     source: &'a str,
 ) -> Result<ExtractedOperationRequest<'a>, OperationContextRequestError> {
-    if !source.trim_start().starts_with('{') || !source.contains(CONTEXT_MARKER) {
+    if !source.trim_start().starts_with('{')
+        || (!source.contains(CONTEXT_MARKER) && !source.contains(DIAGNOSTICS_HANDLE_MARKER))
+    {
         return Ok(ExtractedOperationRequest {
             context: None,
+            diagnostics_handle_id: None,
             payload: Cow::Borrowed(source),
         });
     }
@@ -178,10 +191,33 @@ pub(crate) fn extract_request<'a>(
             "duplicate top-level request field",
         ));
     }
+    let diagnostics_handle_id = members
+        .diagnostics_handle_id
+        .map(|raw| {
+            let value: u64 = serde_json::from_str(raw.get()).map_err(|_| {
+                OperationContextRequestError::new(
+                    REQUEST_DIAGNOSTIC,
+                    "diagnosticSessionHandleId is invalid",
+                )
+            })?;
+            if value == 0 {
+                return Err(OperationContextRequestError::new(
+                    REQUEST_DIAGNOSTIC,
+                    "diagnosticSessionHandleId must be positive",
+                ));
+            }
+            Ok(value)
+        })
+        .transpose()?;
     let Some(raw_context) = members.context else {
         return Ok(ExtractedOperationRequest {
             context: None,
-            payload: Cow::Borrowed(source),
+            diagnostics_handle_id,
+            payload: if diagnostics_handle_id.is_some() {
+                Cow::Owned(reconstruct_payload(&members.retained))
+            } else {
+                Cow::Borrowed(source)
+            },
         });
     };
     let wire: WireOperationContextV1 = serde_json::from_str(raw_context.get()).map_err(|_| {
@@ -191,6 +227,7 @@ pub(crate) fn extract_request<'a>(
     let payload = Cow::Owned(reconstruct_payload(&members.retained));
     Ok(ExtractedOperationRequest {
         context: Some(identity),
+        diagnostics_handle_id,
         payload,
     })
 }
@@ -242,6 +279,7 @@ fn validate(
 struct ParsedMembers {
     retained: Vec<(String, Box<RawValue>)>,
     context: Option<Box<RawValue>>,
+    diagnostics_handle_id: Option<Box<RawValue>>,
     duplicate: bool,
 }
 
@@ -282,6 +320,7 @@ impl<'de> Visitor<'de> for TopLevelVisitor {
         let mut duplicate = false;
         let mut retained = Vec::new();
         let mut context = None;
+        let mut diagnostics_handle_id = None;
         while let Some(key) = map.next_key::<String>()? {
             let value = map.next_value::<Box<RawValue>>()?;
             if !seen.insert(key.clone()) {
@@ -293,6 +332,12 @@ impl<'de> Visitor<'de> for TopLevelVisitor {
                 } else {
                     context = Some(value);
                 }
+            } else if key == "diagnosticSessionHandleId" {
+                if diagnostics_handle_id.is_some() {
+                    duplicate = true;
+                } else {
+                    diagnostics_handle_id = Some(value);
+                }
             } else {
                 retained.push((key, value));
             }
@@ -300,6 +345,7 @@ impl<'de> Visitor<'de> for TopLevelVisitor {
         Ok(ParsedMembers {
             retained,
             context,
+            diagnostics_handle_id,
             duplicate,
         })
     }

@@ -3,6 +3,8 @@
  * 边界与不变量：生产 native Transport 的所有读写方法统一经同一包装器；不修改业务载荷字段。
  * 重试语义：可恢复失败后的原样立即重试复用 operationId，只递增 attemptNumber/attemptId。
  * 线程与生命周期：调用限定 owner 线程；跨线程不同操作使用独立上下文，仅保留最近一次失败重试候选。
+ * 诊断关联：每个 client 的 Coordinator 绑定可选会话诊断句柄，并随请求上下文一起附加，不写入业务载荷。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -100,7 +102,12 @@ final class LiveOperationTransportV1 {
               pending.requestForRetry = requestForContext;
               LiveOperationProtocolV1.setCurrent(context);
               try {
-                return invokeWithContext(delegate, method, actualArguments, context);
+                return invokeWithContext(
+                    delegate,
+                    method,
+                    actualArguments,
+                    context,
+                    coordinator.diagnosticSessionHandleId());
               } catch (InvocationTargetException failure) {
                 throw failure.getCause();
               }
@@ -172,11 +179,13 @@ final class LiveOperationTransportV1 {
       LiveRuntimeClientV1.Transport delegate,
       Method method,
       Object[] arguments,
-      LiveRuntimeOperationContextV1 context)
+      LiveRuntimeOperationContextV1 context,
+      long diagnosticSessionHandleId)
       throws ReflectiveOperationException {
     String name = method.getName();
     if ("snapshot".equals(name) || "close".equals(name) || "exportCommittedSnapshot".equals(name)) {
-      String request = LiveOperationProtocolV1.attachContext("{}", context);
+      String request =
+          LiveOperationProtocolV1.attachContext("{}", context, diagnosticSessionHandleId);
       Method contextual =
           LiveRuntimeClientV1.Transport.class.getMethod(
               name + "WithRequest", long.class, String.class);
@@ -184,7 +193,8 @@ final class LiveOperationTransportV1 {
     }
     if ("restoreCommittedSnapshot".equals(name)) {
       String request =
-          LiveOperationProtocolV1.restoreCommittedSnapshotRequest((String) arguments[1], context);
+          LiveOperationProtocolV1.restoreCommittedSnapshotRequest(
+              (String) arguments[1], context, diagnosticSessionHandleId);
       Method contextual =
           LiveRuntimeClientV1.Transport.class.getMethod(
               "restoreCommittedSnapshotWithRequest", long.class, String.class);
@@ -194,7 +204,8 @@ final class LiveOperationTransportV1 {
     if (types.length > 0 && types[types.length - 1] == String.class) {
       Object[] wrapped = arguments.clone();
       wrapped[wrapped.length - 1] =
-          LiveOperationProtocolV1.attachContext((String) wrapped[wrapped.length - 1], context);
+          LiveOperationProtocolV1.attachContext(
+              (String) wrapped[wrapped.length - 1], context, diagnosticSessionHandleId);
       return method.invoke(delegate, wrapped);
     }
     return method.invoke(delegate, arguments);
@@ -233,7 +244,23 @@ final class LiveOperationTransportV1 {
 
   /** 共享上下文协调器；每个客户端实例独立，旧 Transport 测试替身不启用。 */
   static final class Coordinator {
+    private final long diagnosticSessionHandleId;
     private RetryCandidateV1 retryCandidate;
+
+    Coordinator() {
+      this(0L);
+    }
+
+    Coordinator(long diagnosticSessionHandleId) {
+      if (diagnosticSessionHandleId < 0L) {
+        throw new IllegalArgumentException("diagnosticSessionHandleId must be non-negative");
+      }
+      this.diagnosticSessionHandleId = diagnosticSessionHandleId;
+    }
+
+    long diagnosticSessionHandleId() {
+      return diagnosticSessionHandleId;
+    }
 
     synchronized LiveRuntimeOperationContextV1 nextContext(
         String operation, String requestJson, LiveRuntimeOperationContextV1 explicitContext) {

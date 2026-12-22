@@ -72,8 +72,8 @@ $profiles = [ordered]@{
     }
     'diagnostic-log' = [ordered]@{
         threadModel = 'Caller thread serializes dedupe state; logging never launches background work.'
-        lifecycle = 'Campaign-scoped diagnostic switches and a bounded 256-entry dedupe set; host logger calls pass through a stateless failure boundary; no business or save authority.'
-        failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state; isolated host logger failures increment only the current campaign counter.'
+        lifecycle = 'Campaign-scoped diagnostic switches, bounded 256-entry dedupe set and session-owned Rust incident handle; host logger calls pass through a stateless failure boundary; no business or save authority.'
+        failureSemantics = 'Configuration, formatting, optional logging or incident file failures are skipped, compressed or returned as empty without blocking the game or changing financial state; isolated host logger failures increment only the current campaign counter.'
     }
     'host-log-boundary' = [ordered]@{
         threadModel = 'Campaign owner thread forwards already formatted diagnostic text and an optional failure synchronously to the caller-supplied host logger.'
@@ -260,6 +260,21 @@ $profiles = [ordered]@{
         lifecycle = 'Each live client owns one transient coordinator; the current operation context is replaced at the next owner-thread call and no business, ledger, or persistence state is retained.'
         failureSemantics = 'Malformed, missing, or mismatched response context fails closed; retries preserve operationId and increment attempt identity; Java stores no financial authority or fallback result.'
     }
+    'diagnostic-incident-session' = [ordered]@{
+        threadModel = 'Campaign owner thread; strict diagnostic ABI requests execute synchronously over DirectByteBuffer.'
+        lifecycle = 'One session handle per Campaign; close is idempotent and permanently rejects late callbacks. No business, market, order, ledger or persistence authority is retained.'
+        failureSemantics = 'Malformed response, transport failure, closed handle or disk error returns empty/false with a stable diagnostic code and never changes financial state or revives a replacement session.'
+    }
+    'host-path-resolver' = [ordered]@{
+        threadModel = 'Caller thread reads the launch-time saves system property without spawning work.'
+        lifecycle = 'No cache or mutable field; missing or invalid path fails closed as unavailable instead of guessing a directory.'
+        failureSemantics = 'Absent launch property or invalid path disables incident output without blocking gameplay or substituting the process working directory.'
+    }
+    'rust-incident-host-adapter' = [ordered]@{
+        threadModel = 'Campaign owner thread; manual export and UI failure capture execute synchronously through the session diagnostics owner.'
+        lifecycle = 'No static session state or file writer; closed sessions reject late capture and manual export returns false.'
+        failureSemantics = 'Disk, transport or closed-session failure returns false and never changes terminal, order, ledger, market or save state.'
+    }
 }
 
 $profileByClass = @{
@@ -268,6 +283,8 @@ $profileByClass = @{
     'SectorBourseDiagnosticLog' = 'diagnostic-log'
     'StarsectorHostLogBoundaryV1' = 'host-log-boundary'
     'StarsectorCampaignDiagnosticsV1' = 'campaign-session-owner'
+    'StarsectorCommonDiagnosticsDirectoryV1' = 'host-path-resolver'
+    'StarsectorDiagnosticIncidentSessionV1' = 'diagnostic-incident-session'
     'StarsectorIndustryDisruptionValuationPortV1' = 'rust-projection-adapter'
     'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'
     'StarsectorMarketClockScript' = 'market-clock-script'
@@ -372,7 +389,7 @@ $profileByClass = @{
     'StarsectorTerminalAcceptanceReportProjectionV1' = 'rust-projection-adapter'
     'StarsectorTerminalDisplaySettingsResolverV1' = 'rust-projection-adapter'
     'TerminalAcceptanceReportV1' = 'ui-diagnostic-export'
-    'TerminalUiDiagnosticBundle' = 'ui-diagnostic-export'
+    'TerminalUiDiagnosticBundle' = 'rust-incident-host-adapter'
 }
 
 function Get-ExternalApiKind {

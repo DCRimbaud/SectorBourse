@@ -2032,13 +2032,6 @@ final class TradingTerminalSessionController {
 
   void logUiWarning(String message, Throwable failure) {
     logUiSummary("WARN " + message);
-    uiRuntimeLog.flush();
-    TerminalUiDiagnosticBundle.capture(
-        campaignDiagnostics,
-        "UI_WARNING",
-        message,
-        runtimeSnapshot.orElse(null),
-        uiRuntimeLog.recentLines());
     if (failure == null) {
       SectorBourseDiagnosticLog.warn(LOG, "SXB-UI-WARN", message);
     } else {

@@ -107,9 +107,40 @@ class SessionStateCutoverContractTest {
   @Test
   void rustPendingResponseSlotClearsOnNewRequest() throws Exception {
     String bridge = read("rust/crates/sxb-abi/src/buffer_bridge.rs");
-    assertTrue(bridge.contains("pub(crate) fn clear_pending_live_response()"));
+    assertTrue(bridge.contains("pub(crate) fn clear_pending_live_response(owner: ThreadId)"));
     String dispatch = read("rust/crates/sxb-abi/src/lib.rs");
-    assertTrue(dispatch.contains("buffer_bridge::clear_pending_live_response();"));
+    assertTrue(dispatch.contains("buffer_bridge::clear_pending_live_response(owner);"));
+  }
+
+  @Test
+  void productionDiagnosticsUseSessionScopedAbiAndRemoveLatestFileBypass() throws Exception {
+    String bridge = read(ADAPTER + "nativebridge/SectorBourseNativeBridge.java");
+    assertTrue(bridge.contains("LIVE_OPERATION_OPEN_DIAGNOSTIC_SESSION = 144"));
+    assertTrue(bridge.contains("LIVE_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT = 145"));
+    assertTrue(bridge.contains("LIVE_OPERATION_FLUSH_DIAGNOSTIC_SESSION = 146"));
+    assertTrue(bridge.contains("LIVE_OPERATION_CLOSE_DIAGNOSTIC_SESSION = 147"));
+    assertTrue(bridge.contains("openDiagnosticSession(String requestJson)"));
+    assertTrue(bridge.contains("captureDiagnosticIncident("));
+
+    String protocol = read(ADAPTER + "nativebridge/LiveOperationProtocolV1.java");
+    assertTrue(protocol.contains("diagnosticSessionHandleId"));
+    String transport = read(ADAPTER + "nativebridge/LiveOperationTransportV1.java");
+    assertTrue(transport.contains("coordinator.diagnosticSessionHandleId()"));
+    String bundle = read(ADAPTER + "ui/TerminalUiDiagnosticBundle.java");
+    assertFalse(bundle.contains("latest-issue.json"));
+    assertFalse(bundle.contains("writeTextFileToCommon"));
+    assertTrue(bundle.contains("captureManualExport("));
+    String uiLog = read(ADAPTER + "ui/TerminalUiRuntimeLog.java");
+    assertFalse(uiLog.contains("ui-runtime.log"));
+    assertFalse(uiLog.contains("writeTextFileToCommon"));
+    assertTrue(uiLog.contains("campaignDiagnostics.appendUiLog("));
+    String diagnostics = read(ADAPTER + "diagnostics/StarsectorCampaignDiagnosticsV1.java");
+    assertTrue(diagnostics.contains("StarsectorDiagnosticIncidentSessionV1.open("));
+    assertTrue(diagnostics.contains("captureUiWarning("));
+    assertTrue(diagnostics.contains("captureManualExport("));
+    String plugin = read(ADAPTER + "SectorBourseModPlugin.java");
+    assertTrue(plugin.contains("session.diagnostics.diagnosticSessionHandleId()"));
+    assertTrue(plugin.contains("captureSaveFailure("));
   }
 
   private static String read(String relative) throws IOException {

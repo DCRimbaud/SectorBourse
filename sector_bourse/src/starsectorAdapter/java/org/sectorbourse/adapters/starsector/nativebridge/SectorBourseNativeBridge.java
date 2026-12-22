@@ -8,7 +8,9 @@
  * ABI134 承载现金订单票据到完整订单命令的无状态构造，ABI135 承载图表基础算法，
  * ABI136 承载图表周期、视口、覆盖层与渲染序列投影，ABI137 承载参与者市场日初 bootstrap 编排，
  * ABI138 承载经济分类流水线与公司日观察装配，ABI139 承载生产公开信号来源组合，
- * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染，ABI141 承载参与者派生 tick 投影。
+ * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染，ABI141 承载参与者派生 tick 投影，
+ * ABI142 承载行情周期参数投影，ABI143 承载订单数量规则，ABI144-147 承载会话诊断句柄打开、故障捕获、
+ * 显式恢复刷盘与关闭。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-23。
@@ -445,6 +447,18 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态投影订单整数数量规则、现金买入预占与最大可买数量的 ABI143。 */
   public static final int LIVE_OPERATION_PROJECT_ORDER_TICKET_QUANTITY = 143;
+
+  /** 打开 Campaign 会话独占诊断句柄的 ABI144。 */
+  public static final int LIVE_OPERATION_OPEN_DIAGNOSTIC_SESSION = 144;
+
+  /** 捕获 Java 宿主故障 incident 的 ABI145。 */
+  public static final int LIVE_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT = 145;
+
+  /** 恢复 incident store 并刷新 flight 快照的 ABI146。 */
+  public static final int LIVE_OPERATION_FLUSH_DIAGNOSTIC_SESSION = 146;
+
+  /** 关闭会话诊断句柄的 ABI147。 */
+  public static final int LIVE_OPERATION_CLOSE_DIAGNOSTIC_SESSION = 147;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1926,6 +1940,52 @@ public final class SectorBourseNativeBridge {
   public static String readTerminationStateLiveCashStock(long handleId, String requestJson) {
     return invokeLiveCashStockBuffered(
         handleId, LIVE_OPERATION_READ_TERMINATION_STATE, requestJson);
+  }
+
+  /**
+   * 打开当前 Campaign 独占的 Rust 诊断句柄。
+   *
+   * @param requestJson 严格会话环境与绝对诊断根请求
+   * @return OPENED、ERROR 或稳定协议结果
+   */
+  public static String openDiagnosticSession(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_OPEN_DIAGNOSTIC_SESSION, requestJson);
+  }
+
+  /**
+   * 捕获一条宿主侧故障 incident。
+   *
+   * @param diagnosticHandleId 当前会话诊断句柄
+   * @param requestJson 严格故障语义请求
+   * @return CAPTURED、ERROR 或稳定协议结果
+   */
+  public static String captureDiagnosticIncident(long diagnosticHandleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        diagnosticHandleId, LIVE_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT, requestJson);
+  }
+
+  /**
+   * 显式恢复 incident store 并刷新最后完整 flight 快照。
+   *
+   * @param diagnosticHandleId 当前会话诊断句柄
+   * @param requestJson 严格版本请求
+   * @return FLUSHED、ERROR 或稳定协议结果
+   */
+  public static String flushDiagnosticSession(long diagnosticHandleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        diagnosticHandleId, LIVE_OPERATION_FLUSH_DIAGNOSTIC_SESSION, requestJson);
+  }
+
+  /**
+   * 关闭当前会话诊断句柄。
+   *
+   * @param diagnosticHandleId 当前会话诊断句柄
+   * @param requestJson 严格版本请求
+   * @return CLOSED、ERROR 或稳定协议结果
+   */
+  public static String closeDiagnosticSession(long diagnosticHandleId, String requestJson) {
+    return invokeLiveCashStockBuffered(
+        diagnosticHandleId, LIVE_OPERATION_CLOSE_DIAGNOSTIC_SESSION, requestJson);
   }
 
   /**

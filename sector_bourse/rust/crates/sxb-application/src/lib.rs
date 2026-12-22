@@ -6,7 +6,8 @@
 //!   在账本、现金订单 owner 和持仓批次 owner 之间协调一次 ACCOUNTS 写入，并承载成交记录、阶段 3 证据、账本和六域保存组合值。
 //!
 //! 边界与不变量：
-//!   只做进程内应用协调，不访问游戏、UI、文件、JNI 或存档回调；物理 StateStore 写入和多线程锁由外层负责。
+//!   只做进程内应用协调，不直接访问游戏、UI、JNI 或存档回调；文件系统仅经注入端口访问，
+//!   物理 StateStore 写入和多线程锁由外层负责。
 //!
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
@@ -120,6 +121,7 @@ mod price_chart_trade_summary_projection;
 mod price_chart_viewports;
 mod price_direction_color_convention;
 mod product_index_definition_planner;
+pub mod production_diagnostics;
 mod public_market_signal_interpreter;
 mod public_market_signal_sources;
 mod risk_event_timeline_projection;

@@ -15,7 +15,7 @@
 //! 已知风险：
 //!   本 crate 不采集宿主上下文、不执行落盘或线程关闭，调用方仍需禁止把正式存档原文或未脱敏原始载荷交给构造入口。
 //!
-//! 最近修改：2026-12-20 07:33:53 +08:00
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::error::IncidentCodecError;
@@ -342,6 +342,18 @@ impl RecentActionRing {
             discarded_count,
             actions,
         })
+    }
+
+    /// 从调用方持有的有界近期动作构造环，并按线上同一规则校验容量、序号与丢弃状态。
+    ///
+    /// 该入口供生产诊断 owner 把 flight recorder 的保留窗口投影为 incident 动作环；
+    /// 已有动作必须按序号严格递增且数量不超过容量，发生丢弃时窗口必须填满容量。
+    pub fn from_retained(
+        capacity: u32,
+        discarded_count: u64,
+        actions: Vec<ActionRecord>,
+    ) -> Result<Self, IncidentCodecError> {
+        Self::from_decoded(capacity, discarded_count, actions)
     }
 
     /// 追加一条动作；容量满时淘汰最旧诊断记录并累计丢弃数。

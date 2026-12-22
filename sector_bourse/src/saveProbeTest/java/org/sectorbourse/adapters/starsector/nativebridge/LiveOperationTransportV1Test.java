@@ -1,6 +1,7 @@
 /*
  * 测试职责：验证统一 Transport 包装器注入上下文、复用失败重试身份并隔离并发操作。
  * 边界：仅使用内存传输替身，不加载 DLL、不访问游戏或存档。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -131,6 +132,25 @@ class LiveOperationTransportV1Test {
     } finally {
       LiveOperationTransportV1.finish(malformed);
     }
+  }
+
+  @Test
+  void diagnosticSessionHandleTravelsWithRequestContextWithoutChangingPayloadOwner() {
+    LiveOperationTransportV1.Coordinator coordinator =
+        new LiveOperationTransportV1.Coordinator(41L);
+    RecordingTransport delegate = new RecordingTransport();
+    LiveRuntimeClientV1.Transport transport =
+        LiveOperationTransportV1.wrap(delegate.proxy(), coordinator);
+    LiveOperationTransportV1.DispatchV1 pending =
+        LiveOperationTransportV1.begin("readRisk", coordinator, null);
+    transport.readRisk(7L, "{\"accountId\":\"acct-a\"}");
+    pending = LiveOperationTransportV1.finish(pending);
+    pending.failed(false);
+
+    Map<String, Object> request = StrictJson.parseObject(delegate.requests.get(0));
+    assertEquals(41L, request.get("diagnosticSessionHandleId"));
+    assertEquals("acct-a", request.get("accountId"));
+    assertTrue(request.get("operationContext") instanceof Map);
   }
 
   @Test
