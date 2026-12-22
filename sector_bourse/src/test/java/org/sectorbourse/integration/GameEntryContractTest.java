@@ -183,7 +183,9 @@ class GameEntryContractTest {
           "src/main/java/org/sectorbourse/contracts/participant/"
               + "ConflictAdaptationEnginePortV1.java",
           "src/main/java/org/sectorbourse/contracts/participant/"
-              + "ParticipantMarketDayPlanPortV1.java"
+              + "ParticipantMarketDayPlanPortV1.java",
+          "src/main/java/org/sectorbourse/contracts/participant/"
+              + "ParticipantMarketDayPlanV1.java"
         };
     for (String relative : removed) {
       assertTrue(Files.notExists(PROJECT_ROOT.resolve(relative)), relative);
