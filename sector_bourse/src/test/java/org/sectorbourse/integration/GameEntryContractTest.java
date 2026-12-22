@@ -1803,7 +1803,14 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "SectorBourseModPlugin.java");
+    String command = read("src/main/java/org/sectorbourse/diagnostics/DiagnosticCommandV1.java");
     String report = read("src/main/java/org/sectorbourse/diagnostics/DiagnosticReportV1.java");
+    String compact =
+        read("src/main/java/org/sectorbourse/diagnostics/CompactFailureDiagnosticV1.java");
+    String bridge =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
+                + "SectorBourseNativeBridge.java");
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
 
@@ -1822,7 +1829,18 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("DiagnosticCommandV1.parse(commandLine)"));
     assertTrue(plugin.contains("DiagnosticReportV1.render("));
     assertFalse(plugin.contains("DiagnosticCommandV1.REPAIR"));
-    assertTrue(report.contains("persistence_status="));
+    assertTrue(bridge.contains("LIVE_OPERATION_RESOLVE_DIAGNOSTICS = 140"));
+    assertTrue(bridge.contains("resolveDiagnostics(String requestJson)"));
+    assertTrue(bridge.contains("DiagnosticCommandV1.bindNativeTransport("));
+    assertTrue(command.contains("PARSE_COMMAND"));
+    assertTrue(command.contains("COMMAND_USAGE"));
+    assertFalse(command.contains("trim().toLowerCase"));
+    assertFalse(command.contains("sxb check | sxb dump"));
+    assertTrue(report.contains("RENDER_REPORT"));
+    assertFalse(report.contains("persistence_status="));
+    assertTrue(compact.contains("FORMAT_FAILURE"));
+    assertFalse(compact.contains("SXB1|E="));
+    assertFalse(compact.contains("0x100000001b3"));
     assertFalse(report.contains("SAVE_BUDGET_JAVA_CHARS"));
     assertFalse(report.contains("PersistenceBudgetStatusV1"));
     assertFalse(report.contains("LoadOutcome"));

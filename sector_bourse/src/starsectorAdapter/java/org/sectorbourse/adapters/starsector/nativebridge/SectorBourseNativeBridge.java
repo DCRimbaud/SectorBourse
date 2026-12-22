@@ -7,7 +7,8 @@
  * ABI131 承载公开市场信号来源的无状态批次投影，ABI132/133 承载公开事件事实持久写入与窗口读取，
  * ABI134 承载现金订单票据到完整订单命令的无状态构造，ABI135 承载图表基础算法，
  * ABI136 承载图表周期、视口、覆盖层与渲染序列投影，ABI137 承载参与者市场日初 bootstrap 编排，
- * ABI138 承载经济分类流水线与公司日观察装配，ABI139 承载生产公开信号来源组合。
+ * ABI138 承载经济分类流水线与公司日观察装配，ABI139 承载生产公开信号来源组合，
+ * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-22。
@@ -20,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
+import org.sectorbourse.diagnostics.DiagnosticCommandV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapTransportV1;
 import org.sectorbourse.ui.PriceChartCalculationTransportV1;
 import org.sectorbourse.ui.PriceChartProjectionTransportV1;
@@ -432,6 +434,9 @@ public final class SectorBourseNativeBridge {
   /** 无状态组合管理事件、已持久化事件与经济投影的生产公开信号装配 ABI139。 */
   public static final int LIVE_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS = 139;
 
+  /** 无状态解析玩家诊断命令、返回用法、渲染报告与编码紧凑失败摘要的 ABI140。 */
+  public static final int LIVE_OPERATION_RESOLVE_DIAGNOSTICS = 140;
+
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
       ThreadLocal.withInitial(DirectBufferScratch::new);
@@ -443,6 +448,7 @@ public final class SectorBourseNativeBridge {
     PriceChartProjectionTransportV1.bind(SectorBourseNativeBridge::calculatePriceChartProjection);
     ParticipantMarketBootstrapTransportV1.bind(
         SectorBourseNativeBridge::bootstrapParticipantMarketDay);
+    DiagnosticCommandV1.bindNativeTransport(SectorBourseNativeBridge::resolveDiagnostics);
   }
 
   private SectorBourseNativeBridge() {}
@@ -1376,6 +1382,16 @@ public final class SectorBourseNativeBridge {
   public static String assembleEconomyObservation(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION, requestJson);
+  }
+
+  /**
+   * 以纯值方式解析玩家诊断命令、返回用法、渲染报告或编码紧凑失败摘要。
+   *
+   * @param requestJson 严格 camelCase 的 ABI140 无状态请求
+   * @return 闭合诊断结果或稳定协议诊断
+   */
+  public static String resolveDiagnostics(String requestJson) {
+    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_RESOLVE_DIAGNOSTICS, requestJson);
   }
 
   /**

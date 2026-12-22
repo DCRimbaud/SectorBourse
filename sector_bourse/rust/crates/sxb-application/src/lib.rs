@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-21
+//! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -49,6 +49,7 @@ mod company_valuation_gap;
 mod conflict_adaptation;
 mod contract_text;
 mod credit_amount_formatter;
+mod diagnostic_report;
 mod director_training_label_projector;
 mod dividend_ledger;
 mod dividend_ui_projection;
@@ -204,6 +205,11 @@ pub use conflict_adaptation::{
     ConflictAdaptationStateFactV1, ConflictPublicSignalFactV1,
 };
 pub use credit_amount_formatter::{format_credit_amount, CreditAmountFormatModeV1};
+pub use diagnostic_report::{
+    render_compact_failure_diagnostic, render_diagnostic_report, CompactFailureChainErrorV1,
+    CompactFailureDiagnosticTextV1, DiagnosticCommandParseErrorV1, DiagnosticCommandV1,
+    DiagnosticPersistenceStatusV1, DiagnosticSaveEventV1, FailureTypeChainV1,
+};
 pub use director_training_label_projector::{
     project_director_training_labels, project_standard_director_training_labels,
     DirectorTrainingLabelErrorV1, DirectorTrainingLabelV1, DirectorTrainingPricePointV1,
