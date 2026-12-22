@@ -31,7 +31,7 @@
 //!   活动句柄数量只受进程内存约束，已分配但不再活动的句柄由单调高水位识别为关闭；跨线程
 //!   调用只能返回稳定错误，不能替代 Java 平台对象生命周期。
 //!
-//! 最近修改：2026-12-21
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 #[path = "live_runtime_account_snapshot.rs"]
 mod account_snapshot;
@@ -115,6 +115,8 @@ mod official_close;
 mod opening_balance_bootstrap;
 #[path = "live_runtime_order_snapshot.rs"]
 mod order_snapshot;
+#[path = "live_runtime_order_ticket_quantity.rs"]
+mod order_ticket_quantity;
 #[path = "live_runtime_participant_attribution.rs"]
 mod participant_attribution;
 #[path = "live_runtime_participant_day_accumulator.rs"]
@@ -209,6 +211,7 @@ pub(crate) use market_period_return::reference_price_json;
 pub(crate) use market_price_transition::evaluate_json as transition_market_price_json;
 pub(crate) use market_return_presentation::project_json as project_market_return_presentation_json;
 pub(crate) use monthly_dividend_income_projection::project_json as project_monthly_dividend_income_json;
+pub(crate) use order_ticket_quantity::project_json as project_order_ticket_quantity_json;
 pub(crate) use participant_attribution::project_json as project_participant_attribution_json;
 pub(crate) use participant_day_accumulator::accumulate_json as accumulate_participant_day_json;
 pub(crate) use participant_deterministic_signal::project_json as project_participant_signal_json;

@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   回调内会替换经过校验的 owner 克隆，分配量可能偏高；聚合锁、物理代发布和崩溃恢复尚未覆盖。
 //!
-//! 最近修改：2026-12-22
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -32,6 +32,7 @@ use sxb_types::GenerationId;
 
 mod account_valuation;
 mod campaign_start_configuration;
+mod cash_buy_reservation_estimator;
 mod cash_order_ticket_factory;
 mod cash_sellable_quantity;
 mod committed_stock_risk_projection;
@@ -149,6 +150,10 @@ pub use account_valuation::{
 };
 pub use campaign_start_configuration::{
     CampaignStartConfigurationErrorV1, CampaignStartConfigurationV1,
+};
+pub use cash_buy_reservation_estimator::{
+    estimate_cash_buy_reservation, maximum_affordable_cash_buy_quantity,
+    CashBuyReservationEstimateV1,
 };
 pub use cash_order_ticket_factory::{
     create_cash_order_ticket, CashOrderTicketAdvancedSpecInputV1, CashOrderTicketFactoryErrorV1,

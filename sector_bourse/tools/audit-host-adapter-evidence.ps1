@@ -276,6 +276,7 @@ $profileByClass = @{
     'StarsectorMarketConditionObserver' = 'market-condition-observer'
     'StarsectorPublicMarketSignalObserver' = 'campaign-event-observer'
     'CashOrderTicketFactoryV1' = 'rust-projection-adapter'
+    'OrderTicketQuantityProjectionV1' = 'rust-projection-adapter'
     'PriceChartAxisModelV1' = 'rust-projection-adapter'
     'PriceChartAxisScaleV1' = 'rust-projection-adapter'
     'PriceChartCalculationNativeAdapterV1' = 'rust-projection-adapter'

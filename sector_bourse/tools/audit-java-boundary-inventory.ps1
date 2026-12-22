@@ -307,8 +307,8 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP4' 'Starsector wallet API call is a host-only side-effect wrapper and must carry no second ledger or saga state.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.trading') {
-            if (@('CashOrderTicketFactoryV1', 'package-info') -contains $ClassName) {
-                return New-Decision 'host-required' 'WP1' 'ABI134 request serialization, native bridge call, strict response parsing, and immutable DTO reconstruction are thin host adaptation; ticket mappings, validation, stop rounding, and error semantics are computed in Rust.'
+            if (@('CashOrderTicketFactoryV1', 'OrderTicketQuantityProjectionV1', 'package-info') -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'ABI134/143 request serialization, native bridge call, strict response parsing, and immutable DTO reconstruction are thin host adaptation; ticket mappings, quantity rules, reservation math, validation, stop rounding, and error semantics are computed in Rust.'
             }
             return New-Decision 'migrate-rust' 'WP1' 'Order-ticket business rules, validation, pricing, or command construction belong in Rust.'
         }

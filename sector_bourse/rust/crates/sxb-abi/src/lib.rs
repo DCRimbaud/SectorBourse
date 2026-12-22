@@ -27,11 +27,12 @@
 //!   ABI140 以无状态单入口承载玩家诊断命令解析、用法、报告与紧凑失败摘要渲染。
 //!   ABI141 以无状态单入口派生参与者模型 tick 投影、事件应用和闭合规范哈希。
 //!   ABI142 以无状态单入口投影行情周期的回看窗口与 committed 历史样本预算。
+//!   ABI143 以无状态单入口投影订单整数数量规则、现金买入预占与最大可买数量。
 //!
 //! 已知风险：
 //!   大响应仍可能分配大量内存；测试专用影子入口不属于正式存档权威。
 //!
-//! 最近修改：2026-12-22
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 #![allow(unsafe_code)] // 安全性：导出的 JNI 函数必须使用平台 C ABI 属性。
 #![deny(missing_docs)]
@@ -246,6 +247,8 @@ pub const LIVE_BUFFER_OPERATION_RESOLVE_DIAGNOSTICS: jint = 140;
 pub const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK: jint = 141;
 /// ABI142：无状态投影行情周期回看窗口与 committed 历史样本预算。
 pub const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE: jint = 142;
+/// ABI143：无状态投影订单整数数量规则、现金买入预占与最大可买数量。
+pub const LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY: jint = 143;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -884,6 +887,12 @@ fn dispatch_live_runtime_buffer_operation_inner(
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY if handle_id == 0 => Ok(
+            live_runtime_handle::project_order_ticket_quantity_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION if handle_id == 0 => {
             Ok(live_runtime_handle::project_market_return_presentation_json(request))
         }
@@ -1442,6 +1451,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE,
         LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION,
         LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME,
+        LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY,
         LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION,
         LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_DERIVED_TICK,
         LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW,
@@ -1957,6 +1967,30 @@ mod tests {
                 1,
                 LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE,
                 r#"{"period":"YEAR"}"#,
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
+    }
+
+    #[test]
+    fn order_ticket_quantity_uses_stateless_abi_143() {
+        assert_eq!(LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY, 143);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY
+        ));
+        let response = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY,
+            r#"{"schemaVersion":1,"side":"BUY","lotSizeUnits":100,"quantityUnits":100,"rawMaximumUnits":44444}"#,
+        )
+        .expect("order ticket quantity response");
+        assert!(response.contains("\"status\":\"PROJECTED\""));
+        assert!(response.contains("\"boundedMaximumBuyQuantityUnits\":44400"));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_PROJECT_ORDER_TICKET_QUANTITY,
+                r#"{"schemaVersion":1,"side":"BUY","lotSizeUnits":100,"quantityUnits":100}"#,
             ),
             Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
         );

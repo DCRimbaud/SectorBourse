@@ -13,6 +13,7 @@ mod day_state;
 mod fill_evidence;
 mod impact_policy;
 mod instrument;
+mod liquidity_impact_cost;
 mod market_day_open_observation;
 mod market_day_open_quote;
 mod market_lane_state;
@@ -33,6 +34,12 @@ pub use impact_policy::FillImpactProjectionV1;
 pub use impact_policy::FillImpactTransitionPolicyV1;
 pub use instrument::{
     InstrumentKind, InstrumentSpec, MarketBaseSnapshot, SettlementMode, VolatilityState,
+};
+pub use liquidity_impact_cost::{
+    liquidity_impact_average_execution_impact, liquidity_impact_curve_amplitude_bps,
+    liquidity_impact_impacted_price, liquidity_impact_pressure_after_fill,
+    liquidity_impact_pressure_after_fill_with_amplitude,
+    LIQUIDITY_IMPACT_CURVE_AMPLITUDE_MINOR_UNITS, LIQUIDITY_IMPACT_MODEL_ID,
 };
 pub use market_day_open_observation::{
     MarketDayOpenFrozenLaneV1, MarketDayOpenLaneObservationV1, MarketDayOpenLiquidityPolicyV1,

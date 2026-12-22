@@ -11,7 +11,7 @@
  * ABI140 承载玩家只读诊断命令解析、用法、报告与紧凑失败摘要渲染，ABI141 承载参与者派生 tick 投影。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -442,6 +442,9 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态投影行情周期回看窗口与 committed 历史样本预算的 ABI142。 */
   public static final int LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE = 142;
+
+  /** 无状态投影订单整数数量规则、现金买入预占与最大可买数量的 ABI143。 */
+  public static final int LIVE_OPERATION_PROJECT_ORDER_TICKET_QUANTITY = 143;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1632,6 +1635,17 @@ public final class SectorBourseNativeBridge {
   public static String projectMarketPerformancePeriodProfile(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD_PROFILE, requestJson);
+  }
+
+  /**
+   * 以纯值方式投影订单整数数量规则、现金买入预占与最大可买数量。
+   *
+   * @param requestJson 严格 camelCase 的方向、整手、数量、上限和现金预占参数
+   * @return 闭合只读投影或稳定诊断
+   */
+  public static String projectOrderTicketQuantity(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_PROJECT_ORDER_TICKET_QUANTITY, requestJson);
   }
 
   /**

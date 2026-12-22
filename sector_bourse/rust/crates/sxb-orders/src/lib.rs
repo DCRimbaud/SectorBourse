@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   当前覆盖现金、保证金多头和空头开仓委托预占；空头成交、商品、基金和高级订单执行不在本 crate。
 //!
-//! 最近修改：2026-12-08 04:07:21 +08:00
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -26,6 +26,7 @@ mod execution;
 mod observation;
 mod order;
 mod policy;
+mod quantity_rules;
 mod reservation;
 mod result;
 mod scheduler;
@@ -59,6 +60,10 @@ pub use execution::{
 pub use observation::ObservationKeyV1;
 pub use order::OrderV2;
 pub use policy::OrderReservationPolicyV1;
+pub use quantity_rules::{
+    bounded_maximum_buy_quantity, executable_quantity, is_valid_quantity, maximum_buy_quantity,
+    minimum_quantity, normalize_requested_quantity, quantity_step,
+};
 pub use reservation::ReservationV1;
 pub use result::{AdvancedExpirySweepResultV1, OcoPairResultV1, OrderResultV1};
 pub use scheduler::{
