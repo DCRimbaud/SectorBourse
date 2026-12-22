@@ -12,7 +12,7 @@
 //! 已知风险：
 //!   排序、去重和跨对象引用必须与 owner 构造器保持一致。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-22 23:11:17 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -393,47 +393,14 @@ struct SettlementEntryDto {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settlement_codec_corruption_matrix::{canonical_round_trip, exercise_codec};
     use serde_json::Value;
     use std::error::Error;
-    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     const SNAPSHOT_JSON: &str =
         include_str!("../../../fixtures/settlement/termination-store-snapshot-v1.json");
     const SNAPSHOT_HASH: &str = "0fbdd4ff15b4ee75e719d845839219fd4106428fe05cc79c1b28c8d80b56a9f5";
     const EMPTY_HASH: &str = "b7652e1a7163bbec00bef5576ccafe04efd608087ce8f03dfbd5475b2c581ba1";
-    const FIXED_SEED: u64 = 0x5342_5345_5454_4c31;
-    const CASES_PER_OPERATION: usize = 128;
-
-    struct FixedSeedRng {
-        state: u64,
-    }
-
-    impl FixedSeedRng {
-        const fn new(seed: u64) -> Self {
-            Self { state: seed }
-        }
-
-        fn next_u64(&mut self) -> u64 {
-            self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-            let mut value = self.state;
-            value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-            value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-            value ^ (value >> 31)
-        }
-
-        fn bounded(&mut self, upper: usize) -> usize {
-            if upper <= 1 {
-                return 0;
-            }
-            let Ok(divisor) = u64::try_from(upper) else {
-                return 0;
-            };
-            let Some(remainder) = self.next_u64().checked_rem(divisor) else {
-                return 0;
-            };
-            usize::try_from(remainder).unwrap_or(0)
-        }
-    }
 
     fn first_string<'a>(root: &'a Value, field: &str) -> Result<&'a str, Box<dyn Error>> {
         root.get(field)
@@ -441,129 +408,6 @@ mod tests {
             .and_then(|values| values.first())
             .and_then(Value::as_str)
             .ok_or_else(|| format!("fixture field {field} has no first string").into())
-    }
-
-    fn canonical_round_trip<T>(
-        decoded: Result<T, SettlementError>,
-        encode: impl FnOnce(&T) -> Result<String, SettlementError>,
-    ) -> Result<String, String> {
-        let value = decoded.map_err(|error| error.to_string())?;
-        encode(&value).map_err(|error| error.to_string())
-    }
-
-    fn assert_safe_canonical<F>(label: &str, source: &str, decode: &F) -> Result<(), Box<dyn Error>>
-    where
-        F: Fn(&str) -> Result<String, String>,
-    {
-        match catch_unwind(AssertUnwindSafe(|| decode(source))) {
-            Ok(Err(_)) => Ok(()),
-            Ok(Ok(encoded)) if encoded == source => Ok(()),
-            Ok(Ok(_)) => Err(format!(
-                "{label}: mutated settlement payload was accepted noncanonically"
-            )
-            .into()),
-            Err(_) => Err(format!("{label}: settlement codec panicked on corrupted input").into()),
-        }
-    }
-
-    fn seed_for(name: &str) -> u64 {
-        name.bytes().fold(FIXED_SEED, |seed, byte| {
-            seed.rotate_left(5) ^ u64::from(byte)
-        })
-    }
-
-    fn exercise_codec<F>(name: &str, source: &str, decode: F) -> Result<(), Box<dyn Error>>
-    where
-        F: Fn(&str) -> Result<String, String>,
-    {
-        if !source.is_ascii() {
-            return Err(format!("{name}: canonical fixture is not ASCII").into());
-        }
-        match decode(source) {
-            Ok(encoded) if encoded == source => {}
-            Ok(_) => return Err(format!("{name}: canonical fixture rejected on re-encode").into()),
-            Err(error) => {
-                return Err(format!("{name}: canonical fixture was rejected: {error}").into());
-            }
-        }
-
-        for end in 0..source.len() {
-            let prefix = source
-                .get(..end)
-                .ok_or_else(|| format!("{name}: truncation boundary escaped source"))?;
-            assert_safe_canonical(&format!("{name}/truncate/end={end}"), prefix, &decode)?;
-        }
-
-        let base = seed_for(name);
-        let operations = [
-            (base ^ 0x4249_545f_464c_4950, "bit-flip"),
-            (base ^ 0x5245_504c_4143_4531, "replace"),
-            (base ^ 0x494e_5345_5254_3031, "insert"),
-            (base ^ 0x4445_4c45_5445_3031, "delete"),
-        ];
-        for (seed, operation) in operations {
-            let mut rng = FixedSeedRng::new(seed);
-            for case_index in 0..CASES_PER_OPERATION {
-                let mut bytes = source.as_bytes().to_vec();
-                let detail = match operation {
-                    "bit-flip" => {
-                        let offset = rng.bounded(bytes.len());
-                        let bit = u8::try_from(rng.bounded(7))?;
-                        let target = bytes
-                            .get_mut(offset)
-                            .ok_or_else(|| format!("{name}: bit-flip offset escaped"))?;
-                        *target ^= 1u8 << bit;
-                        format!("offset={offset}/bit={bit}")
-                    }
-                    "replace" => {
-                        let offset = rng.bounded(bytes.len());
-                        let target = bytes
-                            .get_mut(offset)
-                            .ok_or_else(|| format!("{name}: replace offset escaped"))?;
-                        let mut replacement = 0x21_u8
-                            .checked_add(u8::try_from(rng.bounded(94))?)
-                            .ok_or("replacement byte escaped ASCII")?;
-                        if replacement == *target {
-                            replacement = if replacement == 0x7e {
-                                0x21
-                            } else {
-                                replacement
-                                    .checked_add(1)
-                                    .ok_or("alternate replacement escaped ASCII")?
-                            };
-                        }
-                        *target = replacement;
-                        format!("offset={offset}/byte={replacement:#04x}")
-                    }
-                    "insert" => {
-                        let offset = rng.bounded(bytes.len().saturating_add(1));
-                        let replacement = 0x21_u8
-                            .checked_add(u8::try_from(rng.bounded(94))?)
-                            .ok_or("inserted byte escaped ASCII")?;
-                        bytes.insert(offset, replacement);
-                        format!("offset={offset}/byte={replacement:#04x}")
-                    }
-                    "delete" => {
-                        let offset = rng.bounded(bytes.len());
-                        let removed = bytes.remove(offset);
-                        format!("offset={offset}/removed={removed:#04x}")
-                    }
-                    _ => {
-                        return Err(
-                            format!("{name}: unknown mutation operation {operation}").into()
-                        );
-                    }
-                };
-                let mutated = String::from_utf8(bytes)
-                    .map_err(|error| format!("{name}/{operation}/{detail}: {error}"))?;
-                assert_safe_canonical(
-                    &format!("{name}/{operation}/case={case_index}/{detail}"),
-                    &mutated,
-                    &decode,
-                )?;
-            }
-        }
-        Ok(())
     }
 
     #[test]
@@ -656,6 +500,16 @@ mod tests {
     }
 
     #[test]
+    fn settlement_entry_codec_stays_canonical_or_rejects_fixed_seed_corruption(
+    ) -> Result<(), Box<dyn Error>> {
+        let root: Value = serde_json::from_str(SNAPSHOT_JSON.trim_end_matches(['\r', '\n']))?;
+        let entry = first_string(&root, "settlement_entries")?;
+        exercise_codec("settlement-entry", entry, |source| {
+            canonical_round_trip(decode_settlement_entry(source), encode_settlement_entry)
+        })
+    }
+
+    #[test]
     fn complete_snapshot_matches_java_canonical_fixture() -> Result<(), Box<dyn std::error::Error>>
     {
         let source = SNAPSHOT_JSON.trim_end_matches(['\r', '\n']);
@@ -702,6 +556,12 @@ mod tests {
             decode_termination_store_snapshot(&encoded)?.state_hash(),
             EMPTY_HASH
         );
+        exercise_codec("store-snapshot/empty", &encoded, |source| {
+            canonical_round_trip(
+                decode_termination_store_snapshot(source),
+                encode_termination_store_snapshot,
+            )
+        })?;
         Ok(())
     }
 

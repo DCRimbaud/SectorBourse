@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   DEFERRED、REJECTED、CONFLICT 和 RECOVERY_REQUIRED 不得被解释为成功结算。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-22 23:11:17 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
 
@@ -214,6 +214,7 @@ impl From<&TerminationSettlementResultV1> for ResultDto {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settlement_codec_corruption_matrix::{canonical_round_trip, exercise_codec};
 
     #[test]
     fn all_result_outcomes_round_trip_exactly() -> Result<(), Box<dyn std::error::Error>> {
@@ -255,6 +256,61 @@ mod tests {
         let applied = encode_termination_settlement_result(&applied)?;
         let missing_batch = applied.replacen("\"batch_id\":\"batch-a\"", "\"batch_id\":null", 1);
         assert!(decode_termination_settlement_result(&missing_batch).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn all_result_shapes_stay_canonical_or_reject_fixed_seed_corruption(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let outcomes = [
+            (
+                "settlement-result/applied",
+                TerminationSettlementResultV1::applied(
+                    "batch-a".to_owned(),
+                    "cashflow-a".to_owned(),
+                    "queue-a".to_owned(),
+                ),
+            ),
+            (
+                "settlement-result/replayed",
+                TerminationSettlementResultV1::replayed(
+                    "batch-a".to_owned(),
+                    "cashflow-a".to_owned(),
+                    "queue-a".to_owned(),
+                ),
+            ),
+            (
+                "settlement-result/deferred",
+                TerminationSettlementResultV1::deferred(
+                    TerminationSettlementReasonCodeV1::NoLiquidity,
+                ),
+            ),
+            (
+                "settlement-result/rejected",
+                TerminationSettlementResultV1::rejected(
+                    TerminationSettlementReasonCodeV1::ActiveOrders,
+                ),
+            ),
+            (
+                "settlement-result/conflict",
+                TerminationSettlementResultV1::conflict(),
+            ),
+            (
+                "settlement-result/recovery-required",
+                TerminationSettlementResultV1::recovery_required(
+                    "owner evidence unavailable".to_owned(),
+                )?,
+            ),
+        ];
+        for (name, outcome) in outcomes {
+            let encoded = encode_termination_settlement_result(&outcome)?;
+            exercise_codec(name, &encoded, |source| {
+                canonical_round_trip(
+                    decode_termination_settlement_result(source),
+                    encode_termination_settlement_result,
+                )
+            })?;
+        }
         Ok(())
     }
 }

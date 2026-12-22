@@ -6,7 +6,7 @@
 //! 本模块只提供值和编解码，不执行结算、不写 StateStore、不访问游戏 API、不修改公司生命周期，
 //! 也不选择活动 generation。物理发布、JNI 接线和崩溃恢复由外层组合根与适配器负责。
 //!
-//! 最近修改：2026-12-19 15:26:51 +08:00
+//! 最近修改：2026-12-22 23:11:17 +08:00
 
 #![deny(missing_docs)]
 
@@ -22,6 +22,8 @@ const SNAPSHOT_DOMAIN: &str = "termination-event-snapshot-v1";
 const SCHEMA_VERSION: u32 = 1;
 const CANONICAL_ENCODING_VERSION: u32 = 1;
 
+#[cfg(test)]
+mod settlement_codec_corruption_matrix;
 mod termination_batch_cashflow_binding;
 mod termination_execution_batch;
 mod termination_execution_batch_codec;
@@ -526,6 +528,7 @@ fn require_non_negative(value: Money) -> Result<Money, SettlementError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settlement_codec_corruption_matrix::{canonical_round_trip, exercise_codec};
 
     const FIXTURE: &str =
         include_str!("../../../fixtures/settlement/termination-event-snapshot-v1.properties");
@@ -563,5 +566,26 @@ mod tests {
             "\"termination_fee_minor_units\":250001",
         );
         assert!(decode_termination_event_snapshot(&changed).is_err());
+    }
+
+    #[test]
+    fn event_snapshot_stays_canonical_or_rejects_fixed_seed_corruption(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let source = JSON.trim_end_matches(['\r', '\n']);
+        exercise_codec("event-snapshot", source, |candidate| {
+            canonical_round_trip(
+                decode_termination_event_snapshot(candidate),
+                encode_termination_event_snapshot,
+            )
+        })?;
+
+        let empty = TerminationEventSnapshotV1::empty()?;
+        let encoded = encode_termination_event_snapshot(&empty)?;
+        exercise_codec("event-snapshot/empty", &encoded, |candidate| {
+            canonical_round_trip(
+                decode_termination_event_snapshot(candidate),
+                encode_termination_event_snapshot,
+            )
+        })
     }
 }
