@@ -325,6 +325,14 @@ function Get-MaxBoundaryRecords {
             } elseif ($pathAndName -match 'rust/crates/sxb-application/src/company_catalog_lifecycle_migration\.rs::MAX_COMPANY_ID_LENGTH$') {
                 $classification = 'domain-policy'
                 $reason = 'This validates one company identifier field rather than capping a stored company collection.'
+            } elseif (
+                $pathAndName -match 'rust/crates/sxb-application/src/(participant_market_bootstrap\.rs::MAX_SIGNAL_EXPIRY_DAYS|pending_public_events\.rs::MAX_(STABLE_ID_LENGTH|COMMODITY_ID_LENGTH)|public_market_signal_sources\.rs::RATE_UNIT_MAX)$' -or
+                $pathAndName -match 'rust/crates/sxb-legacy-snapshot-import/src/legacy_participant_context\.rs::(UNIT_INTERVAL_MAX|QUANTITY_MAX)$' -or
+                $pathAndName -match 'src/main/java/org/sectorbourse/ui/PriceChartCalculationNativeAdapterV1\.java::MAX_RATIO_BITS$' -or
+                $pathAndName -match 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeOperationContextV1\.java::MAX_U32$'
+            ) {
+                $classification = 'domain-policy'
+                $reason = 'This validates one gameplay duration, identifier, rate, quantity, floating-point ratio, or protocol counter field rather than a retained business collection.'
             } elseif ($pathAndName -match 'rust/crates/sxb-sim/src/domain\.rs::(DEFAULT_MAX_ACTIVE_ORDERS|MAX_SIM_PRICE_RAW)$') {
                 $classification = 'domain-policy'
                 $reason = 'This is an explicit offline simulation scenario parameter or input-price validity boundary, not a retained production-state cap.'
@@ -345,6 +353,16 @@ function Get-MaxBoundaryRecords {
             } elseif ($symbol -in @('MAX_SECTOR_CODE_LENGTH', 'POLICY_VERSION_MAXIMUM_CODE_UNITS')) {
                 $classification = 'domain-policy'
                 $reason = 'This bounds a stable sector-code or policy-version input field rather than total business state.'
+            } elseif (
+                $pathAndName -match 'rust/crates/sxb-application/src/price_chart_viewports\.rs::(PRICE_CHART_PRICE_VIEWPORT_MAX_ZOOM|MAX_CENTER_OFFSET_RATIO)$'
+            ) {
+                $classification = 'viewport'
+                $reason = 'This bounds one transient chart viewport zoom or center offset; it does not cap or truncate market history.'
+            } elseif (
+                $pathAndName -match 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/diagnostics/StarsectorCampaignDiagnosticsV1\.java::MAX_EMITTED_DETAILS$'
+            ) {
+                $classification = 'viewport'
+                $reason = 'This bounds a clearable in-memory diagnostic deduplication window and never truncates authoritative business state.'
             } elseif ($symbol -match '^(MAX_VISIBLE_|MAX_INDUSTRY_NAMES_PER_MARKET_LIMIT$)' -or (
                     $isUiPath -and $symbol -match '(VISIBLE|ROWS|COLS|WIDTH|HEIGHT|SPACING|ZOOM|TOAST|GRID|COLUMN|FILTERS|TICKS|HISTORY_DAYS|EVENTS|SOURCES|CENTER_OFFSET|MAX_BODY|VOLUME_BAR|NAMES|TARGET_COMPANIES|CORNER_RADIUS|TOP_MAX|BOTTOM_MAX|GLASS_.*ALPHA|HISTORY_SIZE|INDEX_LEVELS|PRICE_HISTORY|VALUE_LENGTH|TOOLTIP_LENGTH|MAX_EVENTS)' -or
                     $symbol -match '^(MAX_TABS|MAX_CONTROLS|MAX_ROW_CELLS|MAX_RECENT_CLEAN_MARKS|MAX_RECENT_PRICE_SAMPLES|MAX_DISPLAY_HISTORY_SAMPLES|MAX_TARGET_COMPANIES|MAX_INDEX_LEVELS|MAX_PRICE_HISTORY|MAX_PRICE_HISTORY_READ_SAMPLES|MAX_PRICE_HISTORY_PAGE_SAMPLES|MAX_CORNER_RADIUS|TOP_MAX|BOTTOM_MAX)$')
@@ -354,6 +372,11 @@ function Get-MaxBoundaryRecords {
             } elseif ($symbol -match '^(MAX_TOTAL_JAVA_CHARS|DEFAULT_MAX_TOTAL_JAVA_CHARS)$') {
                 $classification = 'forbidden-business-capacity'
                 $reason = 'This is the four-million-character total save rejection budget scheduled for deletion.'
+            } elseif (
+                $pathAndName -match 'src/main/java/org/sectorbourse/ui/PriceChartCalculationNativeAdapterV1\.java::MAX_JSON_DEPTH$'
+            ) {
+                $classification = 'transport'
+                $reason = 'This bounds one strict JSON response parser nesting depth rather than business data retention.'
             } elseif ($symbol -match '^MAX_(DIVIDEND_(ACTIONS|CLAIMS|PAYMENT_RECEIPTS|PAYMENT_ITEMS|RECEIPTS)|ORDERS|RECORDS|NAV_SNAPSHOTS_PER_FUND|FUNDS|COMMODITY_(POSITIONS|INTENTS|RECEIPTS|MARKS|EXPIRIES)|QUOTE_(READ_SERIES|MARKETS_PER_OBSERVATION|COMMODITIES|HISTORY_DAYS)|CIRCUIT_BREAKER_EVIDENCE|INDEX_COMPONENTS|INTENTS|IPO_APPLICATION_BOOK_APPLICATIONS|PRODUCT_INDEX_DEFINITIONS|CURRENT_COMMODITY_CONTRACTS|MARK_CONTRACTS|FACILITIES|SIGNALS|SOURCES|ENTRIES|ACCOUNT_IDENTITIES|COMPONENTS)(_V1)?$') {
                 $classification = 'forbidden-business-capacity'
                 $reason = 'This bounds a persistent business, participant, market, or historical collection total and is migration debt unless later proven to be a transport chunk.'
