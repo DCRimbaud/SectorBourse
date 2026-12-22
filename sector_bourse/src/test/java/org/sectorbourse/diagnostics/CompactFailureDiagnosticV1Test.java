@@ -101,8 +101,7 @@ class CompactFailureDiagnosticV1Test {
         });
 
     assertEquals(
-        "SXB1|E=TEST|C=CTX|X=RE|D=0",
-        CompactFailureDiagnosticV1.format("LONG", "chain", head));
+        "SXB1|E=TEST|C=CTX|X=RE|D=0", CompactFailureDiagnosticV1.format("LONG", "chain", head));
     assertEquals(4, causeReads.get());
     String type =
         "\"org.sectorbourse.diagnostics.CompactFailureDiagnosticV1Test$CountingChainThrowable\"";

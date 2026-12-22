@@ -94,8 +94,7 @@ public final class CompactFailureDiagnosticV1 {
       if (index > 0) {
         encodedTypes.append(',');
       }
-      encodedTypes.append(
-          DiagnosticCommandV1.encodeJsonString(trail[index].getClass().getName()));
+      encodedTypes.append(DiagnosticCommandV1.encodeJsonString(trail[index].getClass().getName()));
     }
     encodedTypes.append(']');
     return "{"
