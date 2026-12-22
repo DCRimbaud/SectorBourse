@@ -1,8 +1,9 @@
 /*
  * 职责：读取公司目录 CSV 与合并设置，并把 Rust ABI129 返回的玩家名称覆盖应用到只读目录条目。
- * 边界：只做宿主 CSV 读取、缓存和 DTO 映射，不保存公司编号到设置键的映射，也不解析名称。
+ * 边界：只做宿主 CSV 读取、会话独占缓存和 DTO 映射，不保存公司编号到设置键的映射，也不解析名称。
  * 失败语义：CSV 读取失败返回空目录；名称覆盖读取或投影失败时保留目录原名。
- * 生命周期：进程内缓存成功目录；开发重载时允许显式清除缓存。
+ * 生命周期：缓存由当前 Campaign 会话持有，在安装、替换、F8 和关闭时随会话释放；无会话调用不缓存。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.settings;
 
@@ -12,6 +13,7 @@ import java.util.List;
 import org.apache.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 import org.sectorbourse.adapters.starsector.settings.StarsectorPlayerSettingsPolicyProjectionV1.CompanyCatalogOverridesPolicyV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -22,29 +24,24 @@ public final class CompanyCatalogSettings {
   private static final String CATALOG_PATH = "data/config/sector_bourse/company_catalog.csv";
   private static final String SETTINGS_PATH = "data/config/sector_bourse/settings.json";
   private static final Logger LOG = Global.getLogger(CompanyCatalogSettings.class);
-  private static volatile CompanyCatalogV1 cached;
 
   private CompanyCatalogSettings() {}
 
-  /** 返回当前目录；成功读取后缓存，失败时返回空目录。 */
+  /** 返回当前会话目录；成功读取后缓存，无会话时直接读取，失败时返回空目录。 */
   public static CompanyCatalogV1 load() {
-    CompanyCatalogV1 current = cached;
-    if (current != null) {
-      return current;
+    CacheV1 cache = SectorBourseModPlugin.currentCampaignCompanyCatalogCache();
+    if (cache != null) {
+      return cache.load();
     }
-    synchronized (CompanyCatalogSettings.class) {
-      current = cached;
-      if (current == null) {
-        current = read();
-        cached = current;
-      }
-      return current;
-    }
+    return read();
   }
 
-  /** 清除缓存，供开发重载后重新读取 CSV。 */
+  /** 清除当前会话缓存，供终端重开或调试刷新重新读取 CSV。 */
   public static void invalidate() {
-    cached = null;
+    CacheV1 cache = SectorBourseModPlugin.currentCampaignCompanyCatalogCache();
+    if (cache != null) {
+      cache.invalidate();
+    }
   }
 
   private static CompanyCatalogV1 read() {
@@ -107,6 +104,45 @@ public final class CompanyCatalogSettings {
     } catch (RuntimeException failure) {
       LOG.warn("[SXB][CATALOG] Company display override validation failed.", failure);
       return entries;
+    }
+  }
+
+  /** 单个 Campaign 会话独占的公司目录缓存；关闭后释放目录并拒绝复活。 */
+  public static final class CacheV1 implements AutoCloseable {
+    private final Object lock = new Object();
+    private CompanyCatalogV1 value;
+    private volatile boolean closed;
+
+    public CompanyCatalogV1 load() {
+      synchronized (lock) {
+        if (closed) {
+          throw new IllegalStateException("campaign company catalog cache is closed");
+        }
+        if (value == null) {
+          value = read();
+        }
+        return value;
+      }
+    }
+
+    public void invalidate() {
+      synchronized (lock) {
+        if (!closed) {
+          value = null;
+        }
+      }
+    }
+
+    public boolean isClosed() {
+      return closed;
+    }
+
+    @Override
+    public void close() {
+      synchronized (lock) {
+        closed = true;
+        value = null;
+      }
     }
   }
 }

@@ -72,8 +72,13 @@ $profiles = [ordered]@{
     }
     'diagnostic-log' = [ordered]@{
         threadModel = 'Caller thread serializes dedupe state; logging never launches background work.'
-        lifecycle = 'Campaign-scoped diagnostic switches and a bounded 256-entry dedupe set; no business or save authority.'
-        failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state.'
+        lifecycle = 'Campaign-scoped diagnostic switches and a bounded 256-entry dedupe set; host logger calls pass through a stateless failure boundary; no business or save authority.'
+        failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state; isolated host logger failures increment only the current campaign counter.'
+    }
+    'host-log-boundary' = [ordered]@{
+        threadModel = 'Campaign owner thread forwards already formatted diagnostic text and an optional failure synchronously to the caller-supplied host logger.'
+        lifecycle = 'Stateless boundary with no logger, session, or business field; failure counts are written only into the campaign diagnostics instance passed by the caller.'
+        failureSemantics = 'Host logger runtime, linkage, assertion, or stack-overflow failures are isolated and counted; fatal virtual-machine failures and ThreadDeath still propagate, and logging never changes financial state.'
     }
     'rust-projection-adapter' = [ordered]@{
         threadModel = 'Campaign owner thread; deterministic request/response and production public-signal adapters spawn no workers.'
@@ -196,8 +201,8 @@ $profiles = [ordered]@{
         failureSemantics = 'Install failure closes the partial session; closed sessions are never returned by lookup; missing or rejected bindings fail closed without retaining cross-campaign state.'
     }
     'settings-overlay' = [ordered]@{
-        threadModel = 'Game startup/caller thread merges optional external settings into the shared JSON configuration read path.'
-        lifecycle = 'Produces a process-level read snapshot over the JSON base; never writes save schema, ledger, or runtime state.'
+        threadModel = 'Campaign/caller thread merges optional external settings into the shared JSON configuration read path under the current session cache lock.'
+        lifecycle = 'Produces a session-owned read snapshot over the JSON base, released on session replacement, F8 reload, or close; calls without an active session stay uncached and never write save schema, ledger, or runtime state.'
         failureSemantics = 'Missing API, class-load failure, missing field, or type mismatch keeps the original JSON value and does not block game startup.'
     }
     'foreign-entry-guard' = [ordered]@{
@@ -206,8 +211,8 @@ $profiles = [ordered]@{
         failureSemantics = 'Unavailable loader, linkage failure, or cleanup exception logs a warning and skips; the mod JSON fallback remains independent.'
     }
     'settings-registrar' = [ordered]@{
-        threadModel = 'Application load main thread registers the player settings surface exactly once.'
-        lifecycle = 'Process-scoped LunaLib registration; model, save schema, ledger, and runtime state are deliberately excluded.'
+        threadModel = 'Application load main thread synchronously registers or idempotently refreshes the player settings surface.'
+        lifecycle = 'LunaLib owns per-(modId, fieldId) entries; this adapter retains no process registration flag, and model, save schema, ledger, and runtime state are deliberately excluded.'
         failureSemantics = 'Missing or incompatible LunaLib and registration failure log only; the JSON fallback configuration continues to work.'
     }
     'wallet-host' = [ordered]@{
@@ -261,6 +266,7 @@ $profileByClass = @{
     'TradingTerminalAbility' = 'ui-entry'
     'RuntimePerformanceTelemetryV1' = 'performance-telemetry'
     'SectorBourseDiagnosticLog' = 'diagnostic-log'
+    'StarsectorHostLogBoundaryV1' = 'host-log-boundary'
     'StarsectorCampaignDiagnosticsV1' = 'campaign-session-owner'
     'StarsectorIndustryDisruptionValuationPortV1' = 'rust-projection-adapter'
     'StarsectorEconomyCompanyProjectionAdapterV1' = 'rust-projection-adapter'

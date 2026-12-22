@@ -1,7 +1,7 @@
 /*
  * 职责：静态验证可加载 Mod 入口、Ability/Plugin、adapter 窄边界和本地化目录契约。
  * 边界：测试只读取源码与资源，不启动游戏或访问正式存档；任一入口或键集合漂移都应在此失败。
- * 最近修改：2026-12-22。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.integration;
 
@@ -293,8 +293,7 @@ class GameEntryContractTest {
     assertTrue(route.contains("openNumericInput(NumericInputTarget.QUANTITY)"));
     assertTrue(route.contains("openNumericInput(NumericInputTarget.PRICE)"));
     assertTrue(route.contains("workstationInspectorOpen = true"));
-    assertTrue(
-        commodityDialog.contains("if (TradingTerminalSessionController.STOCK_ONLY_PRODUCT_SCOPE)"));
+    assertTrue(commodityDialog.contains("if (session.stockOnlyProductScope)"));
   }
 
   @Test

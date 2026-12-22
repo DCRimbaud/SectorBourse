@@ -1,9 +1,10 @@
 /*
- * 职责：在外部设置 API 可选存在时，把玩家保存的字段覆盖到 SXB 的共享 JSON 配置副本。
- * 输入/输出：基础 JSONObject 输出已合并外部设置值的进程级只读快照；字段映射集中在本类。
+ * 职责：在外部设置 API 可选存在时，把玩家保存的字段覆盖到 SXB 的共享 JSON 配置副本，并提供会话独占缓存。
+ * 输入/输出：基础 JSONObject 输出已合并外部设置值的只读快照；字段映射集中在本类。
  * 失败语义：外部设置 API 缺失、类加载失败、字段缺失或类型错误时保持 JSON 原值，不阻断游戏。
- * 边界：只处理玩家呈现和已实现策略字段；测试模式、SAVE schema、账本和运行时状态不进入配置桥。
- * 最近修改：2026-12-11。
+ * 边界：缓存由当前 Campaign 会话持有并在替换/F8/关闭时清理；无会话调用不保留进程级副本。
+ * 线程/生命周期：缓存读写由实例锁串行化；关闭后的缓存拒绝后续读取且不释放后复用。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.settings;
 
@@ -19,6 +20,7 @@ import lunalib.lunaSettings.LunaSettings;
 import org.apache.log4j.Logger;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.sectorbourse.adapters.starsector.SectorBourseModPlugin;
 
 /** 将可选外部玩家设置叠加到共享 JSON 配置。 */
 public final class LunaSettingsBridge {
@@ -26,15 +28,6 @@ public final class LunaSettingsBridge {
   public static final String MOD_ID = "sector_bourse";
 
   private static final Logger LOG = Global.getLogger(LunaSettingsBridge.class);
-  private static final Object CACHE_LOCK = new Object();
-
-  /**
-   * 合并后的设置只缓存一份。市场时钟、公司和钱包代码都会频繁读取同一份配置；如果每次调用都走 getMergedJSONForMod，游戏会在运行期间反复解析磁盘 JSON，直接拖慢主线程。
-   */
-  private static volatile String cachedPath;
-
-  /** 与 cachedPath 对应的只读合并结果；调用方不得修改返回对象。 */
-  private static volatile JSONObject cachedMerged;
 
   private static final List<FieldSpec> FIELDS =
       Collections.unmodifiableList(
@@ -70,39 +63,35 @@ public final class LunaSettingsBridge {
   private LunaSettingsBridge() {}
 
   /**
-   * 读取游戏合并 JSON 并返回进程级只读快照。
+   * 读取游戏合并 JSON 并返回当前会话只读快照；无活动会话时直接读取且不缓存。
    *
    * <p>调用方只能使用 opt/get 读取，禁止 put/remove 或把对象暴露给会修改它的代码。缓存失效时替换引用，不修改旧快照。
    */
   @SuppressFBWarnings(
       value = "MS_EXPOSE_REP",
       justification =
-          "Returned JSON is a process-wide read-only settings snapshot; callers only use opt/get.")
+          "Returned JSON is a session-owned read-only settings snapshot; callers only use opt/get.")
   public static JSONObject load(String path) throws IOException, JSONException {
     Objects.requireNonNull(path, "path");
-    JSONObject cached = cachedMerged;
-    if (cached != null && path.equals(cachedPath)) {
-      return cached;
+    CacheV1 cache = SectorBourseModPlugin.currentCampaignSettingsCache();
+    if (cache != null) {
+      return cache.load(path);
     }
-    synchronized (CACHE_LOCK) {
-      cached = cachedMerged;
-      if (cached != null && path.equals(cachedPath)) {
-        return cached;
-      }
-      JSONObject base = Global.getSettings().getMergedJSONForMod(path, MOD_ID);
-      JSONObject merged = overlay(base, directSource());
-      cachedPath = path;
-      cachedMerged = new JSONObject(merged.toString());
-      return cachedMerged;
+    return loadUncached(path);
+  }
+
+  /** 丢弃当前会话设置缓存；终端重新打开时调用，使外部设置修改可见。 */
+  public static void invalidate() {
+    CacheV1 cache = SectorBourseModPlugin.currentCampaignSettingsCache();
+    if (cache != null) {
+      cache.invalidate();
     }
   }
 
-  /** 丢弃进程内设置缓存。终端重新打开和 Mod 重新装配时调用，使外部设置修改可见；运行中的市场状态不会因为这里刷新而自动热重载，仍需遵守各模块原有生命周期。 */
-  public static void invalidate() {
-    synchronized (CACHE_LOCK) {
-      cachedPath = null;
-      cachedMerged = null;
-    }
+  private static JSONObject loadUncached(String path) throws IOException, JSONException {
+    JSONObject base = Global.getSettings().getMergedJSONForMod(path, MOD_ID);
+    JSONObject merged = overlay(base, directSource());
+    return new JSONObject(merged.toString());
   }
 
   /** 测试和边界适配使用的纯覆盖函数，不访问游戏或外部设置 API。 */
@@ -298,6 +287,57 @@ public final class LunaSettingsBridge {
     @Override
     public Optional<Object> read(String lunaKey, ValueType type) {
       return Optional.empty();
+    }
+  }
+
+  /** 单个 Campaign 会话独占的合并设置缓存；关闭后清空内容并拒绝继续读取。 */
+  public static final class CacheV1 implements AutoCloseable {
+    private final Object lock = new Object();
+    private String path;
+    private JSONObject merged;
+    private volatile boolean closed;
+
+    @SuppressFBWarnings(
+        value = "MS_EXPOSE_REP",
+        justification =
+            "Returned JSON is a session-owned read-only settings snapshot; callers only use opt/get.")
+    public JSONObject load(String requestedPath) throws IOException, JSONException {
+      Objects.requireNonNull(requestedPath, "path");
+      synchronized (lock) {
+        if (closed) {
+          throw new IllegalStateException("campaign settings cache is closed");
+        }
+        if (merged != null && requestedPath.equals(path)) {
+          return merged;
+        }
+        JSONObject loaded = loadUncached(requestedPath);
+        path = requestedPath;
+        merged = loaded;
+        return merged;
+      }
+    }
+
+    /** 清空当前会话读取过的设置副本，下一次读取重新合并宿主设置。 */
+    public void invalidate() {
+      synchronized (lock) {
+        if (!closed) {
+          path = null;
+          merged = null;
+        }
+      }
+    }
+
+    public boolean isClosed() {
+      return closed;
+    }
+
+    @Override
+    public void close() {
+      synchronized (lock) {
+        closed = true;
+        path = null;
+        merged = null;
+      }
     }
   }
 }

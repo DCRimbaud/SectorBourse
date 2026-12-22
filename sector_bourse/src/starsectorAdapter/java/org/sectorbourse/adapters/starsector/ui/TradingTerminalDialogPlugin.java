@@ -3116,7 +3116,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void openCommodityQuantityEditor() {
-    if (TradingTerminalSessionController.STOCK_ONLY_PRODUCT_SCOPE) {
+    if (session.stockOnlyProductScope) {
       return;
     }
     PlayerNumericInputDialog input =
@@ -5206,7 +5206,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private void buildWorkstationMarketList(float x, float y, float width, float height) {
-    if (!TradingTerminalSessionController.isAssetFilterVisible(session.assetFilter)) {
+    if (!session.isAssetFilterVisible(session.assetFilter)) {
       session.assetFilter = AssetFilter.STOCKS;
     }
     if (session.assetFilter != AssetFilter.FUTURES) {
@@ -5236,7 +5236,7 @@ public final class TradingTerminalDialogPlugin
     float tabGap = 1f;
     int visibleFilterCount = 0;
     for (AssetFilter filter : AssetFilter.values()) {
-      if (TradingTerminalSessionController.isAssetFilterVisible(filter)) {
+      if (session.isAssetFilterVisible(filter)) {
         visibleFilterCount++;
       }
     }
@@ -5247,7 +5247,7 @@ public final class TradingTerminalDialogPlugin
                 / Math.max(1, visibleFilterCount));
     float tabX = x;
     for (AssetFilter filter : AssetFilter.values()) {
-      if (!TradingTerminalSessionController.isAssetFilterVisible(filter)) {
+      if (!session.isAssetFilterVisible(filter)) {
         continue;
       }
       addWorkstationButtonAt(
@@ -5674,8 +5674,8 @@ public final class TradingTerminalDialogPlugin
     return !faction.isEmpty() ? faction : ticker;
   }
 
-  private static boolean isStockRailAssetFilter(AssetFilter filter) {
-    return TradingTerminalSessionController.isAssetFilterVisible(filter)
+  private boolean isStockRailAssetFilter(AssetFilter filter) {
+    return session.isAssetFilterVisible(filter)
         && (filter == AssetFilter.WATCHLIST
             || filter == AssetFilter.STOCKS
             || filter == AssetFilter.POSITIONS);
@@ -11263,8 +11263,7 @@ public final class TradingTerminalDialogPlugin
   }
 
   private PriceChartContentV1.ActionV1 priceChartWatchlistAction() {
-    if (TradingTerminalSessionController.STOCK_ONLY_PRODUCT_SCOPE
-        && session.isCommodityWorkspaceActive()) {
+    if (session.stockOnlyProductScope && session.isCommodityWorkspaceActive()) {
       return null;
     }
     String text =
