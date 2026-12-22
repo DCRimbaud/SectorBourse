@@ -98,6 +98,9 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten contract contains validation, canonical hashing, state semantics, or protocol fields that move to Rust and generated IDL types.'
         }
         if ($Package -match '^org\.sectorbourse\.uireadmodel(\.|$)') {
+            if ($ClassName -eq 'PriceDirectionColorConvention') {
+                return New-Decision 'ui-host-required' 'WP6' 'Pure UI price-direction color convention; palette selection does not compute prices, returns, risk, sorting, or business hashes.'
+            }
             return New-Decision 'migrate-rust' 'WP1/WP6' 'Read-model projection, chart indicator, formatting, ranking, risk, return, or company calculation must be produced by Rust committed view models.'
         }
         if ($Package -match '^org\.sectorbourse\.ui\.port(\.|$)') {
@@ -139,14 +142,17 @@ function Get-JavaBoundaryDecision {
             if ($abi136Protocol -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP6' 'Strict ABI136 request serialization, native call binding, response parsing, and immutable DTO reconstruction only; all chart projection and series formulas live in Rust.'
             }
-            $businessUi = @(
-                'MarketPerformancePeriodV1',
+            $businessUi = @('MarketPerformancePeriodV1')
+            if ($businessUi -contains $ClassName) {
+                return New-Decision 'migrate-rust' 'WP1/WP6' 'Display period to lookback-day mapping is still consumed by Java return requests and must move to Rust committed view models.'
+            }
+            $uiPresentationState = @(
                 'PriceChartIndicatorV1',
                 'PriceChartPeriodV1',
                 'RuntimeSnapshotDisplayPolicyV1'
             )
-            if ($businessUi -contains $ClassName) {
-                return New-Decision 'migrate-rust' 'WP1/WP6' 'Market, account, chart, indicator, formatting, or view-model computation must move to Rust committed view models.'
+            if ($uiPresentationState -contains $ClassName) {
+                return New-Decision 'ui-host-required' 'WP6' 'Pure UI control enum or transient stale-display selection; no market, chart, account, risk, or persistence computation is performed.'
             }
             return New-Decision 'ui-host-required' 'WP6' 'Pure UI layout, palette, geometry, transient navigation/input state, command descriptor, or resource key may remain Java only when it does not compute business results.'
         }
@@ -241,14 +247,20 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'delete-legacy' 'WP1/WP3' 'Handwritten JSON protocol, read schema, transport client, Java authority wrapper, or projected bridge is deleted when generated binary protocol and Rust authority take over.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.observation') {
-            $businessObservation = @(
-                'StarsectorCompanyLifecycleObserver',
-                'StarsectorEconomyClassifierAdapter',
+            $hostObservation = @(
+                'StarsectorCampaignEventJournalV1',
                 'StarsectorMarketConditionObserver',
                 'StarsectorPublicMarketSignalObserver'
             )
+            if ($hostObservation -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market API observation or Rust-backed event journal adapter only; pressure interpretation, signal formulas, lifecycle decisions, and durable state remain in Rust.'
+            }
+            $businessObservation = @(
+                'StarsectorCompanyLifecycleObserver',
+                'StarsectorEconomyClassifierAdapter'
+            )
             if ($businessObservation -contains $ClassName) {
-                return New-Decision 'migrate-rust' 'WP1' 'Company lifecycle, economic classification, public condition signal, or observer rule computation belongs in Rust even when the raw input originates from a Starsector callback.'
+                return New-Decision 'migrate-rust' 'WP1' 'Company lifecycle observation assembly and economic classification fallback/allocation still contain Java rules and belong in Rust even when input originates from a Starsector callback.'
             }
             if ($ClassName -eq 'StarsectorPublicMarketSignalAdapter') {
                 return New-Decision 'host-required' 'WP1' 'Serializes immutable economy, company and event input fields, calls stateless ABI131, and strictly maps Rust public market signal batches; no local signal rules remain.'
@@ -267,8 +279,8 @@ function Get-JavaBoundaryDecision {
             if ($generatedDto -contains $ClassName) {
                 return New-Decision 'generated-dto-required' 'WP3' 'Immutable host observation data must become generated IDL/binary boundary data or be constructed directly for Rust.'
             }
-            if ($ClassName -in @('GameObservationHash', 'StarsectorCampaignEventJournalV1', 'StarsectorIndustryDisruptionEvidenceV1', 'StarsectorIndustryDisruptionEvidenceRegistryV1')) {
-                return New-Decision 'migrate-rust' 'WP1/WP5' 'Observation hashing, durable event journal, or industry-disruption evidence computation belongs in Rust.'
+            if ($ClassName -in @('GameObservationHash', 'StarsectorIndustryDisruptionEvidenceV1', 'StarsectorIndustryDisruptionEvidenceRegistryV1')) {
+                return New-Decision 'migrate-rust' 'WP1/WP5' 'Canonical observation hashing, evidence validation, and the disruption-evidence registry remain handwritten Java responsibilities until replaced by Rust or generated boundary data.'
             }
             return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it.'
         }
@@ -322,6 +334,52 @@ function Get-JavaBoundaryDecision {
             }
             if ($ClassName -in @('PersistenceStatusProvider', 'RustClosingPriceHistoryPort', 'TerminalSnapshotProvider')) {
                 return New-Decision 'delete-legacy' 'WP6' 'Java provider/port interface is replaced by generated committed view-model transport.'
+            }
+            $uiDiagnosticExport = @(
+                'TerminalAcceptanceReportV1',
+                'TerminalUiDiagnosticBundle'
+            )
+            if ($uiDiagnosticExport -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP6' 'Host-only diagnostic and acceptance file export; report normalization, aggregation, deduplication state, and failure codes are owned by Rust or the campaign diagnostics object.'
+            }
+            if ($ClassName -eq 'StarsectorCreditAmountDisplaySettings') {
+                return New-Decision 'host-required' 'WP1/WP6' 'Reads merged host settings and delegates display policy resolution to Rust ABI84; normal defaults, bounds, aliases, and sanitized warnings remain authoritative there, with only a read-only compiled fallback on unavailable input.'
+            }
+            if ($ClassName -in @('StarsectorDividendUiProvider', 'StarsectorProductQuoteUiProvider')) {
+                return New-Decision 'host-required' 'WP1/WP6' 'Resolves the active Rust trading session, delegates read or claim-scoped command calls, and maps immutable DTOs; no local quote, dividend, settlement, or ledger computation is performed.'
+            }
+            if ($ClassName -in @('StarsectorCompanyCatalogInstrumentEligibilityV1', 'StarsectorCreditAmountFormatterPortV1')) {
+                return New-Decision 'host-required' 'WP1/WP6' 'Strict Rust protocol request serialization, native call binding, response validation, and adapter-local memoization of immutable Rust-produced display or identity strings; no local formula, ranking, hash, persistence, or business capacity policy.'
+            }
+            $thinRustUiProjection = @(
+                'CompanyConditionNewsRowsV1',
+                'DividendUiPresenterV1',
+                'StarsectorCashSellableQuantityProjectionV1',
+                'StarsectorCompanyCatalogCandidateProjectionV1',
+                'StarsectorCompanyNewsProjectionV1',
+                'StarsectorDividendUiProjectionV1',
+                'StarsectorDividendUiViewProjectionV1',
+                'StarsectorHoldingPriceDisplayProjectionV1',
+                'StarsectorMarketPerformancePeriodProjectionV1',
+                'StarsectorMarketPeriodReturnProjectionPortV1',
+                'StarsectorMarketReturnPresentationProjectionV1',
+                'StarsectorParticipantAttributionProjectionV1',
+                'StarsectorPlayerNumericInputV1',
+                'StarsectorPriceChartTradeSummaryProjectionV1',
+                'StarsectorRiskEventTimelineProjectionV1',
+                'StarsectorStockRiskLiquidationPriceProjectionV1',
+                'StarsectorTerminalAcceptanceReportProjectionV1',
+                'StarsectorTerminalDisplaySettingsResolverV1'
+            )
+            if ($thinRustUiProjection -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP6' 'Strict Rust ABI request serialization, native call binding, response field validation, and immutable DTO reconstruction only; all pricing, return, risk, dividend, attribution, ranking, formatting, and option-timeline rules live in Rust.'
+            }
+            $uiPresentationAdapters = @(
+                'CompanyNewsFeedV1',
+                'PlayerFacingCopyV1'
+            )
+            if ($uiPresentationAdapters -contains $ClassName) {
+                return New-Decision 'ui-host-required' 'WP6' 'Presentation-only Rust projection facade: local work is limited to viewport paging or enum-to-localized display copy with no business calculation or authority state.'
             }
             return New-Decision 'migrate-rust' 'WP1/WP6' 'UI provider, presenter, projection, formatting copy, diagnostic bundle, or giant terminal controller contains business/view computation that moves to Rust modules or generated view models.'
         }

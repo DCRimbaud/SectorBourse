@@ -318,18 +318,6 @@ public final class SectorBourseNativeBridge {
   /** 从开盘参与度、状态、策略和可选事件投影单个参与者 tick。 */
   public static final int LIVE_OPERATION_PROJECT_PARTICIPANT_FLOW = 95;
 
-  /** 初始化或推进确定性的冲突适应状态机。 */
-  public static final int LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION = 96;
-
-  /** 规划参与者市场日初状态、开盘输入与稳定 tick 身份。 */
-  public static final int LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN = 97;
-
-  /** 从前后公开信号批次筛选当日首次出现或载荷变化的源索引。 */
-  public static final int LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS = 98;
-
-  /** 返回当前版本化默认参与者资金流策略。 */
-  public static final int LIVE_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY = 99;
-
   /** 公司生命周期命令操作号。 */
   public static final int LIVE_OPERATION_COMPANY_LIFECYCLE_COMMAND = 100;
 
@@ -1787,49 +1775,6 @@ public final class SectorBourseNativeBridge {
    */
   public static String projectParticipantFlow(String requestJson) {
     return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_PARTICIPANT_FLOW, requestJson);
-  }
-
-  /**
-   * 以纯值方式初始化或推进冲突适应状态机。
-   *
-   * @param requestJson 严格 camelCase 的策略、状态、信号与目标日
-   * @return 下一日冲突状态或稳定诊断
-   */
-  public static String projectConflictAdaptation(String requestJson) {
-    return invokeLiveCashStockBuffered(0L, LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION, requestJson);
-  }
-
-  /**
-   * 以纯值方式规划参与者市场日初状态与开盘输入。
-   *
-   * @param requestJson 严格 camelCase 的生成号、工具、日期、股本、前日上下文与事件
-   * @return 日初状态、开盘原始值和稳定身份，或稳定诊断
-   */
-  public static String prepareParticipantMarketDayPlan(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN, requestJson);
-  }
-
-  /**
-   * 以纯值方式筛选参与者当日公开信号索引。
-   *
-   * @param requestJson 严格 camelCase 的目标日、前日信号与源信号批次
-   * @return 保持源顺序的选中索引，或稳定诊断
-   */
-  public static String selectParticipantMarketSignals(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS, requestJson);
-  }
-
-  /**
-   * 以纯值方式解析默认参与者资金流策略。
-   *
-   * @param requestJson 空 JSON 对象
-   * @return 完整策略字段与规范哈希，或稳定诊断
-   */
-  public static String resolveDefaultParticipantFlowPolicy(String requestJson) {
-    return invokeLiveCashStockBuffered(
-        0L, LIVE_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY, requestJson);
   }
 
   /**
