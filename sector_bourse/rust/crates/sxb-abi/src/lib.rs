@@ -55,6 +55,7 @@ mod live_runtime_ledger_wire;
 mod live_runtime_market_lane_set_transition;
 mod live_runtime_market_lane_transition;
 mod live_runtime_npc_equity_bootstrap_plan;
+mod live_runtime_participant_market_bootstrap;
 mod live_runtime_player_settings_policy;
 mod live_runtime_price_chart_calculations;
 mod live_runtime_price_chart_projections;
@@ -224,6 +225,8 @@ pub const LIVE_BUFFER_OPERATION_CREATE_CASH_ORDER_TICKET: jint = 134;
 pub const LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART: jint = 135;
 /// ABI136：无状态计算图表周期投影、时间/价格视口、覆盖层、事件标记与渲染序列。
 pub const LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART_PROJECTION: jint = 136;
+/// ABI137：无状态编排参与者市场日初 bootstrap、流投影、冲突状态和上下文哈希。
+pub const LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY: jint = 137;
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -994,6 +997,12 @@ fn dispatch_live_runtime_buffer_operation(
         LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
+        LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY if handle_id == 0 => Ok(
+            live_runtime_participant_market_bootstrap::bootstrap_json(request),
+        ),
+        LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY => {
+            Err(buffer_bridge::STATUS_INVALID_REQUEST)
+        }
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND => Ok(
             live_runtime_handle::company_lifecycle_command(handle_id, request),
         ),
@@ -1330,6 +1339,7 @@ mod tests {
         LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION,
         LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC,
         LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
+        LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE,
         LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP,
         LIVE_BUFFER_OPERATION_CALCULATE_PRICE_CHART,
@@ -1903,6 +1913,30 @@ mod tests {
         )
         .expect("invalid projection request response");
         assert!(invalid.contains("\"diagnosticCode\":\"SXB-PRICE-CHART-PROJECTION-REQUEST\""));
+    }
+
+    #[test]
+    fn participant_market_bootstrap_uses_stateless_abi_137() {
+        assert_eq!(LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY, 137);
+        assert!(!is_mutating_live_operation(
+            LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY
+        ));
+        let invalid = super::dispatch_live_runtime_buffer_operation(
+            0,
+            LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY,
+            "{}",
+        )
+        .expect("invalid bootstrap request response");
+        assert!(invalid.contains("\"status\":\"INVALID_INPUT\""));
+        assert!(invalid.contains("\"diagnosticCode\":\"SXB-PARTICIPANT-BOOTSTRAP-REQUEST\""));
+        assert_eq!(
+            super::dispatch_live_runtime_buffer_operation(
+                1,
+                LIVE_BUFFER_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY,
+                "{}",
+            ),
+            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+        );
     }
 
     #[test]

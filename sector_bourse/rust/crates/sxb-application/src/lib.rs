@@ -96,10 +96,12 @@ mod official_close;
 mod opening_balance_bootstrap;
 mod opening_balance_journal;
 mod participant_attribution_projection;
+mod participant_contract_hashes;
 mod participant_day_accumulator;
 mod participant_deterministic_signal;
 mod participant_flow_engine;
 mod participant_flow_policy;
+mod participant_market_bootstrap;
 mod participant_market_day_plan;
 mod participant_signal_selection;
 pub mod pending_public_events;
@@ -195,9 +197,10 @@ pub use company_valuation_gap::{
     CompanyValuationSectorRoleV1,
 };
 pub use conflict_adaptation::{
-    advance_conflict_adaptation, initialize_conflict_adaptation, ConflictAdaptationErrorV1,
-    ConflictAdaptationPolicyFactV1, ConflictAdaptationProjectionV1, ConflictAdaptationStateFactV1,
-    ConflictPublicSignalFactV1,
+    advance_conflict_adaptation, default_conflict_adaptation_policy,
+    initialize_conflict_adaptation, ConflictAdaptationErrorV1, ConflictAdaptationPolicyFactV1,
+    ConflictAdaptationPolicyProjectionV1, ConflictAdaptationProjectionV1,
+    ConflictAdaptationStateFactV1, ConflictPublicSignalFactV1,
 };
 pub use credit_amount_formatter::{format_credit_amount, CreditAmountFormatModeV1};
 pub use director_training_label_projector::{
@@ -401,6 +404,12 @@ pub use participant_flow_engine::{
 pub use participant_flow_policy::{
     default_participant_flow_policy, ParticipantFlowPolicyErrorV1,
     ParticipantFlowPolicyProjectionV1,
+};
+pub use participant_market_bootstrap::{
+    bootstrap_participant_market_day, ParticipantConflictStateSnapshotV1,
+    ParticipantMarketBootstrapErrorV1, ParticipantMarketBootstrapFactV1,
+    ParticipantMarketBootstrapPreviousContextFactV1, ParticipantMarketBootstrapProjectionV1,
+    ParticipantPublicSignalBatchFactV1, ParticipantPublicSignalFactV1,
 };
 pub use participant_market_day_plan::{
     prepare_participant_market_day_plan, ParticipantMarketDayPlanErrorV1,

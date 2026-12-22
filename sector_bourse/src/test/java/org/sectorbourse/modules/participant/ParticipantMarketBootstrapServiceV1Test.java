@@ -1,221 +1,59 @@
 /*
- * 文件职责：验证生产公开信号到参与者 tick 零输入的确定性绑定。
- * 边界：仅使用内存值对象，不读取游戏或存档。
+ * 测试职责：验证 ABI137 服务的规范请求、Rust 冻结响应重建、错误映射、畸形响应与失败关闭。
+ * 边界：只使用冻结响应资源和内存 DTO，不加载 DLL、启动游戏或访问存档。
  */
 package org.sectorbourse.modules.participant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.MarketSnapshotHashes;
-import org.sectorbourse.contracts.market.ParticipantOpenInput;
-import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
-import org.sectorbourse.contracts.participant.ConflictAdaptationPolicyV1;
-import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowPolicyV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
-import org.sectorbourse.contracts.participant.ParticipantMarketContextCodecV1;
-import org.sectorbourse.contracts.participant.ParticipantMarketContextHashVerifier;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
-import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
-import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
-import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
+import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
 
-/** 生产参与者 bootstrap 服务测试。 */
 class ParticipantMarketBootstrapServiceV1Test {
-  private final ParticipantMarketBootstrapServiceV1 service =
-      new ParticipantMarketBootstrapServiceV1(
-          TestPublicMarketSignalInterpreterPortV1.INSTANCE,
-          TestParticipantFlowCalculatorV1.INSTANCE,
-          TestConflictAdaptationEngineV1.INSTANCE,
-          TestParticipantMarketDayPlanPortV1.INSTANCE);
+  private static final String INITIAL_RESPONSE =
+      resource(
+          "/org/sectorbourse/modules/participant/participant-market-bootstrap-initial-v137.json");
+  private static final String ACTIVE_RESPONSE =
+      resource(
+          "/org/sectorbourse/modules/participant/participant-market-bootstrap-active-v137.json");
+  private static final String NEXT_RESPONSE =
+      resource("/org/sectorbourse/modules/participant/participant-market-bootstrap-next-v137.json");
+  private static final String CONFLICT_RESPONSE =
+      resource(
+          "/org/sectorbourse/modules/participant/participant-market-bootstrap-conflict-v137.json");
+  private static final String INSTRUMENT_SPEC_HASH = repeat('a');
+  private static final String MARKET_OPEN_BASE_HASH = repeat('b');
 
   @Test
-  void activeSignalChangesProjectionAndClosesAllIdentities() {
-    ParticipantMarketBootstrapServiceV1.ResultV1 stressed =
-        service.create(
-            "0000000001",
-            "equity:a",
-            10L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.<String>empty(),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            batch("deficit-a", -2_000_000L),
-            Optional.<ParticipantMarketContextV1>empty());
-    ParticipantMarketBootstrapServiceV1.ResultV1 recovered =
-        service.create(
-            "0000000001",
-            "equity:a",
-            10L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.<String>empty(),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            batch("recovery-a", 2_000_000L),
-            Optional.<ParticipantMarketContextV1>empty());
+  void serializesInitialCanonicalRequestAndReconstructsFrozenProjection() {
+    AtomicReference<String> captured = new AtomicReference<String>();
+    ParticipantMarketBootstrapServiceV1 service =
+        new ParticipantMarketBootstrapServiceV1(
+            request -> {
+              captured.set(request);
+              return INITIAL_RESPONSE;
+            });
 
-    assertEquals("equity:a", stressed.openInput().instrumentId());
-    assertEquals(10L, stressed.openInput().dayId());
-    assertEquals(stressed.state().stateHash(), stressed.openInput().participantStateHash());
-    assertEquals(
-        stressed.projection().liquidityInput().inputHash(), stressed.liquidityInput().inputHash());
-    assertTrue(stressed.eventInput().isPresent());
-    assertNotEquals(
-        stressed.projection().observation().flowPressureBps(),
-        recovered.projection().observation().flowPressureBps());
-  }
-
-  @Test
-  void repeatedCreationIsDeterministic() {
-    PublicMarketSignalBatchV1 batch = batch("event-a", -1_000_000L);
-    ParticipantMarketBootstrapServiceV1.ResultV1 first = create(batch);
-    ParticipantMarketBootstrapServiceV1.ResultV1 second = create(batch);
-
-    assertEquals(first.openInput().inputHash(), second.openInput().inputHash());
-    assertEquals(first.state().stateHash(), second.state().stateHash());
-    assertEquals(
-        first.projection().liquidityInput().inputHash(),
-        second.projection().liquidityInput().inputHash());
-  }
-
-  @Test
-  void marketContextRoundTripsThroughVersionedCodec() {
-    PublicMarketSignalBatchV1 batch = batch("event-a", -1_000_000L);
-    ParticipantMarketBootstrapServiceV1.ResultV1 result = create(batch);
-    ConflictAdaptationPolicyV1 conflictPolicy = ConflictAdaptationPolicyV1.currentDefault();
-    ConflictAdaptationStateV1 conflictState =
-        ConflictAdaptationStateV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            "equity:a",
-            10L,
-            1L,
-            conflictPolicy.policyHash(),
-            RatePpm.ofUnitInterval(500_000L),
-            RateBps.ofMinorUnits(5_000_000L),
-            RatePpm.ofUnitInterval(100_000L),
-            RatePpm.ofUnitInterval(50_000L),
-            RateBps.ofMinorUnits(1_000_000L),
-            Collections.<String>emptyList());
-    ParticipantMarketContextV1 context =
-        ParticipantMarketContextV1.create(
-            result.openInput(), result.state(), result.policy(), conflictState, batch.signals());
-    String encoded = ParticipantMarketContextCodecV1.encode(context);
-    ParticipantMarketContextV1 decoded = ParticipantMarketContextCodecV1.decode(encoded);
-
-    assertEquals(context.contextHash(), decoded.contextHash());
-    assertEquals(context.contextHash(), ParticipantMarketContextHashVerifier.recompute(decoded));
-    assertEquals(encoded, ParticipantMarketContextCodecV1.encode(decoded));
-  }
-
-  @Test
-  void previousContextCarriesAppliedDamageAcrossOneMarketDay() {
-    ParticipantMarketBootstrapServiceV1.ResultV1 first =
-        service.create(
-            "0000000001",
-            "equity:a",
-            10L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.<String>empty(),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            damageBatch("damage-a", 10L),
-            Optional.<ParticipantMarketContextV1>empty());
-    ParticipantMarketBootstrapServiceV1.ResultV1 second =
-        service.create(
-            "0000000001",
-            "equity:a",
-            11L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.of(first.context().contextHash()),
-            first.liquidityInput().inputHash(),
-            damageBatch("damage-a", 10L),
-            Optional.of(first.context()));
-
-    assertEquals(1, first.context().conflictState().appliedDamageSourceHashes().size());
-    assertTrue(first.context().conflictState().materialDamageSurpriseBps().minorUnits() > 0L);
-    assertEquals(1, second.context().conflictState().appliedDamageSourceHashes().size());
-    assertEquals(0L, second.context().conflictState().materialDamageSurpriseBps().minorUnits());
-  }
-
-  @Test
-  void sourceDayPressureIsAppliedOnceWhileTheSourceRemainsActive() {
-    PublicMarketSignalBatchV1 batch = batchAtDay("event-once", 10L, -1_000_000L);
-    PublicMarketSignalBatchV1 refreshedWithoutNewPayload =
-        batchAtDay("event-once", 11L, -1_000_000L);
-    ParticipantMarketBootstrapServiceV1.ResultV1 first = create(batch);
-    ParticipantMarketBootstrapServiceV1.ResultV1 second =
-        service.create(
-            "0000000001",
-            "equity:a",
-            11L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.of(first.context().contextHash()),
-            first.liquidityInput().inputHash(),
-            refreshedWithoutNewPayload,
-            Optional.of(first.context()));
-
-    assertTrue(first.eventInput().isPresent());
-    assertFalse(second.eventInput().isPresent());
-    assertEquals(1, second.context().sourceSignals().size());
-    assertEquals(11L, second.context().sourceSignals().get(0).sourceDay());
-  }
-
-  @Test
-  void sourceDayPressureIsReappliedWhenTheSameSourcePayloadChanges() {
-    ParticipantMarketBootstrapServiceV1.ResultV1 first =
-        create(batchAtDay("event-change", 10L, -1_000_000L));
-    ParticipantMarketBootstrapServiceV1.ResultV1 second =
-        service.create(
-            "0000000001",
-            "equity:a",
-            11L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.of(first.context().contextHash()),
-            first.liquidityInput().inputHash(),
-            batchAtDay("event-change", 11L, -2_000_000L),
-            Optional.of(first.context()));
-
-    assertTrue(second.eventInput().isPresent());
-    assertEquals(-1_600_000L, second.eventInput().get().pressureDeltaBps().minorUnits());
-  }
-
-  @Test
-  void noActiveSignalStillCreatesParticipantContext() {
     ParticipantMarketBootstrapServiceV1.ResultV1 result =
         service.create(
             "0000000001",
@@ -224,31 +62,109 @@ class ParticipantMarketBootstrapServiceV1Test {
             42L,
             10_000_000L,
             1_000_000L,
-            repeat('a'),
-            repeat('b'),
+            INSTRUMENT_SPEC_HASH,
+            MARKET_OPEN_BASE_HASH,
             Optional.<String>empty(),
             MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
             Optional.<PublicMarketSignalBatchV1>empty(),
             Optional.<ParticipantMarketContextV1>empty());
 
-    assertEquals(10L, result.context().openInput().dayId());
+    assertEquals(
+        "{\"generationId\":\"0000000001\",\"instrumentId\":\"equity:a\",\"dayId\":10,"
+            + "\"seed\":42,\"sharesOutstandingUnits\":10000000,\"syntheticActivityUnits\":1000000,"
+            + "\"instrumentSpecHash\":\""
+            + INSTRUMENT_SPEC_HASH
+            + "\",\"marketOpenBaseHash\":\""
+            + MARKET_OPEN_BASE_HASH
+            + "\",\"previousDaySummaryHash\":null,\"previousLiquiditySnapshotHash\":\""
+            + MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH
+            + "\",\"signalBatch\":null,\"previousContext\":null}",
+        captured.get());
     assertEquals(1L, result.state().stateVersion());
     assertEquals(1L, result.openInput().instrumentStateVersion());
+    assertEquals(
+        "b8547b83906da64025e16550df22a1b4cb6e1916e3fc9f79cc960d37b084b2ec",
+        result.state().stateHash());
+    assertEquals(
+        "c180c7e2b28778592af4d93e9f1722ca89ae91125fc502684c46ad016adf38aa",
+        result.openInput().inputHash());
+    assertEquals(-184L, result.projection().observation().flowPressureBps().minorUnits());
     assertFalse(result.eventInput().isPresent());
     assertTrue(result.context().sourceSignals().isEmpty());
-    assertEquals(result.state().stateHash(), result.openInput().participantStateHash());
-    ParticipantMarketContextV1 decoded =
-        ParticipantMarketContextCodecV1.decode(
-            ParticipantMarketContextCodecV1.encode(result.context()));
-    assertEquals(result.context().contextHash(), decoded.contextHash());
-    assertTrue(decoded.sourceSignals().isEmpty());
+    assertEquals(
+        "76493ca33ab2074a9768fb77f391737202bdfe3252e90b972d6820f9b414f809",
+        result.context().contextHash());
   }
 
   @Test
-  void legacyV1ContextCanAdvanceIntoTheV2Policy() {
-    ParticipantMarketContextV1 legacy = legacyContext(10L);
+  void activeSignalVectorUsesRustSelectionInterpretationAndClosedHashes() {
+    PublicMarketSignalBatchV1 batch = batch("event-a", -1_000_000L);
+    AtomicReference<String> captured = new AtomicReference<String>();
+    ParticipantMarketBootstrapServiceV1 service =
+        new ParticipantMarketBootstrapServiceV1(
+            request -> {
+              captured.set(request);
+              return ACTIVE_RESPONSE;
+            });
 
-    ParticipantMarketBootstrapServiceV1.ResultV1 next =
+    ParticipantMarketBootstrapServiceV1.ResultV1 result =
+        service.create(
+            "0000000001",
+            "equity:a",
+            10L,
+            42L,
+            10_000_000L,
+            1_000_000L,
+            INSTRUMENT_SPEC_HASH,
+            MARKET_OPEN_BASE_HASH,
+            Optional.<String>empty(),
+            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+            Optional.of(batch),
+            Optional.<ParticipantMarketContextV1>empty());
+
+    String request = captured.get();
+    assertTrue(request.contains("\"batchHash\":\"" + batch.batchHash() + "\""));
+    assertTrue(request.contains("\"sourceHash\":\"" + batch.signals().get(0).sourceHash() + "\""));
+    assertTrue(request.contains("\"sourceWeightPpm\":800000"));
+    assertTrue(request.contains("\"capacityLossPpm\":null"));
+    assertFalse(request.contains("\"confidencePpm\""));
+    assertTrue(result.eventInput().isPresent());
+    assertEquals(-800_000L, result.eventInput().get().pressureDeltaBps().minorUnits());
+    assertEquals(24_000L, result.eventInput().get().attentionDeltaPpm().ppm());
+    assertEquals(-100_000L, result.projection().observation().flowPressureBps().minorUnits());
+    assertEquals(1, result.context().sourceSignals().size());
+    assertEquals(
+        "b9872f8a92a2b3948456c6b81408389590bfed63e1ee6b0c1ae194227c261b2b",
+        result.context().contextHash());
+  }
+
+  @Test
+  void previousContextRoundTripReconstructsNextDayFrozenProjection() {
+    AtomicReference<String> response = new AtomicReference<String>(INITIAL_RESPONSE);
+    AtomicReference<String> captured = new AtomicReference<String>();
+    ParticipantMarketBootstrapServiceV1 service =
+        new ParticipantMarketBootstrapServiceV1(
+            request -> {
+              captured.set(request);
+              return response.get();
+            });
+    ParticipantMarketBootstrapServiceV1.ResultV1 first =
+        service.create(
+            "0000000001",
+            "equity:a",
+            10L,
+            42L,
+            10_000_000L,
+            1_000_000L,
+            INSTRUMENT_SPEC_HASH,
+            MARKET_OPEN_BASE_HASH,
+            Optional.<String>empty(),
+            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+            Optional.<PublicMarketSignalBatchV1>empty(),
+            Optional.<ParticipantMarketContextV1>empty());
+
+    response.set(NEXT_RESPONSE);
+    ParticipantMarketBootstrapServiceV1.ResultV1 second =
         service.create(
             "0000000001",
             "equity:a",
@@ -256,134 +172,282 @@ class ParticipantMarketBootstrapServiceV1Test {
             42L,
             10_000_000L,
             1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.of(legacy.contextHash()),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            Optional.<PublicMarketSignalBatchV1>empty(),
-            Optional.of(legacy));
-
-    assertEquals(2L, next.policy().participantPolicyVersion());
-    assertEquals("participant-flow-v2", next.policy().modelVersion());
-    assertEquals(11L, next.context().openInput().dayId());
-    assertEquals(next.state().stateHash(), next.openInput().participantStateHash());
-    assertEquals(
-        next.context().contextHash(),
-        ParticipantMarketContextHashVerifier.recompute(next.context()));
-  }
-
-  @Test
-  void noActiveSignalStillProducesDaySpecificPricePressure() {
-    ParticipantMarketBootstrapServiceV1.ResultV1 first =
-        noSignalResult(
-            10L,
-            Optional.<ParticipantMarketContextV1>empty(),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH);
-    ParticipantMarketBootstrapServiceV1.ResultV1 second =
-        noSignalResult(
-            11L, Optional.of(first.context()), first.projection().liquidityInput().inputHash());
-
-    assertFalse(
-        first
-            .projection()
-            .observation()
-            .flowPressureBps()
-            .equals(second.projection().observation().flowPressureBps()));
-  }
-
-  @Test
-  void previousContextAdvancesAcrossLongGapWithoutNewSignals() {
-    PublicMarketSignalBatchV1 batch = damageBatch("damage-gap", 10L);
-    ParticipantMarketBootstrapServiceV1.ResultV1 first =
-        service.create(
-            "0000000001",
-            "equity:a",
-            10L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.<String>empty(),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            batch,
-            Optional.<ParticipantMarketContextV1>empty());
-    ParticipantMarketBootstrapServiceV1.ResultV1 second =
-        service.create(
-            "0000000001",
-            "equity:a",
-            20L,
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
+            INSTRUMENT_SPEC_HASH,
+            MARKET_OPEN_BASE_HASH,
             Optional.of(first.context().contextHash()),
             first.liquidityInput().inputHash(),
             Optional.<PublicMarketSignalBatchV1>empty(),
             Optional.of(first.context()));
 
-    assertEquals(20L, second.context().openInput().dayId());
-    assertEquals(11L, second.state().stateVersion());
-    assertEquals(11L, second.openInput().instrumentStateVersion());
-    assertEquals(0L, second.context().conflictState().warIntensityPpm().ppm());
-    assertEquals(0L, second.context().conflictState().warAdaptationPpm().ppm());
-    assertTrue(second.context().sourceSignals().isEmpty());
+    assertEquals(2L, second.state().stateVersion());
+    assertEquals(2L, second.openInput().instrumentStateVersion());
+    assertEquals(first.context().contextHash(), second.openInput().previousDaySummaryHash().get());
     assertEquals(
-        second.context().contextHash(),
-        ParticipantMarketContextHashVerifier.recompute(second.context()));
+        "002fae5a6db26b46e21fc4d2f9567084ea20e883b8b04e68b36084f055e69e00",
+        second.context().contextHash());
+    assertTrue(
+        captured.get().contains("\"previousDaySummaryHash\":\"" + first.context().contextHash()));
+    assertTrue(captured.get().contains("\"openDayId\":10"));
   }
 
-  private ParticipantMarketBootstrapServiceV1.ResultV1 create(PublicMarketSignalBatchV1 batch) {
-    return service.create(
-        "0000000001",
-        "equity:a",
-        10L,
-        42L,
-        10_000_000L,
-        1_000_000L,
-        repeat('a'),
-        repeat('b'),
-        Optional.<String>empty(),
-        MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-        batch,
-        Optional.<ParticipantMarketContextV1>empty());
+  @Test
+  void conflictSignalVectorReconstructsNonzeroConflictStateAndAppliedSource() {
+    PublicMarketSignalV1 damage =
+        PublicMarketSignalV1.create(
+            MarketSchemaVersions.SCHEMA_VERSION,
+            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
+            PublicMarketSignalKindV1.COMMODITY_DEFICIT,
+            "event-a",
+            10L,
+            "market-a",
+            "faction-a",
+            Optional.of("commodity-a"),
+            RatePpm.ofPpm(30_000L),
+            RateBps.ofMinorUnits(-1_000_000L),
+            RatePpm.ofUnitInterval(250_000L),
+            RatePpm.ofUnitInterval(50_000L),
+            RatePpm.ofUnitInterval(800_000L),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.<RatePpm>empty(),
+            Optional.of(RateBps.ofMinorUnits(15_000_000L)),
+            Optional.of(RatePpm.ofUnitInterval(800_000L)),
+            3);
+    PublicMarketSignalBatchV1 batch =
+        new PublicMarketSignalBatchV1("equity:a", Collections.singletonList(damage));
+    AtomicReference<String> captured = new AtomicReference<String>();
+    ParticipantMarketBootstrapServiceV1 service =
+        new ParticipantMarketBootstrapServiceV1(
+            request -> {
+              captured.set(request);
+              return CONFLICT_RESPONSE;
+            });
+
+    ParticipantMarketBootstrapServiceV1.ResultV1 result =
+        service.create(
+            "0000000001",
+            "equity:a",
+            10L,
+            42L,
+            10_000_000L,
+            1_000_000L,
+            INSTRUMENT_SPEC_HASH,
+            MARKET_OPEN_BASE_HASH,
+            Optional.<String>empty(),
+            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+            Optional.of(batch),
+            Optional.<ParticipantMarketContextV1>empty());
+
+    assertEquals(800_000L, result.context().conflictState().warIntensityPpm().ppm());
+    assertEquals(12_001_970L, result.context().conflictState().expectedWarRiskBps().minorUnits());
+    assertEquals(1, result.context().conflictState().appliedDamageSourceHashes().size());
+    assertEquals(
+        "78d111b713c0a8fb450c69650b96a3e4937de0fbb62701173ec153a6c1ec4e62",
+        result.context().conflictState().appliedDamageSourceHashes().get(0));
+    assertEquals(
+        "e70767e0c571547955f7433e5681ea06c7483a2ecc2f8fb2317fbf56a098d5c5",
+        result.context().contextHash());
+    assertTrue(
+        captured
+            .get()
+            .contains(
+                "\"sourceHash\":\"ca7f5b42bcb4ca68dd3f360f108921cb7a22b8d2868d11eee37db228d7703333\""));
+    assertTrue(
+        captured
+            .get()
+            .contains(
+                "\"batchHash\":\"f20c9730bb300cb85cce0e1780bea23963fb3c5b0ec6d52c06e6fde904610cf5\""));
   }
 
-  private ParticipantMarketBootstrapServiceV1.ResultV1 noSignalResult(
-      long dayId,
-      Optional<ParticipantMarketContextV1> previousContext,
-      String previousLiquidityHash) {
-    return service.create(
-        "0000000001",
-        "equity:a",
-        dayId,
-        42L,
-        10_000_000L,
-        1_000_000L,
-        repeat('a'),
-        repeat('b'),
-        previousContext.isPresent()
-            ? Optional.of(previousContext.get().contextHash())
-            : Optional.<String>empty(),
-        previousLiquidityHash,
-        Optional.<PublicMarketSignalBatchV1>empty(),
-        previousContext);
+  @Test
+  void serializesPreviousContextSubsetAndFailsClosedOnNativeException() {
+    PublicMarketSignalV1 signal =
+        PublicMarketSignalV1.create(
+            MarketSchemaVersions.SCHEMA_VERSION,
+            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
+            PublicMarketSignalKindV1.COMMODITY_DEFICIT,
+            "event-a",
+            10L,
+            "market-a",
+            "faction-a",
+            Optional.of("commodity-a"),
+            RatePpm.ofPpm(30_000L),
+            RateBps.ofMinorUnits(-1_000_000L),
+            RatePpm.ofUnitInterval(250_000L),
+            RatePpm.ofUnitInterval(50_000L),
+            RatePpm.ofUnitInterval(800_000L),
+            3);
+    ParticipantMarketContextV1 previous =
+        ParticipantTestContextFactoryV1.context("equity:a", 10L, Collections.singletonList(signal));
+    AtomicReference<String> captured = new AtomicReference<String>();
+    ParticipantMarketBootstrapServiceV1 service =
+        new ParticipantMarketBootstrapServiceV1(
+            request -> {
+              captured.set(request);
+              throw new IllegalStateException("transport stop");
+            });
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            service.create(
+                "0000000001",
+                "equity:a",
+                11L,
+                42L,
+                10_000_000L,
+                1_000_000L,
+                INSTRUMENT_SPEC_HASH,
+                MARKET_OPEN_BASE_HASH,
+                Optional.of(previous.contextHash()),
+                repeat('c'),
+                Optional.<PublicMarketSignalBatchV1>empty(),
+                Optional.of(previous)));
+    assertTrue(captured.get().contains("\"previousContext\":{"));
+    assertTrue(captured.get().contains("\"openInstrumentId\":\"equity:a\""));
+    assertTrue(
+        captured.get().contains("\"stateHash\":\"" + previous.conflictState().stateHash() + "\""));
+    assertTrue(captured.get().contains("\"sourceSignals\":[{\"kind\":\"COMMODITY_DEFICIT\""));
+  }
+
+  @Test
+  void mapsStableDiagnosticsToOriginalExceptionCategories() {
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-QUANTITIES", IllegalArgumentException.class);
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-SELECTION", IllegalStateException.class);
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-OPEN-INPUT", IllegalStateException.class);
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-LIQUIDITY-INPUT", IllegalStateException.class);
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-CONTEXT", IllegalStateException.class);
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-REQUEST", IllegalStateException.class);
+    assertFailure("SXB-PARTICIPANT-BOOTSTRAP-SERIALIZE", IllegalStateException.class);
+    assertFailure("SXB-PARTICIPANT-DAY-OVERFLOW", ArithmeticException.class);
+    assertFailure("SXB-PARTICIPANT-FLOW-OVERFLOW", ArithmeticException.class);
+    assertFailure("SXB-CONFLICT-OVERFLOW", ArithmeticException.class);
+    assertFailure("SXB-PUBLIC-SIGNAL-OVERFLOW", IllegalArgumentException.class);
+    assertFailure("SXB-PARTICIPANT-SIGNAL-SELECT-INPUT", IllegalArgumentException.class);
+    assertFailure("SXB-CONFLICT-CAPACITY", IllegalStateException.class);
+    assertFailure("SXB-UNKNOWN-DIAGNOSTIC", IllegalStateException.class);
+  }
+
+  @Test
+  void rejectsMalformedOrSemanticallyInconsistentResponses() {
+    String tamperedStateHash =
+        ACTIVE_RESPONSE.replace(
+            "9173e27f57f7717313afa8c3edb9c18a8a929bea20d30907488b51156f7ae444", repeat('0'));
+    String tamperedOpenHash =
+        ACTIVE_RESPONSE.replace(
+            "34a936c5688db869caf85d571a6ca09bf0d27ab67bbe060af1c51e82aaebbff1", repeat('1'));
+    String tamperedContextHash =
+        ACTIVE_RESPONSE.replace(
+            "b9872f8a92a2b3948456c6b81408389590bfed63e1ee6b0c1ae194227c261b2b", repeat('2'));
+    String missingField = ACTIVE_RESPONSE.replace("\"diagnosticCode\":null,", "");
+    String extraField = ACTIVE_RESPONSE.replaceFirst("\\{", "{\"extra\":1,");
+    String duplicateField = ACTIVE_RESPONSE.replaceFirst("\\{", "{\"schemaVersion\":1,");
+    String wrongKind = ACTIVE_RESPONSE.replace("PARTICIPANT_MARKET_BOOTSTRAP", "OTHER");
+    String eventHashMissing =
+        ACTIVE_RESPONSE.replace(
+            "\"eventInputHash\":\"c32535d4a96dd91c43021cdfa1931c507b8c39de944d74eac94535786e93aa08\"",
+            "\"eventInputHash\":null");
+    List<String> malformed =
+        Arrays.asList(
+            null,
+            "{}",
+            "{",
+            missingField,
+            extraField,
+            duplicateField,
+            wrongKind,
+            tamperedStateHash,
+            tamperedOpenHash,
+            tamperedContextHash,
+            eventHashMissing,
+            ACTIVE_RESPONSE.replace("\"status\":\"PROJECTED\"", "\"status\":\"UNKNOWN\""));
+    for (String response : malformed) {
+      ParticipantMarketBootstrapServiceV1 service =
+          new ParticipantMarketBootstrapServiceV1(request -> response);
+      assertThrows(
+          IllegalStateException.class,
+          () ->
+              service.create(
+                  "0000000001",
+                  "equity:a",
+                  10L,
+                  42L,
+                  10_000_000L,
+                  1_000_000L,
+                  INSTRUMENT_SPEC_HASH,
+                  MARKET_OPEN_BASE_HASH,
+                  Optional.<String>empty(),
+                  MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+                  Optional.of(batch("event-a", -1_000_000L)),
+                  Optional.<ParticipantMarketContextV1>empty()),
+          String.valueOf(response));
+    }
+  }
+
+  @Test
+  void nativeFailureAndUnboundTransportFailClosed() {
+    ParticipantMarketBootstrapServiceV1 linkageFailure =
+        new ParticipantMarketBootstrapServiceV1(
+            request -> {
+              throw new LinkageError("native unavailable");
+            });
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            linkageFailure.create(
+                "0000000001",
+                "equity:a",
+                10L,
+                42L,
+                10_000_000L,
+                1_000_000L,
+                INSTRUMENT_SPEC_HASH,
+                MARKET_OPEN_BASE_HASH,
+                Optional.<String>empty(),
+                MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+                Optional.<PublicMarketSignalBatchV1>empty(),
+                Optional.<ParticipantMarketContextV1>empty()));
+    assertThrows(NullPointerException.class, () -> new ParticipantMarketBootstrapServiceV1(null));
+    assertThrows(
+        NullPointerException.class, () -> ParticipantMarketBootstrapTransportV1.bind(null));
+  }
+
+  private static void assertFailure(
+      String diagnosticCode, Class<? extends RuntimeException> expected) {
+    ParticipantMarketBootstrapServiceV1 service =
+        new ParticipantMarketBootstrapServiceV1(
+            request ->
+                "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
+                    + "\"diagnosticCode\":\""
+                    + diagnosticCode
+                    + "\",\"result\":null}");
+    assertThrows(
+        expected,
+        () ->
+            service.create(
+                "0000000001",
+                "equity:a",
+                10L,
+                42L,
+                10_000_000L,
+                1_000_000L,
+                INSTRUMENT_SPEC_HASH,
+                MARKET_OPEN_BASE_HASH,
+                Optional.<String>empty(),
+                MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
+                Optional.<PublicMarketSignalBatchV1>empty(),
+                Optional.<ParticipantMarketContextV1>empty()));
   }
 
   private static PublicMarketSignalBatchV1 batch(String sourceId, long pressureBps) {
-    return batchAtDay(sourceId, 10L, pressureBps);
-  }
-
-  private static PublicMarketSignalBatchV1 batchAtDay(
-      String sourceId, long sourceDay, long pressureBps) {
     PublicMarketSignalV1 signal =
         PublicMarketSignalV1.create(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
             PublicMarketSignalKindV1.COMMODITY_DEFICIT,
             sourceId,
-            sourceDay,
+            10L,
             "market-a",
             "faction-a",
             Optional.of("commodity-a"),
@@ -393,122 +457,28 @@ class ParticipantMarketBootstrapServiceV1Test {
             RatePpm.ofUnitInterval(50_000L),
             RatePpm.ofUnitInterval(800_000L),
             3);
-    return new PublicMarketSignalBatchV1("equity:a", Arrays.asList(signal));
-  }
-
-  private static PublicMarketSignalBatchV1 damageBatch(String sourceId, long sourceDay) {
-    PublicMarketSignalV1 signal =
-        PublicMarketSignalV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            PublicMarketSignalKindV1.INDUSTRY_DISRUPTION,
-            sourceId,
-            sourceDay,
-            "market-a",
-            "faction-a",
-            Optional.of("commodity-a"),
-            RatePpm.ofPpm(40_000L),
-            RateBps.ofMinorUnits(-2_000_000L),
-            RatePpm.ofUnitInterval(300_000L),
-            RatePpm.ofUnitInterval(100_000L),
-            RatePpm.ofUnitInterval(900_000L),
-            Optional.of(RatePpm.ofUnitInterval(500_000L)),
-            Optional.of(RatePpm.ofUnitInterval(300_000L)),
-            Optional.of(RatePpm.ofUnitInterval(200_000L)),
-            Optional.of(RatePpm.ofUnitInterval(100_000L)),
-            Optional.of(RateBps.ofMinorUnits(20_000_000L)),
-            Optional.of(RatePpm.ofUnitInterval(700_000L)),
-            5);
     return new PublicMarketSignalBatchV1("equity:a", Collections.singletonList(signal));
   }
 
-  private static ParticipantMarketContextV1 legacyContext(long dayId) {
-    ParticipantFlowPolicyV1 policy = legacyPolicy();
-    ParticipantFlowStateV1 state =
-        ParticipantFlowStateV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            "equity:a",
-            dayId,
-            1L,
-            policy.modelVersion(),
-            "0000000001",
-            RatePpm.ofUnitInterval(200_000L),
-            RatePpm.ofPpm(20_000L),
-            RatePpm.ofPpm(-10_000L),
-            RatePpm.ofUnitInterval(500_000L),
-            RatePpm.ofUnitInterval(250_000L),
-            Quantity.ofUnits(10_000L),
-            RatePpm.ofUnitInterval(500_000L),
-            RateBps.ofMinorUnits(0L),
-            RatePpm.ofUnitInterval(250_000L),
-            RatePpm.ofUnitInterval(150_000L),
-            policy.policyHash());
-    ParticipantOpenInput open =
-        ParticipantOpenInput.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            "legacy-open",
-            "equity:a",
-            repeat('a'),
-            dayId,
-            "0000000001",
-            42L,
-            policy.policyHash(),
-            1L,
-            1L,
-            state.stateHash(),
-            Optional.<String>empty(),
-            repeat('b'),
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            RatePpm.ofPpm(0L),
-            RatePpm.ofPpm(0L),
-            RatePpm.ofPpm(0L),
-            RatePpm.ofUnitInterval(300_000L),
-            RatePpm.ofUnitInterval(400_000L),
-            RatePpm.ofUnitInterval(100_000L),
-            RateBps.ofMinorUnits(0L),
-            RatePpm.ofUnitInterval(0L),
-            RatePpm.ofUnitInterval(0L),
-            Quantity.ofUnits(100_000L),
-            org.sectorbourse.contracts.market.DataQuality.VALID);
-    ConflictAdaptationStateV1 conflict =
-        TestConflictAdaptationEngineV1.INSTANCE.initialize(
-            ConflictAdaptationPolicyV1.currentDefault(),
-            "equity:a",
-            dayId,
-            Collections.<PublicMarketSignalV1>emptyList());
-    return ParticipantMarketContextV1.create(
-        open, state, policy, conflict, Collections.<PublicMarketSignalV1>emptyList());
-  }
-
-  private static ParticipantFlowPolicyV1 legacyPolicy() {
-    return ParticipantFlowPolicyV1.create(
-        MarketSchemaVersions.SCHEMA_VERSION,
-        MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-        1L,
-        "participant-flow-v1",
-        RatePpm.ofPpm(500_000L),
-        RatePpm.ofUnitInterval(800_000L),
-        RatePpm.ofUnitInterval(700_000L),
-        RateBps.ofMinorUnits(5_000L),
-        RateBps.ofMinorUnits(4_000L),
-        RateBps.ofMinorUnits(3_000L),
-        RateBps.ofMinorUnits(100_000L),
-        RatePpm.ofUnitInterval(50_000L),
-        RatePpm.ofUnitInterval(200_000L),
-        RatePpm.ofUnitInterval(250_000L),
-        RatePpm.ofUnitInterval(150_000L),
-        RatePpm.ofUnitInterval(900_000L),
-        RatePpm.ofUnitInterval(100_000L),
-        Quantity.ofUnits(10_000L),
-        RatePpm.ofUnitInterval(100_000L));
+  private static String resource(String path) {
+    try (InputStream input =
+        ParticipantMarketBootstrapServiceV1Test.class.getResourceAsStream(path)) {
+      if (input == null) {
+        throw new IllegalStateException("missing test resource: " + path);
+      }
+      ByteArrayOutputStream output = new ByteArrayOutputStream();
+      byte[] buffer = new byte[4096];
+      int read;
+      while ((read = input.read(buffer)) >= 0) {
+        output.write(buffer, 0, read);
+      }
+      return new String(output.toByteArray(), StandardCharsets.UTF_8).trim();
+    } catch (IOException failure) {
+      throw new IllegalStateException("could not read test resource: " + path, failure);
+    }
   }
 
   private static String repeat(char value) {
-    StringBuilder result = new StringBuilder(64);
-    for (int index = 0; index < 64; index++) {
-      result.append(value);
-    }
-    return result.toString();
+    return new String(new char[64]).replace('\0', value);
   }
 }

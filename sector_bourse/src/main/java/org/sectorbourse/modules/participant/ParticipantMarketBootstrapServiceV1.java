@@ -1,86 +1,36 @@
 /*
- * 文件职责：把生产公开信号转换为统一参与者开盘输入、状态、策略和 tick 零投影。
- * 输入输出：市场/公司稳定身份、基础量和公开信号批次输入；完整参与者投影输出。
- * 不变量：所有子对象使用同一 generation、标的、日期和策略；tick 固定为零。
- * 边界：不读取游戏 API、不拥有报价、账户、订单或持久化。
+ * 文件职责：把参与者市场日初 bootstrap 请求交给无状态 ABI137，并返回重建的不可变结果 DTO。
+ * 边界与不变量：只做严格请求序列化、单次原生调用、严格响应解析和不可变结果持有；
+ * 信号选择、事件解释、策略读取、日初规划、流投影、冲突适应和上下文哈希全部由 Rust 持有。
+ * 失败语义：原生调用或畸形响应 fail closed，不保留本地公式或逐端口回退。
+ * 线程与生命周期：服务只持有无状态调用函数，无游戏对象、句柄、缓存或持久化副作用。
  */
 package org.sectorbourse.modules.participant;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import org.sectorbourse.contracts.market.MarketSchemaVersions;
+import java.util.function.UnaryOperator;
 import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
-import org.sectorbourse.contracts.market.Quantity;
-import org.sectorbourse.contracts.participant.ConflictAdaptationEnginePortV1;
-import org.sectorbourse.contracts.participant.ConflictAdaptationPolicyV1;
-import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
 import org.sectorbourse.contracts.participant.ParticipantEventInputV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowCalculatorV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowPolicyV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowProjectionV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowRequestV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
-import org.sectorbourse.contracts.participant.ParticipantMarketDayPlanPortV1;
-import org.sectorbourse.contracts.participant.ParticipantMarketDayPlanV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalInterpreterPortV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 
 /** 将公开信号确定性地绑定为市场 tick 零参与者输入。 */
 public final class ParticipantMarketBootstrapServiceV1 {
-  private final PublicMarketSignalInterpreterPortV1 signalInterpreter;
-  private final ParticipantFlowCalculatorV1 flowCalculator;
-  private final ConflictAdaptationEnginePortV1 conflictEngine;
-  private final ParticipantMarketDayPlanPortV1 dayPlanPort;
+  private final UnaryOperator<String> nativeCall;
 
-  /** 使用显式 Rust 信号解释端口创建 fail-closed bootstrap 服务。 */
-  public ParticipantMarketBootstrapServiceV1(
-      PublicMarketSignalInterpreterPortV1 signalInterpreter) {
-    this(
-        signalInterpreter,
-        ParticipantFlowCalculatorV1.unbound(),
-        ConflictAdaptationEnginePortV1.unbound(),
-        ParticipantMarketDayPlanPortV1.unbound());
+  /** 使用进程级 ABI137 原生传输创建服务，首次调用时再解析当前绑定。 */
+  public ParticipantMarketBootstrapServiceV1() {
+    this(ParticipantMarketBootstrapTransportV1::invokeRequired);
   }
 
-  /** 使用显式 Rust 信号解释与参与者流计算端口创建 fail-closed bootstrap 服务。 */
-  public ParticipantMarketBootstrapServiceV1(
-      PublicMarketSignalInterpreterPortV1 signalInterpreter,
-      ParticipantFlowCalculatorV1 flowCalculator) {
-    this(
-        signalInterpreter,
-        flowCalculator,
-        ConflictAdaptationEnginePortV1.unbound(),
-        ParticipantMarketDayPlanPortV1.unbound());
-  }
-
-  /** 使用显式 Rust 信号解释、参与者流计算与冲突适应端口创建 bootstrap 服务。 */
-  public ParticipantMarketBootstrapServiceV1(
-      PublicMarketSignalInterpreterPortV1 signalInterpreter,
-      ParticipantFlowCalculatorV1 flowCalculator,
-      ConflictAdaptationEnginePortV1 conflictEngine) {
-    this(
-        signalInterpreter,
-        flowCalculator,
-        conflictEngine,
-        ParticipantMarketDayPlanPortV1.unbound());
-  }
-
-  /** 使用显式 Rust 信号解释、参与流、冲突适应与日初规划端口创建 bootstrap 服务。 */
-  public ParticipantMarketBootstrapServiceV1(
-      PublicMarketSignalInterpreterPortV1 signalInterpreter,
-      ParticipantFlowCalculatorV1 flowCalculator,
-      ConflictAdaptationEnginePortV1 conflictEngine,
-      ParticipantMarketDayPlanPortV1 dayPlanPort) {
-    this.signalInterpreter = Objects.requireNonNull(signalInterpreter, "signalInterpreter");
-    this.flowCalculator = Objects.requireNonNull(flowCalculator, "flowCalculator");
-    this.conflictEngine = Objects.requireNonNull(conflictEngine, "conflictEngine");
-    this.dayPlanPort = Objects.requireNonNull(dayPlanPort, "dayPlanPort");
+  /** 使用显式无状态原生调用函数创建协议测试服务。 */
+  public ParticipantMarketBootstrapServiceV1(UnaryOperator<String> nativeCall) {
+    this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
   /**
@@ -149,93 +99,39 @@ public final class ParticipantMarketBootstrapServiceV1 {
       Optional<ParticipantMarketContextV1> previousContext) {
     Objects.requireNonNull(signalBatch, "signalBatch");
     Objects.requireNonNull(previousContext, "previousContext");
-    if (signalBatch.isPresent() && !instrumentId.equals(signalBatch.get().instrumentId())) {
-      throw new IllegalArgumentException("signal batch instrument differs from request");
-    }
-    if (sharesOutstandingUnits <= 0L || syntheticActivityUnits <= 0L) {
-      throw new IllegalArgumentException(
-          "share and synthetic activity quantities must be positive");
-    }
-    if (previousContext.isPresent()
-        && (!instrumentId.equals(previousContext.get().openInput().instrumentId())
-            || dayId <= previousContext.get().openInput().dayId()
-            || !generationId.equals(previousContext.get().openInput().generationId()))) {
-      throw new IllegalArgumentException(
-          "previous participant context must be an earlier market day for the same instrument");
-    }
-    ParticipantFlowPolicyV1 policy = dayPlanPort.currentDefaultPolicy();
-    List<PublicMarketSignalV1> sourceSignals =
-        signalBatch.isPresent()
-            ? signalBatch.get().signals()
-            : Collections.<PublicMarketSignalV1>emptyList();
-    List<PublicMarketSignalV1> previousSignals =
-        previousContext.isPresent()
-            ? previousContext.get().sourceSignals()
-            : Collections.<PublicMarketSignalV1>emptyList();
-    List<Integer> selectedIndices =
-        dayPlanPort.selectCurrentSignals(dayId, previousSignals, sourceSignals);
-    List<PublicMarketSignalV1> currentSignals =
-        new ArrayList<PublicMarketSignalV1>(selectedIndices.size());
-    for (Integer selectedIndex : selectedIndices) {
-      int index = selectedIndex == null ? -1 : selectedIndex.intValue();
-      if (index < 0 || index >= sourceSignals.size()) {
-        throw new IllegalStateException("participant signal selection index is out of range");
-      }
-      currentSignals.add(sourceSignals.get(index));
-    }
-    ParticipantEventInputV1 event = null;
-    if (!currentSignals.isEmpty()) {
-      event =
-          signalInterpreter
-              .interpret(
-                  instrumentId,
-                  dayId,
-                  0L,
-                  new PublicMarketSignalBatchV1(instrumentId, currentSignals))
-              .orElse(null);
-    }
-    ParticipantMarketDayPlanV1 dayPlan =
-        dayPlanPort.plan(
+    ParticipantMarketBootstrapProtocolV1.RequestContext context =
+        ParticipantMarketBootstrapProtocolV1.requestContext(
+            generationId,
+            instrumentId,
+            dayId,
+            seed,
+            instrumentSpecHash,
+            marketOpenBaseHash,
+            previousDaySummaryHash,
+            previousLiquiditySnapshotHash,
+            signalBatch,
+            previousContext);
+    String request =
+        ParticipantMarketBootstrapProtocolV1.requestJson(
             generationId,
             instrumentId,
             dayId,
             seed,
             sharesOutstandingUnits,
+            syntheticActivityUnits,
             instrumentSpecHash,
-            policy.participantPolicyVersion(),
-            policy.modelVersion(),
-            policy.policyHash(),
             marketOpenBaseHash,
             previousDaySummaryHash,
-            previousContext,
-            Optional.ofNullable(event));
-    ParticipantFlowStateV1 state = dayPlan.state();
-    ParticipantOpenInput open = dayPlan.openInput();
-    String tickInputId = dayPlan.tickInputId();
-    ParticipantFlowRequestV1 request =
-        ParticipantFlowRequestV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            tickInputId,
-            open,
-            state,
-            policy,
-            Optional.ofNullable(event),
-            marketOpenBaseHash,
             previousLiquiditySnapshotHash,
-            marketOpenBaseHash,
-            Quantity.ofUnits(syntheticActivityUnits),
-            0L);
-    ParticipantFlowProjectionV1 projection = flowCalculator.project(request);
-    ConflictAdaptationPolicyV1 conflictPolicy = ConflictAdaptationPolicyV1.currentDefault();
-    ConflictAdaptationStateV1 conflictState =
-        previousContext.isPresent()
-            ? conflictEngine.advance(
-                previousContext.get().conflictState(), conflictPolicy, dayId, sourceSignals)
-            : conflictEngine.initialize(conflictPolicy, instrumentId, dayId, sourceSignals);
-    ParticipantMarketContextV1 context =
-        ParticipantMarketContextV1.create(open, state, policy, conflictState, sourceSignals);
-    return new ResultV1(open, state, policy, event, projection, context);
+            signalBatch,
+            previousContext);
+    String response;
+    try {
+      response = nativeCall.apply(request);
+    } catch (RuntimeException | LinkageError failure) {
+      throw new IllegalStateException("participant bootstrap native call failed", failure);
+    }
+    return ParticipantMarketBootstrapProtocolV1.parseResponse(context, response);
   }
 
   /** 一个完整 tick 零参与者投影及其不可变来源。 */
@@ -247,7 +143,7 @@ public final class ParticipantMarketBootstrapServiceV1 {
     private final ParticipantFlowProjectionV1 projection;
     private final ParticipantMarketContextV1 context;
 
-    private ResultV1(
+    ResultV1(
         ParticipantOpenInput openInput,
         ParticipantFlowStateV1 state,
         ParticipantFlowPolicyV1 policy,

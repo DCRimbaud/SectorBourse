@@ -81,6 +81,16 @@ function Get-JavaBoundaryDecision {
         if ($Package -match '^org\.sectorbourse\.bootstrap(\.|$)') {
             return New-Decision 'delete-legacy' 'WP1/WP2' 'Java runtime bootstrap and state construction must be replaced by Rust authority initialization.'
         }
+        if ($Package -eq 'org.sectorbourse.modules.participant') {
+            $abi137Protocol = @(
+                'ParticipantMarketBootstrapProtocolV1',
+                'ParticipantMarketBootstrapServiceV1',
+                'ParticipantMarketBootstrapTransportV1'
+            )
+            if ($abi137Protocol -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Strict ABI137 request serialization, native call binding, response parsing, and immutable DTO reconstruction only; signal selection, interpretation, planning, flow, conflict adaptation, and hashes live in Rust.'
+            }
+        }
         if ($Package -match '^org\.sectorbourse\.(application|domain|modules|diagnostics)(\.|$)') {
             return New-Decision 'migrate-rust' 'WP1' 'Domain, application, module, accounting, risk, market, or diagnostic business logic belongs in the Rust single authority.'
         }

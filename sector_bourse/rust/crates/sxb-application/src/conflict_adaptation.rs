@@ -3,6 +3,7 @@
 //! 职责：按日聚合公开战争/损伤/恢复信号，去重实体损伤来源并递推适应与疲劳。
 //! 边界：只消费显式策略、状态和信号事实，不读取游戏 API、报价、账户或持久化状态。
 
+use crate::participant_contract_hashes::{conflict_policy_hash, ConflictPolicyHashFieldsV1};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use sxb_types::{
@@ -33,6 +34,55 @@ impl ConflictAdaptationErrorV1 {
     }
 }
 
+/// 当前版本化默认冲突适应策略的完整投影。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConflictAdaptationPolicyProjectionV1 {
+    /// 固定 schema 版本。
+    pub schema_version: u32,
+    /// 固定规范编码版本。
+    pub canonical_encoding_version: u32,
+    /// 策略版本。
+    pub policy_version: i64,
+    /// 稳定模型版本。
+    pub model_version: String,
+    /// 背景风险权重。
+    pub background_risk_weight_bps: i64,
+    /// 实体损伤权重。
+    pub material_damage_weight_bps: i64,
+    /// 战争适应增量。
+    pub adaptation_gain_ppm: i64,
+    /// 无战争日适应衰减。
+    pub adaptation_decay_ppm: i64,
+    /// 战争疲劳增量。
+    pub fatigue_gain_ppm: i64,
+    /// 无战争日疲劳衰减。
+    pub fatigue_decay_ppm: i64,
+    /// 预期战争风险上限。
+    pub maximum_expected_war_risk_bps: i64,
+    /// 版本化策略允许的已消费损伤来源数量。
+    pub maximum_applied_damage_sources: i64,
+    /// 规范策略哈希。
+    pub policy_hash: String,
+}
+
+impl ConflictAdaptationPolicyProjectionV1 {
+    /// 返回供状态机计算使用的原始策略事实。
+    #[must_use]
+    pub fn fact(&self) -> ConflictAdaptationPolicyFactV1 {
+        ConflictAdaptationPolicyFactV1 {
+            policy_hash: self.policy_hash.clone(),
+            background_risk_weight_bps: self.background_risk_weight_bps,
+            material_damage_weight_bps: self.material_damage_weight_bps,
+            adaptation_gain_ppm: self.adaptation_gain_ppm,
+            adaptation_decay_ppm: self.adaptation_decay_ppm,
+            fatigue_gain_ppm: self.fatigue_gain_ppm,
+            fatigue_decay_ppm: self.fatigue_decay_ppm,
+            maximum_expected_war_risk_bps: self.maximum_expected_war_risk_bps,
+            maximum_applied_damage_sources: self.maximum_applied_damage_sources,
+        }
+    }
+}
+
 /// 冲突适应版本化策略的原始字段。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ConflictAdaptationPolicyFactV1 {
@@ -54,6 +104,42 @@ pub struct ConflictAdaptationPolicyFactV1 {
     pub maximum_expected_war_risk_bps: i64,
     /// 版本化策略允许的已消费损伤来源数量。
     pub maximum_applied_damage_sources: i64,
+}
+
+/// 返回当前默认冲突适应策略及其规范哈希。
+pub fn default_conflict_adaptation_policy(
+) -> Result<ConflictAdaptationPolicyProjectionV1, ConflictAdaptationErrorV1> {
+    let mut policy = ConflictAdaptationPolicyProjectionV1 {
+        schema_version: 1,
+        canonical_encoding_version: 1,
+        policy_version: 1,
+        model_version: "conflict-adaptation-v1".to_owned(),
+        background_risk_weight_bps: 25_000_000,
+        material_damage_weight_bps: 100_000_000,
+        adaptation_gain_ppm: 10_000,
+        adaptation_decay_ppm: 20_000,
+        fatigue_gain_ppm: 5_000,
+        fatigue_decay_ppm: 10_000,
+        maximum_expected_war_risk_bps: 30_000_000,
+        maximum_applied_damage_sources: 64,
+        policy_hash: String::new(),
+    };
+    let maximum_sources = u32::try_from(policy.maximum_applied_damage_sources)
+        .map_err(|_| ConflictAdaptationErrorV1::InvalidInput)?;
+    policy.policy_hash = conflict_policy_hash(&ConflictPolicyHashFieldsV1 {
+        policy_version: policy.policy_version,
+        model_version: &policy.model_version,
+        background_risk_weight_bps: policy.background_risk_weight_bps,
+        material_damage_weight_bps: policy.material_damage_weight_bps,
+        adaptation_gain_ppm: policy.adaptation_gain_ppm,
+        adaptation_decay_ppm: policy.adaptation_decay_ppm,
+        fatigue_gain_ppm: policy.fatigue_gain_ppm,
+        fatigue_decay_ppm: policy.fatigue_decay_ppm,
+        maximum_expected_war_risk_bps: policy.maximum_expected_war_risk_bps,
+        maximum_applied_damage_sources: maximum_sources,
+    })
+    .map_err(|_| ConflictAdaptationErrorV1::InvalidInput)?;
+    Ok(policy)
 }
 
 /// 上一天冲突适应状态的原始字段。

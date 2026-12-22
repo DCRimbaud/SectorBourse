@@ -14,18 +14,13 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
-import org.sectorbourse.contracts.market.MarketSnapshotHashes;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
-import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
-import org.sectorbourse.modules.participant.TestPublicMarketSignalInterpreterPortV1;
-import org.sectorbourse.testfixtures.TestConflictAdaptationEngineV1;
-import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
-import org.sectorbourse.testfixtures.TestParticipantMarketDayPlanPortV1;
+import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
 
 /** 市场日开盘公开信号合并测试。 */
 class StarsectorMarketDayOpenSourceSignalMergeTest {
@@ -110,25 +105,8 @@ class StarsectorMarketDayOpenSourceSignalMergeTest {
   }
 
   private static ParticipantMarketContextV1 context(PublicMarketSignalV1 signal) {
-    return new ParticipantMarketBootstrapServiceV1(
-            TestPublicMarketSignalInterpreterPortV1.INSTANCE,
-            TestParticipantFlowCalculatorV1.INSTANCE,
-            TestConflictAdaptationEngineV1.INSTANCE,
-            TestParticipantMarketDayPlanPortV1.INSTANCE)
-        .create(
-            "0000000001",
-            "equity:a",
-            signal.sourceDay(),
-            42L,
-            10_000_000L,
-            1_000_000L,
-            repeat('a'),
-            repeat('b'),
-            Optional.<String>empty(),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            new PublicMarketSignalBatchV1("equity:a", Collections.singletonList(signal)),
-            Optional.<ParticipantMarketContextV1>empty())
-        .context();
+    return ParticipantTestContextFactoryV1.context(
+        "equity:a", signal.sourceDay(), Collections.singletonList(signal));
   }
 
   private static PublicMarketSignalV1 signal(
@@ -162,9 +140,5 @@ class StarsectorMarketDayOpenSourceSignalMergeTest {
         RatePpm.ofUnitInterval(50_000L),
         RatePpm.ofUnitInterval(800_000L),
         expiresAfterDays);
-  }
-
-  private static String repeat(char value) {
-    return new String(new char[64]).replace('\0', value);
   }
 }

@@ -19,9 +19,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.StarsectorConflictAdaptationEngineV1;
-import org.sectorbourse.adapters.starsector.nativebridge.StarsectorParticipantFlowCalculatorV1;
-import org.sectorbourse.adapters.starsector.nativebridge.StarsectorParticipantMarketDayPlanPortV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
@@ -75,11 +72,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final StarsectorNpcEquityBootstrapClientV1 bootstrapClient;
   private final ProductionPublicSignalPortV1 publicSignalPort;
   private final ParticipantMarketBootstrapServiceV1 participantBootstrapService =
-      new ParticipantMarketBootstrapServiceV1(
-          StarsectorPublicMarketSignalInterpreterPortV1.INSTANCE,
-          StarsectorParticipantFlowCalculatorV1.INSTANCE,
-          StarsectorConflictAdaptationEngineV1.INSTANCE,
-          StarsectorParticipantMarketDayPlanPortV1.INSTANCE);
+      new ParticipantMarketBootstrapServiceV1();
 
   /** 仅使用存档冻结开局配置创建后续开盘来源，当前设置不参与参数重建。 */
   public StarsectorMarketDayOpenSource(
