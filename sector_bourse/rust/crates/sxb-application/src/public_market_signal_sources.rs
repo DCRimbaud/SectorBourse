@@ -313,6 +313,41 @@ pub struct PublicMarketSignalSourcesRequestV1 {
     pub events: Vec<PublicMarketEventInputV1>,
 }
 
+/// 生产公开信号组合所覆盖的来源完整性。
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProductionPublicSignalSourceCoverageV1 {
+    /// 管理事件、已持久化事件与经济事实均已进入组合。
+    Complete,
+    /// 已持久化事件读取失败，仅使用管理事件与经济事实。
+    ManagedAndEconomyOnly,
+}
+
+/// 生产公开信号组合请求：经济投影事实与两类事件来源保持分离，由 Rust 合并。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionPublicMarketSignalSourcesRequestV1 {
+    /// 当前非负游戏日。
+    pub current_day: i64,
+    /// 经济快照市场列表。
+    pub markets: Vec<Option<PublicMarketObservationInputV1>>,
+    /// 行业分类索引列表。
+    pub classifications: Vec<Option<PublicMarketClassificationInputV1>>,
+    /// 公司公开市场覆盖投影。
+    pub companies: Vec<PublicMarketCompanyInputV1>,
+    /// 当前战役事件管理器观察到的结构化事件。
+    pub managed_events: Vec<PublicMarketEventInputV1>,
+    /// 已持久化事件事实；`None` 表示该来源读取失败，而不是空窗口。
+    pub persisted_events: Option<Vec<PublicMarketEventInputV1>>,
+}
+
+/// 生产公开信号组合结果及来源覆盖状态。
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionPublicMarketSignalProjectionV1 {
+    /// 按标的稳定排序的闭合公开信号批次。
+    pub batches: Vec<PublicMarketSignalBatchOutputV1>,
+    /// 本次组合实际覆盖的来源完整性。
+    pub source_coverage: ProductionPublicSignalSourceCoverageV1,
+}
+
 /// 一条已闭合的公开市场信号。
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PublicMarketSignalOutputV1 {
@@ -385,19 +420,83 @@ impl PublicMarketSignalSourcesErrorV1 {
 pub fn adapt_public_market_signal_sources(
     request: &PublicMarketSignalSourcesRequestV1,
 ) -> Result<Vec<PublicMarketSignalBatchOutputV1>, PublicMarketSignalSourcesErrorV1> {
-    if request.current_day < 0 {
+    adapt_public_market_signal_sources_parts(
+        request.current_day,
+        &request.markets,
+        &request.classifications,
+        &request.companies,
+        &request.events,
+    )
+}
+
+/// 合并管理事件与已持久化事件后，复用同一公开信号算法生成规范批次。
+///
+/// 合并顺序保持“管理来源在前、持久化来源在后”，同一 `sourceHash` 后写覆盖且保留首次出现位置；
+/// 持久化来源为 `None` 时只跳过该来源并显式返回降级覆盖状态。
+pub fn assemble_production_public_market_signals(
+    request: &ProductionPublicMarketSignalSourcesRequestV1,
+) -> Result<ProductionPublicMarketSignalProjectionV1, PublicMarketSignalSourcesErrorV1> {
+    let merged_events =
+        merge_public_event_sources(&request.managed_events, request.persisted_events.as_deref());
+    let batches = adapt_public_market_signal_sources_parts(
+        request.current_day,
+        &request.markets,
+        &request.classifications,
+        &request.companies,
+        &merged_events,
+    )?;
+    let source_coverage = if request.persisted_events.is_some() {
+        ProductionPublicSignalSourceCoverageV1::Complete
+    } else {
+        ProductionPublicSignalSourceCoverageV1::ManagedAndEconomyOnly
+    };
+    Ok(ProductionPublicMarketSignalProjectionV1 {
+        batches,
+        source_coverage,
+    })
+}
+
+fn merge_public_event_sources(
+    managed_events: &[PublicMarketEventInputV1],
+    persisted_events: Option<&[PublicMarketEventInputV1]>,
+) -> Vec<PublicMarketEventInputV1> {
+    let mut merged = Vec::new();
+    let mut positions = BTreeMap::new();
+    for event in managed_events
+        .iter()
+        .chain(persisted_events.into_iter().flatten())
+    {
+        if let Some(index) = positions.get(&event.source_hash).copied() {
+            merged[index] = event.clone();
+        } else {
+            let index = merged.len();
+            positions.insert(event.source_hash.clone(), index);
+            merged.push(event.clone());
+        }
+    }
+    merged
+}
+
+fn adapt_public_market_signal_sources_parts(
+    current_day: i64,
+    markets: &[Option<PublicMarketObservationInputV1>],
+    classifications: &[Option<PublicMarketClassificationInputV1>],
+    companies: &[PublicMarketCompanyInputV1],
+    events: &[PublicMarketEventInputV1],
+) -> Result<Vec<PublicMarketSignalBatchOutputV1>, PublicMarketSignalSourcesErrorV1> {
+    if current_day < 0 {
         return Err(PublicMarketSignalSourcesErrorV1::InvalidCurrentDay);
     }
 
     let mut markets_by_id = BTreeMap::new();
-    for market in request.markets.iter().flatten() {
+    for market in markets.iter().flatten() {
         markets_by_id
             .entry(market.market_id.as_str())
             .or_insert(market);
     }
 
     let mut industries_by_key = BTreeMap::new();
-    for market in request.markets.iter().flatten() {
+    for market in markets.iter().flatten() {
         for industry in market.industries.iter().flatten() {
             let key = format!("{}\u{0}{}", market.market_id, industry.id);
             industries_by_key.entry(key).or_insert(industry);
@@ -405,21 +504,21 @@ pub fn adapt_public_market_signal_sources(
     }
 
     let mut classifications_by_hash = BTreeMap::new();
-    for classification in request.classifications.iter().flatten() {
+    for classification in classifications.iter().flatten() {
         classifications_by_hash
             .entry(classification.classification_hash.as_str())
             .or_insert(classification);
     }
 
-    let mut events: Vec<&PublicMarketEventInputV1> = request.events.iter().collect();
-    events.sort_by(|left, right| {
+    let mut ordered_events: Vec<&PublicMarketEventInputV1> = events.iter().collect();
+    ordered_events.sort_by(|left, right| {
         java_string_cmp(&left.event_type, &right.event_type)
             .then_with(|| java_string_cmp(&left.event_id, &right.event_id))
             .then_with(|| java_string_cmp(&left.source_hash, &right.source_hash))
     });
 
     let mut batches_by_instrument = BTreeMap::new();
-    for company in &request.companies {
+    for company in companies {
         if !is_canonical_identifier(&company.instrument_id, 64) {
             return Err(PublicMarketSignalSourcesErrorV1::InvalidInstrumentId);
         }
@@ -436,11 +535,11 @@ pub fn adapt_public_market_signal_sources(
             &markets_by_id,
             &industries_by_key,
             &classifications_by_hash,
-            &events,
-            request.current_day,
+            &ordered_events,
+            current_day,
         );
         if signals.is_empty() {
-            add_company_income_signal(&mut signals, company, &markets_by_id, request.current_day);
+            add_company_income_signal(&mut signals, company, &markets_by_id, current_day);
         }
         if signals.is_empty() {
             continue;
@@ -2683,5 +2782,149 @@ mod tests {
             adapt_public_market_signal_sources(&request),
             Err(PublicMarketSignalSourcesErrorV1::InvalidIncomeCoverage)
         );
+    }
+
+    fn production_request(
+        base: PublicMarketSignalSourcesRequestV1,
+        managed_events: Vec<PublicMarketEventInputV1>,
+        persisted_events: Option<Vec<PublicMarketEventInputV1>>,
+    ) -> ProductionPublicMarketSignalSourcesRequestV1 {
+        ProductionPublicMarketSignalSourcesRequestV1 {
+            current_day: base.current_day,
+            markets: base.markets,
+            classifications: base.classifications,
+            companies: base.companies,
+            managed_events,
+            persisted_events,
+        }
+    }
+
+    #[test]
+    fn production_assembly_matches_frozen_event_batch_and_hash_vector() -> Result<(), String> {
+        let instrument = "eq.5d392c257f43da8bb5e33ea758595de28fa3d3b93839e5e9a057364437410";
+        let base = fixture_with_options(
+            vec![market("market-a", vec![commodity("ore", "mod-a", 0, 0)])],
+            false,
+            Some(100),
+            Some(instrument),
+        );
+        let mut managed = event("catastrophic_failure", "event-price", "market-a", "ore");
+        managed.price_updates = vec![PublicMarketPriceUpdateInputV1 {
+            commodity_id: "ore".to_owned(),
+            state: PublicPriceUpdateStateV1::Expensive,
+        }];
+
+        let complete = assemble_production_public_market_signals(&production_request(
+            base.clone(),
+            vec![managed.clone()],
+            Some(Vec::new()),
+        ))
+        .map_err(|error| error.diagnostic_code().to_owned())?;
+        assert_eq!(
+            complete.source_coverage,
+            ProductionPublicSignalSourceCoverageV1::Complete
+        );
+        let complete_batch = &complete.batches[0];
+        let signal = &complete_batch.signals[0];
+        assert_eq!(
+            signal.source_id,
+            "b9a91accf15ca12de183c695da743b055758528bb17656086b1dd26789b40a03"
+        );
+        assert_eq!(
+            signal.source_hash,
+            "e6de4c2a62075c0a21f2ff6107a04d386e627a736184c2eaada851f63d62fc34"
+        );
+        assert_eq!(
+            complete_batch.batch_hash,
+            "a7642d2cfbdb4a37c1fe16a6a02b3cacf5a42c34bae3984752132748c4bd6daa"
+        );
+
+        let degraded = assemble_production_public_market_signals(&production_request(
+            base,
+            vec![managed],
+            None,
+        ))
+        .map_err(|error| error.diagnostic_code().to_owned())?;
+        assert_eq!(
+            degraded.source_coverage,
+            ProductionPublicSignalSourceCoverageV1::ManagedAndEconomyOnly
+        );
+        assert_eq!(degraded.batches, complete.batches);
+        Ok(())
+    }
+
+    #[test]
+    fn production_assembly_keeps_merge_order_and_last_write_override() -> Result<(), String> {
+        let mut managed_first = event("industry_online", "managed-first", "market-a", "");
+        managed_first.source_hash = "1".repeat(64);
+        let mut managed_second = event("industry_offline", "managed-second", "market-a", "");
+        managed_second.source_hash = "2".repeat(64);
+        let mut managed_replacement =
+            event("industry_upgraded", "managed-replacement", "market-a", "");
+        managed_replacement.source_hash = managed_first.source_hash.clone();
+        let mut persisted_replacement = event(
+            "catastrophic_failure",
+            "persisted-replacement",
+            "market-a",
+            "ore",
+        );
+        persisted_replacement.source_hash = managed_second.source_hash.clone();
+
+        let merged = merge_public_event_sources(
+            &[managed_first, managed_second, managed_replacement.clone()],
+            Some(std::slice::from_ref(&persisted_replacement)),
+        );
+        assert_eq!(
+            merged,
+            vec![managed_replacement, persisted_replacement.clone()]
+        );
+
+        let base = fixture(
+            vec![market("market-a", vec![commodity("ore", "mod-a", 0, 0)])],
+            false,
+        );
+        let mut managed_same_source = event("industry_online", "ignored", "market-a", "");
+        managed_same_source.source_hash = persisted_replacement.source_hash.clone();
+        let projection = assemble_production_public_market_signals(&production_request(
+            base.clone(),
+            vec![managed_same_source],
+            Some(vec![persisted_replacement.clone()]),
+        ))
+        .map_err(|error| error.diagnostic_code().to_owned())?;
+        let expected = adapt_for_test(&PublicMarketSignalSourcesRequestV1 {
+            events: vec![persisted_replacement],
+            ..base
+        });
+        assert_eq!(projection.batches, expected);
+        Ok(())
+    }
+
+    #[test]
+    fn production_assembly_keeps_empty_batches_and_propagates_day_failure() -> Result<(), String> {
+        let empty = ProductionPublicMarketSignalSourcesRequestV1 {
+            current_day: DAY,
+            markets: Vec::new(),
+            classifications: Vec::new(),
+            companies: Vec::new(),
+            managed_events: Vec::new(),
+            persisted_events: None,
+        };
+        let projection = assemble_production_public_market_signals(&empty)
+            .map_err(|error| error.diagnostic_code().to_owned())?;
+        assert!(projection.batches.is_empty());
+        assert_eq!(
+            projection.source_coverage,
+            ProductionPublicSignalSourceCoverageV1::ManagedAndEconomyOnly
+        );
+
+        let invalid_day = ProductionPublicMarketSignalSourcesRequestV1 {
+            current_day: -1,
+            ..empty
+        };
+        assert_eq!(
+            assemble_production_public_market_signals(&invalid_day),
+            Err(PublicMarketSignalSourcesErrorV1::InvalidCurrentDay)
+        );
+        Ok(())
     }
 }

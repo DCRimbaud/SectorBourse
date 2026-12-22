@@ -23,9 +23,7 @@ import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings;
 import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
-import org.sectorbourse.adapters.starsector.market.ProductionPublicSignalPortV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
-import org.sectorbourse.adapters.starsector.market.StarsectorProductionPublicSignalPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyLifecycleAuthorityV1;
 import org.sectorbourse.adapters.starsector.nativebridge.StarsectorCompanyObservationFactoryV1;
@@ -37,6 +35,7 @@ import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompany
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
 import org.sectorbourse.adapters.starsector.observation.StarsectorNpcEquityBootstrapClientV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorPlayerWalletObserver;
+import org.sectorbourse.adapters.starsector.observation.StarsectorPublicMarketSignalAdapter;
 import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
@@ -70,22 +69,22 @@ public final class StarsectorFreshSessionBootstrap {
 
   private StarsectorFreshSessionBootstrap() {}
 
-  /** 使用当前 Campaign 公开信号端口准备首日请求。 */
+  /** 使用默认公开信号适配器准备首日请求。 */
   public static FreshBootstrapPlanV1 prepare(SectorAPI sector) {
-    return prepare(sector, new StarsectorProductionPublicSignalPortV1());
+    return prepare(sector, new StarsectorPublicMarketSignalAdapter());
   }
 
   /**
    * 准备首个 ABI114 host bootstrap 请求；调用方负责在同一 owner 线程把它提交给 Rust。
    *
    * @param sector 活动 campaign sector
-   * @param publicSignalPort 当前 Campaign listener journal 端口
+   * @param publicSignalAdapter 当前 Campaign listener journal 公开信号适配器
    * @return 严格请求 JSON、首日原始日开源和 frozen 开局配置
    */
   public static FreshBootstrapPlanV1 prepare(
-      SectorAPI sector, ProductionPublicSignalPortV1 publicSignalPort) {
+      SectorAPI sector, StarsectorPublicMarketSignalAdapter publicSignalAdapter) {
     Objects.requireNonNull(sector, "sector");
-    Objects.requireNonNull(publicSignalPort, "publicSignalPort");
+    Objects.requireNonNull(publicSignalAdapter, "publicSignalAdapter");
     GameEconomySnapshot economy = new StarsectorEconomyObserver().observe(sector);
     logEconomyEvidence(economy);
     GameWalletObservation wallet =
@@ -156,7 +155,7 @@ public final class StarsectorFreshSessionBootstrap {
     String runtimeId = "runtime-" + shortHash(identity.campaignSeed(), identity.playerName());
     StarsectorMarketDayOpenSource initialDaySource =
         new StarsectorMarketDayOpenSource(
-            sector, generation, campaignStartConfiguration, publicSignalPort);
+            sector, generation, campaignStartConfiguration, publicSignalAdapter);
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 rawPlan =
         initialDaySource.observeRawInitialDay(day, bootstrapMarkets);
     CompanyObservationBatchV1 initialCompanyObservations =

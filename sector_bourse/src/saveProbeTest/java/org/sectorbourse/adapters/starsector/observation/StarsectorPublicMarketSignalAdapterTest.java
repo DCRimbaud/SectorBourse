@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证公开市场信号适配器的 ABI131 请求序列化、严格响应解析、DTO 回填与畸形响应失败关闭。
+ * 测试职责：验证公开市场信号适配器的 ABI131/ABI139 请求序列化、来源降级、严格解析和失败关闭。
  * 边界：使用纯值夹具和假原生调用，不启动 DLL、游戏或存档；不在 Java 测试中重算任何信号业务规则。
  */
 package org.sectorbourse.adapters.starsector.observation;
@@ -41,10 +41,183 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.modules.equity.EconomyCompanyProjectionService;
 
-/** 公开市场信号 ABI131 适配器协议测试。 */
+/** 公开市场信号 ABI131/ABI139 适配器协议测试。 */
 class StarsectorPublicMarketSignalAdapterTest {
   private static final String FACTION = "hegemony";
   private static final long DAY = 10L;
+
+  @Test
+  void productionEventHashesMatchFrozenRustCanonicalVectors() {
+    GamePriceUpdateObservation update =
+        new GamePriceUpdateObservation(
+            "market-a",
+            "food",
+            GamePriceUpdateObservation.StateV1.EXPENSIVE,
+            OptionalLong.of(100L),
+            OptionalLong.empty(),
+            OptionalLong.of(50L),
+            OptionalLong.of(10L),
+            44L);
+    assertEquals(
+        "0c7f09eabaf57cba771a9f51257545259365e5988080dac5d3bf39a8900c428c", update.sourceHash());
+    GamePublicEventObservation priced =
+        new GamePublicEventObservation(
+            "listener.player_battle_finished",
+            "event-battle",
+            "signal_attention",
+            "",
+            "pirates",
+            Collections.<String>emptyList(),
+            Collections.singletonList(update));
+    assertEquals(
+        "7d065760f276c51403d07cb178f67b950c046f7c913412144c4c93f15ecc7f68", priced.sourceHash());
+    GamePublicEventObservation event =
+        new GamePublicEventObservation(
+            "listener.player_market_transaction",
+            "event-a",
+            "signal_attention",
+            "market-a",
+            "hegemony",
+            Collections.singletonList("food"));
+    assertEquals(
+        "29062315c6bc266cf7ad5e4c75b8f5be13ed4be81c67f248ff2a5a437ff8e4e6", event.sourceHash());
+  }
+
+  @Test
+  void productionRequestSerializesSeparateRawSourcesWithoutJavaMerge() {
+    Fixture fixture = fixture();
+    String request =
+        StarsectorPublicMarketSignalAdapter.productionRequestJson(
+            fixture.snapshot,
+            fixture.projections,
+            DAY,
+            Collections.singletonList(fixture.event),
+            Collections.singletonList(fixture.event));
+    Map<String, Object> root = strictObject(request);
+    assertEquals(
+        fields(
+            "currentDay",
+            "markets",
+            "classifications",
+            "companies",
+            "managedEvents",
+            "persistedEvents"),
+        root.keySet());
+    assertEquals(Long.valueOf(DAY), root.get("currentDay"));
+    assertEquals(1, asList(root.get("managedEvents")).size());
+    assertEquals(1, asList(root.get("persistedEvents")).size());
+
+    Map<String, Object> event = asMap(asList(root.get("managedEvents")).get(0));
+    assertEquals(
+        fields(
+            "eventType",
+            "eventId",
+            "stage",
+            "marketId",
+            "factionId",
+            "sourceHash",
+            "relatedCommodityIds",
+            "priceUpdates"),
+        event.keySet());
+    assertEquals(fixture.event.stage(), event.get("stage"));
+    assertEquals(fixture.event.sourceHash(), event.get("sourceHash"));
+    Map<String, Object> update = asMap(asList(event.get("priceUpdates")).get(0));
+    assertEquals(
+        fields(
+            "sourceHash",
+            "marketId",
+            "commodityId",
+            "state",
+            "supplyPriceRaw",
+            "demandPriceRaw",
+            "demandRaw",
+            "availableRaw",
+            "timestamp"),
+        update.keySet());
+    assertEquals(fixture.event.priceUpdates().get(0).sourceHash(), update.get("sourceHash"));
+    assertEquals("EXPENSIVE", update.get("state"));
+    assertEquals(Long.valueOf(100_000L), update.get("supplyPriceRaw"));
+    assertEquals(Long.valueOf(120_000L), update.get("demandPriceRaw"));
+    assertEquals(Long.valueOf(1_000L), update.get("demandRaw"));
+    assertEquals(Long.valueOf(500L), update.get("availableRaw"));
+    assertEquals(Long.valueOf(DAY), update.get("timestamp"));
+    assertTrue(root.containsKey("persistedEvents"));
+
+    String unavailable =
+        StarsectorPublicMarketSignalAdapter.productionRequestJson(
+            fixture.snapshot,
+            fixture.projections,
+            DAY,
+            Collections.singletonList(fixture.event),
+            null);
+    assertTrue(strictObject(unavailable).containsKey("persistedEvents"));
+    assertNull(strictObject(unavailable).get("persistedEvents"));
+    assertEquals(
+        139, SectorBourseNativeBridge.LIVE_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS);
+  }
+
+  @Test
+  void productionCaptureDegradesPersistedReadAndRequiresMatchingRustStatus() {
+    Fixture fixture = fixture();
+    AtomicReference<String> captured = new AtomicReference<String>();
+    StarsectorPublicMarketSignalAdapter degradedAdapter =
+        new StarsectorPublicMarketSignalAdapter(
+            request -> emptyResponse(),
+            request -> {
+              captured.set(request);
+              return degradedResponse(Collections.singletonList(batchA()));
+            });
+    Map<String, PublicMarketSignalBatchV1> degraded =
+        degradedAdapter.observeCaptured(
+            fixture.snapshot,
+            fixture.projections,
+            DAY,
+            Collections.singletonList(fixture.event),
+            gameDay -> {
+              throw new IllegalStateException("journal unavailable");
+            });
+    assertEquals(Collections.singleton("equity:a"), degraded.keySet());
+    assertEquals(batchA().batchHash(), degraded.get("equity:a").batchHash());
+    Map<String, Object> degradedRequest = strictObject(captured.get());
+    assertEquals(1, asList(degradedRequest.get("managedEvents")).size());
+    assertTrue(degradedRequest.containsKey("persistedEvents"));
+    assertNull(degradedRequest.get("persistedEvents"));
+
+    StarsectorPublicMarketSignalAdapter completeAdapter =
+        new StarsectorPublicMarketSignalAdapter(
+            request -> emptyResponse(),
+            request -> {
+              captured.set(request);
+              return adaptedResponse(Collections.singletonList(batchA()));
+            });
+    Map<String, PublicMarketSignalBatchV1> complete =
+        completeAdapter.observeCaptured(
+            fixture.snapshot,
+            fixture.projections,
+            DAY,
+            Collections.singletonList(fixture.event),
+            gameDay -> Collections.singletonList(fixture.event));
+    assertEquals(batchA().batchHash(), complete.get("equity:a").batchHash());
+    assertEquals(1, asList(strictObject(captured.get()).get("persistedEvents")).size());
+
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorPublicMarketSignalAdapter.parseProductionResponse(
+                adaptedResponse(Collections.singletonList(batchA())), false));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorPublicMarketSignalAdapter.parseProductionResponse(
+                degradedResponse(Collections.singletonList(batchA())), true));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorPublicMarketSignalAdapter.parseProductionResponse(
+                responseWithDiagnostic(
+                    "ADAPTED_DEGRADED", "X", encodeBatches(Collections.singletonList(batchA()))),
+                false));
+  }
 
   @Test
   void serializesEveryRawInputFieldWithoutApplyingSignalRules() {
@@ -483,6 +656,10 @@ class StarsectorPublicMarketSignalAdapterTest {
   }
 
   private static String adaptedResponse(List<PublicMarketSignalBatchV1> batches) {
+    return response(encodeBatches(batches));
+  }
+
+  private static List<Object> encodeBatches(List<PublicMarketSignalBatchV1> batches) {
     List<Object> encodedBatches = new ArrayList<Object>();
     for (PublicMarketSignalBatchV1 batch : batches) {
       Map<String, Object> item = new LinkedHashMap<String, Object>();
@@ -519,7 +696,7 @@ class StarsectorPublicMarketSignalAdapterTest {
       item.put("signals", signals);
       encodedBatches.add(item);
     }
-    return response(encodedBatches);
+    return encodedBatches;
   }
 
   private static String emptyResponse() {
@@ -532,6 +709,23 @@ class StarsectorPublicMarketSignalAdapterTest {
     root.put("status", "INVALID_INPUT");
     root.put("diagnosticCode", diagnosticCode);
     root.put("batches", null);
+    return LiveRuntimeJsonWriteV1.write(root);
+  }
+
+  private static String degradedResponse(List<PublicMarketSignalBatchV1> batches) {
+    return responseWithDiagnostic(
+        "ADAPTED_DEGRADED",
+        "SXB-PUBLIC-SIGNAL-SOURCE-PERSISTED-EVENTS-UNAVAILABLE",
+        encodeBatches(batches));
+  }
+
+  private static String responseWithDiagnostic(
+      String status, String diagnosticCode, List<Object> batches) {
+    Map<String, Object> root = new LinkedHashMap<String, Object>();
+    root.put("schemaVersion", Long.valueOf(1L));
+    root.put("status", status);
+    root.put("diagnosticCode", diagnosticCode);
+    root.put("batches", batches);
     return LiveRuntimeJsonWriteV1.write(root);
   }
 

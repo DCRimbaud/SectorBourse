@@ -218,12 +218,6 @@ function Get-JavaBoundaryDecision {
             if ($ClassName -eq 'StarsectorMonthlyDividendIncomeListenerV1') {
                 return New-Decision 'host-required' 'WP4' 'Campaign economy callback reads the committed Rust snapshot, requests the authoritative dividend-domain decision, and performs only the one host MonthlyReport write.'
             }
-            if ($ClassName -eq 'ProductionPublicSignalPortV1') {
-                return New-Decision 'delete-legacy' 'WP6' 'Handwritten UI-to-runtime port is replaced by generated committed protocol/view-model access.'
-            }
-            if ($ClassName -eq 'StarsectorProductionPublicSignalPortV1') {
-                return New-Decision 'migrate-rust' 'WP1/WP6' 'Signal aggregation and port mapping logic moves to Rust committed view models.'
-            }
             return New-Decision 'host-required' 'WP1/CLK-01' 'Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
@@ -272,7 +266,7 @@ function Get-JavaBoundaryDecision {
                 return New-Decision 'host-required' 'WP1' 'Campaign-thread capture plus strict ABI138 raw-observation request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, projection, coverage sets, shutdown gating and canonical hashes live in Rust.'
             }
             if ($ClassName -eq 'StarsectorPublicMarketSignalAdapter') {
-                return New-Decision 'host-required' 'WP1' 'Serializes immutable economy, company and event input fields, calls stateless ABI131, and strictly maps Rust public market signal batches; no local signal rules remain.'
+                return New-Decision 'host-required' 'WP1' 'Captures managed and persisted public event facts, isolates persisted-journal read failure, serializes ABI131/ABI139 requests, and strictly maps Rust signal batches; source merge, override, ordering, selection, hashes, and formulas live in Rust.'
             }
             $generatedDto = @(
                 'GameCommodityObservation',

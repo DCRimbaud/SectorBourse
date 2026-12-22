@@ -76,9 +76,9 @@ $profiles = [ordered]@{
         failureSemantics = 'Configuration, formatting, or optional logging failures are skipped or compressed without blocking the game or changing financial state.'
     }
     'rust-projection-adapter' = [ordered]@{
-        threadModel = 'Campaign owner thread; deterministic request/response projection adapters spawn no workers.'
-        lifecycle = 'Stateless or process-scoped singleton adapter with no independent business state surviving a call.'
-        failureSemantics = 'Malformed protocol, invalid result, or Rust rejection fails closed; no Java formula fallback is permitted.'
+        threadModel = 'Campaign owner thread; deterministic request/response and production public-signal adapters spawn no workers.'
+        lifecycle = 'Stateless or process-scoped adapter with no independent business state; Rust owns event merge, override, ordering, hashes, and signal formulas.'
+        failureSemantics = 'Unavailable persisted public events may skip only that source while managed/economy facts continue with explicit degraded status; malformed protocol, invalid result, or Rust rejection fails closed without a Java formula fallback.'
     }
     'market-clock-script' = [ordered]@{
         threadModel = 'Campaign main thread EveryFrameScript; each frame performs a bounded clock read and catch-up.'

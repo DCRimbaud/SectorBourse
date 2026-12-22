@@ -146,7 +146,7 @@ mod public_events;
 #[path = "live_runtime_public_market_signal_interpreter.rs"]
 mod public_market_signal_interpreter;
 #[path = "live_runtime_public_market_signal_sources.rs"]
-mod public_market_signal_sources;
+pub(crate) mod public_market_signal_sources;
 #[path = "live_runtime_read_view.rs"]
 mod read_view;
 #[path = "live_runtime_risk.rs"]

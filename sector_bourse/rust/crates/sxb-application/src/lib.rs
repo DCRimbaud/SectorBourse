@@ -497,7 +497,9 @@ pub use public_market_signal_interpreter::{
     PublicMarketSignalInputV1, PublicMarketSignalInterpreterErrorV1,
 };
 pub use public_market_signal_sources::{
-    adapt_public_market_signal_sources, PublicMarketClassificationInputV1,
+    adapt_public_market_signal_sources, assemble_production_public_market_signals,
+    ProductionPublicMarketSignalProjectionV1, ProductionPublicMarketSignalSourcesRequestV1,
+    ProductionPublicSignalSourceCoverageV1, PublicMarketClassificationInputV1,
     PublicMarketCommodityInputV1, PublicMarketCompanyInputV1, PublicMarketCompanySourceInputV1,
     PublicMarketConditionInputV1, PublicMarketEventInputV1, PublicMarketIndustryInputV1,
     PublicMarketObservationInputV1, PublicMarketPriceUpdateInputV1,

@@ -4129,10 +4129,10 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
                 + "StarsectorCampaignEventListenerLifecycleV1.java");
-    String port =
+    String adapter =
         read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
-                + "StarsectorProductionPublicSignalPortV1.java");
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorPublicMarketSignalAdapter.java");
 
     assertTrue(listener.contains("super(false)"));
     assertTrue(listener.contains("private transient StarsectorCampaignEventJournalV1 journal"));
@@ -4142,9 +4142,20 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("resetCampaignEventJournalBinding();"));
     assertTrue(plugin.contains("StarsectorCampaignEventListenerLifecycleV1.ensureRegistered("));
     assertTrue(
-        plugin.contains(
-            "new StarsectorProductionPublicSignalPortV1(session.campaignEventJournal)"));
-    assertTrue(port.contains("campaignEventJournal.observationsForSignal(gameDay)"));
+        plugin.contains("new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal)"));
+    assertTrue(adapter.contains("campaignEventJournal.observationsForSignal(gameDay)"));
+    assertTrue(adapter.contains("assembleProductionPublicMarketSignals"));
+    assertFalse(adapter.contains("ProductionPublicSignalPortV1"));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+                    + "ProductionPublicSignalPortV1.java")));
+    assertTrue(
+        Files.notExists(
+            PROJECT_ROOT.resolve(
+                "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/market/"
+                    + "StarsectorProductionPublicSignalPortV1.java")));
   }
 
   @Test
@@ -4192,6 +4203,7 @@ class GameEntryContractTest {
 
     assertTrue(bridge.contains("LIVE_OPERATION_RECORD_PUBLIC_EVENT = 132"));
     assertTrue(bridge.contains("LIVE_OPERATION_READ_PENDING_PUBLIC_EVENTS = 133"));
+    assertTrue(bridge.contains("LIVE_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS = 139"));
     assertTrue(client.contains("recordPublicEvent(String requestJson)"));
     assertTrue(client.contains("readPendingPublicEvents(long currentDay)"));
     assertTrue(journal.contains("port.record(requestJson("));

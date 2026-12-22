@@ -34,9 +34,9 @@ const SERIALIZE_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-SERIALIZE";
 
 /// 区分“显式 null”与“字段缺失”的请求包装值。
 #[derive(Clone, Copy, Debug)]
-struct PresentNullable<T>(Option<T>);
+pub(crate) struct PresentNullable<T>(pub(crate) Option<T>);
 
-fn deserialize_present_nullable<'de, D, T>(
+pub(crate) fn deserialize_present_nullable<'de, D, T>(
     deserializer: D,
 ) -> Result<Option<PresentNullable<T>>, D::Error>
 where
@@ -58,7 +58,7 @@ struct Request {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct MarketRequest {
+pub(crate) struct MarketRequest {
     market_id: String,
     faction_id: String,
     #[serde(default, deserialize_with = "deserialize_present_nullable")]
@@ -72,7 +72,7 @@ struct MarketRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct IndustryRequest {
+pub(crate) struct IndustryRequest {
     id: String,
     functional: bool,
     disrupted: bool,
@@ -86,7 +86,7 @@ struct IndustryRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CommodityRequest {
+pub(crate) struct CommodityRequest {
     id: String,
     source_mod_id: String,
     deficit_units: i32,
@@ -95,7 +95,7 @@ struct CommodityRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ConditionRequest {
+pub(crate) struct ConditionRequest {
     condition_id: String,
     instance_id: String,
     source_hash: String,
@@ -104,7 +104,7 @@ struct ConditionRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ClassificationRequest {
+pub(crate) struct ClassificationRequest {
     classification_hash: String,
     market_id: String,
     industry_id: String,
@@ -112,7 +112,7 @@ struct ClassificationRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompanyRequest {
+pub(crate) struct CompanyRequest {
     company_id: String,
     faction_id: String,
     instrument_id: String,
@@ -125,7 +125,7 @@ struct CompanyRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct CompanySourceRequest {
+pub(crate) struct CompanySourceRequest {
     market_id: String,
     classification_hash: String,
 }
@@ -277,13 +277,7 @@ fn into_application_request(
     let classifications = request
         .classifications
         .into_iter()
-        .map(|classification| {
-            classification.map(|classification| PublicMarketClassificationInputV1 {
-                classification_hash: classification.classification_hash,
-                market_id: classification.market_id,
-                industry_id: classification.industry_id,
-            })
-        })
+        .map(|classification| classification.map(into_application_classification))
         .collect();
     let companies = request
         .companies
@@ -304,7 +298,7 @@ fn into_application_request(
     })
 }
 
-fn into_application_market(
+pub(crate) fn into_application_market(
     market: MarketRequest,
 ) -> Result<PublicMarketObservationInputV1, &'static str> {
     let industries = market
@@ -343,7 +337,7 @@ fn into_application_market(
     })
 }
 
-fn into_application_industry(
+pub(crate) fn into_application_industry(
     industry: IndustryRequest,
 ) -> Result<PublicMarketIndustryInputV1, &'static str> {
     Ok(PublicMarketIndustryInputV1 {
@@ -358,7 +352,17 @@ fn into_application_industry(
     })
 }
 
-fn into_application_company(
+pub(crate) fn into_application_classification(
+    classification: ClassificationRequest,
+) -> PublicMarketClassificationInputV1 {
+    PublicMarketClassificationInputV1 {
+        classification_hash: classification.classification_hash,
+        market_id: classification.market_id,
+        industry_id: classification.industry_id,
+    }
+}
+
+pub(crate) fn into_application_company(
     company: CompanyRequest,
 ) -> Result<PublicMarketCompanyInputV1, &'static str> {
     let role = EconomySectorRoleV1::from_name(&company.role).ok_or(REQUEST_DIAGNOSTIC)?;
@@ -382,7 +386,9 @@ fn into_application_company(
     })
 }
 
-fn require_present<T>(value: Option<PresentNullable<T>>) -> Result<Option<T>, &'static str> {
+pub(crate) fn require_present<T>(
+    value: Option<PresentNullable<T>>,
+) -> Result<Option<T>, &'static str> {
     value.map(|present| present.0).ok_or(REQUEST_DIAGNOSTIC)
 }
 
@@ -420,6 +426,23 @@ fn serialize(response: Response) -> String {
         format!(
             "{{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"{SERIALIZE_DIAGNOSTIC}\",\"batches\":null}}"
         )
+    })
+}
+
+pub(crate) fn serialize_invalid(diagnostic_code: &'static str) -> String {
+    serialize(Response::invalid(diagnostic_code))
+}
+
+pub(crate) fn serialize_batch_response(
+    status: &'static str,
+    diagnostic_code: Option<&'static str>,
+    batches: &[PublicMarketSignalBatchOutputV1],
+) -> String {
+    serialize(Response {
+        schema_version: SCHEMA_VERSION,
+        status,
+        diagnostic_code,
+        batches: Some(batches.iter().map(BatchView::from_batch).collect()),
     })
 }
 
