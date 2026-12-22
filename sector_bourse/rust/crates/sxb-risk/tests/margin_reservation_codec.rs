@@ -186,6 +186,130 @@ fn require_error_code<T>(
     Ok(())
 }
 
+struct FixedSeedRng {
+    state: u64,
+}
+
+impl FixedSeedRng {
+    const fn new(seed: u64) -> Self {
+        Self { state: seed }
+    }
+
+    fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut value = self.state;
+        value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        value ^ (value >> 31)
+    }
+
+    fn bounded(&mut self, upper: usize) -> usize {
+        if upper <= 1 {
+            return 0;
+        }
+        let Ok(divisor) = u64::try_from(upper) else {
+            return 0;
+        };
+        let Some(remainder) = self.next_u64().checked_rem(divisor) else {
+            return 0;
+        };
+        usize::try_from(remainder).unwrap_or(0)
+    }
+}
+
+fn assert_margin_corruption_rejected(
+    label: &str,
+    source: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    match catch_unwind(AssertUnwindSafe(|| decode_margin_capacity_snapshot(source))) {
+        Ok(Err(_)) => Ok(()),
+        Ok(Ok(decoded)) => Err(format!(
+            "{label}: corrupted margin journal was accepted; entries={}",
+            decoded.snapshot().entries().len()
+        )
+        .into()),
+        Err(_) => Err(format!("{label}: margin journal codec panicked on corrupted input").into()),
+    }
+}
+
+#[test]
+fn fixed_seed_margin_capacity_corruption_fails_closed_without_panicking(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let encoded = canonical_fixture()?;
+    assert!(encoded.is_ascii());
+    let decoded = decode_margin_capacity_snapshot(&encoded)?;
+    assert_eq!(
+        encode_margin_capacity_snapshot(&decoded.snapshot())?,
+        encoded
+    );
+
+    for end in 0..encoded.len() {
+        let prefix = encoded
+            .get(..end)
+            .ok_or("truncation boundary escaped encoded journal")?;
+        assert_margin_corruption_rejected(&format!("truncate/end={end}"), prefix)?;
+    }
+
+    const FIXED_SEED: u64 = 0x5342_5249_534b_3031;
+    const CASES_PER_OPERATION: usize = 128;
+    let operations = [
+        (FIXED_SEED ^ 0x4249_545f_464c_4950, "bit-flip"),
+        (FIXED_SEED ^ 0x5245_504c_4143_4531, "replace"),
+        (FIXED_SEED ^ 0x494e_5345_5254_3031, "insert"),
+        (FIXED_SEED ^ 0x4445_4c45_5445_3031, "delete"),
+    ];
+    for (seed, operation) in operations {
+        let mut rng = FixedSeedRng::new(seed);
+        for case_index in 0..CASES_PER_OPERATION {
+            let mut bytes = encoded.as_bytes().to_vec();
+            let detail = match operation {
+                "bit-flip" => {
+                    let offset = rng.bounded(bytes.len());
+                    let bit = u8::try_from(rng.bounded(7))?;
+                    let target = bytes.get_mut(offset).ok_or("bit-flip offset escaped")?;
+                    *target ^= 1u8 << bit;
+                    format!("offset={offset}/bit={bit}")
+                }
+                "replace" => {
+                    let offset = rng.bounded(bytes.len());
+                    let target = bytes.get_mut(offset).ok_or("replace offset escaped")?;
+                    let mut replacement = 0x21 + u8::try_from(rng.bounded(94))?;
+                    if replacement == *target {
+                        replacement = if replacement == 0x7e {
+                            0x21
+                        } else {
+                            replacement + 1
+                        };
+                    }
+                    *target = replacement;
+                    format!("offset={offset}/byte={replacement:#04x}")
+                }
+                "insert" => {
+                    let offset = rng.bounded(bytes.len().saturating_add(1));
+                    let replacement = 0x21 + u8::try_from(rng.bounded(94))?;
+                    bytes.insert(offset, replacement);
+                    format!("offset={offset}/byte={replacement:#04x}")
+                }
+                "delete" => {
+                    let offset = rng.bounded(bytes.len());
+                    let removed = bytes.remove(offset);
+                    format!("offset={offset}/removed={removed:#04x}")
+                }
+                _ => return Err(format!("unknown mutation operation: {operation}").into()),
+            };
+            let mutated = String::from_utf8(bytes)
+                .map_err(|error| format!("{operation}/{detail}: {error}"))?;
+            assert_margin_corruption_rejected(
+                &format!("{operation}/case={case_index}/{detail}"),
+                &mutated,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn fixture_is_exact_and_round_trips_without_change() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = include_str!("../../../fixtures/risk/margin-capacity-journal-v1.json");
