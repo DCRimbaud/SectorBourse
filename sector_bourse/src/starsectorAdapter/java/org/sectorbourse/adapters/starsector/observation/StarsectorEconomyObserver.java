@@ -1,7 +1,7 @@
 /*
- * 职责：在战役主线程读取市场、工业、商品、阵营和来源模组并生成不可变经济快照。
- * 边界：不保留游戏对象引用、不修改经济；定点转换保持 HALF_UP 口径且不创建逐值 BigDecimal。
- * 最近修改：2026-12-13。
+ * 职责：在战役主线程读取市场、工业、商品、阵营和来源模组并生成不可变原始观察。
+ * 边界：不保留游戏对象引用、不修改经济、不推导分类或回退；分类由 Rust ABI138 产生。
+ * 最近修改：2026-12-23。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -26,6 +26,7 @@ import java.util.OptionalLong;
 import java.util.Set;
 import java.util.TreeSet;
 import org.apache.log4j.Logger;
+import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySourceModIdsV1;
 
 /**
@@ -37,7 +38,7 @@ import org.sectorbourse.contracts.economy.EconomySourceModIdsV1;
 public final class StarsectorEconomyObserver {
   private static final Logger LOG = Global.getLogger(StarsectorEconomyObserver.class);
   private final StarsectorEconomyClassifierAdapter classifierAdapter =
-      new StarsectorEconomyClassifierAdapter();
+      StarsectorEconomyClassifierAdapter.INSTANCE;
   private final StarsectorMarketConditionObserver conditionObserver =
       new StarsectorMarketConditionObserver();
   private final StarsectorCommodityObservationAdapterV1 commodityObserver =
@@ -58,6 +59,12 @@ public final class StarsectorEconomyObserver {
 
   /** 在游戏主线程捕获只读经济快照；sector 不能为空。 */
   public GameEconomySnapshot observe(SectorAPI sector) {
+    CaptureV1 capture = capture(sector);
+    return capture.withClassification(classifierAdapter.classify(capture.markets()));
+  }
+
+  /** 在游戏主线程捕获未分类原始经济观察；分类由 Rust 单入口完成。 */
+  CaptureV1 capture(SectorAPI sector) {
     Objects.requireNonNull(sector, "sector");
     EconomyAPI economy = sector.getEconomy();
     List<MarketAPI> sourceMarkets =
@@ -209,7 +216,7 @@ public final class StarsectorEconomyObserver {
             safe(sector.getSeedString(), "unknown"),
             safe(sector.getDifficulty(), "unknown"),
             sector.isIronMode());
-    return new GameEconomySnapshot(
+    return new CaptureV1(
         identity,
         factionIds.size(),
         visibleMarkets.size(),
@@ -223,8 +230,7 @@ public final class StarsectorEconomyObserver {
         industryIds.size(),
         commodityIds.size(),
         new ArrayList<String>(industryIds),
-        visibleMarkets,
-        classifierAdapter.classify(visibleMarkets));
+        visibleMarkets);
   }
 
   private static String formatDate(CampaignClockAPI clock) {
@@ -361,5 +367,99 @@ public final class StarsectorEconomyObserver {
 
   private static OptionalLong optionalFixed(float value, double scale) {
     return ObservationFixedPointV1.optionalFixed(value, scale);
+  }
+
+  /** 一次不可变宿主经济观察；只携带原始市场与完整性计数，不包含分类或业务决策。 */
+  static final class CaptureV1 {
+    private final GameRuntimeIdentity identity;
+    private final int factionCount;
+    private final int visibleMarketCount;
+    private final int hiddenMarketCount;
+    private final int conditionOnlyMarketCount;
+    private final int failedMarketCount;
+    private final int failedIndustryCount;
+    private final int failedCommodityCount;
+    private final int industryInstanceCount;
+    private final int uniqueIndustryCount;
+    private final int economicCommodityCount;
+    private final List<String> sourceModIds;
+    private final List<String> industryIds;
+    private final List<GameMarketObservation> markets;
+
+    CaptureV1(
+        GameRuntimeIdentity identity,
+        int factionCount,
+        int visibleMarketCount,
+        int hiddenMarketCount,
+        int conditionOnlyMarketCount,
+        int failedMarketCount,
+        int failedIndustryCount,
+        int failedCommodityCount,
+        List<String> sourceModIds,
+        int industryInstanceCount,
+        int uniqueIndustryCount,
+        int economicCommodityCount,
+        List<String> industryIds,
+        List<GameMarketObservation> markets) {
+      this.identity = Objects.requireNonNull(identity, "identity");
+      this.factionCount = factionCount;
+      this.visibleMarketCount = visibleMarketCount;
+      this.hiddenMarketCount = hiddenMarketCount;
+      this.conditionOnlyMarketCount = conditionOnlyMarketCount;
+      this.failedMarketCount = failedMarketCount;
+      this.failedIndustryCount = failedIndustryCount;
+      this.failedCommodityCount = failedCommodityCount;
+      this.industryInstanceCount = industryInstanceCount;
+      this.uniqueIndustryCount = uniqueIndustryCount;
+      this.economicCommodityCount = economicCommodityCount;
+      this.sourceModIds =
+          Collections.unmodifiableList(
+              new ArrayList<String>(Objects.requireNonNull(sourceModIds, "sourceModIds")));
+      this.industryIds =
+          Collections.unmodifiableList(
+              new ArrayList<String>(Objects.requireNonNull(industryIds, "industryIds")));
+      this.markets =
+          Collections.unmodifiableList(
+              new ArrayList<GameMarketObservation>(Objects.requireNonNull(markets, "markets")));
+    }
+
+    int visibleMarketCount() {
+      return visibleMarketCount;
+    }
+
+    int failedMarketCount() {
+      return failedMarketCount;
+    }
+
+    int failedIndustryCount() {
+      return failedIndustryCount;
+    }
+
+    int failedCommodityCount() {
+      return failedCommodityCount;
+    }
+
+    List<GameMarketObservation> markets() {
+      return markets;
+    }
+
+    GameEconomySnapshot withClassification(EconomySectorClassificationBatchV1 classification) {
+      return new GameEconomySnapshot(
+          identity,
+          factionCount,
+          visibleMarketCount,
+          hiddenMarketCount,
+          conditionOnlyMarketCount,
+          failedMarketCount,
+          failedIndustryCount,
+          failedCommodityCount,
+          sourceModIds,
+          industryInstanceCount,
+          uniqueIndustryCount,
+          economicCommodityCount,
+          industryIds,
+          markets,
+          Objects.requireNonNull(classification, "classification"));
+    }
   }
 }

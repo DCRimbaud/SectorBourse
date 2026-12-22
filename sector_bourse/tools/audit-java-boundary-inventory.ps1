@@ -263,12 +263,13 @@ function Get-JavaBoundaryDecision {
             if ($hostObservation -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market API observation or Rust-backed event journal adapter only; pressure interpretation, signal formulas, lifecycle decisions, and durable state remain in Rust.'
             }
-            $businessObservation = @(
+            $abi138Protocol = @(
+                'StarsectorCompanyDayObservationProjectionV1',
                 'StarsectorCompanyLifecycleObserver',
                 'StarsectorEconomyClassifierAdapter'
             )
-            if ($businessObservation -contains $ClassName) {
-                return New-Decision 'migrate-rust' 'WP1' 'Company lifecycle observation assembly and economic classification fallback/allocation still contain Java rules and belong in Rust even when input originates from a Starsector callback.'
+            if ($abi138Protocol -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Campaign-thread capture plus strict ABI138 raw-observation request serialization, native binding, response validation and DTO mapping only; financial fallback, allocation, classification, projection, coverage sets, shutdown gating and canonical hashes live in Rust.'
             }
             if ($ClassName -eq 'StarsectorPublicMarketSignalAdapter') {
                 return New-Decision 'host-required' 'WP1' 'Serializes immutable economy, company and event input fields, calls stateless ABI131, and strictly maps Rust public market signal batches; no local signal rules remain.'

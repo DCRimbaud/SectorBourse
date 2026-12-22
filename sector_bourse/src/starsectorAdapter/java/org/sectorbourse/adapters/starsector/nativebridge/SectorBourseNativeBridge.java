@@ -6,7 +6,8 @@
  * ABI127/128 承载钱包信用额度策略，ABI129 承载玩家运行时设置归一，ABI130 承载开局配置冻结与规范编解码，
  * ABI131 承载公开市场信号来源的无状态批次投影，ABI132/133 承载公开事件事实持久写入与窗口读取，
  * ABI134 承载现金订单票据到完整订单命令的无状态构造，ABI135 承载图表基础算法，
- * ABI136 承载图表周期、视口、覆盖层与渲染序列投影，ABI137 承载参与者市场日初 bootstrap 编排。
+ * ABI136 承载图表周期、视口、覆盖层与渲染序列投影，ABI137 承载参与者市场日初 bootstrap 编排，
+ * ABI138 承载经济分类流水线与公司日观察装配。
  * 失败语义：加载、符号或 ABI 不匹配时显式失败；缓冲不足只允许一次受控扩容重试。
  * 已知风险：真实 DLL/游戏进程行为仍由 native probe 和目标环境验证，Java 单测不能替代。
  * 最近修改：2026-12-22。
@@ -427,6 +428,9 @@ public final class SectorBourseNativeBridge {
 
   /** 无状态编排参与者市场日初 bootstrap、流投影、冲突状态和上下文的 ABI137。 */
   public static final int LIVE_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY = 137;
+
+  /** 无状态完成经济分类、公司投影、覆盖集合与停产证据装配的 ABI138。 */
+  public static final int LIVE_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION = 138;
 
   private static final Logger LOG = Logger.getLogger(SectorBourseNativeBridge.class);
   private static final ThreadLocal<DirectBufferScratch> DIRECT_BUFFER_SCRATCH =
@@ -1350,6 +1354,17 @@ public final class SectorBourseNativeBridge {
   public static String bootstrapParticipantMarketDay(String requestJson) {
     return invokeLiveCashStockBuffered(
         0L, LIVE_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY, requestJson);
+  }
+
+  /**
+   * 以纯值方式完成经济分类流水线或公司日观察装配。
+   *
+   * @param requestJson 严格 camelCase 的 ABI138 无状态请求
+   * @return 闭合分类批次、公司日观察对象或稳定诊断
+   */
+  public static String assembleEconomyObservation(String requestJson) {
+    return invokeLiveCashStockBuffered(
+        0L, LIVE_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION, requestJson);
   }
 
   /**

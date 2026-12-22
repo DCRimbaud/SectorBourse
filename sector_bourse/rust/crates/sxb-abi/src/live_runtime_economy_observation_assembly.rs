@@ -1,0 +1,1152 @@
+//! 经济分类与公司日观察装配的无状态 ABI138。
+//!
+//! 职责：严格解析原始市场、公司覆盖、目录与投影政策请求，调用 `sxb-application` 单入口，
+//! 返回完整经济分类批次或 ABI117 可直接消费的公司日观察对象。
+//! 边界：只接受 handle 0，不读取 live handle、游戏 API、文件或持久化状态。
+//! 失败语义：未知、重复、缺失、错误类型或显式空值违反协议时返回稳定诊断，不返回半成品。
+
+use serde::{Deserialize, Deserializer, Serialize};
+use sxb_application::{
+    assemble_economy_company_day_observation, classify_economy_market_observations,
+    EconomyCompanyCoverageFactV1, EconomyCompanyDayObservationAssemblyV1,
+    EconomyCompanyProjectionPolicyFactV1, EconomyHostCommodityObservationV1,
+    EconomyHostIndustryObservationV1, EconomyHostMarketObservationV1, EconomyIndustryKindV1,
+    EconomyObservationCompletenessFactV1, EconomySectorClassificationBatchProjectionV1,
+    EconomySectorClassificationResultProjectionV1, EconomySectorRoleV1,
+};
+use sxb_corporate::{
+    CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
+    CompanyMarketObservationV1, CompanyObservationBatchV1, CompanyScanStatus,
+};
+
+const SCHEMA_VERSION: u32 = 1;
+const REQUEST_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-REQUEST";
+const CAPACITY_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-CAPACITY";
+const INPUT_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-INPUT";
+const SERIALIZE_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-SERIALIZE";
+
+#[derive(Clone, Copy, Debug)]
+struct PresentNullable<T>(Option<T>);
+
+fn deserialize_present_nullable<'de, D, T>(
+    deserializer: D,
+) -> Result<Option<PresentNullable<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(|value| Some(PresentNullable(value)))
+}
+
+fn required_nullable<T>(value: Option<PresentNullable<T>>) -> Result<Option<T>, &'static str> {
+    value.map(|present| present.0).ok_or(REQUEST_DIAGNOSTIC)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "operation",
+    rename_all = "SCREAMING_SNAKE_CASE",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum Request {
+    ClassifyMarkets {
+        markets: Vec<MarketRequest>,
+    },
+    AssembleCompanyDayObservation {
+        game_day: i64,
+        observation: ObservationRequest,
+        company_states: Vec<CompanyStateRequest>,
+        catalog: Vec<CatalogEntryRequest>,
+        projection_policy: PolicyRequest,
+        #[serde(default, deserialize_with = "deserialize_present_nullable")]
+        shutdown_ledger_last_game_day: Option<PresentNullable<i64>>,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ObservationRequest {
+    visible_market_count: u32,
+    failed_market_count: u32,
+    failed_industry_count: u32,
+    failed_commodity_count: u32,
+    markets: Vec<MarketRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MarketRequest {
+    market_id: String,
+    faction_id: String,
+    player_owned: bool,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    industry_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    gross_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    net_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    export_income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    industry_upkeep_minor_units: Option<PresentNullable<i64>>,
+    industries: Vec<IndustryRequest>,
+    commodities: Vec<CommodityRequest>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct IndustryRequest {
+    id: String,
+    display_name: String,
+    industry: bool,
+    structure: bool,
+    other: bool,
+    functional: bool,
+    disrupted: bool,
+    building: bool,
+    upgrading: bool,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    income_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    upkeep_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    disrupted_days_milli: Option<PresentNullable<i64>>,
+    tags: Vec<String>,
+    supply_commodity_ids: Vec<String>,
+    demand_commodity_ids: Vec<String>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    permanent_damage_minor_units: Option<PresentNullable<i64>>,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    restart_cost_minor_units: Option<PresentNullable<i64>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CommodityRequest {
+    id: String,
+    display_name: String,
+    tags: Vec<String>,
+    available_units: i32,
+    max_supply_units: i32,
+    max_demand_units: i32,
+    base_price_raw: i64,
+    supply_price_raw: i64,
+    demand_price_raw: i64,
+    export_income: i32,
+    demand_value: i32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CompanyStateRequest {
+    aggregation_kind: String,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    independent_market_id: Option<PresentNullable<String>>,
+    covered_market_ids: Vec<String>,
+    missing_market_ids: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CatalogEntryRequest {
+    company_id: String,
+    profile_id: String,
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    chinese_name: String,
+    english_name: String,
+    ticker: String,
+    catalog_source: String,
+    runtime_state: String,
+    #[serde(default, deserialize_with = "deserialize_present_nullable")]
+    display_name_override: Option<PresentNullable<String>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PolicyRequest {
+    policy_version: String,
+    eligible_roles: Vec<String>,
+    eligible_kinds: Vec<String>,
+    allow_player_owned: bool,
+    allow_non_functional: bool,
+    allow_building: bool,
+    allow_upgrading: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Response {
+    schema_version: u32,
+    status: &'static str,
+    diagnostic_code: Option<&'static str>,
+    classification: Option<ClassificationBatchView>,
+    company_day_observation: Option<CompanyDayObservationView>,
+}
+
+impl Response {
+    fn invalid(diagnostic_code: &'static str) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            status: "INVALID_INPUT",
+            diagnostic_code: Some(diagnostic_code),
+            classification: None,
+            company_day_observation: None,
+        }
+    }
+
+    fn classified(classification: ClassificationBatchView) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            status: "CLASSIFIED",
+            diagnostic_code: None,
+            classification: Some(classification),
+            company_day_observation: None,
+        }
+    }
+
+    fn assembled(observation: CompanyDayObservationView) -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            status: "ASSEMBLED",
+            diagnostic_code: None,
+            classification: None,
+            company_day_observation: Some(observation),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClassificationBatchView {
+    observation_set_hash: String,
+    classification_hash: String,
+    results: Vec<ClassificationResultView>,
+}
+
+impl ClassificationBatchView {
+    fn try_from_batch(
+        batch: EconomySectorClassificationBatchProjectionV1,
+    ) -> Result<Self, &'static str> {
+        let results = batch
+            .results
+            .into_iter()
+            .map(ClassificationResultView::try_from_result)
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self {
+            observation_set_hash: batch.observation_set_hash,
+            classification_hash: batch.classification_hash,
+            results,
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ClassificationResultView {
+    classification_hash: String,
+    status: &'static str,
+    sector: Option<SectorView>,
+    selected_rule_key: Option<String>,
+    candidate_rule_keys: Vec<String>,
+    aggregation_key: AggregationKeyView,
+    observation: IndustryObservationView,
+}
+
+impl ClassificationResultView {
+    fn try_from_result(
+        result: EconomySectorClassificationResultProjectionV1,
+    ) -> Result<Self, &'static str> {
+        Ok(Self {
+            classification_hash: result.classification_hash,
+            status: result.status.as_str(),
+            sector: result.sector.map(|sector| SectorView {
+                sector_id: sector.sector_id,
+                role: sector.role.as_str(),
+            }),
+            selected_rule_key: result.selected_rule_key,
+            candidate_rule_keys: result.candidate_rule_keys,
+            aggregation_key: AggregationKeyView {
+                kind: result.aggregation_key.kind.as_str(),
+                faction_id: result.aggregation_key.faction_id,
+                normalized_faction_id: result.aggregation_key.normalized_faction_id,
+                aggregation_identity: result.aggregation_key.aggregation_identity,
+                key_hash: result.aggregation_key.key_hash,
+            },
+            observation: IndustryObservationView::try_from_observation(result.observation)?,
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SectorView {
+    sector_id: String,
+    role: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AggregationKeyView {
+    kind: &'static str,
+    faction_id: String,
+    normalized_faction_id: String,
+    aggregation_identity: String,
+    key_hash: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct IndustryObservationView {
+    market_id: String,
+    faction_id: String,
+    normalized_faction_id: String,
+    industry_id: String,
+    normalized_industry_id: String,
+    industry_name: Option<String>,
+    source_quantity: Option<i64>,
+    kind: &'static str,
+    player_owned: bool,
+    functional: bool,
+    disrupted: bool,
+    building: bool,
+    upgrading: bool,
+    income_minor_units: Option<i64>,
+    upkeep_minor_units: Option<i64>,
+    disrupted_days_milli: Option<i64>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+    tags: Vec<String>,
+    categories: Vec<String>,
+    commodities: Vec<CommodityObservationView>,
+    observation_hash: String,
+}
+
+impl IndustryObservationView {
+    fn try_from_observation(
+        observation: sxb_application::EconomyIndustryObservationProjectionV1,
+    ) -> Result<Self, &'static str> {
+        let commodities = observation
+            .commodities
+            .into_iter()
+            .map(|commodity| CommodityObservationView {
+                commodity_id: commodity.commodity_id,
+                normalized_commodity_id: commodity.normalized_commodity_id,
+                display_name: commodity.display_name,
+                source_quantity: commodity.source_quantity,
+                tags: commodity.tags,
+                categories: commodity.categories,
+                observation_hash: commodity.observation_hash,
+            })
+            .collect();
+        Ok(Self {
+            market_id: observation.market_id,
+            faction_id: observation.faction_id,
+            normalized_faction_id: observation.normalized_faction_id,
+            industry_id: observation.industry_id,
+            normalized_industry_id: observation.normalized_industry_id,
+            industry_name: observation.industry_name,
+            source_quantity: observation.source_quantity,
+            kind: observation.kind.persisted_name(),
+            player_owned: observation.operational_evidence.player_owned,
+            functional: observation.operational_evidence.functional,
+            disrupted: observation.operational_evidence.disrupted,
+            building: observation.operational_evidence.building,
+            upgrading: observation.operational_evidence.upgrading,
+            income_minor_units: observation.income_minor_units,
+            upkeep_minor_units: observation.upkeep_minor_units,
+            disrupted_days_milli: observation.disrupted_days_milli,
+            permanent_damage_minor_units: observation.permanent_damage_minor_units,
+            restart_cost_minor_units: observation.restart_cost_minor_units,
+            tags: observation.tags,
+            categories: observation.categories,
+            commodities,
+            observation_hash: observation.observation_hash,
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CommodityObservationView {
+    commodity_id: String,
+    normalized_commodity_id: String,
+    display_name: Option<String>,
+    source_quantity: Option<i64>,
+    tags: Vec<String>,
+    categories: Vec<String>,
+    observation_hash: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyDayObservationView {
+    game_day: i64,
+    catalog_json: String,
+    batch: CompanyObservationBatchView,
+    policy: CompanyLifecyclePolicyView,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shutdown_evidence: Option<Vec<ShutdownEvidenceView>>,
+}
+
+impl CompanyDayObservationView {
+    fn try_from_assembly(
+        assembly: EconomyCompanyDayObservationAssemblyV1,
+    ) -> Result<Self, &'static str> {
+        Ok(Self {
+            game_day: assembly.game_day,
+            catalog_json: encode_catalog(&assembly.catalog)?,
+            batch: CompanyObservationBatchView::from_batch(&assembly.batch),
+            policy: CompanyLifecyclePolicyView::from_policy(&assembly.lifecycle_policy),
+            shutdown_evidence: assembly.shutdown_evidence.map(|values| {
+                values
+                    .iter()
+                    .map(ShutdownEvidenceView::from_evidence)
+                    .collect()
+            }),
+        })
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CatalogJsonView {
+    entries: Vec<CatalogEntryView>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CatalogEntryView {
+    company_id: String,
+    profile_id: String,
+    source_mod_id: String,
+    faction_id: String,
+    category_id: String,
+    chinese_name: String,
+    english_name: String,
+    ticker: String,
+    catalog_source: String,
+    runtime_state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    display_name_override: Option<String>,
+}
+
+fn encode_catalog(catalog: &CompanyCatalogV1) -> Result<String, &'static str> {
+    let document = CatalogJsonView {
+        entries: catalog
+            .entries()
+            .iter()
+            .map(|entry| CatalogEntryView {
+                company_id: entry.company_id().to_owned(),
+                profile_id: entry.profile_id().to_owned(),
+                source_mod_id: entry.source_mod_id().to_owned(),
+                faction_id: entry.faction_id().to_owned(),
+                category_id: entry.category_id().to_owned(),
+                chinese_name: entry.chinese_name().to_owned(),
+                english_name: entry.english_name().to_owned(),
+                ticker: entry.ticker().to_owned(),
+                catalog_source: entry.catalog_source().to_owned(),
+                runtime_state: entry.runtime_state().to_owned(),
+                display_name_override: entry.display_name_override().map(str::to_owned),
+            })
+            .collect(),
+    };
+    serde_json::to_string(&document).map_err(|_| SERIALIZE_DIAGNOSTIC)
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyObservationBatchView {
+    scan_id: String,
+    idempotency_key: String,
+    capture_sequence: u64,
+    game_day: u64,
+    scan_status: &'static str,
+    adapter_enabled: bool,
+    baseline_ready: bool,
+    environment_generation: u64,
+    source_observation_hash: String,
+    observations: Vec<CompanyMarketObservationView>,
+    deletion_evidence_market_ids: Vec<String>,
+}
+
+impl CompanyObservationBatchView {
+    fn from_batch(batch: &CompanyObservationBatchV1) -> Self {
+        Self {
+            scan_id: batch.scan_id().to_owned(),
+            idempotency_key: batch.idempotency_key().to_owned(),
+            capture_sequence: batch.capture_sequence(),
+            game_day: batch.game_day(),
+            scan_status: match batch.scan_status() {
+                CompanyScanStatus::Complete => "COMPLETE",
+                CompanyScanStatus::Partial => "PARTIAL",
+                CompanyScanStatus::Aborted => "ABORTED",
+            },
+            adapter_enabled: batch.adapter_enabled(),
+            baseline_ready: batch.baseline_ready(),
+            environment_generation: batch.environment_generation(),
+            source_observation_hash: batch.source_observation_hash().to_owned(),
+            observations: batch
+                .observations()
+                .iter()
+                .map(CompanyMarketObservationView::from_observation)
+                .collect(),
+            deletion_evidence_market_ids: batch.deletion_evidence_market_ids().to_vec(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyMarketObservationView {
+    market_id: String,
+    market_instance_id: String,
+    market_fingerprint_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    owner_faction_id: Option<String>,
+    ownership: &'static str,
+    visibility: &'static str,
+    normalized_sector: String,
+    sector_classified: bool,
+    coverage_ppm: i64,
+    economic_flow_proxy: u64,
+    asset_proxy: u64,
+    readable: bool,
+    active_economy: bool,
+    market_generation: u64,
+    replacement_evidence: bool,
+}
+
+impl CompanyMarketObservationView {
+    fn from_observation(observation: &CompanyMarketObservationV1) -> Self {
+        Self {
+            market_id: observation.market_id().to_owned(),
+            market_instance_id: observation.market_instance_id().to_owned(),
+            market_fingerprint_hash: observation.market_fingerprint_hash().to_owned(),
+            owner_faction_id: observation.owner_faction_id().map(str::to_owned),
+            ownership: match observation.ownership() {
+                sxb_corporate::CompanyMarketOwnership::Npc => "NPC",
+                sxb_corporate::CompanyMarketOwnership::Player => "PLAYER",
+                sxb_corporate::CompanyMarketOwnership::Unknown => "UNKNOWN",
+            },
+            visibility: match observation.visibility() {
+                sxb_corporate::CompanyMarketVisibility::Visible => "VISIBLE",
+                sxb_corporate::CompanyMarketVisibility::Hidden => "HIDDEN",
+                sxb_corporate::CompanyMarketVisibility::Temporary => "TEMPORARY",
+                sxb_corporate::CompanyMarketVisibility::Story => "STORY",
+            },
+            normalized_sector: observation.normalized_sector().to_owned(),
+            sector_classified: observation.sector_classified(),
+            coverage_ppm: observation.coverage().ppm(),
+            economic_flow_proxy: observation.economic_flow_proxy(),
+            asset_proxy: observation.asset_proxy(),
+            readable: observation.readable(),
+            active_economy: observation.active_economy(),
+            market_generation: observation.market_generation(),
+            replacement_evidence: observation.replacement_evidence(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyLifecyclePolicyView {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    policy_version: String,
+    company_listing_min_complete_scans: u32,
+    company_listing_min_economic_flow_proxy: u64,
+    company_listing_min_asset_proxy: u64,
+    company_listing_min_sector_coverage_ppm: i64,
+    independent_market_split_enabled: bool,
+    independent_market_split_min_market_count: u32,
+    independent_market_split_min_coverage_ppm: i64,
+    independent_market_split_min_economic_flow_proxy: u64,
+    independent_market_split_min_asset_proxy: u64,
+    tombstone_consecutive_complete_missing_scans: u32,
+    ownership_resolution_stable_scans: u32,
+    rebirth_consecutive_complete_scans: u32,
+    partial_history_min_valid_scans: u32,
+    mature_history_min_valid_scans: u32,
+    stale_after_game_days: u32,
+    suspension_coverage_threshold_ppm: i64,
+    delist_review_coverage_threshold_ppm: i64,
+    delist_review_consecutive_complete_scans: u32,
+}
+
+impl CompanyLifecyclePolicyView {
+    fn from_policy(policy: &CompanyLifecyclePolicyV1) -> Self {
+        Self {
+            schema_version: policy.schema_version(),
+            canonical_encoding_version: policy.canonical_encoding_version(),
+            policy_version: policy.policy_version().to_owned(),
+            company_listing_min_complete_scans: policy.company_listing_min_complete_scans(),
+            company_listing_min_economic_flow_proxy: policy
+                .company_listing_min_economic_flow_proxy(),
+            company_listing_min_asset_proxy: policy.company_listing_min_asset_proxy(),
+            company_listing_min_sector_coverage_ppm: policy
+                .company_listing_min_sector_coverage()
+                .ppm(),
+            independent_market_split_enabled: policy.independent_market_split_enabled(),
+            independent_market_split_min_market_count: policy
+                .independent_market_split_min_market_count(),
+            independent_market_split_min_coverage_ppm: policy
+                .independent_market_split_min_coverage()
+                .ppm(),
+            independent_market_split_min_economic_flow_proxy: policy
+                .independent_market_split_min_economic_flow_proxy(),
+            independent_market_split_min_asset_proxy: policy
+                .independent_market_split_min_asset_proxy(),
+            tombstone_consecutive_complete_missing_scans: policy
+                .tombstone_consecutive_complete_missing_scans(),
+            ownership_resolution_stable_scans: policy.ownership_resolution_stable_scans(),
+            rebirth_consecutive_complete_scans: policy.rebirth_consecutive_complete_scans(),
+            partial_history_min_valid_scans: policy.partial_history_min_valid_scans(),
+            mature_history_min_valid_scans: policy.mature_history_min_valid_scans(),
+            stale_after_game_days: policy.stale_after_game_days(),
+            suspension_coverage_threshold_ppm: policy.suspension_coverage_threshold().ppm(),
+            delist_review_coverage_threshold_ppm: policy.delist_review_coverage_threshold().ppm(),
+            delist_review_consecutive_complete_scans: policy
+                .delist_review_consecutive_complete_scans(),
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ShutdownEvidenceView {
+    facility_id: String,
+    monthly_income_minor_units: Option<i64>,
+    remaining_disrupted_days_milli: Option<i64>,
+    permanent_damage_minor_units: Option<i64>,
+    restart_cost_minor_units: Option<i64>,
+    functional: bool,
+    disrupted: bool,
+}
+
+impl ShutdownEvidenceView {
+    fn from_evidence(value: &sxb_corporate::IndustryDisruptionFacilityEvidenceV1) -> Self {
+        Self {
+            facility_id: value.facility_id().to_owned(),
+            monthly_income_minor_units: value.monthly_income_minor_units(),
+            remaining_disrupted_days_milli: value.remaining_disrupted_days_milli(),
+            permanent_damage_minor_units: value.permanent_damage_minor_units(),
+            restart_cost_minor_units: value.restart_cost_minor_units(),
+            functional: value.functional(),
+            disrupted: value.disrupted(),
+        }
+    }
+}
+
+/// 执行一个 ABI138 无状态操作并返回严格 JSON。
+pub(crate) fn evaluate_json(source: &str) -> String {
+    if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
+        return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
+    }
+    let request: Request = match serde_json::from_str(source) {
+        Ok(request) => request,
+        Err(_) => return serialize(Response::invalid(REQUEST_DIAGNOSTIC)),
+    };
+    match evaluate(request) {
+        Ok(response) => serialize(response),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+fn evaluate(request: Request) -> Result<Response, &'static str> {
+    match request {
+        Request::ClassifyMarkets { markets } => {
+            let markets = markets
+                .into_iter()
+                .map(prepare_market)
+                .collect::<Result<Vec<_>, _>>()?;
+            let batch = classify_economy_market_observations(&markets)
+                .map_err(|error| error.diagnostic_code())?;
+            Ok(Response::classified(
+                ClassificationBatchView::try_from_batch(batch)?,
+            ))
+        }
+        Request::AssembleCompanyDayObservation {
+            game_day,
+            observation,
+            company_states,
+            catalog,
+            projection_policy,
+            shutdown_ledger_last_game_day,
+        } => {
+            let markets = observation
+                .markets
+                .into_iter()
+                .map(prepare_market)
+                .collect::<Result<Vec<_>, _>>()?;
+            let completeness = EconomyObservationCompletenessFactV1 {
+                visible_market_count: observation.visible_market_count,
+                failed_market_count: observation.failed_market_count,
+                failed_industry_count: observation.failed_industry_count,
+                failed_commodity_count: observation.failed_commodity_count,
+            };
+            let company_states = company_states
+                .into_iter()
+                .map(prepare_company_state)
+                .collect::<Result<Vec<_>, _>>()?;
+            let catalog = catalog
+                .into_iter()
+                .map(prepare_catalog_entry)
+                .collect::<Result<Vec<_>, _>>()?;
+            let projection_policy = prepare_policy(projection_policy)?;
+            let shutdown_ledger_last_game_day = required_nullable(shutdown_ledger_last_game_day)?;
+            let assembly = assemble_economy_company_day_observation(
+                completeness,
+                &markets,
+                &company_states,
+                &catalog,
+                &projection_policy,
+                game_day,
+                shutdown_ledger_last_game_day,
+            )
+            .map_err(|error| error.diagnostic_code())?;
+            Ok(Response::assembled(
+                CompanyDayObservationView::try_from_assembly(assembly)?,
+            ))
+        }
+    }
+}
+
+fn prepare_market(request: MarketRequest) -> Result<EconomyHostMarketObservationV1, &'static str> {
+    let industry_income_minor_units = required_nullable(request.industry_income_minor_units)?;
+    let gross_income_minor_units = required_nullable(request.gross_income_minor_units)?;
+    let net_income_minor_units = required_nullable(request.net_income_minor_units)?;
+    let export_income_minor_units = required_nullable(request.export_income_minor_units)?;
+    let industry_upkeep_minor_units = required_nullable(request.industry_upkeep_minor_units)?;
+    let industries = request
+        .industries
+        .into_iter()
+        .map(prepare_industry)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(EconomyHostMarketObservationV1 {
+        market_id: request.market_id,
+        faction_id: request.faction_id,
+        player_owned: request.player_owned,
+        industry_income_minor_units,
+        gross_income_minor_units,
+        net_income_minor_units,
+        export_income_minor_units,
+        industry_upkeep_minor_units,
+        industries,
+        commodities: request
+            .commodities
+            .into_iter()
+            .map(prepare_commodity)
+            .collect(),
+    })
+}
+
+fn prepare_industry(
+    request: IndustryRequest,
+) -> Result<EconomyHostIndustryObservationV1, &'static str> {
+    Ok(EconomyHostIndustryObservationV1 {
+        id: request.id,
+        display_name: request.display_name,
+        industry: request.industry,
+        structure: request.structure,
+        other: request.other,
+        functional: request.functional,
+        disrupted: request.disrupted,
+        building: request.building,
+        upgrading: request.upgrading,
+        income_minor_units: required_nullable(request.income_minor_units)?,
+        upkeep_minor_units: required_nullable(request.upkeep_minor_units)?,
+        disrupted_days_milli: required_nullable(request.disrupted_days_milli)?,
+        tags: request.tags,
+        supply_commodity_ids: request.supply_commodity_ids,
+        demand_commodity_ids: request.demand_commodity_ids,
+        permanent_damage_minor_units: required_nullable(request.permanent_damage_minor_units)?,
+        restart_cost_minor_units: required_nullable(request.restart_cost_minor_units)?,
+    })
+}
+
+fn prepare_commodity(request: CommodityRequest) -> EconomyHostCommodityObservationV1 {
+    EconomyHostCommodityObservationV1 {
+        id: request.id,
+        display_name: request.display_name,
+        tags: request.tags,
+        available_units: request.available_units,
+        max_supply_units: request.max_supply_units,
+        max_demand_units: request.max_demand_units,
+        base_price_raw: request.base_price_raw,
+        supply_price_raw: request.supply_price_raw,
+        demand_price_raw: request.demand_price_raw,
+        export_income: request.export_income,
+        demand_value: request.demand_value,
+    }
+}
+
+fn prepare_company_state(
+    request: CompanyStateRequest,
+) -> Result<EconomyCompanyCoverageFactV1, &'static str> {
+    let aggregation_kind = match request.aggregation_kind.as_str() {
+        "FACTION_SECTOR_CONSORTIUM" => CompanyAggregationKindV1::FactionSectorConsortium,
+        "INDEPENDENT_MARKET_COMPANY" => CompanyAggregationKindV1::IndependentMarketCompany,
+        "CATALOG_PORTABLE_COMPANY" => CompanyAggregationKindV1::CatalogPortableCompany,
+        _ => return Err(INPUT_DIAGNOSTIC),
+    };
+    Ok(EconomyCompanyCoverageFactV1 {
+        aggregation_kind,
+        independent_market_id: required_nullable(request.independent_market_id)?,
+        covered_market_ids: request.covered_market_ids,
+        missing_market_ids: request.missing_market_ids,
+    })
+}
+
+fn prepare_catalog_entry(
+    request: CatalogEntryRequest,
+) -> Result<CompanyCatalogEntryV1, &'static str> {
+    let display_name_override = required_nullable(request.display_name_override)?;
+    let entry = CompanyCatalogEntryV1::new(
+        request.company_id,
+        request.profile_id,
+        request.source_mod_id,
+        request.faction_id,
+        request.category_id,
+        request.chinese_name,
+        request.english_name,
+        request.ticker,
+        request.catalog_source,
+        request.runtime_state,
+    )
+    .map_err(|_| INPUT_DIAGNOSTIC)?;
+    entry
+        .with_display_name_override(display_name_override)
+        .map_err(|_| INPUT_DIAGNOSTIC)
+}
+
+fn prepare_policy(
+    request: PolicyRequest,
+) -> Result<EconomyCompanyProjectionPolicyFactV1, &'static str> {
+    let eligible_roles = request
+        .eligible_roles
+        .into_iter()
+        .map(|value| EconomySectorRoleV1::from_name(&value).ok_or(INPUT_DIAGNOSTIC))
+        .collect::<Result<Vec<_>, _>>()?;
+    let eligible_kinds = request
+        .eligible_kinds
+        .into_iter()
+        .map(|value| parse_industry_kind(&value))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(EconomyCompanyProjectionPolicyFactV1 {
+        policy_version: request.policy_version,
+        eligible_roles,
+        eligible_kinds,
+        allow_player_owned: request.allow_player_owned,
+        allow_non_functional: request.allow_non_functional,
+        allow_building: request.allow_building,
+        allow_upgrading: request.allow_upgrading,
+    })
+}
+
+fn parse_industry_kind(value: &str) -> Result<EconomyIndustryKindV1, &'static str> {
+    match value {
+        "INDUSTRY" => Ok(EconomyIndustryKindV1::Industry),
+        "STRUCTURE" => Ok(EconomyIndustryKindV1::Structure),
+        "OTHER" => Ok(EconomyIndustryKindV1::Other),
+        "UNKNOWN" => Ok(EconomyIndustryKindV1::Unknown),
+        _ => Err(INPUT_DIAGNOSTIC),
+    }
+}
+
+fn serialize(response: Response) -> String {
+    serde_json::to_string(&response).unwrap_or_else(|_| {
+        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-ECONOMY-OBSERVATION-SERIALIZE\",\"classification\":null,\"companyDayObservation\":null}".to_owned()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::evaluate_json;
+    use serde_json::{json, Value};
+
+    fn parse(source: &str) -> Value {
+        serde_json::from_str(source).expect("response JSON")
+    }
+
+    fn market_json(player_owned: bool) -> Value {
+        json!({
+            "marketId": "market-a",
+            "factionId": "Hegemony",
+            "playerOwned": player_owned,
+            "industryIncomeMinorUnits": 100,
+            "grossIncomeMinorUnits": null,
+            "netIncomeMinorUnits": null,
+            "exportIncomeMinorUnits": null,
+            "industryUpkeepMinorUnits": null,
+            "industries": [{
+                "id": "heavyindustry",
+                "displayName": "Heavy Industry",
+                "industry": true,
+                "structure": false,
+                "other": false,
+                "functional": true,
+                "disrupted": false,
+                "building": false,
+                "upgrading": false,
+                "incomeMinorUnits": 30000,
+                "upkeepMinorUnits": 10000,
+                "disruptedDaysMilli": 60000,
+                "tags": ["Manufacturing"],
+                "supplyCommodityIds": ["ore"],
+                "demandCommodityIds": [],
+                "permanentDamageMinorUnits": 500,
+                "restartCostMinorUnits": 300
+            }],
+            "commodities": [{
+                "id": "ore",
+                "displayName": "Ore",
+                "tags": ["Industrial"],
+                "availableUnits": 10,
+                "maxSupplyUnits": 20,
+                "maxDemandUnits": 5,
+                "basePriceRaw": 100,
+                "supplyPriceRaw": 110,
+                "demandPriceRaw": 90,
+                "exportIncome": 3,
+                "demandValue": 2
+            }]
+        })
+    }
+
+    fn policy_json() -> Value {
+        json!({
+            "policyVersion": "npc-equity-operating-company-v2",
+            "eligibleRoles": [
+                "PRODUCTIVE",
+                "PROCESSING",
+                "MANUFACTURING",
+                "LOGISTICS",
+                "SERVICES",
+                "RESEARCH",
+                "FINANCE"
+            ],
+            "eligibleKinds": ["INDUSTRY"],
+            "allowPlayerOwned": true,
+            "allowNonFunctional": false,
+            "allowBuilding": false,
+            "allowUpgrading": false
+        })
+    }
+
+    fn assembly_request(player_owned: bool, catalog: Vec<Value>) -> Value {
+        json!({
+            "operation": "ASSEMBLE_COMPANY_DAY_OBSERVATION",
+            "gameDay": 7,
+            "observation": {
+                "visibleMarketCount": 1,
+                "failedMarketCount": 0,
+                "failedIndustryCount": 0,
+                "failedCommodityCount": 0,
+                "markets": [market_json(player_owned)]
+            },
+            "companyStates": [],
+            "catalog": catalog,
+            "projectionPolicy": policy_json(),
+            "shutdownLedgerLastGameDay": null
+        })
+    }
+
+    #[test]
+    fn classify_markets_returns_closed_classification_batch() {
+        let request = json!({
+            "operation": "CLASSIFY_MARKETS",
+            "markets": [market_json(false)]
+        });
+        let response = parse(&evaluate_json(&request.to_string()));
+        assert_eq!(response["status"], "CLASSIFIED");
+        assert!(response["diagnosticCode"].is_null());
+        assert!(response["companyDayObservation"].is_null());
+        assert_eq!(
+            response["classification"]["classificationHash"].as_str(),
+            Some("28397374100efed0ea8b2108af3bd2b54f573bcc7659d0cb55d193d80741465d")
+        );
+        assert_eq!(
+            response["classification"]["observationSetHash"].as_str(),
+            Some("de864a90062dce79d82c78d3c30de122e3e2dae42f7a2f9dee2830595c8ee207")
+        );
+        let result = &response["classification"]["results"][0];
+        assert_eq!(
+            result["classificationHash"],
+            "5c3c5d76b7cb4274e354e8c5dc4fe95a86daacb1ffa2568c5c4b188e09209119"
+        );
+        assert_eq!(result["status"], "CLASSIFIED");
+        assert_eq!(result["sector"]["sectorId"], "heavy_industry");
+        assert_eq!(result["sector"]["role"], "MANUFACTURING");
+        assert_eq!(
+            result["aggregationKey"]["aggregationIdentity"],
+            "heavy_industry"
+        );
+        assert_eq!(
+            result["aggregationKey"]["keyHash"],
+            "302df5584976113b83fa8012ca7862c3941fb8d89d49b9d43bedc7c67efd1911"
+        );
+        assert_eq!(result["observation"]["incomeMinorUnits"], 30000);
+        assert_eq!(
+            result["observation"]["observationHash"],
+            "8e94809ea950cf7d7d6866eef6e2e77bd08ebf94f07fa82c3f09ca745ef472ae"
+        );
+    }
+
+    #[test]
+    fn nullable_fields_require_presence_and_reject_unknown_or_duplicate_fields() {
+        let mut missing = json!({
+            "operation": "CLASSIFY_MARKETS",
+            "markets": [market_json(false)]
+        });
+        missing["markets"][0]
+            .as_object_mut()
+            .expect("market object")
+            .remove("grossIncomeMinorUnits");
+        let missing_response = parse(&evaluate_json(&missing.to_string()));
+        assert_eq!(missing_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            missing_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let mut extra = json!({
+            "operation": "CLASSIFY_MARKETS",
+            "markets": [market_json(false)]
+        });
+        extra["markets"][0]["extra"] = json!(true);
+        let extra_response = parse(&evaluate_json(&extra.to_string()));
+        assert_eq!(extra_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            extra_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+
+        let duplicate = json!({
+            "operation": "CLASSIFY_MARKETS",
+            "markets": [market_json(false)]
+        })
+        .to_string()
+        .replace(
+            "\"marketId\":\"market-a\"",
+            "\"marketId\":\"market-a\",\"marketId\":\"market-b\"",
+        );
+        let duplicate_response = parse(&evaluate_json(&duplicate));
+        assert_eq!(duplicate_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            duplicate_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+    }
+
+    #[test]
+    fn assembly_returns_abi117_shape_and_omits_absent_owner_and_catalog_override() {
+        let catalog_entry = json!({
+            "companyId": "company.v1.5e4f46ef686d8bd43e9034386067a5e29364cb5fff711320119928b39bd8bd82",
+            "profileId": "company.hegemony.industry_group",
+            "sourceModId": "vanilla",
+            "factionId": "hegemony",
+            "categoryId": "industry",
+            "chineseName": "测试公司",
+            "englishName": "Test Company",
+            "ticker": "TST",
+            "catalogSource": "MANUAL",
+            "runtimeState": "PUBLIC",
+            "displayNameOverride": null
+        });
+        let request = assembly_request(true, vec![catalog_entry]);
+        let response = parse(&evaluate_json(&request.to_string()));
+        assert_eq!(response["status"], "ASSEMBLED");
+        assert!(response["diagnosticCode"].is_null());
+        assert!(response["classification"].is_null());
+        let observation = &response["companyDayObservation"];
+        let observation_fields = observation
+            .as_object()
+            .expect("observation object")
+            .keys()
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(
+            observation_fields,
+            [
+                "gameDay",
+                "catalogJson",
+                "batch",
+                "policy",
+                "shutdownEvidence"
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+        );
+        assert_eq!(observation["gameDay"], 7);
+        let catalog_text = observation["catalogJson"].as_str().expect("catalog JSON");
+        let catalog: Value = serde_json::from_str(catalog_text).expect("catalog value");
+        let entry = &catalog["entries"][0];
+        assert_eq!(
+            entry["companyId"],
+            "company.v1.5e4f46ef686d8bd43e9034386067a5e29364cb5fff711320119928b39bd8bd82"
+        );
+        assert!(entry.get("displayNameOverride").is_none());
+        let batch = &observation["batch"];
+        assert_eq!(batch["gameDay"], 7);
+        assert_eq!(batch["scanStatus"], "COMPLETE");
+        assert!(!batch["baselineReady"].as_bool().expect("baseline"));
+        let company_observation = &batch["observations"][0];
+        assert_eq!(company_observation["ownership"], "PLAYER");
+        assert!(company_observation.get("ownerFactionId").is_none());
+        assert!(observation["policy"].get("policyHash").is_none());
+        assert_eq!(
+            observation["shutdownEvidence"][0]["facilityId"],
+            "market-a:heavyindustry"
+        );
+        assert_eq!(
+            observation["shutdownEvidence"][0]["monthlyIncomeMinorUnits"],
+            30000
+        );
+    }
+
+    #[test]
+    fn assembly_rejects_negative_day_overflow_and_missing_nullable_field() {
+        let mut negative = assembly_request(false, Vec::new());
+        negative["gameDay"] = json!(-1);
+        let negative_response = parse(&evaluate_json(&negative.to_string()));
+        assert_eq!(negative_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            negative_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-INPUT"
+        );
+
+        let mut overflow = assembly_request(false, Vec::new());
+        overflow["observation"]["markets"][0]["industryIncomeMinorUnits"] =
+            json!(9_223_372_036_854_775_807_i64);
+        overflow["observation"]["markets"][0]["industries"][0]["incomeMinorUnits"] =
+            json!(9_223_372_036_854_775_807_i64);
+        let mut second = overflow["observation"]["markets"][0]["industries"][0].clone();
+        second["id"] = json!("orbitalworks");
+        overflow["observation"]["markets"][0]["industries"]
+            .as_array_mut()
+            .expect("industries")
+            .push(second);
+        let overflow_response = parse(&evaluate_json(&overflow.to_string()));
+        assert_eq!(overflow_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            overflow_response["diagnosticCode"],
+            "SXB-ECONOMY-ALLOCATION-OVERFLOW"
+        );
+
+        let mut missing = assembly_request(false, Vec::new());
+        missing
+            .as_object_mut()
+            .expect("request object")
+            .remove("shutdownLedgerLastGameDay");
+        let missing_response = parse(&evaluate_json(&missing.to_string()));
+        assert_eq!(missing_response["status"], "INVALID_INPUT");
+        assert_eq!(
+            missing_response["diagnosticCode"],
+            "SXB-ECONOMY-OBSERVATION-REQUEST"
+        );
+    }
+}
