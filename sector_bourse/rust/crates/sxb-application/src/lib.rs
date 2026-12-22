@@ -100,6 +100,7 @@ mod opening_balance_journal;
 mod participant_attribution_projection;
 mod participant_contract_hashes;
 mod participant_day_accumulator;
+mod participant_derived_tick_projection;
 mod participant_deterministic_signal;
 mod participant_flow_engine;
 mod participant_flow_policy;
@@ -409,6 +410,10 @@ pub use participant_day_accumulator::{
     accumulate_participant_day, ParticipantDayAccumulatedStateV1,
     ParticipantDayAccumulationEntryFactV1, ParticipantDayAccumulationErrorV1,
     ParticipantDayAccumulationOpeningStateFactV1, ParticipantDayAccumulationPolicyFactV1,
+};
+pub use participant_derived_tick_projection::{
+    project_participant_derived_tick, ParticipantDerivedTickContextFactV1,
+    ParticipantDerivedTickProjectionErrorV1, ParticipantDerivedTickProjectionV1,
 };
 pub use participant_deterministic_signal::{
     participant_channel_signals, ParticipantChannelSignalsV1,

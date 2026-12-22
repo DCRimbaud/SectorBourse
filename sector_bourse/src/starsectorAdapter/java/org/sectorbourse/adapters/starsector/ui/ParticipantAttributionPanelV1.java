@@ -145,8 +145,8 @@ final class ParticipantAttributionPanelV1 {
   /** 显示一轮明确标注为非权威的模型时点投影；不把它伪装成已持久化成交量。 */
   private void appendDerivedTickBlocks(
       List<ReadOnlyDataContentV1.BlockV1> blocks, FillStagedCommitMarketStateV1 market) {
-    Optional<ParticipantDerivedTickProjectionV1.ResultV1> derived =
-        ParticipantDerivedTickProjectionV1.project(market);
+    Optional<StarsectorParticipantDerivedTickProjectionV1.ResultV1> derived =
+        StarsectorParticipantDerivedTickProjectionV1.project(market);
     if (!derived.isPresent()) {
       blocks.add(
           ReadOnlyDataContentV1.text(
@@ -158,7 +158,7 @@ final class ParticipantAttributionPanelV1 {
                   "模型时点  当前上下文不可用")));
       return;
     }
-    ParticipantDerivedTickProjectionV1.ResultV1 result = derived.get();
+    StarsectorParticipantDerivedTickProjectionV1.ResultV1 result = derived.get();
     ParticipantTickObservationV1 observation = result.projection().observation();
     blocks.add(
         ReadOnlyDataContentV1.text(
