@@ -2,7 +2,7 @@
  * 测试职责：验证共享 retained K 线的布局、裁剪、整档轴、吸附光标、覆盖标签、交易卡、视口操作与空状态。
  * 边界：只使用确定性样本和记录绘制上下文，不启动游戏、不读取真实字体、运行时或存档。
  * 失败诊断：先检查共享视图 bounds 和 clip 配对，再检查视口回调、文本和覆盖层/价格轴碰撞。
- * 最近修改：2026-12-17。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +30,7 @@ import org.sectorbourse.ui.PriceChartPeriodV1;
 import org.sectorbourse.ui.PriceChartPriceViewportV1;
 import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
+import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
 
 class PriceChartViewTest {
   @BeforeAll
@@ -606,6 +608,284 @@ class PriceChartViewTest {
             international, PriceChartOverlayProjectionV1.Kind.BUY_FILL));
   }
 
+  @Test
+  void steadyRepaintReusesOneCurrentLayoutWithoutTextRemeasurement() {
+    PriceChartContentV1 content = sampleContent(false);
+    PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
+    UiRoot root = new UiRoot(view);
+    UiTheme theme = UiTheme.defaults();
+    CountingRenderContext first = new CountingRenderContext(theme);
+    root.layout(UiRect.viewport(1000f, 680f), first);
+    view.canvas().paint(first);
+
+    PriceChartCanvasV1 canvas = view.canvas();
+    assertEquals(1, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(1, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(1, canvas.hoverPaintLayoutBuildCountForTests());
+    assertTrue(first.textWidthCalls() > 0);
+    PriceChartContentV1.FrameV1 frame = canvas.frame();
+    List<UiRect> overlay = canvas.overlayLabelBounds();
+    List<UiRect> markers = canvas.markerBounds();
+    List<UiRect> pnlTags = canvas.tradePnlTagBounds();
+    List<UiRect> axisTicks = canvas.priceAxisLabelBounds();
+    List<UiRect> metrics = canvas.headerMetricBounds();
+
+    CountingRenderContext second = new CountingRenderContext(theme);
+    canvas.paint(second);
+
+    assertEquals(1, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(1, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(1, canvas.hoverPaintLayoutBuildCountForTests());
+    assertEquals(0, second.textWidthCalls());
+    assertSame(frame, canvas.frame());
+    assertSame(overlay, canvas.overlayLabelBounds());
+    assertSame(markers, canvas.markerBounds());
+    assertSame(pnlTags, canvas.tradePnlTagBounds());
+    assertSame(axisTicks, canvas.priceAxisLabelBounds());
+    assertSame(metrics, canvas.headerMetricBounds());
+    assertPaintCommandsEqual(first.delegate(), second.delegate());
+  }
+
+  @Test
+  void unchangedPointerMoveKeepsFrameAndLocalVolumeHoverOnlyUpdatesHoverLayout() {
+    PriceChartContentV1 content = sampleContent(false);
+    PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
+    UiRoot root = new UiRoot(view);
+    UiTheme theme = UiTheme.defaults();
+    UiFrameworkTestSupport.RecordingRenderContext layoutContext =
+        new UiFrameworkTestSupport.RecordingRenderContext(theme);
+    root.layout(UiRect.viewport(1000f, 680f), layoutContext);
+    root.paint(layoutContext);
+    PriceChartCanvasV1 canvas = view.canvas();
+    UiRect volume = canvas.volumePaneBounds();
+    assertTrue(volume.isPositive());
+    float x = volume.x() + volume.width() * 0.45f;
+    float y = volume.y() + volume.height() * 0.35f;
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(x, y, 0)));
+    canvas.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    int staticBuilds = canvas.staticPaintLayoutBuildCountForTests();
+    int frameBuilds = canvas.framePaintLayoutBuildCountForTests();
+    int hoverBuilds = canvas.hoverPaintLayoutBuildCountForTests();
+    PriceChartContentV1.FrameV1 frame = canvas.frame();
+    assertTrue(frameBuilds >= 2);
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(x, y, 0)));
+    assertSame(frame, canvas.frame());
+    CountingRenderContext unchanged = new CountingRenderContext(theme);
+    canvas.paint(unchanged);
+    assertEquals(staticBuilds, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds, canvas.hoverPaintLayoutBuildCountForTests());
+    assertEquals(0, unchanged.textWidthCalls());
+
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(x, y + 1f, 0)));
+    assertSame(frame, canvas.frame());
+    CountingRenderContext vertical = new CountingRenderContext(theme);
+    canvas.paint(vertical);
+    assertEquals(staticBuilds, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds + 1, canvas.hoverPaintLayoutBuildCountForTests());
+    assertEquals(0, vertical.textWidthCalls());
+
+    float spacing =
+        PriceChartBarGeometryV1.spacing(volume.width(), canvas.frame().visibleCandles().size());
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(x - spacing * 2f, y + 1f, 0)));
+    assertNotSame(frame, canvas.frame());
+    CountingRenderContext horizontal = new CountingRenderContext(theme);
+    canvas.paint(horizontal);
+    assertEquals(staticBuilds, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds + 1, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds + 2, canvas.hoverPaintLayoutBuildCountForTests());
+  }
+
+  @Test
+  void cachesInvalidateOnHoverGeometryBoundsThemeAndContentChange() {
+    PriceChartContentV1 content = sampleContent(false);
+    PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
+    UiRoot root = new UiRoot(view);
+    UiTheme theme = UiTheme.defaults();
+    root.layout(
+        UiRect.viewport(1000f, 680f), new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    root.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    PriceChartCanvasV1 canvas = view.canvas();
+    UiRect plot = canvas.plotBounds();
+    int staticBuilds = canvas.staticPaintLayoutBuildCountForTests();
+    int frameBuilds = canvas.framePaintLayoutBuildCountForTests();
+    int hoverBuilds = canvas.hoverPaintLayoutBuildCountForTests();
+    List<UiRect> overlay = canvas.overlayLabelBounds();
+    List<UiRect> markers = canvas.markerBounds();
+    List<UiRect> pnlTags = canvas.tradePnlTagBounds();
+
+    float x = plot.x() + plot.width() * 0.55f;
+    float y = plot.y() + plot.height() * 0.3f;
+    assertTrue(root.dispatchInput(UiInputEventV1.pointerMove(x, y, 0)));
+    CountingRenderContext hoveredContext = new CountingRenderContext(theme);
+    root.paint(hoveredContext);
+    assertEquals(staticBuilds, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds + 1, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds + 1, canvas.hoverPaintLayoutBuildCountForTests());
+    assertTrue(canvas.cursorPriceTagBounds().isPositive());
+    assertSame(overlay, canvas.overlayLabelBounds());
+    assertSame(markers, canvas.markerBounds());
+    assertSame(pnlTags, canvas.tradePnlTagBounds());
+    assertFalse(overlaps(canvas.cursorPriceTagBounds(), canvas.latestPriceTagBounds()));
+    assertFalse(overlaps(canvas.cursorPriceTagBounds(), canvas.previousCloseTagBounds()));
+    for (UiRect tick : canvas.priceAxisLabelBounds()) {
+      assertFalse(overlaps(canvas.cursorPriceTagBounds(), tick));
+    }
+
+    assertFalse(root.dispatchInput(UiInputEventV1.pointerMove(4f, 4f, 0)));
+    root.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    assertEquals(staticBuilds, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds + 2, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds + 2, canvas.hoverPaintLayoutBuildCountForTests());
+    assertFalse(canvas.cursorPriceTagBounds().isPositive());
+    assertSame(overlay, canvas.overlayLabelBounds());
+    assertSame(markers, canvas.markerBounds());
+    assertSame(pnlTags, canvas.tradePnlTagBounds());
+
+    PriceChartPriceViewportV1 beforeZoom = canvas.priceViewport();
+    assertTrue(
+        root.dispatchInput(
+            UiInputEventV1.wheel(
+                plot.x() + plot.width() * 0.5f, plot.y() + plot.height() * 0.5f, 1f, 0)));
+    assertNotEquals(beforeZoom, canvas.priceViewport());
+    root.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    assertEquals(staticBuilds + 1, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds + 3, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds + 3, canvas.hoverPaintLayoutBuildCountForTests());
+    assertNotSame(overlay, canvas.overlayLabelBounds());
+    assertNotSame(markers, canvas.markerBounds());
+    assertNotSame(pnlTags, canvas.tradePnlTagBounds());
+    assertNoOverlap(canvas.overlayLabelBounds());
+    assertNoOverlap(canvas.priceAxisLabelBounds());
+
+    UiRect beforeBounds = canvas.bounds();
+    root.layout(
+        UiRect.viewport(920f, 620f), new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    assertNotEquals(beforeBounds, canvas.bounds());
+    int staticBeforeBounds = canvas.staticPaintLayoutBuildCountForTests();
+    int frameBeforeBounds = canvas.framePaintLayoutBuildCountForTests();
+    int hoverBeforeBounds = canvas.hoverPaintLayoutBuildCountForTests();
+    root.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    assertEquals(staticBeforeBounds + 1, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBeforeBounds + 1, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBeforeBounds + 1, canvas.hoverPaintLayoutBuildCountForTests());
+
+    UiTheme alternateTheme =
+        UiTheme.forDirectionConvention(PriceDirectionColorConvention.CHINESE, "zh-CN");
+    assertNotSame(theme, alternateTheme);
+    int staticBeforeTheme = canvas.staticPaintLayoutBuildCountForTests();
+    int frameBeforeTheme = canvas.framePaintLayoutBuildCountForTests();
+    int hoverBeforeTheme = canvas.hoverPaintLayoutBuildCountForTests();
+    List<UiRect> overlayBeforeTheme = canvas.overlayLabelBounds();
+    UiFrameworkTestSupport.RecordingRenderContext alternatePaint =
+        new UiFrameworkTestSupport.RecordingRenderContext(alternateTheme);
+    root.paint(alternatePaint);
+    assertEquals(staticBeforeTheme + 1, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBeforeTheme + 1, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBeforeTheme + 1, canvas.hoverPaintLayoutBuildCountForTests());
+    assertNotSame(overlayBeforeTheme, canvas.overlayLabelBounds());
+    String alternateRail = Integer.toHexString(alternateTheme.colors().rail());
+    assertTrue(
+        alternatePaint.fills().stream()
+            .anyMatch(value -> value.contains(":" + alternateRail + ":")));
+    assertInside(canvas.bounds(), canvas.plotBounds());
+    assertInside(canvas.bounds(), canvas.latestPriceTagBounds());
+
+    PriceChartViewV1 alternateView = new PriceChartViewV1(1000, 680, sampleContent(true));
+    UiRoot alternateRoot = new UiRoot(alternateView);
+    CountingRenderContext alternateContext = new CountingRenderContext(theme);
+    alternateRoot.layout(UiRect.viewport(1000f, 680f), alternateContext);
+    alternateRoot.paint(alternateContext);
+    assertEquals(1, alternateView.canvas().staticPaintLayoutBuildCountForTests());
+    assertEquals(1, alternateView.canvas().framePaintLayoutBuildCountForTests());
+    assertEquals(1, alternateView.canvas().hoverPaintLayoutBuildCountForTests());
+    assertTrue(
+        alternateContext.delegate().texts().stream()
+            .anyMatch(value -> value.startsWith("MACD legend")));
+  }
+
+  @Test
+  void cachedHoverAndTradeCardRepaintPreserveAxisOverlayAndPnlBounds() {
+    PriceChartContentV1 content = sampleContent(false);
+    PriceChartViewV1 view = new PriceChartViewV1(1000, 680, content);
+    UiRoot root = new UiRoot(view);
+    UiTheme theme = UiTheme.defaults();
+    root.layout(
+        UiRect.viewport(1000f, 680f), new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    root.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    PriceChartCanvasV1 canvas = view.canvas();
+    UiRect plot = canvas.plotBounds();
+    List<PriceChartProjectedSeriesV1.CandleV1> visible = canvas.frame().visibleCandles();
+    int closeIndex = -1;
+    for (int index = 0; index < visible.size(); index++) {
+      if (visible.get(index).endDayId() == 7200L + 110L) {
+        closeIndex = index;
+        break;
+      }
+    }
+    assertTrue(closeIndex >= 0);
+    float closeX =
+        PriceChartBarGeometryV1.centerX(plot.x(), plot.width(), visible.size(), closeIndex);
+    assertTrue(
+        root.dispatchInput(
+            UiInputEventV1.pointerMove(closeX, plot.y() + plot.height() * 0.35f, 0)));
+    CountingRenderContext firstHover = new CountingRenderContext(theme);
+    canvas.paint(firstHover);
+    int staticBuilds = canvas.staticPaintLayoutBuildCountForTests();
+    int frameBuilds = canvas.framePaintLayoutBuildCountForTests();
+    int hoverBuilds = canvas.hoverPaintLayoutBuildCountForTests();
+    UiRect card = canvas.tradeCardBounds();
+    List<UiRect> overlay = canvas.overlayLabelBounds();
+    List<UiRect> markers = canvas.markerBounds();
+    List<UiRect> pnlTags = canvas.tradePnlTagBounds();
+    UiRect cursorTag = canvas.cursorPriceTagBounds();
+    assertTrue(card.isPositive());
+    assertTrue(cursorTag.isPositive());
+    assertInside(plot, card);
+    for (UiRect label : overlay) {
+      assertFalse(overlaps(card, label));
+    }
+    for (UiRect marker : markers) {
+      assertFalse(overlaps(card, marker));
+    }
+
+    CountingRenderContext secondHover = new CountingRenderContext(theme);
+    canvas.paint(secondHover);
+    assertEquals(staticBuilds, canvas.staticPaintLayoutBuildCountForTests());
+    assertEquals(frameBuilds, canvas.framePaintLayoutBuildCountForTests());
+    assertEquals(hoverBuilds, canvas.hoverPaintLayoutBuildCountForTests());
+    assertEquals(0, secondHover.textWidthCalls());
+    assertEquals(card, canvas.tradeCardBounds());
+    assertEquals(cursorTag, canvas.cursorPriceTagBounds());
+    assertSame(overlay, canvas.overlayLabelBounds());
+    assertSame(markers, canvas.markerBounds());
+    assertSame(pnlTags, canvas.tradePnlTagBounds());
+    assertPaintCommandsEqual(firstHover.delegate(), secondHover.delegate());
+
+    assertFalse(root.dispatchInput(UiInputEventV1.pointerMove(4f, 4f, 0)));
+    root.paint(new UiFrameworkTestSupport.RecordingRenderContext(theme));
+    assertFalse(canvas.tradeCardBounds().isPositive());
+    assertFalse(canvas.cursorPriceTagBounds().isPositive());
+    assertSame(pnlTags, canvas.tradePnlTagBounds());
+  }
+
+  private static void assertPaintCommandsEqual(
+      UiFrameworkTestSupport.RecordingRenderContext expected,
+      UiFrameworkTestSupport.RecordingRenderContext actual) {
+    assertEquals(expected.fills(), actual.fills());
+    assertEquals(expected.fillBounds(), actual.fillBounds());
+    assertEquals(expected.roundedFills(), actual.roundedFills());
+    assertEquals(expected.roundedStrokes(), actual.roundedStrokes());
+    assertEquals(expected.lines(), actual.lines());
+    assertEquals(expected.strokes(), actual.strokes());
+    assertEquals(expected.texts(), actual.texts());
+    assertEquals(expected.pushedClips(), actual.pushedClips());
+    assertEquals(expected.popCount(), actual.popCount());
+  }
+
   private static PriceChartContentV1 sampleContent(boolean lineMode) {
     return sampleContent(lineMode, new TestListener());
   }
@@ -996,6 +1276,120 @@ class PriceChartViewTest {
       }
       double value = (priceRaw - referenceRaw) * 100d / referenceRaw;
       return String.format(java.util.Locale.ROOT, "%+.2f%%", value);
+    }
+  }
+
+  private static final class CountingRenderContext implements UiRenderContext {
+    private final UiFrameworkTestSupport.RecordingRenderContext delegate;
+    private int textWidthCalls;
+
+    private CountingRenderContext(UiTheme theme) {
+      delegate = new UiFrameworkTestSupport.RecordingRenderContext(theme);
+    }
+
+    private UiFrameworkTestSupport.RecordingRenderContext delegate() {
+      return delegate;
+    }
+
+    private int textWidthCalls() {
+      return textWidthCalls;
+    }
+
+    @Override
+    public UiTheme theme() {
+      return delegate.theme();
+    }
+
+    @Override
+    public long animationTimeNanos() {
+      return delegate.animationTimeNanos();
+    }
+
+    @Override
+    public void fill(UiRect bounds, int argb, float opacity) {
+      delegate.fill(bounds, argb, opacity);
+    }
+
+    @Override
+    public void fillBatch(List<UiRect> bounds, int argb, float opacity) {
+      delegate.fillBatch(bounds, argb, opacity);
+    }
+
+    @Override
+    public void fillRounded(UiRect bounds, float radius, int argb, float opacity) {
+      delegate.fillRounded(bounds, radius, argb, opacity);
+    }
+
+    @Override
+    public void drawLine(
+        float x1, float y1, float x2, float y2, int argb, float width, float opacity) {
+      delegate.drawLine(x1, y1, x2, y2, argb, width, opacity);
+    }
+
+    @Override
+    public void drawLines(List<LineSegment> lines, int argb, float width, float opacity) {
+      delegate.drawLines(lines, argb, width, opacity);
+    }
+
+    @Override
+    public void stroke(UiRect bounds, int argb, float borderWidth, float opacity) {
+      delegate.stroke(bounds, argb, borderWidth, opacity);
+    }
+
+    @Override
+    public void strokeRounded(
+        UiRect bounds, float radius, int argb, float borderWidth, float opacity) {
+      delegate.strokeRounded(bounds, radius, argb, borderWidth, opacity);
+    }
+
+    @Override
+    public float textWidth(String text, String fontKey) {
+      textWidthCalls++;
+      return delegate.textWidth(text, fontKey);
+    }
+
+    @Override
+    public void drawText(
+        String text,
+        UiRect bounds,
+        String fontKey,
+        int argb,
+        float opacity,
+        UiTextAlignment alignment) {
+      delegate.drawText(text, bounds, fontKey, argb, opacity, alignment);
+    }
+
+    @Override
+    public void drawSprite(
+        String resourceKey, UiRect bounds, int tintArgb, float opacity, UiTexture.FitMode fitMode) {
+      delegate.drawSprite(resourceKey, bounds, tintArgb, opacity, fitMode);
+    }
+
+    @Override
+    public void drawNinePatch(
+        String resourceKey, UiRect bounds, UiInsets slices, int tintArgb, float opacity) {
+      delegate.drawNinePatch(resourceKey, bounds, slices, tintArgb, opacity);
+    }
+
+    @Override
+    public void drawNinePatch(
+        String resourceKey,
+        UiRect bounds,
+        UiInsets slices,
+        int tintArgb,
+        float opacity,
+        UiBlendMode blendMode) {
+      delegate.drawNinePatch(resourceKey, bounds, slices, tintArgb, opacity, blendMode);
+    }
+
+    @Override
+    public void pushClip(UiRect clip) {
+      delegate.pushClip(clip);
+    }
+
+    @Override
+    public void popClip() {
+      delegate.popClip();
     }
   }
 

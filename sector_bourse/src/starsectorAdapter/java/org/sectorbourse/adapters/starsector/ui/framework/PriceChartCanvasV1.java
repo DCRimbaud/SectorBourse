@@ -1,11 +1,11 @@
 /*
  * 职责：把不可变 PriceChartContentV1 绘制为共享 retained K 线，并处理 hover、拖动、双轴缩放与局部重绘。
  * 输入/输出：内容规格和画面指针/滚轮输出主图、副图、坐标轴、覆盖层、十字光标及视口回调。
- * 不变量：主图/成交量/指标共享同一横向窗口；所有几何受成对裁剪约束；拖动与滚轮不重建工具树。
+ * 不变量：主图/成交量/指标共享同一横向窗口；所有几何受成对裁剪约束；拖动与滚轮不重建工具树；稳态重绘复用唯一当前布局缓存。
  * 边界：不读取游戏对象、运行时或正式存档，不格式化业务单位，不直接调用 GL/Java2D。
- * 失败语义：空蜡烛不编排坐标；非法视口由纯模型校正；指针超出主图时不触发缩放或拖动。
+ * 失败语义：空蜡烛不编排坐标；非法视口由纯模型校正；指针超出主图时不触发缩放或拖动；缓存只保留当前几何/主题/帧/hover 快照。
  * 已知限制：真实 BMFont 字形、DPI、GL 裁剪和点击手感仍需玩家主动实机确认。
- * 最近修改：2026-12-19。
+ * 最近修改：2026-12-22。
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
@@ -84,6 +84,21 @@ public final class PriceChartCanvasV1 extends UiNode {
   private List<UiRect> tradePnlTagBounds = Collections.emptyList();
   private String hoveredTradeFillId;
   private int paintedAxisTickCount;
+  private StaticPaintLayoutV1 staticPaintLayout;
+  private FramePaintLayoutV1 framePaintLayout;
+  private HoverPaintLayoutV1 hoverPaintLayout;
+  private StaticPaintLayoutV1 formattedCursorPriceLayout;
+  private long formattedCursorPriceRaw = Long.MIN_VALUE;
+  private String formattedCursorPriceText = "";
+  private StaticPaintLayoutV1 tradeCardCacheLayout;
+  private int tradeCardCacheIndex = Integer.MIN_VALUE;
+  private int tradeCardCachePane = Integer.MIN_VALUE;
+  private String tradeCardCacheFillId;
+  private boolean tradeCardCacheInitialized;
+  private TradeCardRenderV1 tradeCardCache;
+  private int staticPaintLayoutBuildCount;
+  private int framePaintLayoutBuildCount;
+  private int hoverPaintLayoutBuildCount;
 
   /** 使用已验证内容建立画布并初始化本地双轴视口。 */
   public PriceChartCanvasV1(PriceChartContentV1 content) {
@@ -228,6 +243,18 @@ public final class PriceChartCanvasV1 extends UiNode {
     return paintedAxisTickCount;
   }
 
+  int staticPaintLayoutBuildCountForTests() {
+    return staticPaintLayoutBuildCount;
+  }
+
+  int framePaintLayoutBuildCountForTests() {
+    return framePaintLayoutBuildCount;
+  }
+
+  int hoverPaintLayoutBuildCountForTests() {
+    return hoverPaintLayoutBuildCount;
+  }
+
   @Override
   public MeasureResult measure(MeasureSpec widthSpec, MeasureSpec heightSpec) {
     int width = widthSpec.mode() == MeasureSpec.Mode.EXACTLY ? widthSpec.size() : 640;
@@ -241,6 +268,18 @@ public final class PriceChartCanvasV1 extends UiNode {
     plotLayout = computePlotLayout(assignedBounds);
     geometry = null;
     frame = null;
+    staticPaintLayout = null;
+    framePaintLayout = null;
+    hoverPaintLayout = null;
+    formattedCursorPriceLayout = null;
+    formattedCursorPriceRaw = Long.MIN_VALUE;
+    formattedCursorPriceText = "";
+    tradeCardCacheLayout = null;
+    tradeCardCacheIndex = Integer.MIN_VALUE;
+    tradeCardCachePane = Integer.MIN_VALUE;
+    tradeCardCacheFillId = null;
+    tradeCardCacheInitialized = false;
+    tradeCardCache = null;
     overlayLabelBounds = Collections.emptyList();
     priceAxisLabelBounds = Collections.emptyList();
     markerBounds = Collections.emptyList();
@@ -336,472 +375,284 @@ public final class PriceChartCanvasV1 extends UiNode {
       return;
     }
     ensureGeometry();
+    StaticPaintLayoutV1 staticLayout = ensureStaticPaintLayout(context);
+    FramePaintLayoutV1 currentFrameLayout = ensureFramePaintLayout(context, staticLayout);
+    HoverPaintLayoutV1 currentHoverLayout =
+        ensureHoverPaintLayout(context, staticLayout, currentFrameLayout);
     GeometryV1 current = geometry;
-    PriceChartContentV1.FrameV1 currentFrame = frame;
-    paintCanvasChrome(context, palette);
-    paintHeader(context, palette, currentFrame);
+    paintCanvasChrome(context, palette, staticLayout);
+    paintHeader(context, palette, staticLayout, currentFrameLayout);
 
     context.pushClip(plotLayout.primary);
     try {
       paintPrimaryGrid(context, palette, current);
-      paintSeries(context, palette, current);
+      paintSeries(context, palette, current, staticLayout);
       paintEventMarkers(context, palette, current);
     } finally {
       context.popClip();
     }
-    paintIndicatorsAndVolume(context, palette, current, currentFrame);
-    paintCrosshair(context, palette, currentFrame);
-    paintPriceAxis(context, palette, current, currentFrame);
-    paintTradePnlShelf(context, palette, currentFrame);
+    paintIndicatorsAndVolume(context, palette, current, currentFrameLayout, currentHoverLayout);
+    paintCrosshair(context, palette, currentHoverLayout);
+    paintPriceAxis(context, palette, staticLayout, currentHoverLayout);
+    paintTradePnlShelf(context, palette, staticLayout, currentHoverLayout);
     if (plotLayout.primary.isPositive()) {
       context.pushClip(plotLayout.primary);
       try {
-        paintTradeCard(context, palette, current, currentFrame);
+        paintTradeCard(context, palette, currentHoverLayout);
       } finally {
         context.popClip();
       }
     }
-    paintAxisAndLegend(context, palette, currentFrame, current);
+    paintAxisAndLegend(context, palette, staticLayout, currentFrameLayout, currentHoverLayout);
   }
 
-  private void paintHeader(
-      UiRenderContext context,
-      PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame) {
-    UiRect area = bounds();
-    UiRect quoteRow =
+  private StaticPaintLayoutV1 ensureStaticPaintLayout(UiRenderContext context) {
+    UiTheme theme = context.theme();
+    UiRect currentBounds = bounds();
+    StaticPaintLayoutV1 cached = staticPaintLayout;
+    if (cached != null
+        && cached.geometry == geometry
+        && cached.content == content
+        && cached.theme == theme
+        && cached.bounds.equals(currentBounds)) {
+      return cached;
+    }
+    staticPaintLayout = buildStaticPaintLayout(context, geometry, currentBounds);
+    staticPaintLayoutBuildCount++;
+    framePaintLayout = null;
+    hoverPaintLayout = null;
+    formattedCursorPriceLayout = null;
+    formattedCursorPriceRaw = Long.MIN_VALUE;
+    formattedCursorPriceText = "";
+    tradeCardCacheLayout = null;
+    tradeCardCacheIndex = Integer.MIN_VALUE;
+    tradeCardCachePane = Integer.MIN_VALUE;
+    tradeCardCacheFillId = null;
+    tradeCardCacheInitialized = false;
+    tradeCardCache = null;
+    overlayLabelBounds = staticPaintLayout.overlayLabelBounds;
+    markerBounds = staticPaintLayout.markerBounds;
+    tradePnlTags = staticPaintLayout.tradePnlTags;
+    tradePnlTagBounds = staticPaintLayout.tradePnlTagBounds;
+    return staticPaintLayout;
+  }
+
+  private StaticPaintLayoutV1 buildStaticPaintLayout(
+      UiRenderContext context, GeometryV1 current, UiRect area) {
+    StaticPaintLayoutV1 layout = new StaticPaintLayoutV1(current, content, context.theme(), area);
+    PriceChartContentV1.CopyV1 copy = content.copy();
+    PriceChartContentV1.PaletteV1 palette = content.palette();
+    UiRect primary = current.layout.primary;
+    UiRect axis = current.layout.axis;
+    layout.quoteRow =
         UiRect.of(
             area.x() + 4f,
             area.y() + QUOTE_ROW_Y,
             Math.max(1f, area.width() - 8f),
             QUOTE_ROW_HEIGHT);
-    paintQuoteRow(context, palette, currentFrame, quoteRow);
-    UiRect metricRow =
-        UiRect.of(quoteRow.x(), area.y() + METRIC_ROW_Y, quoteRow.width(), METRIC_ROW_HEIGHT);
-    headerMetricBounds = paintMetricBlocks(context, palette, currentFrame, metricRow);
-    UiRect readoutRow =
+    layout.metricRow =
         UiRect.of(
-            plotLayout.primary.x(),
-            area.y() + READOUT_ROW_Y,
-            plotLayout.primary.width(),
-            READOUT_ROW_HEIGHT);
-    paintReadoutRow(context, palette, currentFrame, readoutRow);
-    if (currentFrame.renderSeries().minimumRaw() == currentFrame.renderSeries().maximumRaw()
+            layout.quoteRow.x(),
+            area.y() + METRIC_ROW_Y,
+            layout.quoteRow.width(),
+            METRIC_ROW_HEIGHT);
+    layout.readoutRow =
+        UiRect.of(primary.x(), area.y() + READOUT_ROW_Y, primary.width(), READOUT_ROW_HEIGHT);
+    layout.axisStrip =
+        UiRect.of(axis.x() + 2f, primary.y(), Math.max(1f, axis.width() - 4f), primary.height());
+    layout.separatorRect =
+        UiRect.of(Math.max(primary.right(), axis.x() - 5f), primary.y(), 1f, primary.height());
+    layout.volumeDivider =
+        current.layout.volume.isPositive()
+            ? UiRect.of(
+                current.layout.volume.x(),
+                current.layout.volume.y(),
+                current.layout.volume.width(),
+                1f)
+            : UiRect.EMPTY;
+    layout.indicatorDivider =
+        current.layout.indicator.isPositive()
+            ? UiRect.of(
+                current.layout.indicator.x(),
+                current.layout.indicator.y(),
+                current.layout.indicator.width(),
+                1f)
+            : UiRect.EMPTY;
+    if (current.latestVisible) {
+      float dotSize = 5.6f;
+      float dotY = clamp(current.latestY - dotSize * 0.5f, primary.y(), primary.bottom() - dotSize);
+      layout.latestDotOuter = UiRect.of(primary.right() - dotSize - 1f, dotY, dotSize, dotSize);
+      float inner = dotSize * 0.42f;
+      layout.latestDotInner =
+          UiRect.of(
+              layout.latestDotOuter.x() + (dotSize - inner) * 0.5f,
+              layout.latestDotOuter.y() + (dotSize - inner) * 0.5f,
+              inner,
+              inner);
+    }
+    if (current.geometrySeries.minimumRaw() == current.geometrySeries.maximumRaw()
         && !content.flatHistoryMessage().isEmpty()
-        && plotLayout.primary.height() >= 42f) {
-      String notice =
+        && primary.height() >= 42f) {
+      layout.flatHistoryVisible = true;
+      layout.flatHistoryText =
           fitLine(
               context,
               content.flatHistoryMessage(),
               BODY_FONT,
-              Math.max(1f, plotLayout.primary.width() - 24f));
-      context.drawText(
-          notice,
+              Math.max(1f, primary.width() - 24f));
+      layout.flatHistoryRect =
+          UiRect.of(primary.x() + 12f, primary.y() + 8f, Math.max(1f, primary.width() - 24f), 16f);
+    }
+
+    List<OverlayLabelLayout> overlayLabels = layoutOverlayLabels(context, current);
+    List<UiRect> overlayBounds = new ArrayList<UiRect>(overlayLabels.size());
+    for (int index = 0; index < overlayLabels.size(); index++) {
+      OverlayLabelLayout label = overlayLabels.get(index);
+      float x = primary.right() - 4f - label.width;
+      label.rect = UiRect.of(x, label.y, label.width, OVERLAY_LABEL_HEIGHT);
+      label.textRect =
           UiRect.of(
-              plotLayout.primary.x() + 12f,
-              plotLayout.primary.y() + 8f,
-              Math.max(1f, plotLayout.primary.width() - 24f),
-              16f),
-          BODY_FONT,
-          palette.muted(),
-          1f,
-          UiTextAlignment.LEFT);
+              label.rect.x() + 6f,
+              label.rect.y(),
+              Math.max(1f, label.rect.width() - 12f),
+              label.rect.height());
+      label.connector = Math.abs(label.y + OVERLAY_LABEL_HEIGHT * 0.5f - label.lineY) > 1f;
+      overlayBounds.add(label.rect);
     }
-  }
+    layout.overlayLabels = Collections.unmodifiableList(overlayLabels);
+    layout.overlayLabelBounds = Collections.unmodifiableList(overlayBounds);
 
-  private void paintQuoteRow(
-      UiRenderContext context,
-      PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame,
-      UiRect row) {
-    PriceChartContentV1.CopyV1 copy = content.copy();
-    UiTheme.Colors colors = context.theme().colors();
-    String latest = copy.priceLabel(currentFrame.headerClose());
-    String change = copy.axisPercentLabel(currentFrame.headerOpen(), currentFrame.headerClose());
-    float latestWidth = context.textWidth(latest, UI_FONT);
-    float changeWidth = change.isEmpty() ? 0f : context.textWidth(change, BODY_FONT);
-    float pillWidth = change.isEmpty() ? 0f : changeWidth + 12f;
-    float pillX = row.right() - pillWidth;
-    float latestRight = pillWidth > 0f ? pillX - 8f : row.right();
-    String latestFitted = fitLine(context, latest, UI_FONT, Math.max(1f, latestRight - row.x()));
-    float fittedLatestWidth = context.textWidth(latestFitted, UI_FONT);
-    float latestX = Math.max(row.x(), latestRight - fittedLatestWidth);
-    float rightStart = latestX;
-    int direction = Long.compare(currentFrame.headerClose(), currentFrame.headerOpen());
-    int directionColor =
-        direction > 0 ? palette.up() : direction < 0 ? palette.down() : palette.muted();
-    quoteValueBounds =
-        UiRect.of(
-            latestX,
-            row.y(),
-            Math.max(1f, Math.min(latestWidth, latestRight - latestX)),
-            row.height());
-    context.drawText(
-        latestFitted, quoteValueBounds, UI_FONT, directionColor, 1f, UiTextAlignment.RIGHT);
-    if (pillWidth > 0f) {
-      UiRect pill = UiRect.of(pillX, row.y() + 4f, pillWidth, row.height() - 8f);
-      quoteChangeBounds = pill;
-      context.fillRounded(pill, 6f, directionColor, 0.14f);
-      context.drawText(
-          change,
-          UiRect.of(pill.x() + 6f, pill.y(), Math.max(1f, pill.width() - 12f), pill.height()),
-          BODY_FONT,
-          directionColor,
-          1f,
-          UiTextAlignment.CENTER);
-    } else {
-      quoteChangeBounds = UiRect.EMPTY;
+    List<MarkerLayout> markerLayouts =
+        layoutMarkerLayouts(context, current, layout.overlayLabelBounds);
+    List<UiRect> markerBoundsList = new ArrayList<UiRect>(markerLayouts.size());
+    for (int index = 0; index < markerLayouts.size(); index++) {
+      MarkerLayout markerLayout = markerLayouts.get(index);
+      markerBoundsList.add(markerLayout.capsule);
     }
-    float leftRight = Math.max(row.x(), rightStart - 10f);
-    String period = copy.periodLabel();
-    float periodWidth =
-        period.isEmpty()
-            ? 0f
-            : Math.min(
-                leftRight - row.x(), Math.max(34f, context.textWidth(period, BODY_FONT) + 12f));
-    if (periodWidth > 0f) {
-      UiRect periodPill =
-          UiRect.of(leftRight - periodWidth, row.y() + 4f, periodWidth, row.height() - 8f);
-      context.fillRounded(periodPill, 6f, colors.rail(), 0.96f);
-      context.drawText(
-          fitLine(context, period, BODY_FONT, Math.max(1f, periodPill.width() - 8f)),
-          UiRect.of(
-              periodPill.x() + 4f,
-              periodPill.y(),
-              Math.max(1f, periodPill.width() - 8f),
-              periodPill.height()),
-          BODY_FONT,
-          palette.muted(),
-          1f,
-          UiTextAlignment.CENTER);
-      leftRight = periodPill.x() - 7f;
-    }
-    String instrument = copy.instrumentName();
-    if (!instrument.isEmpty() && leftRight > row.x() + 4f) {
-      String fitted = fitLine(context, instrument, UI_FONT, Math.max(1f, leftRight - row.x()));
-      if (!fitted.isEmpty()) {
-        context.drawText(
-            fitted,
-            UiRect.of(row.x(), row.y(), leftRight - row.x(), row.height()),
-            UI_FONT,
-            colors.text(),
-            1f,
-            UiTextAlignment.LEFT);
-      }
-    }
-  }
+    layout.markerLayouts = Collections.unmodifiableList(markerLayouts);
+    layout.markerBounds = Collections.unmodifiableList(markerBoundsList);
+    List<UiRect> labelObstacles =
+        new ArrayList<UiRect>(layout.markerBounds.size() + layout.overlayLabelBounds.size());
+    labelObstacles.addAll(layout.markerBounds);
+    labelObstacles.addAll(layout.overlayLabelBounds);
+    layout.labelObstacles = Collections.unmodifiableList(labelObstacles);
+    layout.tradeCandleObstacles = Collections.unmodifiableList(tradeCandleObstacles(current));
+    layout.shelf = layoutTradePnlShelf(context, current);
+    layout.tradePnlTags = layout.shelf.tags;
+    layout.tradePnlTagBounds = layout.shelf.bounds;
 
-  private List<UiRect> paintMetricBlocks(
-      UiRenderContext context,
-      PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame,
-      UiRect row) {
-    PriceChartContentV1.CopyV1 copy = content.copy();
-    UiTheme.Colors colors = context.theme().colors();
-    int direction = Long.compare(currentFrame.headerClose(), currentFrame.headerOpen());
-    int directionColor =
-        direction > 0 ? palette.up() : direction < 0 ? palette.down() : palette.text();
-    String[] labels = {
-      copy.openLabel(), copy.highLabel(), copy.lowLabel(), copy.closeLabel(), copy.volumeLabel()
-    };
-    String[] values = {
-      copy.priceLabel(currentFrame.headerOpen()),
-      copy.priceLabel(currentFrame.headerHigh()),
-      copy.priceLabel(currentFrame.headerLow()),
-      copy.priceLabel(currentFrame.headerClose()),
-      copy.volumeValueLabel(currentFrame.headerCandle().volumeUnits())
-    };
-    int[] valueColors = {
-      palette.text(),
-      palette.up(),
-      palette.down(),
-      directionColor,
-      currentFrame.headerCandle().volumeUnits() > 0L ? palette.info() : palette.muted()
-    };
-    float gap = 4f;
-    float cellWidth = Math.max(1f, (row.width() - gap * (labels.length - 1)) / labels.length);
-    List<UiRect> result = new ArrayList<UiRect>(labels.length);
-    for (int index = 0; index < labels.length; index++) {
-      UiRect cell =
-          UiRect.of(
-              row.x() + index * (cellWidth + gap), row.y(), Math.max(1f, cellWidth), row.height());
-      result.add(cell);
-      context.fillRounded(cell, 5f, colors.surfaceAlternate(), 0.74f);
-      context.strokeRounded(cell, 5f, colors.border(), 1f, 0.22f);
-      context.pushClip(cell);
-      try {
-        String label = labels[index] == null ? "" : labels[index];
-        String value = values[index] == null ? "" : values[index];
-        if (cell.width() < 62f) {
-          context.drawText(
-              fitLine(context, value, UI_FONT, Math.max(1f, cell.width() - 8f)),
-              UiRect.of(cell.x() + 4f, cell.y(), Math.max(1f, cell.width() - 8f), cell.height()),
-              UI_FONT,
-              valueColors[index],
-              1f,
-              UiTextAlignment.CENTER);
-          continue;
-        }
-        float labelWidth = Math.min(30f, Math.max(12f, context.textWidth(label, BODY_FONT)));
-        context.drawText(
-            fitLine(context, label, BODY_FONT, labelWidth),
-            UiRect.of(cell.x() + 5f, cell.y(), labelWidth, cell.height()),
-            BODY_FONT,
-            palette.muted(),
-            0.90f,
-            UiTextAlignment.LEFT);
-        float valueX = cell.x() + 5f + labelWidth + 4f;
-        float valueWidth = Math.max(1f, cell.right() - 5f - valueX);
-        context.drawText(
-            fitLine(context, value, UI_FONT, valueWidth),
-            UiRect.of(valueX, cell.y(), valueWidth, cell.height()),
-            UI_FONT,
-            valueColors[index],
-            1f,
-            UiTextAlignment.RIGHT);
-      } finally {
-        context.popClip();
-      }
-    }
-    return Collections.unmodifiableList(result);
-  }
-
-  private void paintReadoutRow(
-      UiRenderContext context,
-      PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame,
-      UiRect row) {
-    PriceChartContentV1.CopyV1 copy = content.copy();
-    List<PriceChartContentV1.LabelPartV1> parts = new ArrayList<PriceChartContentV1.LabelPartV1>();
-    parts.add(
-        new PriceChartContentV1.LabelPartV1(
-            copy.dateLabel(
-                    currentFrame.headerCandle().endDayId(), currentFrame.headerCandle().endTick())
-                + "  ",
-            PriceChartContentV1.ToneV1.MUTED));
-    String volumeLabel = copy.volumeLabel();
-    if (!volumeLabel.isEmpty()) {
-      parts.add(
-          new PriceChartContentV1.LabelPartV1(volumeLabel + " ", PriceChartContentV1.ToneV1.MUTED));
-      parts.add(
-          new PriceChartContentV1.LabelPartV1(
-              copy.volumeValueLabel(currentFrame.headerCandle().volumeUnits()),
-              PriceChartContentV1.ToneV1.TEXT));
-    }
-    parts.add(new PriceChartContentV1.LabelPartV1("   ", PriceChartContentV1.ToneV1.MUTED));
-    List<PriceChartContentV1.LabelPartV1> readout = copy.readoutParts(currentFrame);
-    if (readout != null) {
-      appendParts(parts, readout);
-    } else if (copy.readout(currentFrame) != null) {
-      parts.add(
-          new PriceChartContentV1.LabelPartV1(
-              copy.readout(currentFrame), PriceChartContentV1.ToneV1.MUTED));
-    }
-    List<PriceChartContentV1.LabelPartV1> indicator = copy.indicatorLegendParts(currentFrame);
-    if (indicator != null && !indicator.isEmpty()) {
-      parts.add(new PriceChartContentV1.LabelPartV1("   ", PriceChartContentV1.ToneV1.MUTED));
-      appendParts(parts, indicator);
-    } else {
-      String indicatorText = copy.indicatorLegend(currentFrame);
-      if (indicatorText != null && !indicatorText.isEmpty()) {
-        parts.add(new PriceChartContentV1.LabelPartV1("   ", PriceChartContentV1.ToneV1.MUTED));
-        parts.add(
-            new PriceChartContentV1.LabelPartV1(indicatorText, PriceChartContentV1.ToneV1.INFO));
-      }
-    }
-    paintParts(context, parts, row, BODY_FONT, palette.muted());
-  }
-
-  private static void appendParts(
-      List<PriceChartContentV1.LabelPartV1> target, List<PriceChartContentV1.LabelPartV1> source) {
-    for (PriceChartContentV1.LabelPartV1 part : source) {
-      if (part != null) {
-        target.add(part);
-      }
-    }
-  }
-
-  /** 按分段语义色从左到右绘制抬头；超宽时对最后一段做省略，不重叠右侧内容。 */
-  private static boolean paintParts(
-      UiRenderContext context,
-      List<PriceChartContentV1.LabelPartV1> parts,
-      UiRect row,
-      String fontKey,
-      int fallbackColor) {
-    if (parts == null || parts.isEmpty() || !row.isPositive()) {
-      return false;
-    }
-    float cursor = row.x();
-    boolean drewAny = false;
-    for (PriceChartContentV1.LabelPartV1 part : parts) {
-      if (part == null) {
-        continue;
-      }
-      String text = part.text() == null ? "" : part.text();
-      if (text.isEmpty()) {
-        continue;
-      }
-      float remaining = row.right() - cursor;
-      if (remaining <= 1f) {
-        break;
-      }
-      String partFont = part.fontKey();
-      float width = context.textWidth(text, partFont);
-      int color = part.tone() == null ? fallbackColor : part.tone().argb();
-      if (width <= remaining) {
-        drawTextPart(
-            context,
-            text,
-            UiRect.of(cursor, row.y(), Math.max(1f, width), row.height()),
-            partFont,
-            color,
-            part.emphasized());
-        cursor += width;
-        drewAny = true;
-      } else {
-        String fitted = fitLine(context, text, partFont, remaining);
-        if (!fitted.isEmpty()) {
-          drawTextPart(
-              context,
-              fitted,
-              UiRect.of(cursor, row.y(), Math.max(1f, Math.min(remaining, width)), row.height()),
-              partFont,
-              color,
-              part.emphasized());
-          drewAny = true;
-        }
-        break;
-      }
-    }
-    return drewAny;
-  }
-
-  private static void drawTextPart(
-      UiRenderContext context,
-      String text,
-      UiRect bounds,
-      String fontKey,
-      int color,
-      boolean emphasized) {
-    context.drawText(text, bounds, fontKey, color, 1f, UiTextAlignment.LEFT);
-    if (emphasized) {
-      context.drawText(
-          text,
-          UiRect.of(bounds.x() + 0.55f, bounds.y(), bounds.width(), bounds.height()),
-          fontKey,
-          color,
-          1f,
-          UiTextAlignment.LEFT);
-    }
-  }
-
-  private static float partsWidth(
-      UiRenderContext context, List<PriceChartContentV1.LabelPartV1> parts, String fontKey) {
-    float width = 0f;
-    for (PriceChartContentV1.LabelPartV1 part : parts) {
-      if (part != null && part.text() != null && !part.text().isEmpty()) {
-        String partFont = part.fontKey() == null ? fontKey : part.fontKey();
-        width += context.textWidth(part.text(), partFont);
-      }
-    }
-    return width;
-  }
-
-  private void paintCanvasChrome(UiRenderContext context, PriceChartContentV1.PaletteV1 palette) {
-    UiRect primary = plotLayout.primary;
-    UiRect axis = plotLayout.axis;
-    if (!primary.isPositive()) {
-      return;
-    }
-    // 右轴独立价格栏底色：比主图略深一层的扁平浅灰条，避免刻度与价签直接浮在透明底上。
-    UiRect axisStrip =
-        UiRect.of(axis.x() + 2f, primary.y(), Math.max(1f, axis.width() - 4f), primary.height());
-    context.fillRounded(axisStrip, 6f, context.theme().colors().rail(), 0.96f);
-    context.strokeRounded(axisStrip, 6f, palette.grid(), 1f, 0.90f);
-    float separatorX = Math.max(primary.right(), axis.x() - 5f);
-    float top = primary.y();
-    float height = primary.height();
-    context.fill(UiRect.of(separatorX, top, 1f, height), palette.grid(), 0.24f);
-    if (plotLayout.volume.isPositive()) {
-      context.fill(
-          UiRect.of(plotLayout.volume.x(), plotLayout.volume.y(), plotLayout.volume.width(), 1f),
-          palette.grid(),
-          0.90f);
-    }
-    if (plotLayout.indicator.isPositive()) {
-      context.fill(
-          UiRect.of(
-              plotLayout.indicator.x(), plotLayout.indicator.y(), plotLayout.indicator.width(), 1f),
-          palette.grid(),
-          0.90f);
-    }
-  }
-
-  private void paintPrimaryGrid(
-      UiRenderContext context, PriceChartContentV1.PaletteV1 palette, GeometryV1 current) {
-    context.fillBatch(current.gridRects, palette.grid(), 0.34f);
-  }
-
-  private void paintSeries(
-      UiRenderContext context, PriceChartContentV1.PaletteV1 palette, GeometryV1 current) {
-    context.drawLines(current.neutralWicks, palette.accent(), 1f, 0.88f);
-    context.drawLines(current.upWicks, palette.up(), 1f, 0.92f);
-    context.drawLines(current.downWicks, palette.down(), 1f, 0.92f);
-    context.fillBatch(current.neutralBodies, palette.accent(), 0.84f);
-    context.fillBatch(current.downBodies, palette.down(), 0.92f);
-    // 上涨蜡烛空心描边、下跌蜡烛实心填充；过矮的空心体会退化成细填充以免消失。
-    for (UiRect body : current.upBodies) {
-      if (body.height() < 2.4f) {
-        context.fill(body, palette.up(), 0.94f);
-      } else {
-        context.stroke(body, palette.up(), 1.15f, 0.96f);
-      }
-    }
+    long minimum = current.geometryPriceRange.minimum();
+    long maximum = current.geometryPriceRange.maximum();
+    long span = Math.max(1L, current.geometryPriceRange.span());
+    long referenceRaw = content.candles().get(content.candles().size() - 1).open();
+    float tagWidth = Math.max(1f, axis.width() - 6f);
+    float tagHeight = 16f;
+    float tagMinY = primary.y() + 1f;
+    float tagMaxY = Math.max(tagMinY, primary.bottom() - tagHeight - 1f);
     if (current.latestVisible) {
-      float dotSize = 5.6f;
-      float dotY =
-          clamp(
-              current.latestY - dotSize * 0.5f,
-              current.layout.primary.y(),
-              current.layout.primary.bottom() - dotSize);
-      UiRect dot = UiRect.of(current.layout.primary.right() - dotSize - 1f, dotY, dotSize, dotSize);
-      context.fillRounded(dot, dotSize * 0.5f, current.latestColor, 0.96f);
-      float inner = dotSize * 0.42f;
-      context.fillRounded(
+      layout.latestTag =
+          placeAlongY(
+              axis.x() + 3f,
+              current.latestY - tagHeight * 0.5f,
+              tagWidth,
+              tagHeight,
+              tagMinY,
+              tagMaxY,
+              Collections.<UiRect>emptyList(),
+              2f);
+    }
+    if (layout.latestTag.isPositive()) {
+      layout.latestPriceText =
+          fitLine(
+              context,
+              copy.priceLabel(current.latestRaw),
+              BODY_FONT,
+              Math.max(1f, layout.latestTag.width() - 10f));
+      layout.latestPriceTextRect =
           UiRect.of(
-              dot.x() + (dotSize - inner) * 0.5f, dot.y() + (dotSize - inner) * 0.5f, inner, inner),
-          inner * 0.5f,
-          0xffffffff,
-          0.90f);
+              layout.latestTag.x() + 5f,
+              layout.latestTag.y(),
+              Math.max(1f, layout.latestTag.width() - 10f),
+              layout.latestTag.height());
+      layout.latestLineY = clamp(current.latestY, primary.y(), primary.bottom());
     }
-    context.drawLines(current.priceLine, palette.accent(), 2f, 0.98f);
-    context.drawLines(current.ma5, palette.ma5(), 1.4f, 0.94f);
-    context.drawLines(current.ma10, palette.ma10(), 1.4f, 0.94f);
-    context.drawLines(current.ma20, palette.ma20(), 1.4f, 0.94f);
-    paintOverlayLines(context, palette, current);
-  }
+    if (referenceRaw >= minimum && referenceRaw <= maximum) {
+      layout.previousCloseY = valueToY(referenceRaw, primary, minimum, span);
+      layout.previousCloseDash =
+          Collections.unmodifiableList(
+              dashedHorizontal(primary.x(), primary.right(), layout.previousCloseY, 7f, 4f));
+    }
+    String previousLabel = copy.previousCloseLabel();
+    String previousText =
+        previousLabel.isEmpty()
+            ? copy.priceLabel(referenceRaw)
+            : previousLabel + " " + copy.priceLabel(referenceRaw);
+    layout.previousCloseText =
+        fitLine(context, previousText, BODY_FONT, Math.max(1f, tagWidth - 10f));
+    layout.tickSeeds = layoutAxisTickSeeds(context, current, referenceRaw, palette, copy);
 
-  private void paintOverlayLines(
-      UiRenderContext context, PriceChartContentV1.PaletteV1 palette, GeometryV1 current) {
-    for (OverlayLineV1 overlay : current.overlayLines) {
-      List<UiRenderContext.LineSegment> segments = overlay.segments;
-      if (segments.isEmpty()) {
-        continue;
+    List<PriceChartProjectedSeriesV1.CandleV1> visible = current.geometryVisible;
+    if (!visible.isEmpty()) {
+      PriceChartProjectedSeriesV1.CandleV1 last = visible.get(visible.size() - 1);
+      String latestDate = copy.dateLabel(last.endDayId(), last.endTick());
+      layout.latestDateText =
+          fitLine(context, latestDate, BODY_FONT, Math.max(48f, primary.width() * 0.24f));
+      float latestWidth =
+          Math.min(
+              primary.width() * 0.3f,
+              Math.max(48f, context.textWidth(layout.latestDateText, BODY_FONT) + 12f));
+      layout.latestDateTag =
+          UiRect.of(
+              Math.max(primary.x(), primary.right() - latestWidth),
+              current.layout.dateAxisY,
+              latestWidth,
+              16f);
+      layout.latestDateTextRect =
+          UiRect.of(
+              layout.latestDateTag.x() + 5f,
+              layout.latestDateTag.y(),
+              Math.max(1f, layout.latestDateTag.width() - 10f),
+              layout.latestDateTag.height());
+      int count = Math.min(5, visible.size());
+      float labelWidth = Math.min(92f, Math.max(48f, primary.width() / 5f));
+      List<DateLabelRenderV1> dateLabels = new ArrayList<DateLabelRenderV1>(count);
+      for (int index = 0; index < count; index++) {
+        int candleIndex =
+            count == 1 ? 0 : (int) Math.round(index * (visible.size() - 1d) / (count - 1d));
+        PriceChartProjectedSeriesV1.CandleV1 candle = visible.get(candleIndex);
+        String text =
+            fitLine(
+                context,
+                copy.dateLabel(candle.endDayId(), candle.endTick()),
+                BODY_FONT,
+                labelWidth);
+        float centerX =
+            PriceChartBarGeometryV1.centerX(
+                primary.x(), primary.width(), visible.size(), candleIndex);
+        float labelX =
+            clamp(
+                centerX - labelWidth * 0.5f,
+                primary.x(),
+                Math.max(primary.x(), primary.right() - labelWidth));
+        dateLabels.add(
+            new DateLabelRenderV1(
+                text, UiRect.of(labelX, current.layout.dateAxisY, labelWidth, 14f)));
       }
-      context.drawLines(segments, overlay.argb, overlay.width, overlay.opacity);
+      layout.dateLabels = Collections.unmodifiableList(dateLabels);
     }
-    paintOverlayLabels(context, palette, current);
-    paintTradeMarkers(context, palette, current);
+    layout.helpText = fitLine(context, content.helpText(), BODY_FONT, Math.max(1f, area.width()));
+    layout.helpRect = UiRect.of(area.x(), current.layout.helpY, area.width(), 14f);
+    return layout;
   }
 
-  private void paintOverlayLabels(
-      UiRenderContext context, PriceChartContentV1.PaletteV1 palette, GeometryV1 current) {
+  private List<OverlayLabelLayout> layoutOverlayLabels(
+      UiRenderContext context, GeometryV1 current) {
     if (current.overlayLines.isEmpty()) {
-      overlayLabelBounds = Collections.emptyList();
-      return;
+      return Collections.emptyList();
     }
     List<OverlayLabelLayout> labels = new ArrayList<OverlayLabelLayout>();
-    for (OverlayLineV1 overlay : current.overlayLines) {
+    for (int index = 0; index < current.overlayLines.size(); index++) {
+      OverlayLineV1 overlay = current.overlayLines.get(index);
       String text = content.copy().overlayLabel(overlay.kind, overlay.priceRaw, overlay.count);
       if (text == null || text.trim().isEmpty()) {
         continue;
@@ -821,14 +672,15 @@ public final class PriceChartCanvasV1 extends UiNode {
     float minimumY = current.layout.primary.y() + 2f;
     float maximumY = current.layout.primary.bottom() - OVERLAY_LABEL_HEIGHT - 2f;
     float nextY = minimumY;
-    for (OverlayLabelLayout label : labels) {
+    for (int index = 0; index < labels.size(); index++) {
+      OverlayLabelLayout label = labels.get(index);
       label.y = Math.max(label.targetY, nextY);
       nextY = label.y + OVERLAY_LABEL_HEIGHT + OVERLAY_LABEL_GAP;
     }
     if (!labels.isEmpty() && labels.get(labels.size() - 1).y > maximumY) {
       float shift = labels.get(labels.size() - 1).y - maximumY;
-      for (OverlayLabelLayout label : labels) {
-        label.y -= shift;
+      for (int index = 0; index < labels.size(); index++) {
+        labels.get(index).y -= shift;
       }
       for (int index = labels.size() - 2; index >= 0; index--) {
         float ceiling = labels.get(index + 1).y - OVERLAY_LABEL_HEIGHT - OVERLAY_LABEL_GAP;
@@ -838,50 +690,23 @@ public final class PriceChartCanvasV1 extends UiNode {
       }
       if (labels.get(0).y < minimumY) {
         float push = minimumY - labels.get(0).y;
-        for (OverlayLabelLayout label : labels) {
-          label.y = Math.min(maximumY, label.y + push);
+        for (int index = 0; index < labels.size(); index++) {
+          labels.get(index).y = Math.min(maximumY, labels.get(index).y + push);
         }
       }
     }
-    List<UiRect> laidOut = new ArrayList<UiRect>(labels.size());
-    UiTheme.Colors colors = context.theme().colors();
-    for (OverlayLabelLayout label : labels) {
-      float x = current.layout.primary.right() - 4f - label.width;
-      UiRect rect = UiRect.of(x, label.y, label.width, OVERLAY_LABEL_HEIGHT);
-      laidOut.add(rect);
-      if (Math.abs(label.y + OVERLAY_LABEL_HEIGHT * 0.5f - label.lineY) > 1f) {
-        context.drawLine(
-            current.layout.primary.right() - 2f,
-            label.lineY,
-            current.layout.primary.right() - 4f,
-            label.y + OVERLAY_LABEL_HEIGHT * 0.5f,
-            label.argb,
-            1f,
-            0.8f);
-      }
-      context.fillRounded(rect, 8f, colors.surface(), 0.94f);
-      context.strokeRounded(rect, 8f, label.argb, 1f, 0.72f);
-      context.drawText(
-          label.text,
-          UiRect.of(rect.x() + 6f, rect.y(), Math.max(1f, rect.width() - 12f), rect.height()),
-          BODY_FONT,
-          label.argb,
-          1f,
-          UiTextAlignment.RIGHT);
-    }
-    overlayLabelBounds = Collections.unmodifiableList(laidOut);
+    return labels;
   }
 
-  private void paintTradeMarkers(
-      UiRenderContext context, PriceChartContentV1.PaletteV1 palette, GeometryV1 current) {
+  private List<MarkerLayout> layoutMarkerLayouts(
+      UiRenderContext context, GeometryV1 current, List<UiRect> overlayBounds) {
     if (current.markers.isEmpty()) {
-      markerBounds = Collections.emptyList();
-      return;
+      return Collections.emptyList();
     }
     UiRect primary = current.layout.primary;
     List<MarkerLayout> layouts = new ArrayList<MarkerLayout>(current.markers.size());
-    int background = context.theme().colors().background();
-    for (TradeMarkerV1 marker : current.markers) {
+    for (int index = 0; index < current.markers.size(); index++) {
+      TradeMarkerV1 marker = current.markers.get(index);
       float width =
           Math.min(48f, Math.max(MARKER_OUTER, context.textWidth(marker.code, UI_FONT) + 12f));
       float height = 16f;
@@ -890,59 +715,1234 @@ public final class PriceChartCanvasV1 extends UiNode {
       layouts.add(new MarkerLayout(marker, x, y, width, height));
     }
     layouts.sort((left, right) -> Float.compare(left.y, right.y));
-    List<UiRect> occupied = new ArrayList<UiRect>(overlayLabelBounds);
+    List<UiRect> occupied = new ArrayList<UiRect>(overlayBounds);
     float minY = primary.y() + 2f;
     float maxY = Math.max(minY, primary.bottom() - 18f);
-    for (MarkerLayout layout : layouts) {
+    for (int index = 0; index < layouts.size(); index++) {
+      MarkerLayout layout = layouts.get(index);
       UiRect placed =
           placeAlongY(
               layout.x, clamp(layout.y, minY, maxY), layout.width, 16f, minY, maxY, occupied, 2f);
       layout.y = placed.y();
       occupied.add(placed);
     }
-    List<UiRect> boundsList = new ArrayList<UiRect>(layouts.size());
-    for (MarkerLayout layout : layouts) {
+    for (int index = 0; index < layouts.size(); index++) {
+      MarkerLayout layout = layouts.get(index);
       TradeMarkerV1 marker = layout.marker;
-      UiRect capsule = UiRect.of(layout.x, layout.y, layout.width, layout.height);
-      boundsList.add(capsule);
+      layout.capsule = UiRect.of(layout.x, layout.y, layout.width, layout.height);
       float anchorX = marker.x;
       float anchorY = marker.y;
-      float edgeX = clamp(anchorX, capsule.x() + 3f, capsule.right() - 3f);
-      float edgeY = anchorY < capsule.y() ? capsule.y() : capsule.bottom();
-      context.drawLine(anchorX, anchorY, edgeX, edgeY, marker.argb, 1f, 0.82f);
+      layout.edgeX = clamp(anchorX, layout.capsule.x() + 3f, layout.capsule.right() - 3f);
+      layout.edgeY = anchorY < layout.capsule.y() ? layout.capsule.y() : layout.capsule.bottom();
       float anchorSize = 5.4f;
-      context.fillRounded(
+      layout.anchorOuter =
           UiRect.of(
-              anchorX - anchorSize * 0.5f, anchorY - anchorSize * 0.5f, anchorSize, anchorSize),
-          anchorSize * 0.5f,
-          background,
-          0.94f);
+              anchorX - anchorSize * 0.5f, anchorY - anchorSize * 0.5f, anchorSize, anchorSize);
       float dotSize = 3.2f;
-      context.fillRounded(
-          UiRect.of(anchorX - dotSize * 0.5f, anchorY - dotSize * 0.5f, dotSize, dotSize),
-          dotSize * 0.5f,
-          marker.argb,
-          0.98f);
-      context.fillRounded(capsule, capsule.height() * 0.5f, marker.argb, 0.94f);
-      UiRect inner =
+      layout.anchorInner =
+          UiRect.of(anchorX - dotSize * 0.5f, anchorY - dotSize * 0.5f, dotSize, dotSize);
+      layout.textRect =
           UiRect.of(
-              capsule.x() + 4f, capsule.y(), Math.max(1f, capsule.width() - 8f), capsule.height());
+              layout.capsule.x() + 4f,
+              layout.capsule.y(),
+              Math.max(1f, layout.capsule.width() - 8f),
+              layout.capsule.height());
+      layout.fittedCode =
+          fitLine(context, marker.code, UI_FONT, Math.max(1f, layout.textRect.width()));
+    }
+    return layouts;
+  }
+
+  private List<TickSeedV1> layoutAxisTickSeeds(
+      UiRenderContext context,
+      GeometryV1 current,
+      long referenceRaw,
+      PriceChartContentV1.PaletteV1 palette,
+      PriceChartContentV1.CopyV1 copy) {
+    UiRect primary = current.layout.primary;
+    UiRect axis = current.layout.axis;
+    long minimum = current.geometryPriceRange.minimum();
+    long maximum = current.geometryPriceRange.maximum();
+    long span = Math.max(1L, current.geometryPriceRange.span());
+    List<PriceChartAxisScaleV1.TickV1> scaleTicks =
+        PriceChartAxisScaleV1.ticks(minimum, maximum, TICK_COUNT);
+    List<TickSeedV1> seeds = new ArrayList<TickSeedV1>(Math.max(2, scaleTicks.size()));
+    if (scaleTicks.isEmpty()) {
+      addTickSeed(
+          seeds, minimum, primary, minimum, span, referenceRaw, axis, palette, copy, context);
+      if (maximum > minimum) {
+        addTickSeed(
+            seeds, maximum, primary, minimum, span, referenceRaw, axis, palette, copy, context);
+      }
+    } else {
+      for (int index = 0; index < scaleTicks.size(); index++) {
+        addTickSeed(
+            seeds,
+            scaleTicks.get(index).priceRaw(),
+            primary,
+            minimum,
+            span,
+            referenceRaw,
+            axis,
+            palette,
+            copy,
+            context);
+      }
+    }
+    seeds.sort((left, right) -> Float.compare(left.targetY, right.targetY));
+    return Collections.unmodifiableList(seeds);
+  }
+
+  @SuppressFBWarnings(
+      value = "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE",
+      justification = "CopyV1 可返回空串或 null 表示该轴不提供百分比刻度；缓存构建保留空值兜底。")
+  private static void addTickSeed(
+      List<TickSeedV1> seeds,
+      long raw,
+      UiRect primary,
+      long minimum,
+      long span,
+      long referenceRaw,
+      UiRect axis,
+      PriceChartContentV1.PaletteV1 palette,
+      PriceChartContentV1.CopyV1 copy,
+      UiRenderContext context) {
+    int color =
+        raw > referenceRaw ? palette.up() : raw < referenceRaw ? palette.down() : palette.muted();
+    String text = copy.priceLabel(raw);
+    String percent = copy.axisPercentLabel(referenceRaw, raw);
+    boolean hasPercent = percent != null && !percent.isEmpty();
+    float rectWidth = Math.max(1f, axis.width() - 8f);
+    float priceWidth = hasPercent ? Math.max(28f, rectWidth * 0.52f) : rectWidth;
+    seeds.add(
+        new TickSeedV1(
+            color,
+            valueToY(raw, primary, minimum, span),
+            hasPercent,
+            priceWidth,
+            fitLine(context, text, BODY_FONT, priceWidth),
+            hasPercent
+                ? fitLine(context, percent, BODY_FONT, Math.max(1f, rectWidth - priceWidth - 2f))
+                : ""));
+  }
+
+  private FramePaintLayoutV1 ensureFramePaintLayout(
+      UiRenderContext context, StaticPaintLayoutV1 staticLayout) {
+    UiTheme theme = context.theme();
+    FramePaintLayoutV1 cached = framePaintLayout;
+    if (cached != null
+        && cached.staticLayout == staticLayout
+        && cached.frame == frame
+        && cached.theme == theme) {
+      return cached;
+    }
+    framePaintLayout = buildFramePaintLayout(context, staticLayout, frame);
+    framePaintLayoutBuildCount++;
+    hoverPaintLayout = null;
+    headerMetricBounds = framePaintLayout.header.metricBounds;
+    quoteValueBounds = framePaintLayout.header.quoteValueRect;
+    quoteChangeBounds =
+        framePaintLayout.header.hasChange ? framePaintLayout.header.quoteChangeRect : UiRect.EMPTY;
+    return framePaintLayout;
+  }
+
+  private FramePaintLayoutV1 buildFramePaintLayout(
+      UiRenderContext context,
+      StaticPaintLayoutV1 staticLayout,
+      PriceChartContentV1.FrameV1 currentFrame) {
+    FramePaintLayoutV1 layout = new FramePaintLayoutV1(staticLayout, currentFrame, context.theme());
+    PriceChartContentV1.CopyV1 copy = content.copy();
+    PriceChartContentV1.PaletteV1 palette = content.palette();
+    layout.header = layoutHeader(context, staticLayout, currentFrame, copy, palette);
+
+    List<PriceChartContentV1.LabelPartV1> readoutParts = copy.readoutParts(currentFrame);
+    String readoutFallback = readoutParts == null ? copy.readout(currentFrame) : null;
+    List<PriceChartContentV1.LabelPartV1> indicatorParts = copy.indicatorLegendParts(currentFrame);
+    String indicatorFallback =
+        indicatorParts == null || indicatorParts.isEmpty()
+            ? copy.indicatorLegend(currentFrame)
+            : null;
+    List<PriceChartContentV1.LabelPartV1> parts = new ArrayList<PriceChartContentV1.LabelPartV1>();
+    parts.add(
+        new PriceChartContentV1.LabelPartV1(
+            copy.dateLabel(
+                    currentFrame.headerCandle().endDayId(), currentFrame.headerCandle().endTick())
+                + "  ",
+            PriceChartContentV1.ToneV1.MUTED));
+    String volumeLabel = copy.volumeLabel();
+    if (!volumeLabel.isEmpty()) {
+      parts.add(
+          new PriceChartContentV1.LabelPartV1(volumeLabel + " ", PriceChartContentV1.ToneV1.MUTED));
+      parts.add(
+          new PriceChartContentV1.LabelPartV1(
+              copy.volumeValueLabel(currentFrame.headerCandle().volumeUnits()),
+              PriceChartContentV1.ToneV1.TEXT));
+    }
+    parts.add(new PriceChartContentV1.LabelPartV1("   ", PriceChartContentV1.ToneV1.MUTED));
+    if (readoutParts != null) {
+      appendLabelParts(parts, readoutParts);
+    } else if (readoutFallback != null) {
+      parts.add(
+          new PriceChartContentV1.LabelPartV1(readoutFallback, PriceChartContentV1.ToneV1.MUTED));
+    }
+    if (indicatorParts != null && !indicatorParts.isEmpty()) {
+      parts.add(new PriceChartContentV1.LabelPartV1("   ", PriceChartContentV1.ToneV1.MUTED));
+      appendLabelParts(parts, indicatorParts);
+    } else if (indicatorFallback != null && !indicatorFallback.isEmpty()) {
+      parts.add(new PriceChartContentV1.LabelPartV1("   ", PriceChartContentV1.ToneV1.MUTED));
+      parts.add(
+          new PriceChartContentV1.LabelPartV1(indicatorFallback, PriceChartContentV1.ToneV1.INFO));
+    }
+    layout.readout =
+        layoutTextParts(context, parts, staticLayout.readoutRow, BODY_FONT, palette.muted());
+
+    List<PriceChartContentV1.LabelPartV1> volumeParts = copy.volumeLegendParts(currentFrame);
+    String volumeFallback =
+        volumeParts == null || volumeParts.isEmpty() ? copy.volumeLegend(currentFrame) : null;
+    UiRect volumePane = staticLayout.geometry.layout.volume;
+    layout.volumeLegend =
+        layoutPaneLegend(
+            context, volumePane, volumeParts, volumeFallback, palette.muted(), BODY_FONT);
+    layout.indicatorLegend =
+        layoutPaneLegend(
+            context,
+            staticLayout.geometry.layout.indicator,
+            indicatorParts,
+            indicatorFallback,
+            palette.info(),
+            BODY_FONT);
+
+    List<PriceChartProjectedSeriesV1.CandleV1> visible = currentFrame.visibleCandles();
+    int hovered = currentFrame.hoveredIndex();
+    if (hovered >= 0 && hovered < visible.size()) {
+      PriceChartProjectedSeriesV1.CandleV1 candle = visible.get(hovered);
+      layout.cursorDateText =
+          fitLine(
+              context,
+              copy.dateLabel(candle.endDayId(), candle.endTick()),
+              BODY_FONT,
+              Math.max(40f, staticLayout.geometry.layout.primary.width() * 0.24f));
+      layout.cursorDateWidth =
+          Math.min(
+              staticLayout.geometry.layout.primary.width() * 0.3f,
+              Math.max(48f, context.textWidth(layout.cursorDateText, BODY_FONT) + 12f));
+    }
+    return layout;
+  }
+
+  private HeaderFrameLayoutV1 layoutHeader(
+      UiRenderContext context,
+      StaticPaintLayoutV1 staticLayout,
+      PriceChartContentV1.FrameV1 currentFrame,
+      PriceChartContentV1.CopyV1 copy,
+      PriceChartContentV1.PaletteV1 palette) {
+    HeaderFrameLayoutV1 header = new HeaderFrameLayoutV1();
+    UiRect row = staticLayout.quoteRow;
+    String latest = copy.priceLabel(currentFrame.headerClose());
+    String change = copy.axisPercentLabel(currentFrame.headerOpen(), currentFrame.headerClose());
+    float latestWidth = context.textWidth(latest, UI_FONT);
+    float changeWidth = change.isEmpty() ? 0f : context.textWidth(change, BODY_FONT);
+    float pillWidth = change.isEmpty() ? 0f : changeWidth + 12f;
+    float pillX = row.right() - pillWidth;
+    float latestRight = pillWidth > 0f ? pillX - 8f : row.right();
+    header.latestFitted = fitLine(context, latest, UI_FONT, Math.max(1f, latestRight - row.x()));
+    float fittedLatestWidth = context.textWidth(header.latestFitted, UI_FONT);
+    float latestX = Math.max(row.x(), latestRight - fittedLatestWidth);
+    float rightStart = latestX;
+    int direction = Long.compare(currentFrame.headerClose(), currentFrame.headerOpen());
+    header.directionColor =
+        direction > 0 ? palette.up() : direction < 0 ? palette.down() : palette.muted();
+    header.quoteValueRect =
+        UiRect.of(
+            latestX,
+            row.y(),
+            Math.max(1f, Math.min(latestWidth, latestRight - latestX)),
+            row.height());
+    if (pillWidth > 0f) {
+      header.hasChange = true;
+      header.changeText = change;
+      header.quoteChangeRect = UiRect.of(pillX, row.y() + 4f, pillWidth, row.height() - 8f);
+      header.quoteChangeTextRect =
+          UiRect.of(
+              header.quoteChangeRect.x() + 6f,
+              header.quoteChangeRect.y(),
+              Math.max(1f, header.quoteChangeRect.width() - 12f),
+              header.quoteChangeRect.height());
+    }
+    float leftRight = Math.max(row.x(), rightStart - 10f);
+    String period = copy.periodLabel();
+    float periodWidth =
+        period.isEmpty()
+            ? 0f
+            : Math.min(
+                leftRight - row.x(), Math.max(34f, context.textWidth(period, BODY_FONT) + 12f));
+    if (periodWidth > 0f) {
+      header.hasPeriod = true;
+      header.periodPill =
+          UiRect.of(leftRight - periodWidth, row.y() + 4f, periodWidth, row.height() - 8f);
+      header.periodText =
+          fitLine(context, period, BODY_FONT, Math.max(1f, header.periodPill.width() - 8f));
+      header.periodTextRect =
+          UiRect.of(
+              header.periodPill.x() + 4f,
+              header.periodPill.y(),
+              Math.max(1f, header.periodPill.width() - 8f),
+              header.periodPill.height());
+      leftRight = header.periodPill.x() - 7f;
+    }
+    String instrument = copy.instrumentName();
+    if (!instrument.isEmpty() && leftRight > row.x() + 4f) {
+      String fitted = fitLine(context, instrument, UI_FONT, Math.max(1f, leftRight - row.x()));
+      if (!fitted.isEmpty()) {
+        header.hasInstrument = true;
+        header.instrumentText = fitted;
+        header.instrumentRect = UiRect.of(row.x(), row.y(), leftRight - row.x(), row.height());
+      }
+    }
+
+    int metricDirection = Long.compare(currentFrame.headerClose(), currentFrame.headerOpen());
+    int metricDirectionColor =
+        metricDirection > 0 ? palette.up() : metricDirection < 0 ? palette.down() : palette.text();
+    String[] labels = {
+      copy.openLabel(), copy.highLabel(), copy.lowLabel(), copy.closeLabel(), copy.volumeLabel()
+    };
+    String[] values = {
+      copy.priceLabel(currentFrame.headerOpen()),
+      copy.priceLabel(currentFrame.headerHigh()),
+      copy.priceLabel(currentFrame.headerLow()),
+      copy.priceLabel(currentFrame.headerClose()),
+      copy.volumeValueLabel(currentFrame.headerCandle().volumeUnits())
+    };
+    int[] valueColors = {
+      palette.text(),
+      palette.up(),
+      palette.down(),
+      metricDirectionColor,
+      currentFrame.headerCandle().volumeUnits() > 0L ? palette.info() : palette.muted()
+    };
+    UiRect metricRow = staticLayout.metricRow;
+    float gap = 4f;
+    float cellWidth = Math.max(1f, (metricRow.width() - gap * (labels.length - 1)) / labels.length);
+    List<MetricCellLayoutV1> cells = new ArrayList<MetricCellLayoutV1>(labels.length);
+    List<UiRect> metricBounds = new ArrayList<UiRect>(labels.length);
+    for (int index = 0; index < labels.length; index++) {
+      UiRect cell =
+          UiRect.of(
+              metricRow.x() + index * (cellWidth + gap),
+              metricRow.y(),
+              Math.max(1f, cellWidth),
+              metricRow.height());
+      MetricCellLayoutV1 cellLayout = new MetricCellLayoutV1();
+      cellLayout.cell = cell;
+      cellLayout.valueColor = valueColors[index];
+      String label = labels[index] == null ? "" : labels[index];
+      String value = values[index] == null ? "" : values[index];
+      if (cell.width() < 62f) {
+        cellLayout.compact = true;
+        cellLayout.valueRect =
+            UiRect.of(cell.x() + 4f, cell.y(), Math.max(1f, cell.width() - 8f), cell.height());
+        cellLayout.fittedValue = fitLine(context, value, UI_FONT, Math.max(1f, cell.width() - 8f));
+      } else {
+        float labelWidth = Math.min(30f, Math.max(12f, context.textWidth(label, BODY_FONT)));
+        cellLayout.fittedLabel = fitLine(context, label, BODY_FONT, labelWidth);
+        cellLayout.labelRect = UiRect.of(cell.x() + 5f, cell.y(), labelWidth, cell.height());
+        float valueX = cell.x() + 5f + labelWidth + 4f;
+        float valueWidth = Math.max(1f, cell.right() - 5f - valueX);
+        cellLayout.fittedValue = fitLine(context, value, UI_FONT, valueWidth);
+        cellLayout.valueRect = UiRect.of(valueX, cell.y(), valueWidth, cell.height());
+      }
+      cells.add(cellLayout);
+      metricBounds.add(cell);
+    }
+    header.metricCells = Collections.unmodifiableList(cells);
+    header.metricBounds = Collections.unmodifiableList(metricBounds);
+    return header;
+  }
+
+  private static void appendLabelParts(
+      List<PriceChartContentV1.LabelPartV1> target, List<PriceChartContentV1.LabelPartV1> source) {
+    for (int index = 0; index < source.size(); index++) {
+      PriceChartContentV1.LabelPartV1 part = source.get(index);
+      if (part != null) {
+        target.add(part);
+      }
+    }
+  }
+
+  /** 在缓存构建阶段把分段抬头排成固定文本矩形，稳态重绘只发绘制命令。 */
+  private static TextPartsLayoutV1 layoutTextParts(
+      UiRenderContext context,
+      List<PriceChartContentV1.LabelPartV1> parts,
+      UiRect row,
+      String fontKey,
+      int fallbackColor) {
+    if (parts == null || parts.isEmpty() || !row.isPositive()) {
+      return TextPartsLayoutV1.empty();
+    }
+    List<TextPartLayoutV1> laidOut = new ArrayList<TextPartLayoutV1>(parts.size());
+    float cursor = row.x();
+    boolean drewAny = false;
+    for (int index = 0; index < parts.size(); index++) {
+      PriceChartContentV1.LabelPartV1 part = parts.get(index);
+      if (part == null) {
+        continue;
+      }
+      String text = part.text() == null ? "" : part.text();
+      if (text.isEmpty()) {
+        continue;
+      }
+      float remaining = row.right() - cursor;
+      if (remaining <= 1f) {
+        break;
+      }
+      String partFont = part.fontKey();
+      float width = context.textWidth(text, partFont);
+      int color = part.tone() == null ? fallbackColor : part.tone().argb();
+      if (width <= remaining) {
+        laidOut.add(
+            new TextPartLayoutV1(
+                text,
+                UiRect.of(cursor, row.y(), Math.max(1f, width), row.height()),
+                partFont,
+                color,
+                part.emphasized()));
+        cursor += width;
+        drewAny = true;
+      } else {
+        String fitted = fitLine(context, text, partFont, remaining);
+        if (!fitted.isEmpty()) {
+          laidOut.add(
+              new TextPartLayoutV1(
+                  fitted,
+                  UiRect.of(
+                      cursor, row.y(), Math.max(1f, Math.min(remaining, width)), row.height()),
+                  partFont,
+                  color,
+                  part.emphasized()));
+          drewAny = true;
+        }
+        break;
+      }
+    }
+    return new TextPartsLayoutV1(Collections.unmodifiableList(laidOut), drewAny);
+  }
+
+  private static PaneLegendLayoutV1 layoutPaneLegend(
+      UiRenderContext context,
+      UiRect pane,
+      List<PriceChartContentV1.LabelPartV1> parts,
+      String fallbackText,
+      int fallbackColor,
+      String fontKey) {
+    if (!pane.isPositive()) {
+      return PaneLegendLayoutV1.inactive();
+    }
+    List<PriceChartContentV1.LabelPartV1> resolved = parts;
+    if ((resolved == null || resolved.isEmpty())
+        && fallbackText != null
+        && !fallbackText.isEmpty()) {
+      resolved =
+          Collections.singletonList(
+              new PriceChartContentV1.LabelPartV1(fallbackText, PriceChartContentV1.ToneV1.MUTED));
+    }
+    if (resolved == null || resolved.isEmpty()) {
+      return PaneLegendLayoutV1.inactive();
+    }
+    float maximumInnerWidth = Math.max(1f, pane.width() - 12f);
+    float veilWidth =
+        Math.min(
+            Math.max(1f, pane.width() - 8f),
+            Math.max(28f, partsWidth(context, resolved, fontKey) + 12f));
+    UiRect veil = UiRect.of(pane.x() + 4f, pane.y() + 2f, veilWidth, 16f);
+    UiRect textRect = UiRect.of(veil.x() + 6f, veil.y(), Math.max(1f, veil.width() - 12f), 16f);
+    TextPartsLayoutV1 painted =
+        layoutTextParts(context, resolved, textRect, fontKey, fallbackColor);
+    String fallback = "";
+    UiRect fallbackRect = UiRect.EMPTY;
+    if (!painted.drewAny) {
+      String fitted = fitLine(context, fallbackText, fontKey, maximumInnerWidth);
+      if (fitted != null && !fitted.isEmpty()) {
+        fallback = fitted;
+        fallbackRect = UiRect.of(textRect.x(), textRect.y(), maximumInnerWidth, textRect.height());
+      }
+    }
+    return new PaneLegendLayoutV1(
+        true, veil, painted, !fallback.isEmpty(), fallback, fallbackRect, fallbackColor);
+  }
+
+  private ShelfLayoutV1 layoutTradePnlShelf(UiRenderContext context, GeometryV1 current) {
+    ShelfLayoutV1 layout = ShelfLayoutV1.empty(current.layout.tradeShelf);
+    UiRect shelf = current.layout.tradeShelf;
+    if (!shelf.isPositive() || content.tradeSummaries().isEmpty()) {
+      return layout;
+    }
+    PriceChartContentV1.CopyV1 copy = content.copy();
+    List<PriceChartProjectedSeriesV1.CandleV1> visible = current.geometryVisible;
+    List<TradePnlTagV1> candidates = new ArrayList<TradePnlTagV1>();
+    for (int index = 0; index < content.tradeSummaries().size(); index++) {
+      PriceChartTradeSummaryV1.SummaryV1 summary = content.tradeSummaries().get(index);
+      int closeIndex = candleIndexForTimestamp(visible, summary.closeDayId(), summary.closeTick());
+      if (closeIndex < 0) {
+        continue;
+      }
+      String text = copy.tradePnlLabel(summary.realizedPnlMinorUnits());
+      float width =
+          clamp(context.textWidth(text, UI_FONT) + 14f, TRADE_PNL_MIN_WIDTH, TRADE_PNL_MAX_WIDTH);
+      float anchorX =
+          PriceChartBarGeometryV1.centerX(
+              current.layout.primary.x(),
+              current.layout.primary.width(),
+              visible.size(),
+              closeIndex);
+      float desiredX =
+          clamp(
+              anchorX - width * 0.5f,
+              shelf.x() + 2f,
+              Math.max(shelf.x() + 2f, shelf.right() - width - 2f));
+      candidates.add(
+          new TradePnlTagV1(
+              summary,
+              closeIndex,
+              text,
+              summary.realizedPnlMinorUnits(),
+              width,
+              TRADE_PNL_TAG_HEIGHT,
+              desiredX));
+    }
+    if (candidates.isEmpty()) {
+      return layout;
+    }
+    candidates.sort(
+        (left, right) -> {
+          int xOrder = Float.compare(left.desiredX, right.desiredX);
+          if (xOrder != 0) {
+            return xOrder;
+          }
+          if (left.summary == null || right.summary == null) {
+            return left.summary == null ? -1 : 1;
+          }
+          int dayOrder = Long.compare(left.summary.closeDayId(), right.summary.closeDayId());
+          if (dayOrder != 0) {
+            return dayOrder;
+          }
+          int tickOrder = Long.compare(left.summary.closeTick(), right.summary.closeTick());
+          return tickOrder != 0
+              ? tickOrder
+              : left.summary.closeFillId().compareTo(right.summary.closeFillId());
+        });
+    List<TradePnlTagV1> display = fitTradePnlTags(candidates, context, copy, shelf);
+    if (display.isEmpty()) {
+      return layout;
+    }
+    layoutTradePnlTags(display, shelf);
+    UiRect axis = current.layout.axis;
+    layout.present = true;
+    layout.shelf = shelf;
+    layout.lane =
+        UiRect.of(
+            current.layout.primary.x(),
+            shelf.y(),
+            Math.max(1f, current.layout.primary.width() + axis.width()),
+            shelf.height());
+    layout.topRule = UiRect.of(layout.lane.x(), layout.lane.y(), layout.lane.width(), 1f);
+    layout.bottomRule =
+        UiRect.of(layout.lane.x(), layout.lane.bottom() - 1f, layout.lane.width(), 1f);
+    layout.axisDivider = UiRect.of(axis.x(), layout.lane.y(), 1f, layout.lane.height());
+    String laneLabel = copy.tradeLaneLabel();
+    String laneCount = copy.tradeLaneCountLabel(candidates.size());
+    float countWidth = context.textWidth(laneCount, BODY_FONT);
+    float labelX = axis.x() + 12f;
+    float labelMaximum = Math.max(1f, axis.width() - (labelX - axis.x()) - countWidth - 12f);
+    String fittedLaneLabel = fitLine(context, laneLabel, BODY_FONT, labelMaximum);
+    layout.laneLabelVisible = fittedLaneLabel != null && !fittedLaneLabel.isEmpty();
+    if (layout.laneLabelVisible) {
+      layout.laneLabel = fittedLaneLabel;
+      layout.laneDot = UiRect.of(axis.x() + 6f, shelf.y() + shelf.height() * 0.5f - 2f, 4f, 4f);
+      layout.laneLabelRect =
+          UiRect.of(
+              labelX,
+              shelf.y(),
+              Math.max(1f, context.textWidth(fittedLaneLabel, BODY_FONT)),
+              shelf.height());
+    }
+    layout.laneCount = fitLine(context, laneCount, BODY_FONT, Math.max(1f, axis.width() - 8f));
+    layout.laneCountRect =
+        UiRect.of(axis.x() + 4f, shelf.y(), Math.max(1f, axis.width() - 10f), shelf.height());
+    List<UiRect> bounds = new ArrayList<UiRect>(display.size());
+    for (int index = 0; index < display.size(); index++) {
+      TradePnlTagV1 tag = display.get(index);
+      tag.rect = UiRect.of(tag.x, tag.y, tag.width, tag.height);
+      tag.accentRect =
+          UiRect.of(tag.rect.x() + 2f, tag.rect.y() + 2f, 2f, Math.max(1f, tag.rect.height() - 4f));
+      float textWidth = Math.max(1f, tag.rect.width() - 12f);
+      tag.textRect = UiRect.of(tag.rect.x() + 7f, tag.rect.y(), textWidth, tag.rect.height());
+      tag.fittedText = fitLine(context, tag.text, UI_FONT, textWidth);
+      if (tag.summary != null) {
+        tag.emphasizedTextRect =
+            UiRect.of(
+                tag.textRect.x() + 0.55f,
+                tag.textRect.y(),
+                tag.textRect.width(),
+                tag.textRect.height());
+      }
+      tag.connector = tag.summary != null && tag.candleIndex >= 0;
+      if (tag.connector) {
+        tag.anchorX =
+            PriceChartBarGeometryV1.centerX(
+                current.layout.primary.x(),
+                current.layout.primary.width(),
+                visible.size(),
+                tag.candleIndex);
+      }
+      bounds.add(tag.rect);
+    }
+    layout.tags = Collections.unmodifiableList(display);
+    layout.bounds = Collections.unmodifiableList(bounds);
+    return layout;
+  }
+
+  private HoverPaintLayoutV1 ensureHoverPaintLayout(
+      UiRenderContext context,
+      StaticPaintLayoutV1 staticLayout,
+      FramePaintLayoutV1 currentFrameLayout) {
+    HoverPaintLayoutV1 cached = hoverPaintLayout;
+    if (cached != null
+        && cached.staticLayout == staticLayout
+        && cached.frameLayout == currentFrameLayout
+        && cached.frame == frame
+        && cached.hoveredIndex == hoveredIndex
+        && cached.hoverPane == hoverPane
+        && cached.cursorPriceRaw == cursorPriceRaw
+        && Float.compare(cached.cursorX, cursorX) == 0
+        && Float.compare(cached.cursorY, cursorY) == 0
+        && Objects.equals(cached.hoveredTradeFillId, hoveredTradeFillId)) {
+      return cached;
+    }
+    hoverPaintLayout = buildHoverPaintLayout(context, staticLayout, currentFrameLayout);
+    hoverPaintLayoutBuildCount++;
+    latestPriceTagBounds = hoverPaintLayout.latestPriceTag;
+    cursorPriceTagBounds = hoverPaintLayout.cursorPriceTag;
+    previousCloseTagBounds = hoverPaintLayout.previousCloseTag;
+    priceAxisLabelBounds = hoverPaintLayout.axisLabelBounds;
+    paintedAxisTickCount = hoverPaintLayout.tickPlacements.size();
+    tradeCardBounds =
+        hoverPaintLayout.tradeCard == null ? UiRect.EMPTY : hoverPaintLayout.tradeCard.card;
+    return hoverPaintLayout;
+  }
+
+  private HoverPaintLayoutV1 buildHoverPaintLayout(
+      UiRenderContext context,
+      StaticPaintLayoutV1 staticLayout,
+      FramePaintLayoutV1 currentFrameLayout) {
+    GeometryV1 current = staticLayout.geometry;
+    PriceChartContentV1.FrameV1 currentFrame = currentFrameLayout.frame;
+    UiRect primary = current.layout.primary;
+    UiRect axis = current.layout.axis;
+    long minimum = current.geometryPriceRange.minimum();
+    long maximum = current.geometryPriceRange.maximum();
+    long span = Math.max(1L, current.geometryPriceRange.span());
+    long referenceRaw = content.candles().get(content.candles().size() - 1).open();
+    float tagWidth = Math.max(1f, axis.width() - 6f);
+    float tagHeight = 16f;
+    float tagMinY = primary.y() + 1f;
+    float tagMaxY = Math.max(tagMinY, primary.bottom() - tagHeight - 1f);
+    List<UiRect> tagObstacles = new ArrayList<UiRect>(3);
+    UiRect latestTag = staticLayout.latestTag;
+    if (latestTag.isPositive()) {
+      tagObstacles.add(latestTag);
+    }
+
+    UiRect cursorTag = UiRect.EMPTY;
+    String cursorPriceText = "";
+    UiRect cursorPriceTextRect = UiRect.EMPTY;
+    float cursorLineY = 0f;
+    if (currentFrame.cursorActive() && hoverPane == 0 && cursorPriceRaw > 0L) {
+      cursorLineY = clamp(cursorY, primary.y(), primary.bottom());
+      cursorTag =
+          placeAlongY(
+              axis.x() + 3f,
+              cursorY - tagHeight * 0.5f,
+              tagWidth,
+              tagHeight,
+              tagMinY,
+              tagMaxY,
+              tagObstacles,
+              2f);
+      if (cursorTag.isPositive()) {
+        tagObstacles.add(cursorTag);
+        cursorPriceText = cursorPriceText(context, staticLayout, tagWidth);
+        cursorPriceTextRect =
+            UiRect.of(cursorTag.x() + 5f, cursorTag.y(), Math.max(1f, tagWidth - 10f), tagHeight);
+      }
+    }
+
+    UiRect previousTag = UiRect.EMPTY;
+    UiRect previousTextRect = UiRect.EMPTY;
+    if (referenceRaw >= minimum && referenceRaw <= maximum) {
+      float previousCloseY = valueToY(referenceRaw, primary, minimum, span);
+      previousTag =
+          placeAlongY(
+              axis.x() + 3f,
+              previousCloseY - tagHeight * 0.5f,
+              tagWidth,
+              tagHeight,
+              tagMinY,
+              tagMaxY,
+              tagObstacles,
+              2f);
+      if (previousTag.isPositive()) {
+        tagObstacles.add(previousTag);
+        previousTextRect =
+            UiRect.of(
+                previousTag.x() + 5f, previousTag.y(), Math.max(1f, tagWidth - 10f), tagHeight);
+      }
+    }
+
+    float tickWidth = Math.max(1f, axis.width() - 8f);
+    float tickMinY = primary.y();
+    float tickMaxY = Math.max(tickMinY, primary.bottom() - AXIS_LABEL_HEIGHT);
+    List<UiRect> tickObstacles = new ArrayList<UiRect>(tagObstacles);
+    List<TickPlacementV1> tickPlacements =
+        new ArrayList<TickPlacementV1>(staticLayout.tickSeeds.size());
+    List<UiRect> axisBounds = new ArrayList<UiRect>(staticLayout.tickSeeds.size());
+    for (int index = 0; index < staticLayout.tickSeeds.size(); index++) {
+      TickSeedV1 seed = staticLayout.tickSeeds.get(index);
+      UiRect placed =
+          placeAlongY(
+              axis.x() + 4f,
+              seed.targetY - AXIS_LABEL_HEIGHT * 0.5f,
+              tickWidth,
+              AXIS_LABEL_HEIGHT,
+              tickMinY,
+              tickMaxY,
+              tickObstacles,
+              1f);
+      tickObstacles.add(placed);
+      UiRect priceRect = UiRect.of(placed.x(), placed.y(), seed.priceWidth, AXIS_LABEL_HEIGHT);
+      UiRect percentRect = UiRect.EMPTY;
+      if (seed.hasPercent) {
+        float percentX = placed.x() + seed.priceWidth + 2f;
+        percentRect =
+            UiRect.of(
+                percentX, placed.y(), Math.max(1f, placed.right() - percentX), AXIS_LABEL_HEIGHT);
+      }
+      tickPlacements.add(new TickPlacementV1(seed, priceRect, percentRect));
+      axisBounds.add(placed);
+    }
+
+    boolean crosshairActive = currentFrame.cursorActive() && hoveredIndex >= 0;
+    List<UiRenderContext.LineSegment> vertical = Collections.emptyList();
+    List<UiRenderContext.LineSegment> horizontal = Collections.emptyList();
+    if (crosshairActive) {
+      float bottom = primary.bottom();
+      if (current.layout.volume.isPositive()) {
+        bottom = Math.max(bottom, current.layout.volume.bottom());
+      }
+      if (current.layout.indicator.isPositive()) {
+        bottom = Math.max(bottom, current.layout.indicator.bottom());
+      }
+      bottom = Math.max(bottom, current.layout.dateAxisY + 15f);
+      bottom = Math.min(bounds().bottom(), bottom);
+      final float dash = 4.5f;
+      final float gap = 3.5f;
+      List<UiRenderContext.LineSegment> verticalList = new ArrayList<UiRenderContext.LineSegment>();
+      for (float y = primary.y(); y < bottom; y += dash + gap) {
+        verticalList.add(
+            new UiRenderContext.LineSegment(cursorX, y, cursorX, Math.min(bottom, y + dash)));
+      }
+      vertical = Collections.unmodifiableList(verticalList);
+      UiRect paned =
+          hoverPane == 3 && current.layout.tradeShelf.isPositive()
+              ? current.layout.tradeShelf
+              : hoverPane == 2 && current.layout.indicator.isPositive()
+                  ? current.layout.indicator
+                  : hoverPane == 1 && current.layout.volume.isPositive()
+                      ? current.layout.volume
+                      : primary;
+      float lineY = clamp(cursorY, paned.y(), paned.bottom());
+      List<UiRenderContext.LineSegment> horizontalList =
+          new ArrayList<UiRenderContext.LineSegment>();
+      for (float x = paned.x(); x < paned.right(); x += dash + gap) {
+        horizontalList.add(
+            new UiRenderContext.LineSegment(x, lineY, Math.min(paned.right(), x + dash), lineY));
+      }
+      horizontal = Collections.unmodifiableList(horizontalList);
+    }
+
+    UiRect volumeHighlight = UiRect.EMPTY;
+    if (hoveredIndex >= 0 && hoveredIndex < current.volumeBars.size()) {
+      UiRect bar = current.volumeBars.get(hoveredIndex);
+      if (bar.isPositive()) {
+        volumeHighlight =
+            UiRect.of(bar.x() - 2f, bar.y() - 1f, bar.width() + 4f, bar.height() + 1f);
+      }
+    }
+
+    UiRect cursorDateTag = UiRect.EMPTY;
+    UiRect cursorDateTextRect = UiRect.EMPTY;
+    if (currentFrameLayout.cursorDateWidth > 0f) {
+      float width = currentFrameLayout.cursorDateWidth;
+      float x = clamp(cursorX - width * 0.5f, primary.x(), primary.right() - width);
+      UiRect tentative = UiRect.of(x, current.layout.dateAxisY, width, 16f);
+      if (overlapsWithGap(tentative, staticLayout.latestDateTag, 2f)) {
+        x = staticLayout.latestDateTag.x() - width - 4f;
+      }
+      cursorDateTag =
+          UiRect.of(
+              Math.max(primary.x(), Math.min(x, primary.right() - width)),
+              current.layout.dateAxisY,
+              width,
+              16f);
+      cursorDateTextRect =
+          UiRect.of(
+              cursorDateTag.x() + 5f,
+              cursorDateTag.y(),
+              Math.max(1f, cursorDateTag.width() - 10f),
+              cursorDateTag.height());
+    }
+
+    TradeCardRenderV1 tradeCard = cachedTradeCardRender(context, staticLayout, currentFrameLayout);
+    return new HoverPaintLayoutV1(
+        staticLayout,
+        currentFrameLayout,
+        currentFrame,
+        hoveredIndex,
+        hoverPane,
+        cursorPriceRaw,
+        cursorX,
+        cursorY,
+        hoveredTradeFillId,
+        latestTag,
+        cursorTag,
+        cursorPriceText,
+        cursorPriceTextRect,
+        cursorLineY,
+        previousTag,
+        previousTextRect,
+        Collections.unmodifiableList(tickPlacements),
+        Collections.unmodifiableList(axisBounds),
+        crosshairActive,
+        vertical,
+        horizontal,
+        volumeHighlight,
+        cursorDateTag,
+        cursorDateTextRect,
+        tradeCard);
+  }
+
+  private TradeCardRenderV1 buildTradeCardRender(
+      UiRenderContext context,
+      StaticPaintLayoutV1 staticLayout,
+      FramePaintLayoutV1 currentFrameLayout) {
+    GeometryV1 current = staticLayout.geometry;
+    PriceChartContentV1.FrameV1 currentFrame = currentFrameLayout.frame;
+    if (!currentFrame.cursorActive()
+        || hoverPane != 0 && hoverPane != 3
+        || hoveredIndex < 0
+        || content.tradeSummaries().isEmpty()) {
+      return null;
+    }
+    UiRect primary = current.layout.primary;
+    if (primary.width() < 220f || primary.height() < TRADE_CARD_HEIGHT + 12f) {
+      return null;
+    }
+    PriceChartTradeSummaryV1.SummaryV1 summary =
+        tradeSummaryForHover(currentFrame.visibleCandles());
+    if (summary == null) {
+      return null;
+    }
+    long minimum = current.geometryPriceRange.minimum();
+    long span = Math.max(1L, current.geometryPriceRange.span());
+    float cardWidth = Math.min(TRADE_CARD_WIDTH, Math.max(180f, primary.width() - 12f));
+    float closeX =
+        PriceChartBarGeometryV1.centerX(
+            primary.x(), primary.width(), currentFrame.visibleCandles().size(), hoveredIndex);
+    float closeY =
+        clamp(
+            valueToY(summary.closePriceRaw(), primary, minimum, span),
+            primary.y(),
+            primary.bottom());
+    UiRect card =
+        chooseTradeCardBounds(
+            primary,
+            cardWidth,
+            TRADE_CARD_HEIGHT,
+            closeX,
+            closeY,
+            staticLayout.tradeCandleObstacles,
+            staticLayout.labelObstacles);
+    if (!card.isPositive()) {
+      return null;
+    }
+    float[] edge = nearestCardEdge(card, closeX, closeY);
+    List<UiRenderContext.LineSegment> guide =
+        Collections.unmodifiableList(dashedSegment(edge[0], edge[1], closeX, closeY, 5f, 3f));
+    PriceChartContentV1.CopyV1 copy = content.copy();
+    PriceChartContentV1.PaletteV1 palette = content.palette();
+    long realizedPnl = summary.realizedPnlMinorUnits();
+    int pnlColor =
+        realizedPnl > 0L ? palette.up() : realizedPnl < 0L ? palette.down() : palette.muted();
+    float left = card.x() + 10f;
+    float right = card.right() - 10f;
+    float innerWidth = Math.max(1f, right - left);
+    CardLabeledValueLayoutV1 pnlValue =
+        layoutCardLabeledValue(
+            context,
+            copy.tradeProfitLabel(),
+            copy.tradePnlLabel(realizedPnl),
+            card.x() + 10f,
+            card.y() + 7f,
+            innerWidth,
+            18f,
+            pnlColor,
+            UI_FONT,
+            true);
+    long costMinorUnits = summary.costMinorUnits().orElse(0L);
+    String returnValue = copy.tradeReturnLabel(realizedPnl, costMinorUnits);
+    boolean hasReturn = !returnValue.isEmpty();
+    float returnWidth = hasReturn ? Math.min(86f, context.textWidth(returnValue, BODY_FONT)) : 0f;
+    String returnText = hasReturn ? fitLine(context, returnValue, BODY_FONT, returnWidth) : "";
+    UiRect returnTextRect =
+        hasReturn ? UiRect.of(right - returnWidth, card.y() + 7f, returnWidth, 18f) : UiRect.EMPTY;
+    CardLabeledValueLayoutV1 holdingValue =
+        layoutCardLabeledValue(
+            context,
+            copy.tradeHoldingLabel(),
+            copy.tradeQuantityLabel(summary.quantityUnits()),
+            card.x() + 10f,
+            card.y() + 26f,
+            innerWidth,
+            16f,
+            palette.text(),
+            BODY_FONT,
+            false);
+    UiRect divider = UiRect.of(left, card.y() + 44f, innerWidth, 1f);
+    String prices =
+        copy.priceLabel(summary.openPriceRaw())
+            + "  ->  "
+            + copy.priceLabel(summary.closePriceRaw());
+    String pricesText = fitLine(context, prices, UI_FONT, innerWidth);
+    UiRect pricesRect = UiRect.of(left, card.y() + 48f, innerWidth, 16f);
+    String dates =
+        copy.dateLabel(summary.openDayId(), summary.openTick())
+            + "  -  "
+            + copy.dateLabel(summary.closeDayId(), summary.closeTick());
+    String datesText = fitLine(context, dates, BODY_FONT, innerWidth);
+    UiRect datesRect = UiRect.of(left, card.y() + 66f, innerWidth, 14f);
+    return new TradeCardRenderV1(
+        card,
+        guide,
+        UiRect.of(closeX - 3.5f, closeY - 3.5f, 7f, 7f),
+        UiRect.of(closeX - 1.6f, closeY - 1.6f, 3.2f, 3.2f),
+        pnlValue,
+        hasReturn,
+        returnText,
+        returnTextRect,
+        holdingValue,
+        divider,
+        pricesText,
+        pricesRect,
+        datesText,
+        datesRect);
+  }
+
+  private String cursorPriceText(
+      UiRenderContext context, StaticPaintLayoutV1 staticLayout, float tagWidth) {
+    if (formattedCursorPriceLayout != staticLayout || formattedCursorPriceRaw != cursorPriceRaw) {
+      formattedCursorPriceLayout = staticLayout;
+      formattedCursorPriceRaw = cursorPriceRaw;
+      formattedCursorPriceText =
+          fitLine(
+              context,
+              content.copy().priceLabel(cursorPriceRaw),
+              BODY_FONT,
+              Math.max(1f, tagWidth - 10f));
+    }
+    return formattedCursorPriceText;
+  }
+
+  private TradeCardRenderV1 cachedTradeCardRender(
+      UiRenderContext context,
+      StaticPaintLayoutV1 staticLayout,
+      FramePaintLayoutV1 currentFrameLayout) {
+    if (tradeCardCacheInitialized
+        && tradeCardCacheLayout == staticLayout
+        && tradeCardCacheIndex == hoveredIndex
+        && tradeCardCachePane == hoverPane
+        && Objects.equals(tradeCardCacheFillId, hoveredTradeFillId)) {
+      return tradeCardCache;
+    }
+    tradeCardCacheLayout = staticLayout;
+    tradeCardCacheIndex = hoveredIndex;
+    tradeCardCachePane = hoverPane;
+    tradeCardCacheFillId = hoveredTradeFillId;
+    tradeCardCacheInitialized = true;
+    tradeCardCache = buildTradeCardRender(context, staticLayout, currentFrameLayout);
+    return tradeCardCache;
+  }
+
+  private static CardLabeledValueLayoutV1 layoutCardLabeledValue(
+      UiRenderContext context,
+      String label,
+      String value,
+      float x,
+      float y,
+      float width,
+      float height,
+      int valueColor,
+      String valueFont,
+      boolean bold) {
+    String safeLabel = label == null ? "" : label;
+    String safeValue = value == null ? "" : value;
+    float labelWidth = Math.min(46f, Math.max(18f, context.textWidth(safeLabel, BODY_FONT) + 4f));
+    String labelText = fitLine(context, safeLabel, BODY_FONT, labelWidth);
+    UiRect labelRect = UiRect.of(x, y, labelWidth, height);
+    float valueX = x + labelWidth + 4f;
+    float valueWidth = Math.max(1f, x + width - valueX);
+    UiRect valueRect = UiRect.of(valueX, y, valueWidth, height);
+    String valueText = fitLine(context, safeValue, valueFont, valueWidth);
+    UiRect emphasizedRect =
+        bold
+            ? UiRect.of(valueRect.x() + 0.55f, valueRect.y(), valueRect.width(), valueRect.height())
+            : UiRect.EMPTY;
+    return new CardLabeledValueLayoutV1(
+        labelText, labelRect, valueText, valueRect, valueColor, valueFont, bold, emphasizedRect);
+  }
+
+  private void paintHeader(
+      UiRenderContext context,
+      PriceChartContentV1.PaletteV1 palette,
+      StaticPaintLayoutV1 staticLayout,
+      FramePaintLayoutV1 frameLayout) {
+    paintQuoteRow(context, frameLayout);
+    paintMetricBlocks(context, frameLayout);
+    paintTextParts(context, frameLayout.readout);
+    if (staticLayout.flatHistoryVisible) {
       context.drawText(
-          fitLine(context, marker.code, UI_FONT, Math.max(1f, inner.width())),
-          inner,
-          UI_FONT,
-          0xffffffff,
+          staticLayout.flatHistoryText,
+          staticLayout.flatHistoryRect,
+          BODY_FONT,
+          palette.muted(),
+          1f,
+          UiTextAlignment.LEFT);
+    }
+  }
+
+  private void paintQuoteRow(UiRenderContext context, FramePaintLayoutV1 frameLayout) {
+    HeaderFrameLayoutV1 header = frameLayout.header;
+    PriceChartContentV1.PaletteV1 palette = content.palette();
+    UiTheme.Colors colors = context.theme().colors();
+    context.drawText(
+        header.latestFitted,
+        header.quoteValueRect,
+        UI_FONT,
+        header.directionColor,
+        1f,
+        UiTextAlignment.RIGHT);
+    if (header.hasChange) {
+      context.fillRounded(header.quoteChangeRect, 6f, header.directionColor, 0.14f);
+      context.drawText(
+          header.changeText,
+          header.quoteChangeTextRect,
+          BODY_FONT,
+          header.directionColor,
           1f,
           UiTextAlignment.CENTER);
     }
-    markerBounds = Collections.unmodifiableList(boundsList);
+    if (header.hasPeriod) {
+      context.fillRounded(header.periodPill, 6f, colors.rail(), 0.96f);
+      context.drawText(
+          header.periodText,
+          header.periodTextRect,
+          BODY_FONT,
+          palette.muted(),
+          1f,
+          UiTextAlignment.CENTER);
+    }
+    if (header.hasInstrument) {
+      context.drawText(
+          header.instrumentText,
+          header.instrumentRect,
+          UI_FONT,
+          colors.text(),
+          1f,
+          UiTextAlignment.LEFT);
+    }
+    quoteValueBounds = header.quoteValueRect;
+    quoteChangeBounds = header.hasChange ? header.quoteChangeRect : UiRect.EMPTY;
+  }
+
+  private void paintMetricBlocks(UiRenderContext context, FramePaintLayoutV1 frameLayout) {
+    PriceChartContentV1.PaletteV1 palette = content.palette();
+    UiTheme.Colors colors = context.theme().colors();
+    List<MetricCellLayoutV1> cells = frameLayout.header.metricCells;
+    for (int index = 0; index < cells.size(); index++) {
+      MetricCellLayoutV1 cellLayout = cells.get(index);
+      UiRect cell = cellLayout.cell;
+      context.fillRounded(cell, 5f, colors.surfaceAlternate(), 0.74f);
+      context.strokeRounded(cell, 5f, colors.border(), 1f, 0.22f);
+      context.pushClip(cell);
+      try {
+        if (cellLayout.compact) {
+          context.drawText(
+              cellLayout.fittedValue,
+              cellLayout.valueRect,
+              UI_FONT,
+              cellLayout.valueColor,
+              1f,
+              UiTextAlignment.CENTER);
+          continue;
+        }
+        context.drawText(
+            cellLayout.fittedLabel,
+            cellLayout.labelRect,
+            BODY_FONT,
+            palette.muted(),
+            0.90f,
+            UiTextAlignment.LEFT);
+        context.drawText(
+            cellLayout.fittedValue,
+            cellLayout.valueRect,
+            UI_FONT,
+            cellLayout.valueColor,
+            1f,
+            UiTextAlignment.RIGHT);
+      } finally {
+        context.popClip();
+      }
+    }
+    headerMetricBounds = frameLayout.header.metricBounds;
+  }
+
+  private static float partsWidth(
+      UiRenderContext context, List<PriceChartContentV1.LabelPartV1> parts, String fontKey) {
+    float width = 0f;
+    for (PriceChartContentV1.LabelPartV1 part : parts) {
+      if (part != null && part.text() != null && !part.text().isEmpty()) {
+        String partFont = part.fontKey() == null ? fontKey : part.fontKey();
+        width += context.textWidth(part.text(), partFont);
+      }
+    }
+    return width;
+  }
+
+  private static void paintTextParts(UiRenderContext context, TextPartsLayoutV1 layout) {
+    for (int index = 0; index < layout.parts.size(); index++) {
+      TextPartLayoutV1 part = layout.parts.get(index);
+      context.drawText(part.text, part.bounds, part.fontKey, part.color, 1f, UiTextAlignment.LEFT);
+      if (part.emphasized) {
+        context.drawText(
+            part.text, part.emphasizedBounds, part.fontKey, part.color, 1f, UiTextAlignment.LEFT);
+      }
+    }
+  }
+
+  private void paintCanvasChrome(
+      UiRenderContext context,
+      PriceChartContentV1.PaletteV1 palette,
+      StaticPaintLayoutV1 staticLayout) {
+    context.fillRounded(staticLayout.axisStrip, 6f, context.theme().colors().rail(), 0.96f);
+    context.strokeRounded(staticLayout.axisStrip, 6f, palette.grid(), 1f, 0.90f);
+    context.fill(staticLayout.separatorRect, palette.grid(), 0.24f);
+    if (staticLayout.volumeDivider.isPositive()) {
+      context.fill(staticLayout.volumeDivider, palette.grid(), 0.90f);
+    }
+    if (staticLayout.indicatorDivider.isPositive()) {
+      context.fill(staticLayout.indicatorDivider, palette.grid(), 0.90f);
+    }
+  }
+
+  private void paintPrimaryGrid(
+      UiRenderContext context, PriceChartContentV1.PaletteV1 palette, GeometryV1 current) {
+    context.fillBatch(current.gridRects, palette.grid(), 0.34f);
+  }
+
+  private void paintSeries(
+      UiRenderContext context,
+      PriceChartContentV1.PaletteV1 palette,
+      GeometryV1 current,
+      StaticPaintLayoutV1 staticLayout) {
+    context.drawLines(current.neutralWicks, palette.accent(), 1f, 0.88f);
+    context.drawLines(current.upWicks, palette.up(), 1f, 0.92f);
+    context.drawLines(current.downWicks, palette.down(), 1f, 0.92f);
+    context.fillBatch(current.neutralBodies, palette.accent(), 0.84f);
+    context.fillBatch(current.downBodies, palette.down(), 0.92f);
+    // 上涨蜡烛空心描边、下跌蜡烛实心填充；过矮的空心体会退化成细填充以免消失。
+    for (int index = 0; index < current.upBodies.size(); index++) {
+      UiRect body = current.upBodies.get(index);
+      if (body.height() < 2.4f) {
+        context.fill(body, palette.up(), 0.94f);
+      } else {
+        context.stroke(body, palette.up(), 1.15f, 0.96f);
+      }
+    }
+    if (staticLayout.latestDotOuter.isPositive()) {
+      context.fillRounded(staticLayout.latestDotOuter, 2.8f, current.latestColor, 0.96f);
+      context.fillRounded(staticLayout.latestDotInner, 2.352f * 0.5f, 0xffffffff, 0.90f);
+    }
+    context.drawLines(current.priceLine, palette.accent(), 2f, 0.98f);
+    context.drawLines(current.ma5, palette.ma5(), 1.4f, 0.94f);
+    context.drawLines(current.ma10, palette.ma10(), 1.4f, 0.94f);
+    context.drawLines(current.ma20, palette.ma20(), 1.4f, 0.94f);
+    paintOverlayLines(context, current, staticLayout);
+  }
+
+  private void paintOverlayLines(
+      UiRenderContext context, GeometryV1 current, StaticPaintLayoutV1 staticLayout) {
+    for (int index = 0; index < current.overlayLines.size(); index++) {
+      OverlayLineV1 overlay = current.overlayLines.get(index);
+      List<UiRenderContext.LineSegment> segments = overlay.segments;
+      if (segments.isEmpty()) {
+        continue;
+      }
+      context.drawLines(segments, overlay.argb, overlay.width, overlay.opacity);
+    }
+    paintOverlayLabels(context, current, staticLayout);
+    paintTradeMarkers(context, staticLayout);
+  }
+
+  private void paintOverlayLabels(
+      UiRenderContext context, GeometryV1 current, StaticPaintLayoutV1 staticLayout) {
+    UiTheme.Colors colors = context.theme().colors();
+    for (int index = 0; index < staticLayout.overlayLabels.size(); index++) {
+      OverlayLabelLayout label = staticLayout.overlayLabels.get(index);
+      if (label.connector) {
+        context.drawLine(
+            current.layout.primary.right() - 2f,
+            label.lineY,
+            current.layout.primary.right() - 4f,
+            label.rect.y() + OVERLAY_LABEL_HEIGHT * 0.5f,
+            label.argb,
+            1f,
+            0.8f);
+      }
+      context.fillRounded(label.rect, 8f, colors.surface(), 0.94f);
+      context.strokeRounded(label.rect, 8f, label.argb, 1f, 0.72f);
+      context.drawText(
+          label.text, label.textRect, BODY_FONT, label.argb, 1f, UiTextAlignment.RIGHT);
+    }
+  }
+
+  private void paintTradeMarkers(UiRenderContext context, StaticPaintLayoutV1 staticLayout) {
+    int background = context.theme().colors().background();
+    for (int index = 0; index < staticLayout.markerLayouts.size(); index++) {
+      MarkerLayout layout = staticLayout.markerLayouts.get(index);
+      TradeMarkerV1 marker = layout.marker;
+      context.drawLine(marker.x, marker.y, layout.edgeX, layout.edgeY, marker.argb, 1f, 0.82f);
+      context.fillRounded(layout.anchorOuter, 2.7f, background, 0.94f);
+      context.fillRounded(layout.anchorInner, 1.6f, marker.argb, 0.98f);
+      context.fillRounded(layout.capsule, layout.capsule.height() * 0.5f, marker.argb, 0.94f);
+      context.drawText(
+          layout.fittedCode, layout.textRect, UI_FONT, 0xffffffff, 1f, UiTextAlignment.CENTER);
+    }
   }
 
   private void paintIndicatorsAndVolume(
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
       GeometryV1 current,
-      PriceChartContentV1.FrameV1 currentFrame) {
+      FramePaintLayoutV1 frameLayout,
+      HoverPaintLayoutV1 hoverLayout) {
     if (current.layout.volume.isPositive()) {
       UiRect pane = current.layout.volume;
       context.pushClip(pane);
@@ -953,24 +1953,14 @@ public final class PriceChartCanvasV1 extends UiNode {
         context.fillBatch(current.downVolumes, palette.down(), 0.74f);
         context.drawLines(current.volumeMa5, palette.ma5(), 1.15f, 0.92f);
         context.drawLines(current.volumeMa10, palette.ma10(), 1.15f, 0.92f);
-        if (hoveredIndex >= 0 && hoveredIndex < current.volumeBars.size()) {
-          UiRect bar = current.volumeBars.get(hoveredIndex);
-          if (bar.isPositive()) {
-            UiRect highlight =
-                UiRect.of(bar.x() - 2f, bar.y() - 1f, bar.width() + 4f, bar.height() + 1f);
-            context.fillRounded(highlight, 2f, palette.text(), 0.14f);
-            context.strokeRounded(highlight, 2f, palette.text(), 1f, 0.58f);
-          }
+        if (hoverLayout.volumeHighlight.isPositive()) {
+          context.fillRounded(hoverLayout.volumeHighlight, 2f, palette.text(), 0.14f);
+          context.strokeRounded(hoverLayout.volumeHighlight, 2f, palette.text(), 1f, 0.58f);
         }
       } finally {
         context.popClip();
       }
-      paintPaneLegend(
-          context,
-          pane,
-          content.copy().volumeLegendParts(currentFrame),
-          content.copy().volumeLegend(currentFrame),
-          palette.muted());
+      paintPaneLegend(context, frameLayout.volumeLegend);
     }
     if (current.layout.indicator.isPositive()) {
       UiRect pane = current.layout.indicator;
@@ -985,56 +1975,26 @@ public final class PriceChartCanvasV1 extends UiNode {
       } finally {
         context.popClip();
       }
-      paintPaneLegend(
-          context,
-          pane,
-          content.copy().indicatorLegendParts(currentFrame),
-          content.copy().indicatorLegend(currentFrame),
-          palette.info());
+      paintPaneLegend(context, frameLayout.indicatorLegend);
     }
   }
 
-  private static void paintPaneLegend(
-      UiRenderContext context,
-      UiRect pane,
-      List<PriceChartContentV1.LabelPartV1> parts,
-      String fallbackText,
-      int fallbackColor) {
-    if (!pane.isPositive()) {
+  private static void paintPaneLegend(UiRenderContext context, PaneLegendLayoutV1 layout) {
+    if (!layout.present) {
       return;
     }
-    List<PriceChartContentV1.LabelPartV1> resolved = parts;
-    if ((resolved == null || resolved.isEmpty())
-        && fallbackText != null
-        && !fallbackText.isEmpty()) {
-      resolved =
-          Collections.singletonList(
-              new PriceChartContentV1.LabelPartV1(fallbackText, PriceChartContentV1.ToneV1.MUTED));
-    }
-    if (resolved == null || resolved.isEmpty()) {
-      return;
-    }
-    float maximumInnerWidth = Math.max(1f, pane.width() - 12f);
-    float veilWidth =
-        Math.min(
-            Math.max(1f, pane.width() - 8f),
-            Math.max(28f, partsWidth(context, resolved, BODY_FONT) + 12f));
-    UiRect veil = UiRect.of(pane.x() + 4f, pane.y() + 2f, veilWidth, 16f);
     UiTheme.Colors colors = context.theme().colors();
-    context.fillRounded(veil, 5f, colors.surface(), 0.92f);
-    context.strokeRounded(veil, 5f, colors.border(), 1f, 0.42f);
-    UiRect textRect = UiRect.of(veil.x() + 6f, veil.y(), Math.max(1f, veil.width() - 12f), 16f);
-    if (!paintParts(context, resolved, textRect, BODY_FONT, fallbackColor)) {
-      String fitted = fitLine(context, fallbackText, BODY_FONT, maximumInnerWidth);
-      if (fitted != null && !fitted.isEmpty()) {
-        context.drawText(
-            fitted,
-            UiRect.of(textRect.x(), textRect.y(), maximumInnerWidth, textRect.height()),
-            BODY_FONT,
-            fallbackColor,
-            1f,
-            UiTextAlignment.LEFT);
-      }
+    context.fillRounded(layout.veil, 5f, colors.surface(), 0.92f);
+    context.strokeRounded(layout.veil, 5f, colors.border(), 1f, 0.42f);
+    paintTextParts(context, layout.paintedParts);
+    if (!layout.paintedParts.drewAny && layout.hasFallback) {
+      context.drawText(
+          layout.fallbackText,
+          layout.fallbackRect,
+          BODY_FONT,
+          layout.fallbackColor,
+          1f,
+          UiTextAlignment.LEFT);
     }
   }
 
@@ -1048,274 +2008,97 @@ public final class PriceChartCanvasV1 extends UiNode {
   private void paintCrosshair(
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame) {
-    if (!currentFrame.cursorActive() || hoveredIndex < 0) {
+      HoverPaintLayoutV1 hoverLayout) {
+    if (!hoverLayout.crosshairActive) {
       return;
     }
-    UiRect primary = plotLayout.primary;
-    float bottom = primary.bottom();
-    if (plotLayout.volume.isPositive()) {
-      bottom = Math.max(bottom, plotLayout.volume.bottom());
-    }
-    if (plotLayout.indicator.isPositive()) {
-      bottom = Math.max(bottom, plotLayout.indicator.bottom());
-    }
-    bottom = Math.max(bottom, plotLayout.dateAxisY + 15f);
-    bottom = Math.min(bounds().bottom(), bottom);
-    final float dash = 4.5f;
-    final float gap = 3.5f;
-    List<UiRenderContext.LineSegment> vertical = new ArrayList<UiRenderContext.LineSegment>();
-    for (float y = primary.y(); y < bottom; y += dash + gap) {
-      vertical.add(
-          new UiRenderContext.LineSegment(cursorX, y, cursorX, Math.min(bottom, y + dash)));
-    }
-    context.drawLines(vertical, palette.muted(), 1f, 0.72f);
-    UiRect paned =
-        hoverPane == 3 && plotLayout.tradeShelf.isPositive()
-            ? plotLayout.tradeShelf
-            : hoverPane == 2 && plotLayout.indicator.isPositive()
-                ? plotLayout.indicator
-                : hoverPane == 1 && plotLayout.volume.isPositive() ? plotLayout.volume : primary;
-    float lineY = clamp(cursorY, paned.y(), paned.bottom());
-    List<UiRenderContext.LineSegment> horizontal = new ArrayList<UiRenderContext.LineSegment>();
-    for (float x = paned.x(); x < paned.right(); x += dash + gap) {
-      horizontal.add(
-          new UiRenderContext.LineSegment(x, lineY, Math.min(paned.right(), x + dash), lineY));
-    }
-    context.drawLines(horizontal, palette.muted(), 1f, 0.64f);
+    context.drawLines(hoverLayout.crosshairVertical, palette.muted(), 1f, 0.72f);
+    context.drawLines(hoverLayout.crosshairHorizontal, palette.muted(), 1f, 0.64f);
   }
 
   private void paintPriceAxis(
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
-      GeometryV1 current,
-      PriceChartContentV1.FrameV1 currentFrame) {
-    latestPriceTagBounds = UiRect.EMPTY;
-    cursorPriceTagBounds = UiRect.EMPTY;
-    previousCloseTagBounds = UiRect.EMPTY;
-    paintedAxisTickCount = 0;
-    if (!current.layout.primary.isPositive()) {
-      priceAxisLabelBounds = Collections.emptyList();
-      return;
-    }
-    UiRect axis = current.layout.axis;
-    UiRect primary = current.layout.primary;
-    long minimum = current.geometryPriceRange.minimum();
-    long maximum = current.geometryPriceRange.maximum();
-    long span = Math.max(1L, current.geometryPriceRange.span());
-    long referenceRaw = content.candles().get(content.candles().size() - 1).open();
-    float tagWidth = Math.max(1f, axis.width() - 6f);
-    float tagHeight = 16f;
-    float tagMinY = primary.y() + 1f;
-    float tagMaxY = Math.max(tagMinY, primary.bottom() - tagHeight - 1f);
-    List<UiRect> tagObstacles = new ArrayList<UiRect>(3);
-    UiRect latestTag = UiRect.EMPTY;
-    if (current.latestVisible) {
-      latestTag =
-          placeAlongY(
-              axis.x() + 3f,
-              current.latestY - tagHeight * 0.5f,
-              tagWidth,
-              tagHeight,
-              tagMinY,
-              tagMaxY,
-              tagObstacles,
-              2f);
-      if (latestTag.isPositive()) {
-        latestPriceTagBounds = latestTag;
-        tagObstacles.add(latestTag);
-      }
-    }
-    UiRect cursorTag = UiRect.EMPTY;
-    if (currentFrame.cursorActive() && hoverPane == 0 && cursorPriceRaw > 0L) {
-      cursorTag =
-          placeAlongY(
-              axis.x() + 3f,
-              cursorY - tagHeight * 0.5f,
-              tagWidth,
-              tagHeight,
-              tagMinY,
-              tagMaxY,
-              tagObstacles,
-              2f);
-      if (cursorTag.isPositive()) {
-        cursorPriceTagBounds = cursorTag;
-        tagObstacles.add(cursorTag);
-      }
-    }
-    float previousCloseY = Float.NaN;
-    if (referenceRaw >= minimum && referenceRaw <= maximum) {
-      previousCloseY = valueToY(referenceRaw, primary, minimum, span);
-      previousCloseTagBounds =
-          placeAlongY(
-              axis.x() + 3f,
-              previousCloseY - tagHeight * 0.5f,
-              tagWidth,
-              tagHeight,
-              tagMinY,
-              tagMaxY,
-              tagObstacles,
-              2f);
-      if (previousCloseTagBounds.isPositive()) {
-        tagObstacles.add(previousCloseTagBounds);
-      }
-    }
-    PriceChartContentV1.CopyV1 copy = content.copy();
-    List<PriceChartAxisScaleV1.TickV1> scaleTicks =
-        PriceChartAxisScaleV1.ticks(minimum, maximum, TICK_COUNT);
-    List<TickLayout> ticks = new ArrayList<TickLayout>(Math.max(2, scaleTicks.size()));
-    if (scaleTicks.isEmpty()) {
-      addTickLayout(ticks, minimum, primary, minimum, span, referenceRaw, palette, copy);
-      if (maximum > minimum) {
-        addTickLayout(ticks, maximum, primary, minimum, span, referenceRaw, palette, copy);
-      }
-    } else {
-      for (PriceChartAxisScaleV1.TickV1 tick : scaleTicks) {
-        addTickLayout(ticks, tick.priceRaw(), primary, minimum, span, referenceRaw, palette, copy);
-      }
-    }
-    ticks.sort((left, right) -> Float.compare(left.targetY, right.targetY));
-    List<UiRect> tickObstacles = new ArrayList<UiRect>(tagObstacles);
-    float tickMinY = primary.y();
-    float tickMaxY = Math.max(tickMinY, primary.bottom() - AXIS_LABEL_HEIGHT);
-    for (TickLayout tick : ticks) {
-      UiRect placed =
-          placeAlongY(
-              axis.x() + 4f,
-              tick.targetY - AXIS_LABEL_HEIGHT * 0.5f,
-              Math.max(1f, axis.width() - 8f),
-              AXIS_LABEL_HEIGHT,
-              tickMinY,
-              tickMaxY,
-              tickObstacles,
-              1f);
-      tick.y = placed.y();
-      tickObstacles.add(placed);
-    }
-    List<UiRect> result = new ArrayList<UiRect>(ticks.size());
-    for (TickLayout tick : ticks) {
-      UiRect rect =
-          UiRect.of(axis.x() + 4f, tick.y, Math.max(1f, axis.width() - 8f), AXIS_LABEL_HEIGHT);
-      result.add(rect);
-      boolean hasPercent = tick.percent != null && !tick.percent.isEmpty();
-      float priceWidth = hasPercent ? Math.max(28f, rect.width() * 0.52f) : rect.width();
-      String priceText = fitLine(context, tick.text, BODY_FONT, priceWidth);
+      StaticPaintLayoutV1 staticLayout,
+      HoverPaintLayoutV1 hoverLayout) {
+    for (int index = 0; index < hoverLayout.tickPlacements.size(); index++) {
+      TickPlacementV1 placement = hoverLayout.tickPlacements.get(index);
       context.drawText(
-          priceText,
-          UiRect.of(rect.x(), rect.y(), priceWidth, rect.height()),
+          placement.seed.fittedPrice,
+          placement.priceRect,
           BODY_FONT,
           palette.muted(),
           1f,
           UiTextAlignment.RIGHT);
-      if (hasPercent) {
-        float percentX = rect.x() + priceWidth + 2f;
-        float percentWidth = Math.max(1f, rect.right() - percentX);
+      if (placement.seed.hasPercent) {
         context.drawText(
-            fitLine(context, tick.percent, BODY_FONT, percentWidth),
-            UiRect.of(percentX, rect.y(), percentWidth, rect.height()),
+            placement.seed.fittedPercent,
+            placement.percentRect,
             BODY_FONT,
-            tick.color,
+            placement.seed.color,
             1f,
             UiTextAlignment.RIGHT);
       }
     }
-    priceAxisLabelBounds = Collections.unmodifiableList(result);
-    paintedAxisTickCount = ticks.size();
-    if (latestTag.isPositive()) {
-      float lineY = clamp(current.latestY, primary.y(), primary.bottom());
-      context.drawLine(primary.x(), lineY, latestTag.x(), lineY, current.latestColor, 1.2f, 0.92f);
-      drawTagConnector(context, latestTag, lineY, current.latestColor);
-      context.fillRounded(latestTag, 4f, current.latestColor, 0.96f);
-      String latestText =
-          fitLine(
-              context,
-              content.copy().priceLabel(current.latestRaw),
-              BODY_FONT,
-              Math.max(1f, latestTag.width() - 10f));
+    GeometryV1 current = staticLayout.geometry;
+    UiRect primary = current.layout.primary;
+    if (staticLayout.latestTag.isPositive()) {
+      context.drawLine(
+          primary.x(),
+          staticLayout.latestLineY,
+          staticLayout.latestTag.x(),
+          staticLayout.latestLineY,
+          current.latestColor,
+          1.2f,
+          0.92f);
+      drawTagConnector(
+          context, staticLayout.latestTag, staticLayout.latestLineY, current.latestColor);
+      context.fillRounded(staticLayout.latestTag, 4f, current.latestColor, 0.96f);
       context.drawText(
-          latestText,
-          UiRect.of(
-              latestTag.x() + 5f,
-              latestTag.y(),
-              Math.max(1f, latestTag.width() - 10f),
-              latestTag.height()),
+          staticLayout.latestPriceText,
+          staticLayout.latestPriceTextRect,
           BODY_FONT,
           0xffffffff,
           1f,
           UiTextAlignment.RIGHT);
     }
-    if (previousCloseTagBounds.isPositive()) {
-      if (Float.isFinite(previousCloseY)) {
-        context.drawLines(
-            dashedHorizontal(primary.x(), primary.right(), previousCloseY, 7f, 4f),
-            palette.muted(),
-            1f,
-            0.58f);
-        drawTagConnector(context, previousCloseTagBounds, previousCloseY, palette.muted());
+    if (hoverLayout.previousCloseTag.isPositive()) {
+      if (Float.isFinite(staticLayout.previousCloseY)) {
+        context.drawLines(staticLayout.previousCloseDash, palette.muted(), 1f, 0.58f);
+        drawTagConnector(
+            context, hoverLayout.previousCloseTag, staticLayout.previousCloseY, palette.muted());
       }
       UiTheme.Colors colors = context.theme().colors();
-      context.fillRounded(previousCloseTagBounds, 4f, colors.surface(), 0.96f);
-      context.strokeRounded(previousCloseTagBounds, 4f, palette.muted(), 1f, 0.72f);
-      String label = copy.previousCloseLabel();
-      String previousText =
-          label.isEmpty()
-              ? copy.priceLabel(referenceRaw)
-              : label + " " + copy.priceLabel(referenceRaw);
+      context.fillRounded(hoverLayout.previousCloseTag, 4f, colors.surface(), 0.96f);
+      context.strokeRounded(hoverLayout.previousCloseTag, 4f, palette.muted(), 1f, 0.72f);
       context.drawText(
-          fitLine(
-              context, previousText, BODY_FONT, Math.max(1f, previousCloseTagBounds.width() - 10f)),
-          UiRect.of(
-              previousCloseTagBounds.x() + 5f,
-              previousCloseTagBounds.y(),
-              Math.max(1f, previousCloseTagBounds.width() - 10f),
-              previousCloseTagBounds.height()),
+          staticLayout.previousCloseText,
+          hoverLayout.previousCloseTextRect,
           BODY_FONT,
           palette.muted(),
           1f,
           UiTextAlignment.RIGHT);
     }
-    if (cursorTag.isPositive()) {
-      float lineY = clamp(cursorY, primary.y(), primary.bottom());
-      context.drawLine(primary.x(), lineY, cursorTag.x(), lineY, palette.text(), 1f, 0.76f);
-      drawTagConnector(context, cursorTag, lineY, palette.text());
-      context.fillRounded(cursorTag, 4f, palette.text(), 0.95f);
-      String cursorText =
-          fitLine(
-              context,
-              content.copy().priceLabel(cursorPriceRaw),
-              BODY_FONT,
-              Math.max(1f, cursorTag.width() - 10f));
+    if (hoverLayout.cursorPriceTag.isPositive()) {
+      context.drawLine(
+          primary.x(),
+          hoverLayout.cursorLineY,
+          hoverLayout.cursorPriceTag.x(),
+          hoverLayout.cursorLineY,
+          palette.text(),
+          1f,
+          0.76f);
+      drawTagConnector(
+          context, hoverLayout.cursorPriceTag, hoverLayout.cursorLineY, palette.text());
+      context.fillRounded(hoverLayout.cursorPriceTag, 4f, palette.text(), 0.95f);
       context.drawText(
-          cursorText,
-          UiRect.of(
-              cursorTag.x() + 5f,
-              cursorTag.y(),
-              Math.max(1f, cursorTag.width() - 10f),
-              cursorTag.height()),
+          hoverLayout.cursorPriceText,
+          hoverLayout.cursorPriceTextRect,
           BODY_FONT,
           0xffffffff,
           1f,
           UiTextAlignment.RIGHT);
     }
-  }
-
-  private static void addTickLayout(
-      List<TickLayout> ticks,
-      long raw,
-      UiRect primary,
-      long minimum,
-      long span,
-      long referenceRaw,
-      PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.CopyV1 copy) {
-    int color =
-        raw > referenceRaw ? palette.up() : raw < referenceRaw ? palette.down() : palette.muted();
-    ticks.add(
-        new TickLayout(
-            copy.priceLabel(raw),
-            copy.axisPercentLabel(referenceRaw, raw),
-            color,
-            valueToY(raw, primary, minimum, span)));
   }
 
   private static void drawTagConnector(
@@ -1341,127 +2124,42 @@ public final class PriceChartCanvasV1 extends UiNode {
   private void paintTradePnlShelf(
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame) {
-    tradePnlTags = Collections.emptyList();
-    tradePnlTagBounds = Collections.emptyList();
-    UiRect shelf = plotLayout.tradeShelf;
-    if (!shelf.isPositive() || content.tradeSummaries().isEmpty()) {
+      StaticPaintLayoutV1 staticLayout,
+      HoverPaintLayoutV1 hoverLayout) {
+    ShelfLayoutV1 shelfLayout = staticLayout.shelf;
+    if (!shelfLayout.present) {
       return;
     }
-    PriceChartContentV1.CopyV1 copy = content.copy();
-    List<PriceChartProjectedSeriesV1.CandleV1> visible = currentFrame.visibleCandles();
-    List<TradePnlTagV1> candidates = new ArrayList<TradePnlTagV1>();
-    for (PriceChartTradeSummaryV1.SummaryV1 summary : content.tradeSummaries()) {
-      int closeIndex = candleIndexForTimestamp(visible, summary.closeDayId(), summary.closeTick());
-      if (closeIndex < 0) {
-        continue;
-      }
-      String text = copy.tradePnlLabel(summary.realizedPnlMinorUnits());
-      float width =
-          clamp(context.textWidth(text, UI_FONT) + 14f, TRADE_PNL_MIN_WIDTH, TRADE_PNL_MAX_WIDTH);
-      float anchorX =
-          PriceChartBarGeometryV1.centerX(
-              plotLayout.primary.x(), plotLayout.primary.width(), visible.size(), closeIndex);
-      float desiredX =
-          clamp(
-              anchorX - width * 0.5f,
-              shelf.x() + 2f,
-              Math.max(shelf.x() + 2f, shelf.right() - width - 2f));
-      candidates.add(
-          new TradePnlTagV1(
-              summary,
-              closeIndex,
-              text,
-              summary.realizedPnlMinorUnits(),
-              width,
-              TRADE_PNL_TAG_HEIGHT,
-              desiredX));
-    }
-    if (candidates.isEmpty()) {
-      return;
-    }
-    candidates.sort(
-        (left, right) -> {
-          int xOrder = Float.compare(left.desiredX, right.desiredX);
-          if (xOrder != 0) {
-            return xOrder;
-          }
-          if (left.summary == null || right.summary == null) {
-            return left.summary == null ? -1 : 1;
-          }
-          int dayOrder = Long.compare(left.summary.closeDayId(), right.summary.closeDayId());
-          if (dayOrder != 0) {
-            return dayOrder;
-          }
-          int tickOrder = Long.compare(left.summary.closeTick(), right.summary.closeTick());
-          return tickOrder != 0
-              ? tickOrder
-              : left.summary.closeFillId().compareTo(right.summary.closeFillId());
-        });
-    List<TradePnlTagV1> display = fitTradePnlTags(candidates, context, copy, shelf);
-    if (display.isEmpty()) {
-      return;
-    }
-    layoutTradePnlTags(display, shelf);
-    List<UiRect> bounds = new ArrayList<UiRect>(display.size());
-    UiRect axis = plotLayout.axis;
-    UiRect lane =
-        UiRect.of(
-            plotLayout.primary.x(),
-            shelf.y(),
-            Math.max(1f, plotLayout.primary.width() + axis.width()),
-            shelf.height());
-    context.pushClip(lane);
+    context.pushClip(shelfLayout.lane);
     try {
-      context.fill(lane, palette.info(), 0.075f);
-      context.fill(UiRect.of(lane.x(), lane.y(), lane.width(), 1f), palette.info(), 0.20f);
-      context.fill(
-          UiRect.of(lane.x(), lane.bottom() - 1f, lane.width(), 1f), palette.grid(), 0.72f);
-      context.fill(UiRect.of(axis.x(), lane.y(), 1f, lane.height()), palette.grid(), 0.80f);
-      String laneLabel = copy.tradeLaneLabel();
-      String laneCount = copy.tradeLaneCountLabel(candidates.size());
-      float countWidth = context.textWidth(laneCount, BODY_FONT);
-      float labelX = axis.x() + 12f;
-      float labelMaximum = Math.max(1f, axis.width() - (labelX - axis.x()) - countWidth - 12f);
-      String fittedLaneLabel = fitLine(context, laneLabel, BODY_FONT, labelMaximum);
-      if (fittedLaneLabel != null && !fittedLaneLabel.isEmpty()) {
-        context.fillRounded(
-            UiRect.of(axis.x() + 6f, shelf.y() + shelf.height() * 0.5f - 2f, 4f, 4f),
-            2f,
-            palette.info(),
-            0.94f);
+      context.fill(shelfLayout.lane, palette.info(), 0.075f);
+      context.fill(shelfLayout.topRule, palette.info(), 0.20f);
+      context.fill(shelfLayout.bottomRule, palette.grid(), 0.72f);
+      context.fill(shelfLayout.axisDivider, palette.grid(), 0.80f);
+      if (shelfLayout.laneLabelVisible) {
+        context.fillRounded(shelfLayout.laneDot, 2f, palette.info(), 0.94f);
         context.drawText(
-            fittedLaneLabel,
-            UiRect.of(
-                labelX,
-                shelf.y(),
-                Math.max(1f, context.textWidth(fittedLaneLabel, BODY_FONT)),
-                shelf.height()),
+            shelfLayout.laneLabel,
+            shelfLayout.laneLabelRect,
             BODY_FONT,
             palette.info(),
             1f,
             UiTextAlignment.LEFT);
       }
       context.drawText(
-          fitLine(context, laneCount, BODY_FONT, Math.max(1f, axis.width() - 8f)),
-          UiRect.of(axis.x() + 4f, shelf.y(), Math.max(1f, axis.width() - 10f), shelf.height()),
+          shelfLayout.laneCount,
+          shelfLayout.laneCountRect,
           BODY_FONT,
           palette.muted(),
           1f,
           UiTextAlignment.RIGHT);
-      for (TradePnlTagV1 tag : display) {
-        UiRect rect = UiRect.of(tag.x, tag.y, tag.width, tag.height);
-        bounds.add(rect);
-        if (tag.summary != null && tag.candleIndex >= 0) {
-          float anchorX =
-              PriceChartBarGeometryV1.centerX(
-                  plotLayout.primary.x(),
-                  plotLayout.primary.width(),
-                  visible.size(),
-                  tag.candleIndex);
+      for (int index = 0; index < shelfLayout.tags.size(); index++) {
+        TradePnlTagV1 tag = shelfLayout.tags.get(index);
+        UiRect rect = tag.rect;
+        if (tag.connector) {
           context.drawLine(
-              anchorX,
-              shelf.y(),
+              tag.anchorX,
+              shelfLayout.shelf.y(),
               rect.x() + rect.width() * 0.5f,
               rect.y() + 1f,
               palette.warm(),
@@ -1470,16 +2168,12 @@ public final class PriceChartCanvasV1 extends UiNode {
         }
         boolean active =
             tag.summary != null
-                && hoveredTradeFillId != null
-                && hoveredTradeFillId.equals(tag.summary.closeFillId());
+                && hoverLayout.hoveredTradeFillId != null
+                && hoverLayout.hoveredTradeFillId.equals(tag.summary.closeFillId());
         int fillColor = active ? 0xffffe7b0 : 0xfffff4d8;
         context.fillRounded(rect, 4f, fillColor, 0.98f);
         context.strokeRounded(rect, 4f, palette.warm(), active ? 1.3f : 1f, active ? 0.96f : 0.72f);
-        context.fillRounded(
-            UiRect.of(rect.x() + 2f, rect.y() + 2f, 2f, Math.max(1f, rect.height() - 4f)),
-            1f,
-            palette.warm(),
-            0.90f);
+        context.fillRounded(tag.accentRect, 1f, palette.warm(), 0.90f);
         int textColor;
         if (tag.summary == null) {
           textColor = palette.muted();
@@ -1489,19 +2183,16 @@ public final class PriceChartCanvasV1 extends UiNode {
                   ? palette.up()
                   : tag.realizedPnl < 0L ? palette.down() : palette.text();
         }
-        drawTextPart(
-            context,
-            fitLine(context, tag.text, UI_FONT, Math.max(1f, rect.width() - 12f)),
-            UiRect.of(rect.x() + 7f, rect.y(), Math.max(1f, rect.width() - 12f), rect.height()),
-            UI_FONT,
-            textColor,
-            tag.summary != null);
+        context.drawText(
+            tag.fittedText, tag.textRect, UI_FONT, textColor, 1f, UiTextAlignment.LEFT);
+        if (tag.summary != null) {
+          context.drawText(
+              tag.fittedText, tag.emphasizedTextRect, UI_FONT, textColor, 1f, UiTextAlignment.LEFT);
+        }
       }
     } finally {
       context.popClip();
     }
-    tradePnlTags = Collections.unmodifiableList(display);
-    tradePnlTagBounds = Collections.unmodifiableList(bounds);
   }
 
   private static List<TradePnlTagV1> fitTradePnlTags(
@@ -1583,139 +2274,60 @@ public final class PriceChartCanvasV1 extends UiNode {
   private void paintTradeCard(
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
-      GeometryV1 current,
-      PriceChartContentV1.FrameV1 currentFrame) {
-    tradeCardBounds = UiRect.EMPTY;
-    if (!currentFrame.cursorActive()
-        || hoverPane != 0 && hoverPane != 3
-        || hoveredIndex < 0
-        || content.tradeSummaries().isEmpty()) {
+      HoverPaintLayoutV1 hoverLayout) {
+    TradeCardRenderV1 card = hoverLayout.tradeCard;
+    if (card == null) {
+      tradeCardBounds = UiRect.EMPTY;
       return;
     }
-    UiRect primary = current.layout.primary;
-    if (primary.width() < 220f || primary.height() < TRADE_CARD_HEIGHT + 12f) {
-      return;
-    }
-    PriceChartTradeSummaryV1.SummaryV1 summary =
-        tradeSummaryForHover(currentFrame.visibleCandles());
-    if (summary == null) {
-      return;
-    }
-    long minimum = current.geometryPriceRange.minimum();
-    long span = Math.max(1L, current.geometryPriceRange.span());
-    float cardWidth = Math.min(TRADE_CARD_WIDTH, Math.max(180f, primary.width() - 12f));
-    float cardHeight = TRADE_CARD_HEIGHT;
-    float closeX =
-        PriceChartBarGeometryV1.centerX(
-            primary.x(), primary.width(), currentFrame.visibleCandles().size(), hoveredIndex);
-    float closeY =
-        clamp(
-            valueToY(summary.closePriceRaw(), primary, minimum, span),
-            primary.y(),
-            primary.bottom());
-    List<UiRect> candleObstacles = tradeCandleObstacles(current);
-    List<UiRect> labelObstacles = new ArrayList<UiRect>();
-    labelObstacles.addAll(markerBounds);
-    labelObstacles.addAll(overlayLabelBounds);
-    UiRect card =
-        chooseTradeCardBounds(
-            primary, cardWidth, cardHeight, closeX, closeY, candleObstacles, labelObstacles);
-    if (!card.isPositive()) {
-      return;
-    }
-    tradeCardBounds = card;
-    float[] edge = nearestCardEdge(card, closeX, closeY);
-    List<UiRenderContext.LineSegment> guide =
-        dashedSegment(edge[0], edge[1], closeX, closeY, 5f, 3f);
-    context.drawLines(guide, palette.warm(), 1.15f, 0.88f);
-    float dotOuter = 7f;
-    context.fillRounded(
-        UiRect.of(closeX - dotOuter * 0.5f, closeY - dotOuter * 0.5f, dotOuter, dotOuter),
-        dotOuter * 0.5f,
-        context.theme().colors().surface(),
-        0.98f);
-    context.strokeRounded(
-        UiRect.of(closeX - dotOuter * 0.5f, closeY - dotOuter * 0.5f, dotOuter, dotOuter),
-        dotOuter * 0.5f,
-        palette.warm(),
-        1.5f,
-        0.96f);
-    float dotInner = 3.2f;
-    context.fillRounded(
-        UiRect.of(closeX - dotInner * 0.5f, closeY - dotInner * 0.5f, dotInner, dotInner),
-        dotInner * 0.5f,
-        palette.warm(),
-        0.98f);
-
-    long realizedPnl = summary.realizedPnlMinorUnits();
-    int pnlColor =
-        realizedPnl > 0L ? palette.up() : realizedPnl < 0L ? palette.down() : palette.muted();
+    tradeCardBounds = card.card;
+    context.drawLines(card.guide, palette.warm(), 1.15f, 0.88f);
     UiTheme.Colors colors = context.theme().colors();
-    context.fillRounded(card, 10f, colors.surface(), 0.98f);
-    context.strokeRounded(card, 10f, palette.warm(), 1.2f, 0.78f);
-    PriceChartContentV1.CopyV1 copy = content.copy();
-    float left = card.x() + 10f;
-    float right = card.right() - 10f;
-    float innerWidth = Math.max(1f, right - left);
-    drawCardLabeledValue(
-        context,
-        copy.tradeProfitLabel(),
-        copy.tradePnlLabel(realizedPnl),
-        card.x() + 10f,
-        card.y() + 7f,
-        innerWidth,
-        18f,
-        pnlColor,
-        palette,
-        UI_FONT,
-        true);
-    long costMinorUnits = summary.costMinorUnits().orElse(0L);
-    String returnText = copy.tradeReturnLabel(realizedPnl, costMinorUnits);
-    if (!returnText.isEmpty()) {
-      float returnWidth = Math.min(86f, context.textWidth(returnText, BODY_FONT));
+    context.fillRounded(card.dotOuter, 3.5f, colors.surface(), 0.98f);
+    context.strokeRounded(card.dotOuter, 3.5f, palette.warm(), 1.5f, 0.96f);
+    context.fillRounded(card.dotInner, 1.6f, palette.warm(), 0.98f);
+    context.fillRounded(card.card, 10f, colors.surface(), 0.98f);
+    context.strokeRounded(card.card, 10f, palette.warm(), 1.2f, 0.78f);
+    paintCardLabeledValue(context, card.pnlValue, palette);
+    if (card.hasReturn) {
       context.drawText(
-          fitLine(context, returnText, BODY_FONT, returnWidth),
-          UiRect.of(right - returnWidth, card.y() + 7f, returnWidth, 18f),
+          card.returnText,
+          card.returnTextRect,
           BODY_FONT,
-          pnlColor,
+          card.pnlValue.valueColor,
           1f,
           UiTextAlignment.RIGHT);
     }
-    drawCardLabeledValue(
-        context,
-        copy.tradeHoldingLabel(),
-        copy.tradeQuantityLabel(summary.quantityUnits()),
-        card.x() + 10f,
-        card.y() + 26f,
-        innerWidth,
-        16f,
-        palette.text(),
-        palette,
-        BODY_FONT,
-        false);
-    context.fill(UiRect.of(left, card.y() + 44f, innerWidth, 1f), colors.border(), 0.55f);
-    String prices =
-        copy.priceLabel(summary.openPriceRaw())
-            + "  ->  "
-            + copy.priceLabel(summary.closePriceRaw());
+    paintCardLabeledValue(context, card.holdingValue, palette);
+    context.fill(card.divider, colors.border(), 0.55f);
     context.drawText(
-        fitLine(context, prices, UI_FONT, innerWidth),
-        UiRect.of(left, card.y() + 48f, innerWidth, 16f),
-        UI_FONT,
-        palette.text(),
+        card.pricesText, card.pricesRect, UI_FONT, palette.text(), 1f, UiTextAlignment.LEFT);
+    context.drawText(
+        card.datesText, card.datesRect, BODY_FONT, palette.muted(), 1f, UiTextAlignment.LEFT);
+  }
+
+  private static void paintCardLabeledValue(
+      UiRenderContext context,
+      CardLabeledValueLayoutV1 layout,
+      PriceChartContentV1.PaletteV1 palette) {
+    context.drawText(
+        layout.labelText, layout.labelRect, BODY_FONT, palette.muted(), 1f, UiTextAlignment.LEFT);
+    context.drawText(
+        layout.valueText,
+        layout.valueRect,
+        layout.valueFont,
+        layout.valueColor,
         1f,
         UiTextAlignment.LEFT);
-    String dates =
-        copy.dateLabel(summary.openDayId(), summary.openTick())
-            + "  -  "
-            + copy.dateLabel(summary.closeDayId(), summary.closeTick());
-    context.drawText(
-        fitLine(context, dates, BODY_FONT, innerWidth),
-        UiRect.of(left, card.y() + 66f, innerWidth, 14f),
-        BODY_FONT,
-        palette.muted(),
-        1f,
-        UiTextAlignment.LEFT);
+    if (layout.emphasized) {
+      context.drawText(
+          layout.valueText,
+          layout.emphasizedValueRect,
+          layout.valueFont,
+          layout.valueColor,
+          1f,
+          UiTextAlignment.LEFT);
+    }
   }
 
   private PriceChartTradeSummaryV1.SummaryV1 tradeSummaryForHover(
@@ -1888,145 +2500,48 @@ public final class PriceChartCanvasV1 extends UiNode {
     return result;
   }
 
-  private static void drawCardLabeledValue(
-      UiRenderContext context,
-      String label,
-      String value,
-      float x,
-      float y,
-      float width,
-      float height,
-      int valueColor,
-      PriceChartContentV1.PaletteV1 palette,
-      String valueFont,
-      boolean bold) {
-    String safeLabel = label == null ? "" : label;
-    String safeValue = value == null ? "" : value;
-    float labelWidth = Math.min(46f, Math.max(18f, context.textWidth(safeLabel, BODY_FONT) + 4f));
-    context.drawText(
-        fitLine(context, safeLabel, BODY_FONT, labelWidth),
-        UiRect.of(x, y, labelWidth, height),
-        BODY_FONT,
-        palette.muted(),
-        1f,
-        UiTextAlignment.LEFT);
-    float valueX = x + labelWidth + 4f;
-    float valueWidth = Math.max(1f, x + width - valueX);
-    UiRect valueBounds = UiRect.of(valueX, y, valueWidth, height);
-    String fitted = fitLine(context, safeValue, valueFont, valueWidth);
-    if (bold) {
-      drawTextPart(context, fitted, valueBounds, valueFont, valueColor, true);
-    } else {
-      context.drawText(fitted, valueBounds, valueFont, valueColor, 1f, UiTextAlignment.LEFT);
-    }
-  }
-
   private void paintAxisAndLegend(
       UiRenderContext context,
       PriceChartContentV1.PaletteV1 palette,
-      PriceChartContentV1.FrameV1 currentFrame,
-      GeometryV1 current) {
-    // 日期刻度取少量等距锚点；最新日期常驻右端深色标签，光标日期单独避让。
-    List<PriceChartProjectedSeriesV1.CandleV1> visible = currentFrame.visibleCandles();
-    if (visible.isEmpty()) {
+      StaticPaintLayoutV1 staticLayout,
+      FramePaintLayoutV1 frameLayout,
+      HoverPaintLayoutV1 hoverLayout) {
+    if (!staticLayout.latestDateTag.isPositive()) {
       return;
     }
-    UiRect primary = plotLayout.primary;
-    PriceChartProjectedSeriesV1.CandleV1 last = visible.get(visible.size() - 1);
-    String latestDate = content.copy().dateLabel(last.endDayId(), last.endTick());
-    String latestFitted =
-        fitLine(context, latestDate, BODY_FONT, Math.max(48f, primary.width() * 0.24f));
-    float latestWidth =
-        Math.min(
-            primary.width() * 0.3f,
-            Math.max(48f, context.textWidth(latestFitted, BODY_FONT) + 12f));
-    UiRect latestTag =
-        UiRect.of(
-            Math.max(primary.x(), primary.right() - latestWidth),
-            plotLayout.dateAxisY,
-            latestWidth,
-            16f);
-    UiRect cursorTag = UiRect.EMPTY;
-    String cursorFitted = "";
-    if (hoveredIndex >= 0 && hoveredIndex < visible.size()) {
-      PriceChartProjectedSeriesV1.CandleV1 candle = visible.get(hoveredIndex);
-      String cursorDate = content.copy().dateLabel(candle.endDayId(), candle.endTick());
-      cursorFitted =
-          fitLine(context, cursorDate, BODY_FONT, Math.max(40f, primary.width() * 0.24f));
-      float width =
-          Math.min(
-              primary.width() * 0.3f,
-              Math.max(48f, context.textWidth(cursorFitted, BODY_FONT) + 12f));
-      float x = clamp(cursorX - width * 0.5f, primary.x(), primary.right() - width);
-      if (overlapsWithGap(UiRect.of(x, plotLayout.dateAxisY, width, 16f), latestTag, 2f)) {
-        x = latestTag.x() - width - 4f;
-      }
-      cursorTag =
-          UiRect.of(
-              Math.max(primary.x(), Math.min(x, primary.right() - width)),
-              plotLayout.dateAxisY,
-              width,
-              16f);
-    }
-    int count = Math.min(5, visible.size());
-    float labelWidth = Math.min(92f, Math.max(48f, primary.width() / 5f));
-    for (int index = 0; index < count; index++) {
-      int candleIndex =
-          count == 1 ? 0 : (int) Math.round(index * (visible.size() - 1d) / (count - 1d));
-      PriceChartProjectedSeriesV1.CandleV1 candle = visible.get(candleIndex);
-      String text =
-          fitLine(
-              context,
-              content.copy().dateLabel(candle.endDayId(), candle.endTick()),
-              BODY_FONT,
-              labelWidth);
-      float centerX =
-          PriceChartBarGeometryV1.centerX(
-              primary.x(), primary.width(), visible.size(), candleIndex);
-      float labelX =
-          clamp(
-              centerX - labelWidth * 0.5f,
-              primary.x(),
-              Math.max(primary.x(), primary.right() - labelWidth));
-      UiRect labelRect = UiRect.of(labelX, plotLayout.dateAxisY, labelWidth, 14f);
-      if (overlapsWithGap(labelRect, latestTag, 2f)
-          || (cursorTag.isPositive() && overlapsWithGap(labelRect, cursorTag, 2f))) {
+    for (int index = 0; index < staticLayout.dateLabels.size(); index++) {
+      DateLabelRenderV1 label = staticLayout.dateLabels.get(index);
+      if (overlapsWithGap(label.rect, staticLayout.latestDateTag, 2f)
+          || (hoverLayout.cursorDateTag.isPositive()
+              && overlapsWithGap(label.rect, hoverLayout.cursorDateTag, 2f))) {
         continue;
       }
-      context.drawText(text, labelRect, BODY_FONT, palette.muted(), 1f, UiTextAlignment.CENTER);
-    }
-    String help = fitLine(context, content.helpText(), BODY_FONT, Math.max(1f, bounds().width()));
-    if (!help.isEmpty()) {
       context.drawText(
-          help,
-          UiRect.of(bounds().x(), plotLayout.helpY, bounds().width(), 14f),
+          label.text, label.rect, BODY_FONT, palette.muted(), 1f, UiTextAlignment.CENTER);
+    }
+    if (!staticLayout.helpText.isEmpty()) {
+      context.drawText(
+          staticLayout.helpText,
+          staticLayout.helpRect,
           BODY_FONT,
           palette.muted(),
           1f,
           UiTextAlignment.LEFT);
     }
     // 常驻最新日期深色标签。
-    context.fillRounded(latestTag, 4f, palette.text(), 0.95f);
+    context.fillRounded(staticLayout.latestDateTag, 4f, palette.text(), 0.95f);
     context.drawText(
-        latestFitted,
-        UiRect.of(
-            latestTag.x() + 5f,
-            latestTag.y(),
-            Math.max(1f, latestTag.width() - 10f),
-            latestTag.height()),
+        staticLayout.latestDateText,
+        staticLayout.latestDateTextRect,
         BODY_FONT,
         0xffffffff,
         1f,
         UiTextAlignment.CENTER);
-    if (cursorTag.isPositive()) {
-      context.fillRounded(cursorTag, 4f, palette.text(), 0.95f);
+    if (hoverLayout.cursorDateTag.isPositive()) {
+      context.fillRounded(hoverLayout.cursorDateTag, 4f, palette.text(), 0.95f);
       context.drawText(
-          cursorFitted,
-          UiRect.of(
-              cursorTag.x() + 5f,
-              cursorTag.y(),
-              Math.max(1f, cursorTag.width() - 10f),
-              cursorTag.height()),
+          frameLayout.cursorDateText,
+          hoverLayout.cursorDateTextRect,
           BODY_FONT,
           0xffffffff,
           1f,
@@ -2230,14 +2745,20 @@ public final class PriceChartCanvasV1 extends UiNode {
           Math.min(count - 1, Math.max(0, (int) Math.floor((clampedX - usedStart) / spacing)));
       cursorX = PriceChartBarGeometryV1.centerX(primary.x(), primary.width(), count, hoveredIndex);
     }
-    frame =
-        buildFrame(
-            currentGeometry.geometrySeries,
-            currentGeometry.geometryPriceRange,
-            currentGeometry.geometryVisible,
-            currentGeometry.geometryActivityTotal,
-            currentGeometry.geometryActivityAvailable,
-            plotLayout);
+    boolean frameMatchesHover =
+        frame != null
+            && frame.hoveredIndex() == hoveredIndex
+            && frame.cursorPriceRaw() == cursorPriceRaw;
+    if (!frameMatchesHover) {
+      frame =
+          buildFrame(
+              currentGeometry.geometrySeries,
+              currentGeometry.geometryPriceRange,
+              currentGeometry.geometryVisible,
+              currentGeometry.geometryActivityTotal,
+              currentGeometry.geometryActivityAvailable,
+              plotLayout);
+    }
     return previous != hoveredIndex
         || previousPane != hoverPane
         || Float.compare(previousCursorX, cursorX) != 0
@@ -2254,7 +2775,9 @@ public final class PriceChartCanvasV1 extends UiNode {
     hoverPane = -1;
     hoveredTradeFillId = null;
     GeometryV1 current = geometry;
-    if (current != null && plotLayout.primary.isPositive()) {
+    if (current != null
+        && plotLayout.primary.isPositive()
+        && (frame == null || frame.hoveredIndex() >= 0 || frame.cursorPriceRaw() != 0L)) {
       frame =
           buildFrame(
               current.geometrySeries,
@@ -2291,8 +2814,7 @@ public final class PriceChartCanvasV1 extends UiNode {
       if (tag.summary == null) {
         continue;
       }
-      UiRect hit = UiRect.of(tag.x - 2f, tag.y, tag.width + 4f, tag.height);
-      if (hit.contains(x, y)) {
+      if (x >= tag.x - 2f && x < tag.x + tag.width + 2f && y >= tag.y && y < tag.y + tag.height) {
         return tag;
       }
     }
@@ -3084,11 +3606,35 @@ public final class PriceChartCanvasV1 extends UiNode {
   private void invalidateGeometryWithoutPaint() {
     geometry = null;
     frame = null;
+    staticPaintLayout = null;
+    framePaintLayout = null;
+    hoverPaintLayout = null;
+    formattedCursorPriceLayout = null;
+    formattedCursorPriceRaw = Long.MIN_VALUE;
+    formattedCursorPriceText = "";
+    tradeCardCacheLayout = null;
+    tradeCardCacheIndex = Integer.MIN_VALUE;
+    tradeCardCachePane = Integer.MIN_VALUE;
+    tradeCardCacheFillId = null;
+    tradeCardCacheInitialized = false;
+    tradeCardCache = null;
   }
 
   private void invalidateGeometry() {
     geometry = null;
     frame = null;
+    staticPaintLayout = null;
+    framePaintLayout = null;
+    hoverPaintLayout = null;
+    formattedCursorPriceLayout = null;
+    formattedCursorPriceRaw = Long.MIN_VALUE;
+    formattedCursorPriceText = "";
+    tradeCardCacheLayout = null;
+    tradeCardCacheIndex = Integer.MIN_VALUE;
+    tradeCardCachePane = Integer.MIN_VALUE;
+    tradeCardCacheFillId = null;
+    tradeCardCacheInitialized = false;
+    tradeCardCache = null;
     overlayLabelBounds = Collections.emptyList();
     priceAxisLabelBounds = Collections.emptyList();
     markerBounds = Collections.emptyList();
@@ -3129,6 +3675,402 @@ public final class PriceChartCanvasV1 extends UiNode {
     }
   }
 
+  private static final class StaticPaintLayoutV1 {
+    private final GeometryV1 geometry;
+    private final PriceChartContentV1 content;
+    private final UiTheme theme;
+    private final UiRect bounds;
+    private UiRect quoteRow = UiRect.EMPTY;
+    private UiRect metricRow = UiRect.EMPTY;
+    private UiRect readoutRow = UiRect.EMPTY;
+    private UiRect axisStrip = UiRect.EMPTY;
+    private UiRect separatorRect = UiRect.EMPTY;
+    private UiRect volumeDivider = UiRect.EMPTY;
+    private UiRect indicatorDivider = UiRect.EMPTY;
+    private UiRect latestDotOuter = UiRect.EMPTY;
+    private UiRect latestDotInner = UiRect.EMPTY;
+    private boolean flatHistoryVisible;
+    private String flatHistoryText = "";
+    private UiRect flatHistoryRect = UiRect.EMPTY;
+    private List<OverlayLabelLayout> overlayLabels = Collections.emptyList();
+    private List<UiRect> overlayLabelBounds = Collections.emptyList();
+    private List<MarkerLayout> markerLayouts = Collections.emptyList();
+    private List<UiRect> markerBounds = Collections.emptyList();
+    private List<UiRect> labelObstacles = Collections.emptyList();
+    private List<UiRect> tradeCandleObstacles = Collections.emptyList();
+    private ShelfLayoutV1 shelf = ShelfLayoutV1.empty(UiRect.EMPTY);
+    private List<TradePnlTagV1> tradePnlTags = Collections.emptyList();
+    private List<UiRect> tradePnlTagBounds = Collections.emptyList();
+    private UiRect latestTag = UiRect.EMPTY;
+    private String latestPriceText = "";
+    private UiRect latestPriceTextRect = UiRect.EMPTY;
+    private float latestLineY;
+    private float previousCloseY = Float.NaN;
+    private List<UiRenderContext.LineSegment> previousCloseDash = Collections.emptyList();
+    private String previousCloseText = "";
+    private List<TickSeedV1> tickSeeds = Collections.emptyList();
+    private UiRect latestDateTag = UiRect.EMPTY;
+    private String latestDateText = "";
+    private UiRect latestDateTextRect = UiRect.EMPTY;
+    private List<DateLabelRenderV1> dateLabels = Collections.emptyList();
+    private String helpText = "";
+    private UiRect helpRect = UiRect.EMPTY;
+
+    private StaticPaintLayoutV1(
+        GeometryV1 geometry, PriceChartContentV1 content, UiTheme theme, UiRect bounds) {
+      this.geometry = geometry;
+      this.content = content;
+      this.theme = theme;
+      this.bounds = bounds;
+    }
+  }
+
+  private static final class FramePaintLayoutV1 {
+    private final StaticPaintLayoutV1 staticLayout;
+    private final PriceChartContentV1.FrameV1 frame;
+    private final UiTheme theme;
+    private HeaderFrameLayoutV1 header = new HeaderFrameLayoutV1();
+    private TextPartsLayoutV1 readout = TextPartsLayoutV1.empty();
+    private PaneLegendLayoutV1 volumeLegend = PaneLegendLayoutV1.inactive();
+    private PaneLegendLayoutV1 indicatorLegend = PaneLegendLayoutV1.inactive();
+    private String cursorDateText = "";
+    private float cursorDateWidth;
+
+    private FramePaintLayoutV1(
+        StaticPaintLayoutV1 staticLayout, PriceChartContentV1.FrameV1 frame, UiTheme theme) {
+      this.staticLayout = staticLayout;
+      this.frame = frame;
+      this.theme = theme;
+    }
+  }
+
+  private static final class HoverPaintLayoutV1 {
+    private final StaticPaintLayoutV1 staticLayout;
+    private final FramePaintLayoutV1 frameLayout;
+    private final PriceChartContentV1.FrameV1 frame;
+    private final int hoveredIndex;
+    private final int hoverPane;
+    private final long cursorPriceRaw;
+    private final float cursorX;
+    private final float cursorY;
+    private final String hoveredTradeFillId;
+    private final UiRect latestPriceTag;
+    private final UiRect cursorPriceTag;
+    private final String cursorPriceText;
+    private final UiRect cursorPriceTextRect;
+    private final float cursorLineY;
+    private final UiRect previousCloseTag;
+    private final UiRect previousCloseTextRect;
+    private final List<TickPlacementV1> tickPlacements;
+    private final List<UiRect> axisLabelBounds;
+    private final boolean crosshairActive;
+    private final List<UiRenderContext.LineSegment> crosshairVertical;
+    private final List<UiRenderContext.LineSegment> crosshairHorizontal;
+    private final UiRect volumeHighlight;
+    private final UiRect cursorDateTag;
+    private final UiRect cursorDateTextRect;
+    private final TradeCardRenderV1 tradeCard;
+
+    private HoverPaintLayoutV1(
+        StaticPaintLayoutV1 staticLayout,
+        FramePaintLayoutV1 frameLayout,
+        PriceChartContentV1.FrameV1 frame,
+        int hoveredIndex,
+        int hoverPane,
+        long cursorPriceRaw,
+        float cursorX,
+        float cursorY,
+        String hoveredTradeFillId,
+        UiRect latestPriceTag,
+        UiRect cursorPriceTag,
+        String cursorPriceText,
+        UiRect cursorPriceTextRect,
+        float cursorLineY,
+        UiRect previousCloseTag,
+        UiRect previousCloseTextRect,
+        List<TickPlacementV1> tickPlacements,
+        List<UiRect> axisLabelBounds,
+        boolean crosshairActive,
+        List<UiRenderContext.LineSegment> crosshairVertical,
+        List<UiRenderContext.LineSegment> crosshairHorizontal,
+        UiRect volumeHighlight,
+        UiRect cursorDateTag,
+        UiRect cursorDateTextRect,
+        TradeCardRenderV1 tradeCard) {
+      this.staticLayout = staticLayout;
+      this.frameLayout = frameLayout;
+      this.frame = frame;
+      this.hoveredIndex = hoveredIndex;
+      this.hoverPane = hoverPane;
+      this.cursorPriceRaw = cursorPriceRaw;
+      this.cursorX = cursorX;
+      this.cursorY = cursorY;
+      this.hoveredTradeFillId = hoveredTradeFillId;
+      this.latestPriceTag = latestPriceTag;
+      this.cursorPriceTag = cursorPriceTag;
+      this.cursorPriceText = cursorPriceText;
+      this.cursorPriceTextRect = cursorPriceTextRect;
+      this.cursorLineY = cursorLineY;
+      this.previousCloseTag = previousCloseTag;
+      this.previousCloseTextRect = previousCloseTextRect;
+      this.tickPlacements = tickPlacements;
+      this.axisLabelBounds = axisLabelBounds;
+      this.crosshairActive = crosshairActive;
+      this.crosshairVertical = crosshairVertical;
+      this.crosshairHorizontal = crosshairHorizontal;
+      this.volumeHighlight = volumeHighlight;
+      this.cursorDateTag = cursorDateTag;
+      this.cursorDateTextRect = cursorDateTextRect;
+      this.tradeCard = tradeCard;
+    }
+  }
+
+  private static final class HeaderFrameLayoutV1 {
+    private UiRect quoteValueRect = UiRect.EMPTY;
+    private UiRect quoteChangeRect = UiRect.EMPTY;
+    private UiRect quoteChangeTextRect = UiRect.EMPTY;
+    private UiRect periodPill = UiRect.EMPTY;
+    private UiRect periodTextRect = UiRect.EMPTY;
+    private UiRect instrumentRect = UiRect.EMPTY;
+    private String latestFitted = "";
+    private String changeText = "";
+    private String periodText = "";
+    private String instrumentText = "";
+    private int directionColor;
+    private boolean hasChange;
+    private boolean hasPeriod;
+    private boolean hasInstrument;
+    private List<MetricCellLayoutV1> metricCells = Collections.emptyList();
+    private List<UiRect> metricBounds = Collections.emptyList();
+  }
+
+  private static final class MetricCellLayoutV1 {
+    private UiRect cell = UiRect.EMPTY;
+    private UiRect labelRect = UiRect.EMPTY;
+    private UiRect valueRect = UiRect.EMPTY;
+    private String fittedLabel = "";
+    private String fittedValue = "";
+    private int valueColor;
+    private boolean compact;
+  }
+
+  private static final class TextPartLayoutV1 {
+    private final String text;
+    private final UiRect bounds;
+    private final String fontKey;
+    private final int color;
+    private final boolean emphasized;
+    private final UiRect emphasizedBounds;
+
+    private TextPartLayoutV1(
+        String text, UiRect bounds, String fontKey, int color, boolean emphasized) {
+      this.text = text;
+      this.bounds = bounds;
+      this.fontKey = fontKey;
+      this.color = color;
+      this.emphasized = emphasized;
+      this.emphasizedBounds =
+          emphasized
+              ? UiRect.of(bounds.x() + 0.55f, bounds.y(), bounds.width(), bounds.height())
+              : UiRect.EMPTY;
+    }
+  }
+
+  private static final class TextPartsLayoutV1 {
+    private final List<TextPartLayoutV1> parts;
+    private final boolean drewAny;
+
+    private TextPartsLayoutV1(List<TextPartLayoutV1> parts, boolean drewAny) {
+      this.parts = parts;
+      this.drewAny = drewAny;
+    }
+
+    private static TextPartsLayoutV1 empty() {
+      return new TextPartsLayoutV1(Collections.emptyList(), false);
+    }
+  }
+
+  private static final class PaneLegendLayoutV1 {
+    private final boolean present;
+    private final UiRect veil;
+    private final TextPartsLayoutV1 paintedParts;
+    private final boolean hasFallback;
+    private final String fallbackText;
+    private final UiRect fallbackRect;
+    private final int fallbackColor;
+
+    private PaneLegendLayoutV1(
+        boolean present,
+        UiRect veil,
+        TextPartsLayoutV1 paintedParts,
+        boolean hasFallback,
+        String fallbackText,
+        UiRect fallbackRect,
+        int fallbackColor) {
+      this.present = present;
+      this.veil = veil;
+      this.paintedParts = paintedParts;
+      this.hasFallback = hasFallback;
+      this.fallbackText = fallbackText;
+      this.fallbackRect = fallbackRect;
+      this.fallbackColor = fallbackColor;
+    }
+
+    private static PaneLegendLayoutV1 inactive() {
+      return new PaneLegendLayoutV1(
+          false, UiRect.EMPTY, TextPartsLayoutV1.empty(), false, "", UiRect.EMPTY, 0);
+    }
+  }
+
+  private static final class ShelfLayoutV1 {
+    private boolean present;
+    private UiRect shelf = UiRect.EMPTY;
+    private UiRect lane = UiRect.EMPTY;
+    private UiRect topRule = UiRect.EMPTY;
+    private UiRect bottomRule = UiRect.EMPTY;
+    private UiRect axisDivider = UiRect.EMPTY;
+    private UiRect laneDot = UiRect.EMPTY;
+    private boolean laneLabelVisible;
+    private String laneLabel = "";
+    private UiRect laneLabelRect = UiRect.EMPTY;
+    private String laneCount = "";
+    private UiRect laneCountRect = UiRect.EMPTY;
+    private List<TradePnlTagV1> tags = Collections.emptyList();
+    private List<UiRect> bounds = Collections.emptyList();
+
+    private ShelfLayoutV1(UiRect shelf) {
+      this.shelf = shelf;
+    }
+
+    private static ShelfLayoutV1 empty(UiRect shelf) {
+      return new ShelfLayoutV1(shelf);
+    }
+  }
+
+  private static final class TickSeedV1 {
+    private final int color;
+    private final float targetY;
+    private final boolean hasPercent;
+    private final float priceWidth;
+    private final String fittedPrice;
+    private final String fittedPercent;
+
+    private TickSeedV1(
+        int color,
+        float targetY,
+        boolean hasPercent,
+        float priceWidth,
+        String fittedPrice,
+        String fittedPercent) {
+      this.color = color;
+      this.targetY = targetY;
+      this.hasPercent = hasPercent;
+      this.priceWidth = priceWidth;
+      this.fittedPrice = fittedPrice;
+      this.fittedPercent = fittedPercent;
+    }
+  }
+
+  private static final class TickPlacementV1 {
+    private final TickSeedV1 seed;
+    private final UiRect priceRect;
+    private final UiRect percentRect;
+
+    private TickPlacementV1(TickSeedV1 seed, UiRect priceRect, UiRect percentRect) {
+      this.seed = seed;
+      this.priceRect = priceRect;
+      this.percentRect = percentRect;
+    }
+  }
+
+  private static final class DateLabelRenderV1 {
+    private final String text;
+    private final UiRect rect;
+
+    private DateLabelRenderV1(String text, UiRect rect) {
+      this.text = text;
+      this.rect = rect;
+    }
+  }
+
+  private static final class CardLabeledValueLayoutV1 {
+    private final String labelText;
+    private final UiRect labelRect;
+    private final String valueText;
+    private final UiRect valueRect;
+    private final int valueColor;
+    private final String valueFont;
+    private final boolean emphasized;
+    private final UiRect emphasizedValueRect;
+
+    private CardLabeledValueLayoutV1(
+        String labelText,
+        UiRect labelRect,
+        String valueText,
+        UiRect valueRect,
+        int valueColor,
+        String valueFont,
+        boolean emphasized,
+        UiRect emphasizedValueRect) {
+      this.labelText = labelText;
+      this.labelRect = labelRect;
+      this.valueText = valueText;
+      this.valueRect = valueRect;
+      this.valueColor = valueColor;
+      this.valueFont = valueFont;
+      this.emphasized = emphasized;
+      this.emphasizedValueRect = emphasizedValueRect;
+    }
+  }
+
+  private static final class TradeCardRenderV1 {
+    private final UiRect card;
+    private final List<UiRenderContext.LineSegment> guide;
+    private final UiRect dotOuter;
+    private final UiRect dotInner;
+    private final CardLabeledValueLayoutV1 pnlValue;
+    private final boolean hasReturn;
+    private final String returnText;
+    private final UiRect returnTextRect;
+    private final CardLabeledValueLayoutV1 holdingValue;
+    private final UiRect divider;
+    private final String pricesText;
+    private final UiRect pricesRect;
+    private final String datesText;
+    private final UiRect datesRect;
+
+    private TradeCardRenderV1(
+        UiRect card,
+        List<UiRenderContext.LineSegment> guide,
+        UiRect dotOuter,
+        UiRect dotInner,
+        CardLabeledValueLayoutV1 pnlValue,
+        boolean hasReturn,
+        String returnText,
+        UiRect returnTextRect,
+        CardLabeledValueLayoutV1 holdingValue,
+        UiRect divider,
+        String pricesText,
+        UiRect pricesRect,
+        String datesText,
+        UiRect datesRect) {
+      this.card = card;
+      this.guide = guide;
+      this.dotOuter = dotOuter;
+      this.dotInner = dotInner;
+      this.pnlValue = pnlValue;
+      this.hasReturn = hasReturn;
+      this.returnText = returnText;
+      this.returnTextRect = returnTextRect;
+      this.holdingValue = holdingValue;
+      this.divider = divider;
+      this.pricesText = pricesText;
+      this.pricesRect = pricesRect;
+      this.datesText = datesText;
+      this.datesRect = datesRect;
+    }
+  }
+
   private static final class OverlayLabelLayout {
     private final String text;
     private final float width;
@@ -3136,6 +4078,9 @@ public final class PriceChartCanvasV1 extends UiNode {
     private final float lineY;
     private final int argb;
     private float y;
+    private UiRect rect = UiRect.EMPTY;
+    private UiRect textRect = UiRect.EMPTY;
+    private boolean connector;
 
     private OverlayLabelLayout(String text, float width, float targetY, float lineY, int argb) {
       this.text = text;
@@ -3215,6 +4160,13 @@ public final class PriceChartCanvasV1 extends UiNode {
     private final float desiredX;
     private float x;
     private float y;
+    private UiRect rect = UiRect.EMPTY;
+    private UiRect accentRect = UiRect.EMPTY;
+    private UiRect textRect = UiRect.EMPTY;
+    private UiRect emphasizedTextRect = UiRect.EMPTY;
+    private String fittedText = "";
+    private float anchorX = Float.NaN;
+    private boolean connector;
 
     private TradePnlTagV1(
         PriceChartTradeSummaryV1.SummaryV1 summary,
@@ -3265,6 +4217,13 @@ public final class PriceChartCanvasV1 extends UiNode {
     private float y;
     private final float width;
     private final float height;
+    private UiRect capsule = UiRect.EMPTY;
+    private UiRect anchorOuter = UiRect.EMPTY;
+    private UiRect anchorInner = UiRect.EMPTY;
+    private UiRect textRect = UiRect.EMPTY;
+    private String fittedCode = "";
+    private float edgeX;
+    private float edgeY;
 
     private MarkerLayout(TradeMarkerV1 marker, float x, float y, float width, float height) {
       this.marker = marker;
@@ -3272,22 +4231,6 @@ public final class PriceChartCanvasV1 extends UiNode {
       this.y = y;
       this.width = width;
       this.height = height;
-    }
-  }
-
-  private static final class TickLayout {
-    private final String text;
-    private final String percent;
-    private final int color;
-    private final float targetY;
-    private float y;
-
-    private TickLayout(String text, String percent, int color, float targetY) {
-      this.text = text;
-      this.percent = percent;
-      this.color = color;
-      this.targetY = targetY;
-      this.y = targetY;
     }
   }
 
