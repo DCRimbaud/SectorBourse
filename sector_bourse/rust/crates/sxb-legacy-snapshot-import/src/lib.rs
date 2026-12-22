@@ -11,7 +11,7 @@
 //! 已知风险：
 //!   旧快照中的参与者上下文由生产市场模型严格解码并以只读位置绑定输出，不修改源 bytes 或生产状态。
 //!
-//! 最近修改：2026-12-22
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 
 #![forbid(unsafe_code)]
@@ -33,6 +33,9 @@ mod legacy_sealed_market_codec;
 mod model;
 mod reconstruction;
 mod root;
+
+#[cfg(test)]
+mod legacy_import_corruption_matrix;
 
 pub use confirmation::{
     confirm, LegacyConfirmationError, LegacyConfirmationErrorCode, LegacyConfirmationToken,

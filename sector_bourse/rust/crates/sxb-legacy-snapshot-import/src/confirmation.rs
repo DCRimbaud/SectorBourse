@@ -17,7 +17,7 @@
 //! 已知风险：
 //!   令牌与交接身份只保证当前确认契约版本内的确定性；改变摘要域、令牌格式或确认前置条件时必须修订契约版本。
 //!
-//! 最近修改：2026-12-20
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::model::{LegacyFinding, LegacyImportPreview, LegacyIssueCode, LegacySnapshotInput};
@@ -71,6 +71,20 @@ impl LegacyConfirmationToken {
     #[must_use]
     pub fn token_sha256(&self) -> &str {
         &self.token_sha256
+    }
+
+    /// 仅测试构建可用：从逐字段变异值构造令牌以验证确认绑定拒绝语义。
+    #[cfg(test)]
+    pub(crate) fn test_from_fields(
+        schema_version: u32,
+        evidence_sha256: String,
+        token_sha256: String,
+    ) -> Self {
+        Self {
+            schema_version,
+            evidence_sha256,
+            token_sha256,
+        }
     }
 }
 

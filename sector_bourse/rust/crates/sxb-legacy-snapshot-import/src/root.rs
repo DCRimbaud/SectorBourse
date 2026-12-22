@@ -6,12 +6,12 @@
 //!   严格解析 `sector_bourse.root` v1/v2 信封、manifest、part 描述符，并重算 manifest 与根提交哈希。
 //!
 //! 边界与不变量：
-//!   只接受当前代码可证明的 root schema 1/2 与 state schema 5；未知版本报告 UNSUPPORTED，不跨版本猜字段。
+//!   只接受当前代码可证明的 root schema 1/2、state schema 5 与精确规范 JSON；未知版本报告 UNSUPPORTED，不跨版本猜字段。
 //!
 //! 已知风险：
 //!   state schema 1-4 的 root 构造已不在当前代码可写范围，因此第一段核心不声称可解析。
 //!
-//! 最近修改：2026-12-19
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::diagnostics::ParserIssue;
@@ -297,11 +297,24 @@ pub(crate) fn parse_root(source: &str) -> RootParseOutcome {
 
     match parse_root_body(&root_object, root_version, state_version) {
         Ok(root) => {
+            // 与重建阶段共用精确规范解码器，避免首段接受仅排版不同的根后签发无用令牌。
             if root.root_commit_id != root_commit_id(&root) {
                 issues.push(ParserIssue::rejection(
                     LegacyIssueCode::RootHashMismatch,
                     "$.root_commit_id",
                     "root_commit_id 与规范根载荷重算结果不一致。",
+                ));
+                RootParseOutcome {
+                    root: None,
+                    root_schema_version: Some(root_version),
+                    state_schema_version: Some(state_version),
+                    issues,
+                }
+            } else if sxb_statestore::decode_root(source).is_err() {
+                issues.push(ParserIssue::rejection(
+                    LegacyIssueCode::SchemaInvalid,
+                    "$",
+                    "根信封不是精确规范 JSON，首段预览不得签发确认资格。",
                 ));
                 RootParseOutcome {
                     root: None,
@@ -1215,5 +1228,21 @@ mod tests {
             .issues
             .iter()
             .any(|issue| issue.finding.code() == LegacyIssueCode::RootHashMismatch));
+    }
+
+    #[test]
+    fn rejects_noncanonical_root_formatting() {
+        let spaced = ROOT.replacen(
+            "\"root_schema_version\":2,",
+            "\"root_schema_version\": 2,",
+            1,
+        );
+        assert_ne!(spaced, ROOT);
+        let result = parse_root(spaced.trim_end_matches(['\r', '\n']));
+        assert!(result.root.is_none());
+        assert!(result
+            .issues
+            .iter()
+            .any(|issue| issue.finding.code() == LegacyIssueCode::SchemaInvalid));
     }
 }

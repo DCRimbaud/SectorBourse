@@ -12,7 +12,7 @@
 //!   非空参与者上下文由生产参与者模型严格解码并以只读位置视图保留，可按需合并到生产市场状态；
 //!   ACCOUNTS 引用的 ORDER fill-policy 按生产订单 owner 校验。
 //!
-//! 最近修改：2026-12-22
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::encoding::{decompress_stored, hash_text};
@@ -2440,4 +2440,18 @@ fn domain_reconstruction(
             outcome: LegacyDomainOutcome::Gap(gap),
         },
     }
+}
+
+/// 仅测试构建可用：按生产 HISTORY 重建入口与固定 generation 返回单域结果。
+#[cfg(test)]
+pub(crate) fn reconstruct_history_for_test(
+    source: &str,
+    version: u32,
+    expected_generation: GenerationId,
+) -> LegacyDomainReconstruction {
+    domain_reconstruction(
+        LegacyDomain::History,
+        Some(version),
+        reconstruct_history(source, Some(version), expected_generation),
+    )
 }
