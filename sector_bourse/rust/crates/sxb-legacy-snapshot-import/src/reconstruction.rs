@@ -382,13 +382,14 @@ impl LegacyMarketModel {
     pub const fn payload(&self) -> &LegacyMarketPayload {
         &self.payload
     }
-    /// 返回 v1-v4 完整 portfolio；v5 sealed 载荷返回空。
+    /// 返回不带旧参与者上下文的 v1-v4 portfolio；含上下文或 v5 sealed 载荷返回空。
+    ///
+    /// 含上下文的完整组合必须通过 [`Self::legacy_participant_portfolio`] 读取，避免调用方静默丢失载荷。
     #[must_use]
     pub const fn full_portfolio(&self) -> Option<&RuntimeFillPortfolioSnapshotV1> {
         match &self.payload {
             LegacyMarketPayload::Full(portfolio) => Some(portfolio),
-            LegacyMarketPayload::ParticipantContextFull(portfolio) => Some(portfolio.base()),
-            LegacyMarketPayload::Sealed(_) => None,
+            LegacyMarketPayload::ParticipantContextFull(_) | LegacyMarketPayload::Sealed(_) => None,
         }
     }
     /// 返回带旧参与者上下文 sidecar 的完整 portfolio；无上下文或 v5 sealed 载荷返回空。

@@ -460,6 +460,14 @@ impl LegacySealedMarketLaneV1 {
             &retained_snapshot,
             &retained_participant_contexts,
         )?;
+        let expected_retained_state_hash =
+            crate::legacy_fill_snapshot::compute_context_aware_snapshot_hash(
+                &retained_snapshot,
+                &retained_participant_contexts,
+            )?;
+        if retained_state_hash != expected_retained_state_hash {
+            return Err("sealed retained snapshot state_hash mismatch".to_owned());
+        }
         let first_retained = history
             .first()
             .ok_or_else(|| "sealed fill retained_snapshot history must not be empty".to_owned())?;
