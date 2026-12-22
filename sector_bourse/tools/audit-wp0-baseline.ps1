@@ -331,7 +331,7 @@ function Get-MaxBoundaryRecords {
                 $classification = 'domain-policy'
                 $reason = 'This validates one company identifier field rather than capping a stored company collection.'
             } elseif (
-                $pathAndName -match 'rust/crates/sxb-application/src/(participant_market_bootstrap\.rs::MAX_SIGNAL_EXPIRY_DAYS|pending_public_events\.rs::MAX_(STABLE_ID_LENGTH|COMMODITY_ID_LENGTH)|public_market_signal_sources\.rs::RATE_UNIT_MAX)$' -or
+                $pathAndName -match 'rust/crates/sxb-application/src/(participant_market_bootstrap\.rs::MAX_SIGNAL_EXPIRY_DAYS|participant_derived_tick_projection\.rs::MAX_SIGNAL_EXPIRY_DAYS|pending_public_events\.rs::MAX_(STABLE_ID_LENGTH|COMMODITY_ID_LENGTH)|public_market_signal_sources\.rs::RATE_UNIT_MAX)$' -or
                 $pathAndName -match 'rust/crates/sxb-legacy-snapshot-import/src/legacy_participant_context\.rs::(UNIT_INTERVAL_MAX|QUANTITY_MAX)$' -or
                 $pathAndName -match 'src/main/java/org/sectorbourse/ui/PriceChartCalculationNativeAdapterV1\.java::MAX_RATIO_BITS$' -or
                 $pathAndName -match 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/LiveRuntimeOperationContextV1\.java::MAX_U32$'
