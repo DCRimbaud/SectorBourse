@@ -996,7 +996,7 @@ impl WalletShortTransactionCandidateV1 {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct WalletShortTransactionRecoveryV1 {
     data: WalletShortTransactionDataV1,
     spine: WalletEffectSpineV1<WalletShortTransactionCandidateV1>,
@@ -1009,7 +1009,7 @@ struct WalletShortTransactionRecoveryV1 {
 /// 单个 owner handle 的钱包短事务协调器。
 ///
 /// 至多保存一个 pending 或 recovery 记录；不包含集合、持久日志、文件或线程。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct WalletShortTransactionOwnerV1 {
     pending: Option<WalletEffectSpineV1<WalletShortTransactionCandidateV1>>,
     recovery: Option<WalletShortTransactionRecoveryV1>,

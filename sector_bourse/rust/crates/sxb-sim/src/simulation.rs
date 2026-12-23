@@ -3,7 +3,8 @@
 //! Crate：sxb-sim
 //!
 //! 职责：
-//!   驱动确定性状态机提交、故障检查点、追加式 WAL 持久化、轨迹 hash 累积和崩溃后的日志重放恢复。
+//!   驱动确定性状态机提交、故障检查点、追加式 WAL 持久化、轨迹 hash 累积、崩溃后的日志重放
+//!   恢复，以及供真实临时磁盘双槽存储使用的完整检查点编解码。
 //!
 //! 边界与不变量：
 //!   每步先在候选状态上执行转换和独立 oracle 校验，再写入持久日志；提交前故障保持旧状态，
@@ -21,22 +22,25 @@
 //! 线程与生命周期：
 //!   无后台线程或全局可变状态；单个 `Simulator` 由调用方串行持有，崩溃后必须恢复才能继续提交。
 //!
-//! 未验证项：
-//!   只验证进程内快照与追加日志的确定性回放，尚未接入生产状态机、真实磁盘或游戏宿主。
+//! 真实磁盘与宿主边界：
+//!   `encode_checkpoint`/`restore_checkpoint` 由 `HostEffectDiskStoreV1` 在真实系统临时目录中
+//!   原子发布和重开验证；该证据仍不等于游戏宿主、Campaign 存档或 B12 实机验收。
 //!
-//! 最近修改：2026-12-20 07:34:11 +08:00
+//! 最近修改：2026-12-23 05:51:37 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::clock::ControlledClock;
 use crate::command::{GeneratedCommand, GeneratedCommandKind};
 use crate::error::{MachineError, SimError};
 use crate::fault::{FaultInjector, FaultPlan, FaultPoint};
-use crate::hash::{hash_command, hash_state, HashDigest, TrajectoryHash};
+use crate::hash::{digest_parts, hash_command, hash_state, HashDigest, TrajectoryHash};
 use crate::journal::{parse_journal_record, prepare_journal_record, DurableStore, SnapshotRecord};
 use crate::oracle::{IndependentOracle, OracleContext, OracleViolation};
 use crate::rng::Seed;
 
 const GENERATED_COMMAND_VERSION: u8 = 1;
+const SIMULATOR_CHECKPOINT_VERSION: u8 = 1;
+const SIMULATOR_CHECKPOINT_HASH_DOMAIN: &[u8] = b"SXB_SIM_SIMULATOR_CHECKPOINT_V1";
 
 /// 可由仿真日志稳定编码、严格解码的命令契约。
 pub trait DeterministicCommand: Clone + Sized {
@@ -440,6 +444,117 @@ impl<M: DeterministicMachine> Simulator<M> {
         })
     }
 
+    /// 导出包含状态机、固定 seed、逻辑时钟、步号、状态/轨迹摘要和日志链头的完整检查点。
+    ///
+    /// 该格式只压缩已确认的内存日志，不设置业务状态容量上限；解码必须验证完整长度、
+    /// 状态规范重编码和内部 SHA-256。真实磁盘原子替换由外层存储负责。
+    pub fn encode_checkpoint(&self) -> Result<Vec<u8>, SimError> {
+        let state_bytes = encode_canonical_state(&self.machine)?;
+        let state_length = u64::try_from(state_bytes.len())
+            .map_err(|_| SimError::ArithmeticOverflow("checkpoint state length"))?;
+        let mut body = Vec::new();
+        body.push(SIMULATOR_CHECKPOINT_VERSION);
+        body.extend_from_slice(&self.seed.get().to_be_bytes());
+        body.extend_from_slice(&self.clock.now().to_be_bytes());
+        body.extend_from_slice(&self.last_step.to_be_bytes());
+        body.extend_from_slice(self.state_hash.as_bytes());
+        body.extend_from_slice(self.trajectory_hash.digest().as_bytes());
+        body.extend_from_slice(self.store.log_head().as_bytes());
+        body.extend_from_slice(&state_length.to_be_bytes());
+        body.extend_from_slice(&state_bytes);
+        let checksum = digest_parts(SIMULATOR_CHECKPOINT_HASH_DOMAIN, &[&body]);
+        body.extend_from_slice(checksum.as_bytes());
+        Ok(body)
+    }
+
+    /// 从完整检查点重建仿真器；任何截断、尾随字节、摘要不符或状态重编码漂移都失败关闭。
+    pub fn restore_checkpoint(bytes: &[u8], fault_plan: FaultPlan) -> Result<Self, SimError> {
+        const FIXED_BODY_BYTES: usize = 129;
+        if bytes.len() < FIXED_BODY_BYTES.saturating_add(32) {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint is truncated".to_owned(),
+            });
+        }
+        let checksum_offset = bytes.len().saturating_sub(32);
+        let body = bytes
+            .get(..checksum_offset)
+            .ok_or_else(|| SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint body is missing".to_owned(),
+            })?;
+        let stored_checksum = bytes
+            .get(checksum_offset..)
+            .and_then(|raw| <[u8; 32]>::try_from(raw).ok())
+            .map(HashDigest::from_bytes)
+            .ok_or_else(|| SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint checksum is truncated".to_owned(),
+            })?;
+        if digest_parts(SIMULATOR_CHECKPOINT_HASH_DOMAIN, &[body]) != stored_checksum {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint checksum mismatch".to_owned(),
+            });
+        }
+        let mut reader = CheckpointReader::new(body);
+        let version = reader.read_u8()?;
+        if version != SIMULATOR_CHECKPOINT_VERSION {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "unsupported simulator checkpoint version".to_owned(),
+            });
+        }
+        let seed = Seed::new(reader.read_u64()?);
+        let clock_now = reader.read_u64()?;
+        let last_step = reader.read_u64()?;
+        let state_hash = reader.read_hash()?;
+        let trajectory_hash = TrajectoryHash::from_digest(reader.read_hash()?);
+        let log_head = reader.read_hash()?;
+        let state_length_u64 = reader.read_u64()?;
+        let state_length = usize::try_from(state_length_u64)
+            .map_err(|_| SimError::ArithmeticOverflow("checkpoint state length exceeds usize"))?;
+        let state_bytes = reader.read_bytes(state_length)?.to_vec();
+        if reader.remaining() != 0 {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint has trailing bytes".to_owned(),
+            });
+        }
+        let machine = M::decode_state(&state_bytes).map_err(SimError::Machine)?;
+        let reencoded = encode_canonical_state(&machine)?;
+        if reencoded != state_bytes {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint state encoding is not canonical".to_owned(),
+            });
+        }
+        let recomputed_hash =
+            machine_state_hash(&machine, &reencoded).map_err(SimError::Machine)?;
+        if recomputed_hash != state_hash {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint state hash mismatch".to_owned(),
+            });
+        }
+        if last_step == 0 && trajectory_hash != TrajectoryHash::genesis(seed, state_hash) {
+            return Err(SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint genesis trajectory mismatch".to_owned(),
+            });
+        }
+        let snapshot = SnapshotRecord::new(
+            last_step,
+            clock_now,
+            &state_bytes,
+            state_hash,
+            trajectory_hash,
+            log_head,
+        )?;
+        Ok(Self {
+            seed,
+            clock: ControlledClock::new(clock_now),
+            machine,
+            state_hash,
+            trajectory_hash,
+            last_step,
+            store: DurableStore::new(snapshot),
+            faults: fault_plan.into_injector(),
+            crash: None,
+        })
+    }
+
     fn execute_inner<F>(&mut self, command: M::Command, verify: F) -> Result<StepReceipt, SimError>
     where
         F: FnOnce(
@@ -535,6 +650,65 @@ impl<M: DeterministicMachine> Simulator<M> {
     fn crash(&mut self, step: u64, point: FaultPoint) -> SimError {
         self.crash = Some(CrashRecord { step, point });
         SimError::FaultTriggered { step, point }
+    }
+}
+
+struct CheckpointReader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
+
+impl<'a> CheckpointReader<'a> {
+    const fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, offset: 0 }
+    }
+
+    const fn remaining(&self) -> usize {
+        self.bytes.len().saturating_sub(self.offset)
+    }
+
+    fn read_bytes(&mut self, length: usize) -> Result<&'a [u8], SimError> {
+        let end = self
+            .offset
+            .checked_add(length)
+            .ok_or(SimError::ArithmeticOverflow("checkpoint field offset"))?;
+        let value = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or_else(|| SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint field is truncated".to_owned(),
+            })?;
+        self.offset = end;
+        Ok(value)
+    }
+
+    fn read_u8(&mut self) -> Result<u8, SimError> {
+        self.read_bytes(1)?
+            .first()
+            .copied()
+            .ok_or_else(|| SimError::SnapshotCorrupt {
+                reason: "simulator checkpoint byte is missing".to_owned(),
+            })
+    }
+
+    fn read_u64(&mut self) -> Result<u64, SimError> {
+        let raw: [u8; 8] =
+            self.read_bytes(8)?
+                .try_into()
+                .map_err(|_| SimError::SnapshotCorrupt {
+                    reason: "simulator checkpoint u64 is truncated".to_owned(),
+                })?;
+        Ok(u64::from_be_bytes(raw))
+    }
+
+    fn read_hash(&mut self) -> Result<HashDigest, SimError> {
+        let raw: [u8; 32] =
+            self.read_bytes(32)?
+                .try_into()
+                .map_err(|_| SimError::SnapshotCorrupt {
+                    reason: "simulator checkpoint hash is truncated".to_owned(),
+                })?;
+        Ok(HashDigest::from_bytes(raw))
     }
 }
 

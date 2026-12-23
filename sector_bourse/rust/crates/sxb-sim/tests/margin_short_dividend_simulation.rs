@@ -8,8 +8,9 @@
 //!   保存/重载、坏哈希/截断拒绝和 1,000 游戏日多轮重载长稳。
 //!
 //! 边界与不变量：
-//!   测试只使用固定 seed、显式受控时钟、生产领域组合和独立守恒 oracle；不读取系统时间、随机源、
-//!   文件、游戏进程、JNI 或存档，不使用源码字符串断言，也不以被测同一函数充当期望值。
+//!   测试只使用固定 seed、显式受控时钟、生产领域组合和独立守恒 oracle；长稳重载使用独立系统
+//!   临时目录中的双槽真实文件并在结束时清理，不读取系统随机源、游戏进程、JNI 或正式存档，
+//!   不使用源码字符串断言，也不以被测同一函数充当期望值。
 //!
 //! 失败语义：
 //!   任一状态哈希、资金/预占/借券/风险方程、分红候选身份、回调幂等、恢复点或损坏拒绝偏差都会
@@ -19,27 +20,67 @@
 //!   所有仿真器和状态机均在单线程内串行创建、重载并消费，无共享全局状态或后台任务。
 //!
 //! 已知风险：
-//!   测试证明进程内确定性状态机、规范编码和固定故障计划；真实 Campaign 保存、宿主钱包 API、
+//!   测试证明真实临时磁盘检查点重开与确定性状态机；真实 Campaign 保存、宿主钱包 API、
 //!   跨进程崩溃和游戏内强平调度仍需宿主接线后的实机验收。
 //!
-//! 最近修改：2026-12-20 19:05:00 +08:00
+//! 最近修改：2026-12-23 05:51:37 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::error::Error;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use sxb_application::{WalletEffectCallbackOutcomeV1, WalletEffectStateV1};
+use sxb_application::{
+    WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1, WalletEffectStateV1,
+    WalletShortTransactionModeV1,
+};
 use sxb_ledger::{AccountCode, LedgerTransactionKind};
 use sxb_sim::{
     ControlledClock, DeterministicCommand, DeterministicMachine, DividendWalletFaultDirectiveV1,
     FaultPlan, FaultPoint, FinancingCommandV1, FinancingDomainMetrics, FinancingDomainState,
-    FinancingSimulationConfigV1, HashDigest, IndependentOracle, MarginShortDividendOracle,
-    OracleContext, Seed, SimError, Simulator, SplitMix64, StepReceipt, TrajectoryHash,
-    WalletEffectCommitModeV1, WalletEffectFaultPointV1,
+    FinancingSimulationConfigV1, HashDigest, HostEffectDiskStoreV1, IndependentOracle,
+    MarginShortDividendOracle, OracleContext, Seed, SimError, Simulator, SplitMix64, StepReceipt,
+    TrajectoryHash, WalletEffectCommitModeV1, WalletEffectFaultPointV1, WalletShortCommitModeV1,
 };
 use sxb_types::Money;
 
 type TestOutput<T> = Result<T, Box<dyn Error>>;
 type TestResult = TestOutput<()>;
+
+static NEXT_TEMPORARY_DIRECTORY: AtomicU64 = AtomicU64::new(1);
+
+struct TemporaryDirectory {
+    path: PathBuf,
+}
+
+impl TemporaryDirectory {
+    fn new() -> TestOutput<Self> {
+        let base = std::env::temp_dir();
+        loop {
+            let sequence = NEXT_TEMPORARY_DIRECTORY.fetch_add(1, Ordering::Relaxed);
+            let path = base.join(format!(
+                "sxb-financing-long-run-{}-{sequence}",
+                std::process::id()
+            ));
+            match fs::create_dir(&path) {
+                Ok(()) => return Ok(Self { path }),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.into()),
+            }
+        }
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TemporaryDirectory {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
+}
 
 #[derive(Debug, Eq, PartialEq)]
 struct MatrixOutcome {
@@ -1002,6 +1043,8 @@ struct LongRunOutcome {
     metrics: FinancingDomainMetrics,
     reload_count: u32,
     max_state_bytes: usize,
+    max_disk_files: usize,
+    max_disk_bytes: u64,
     committed_jobs: usize,
 }
 
@@ -1015,6 +1058,8 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
     let state = financing_state(seed, 1)?;
     let mut simulator =
         financing_simulator(seed, state, ControlledClock::new(0), FaultPlan::new())?;
+    let temporary_directory = TemporaryDirectory::new()?;
+    let store_root = temporary_directory.path().join("host-effect-store");
     let oracle = MarginShortDividendOracle::new();
     let mut logical_clock = 0_u64;
     let mut rng = SplitMix64::from_seed(Seed::new(seed ^ 0xa5a5_5a5a_1357_9bdf));
@@ -1023,6 +1068,8 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
     let mut next_reload_threshold = 0_usize;
     let mut reload_count = 0_u32;
     let mut max_state_bytes = encode_state(simulator.state()).len();
+    let mut max_disk_files = 0_usize;
+    let mut max_disk_bytes = 0_u64;
     let mut elapsed_days = 0_u64;
     let mut block_index = 0_u64;
     while elapsed_days < 1_000 {
@@ -1113,6 +1160,45 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
                 ),
             )?;
         }
+        if block_index.checked_rem(8) == Some(0) {
+            let request_id = format!("long-run-wallet-deposit-{block_index}");
+            let _ = execute_at_clock(
+                &mut simulator,
+                &mut logical_clock,
+                &oracle,
+                FinancingCommandV1::WalletShortPrepare {
+                    sequence: next_sequence(&mut sequence)?,
+                    request_id,
+                    account_index: 0,
+                    mode: WalletShortTransactionModeV1::Deposit,
+                    requested_minor_units: 1_000,
+                    observed_wallet_balance_minor_units: 10_000_000,
+                },
+            )?;
+            let status = simulator
+                .state()
+                .wallet_short_status()
+                .ok_or("long-run wallet short plan is missing")?;
+            let callback = WalletEffectCallbackV1::new(
+                status.operation_id().to_owned(),
+                status.attempt_id().to_owned(),
+                status.idempotency_token().to_owned(),
+                status.request_fingerprint().to_owned(),
+                WalletEffectCallbackOutcomeV1::Confirmed,
+            )?;
+            let _ = execute_at_clock(
+                &mut simulator,
+                &mut logical_clock,
+                &oracle,
+                FinancingCommandV1::WalletShortCompleteEffect {
+                    sequence: next_sequence(&mut sequence)?,
+                    callback,
+                    host_diagnostic_code: None,
+                    commit_mode: WalletShortCommitModeV1::RuntimeCommit,
+                },
+            )?;
+            assert!(simulator.state().wallet_short_status().is_none());
+        }
         if block_index.checked_rem(4) == Some(0) {
             let _ = execute_at_clock(
                 &mut simulator,
@@ -1152,12 +1238,21 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
             );
             oracle.verify_committed_state(&restored)?;
             if reload {
-                simulator = financing_simulator(
-                    seed,
-                    restored,
-                    ControlledClock::new(logical_clock),
-                    FaultPlan::new(),
-                )?;
+                let checkpoint = simulator.encode_checkpoint()?;
+                let mut store = HostEffectDiskStoreV1::open(store_root.as_path())?;
+                let _ = store.commit(&checkpoint)?;
+                let (files, bytes) = store.physical_stats()?;
+                max_disk_files = max_disk_files.max(files);
+                max_disk_bytes = max_disk_bytes.max(bytes);
+                let loaded = store
+                    .load()?
+                    .ok_or("long-run real-disk checkpoint is missing")?;
+                drop(store);
+                simulator = Simulator::restore_checkpoint(&loaded, FaultPlan::new())?;
+                assert_eq!(
+                    simulator.state().domain_state_hash(),
+                    restored.domain_state_hash()
+                );
                 reload_count = reload_count.checked_add(1).ok_or("reload count overflow")?;
             }
             next_reload_threshold = next_reload_threshold
@@ -1181,6 +1276,8 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
     assert_eq!(metrics.held_margin_entries, 0);
     assert_eq!(metrics.active_borrow_reservations, 0);
     assert_eq!(metrics.short_lots, 0);
+    assert!(simulator.state().wallet_short_status().is_none());
+    assert_eq!(simulator.state().wallet_short_trace_len(), 0);
 
     let mut committed_jobs = 0_usize;
     for job_id in simulator.state().jobs().keys() {
@@ -1207,6 +1304,8 @@ fn run_long_run(seed: u64, reload: bool) -> TestOutput<LongRunOutcome> {
         metrics,
         reload_count,
         max_state_bytes,
+        max_disk_files,
+        max_disk_bytes,
         committed_jobs,
     })
 }
@@ -1217,6 +1316,8 @@ fn thousand_day_multi_reload_preserves_state_and_growth() -> TestResult {
     let outcome = run_long_run(seed, true)?;
     assert_eq!(outcome.reload_count, 4);
     assert!(outcome.max_state_bytes > 10_000);
+    assert_eq!(outcome.max_disk_files, 4);
+    assert!(outcome.max_disk_bytes > 10_000);
     assert_eq!(outcome.committed_jobs, outcome.metrics.dividend_jobs);
     assert_ne!(outcome.state_hash, HashDigest::ZERO);
     Ok(())

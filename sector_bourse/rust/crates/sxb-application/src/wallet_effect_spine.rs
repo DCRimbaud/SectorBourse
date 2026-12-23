@@ -912,7 +912,7 @@ impl<E: Display + std::fmt::Debug> Error for WalletEffectCommitErrorV1<E> {}
 ///
 /// 实例不保存回调列表、成功后历史或多个操作槽；需要重试时必须由调用方以同一业务键和新的
 /// attemptNumber 创建新的短事务，新 attempt 必须复用原 operationId 与幂等 token。
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct WalletEffectSpineV1<C> {
     effect: WalletEffectCandidateV1,
     state: WalletEffectStateV1,

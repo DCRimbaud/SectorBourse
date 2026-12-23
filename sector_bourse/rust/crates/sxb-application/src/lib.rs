@@ -32,6 +32,7 @@ use sxb_statestore::AccountsPartV1;
 use sxb_types::GenerationId;
 
 mod account_valuation;
+mod automatic_monthly_report_effect;
 mod campaign_start_configuration;
 mod cash_buy_reservation_estimator;
 mod cash_order_ticket_factory;
@@ -149,6 +150,11 @@ mod wallet_short_transaction;
 pub use account_valuation::{
     account_unrealized_pnl_summary, AccountPnlPositionV1, AccountPnlSummaryV1,
     UnrealizedPnlDirectionV1,
+};
+pub use automatic_monthly_report_effect::{
+    AutomaticMonthlyReportClaimViewV1, AutomaticMonthlyReportEffectErrorCodeV1,
+    AutomaticMonthlyReportEffectErrorV1, AutomaticMonthlyReportEffectOwnerV1,
+    AutomaticMonthlyReportHostPlanV1, AutomaticMonthlyReportOutcomeV1,
 };
 pub use campaign_start_configuration::{
     CampaignStartConfigurationErrorV1, CampaignStartConfigurationV1,
