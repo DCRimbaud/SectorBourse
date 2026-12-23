@@ -4,9 +4,9 @@
 //!
 //! 职责：
 //!   显式组合唯一 `LiveMarketStateV1` 与 `LiveCashStockRuntimeV1`，以两者作为保证金、空头、
-//!   借券、费用、强平和结算状态 owner，串联月度分红投影、钱包候选冻结与
-//!   `WalletEffectSpineV1` 短事务，提供固定 seed、逻辑时钟、故障计划、规范保存和重载驱动的
-//!   确定性仿真状态机。
+//!   借券、费用、强平和结算状态 owner，串联自动月报唯一入账域、月度分红投影、钱包候选冻结、
+//!   `WalletEffectSpineV1` 与真实 `WalletShortTransactionOwnerV1`，提供固定 seed、逻辑时钟、
+//!   故障计划、规范保存和重载驱动的确定性仿真状态机。
 //!
 //! 边界与不变量：
 //!   所有真实金融状态转换都通过同一市场视图委托生产 runtime、市场推进协调器、月度投影和钱包
@@ -22,11 +22,11 @@
 //!   纯内存值对象，无全局可变状态、文件、系统时间、系统随机源、JNI 或游戏生命周期依赖。
 //!
 //! 已知风险：
-//!   受依赖写集限制，本模块直接依赖的生产组合为现金股票 live runtime、月度分红投影和钱包
-//!   effect spine；`sxb-corporate::DividendRuntimeOwnerV1` 的 NPC claim/支付账本 owner 未直接
-//!   接入，相关生产接线仍需由后续允许扩展依赖的切片验证。
+//!   自动月报通过 `AutomaticMonthlyReportEffectOwnerV1` 复用生产 `DividendRuntimeOwnerV1` 的
+//!   月度域 claim；显式分红公告/支付批次和月报 Java 写入失败恢复协议属于未冻结的 B02 合同，
+//!   不在本仿真状态机中补写。真实 Campaign 宿主动作与掉电仍归 B12。
 //!
-//! 最近修改：2026-12-20 18:20:00 +08:00
+//! 最近修改：2026-12-23 05:51:37 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,14 +48,20 @@ use crate::wallet_effect::{
     WalletEffectFaultPointV1, WalletEffectSimulationCommandV1, WalletEffectSimulatorV1,
 };
 use sxb_application::{
-    encode_live_cash_stock_snapshot, encode_live_market_state,
-    freeze_monthly_dividend_wallet_candidates, project_monthly_dividend_income,
-    LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1,
-    LiveMarketStateV1, LiveRuntimeError, MonthlyDividendMarkInputV1,
-    MonthlyDividendPositionInputV1, WalletEffectCallbackOutcomeV1, WalletEffectCandidateSourceV1,
-    WalletEffectCandidateV1, WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectRequestV1,
-    WalletEffectSpineV1, WalletEffectStateV1, DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM,
+    encode_live_cash_stock_snapshot, encode_live_market_state, AutomaticMonthlyReportEffectErrorV1,
+    AutomaticMonthlyReportEffectOwnerV1, AutomaticMonthlyReportHostPlanV1,
+    AutomaticMonthlyReportOutcomeV1, LiveAccountBootstrapV1, LiveCashStockConfigV1,
+    LiveCashStockRuntimeV1, LiveCashStockSnapshotV1, LiveMarketStateV1, LiveRuntimeError,
+    MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1, WalletEffectCallbackOutcomeV1,
+    WalletEffectCallbackV1, WalletEffectCandidateSourceV1, WalletEffectCandidateV1,
+    WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectRequestV1, WalletEffectSpineV1,
+    WalletEffectStateV1, WalletShortTransactionCommitErrorV1,
+    WalletShortTransactionCompensationOutcomeV1, WalletShortTransactionCompleteOutcomeV1,
+    WalletShortTransactionFenceV1, WalletShortTransactionModeV1, WalletShortTransactionOwnerV1,
+    WalletShortTransactionPreparationV1, WalletShortTransactionRequestV1,
+    WalletShortTransactionStatusKindV1, WalletShortTransactionStatusV1,
 };
+use sxb_ledger::CommitResult;
 use sxb_orders::{
     OrderCancelCommandV1, OrderReservationPolicyV1, OrderSide, OrderStatus,
     OrderSubmissionCommandV1, OrderType, PositionLotV1, TimeInForce,
@@ -63,10 +69,11 @@ use sxb_orders::{
 use sxb_types::{GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps};
 
 const FINANCING_COMMAND_VERSION: u8 = 1;
-const FINANCING_AUX_VERSION: u8 = 1;
-const FINANCING_STATE_VERSION: u8 = 2;
+const FINANCING_AUX_VERSION: u8 = 2;
+const FINANCING_STATE_VERSION: u8 = 3;
 const FINANCING_STATE_HASH_DOMAIN: &[u8] = b"SXB_SIM_FINANCING_STATE_V1";
 const FINANCING_AUX_HASH_DOMAIN: &[u8] = b"SXB_SIM_FINANCING_AUX_V1";
+const WALLET_SHORT_FENCE_HASH_DOMAIN: &[u8] = b"SXB_SIM_WALLET_SHORT_FENCE_STATE_V1";
 const ACCOUNT_COUNT: usize = 2;
 const INSTRUMENT_COUNT: usize = 2;
 const DEFAULT_INITIAL_DAY: u64 = 1;
@@ -214,6 +221,63 @@ pub struct DividendWalletFaultDirectiveV1 {
     pub step: u64,
     /// 在该动作步注入的钱包副作用检查点。
     pub point: WalletEffectFaultPointV1,
+}
+
+/// 钱包短事务在宿主确认后提交 Rust 账本候选时的确定性模式。
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum WalletShortCommitModeV1 {
+    /// 由生产 `WalletShortTransactionOwnerV1` 原子提交冻结候选。
+    RuntimeCommit,
+    /// 宿主已确认，但账本候选提交显式失败并进入恢复锁。
+    RejectAfterConfirmation,
+    /// 宿主已确认，但候选提交发生 panic 并由生产状态机捕获为恢复锁。
+    PanicAfterConfirmation,
+}
+
+impl WalletShortCommitModeV1 {
+    /// 返回稳定持久化名称。
+    #[must_use]
+    pub const fn persisted_name(self) -> &'static str {
+        match self {
+            Self::RuntimeCommit => "RUNTIME_COMMIT",
+            Self::RejectAfterConfirmation => "REJECT_AFTER_CONFIRMATION",
+            Self::PanicAfterConfirmation => "PANIC_AFTER_CONFIRMATION",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct WalletShortCompensationIdentityV1 {
+    pub(crate) compensation_id: String,
+    pub(crate) compensation_token: String,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum WalletShortTraceActionV1 {
+    Prepare {
+        sequence: u64,
+        request: WalletShortTransactionRequestV1,
+        base_fence: WalletShortTransactionFenceV1,
+    },
+    CompleteEffect {
+        current_fence: WalletShortTransactionFenceV1,
+        callback: WalletEffectCallbackV1,
+        host_diagnostic_code: Option<String>,
+        commit_mode: WalletShortCommitModeV1,
+    },
+    RequestCompensation,
+    CompleteCompensation {
+        compensation_id: String,
+        compensation_token: String,
+        callback: WalletEffectCallbackV1,
+        host_diagnostic_code: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct WalletShortTraceV1 {
+    pub(crate) actions: Vec<WalletShortTraceActionV1>,
+    pub(crate) last_compensation: Option<WalletShortCompensationIdentityV1>,
 }
 
 /// 保证金、空头、借券、强平与分红仿真的确定性命令。
@@ -384,6 +448,63 @@ pub enum FinancingCommandV1 {
         /// 分红任务身份。
         job_id: u64,
     },
+    /// 按宿主真实月界事实领取自动月报域并冻结钱包候选。
+    QueueMonthlyReport {
+        /// 稳定命令序号。
+        sequence: u64,
+        /// 账户索引。
+        account_index: u8,
+        /// 宿主报告的回调游戏日。
+        reporting_day: u64,
+        /// 是否首次观察到进入新月份。
+        month_boundary_observed: bool,
+        /// 钱包效果尝试序号。
+        attempt_number: u32,
+    },
+    /// 通过生产钱包短事务 owner 规划一次宿主动作。
+    WalletShortPrepare {
+        /// 稳定命令与仿真规划 fence 序号。
+        sequence: u64,
+        /// 请求稳定身份。
+        request_id: String,
+        /// 账户索引。
+        account_index: u8,
+        /// 钱包短事务模式。
+        mode: WalletShortTransactionModeV1,
+        /// 请求金额最小货币单位。
+        requested_minor_units: i64,
+        /// 宿主钱包观察余额最小货币单位。
+        observed_wallet_balance_minor_units: i64,
+    },
+    /// 向生产钱包短事务 owner 交付一次显式宿主结果。
+    WalletShortCompleteEffect {
+        /// 稳定命令序号。
+        sequence: u64,
+        /// 携带精确操作、尝试、幂等令牌和载荷指纹的回调。
+        callback: WalletEffectCallbackV1,
+        /// 可选宿主诊断码。
+        host_diagnostic_code: Option<String>,
+        /// 宿主确认后的候选提交模式。
+        commit_mode: WalletShortCommitModeV1,
+    },
+    /// 为已确认但未提交的钱包候选请求唯一一次显式补偿。
+    WalletShortRequestCompensation {
+        /// 稳定命令序号。
+        sequence: u64,
+    },
+    /// 记录生产钱包短事务 owner 发出的唯一一次补偿宿主结果。
+    WalletShortCompleteCompensation {
+        /// 稳定命令序号。
+        sequence: u64,
+        /// 生产 owner 发出的补偿身份。
+        compensation_id: String,
+        /// 生产 owner 发出的补偿幂等令牌。
+        compensation_token: String,
+        /// 补偿回调的精确身份与结果。
+        callback: WalletEffectCallbackV1,
+        /// 可选宿主诊断码。
+        host_diagnostic_code: Option<String>,
+    },
 }
 
 impl DeterministicCommand for FinancingCommandV1 {
@@ -547,6 +668,66 @@ impl DeterministicCommand for FinancingCommandV1 {
             }
             Self::WalletRecoverCrash { sequence, job_id } => {
                 encode_wallet_command(output, 16, *sequence, *job_id);
+            }
+            Self::QueueMonthlyReport {
+                sequence,
+                account_index,
+                reporting_day,
+                month_boundary_observed,
+                attempt_number,
+            } => {
+                output.push(17);
+                output.extend_from_slice(&sequence.to_be_bytes());
+                output.push(*account_index);
+                output.extend_from_slice(&reporting_day.to_be_bytes());
+                output.push(u8::from(*month_boundary_observed));
+                output.extend_from_slice(&attempt_number.to_be_bytes());
+            }
+            Self::WalletShortPrepare {
+                sequence,
+                request_id,
+                account_index,
+                mode,
+                requested_minor_units,
+                observed_wallet_balance_minor_units,
+            } => {
+                output.push(18);
+                output.extend_from_slice(&sequence.to_be_bytes());
+                encode_text(output, request_id);
+                output.push(*account_index);
+                output.push(wallet_short_mode_tag(*mode));
+                output.extend_from_slice(&requested_minor_units.to_be_bytes());
+                output.extend_from_slice(&observed_wallet_balance_minor_units.to_be_bytes());
+            }
+            Self::WalletShortCompleteEffect {
+                sequence,
+                callback,
+                host_diagnostic_code,
+                commit_mode,
+            } => {
+                output.push(19);
+                output.extend_from_slice(&sequence.to_be_bytes());
+                encode_callback(output, callback);
+                encode_optional_text(output, host_diagnostic_code.as_deref());
+                output.push(wallet_short_commit_mode_tag(*commit_mode));
+            }
+            Self::WalletShortRequestCompensation { sequence } => {
+                output.push(20);
+                output.extend_from_slice(&sequence.to_be_bytes());
+            }
+            Self::WalletShortCompleteCompensation {
+                sequence,
+                compensation_id,
+                compensation_token,
+                callback,
+                host_diagnostic_code,
+            } => {
+                output.push(21);
+                output.extend_from_slice(&sequence.to_be_bytes());
+                encode_text(output, compensation_id);
+                encode_text(output, compensation_token);
+                encode_callback(output, callback);
+                encode_optional_text(output, host_diagnostic_code.as_deref());
             }
         }
     }
@@ -768,6 +949,80 @@ impl DeterministicCommand for FinancingCommandV1 {
                 let (sequence, job_id) = decode_wallet_command_header(&mut cursor)?;
                 Self::WalletRecoverCrash { sequence, job_id }
             }
+            17 => {
+                let sequence = cursor.read_u64()?;
+                let account_index = cursor.read_u8()?;
+                validate_indices(account_index, 0)?;
+                let reporting_day = cursor.read_u64()?;
+                let month_boundary_observed = match cursor.read_u8()? {
+                    0 => false,
+                    1 => true,
+                    _ => {
+                        return Err(command_decode_error(
+                            "monthly report boundary flag must be zero or one",
+                        ))
+                    }
+                };
+                let attempt_number = cursor.read_u32()?;
+                if attempt_number == 0 {
+                    return Err(command_decode_error(
+                        "monthly report wallet attempt number must be positive",
+                    ));
+                }
+                Self::QueueMonthlyReport {
+                    sequence,
+                    account_index,
+                    reporting_day,
+                    month_boundary_observed,
+                    attempt_number,
+                }
+            }
+            18 => {
+                let sequence = cursor.read_u64()?;
+                let request_id = cursor.read_text()?;
+                let account_index = cursor.read_u8()?;
+                validate_indices(account_index, 0)?;
+                let mode = wallet_short_mode_from_tag(cursor.read_u8()?)?;
+                let requested_minor_units = cursor.read_i64()?;
+                let observed_wallet_balance_minor_units = cursor.read_i64()?;
+                Self::WalletShortPrepare {
+                    sequence,
+                    request_id,
+                    account_index,
+                    mode,
+                    requested_minor_units,
+                    observed_wallet_balance_minor_units,
+                }
+            }
+            19 => {
+                let sequence = cursor.read_u64()?;
+                let callback = decode_callback(&mut cursor)?;
+                let host_diagnostic_code = decode_optional_text(&mut cursor)?;
+                let commit_mode = wallet_short_commit_mode_from_tag(cursor.read_u8()?)?;
+                Self::WalletShortCompleteEffect {
+                    sequence,
+                    callback,
+                    host_diagnostic_code,
+                    commit_mode,
+                }
+            }
+            20 => Self::WalletShortRequestCompensation {
+                sequence: cursor.read_u64()?,
+            },
+            21 => {
+                let sequence = cursor.read_u64()?;
+                let compensation_id = cursor.read_text()?;
+                let compensation_token = cursor.read_text()?;
+                let callback = decode_callback(&mut cursor)?;
+                let host_diagnostic_code = decode_optional_text(&mut cursor)?;
+                Self::WalletShortCompleteCompensation {
+                    sequence,
+                    compensation_id,
+                    compensation_token,
+                    callback,
+                    host_diagnostic_code,
+                }
+            }
             _ => return Err(command_decode_error("unknown financing command kind")),
         };
         cursor.require_finished()?;
@@ -779,6 +1034,7 @@ impl DeterministicCommand for FinancingCommandV1 {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DividendJobSpecV1 {
     pub(crate) period_key: String,
+    pub(crate) reporting_day: u64,
     pub(crate) account_id: String,
     pub(crate) instrument_id: String,
     pub(crate) signed_units: i64,
@@ -795,6 +1051,12 @@ impl DividendJobSpecV1 {
     #[must_use]
     pub fn period_key(&self) -> &str {
         &self.period_key
+    }
+
+    /// 返回冻结时归属该周期的宿主报告日；时间加速下可迟于自然月末。
+    #[must_use]
+    pub const fn reporting_day(&self) -> u64 {
+        self.reporting_day
     }
 
     /// 返回外部钱包/仿真账户身份。
@@ -1026,6 +1288,9 @@ pub struct FinancingDomainState {
     next_job_id: u64,
     jobs: BTreeMap<u64, DividendJobRecordV1>,
     dividend_fault_template: Vec<DividendWalletFaultDirectiveV1>,
+    automatic_monthly_reports: AutomaticMonthlyReportEffectOwnerV1,
+    wallet_short_transactions: WalletShortTransactionOwnerV1,
+    wallet_short_trace: Option<WalletShortTraceV1>,
     domain_hash: HashDigest,
     encoded_state: OnceLock<Vec<u8>>,
 }
@@ -1048,6 +1313,11 @@ impl FinancingDomainState {
     pub fn initialize(config: FinancingSimulationConfigV1) -> Result<Self, MachineError> {
         let (runtime, market) = initialize_runtime(&config)?;
         let snapshot = prove_live_owners(&runtime, &market)?;
+        let automatic_monthly_reports = AutomaticMonthlyReportEffectOwnerV1::new(format!(
+            "financing-sim-dividend-{}",
+            config.seed.get()
+        ))
+        .map_err(|error| automatic_monthly_error("initialize monthly report owner", &error))?;
         let mut state = Self {
             seed: config.seed,
             runtime,
@@ -1056,6 +1326,9 @@ impl FinancingDomainState {
             next_job_id: 1,
             jobs: BTreeMap::new(),
             dividend_fault_template: normalize_fault_directives(config.dividend_fault_template)?,
+            automatic_monthly_reports,
+            wallet_short_transactions: WalletShortTransactionOwnerV1::default(),
+            wallet_short_trace: None,
             domain_hash: HashDigest::ZERO,
             encoded_state: OnceLock::new(),
         };
@@ -1109,6 +1382,44 @@ impl FinancingDomainState {
     #[must_use]
     pub fn dividend_fault_template(&self) -> &[DividendWalletFaultDirectiveV1] {
         &self.dividend_fault_template
+    }
+
+    /// 返回自动月报唯一入账域 owner。
+    #[must_use]
+    pub const fn automatic_monthly_reports(&self) -> &AutomaticMonthlyReportEffectOwnerV1 {
+        &self.automatic_monthly_reports
+    }
+
+    /// 返回当前生产钱包短事务 owner 的只读状态。
+    #[must_use]
+    pub fn wallet_short_status(&self) -> Option<WalletShortTransactionStatusV1> {
+        self.wallet_short_transactions.status()
+    }
+
+    /// 返回当前钱包短事务恢复轨迹动作数；无在途或恢复记录时为零。
+    #[must_use]
+    pub fn wallet_short_trace_len(&self) -> usize {
+        self.wallet_short_trace
+            .as_ref()
+            .map_or(0, |trace| trace.actions.len())
+    }
+
+    pub(crate) fn wallet_short_trace(&self) -> Option<&WalletShortTraceV1> {
+        self.wallet_short_trace.as_ref()
+    }
+
+    /// 返回最近一次生产 owner 发出的显式补偿身份。
+    #[must_use]
+    pub fn wallet_short_compensation_identity(&self) -> Option<(&str, &str)> {
+        self.wallet_short_trace
+            .as_ref()
+            .and_then(|trace| trace.last_compensation.as_ref())
+            .map(|identity| {
+                (
+                    identity.compensation_id.as_str(),
+                    identity.compensation_token.as_str(),
+                )
+            })
     }
 
     /// 返回当前状态规范编码字节数。
@@ -1245,11 +1556,16 @@ impl FinancingDomainState {
 
     fn refresh(&mut self) -> Result<(), MachineError> {
         let snapshot = prove_live_owners(&self.runtime, &self.market)?;
+        let monthly_state_json = self.automatic_monthly_reports.encode().map_err(|error| {
+            automatic_monthly_error("encode automatic monthly report owner", &error)
+        })?;
         let aux = encode_aux(
             self.seed,
             self.next_job_id,
             &self.dividend_fault_template,
             &self.jobs,
+            &monthly_state_json,
+            self.wallet_short_trace.as_ref(),
         )?;
         let aux_hash = digest_parts(FINANCING_AUX_HASH_DOMAIN, &[&aux]);
         let snapshot_hash = snapshot.state_hash();
@@ -1274,11 +1590,16 @@ impl FinancingDomainState {
     }
 
     fn encode_state_bytes(&self) -> Result<Vec<u8>, MachineError> {
+        let monthly_state_json = self.automatic_monthly_reports.encode().map_err(|error| {
+            automatic_monthly_error("encode automatic monthly report owner", &error)
+        })?;
         let aux = encode_aux(
             self.seed,
             self.next_job_id,
             &self.dividend_fault_template,
             &self.jobs,
+            &monthly_state_json,
+            self.wallet_short_trace.as_ref(),
         )?;
         let market_json = encode_live_market_state(&self.market)
             .map_err(|error| state_error(format!("encode live market state failed: {error}")))?;
@@ -1476,49 +1797,18 @@ impl FinancingDomainState {
                 period_index,
                 attempt_number,
             } => {
-                if *attempt_number == 0 {
-                    return Err(command_error(
-                        "dividend wallet attempt number must be positive",
-                    ));
-                }
                 let account_id = account_id(*account_index)?;
-                let period_key = format!("dividend-period-{period_index:016x}");
-                let candidates = build_monthly_dividend_candidates(
-                    &self.snapshot,
-                    &self.market,
+                let reporting_day = period_index
+                    .checked_add(1)
+                    .and_then(|value| value.checked_mul(30))
+                    .ok_or_else(|| command_error("monthly report boundary day overflow"))?;
+                let plan = self.claim_automatic_monthly_report(
                     account_id,
-                    &period_key,
+                    reporting_day,
+                    true,
                     *attempt_number,
                 )?;
-                for (spec, candidate) in candidates {
-                    let existing = self.jobs.values().find(|job| {
-                        job.candidate.operation_id() == candidate.operation_id()
-                            || job.candidate.business_key() == candidate.business_key()
-                    });
-                    if let Some(existing) = existing {
-                        if existing.spec == spec && existing.candidate == candidate {
-                            continue;
-                        }
-                        return Err(state_error(format!(
-                            "dividend identity {} conflicts with an existing job",
-                            candidate.business_key()
-                        )));
-                    }
-                    let job_id = self.next_job_id;
-                    self.next_job_id = self
-                        .next_job_id
-                        .checked_add(1)
-                        .ok_or_else(|| state_error("dividend job identity overflow"))?;
-                    self.jobs.insert(
-                        job_id,
-                        DividendJobRecordV1 {
-                            spec,
-                            candidate,
-                            faults: self.dividend_fault_template.clone(),
-                            actions: Vec::new(),
-                        },
-                    );
-                }
+                self.enqueue_monthly_report_jobs(&plan, *attempt_number)?;
             }
             FinancingCommandV1::WalletRequestHostEffect {
                 sequence: _,
@@ -1579,6 +1869,69 @@ impl FinancingDomainState {
                 let action = WalletEffectSimulationCommandV1::RecoverFromCrash;
                 self.apply_wallet_action(*job_id, action)?;
             }
+            FinancingCommandV1::QueueMonthlyReport {
+                sequence: _,
+                account_index,
+                reporting_day,
+                month_boundary_observed,
+                attempt_number,
+            } => {
+                let account_id = account_id(*account_index)?;
+                let plan = self.claim_automatic_monthly_report(
+                    account_id,
+                    *reporting_day,
+                    *month_boundary_observed,
+                    *attempt_number,
+                )?;
+                self.enqueue_monthly_report_jobs(&plan, *attempt_number)?;
+            }
+            FinancingCommandV1::WalletShortPrepare {
+                sequence,
+                request_id,
+                account_index,
+                mode,
+                requested_minor_units,
+                observed_wallet_balance_minor_units,
+            } => {
+                let account_id = account_id(*account_index)?;
+                self.prepare_wallet_short_transaction(
+                    *sequence,
+                    request_id,
+                    account_id,
+                    *mode,
+                    *requested_minor_units,
+                    *observed_wallet_balance_minor_units,
+                )?;
+            }
+            FinancingCommandV1::WalletShortCompleteEffect {
+                sequence: _,
+                callback,
+                host_diagnostic_code,
+                commit_mode,
+            } => {
+                self.complete_wallet_short_effect(
+                    callback,
+                    host_diagnostic_code.as_deref(),
+                    *commit_mode,
+                )?;
+            }
+            FinancingCommandV1::WalletShortRequestCompensation { sequence: _ } => {
+                self.request_wallet_short_compensation()?;
+            }
+            FinancingCommandV1::WalletShortCompleteCompensation {
+                sequence: _,
+                compensation_id,
+                compensation_token,
+                callback,
+                host_diagnostic_code,
+            } => {
+                self.complete_wallet_short_compensation(
+                    compensation_id,
+                    compensation_token,
+                    callback,
+                    host_diagnostic_code.as_deref(),
+                )?;
+            }
         }
         Ok(())
     }
@@ -1597,6 +1950,485 @@ impl FinancingDomainState {
             .execute(action.clone())
             .map_err(|error| wallet_sim_error("execute dividend wallet action", error))?;
         job.actions.push(action);
+        Ok(())
+    }
+
+    fn claim_automatic_monthly_report(
+        &mut self,
+        account_id: &str,
+        reporting_day: u64,
+        month_boundary_observed: bool,
+        attempt_number: u32,
+    ) -> Result<AutomaticMonthlyReportHostPlanV1, MachineError> {
+        if attempt_number == 0 {
+            return Err(command_error(
+                "dividend wallet attempt number must be positive",
+            ));
+        }
+        let (positions, marks) =
+            monthly_projection_inputs(&self.snapshot, &self.market, account_id)?;
+        self.automatic_monthly_reports
+            .claim_and_freeze(
+                account_id,
+                reporting_day,
+                month_boundary_observed,
+                &positions,
+                &marks,
+                attempt_number,
+            )
+            .map_err(|error| automatic_monthly_error("claim automatic monthly report", &error))
+    }
+
+    fn enqueue_monthly_report_jobs(
+        &mut self,
+        plan: &AutomaticMonthlyReportHostPlanV1,
+        attempt_number: u32,
+    ) -> Result<(), MachineError> {
+        if !plan.host_write_required() {
+            return Ok(());
+        }
+        let jobs = dividend_jobs_from_plan(plan, attempt_number)?;
+        for (spec, candidate) in jobs {
+            let existing = self.jobs.values().find(|job| {
+                job.candidate.operation_id() == candidate.operation_id()
+                    || job.candidate.business_key() == candidate.business_key()
+            });
+            if let Some(existing) = existing {
+                if existing.spec == spec && existing.candidate == candidate {
+                    continue;
+                }
+                return Err(state_error(format!(
+                    "dividend identity {} conflicts with an existing job",
+                    candidate.business_key()
+                )));
+            }
+            let job_id = self.next_job_id;
+            self.next_job_id = self
+                .next_job_id
+                .checked_add(1)
+                .ok_or_else(|| state_error("dividend job identity overflow"))?;
+            self.jobs.insert(
+                job_id,
+                DividendJobRecordV1 {
+                    spec,
+                    candidate,
+                    faults: self.dividend_fault_template.clone(),
+                    actions: Vec::new(),
+                },
+            );
+        }
+        Ok(())
+    }
+
+    fn prepare_wallet_short_transaction(
+        &mut self,
+        sequence: u64,
+        request_id: &str,
+        account_id: &str,
+        mode: WalletShortTransactionModeV1,
+        requested_minor_units: i64,
+        observed_wallet_balance_minor_units: i64,
+    ) -> Result<(), MachineError> {
+        let request = WalletShortTransactionRequestV1::new(
+            request_id.to_owned(),
+            account_id.to_owned(),
+            mode,
+            Money::from_minor_units(requested_minor_units),
+            Money::from_minor_units(observed_wallet_balance_minor_units),
+        )
+        .map_err(|error| wallet_short_error("create wallet short transaction request", &error))?;
+        let runtime_snapshot = self.runtime.capture_snapshot().map_err(|error| {
+            live_error_text("capture runtime snapshot for wallet short fence", error)
+        })?;
+        let fence_state_hash = digest_parts(
+            WALLET_SHORT_FENCE_HASH_DOMAIN,
+            &[
+                runtime_snapshot.state_hash().as_bytes(),
+                self.market.state_hash().as_bytes(),
+            ],
+        )
+        .to_hex();
+        let fence = WalletShortTransactionFenceV1::new(
+            self.runtime.generation_id().to_string(),
+            sequence,
+            self.market.clock().day_id(),
+            self.market.view().local_tick(),
+            self.market.ledger_tick(),
+            fence_state_hash,
+        )
+        .map_err(|error| wallet_short_error("create wallet short transaction fence", &error))?;
+        let outcome = self
+            .wallet_short_transactions
+            .prepare(
+                &self.runtime,
+                self.market.view(),
+                request.clone(),
+                fence.clone(),
+            )
+            .map_err(|error| wallet_short_error("prepare wallet short transaction", &error))?;
+        if matches!(outcome, WalletShortTransactionPreparationV1::Plan(_)) {
+            if self.wallet_short_trace.is_some() {
+                return Err(state_error(
+                    "wallet short transaction planned while an older recovery trace exists",
+                ));
+            }
+            self.wallet_short_trace = Some(WalletShortTraceV1 {
+                actions: vec![WalletShortTraceActionV1::Prepare {
+                    sequence,
+                    request,
+                    base_fence: fence,
+                }],
+                last_compensation: None,
+            });
+        }
+        Ok(())
+    }
+
+    fn complete_wallet_short_effect(
+        &mut self,
+        callback: &WalletEffectCallbackV1,
+        host_diagnostic_code: Option<&str>,
+        commit_mode: WalletShortCommitModeV1,
+    ) -> Result<(), MachineError> {
+        let trace = self.wallet_short_trace.as_ref().ok_or_else(|| {
+            state_error("wallet short transaction completion requires an active trace")
+        })?;
+        let (request, base_fence) = wallet_short_trace_request(trace)?;
+        let current_fence = current_wallet_short_fence(&base_fence, &self.runtime, &self.market)?;
+        let before_status = self.wallet_short_transactions.status();
+        let runtime_before = self.runtime.clone();
+        let market_before = self.market.clone();
+        let outcome = self
+            .wallet_short_transactions
+            .complete_effect(
+                &self.runtime,
+                &request,
+                &current_fence,
+                callback,
+                host_diagnostic_code,
+                |effect, candidate| match commit_mode {
+                    WalletShortCommitModeV1::RuntimeCommit => {
+                        if candidate.base_fence() != &current_fence {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-STALE-PLAN",
+                                "wallet plan fence differs from the current committed observation",
+                            ));
+                        }
+                        if candidate.request() != &request {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-REQUEST-MISMATCH",
+                                "wallet candidate request changed before completion",
+                            ));
+                        }
+                        let mut candidate_runtime = runtime_before.clone();
+                        let ledger_result = candidate_runtime
+                            .commit_wallet_short_transactions(
+                                candidate.transactions(),
+                                market_before.view(),
+                            )
+                            .map_err(|error| {
+                                WalletShortTransactionCommitErrorV1::new(
+                                    "SXB-WALLET-LEDGER-COMMIT",
+                                    error
+                                        .diagnostic()
+                                        .unwrap_or("wallet short transaction commit failed"),
+                                )
+                            })?;
+                        if ledger_result != CommitResult::Committed {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-COMMIT-REPLAY",
+                                "fresh wallet candidate was already committed",
+                            ));
+                        }
+                        let _ = candidate
+                            .applied_result(effect, &candidate_runtime)
+                            .map_err(|error| {
+                                WalletShortTransactionCommitErrorV1::new(
+                                    error.code(),
+                                    error.diagnostic(),
+                                )
+                            })?;
+                        Ok(candidate_runtime)
+                    }
+                    WalletShortCommitModeV1::RejectAfterConfirmation => {
+                        Err(WalletShortTransactionCommitErrorV1::new(
+                            "SXB-WALLET-SIMULATED-REJECT",
+                            "simulated post-confirmation wallet ledger rejection",
+                        ))
+                    }
+                    WalletShortCommitModeV1::PanicAfterConfirmation => {
+                        simulate_wallet_short_commit_panic()
+                    }
+                },
+            )
+            .map_err(|error| {
+                wallet_short_error("complete wallet short transaction effect", &error)
+            })?;
+        match outcome {
+            WalletShortTransactionCompleteOutcomeV1::Applied(runtime) => {
+                self.runtime = runtime;
+                self.wallet_short_trace = None;
+            }
+            WalletShortTransactionCompleteOutcomeV1::Replayed(_) => {
+                self.wallet_short_trace = None;
+            }
+            WalletShortTransactionCompleteOutcomeV1::FailedNoSideEffect(_) => {
+                self.wallet_short_trace = None;
+            }
+            WalletShortTransactionCompleteOutcomeV1::RecoveryRequired(_) => {
+                let after_status = self.wallet_short_transactions.status();
+                let should_record = wallet_short_effect_action_changed(
+                    before_status.as_ref(),
+                    after_status.as_ref(),
+                );
+                if should_record {
+                    let trace = self
+                        .wallet_short_trace
+                        .as_mut()
+                        .ok_or_else(|| state_error("wallet short recovery trace disappeared"))?;
+                    trace
+                        .actions
+                        .push(WalletShortTraceActionV1::CompleteEffect {
+                            current_fence,
+                            callback: callback.clone(),
+                            host_diagnostic_code: host_diagnostic_code.map(str::to_owned),
+                            commit_mode,
+                        });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn request_wallet_short_compensation(&mut self) -> Result<(), MachineError> {
+        let status = self.wallet_short_transactions.status().ok_or_else(|| {
+            state_error("wallet short compensation requires an active recovery record")
+        })?;
+        let outcome = self
+            .wallet_short_transactions
+            .request_compensation(
+                &self.runtime,
+                status.operation_id(),
+                status.attempt_id(),
+                status.idempotency_token(),
+                status.request_fingerprint(),
+            )
+            .map_err(|error| {
+                wallet_short_error("request wallet short transaction compensation", &error)
+            })?;
+        if let WalletShortTransactionCompensationOutcomeV1::Dispatch(dispatch) = outcome {
+            let trace = self.wallet_short_trace.as_mut().ok_or_else(|| {
+                state_error("wallet short compensation dispatch lacks a recovery trace")
+            })?;
+            trace.last_compensation = Some(WalletShortCompensationIdentityV1 {
+                compensation_id: dispatch.compensation_id().to_owned(),
+                compensation_token: dispatch.compensation_token().to_owned(),
+            });
+            trace
+                .actions
+                .push(WalletShortTraceActionV1::RequestCompensation);
+        }
+        Ok(())
+    }
+
+    fn complete_wallet_short_compensation(
+        &mut self,
+        compensation_id: &str,
+        compensation_token: &str,
+        callback: &WalletEffectCallbackV1,
+        host_diagnostic_code: Option<&str>,
+    ) -> Result<(), MachineError> {
+        let status = self.wallet_short_transactions.status().ok_or_else(|| {
+            state_error("wallet short compensation completion requires recovery state")
+        })?;
+        let before_status = status.clone();
+        let result = self
+            .wallet_short_transactions
+            .complete_compensation(
+                &self.runtime,
+                status.operation_id(),
+                status.attempt_id(),
+                status.idempotency_token(),
+                status.request_fingerprint(),
+                compensation_id,
+                compensation_token,
+                callback,
+                host_diagnostic_code,
+            )
+            .map_err(|error| {
+                wallet_short_error("complete wallet short transaction compensation", &error)
+            })?;
+        let trace = self.wallet_short_trace.as_mut().ok_or_else(|| {
+            state_error("wallet short compensation completion lacks recovery trace")
+        })?;
+        let already_recorded = trace.actions.iter().any(|action| {
+            matches!(
+                action,
+                WalletShortTraceActionV1::CompleteCompensation { .. }
+            )
+        });
+        if !already_recorded
+            || before_status.compensation_applied() != result.compensation_applied()
+        {
+            trace
+                .actions
+                .push(WalletShortTraceActionV1::CompleteCompensation {
+                    compensation_id: compensation_id.to_owned(),
+                    compensation_token: compensation_token.to_owned(),
+                    callback: callback.clone(),
+                    host_diagnostic_code: host_diagnostic_code.map(str::to_owned),
+                });
+        }
+        Ok(())
+    }
+
+    fn restore_wallet_short_owner_from_trace(
+        &mut self,
+        trace: &WalletShortTraceV1,
+    ) -> Result<(), MachineError> {
+        let mut owner = WalletShortTransactionOwnerV1::default();
+        let mut request_and_fence = None;
+        let mut rebuilt_compensation = None;
+        for (index, action) in trace.actions.iter().enumerate() {
+            match action {
+                WalletShortTraceActionV1::Prepare {
+                    sequence: _,
+                    request,
+                    base_fence,
+                } => {
+                    if index != 0 || request_and_fence.is_some() {
+                        return Err(state_error(
+                            "wallet short trace prepare action is not the unique first action",
+                        ));
+                    }
+                    let outcome = owner
+                        .prepare(
+                            &self.runtime,
+                            self.market.view(),
+                            request.clone(),
+                            base_fence.clone(),
+                        )
+                        .map_err(|error| {
+                            wallet_short_error("replay wallet short prepare", &error)
+                        })?;
+                    if !matches!(outcome, WalletShortTransactionPreparationV1::Plan(_)) {
+                        return Err(state_error(
+                            "stored wallet short prepare trace did not reproduce a plan",
+                        ));
+                    }
+                    request_and_fence = Some((request.clone(), base_fence.clone()));
+                }
+                WalletShortTraceActionV1::CompleteEffect {
+                    current_fence,
+                    callback,
+                    host_diagnostic_code,
+                    commit_mode: _,
+                } => {
+                    let (request, _) = request_and_fence.as_ref().ok_or_else(|| {
+                        state_error("wallet short completion trace lacks prepared request")
+                    })?;
+                    let outcome = owner
+                        .complete_effect::<LiveCashStockRuntimeV1>(
+                            &self.runtime,
+                            request,
+                            current_fence,
+                            callback,
+                            host_diagnostic_code.as_deref(),
+                            |_, _| {
+                                Err(WalletShortTransactionCommitErrorV1::new(
+                                    "SXB-WALLET-RECOVERY-REPLAY",
+                                    "replayed recovery completion remains fail closed",
+                                ))
+                            },
+                        )
+                        .map_err(|error| {
+                            wallet_short_error("replay wallet short completion", &error)
+                        })?;
+                    if !matches!(
+                        outcome,
+                        WalletShortTransactionCompleteOutcomeV1::RecoveryRequired(_)
+                    ) {
+                        return Err(state_error(
+                            "stored wallet short completion trace did not reproduce recovery lock",
+                        ));
+                    }
+                }
+                WalletShortTraceActionV1::RequestCompensation => {
+                    let status = owner.status().ok_or_else(|| {
+                        state_error("wallet short compensation trace lacks recovery status")
+                    })?;
+                    let outcome = owner
+                        .request_compensation(
+                            &self.runtime,
+                            status.operation_id(),
+                            status.attempt_id(),
+                            status.idempotency_token(),
+                            status.request_fingerprint(),
+                        )
+                        .map_err(|error| {
+                            wallet_short_error("replay wallet short compensation request", &error)
+                        })?;
+                    match outcome {
+                        WalletShortTransactionCompensationOutcomeV1::Dispatch(dispatch) => {
+                            rebuilt_compensation = Some(WalletShortCompensationIdentityV1 {
+                                compensation_id: dispatch.compensation_id().to_owned(),
+                                compensation_token: dispatch.compensation_token().to_owned(),
+                            });
+                        }
+                        WalletShortTransactionCompensationOutcomeV1::RecoveryRequired(_) => {
+                            return Err(state_error(
+                                "stored wallet compensation request did not dispatch once",
+                            ));
+                        }
+                    }
+                }
+                WalletShortTraceActionV1::CompleteCompensation {
+                    compensation_id,
+                    compensation_token,
+                    callback,
+                    host_diagnostic_code,
+                } => {
+                    let status = owner.status().ok_or_else(|| {
+                        state_error("wallet short compensation completion lacks recovery status")
+                    })?;
+                    let _ = owner
+                        .complete_compensation(
+                            &self.runtime,
+                            status.operation_id(),
+                            status.attempt_id(),
+                            status.idempotency_token(),
+                            status.request_fingerprint(),
+                            compensation_id,
+                            compensation_token,
+                            callback,
+                            host_diagnostic_code.as_deref(),
+                        )
+                        .map_err(|error| {
+                            wallet_short_error(
+                                "replay wallet short compensation completion",
+                                &error,
+                            )
+                        })?;
+                }
+            }
+        }
+        let has_compensation_request = trace
+            .actions
+            .iter()
+            .any(|action| matches!(action, WalletShortTraceActionV1::RequestCompensation));
+        if has_compensation_request != trace.last_compensation.is_some()
+            || rebuilt_compensation != trace.last_compensation
+        {
+            return Err(state_error(
+                "wallet short trace compensation identity does not replay",
+            ));
+        }
+        if owner.status().is_none() {
+            return Err(state_error(
+                "stored nonempty wallet short trace did not reproduce pending or recovery state",
+            ));
+        }
+        self.wallet_short_transactions = owner;
         Ok(())
     }
 }
@@ -1878,13 +2710,17 @@ fn resolve_borrow_id(
         .ok_or_else(|| command_error("borrow ordinal is outside active short contracts"))
 }
 
-fn build_monthly_dividend_candidates(
+fn monthly_projection_inputs(
     snapshot: &LiveCashStockSnapshotV1,
     market: &LiveMarketStateV1,
     account_id: &str,
-    period_key: &str,
-    attempt_number: u32,
-) -> Result<Vec<(DividendJobSpecV1, WalletEffectCandidateV1)>, MachineError> {
+) -> Result<
+    (
+        Vec<MonthlyDividendPositionInputV1>,
+        Vec<MonthlyDividendMarkInputV1>,
+    ),
+    MachineError,
+> {
     let mut signed_positions = BTreeMap::<String, i64>::new();
     if let Some(account) = snapshot.positions().accounts().get(account_id) {
         for lot in account.lots() {
@@ -1914,7 +2750,7 @@ fn build_monthly_dividend_candidates(
     }
     signed_positions.retain(|_, units| *units != 0);
     if signed_positions.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), Vec::new()));
     }
     let mut positions = Vec::with_capacity(signed_positions.len());
     let mut marks = Vec::with_capacity(signed_positions.len());
@@ -1932,26 +2768,21 @@ fn build_monthly_dividend_candidates(
             price_raw: quote.clean_mark().raw(),
         });
     }
-    let projection =
-        project_monthly_dividend_income(&positions, &marks, DEFAULT_MONTHLY_DIVIDEND_YIELD_PPM)
-            .map_err(|error| {
-                state_error(format!(
-                    "monthly dividend projection failed: {}",
-                    error.diagnostic_code()
-                ))
-            })?;
-    let frozen = freeze_monthly_dividend_wallet_candidates(
-        &projection,
-        period_key,
-        account_id,
-        attempt_number,
-    )
-    .map_err(|error| {
-        state_error(format!(
-            "monthly dividend wallet freeze failed: {}",
-            error.diagnostic_code()
-        ))
-    })?;
+    Ok((positions, marks))
+}
+
+fn dividend_jobs_from_plan(
+    plan: &AutomaticMonthlyReportHostPlanV1,
+    attempt_number: u32,
+) -> Result<Vec<(DividendJobSpecV1, WalletEffectCandidateV1)>, MachineError> {
+    if plan.outcome() != AutomaticMonthlyReportOutcomeV1::Applied || !plan.host_write_required() {
+        return Err(state_error(
+            "monthly report host write plan is not a fresh applied effect",
+        ));
+    }
+    let period_key = format!("dividend-period-{:016x}", plan.period());
+    let projection = plan.projection();
+    let frozen = plan.candidates();
     let mut mapped = Vec::with_capacity(frozen.len());
     for line in &projection.lines {
         let direction = if line.payable {
@@ -1960,9 +2791,9 @@ fn build_monthly_dividend_candidates(
             WalletEffectDirectionV1::CreditWallet
         };
         let source = WalletEffectCandidateSourceV1::MonthlyReportDividend {
-            period_key: period_key.to_owned(),
+            period_key: period_key.clone(),
             instrument_id: line.instrument_id.clone(),
-            account_id: account_id.to_owned(),
+            account_id: plan.account_id().to_owned(),
             direction,
             amount: Money::from_minor_units(line.amount_minor_units),
             attempt_number,
@@ -1972,14 +2803,15 @@ fn build_monthly_dividend_candidates(
             .map_err(|error| wallet_error("map monthly dividend source", error))?
             .freeze()
             .map_err(|error| wallet_error("map monthly dividend candidate", error))?;
-        if !frozen.iter().any(|item| item == &candidate) {
+        if !frozen.contains(&candidate) {
             return Err(state_error(
                 "frozen monthly dividend batch omitted a projected line",
             ));
         }
         let spec = DividendJobSpecV1 {
-            period_key: period_key.to_owned(),
-            account_id: account_id.to_owned(),
+            period_key: period_key.clone(),
+            reporting_day: plan.reporting_day(),
+            account_id: candidate.account_id().to_owned(),
             instrument_id: line.instrument_id.clone(),
             signed_units: line.signed_units,
             clean_mark_raw: line.clean_mark_raw,
@@ -1998,6 +2830,80 @@ fn build_monthly_dividend_candidates(
     }
     mapped.sort_by(|left, right| left.1.business_key().cmp(right.1.business_key()));
     Ok(mapped)
+}
+
+fn wallet_short_trace_request(
+    trace: &WalletShortTraceV1,
+) -> Result<
+    (
+        WalletShortTransactionRequestV1,
+        WalletShortTransactionFenceV1,
+    ),
+    MachineError,
+> {
+    match trace.actions.first() {
+        Some(WalletShortTraceActionV1::Prepare {
+            request,
+            base_fence,
+            ..
+        }) => Ok((request.clone(), base_fence.clone())),
+        _ => Err(state_error(
+            "wallet short trace does not start with a frozen prepare action",
+        )),
+    }
+}
+
+fn current_wallet_short_fence(
+    base_fence: &WalletShortTransactionFenceV1,
+    runtime: &LiveCashStockRuntimeV1,
+    market: &LiveMarketStateV1,
+) -> Result<WalletShortTransactionFenceV1, MachineError> {
+    let snapshot = runtime
+        .capture_snapshot()
+        .map_err(|error| live_error_text("capture wallet short current runtime snapshot", error))?;
+    let fence_state_hash = digest_parts(
+        WALLET_SHORT_FENCE_HASH_DOMAIN,
+        &[
+            snapshot.state_hash().as_bytes(),
+            market.state_hash().as_bytes(),
+        ],
+    )
+    .to_hex();
+    WalletShortTransactionFenceV1::new(
+        runtime.generation_id().to_string(),
+        base_fence.sequence(),
+        market.clock().day_id(),
+        market.view().local_tick(),
+        market.ledger_tick(),
+        fence_state_hash,
+    )
+    .map_err(|error| wallet_short_error("create current wallet short fence", &error))
+}
+
+fn wallet_short_effect_action_changed(
+    before: Option<&WalletShortTransactionStatusV1>,
+    after: Option<&WalletShortTransactionStatusV1>,
+) -> bool {
+    match (before, after) {
+        (Some(before), Some(after))
+            if before.kind() == WalletShortTransactionStatusKindV1::HostEffectPending
+                && after.kind() == WalletShortTransactionStatusKindV1::RecoveryRequired =>
+        {
+            true
+        }
+        (Some(before), Some(after))
+            if before.kind() == WalletShortTransactionStatusKindV1::RecoveryRequired
+                && after.kind() == WalletShortTransactionStatusKindV1::RecoveryRequired =>
+        {
+            before.compensation_allowed() != after.compensation_allowed()
+        }
+        _ => false,
+    }
+}
+
+#[allow(clippy::panic)]
+fn simulate_wallet_short_commit_panic<T>() -> Result<T, WalletShortTransactionCommitErrorV1> {
+    panic!("simulated post-confirmation wallet short transaction panic")
 }
 
 fn build_job_wallet_simulator(
@@ -2125,18 +3031,29 @@ fn decode_financing_state(bytes: &[u8]) -> Result<FinancingDomainState, MachineE
     let stored_hash = cursor.read_hash()?;
     cursor.require_finished()?;
     let (runtime, market, snapshot) = decode_live_owners(market_json, runtime_json)?;
-    let (seed, next_job_id, fault_template, jobs) = decode_aux(aux_bytes)?;
+    let aux = decode_aux(aux_bytes)?;
+    let automatic_monthly_reports =
+        AutomaticMonthlyReportEffectOwnerV1::decode(&aux.monthly_state_json).map_err(|error| {
+            automatic_monthly_error("decode automatic monthly report owner", &error)
+        })?;
     let mut state = FinancingDomainState {
-        seed,
+        seed: aux.seed,
         runtime,
         market,
         snapshot,
-        next_job_id,
-        jobs,
-        dividend_fault_template: fault_template,
+        next_job_id: aux.next_job_id,
+        jobs: aux.jobs,
+        dividend_fault_template: aux.fault_template,
+        automatic_monthly_reports,
+        wallet_short_transactions: WalletShortTransactionOwnerV1::default(),
+        wallet_short_trace: None,
         domain_hash: HashDigest::ZERO,
         encoded_state: OnceLock::new(),
     };
+    if let Some(trace) = aux.wallet_short_trace {
+        state.restore_wallet_short_owner_from_trace(&trace)?;
+        state.wallet_short_trace = Some(trace);
+    }
     state.refresh()?;
     if state.domain_hash != stored_hash {
         return Err(state_error("financing state hash mismatch"));
@@ -2154,6 +3071,8 @@ fn encode_aux(
     next_job_id: u64,
     fault_template: &[DividendWalletFaultDirectiveV1],
     jobs: &BTreeMap<u64, DividendJobRecordV1>,
+    monthly_state_json: &str,
+    wallet_short_trace: Option<&WalletShortTraceV1>,
 ) -> Result<Vec<u8>, MachineError> {
     let mut output = Vec::new();
     output.push(FINANCING_AUX_VERSION);
@@ -2175,17 +3094,27 @@ fn encode_aux(
             encode_wallet_action(&mut output, action)?;
         }
     }
+    write_blob(&mut output, monthly_state_json.as_bytes())?;
+    match wallet_short_trace {
+        Some(trace) => {
+            output.push(1);
+            encode_wallet_short_trace(&mut output, trace)?;
+        }
+        None => output.push(0),
+    }
     Ok(output)
 }
 
-type DecodedAux = (
-    Seed,
-    u64,
-    Vec<DividendWalletFaultDirectiveV1>,
-    BTreeMap<u64, DividendJobRecordV1>,
-);
+struct DecodedAuxV1 {
+    seed: Seed,
+    next_job_id: u64,
+    fault_template: Vec<DividendWalletFaultDirectiveV1>,
+    jobs: BTreeMap<u64, DividendJobRecordV1>,
+    monthly_state_json: String,
+    wallet_short_trace: Option<WalletShortTraceV1>,
+}
 
-fn decode_aux(bytes: &[u8]) -> Result<DecodedAux, MachineError> {
+fn decode_aux(bytes: &[u8]) -> Result<DecodedAuxV1, MachineError> {
     let mut cursor = Cursor::new(bytes);
     let version = cursor.read_u8()?;
     if version != FINANCING_AUX_VERSION {
@@ -2221,6 +3150,16 @@ fn decode_aux(bytes: &[u8]) -> Result<DecodedAux, MachineError> {
         let _ = build_job_wallet_simulator(seed, &job)?;
         jobs.insert(job_id, job);
     }
+    let monthly_state_json = cursor.read_blob_text()?;
+    let wallet_short_trace = match cursor.read_u8()? {
+        0 => None,
+        1 => Some(decode_wallet_short_trace(&mut cursor)?),
+        _ => {
+            return Err(state_error(
+                "wallet short trace presence flag must be zero or one",
+            ))
+        }
+    };
     cursor.require_finished()?;
     let expected_next = match jobs.keys().next_back().copied() {
         Some(last) => last
@@ -2233,7 +3172,14 @@ fn decode_aux(bytes: &[u8]) -> Result<DecodedAux, MachineError> {
             "next dividend job ID does not immediately follow existing jobs",
         ));
     }
-    Ok((seed, next_job_id, fault_template, jobs))
+    Ok(DecodedAuxV1 {
+        seed,
+        next_job_id,
+        fault_template,
+        jobs,
+        monthly_state_json,
+        wallet_short_trace,
+    })
 }
 
 fn encode_fault_directives(
@@ -2273,6 +3219,7 @@ fn decode_fault_directives(
 
 fn encode_job_spec(output: &mut Vec<u8>, spec: &DividendJobSpecV1) -> Result<(), MachineError> {
     write_text(output, &spec.period_key)?;
+    output.extend_from_slice(&spec.reporting_day.to_be_bytes());
     write_text(output, &spec.account_id)?;
     write_text(output, &spec.instrument_id)?;
     output.extend_from_slice(&spec.signed_units.to_be_bytes());
@@ -2288,6 +3235,7 @@ fn encode_job_spec(output: &mut Vec<u8>, spec: &DividendJobSpecV1) -> Result<(),
 fn decode_job_spec(cursor: &mut Cursor<'_>) -> Result<DividendJobSpecV1, MachineError> {
     let spec = DividendJobSpecV1 {
         period_key: cursor.read_text()?,
+        reporting_day: cursor.read_u64()?,
         account_id: cursor.read_text()?,
         instrument_id: cursor.read_text()?,
         signed_units: cursor.read_i64()?,
@@ -2309,6 +3257,7 @@ fn validate_job_spec(spec: &DividendJobSpecV1) -> Result<(), MachineError> {
         || !is_visible_ascii(&spec.policy_version, 128)
         || spec.signed_units == 0
         || spec.attempt_number == 0
+        || spec.reporting_day < 30
         || spec.amount.minor_units() <= 0
         || spec.yield_ppm <= 0
         || !(MIN_SIM_PRICE_RAW..=MAX_SIM_PRICE_RAW).contains(&spec.clean_mark_raw)
@@ -2421,6 +3370,228 @@ fn decode_wallet_action(
     }
 }
 
+fn encode_wallet_short_trace(
+    output: &mut Vec<u8>,
+    trace: &WalletShortTraceV1,
+) -> Result<(), MachineError> {
+    let action_count = u32::try_from(trace.actions.len())
+        .map_err(|_| state_error("wallet short trace action count exceeds u32"))?;
+    output.extend_from_slice(&action_count.to_be_bytes());
+    for action in &trace.actions {
+        match action {
+            WalletShortTraceActionV1::Prepare {
+                sequence,
+                request,
+                base_fence,
+            } => {
+                output.push(1);
+                output.extend_from_slice(&sequence.to_be_bytes());
+                encode_wallet_short_request(output, request)?;
+                encode_wallet_short_fence(output, base_fence)?;
+            }
+            WalletShortTraceActionV1::CompleteEffect {
+                current_fence,
+                callback,
+                host_diagnostic_code,
+                commit_mode,
+            } => {
+                output.push(2);
+                encode_wallet_short_fence(output, current_fence)?;
+                encode_callback(output, callback);
+                encode_optional_text_state(output, host_diagnostic_code.as_deref())?;
+                output.push(wallet_short_commit_mode_tag(*commit_mode));
+            }
+            WalletShortTraceActionV1::RequestCompensation => output.push(3),
+            WalletShortTraceActionV1::CompleteCompensation {
+                compensation_id,
+                compensation_token,
+                callback,
+                host_diagnostic_code,
+            } => {
+                output.push(4);
+                write_text(output, compensation_id)?;
+                write_text(output, compensation_token)?;
+                encode_callback(output, callback);
+                encode_optional_text_state(output, host_diagnostic_code.as_deref())?;
+            }
+        }
+    }
+    match &trace.last_compensation {
+        Some(identity) => {
+            output.push(1);
+            write_text(output, &identity.compensation_id)?;
+            write_text(output, &identity.compensation_token)?;
+        }
+        None => output.push(0),
+    }
+    Ok(())
+}
+
+fn decode_wallet_short_trace(cursor: &mut Cursor<'_>) -> Result<WalletShortTraceV1, MachineError> {
+    let action_count = usize::try_from(cursor.read_u32()?)
+        .map_err(|_| state_error("wallet short trace action count exceeds usize"))?;
+    let mut actions = Vec::with_capacity(action_count);
+    for _ in 0..action_count {
+        let action = match cursor.read_u8()? {
+            1 => WalletShortTraceActionV1::Prepare {
+                sequence: cursor.read_u64()?,
+                request: decode_wallet_short_request(cursor)?,
+                base_fence: decode_wallet_short_fence(cursor)?,
+            },
+            2 => WalletShortTraceActionV1::CompleteEffect {
+                current_fence: decode_wallet_short_fence(cursor)?,
+                callback: decode_callback(cursor)?,
+                host_diagnostic_code: decode_optional_text_state(cursor)?,
+                commit_mode: wallet_short_commit_mode_from_tag(cursor.read_u8()?)?,
+            },
+            3 => WalletShortTraceActionV1::RequestCompensation,
+            4 => WalletShortTraceActionV1::CompleteCompensation {
+                compensation_id: cursor.read_text()?,
+                compensation_token: cursor.read_text()?,
+                callback: decode_callback(cursor)?,
+                host_diagnostic_code: decode_optional_text_state(cursor)?,
+            },
+            _ => return Err(state_error("unknown wallet short trace action kind")),
+        };
+        actions.push(action);
+    }
+    let last_compensation = match cursor.read_u8()? {
+        0 => None,
+        1 => Some(WalletShortCompensationIdentityV1 {
+            compensation_id: cursor.read_text()?,
+            compensation_token: cursor.read_text()?,
+        }),
+        _ => {
+            return Err(state_error(
+                "wallet short compensation presence flag must be zero or one",
+            ))
+        }
+    };
+    Ok(WalletShortTraceV1 {
+        actions,
+        last_compensation,
+    })
+}
+
+fn encode_wallet_short_request(
+    output: &mut Vec<u8>,
+    request: &WalletShortTransactionRequestV1,
+) -> Result<(), MachineError> {
+    write_text(output, request.request_id())?;
+    write_text(output, request.account_id())?;
+    output.push(wallet_short_mode_tag(request.mode()));
+    output.extend_from_slice(&request.requested_amount().minor_units().to_be_bytes());
+    output.extend_from_slice(
+        &request
+            .observed_wallet_balance()
+            .minor_units()
+            .to_be_bytes(),
+    );
+    Ok(())
+}
+
+fn decode_wallet_short_request(
+    cursor: &mut Cursor<'_>,
+) -> Result<WalletShortTransactionRequestV1, MachineError> {
+    WalletShortTransactionRequestV1::new(
+        cursor.read_text()?,
+        cursor.read_text()?,
+        wallet_short_mode_from_tag(cursor.read_u8()?)?,
+        Money::from_minor_units(cursor.read_i64()?),
+        Money::from_minor_units(cursor.read_i64()?),
+    )
+    .map_err(|error| state_error(format!("stored wallet short request is invalid: {error}")))
+}
+
+fn encode_wallet_short_fence(
+    output: &mut Vec<u8>,
+    fence: &WalletShortTransactionFenceV1,
+) -> Result<(), MachineError> {
+    write_text(output, fence.generation())?;
+    output.extend_from_slice(&fence.sequence().to_be_bytes());
+    output.extend_from_slice(&fence.day_id().to_be_bytes());
+    output.extend_from_slice(&fence.tick().to_be_bytes());
+    output.extend_from_slice(&fence.ledger_tick().to_be_bytes());
+    write_text(output, fence.state_hash())
+}
+
+fn decode_wallet_short_fence(
+    cursor: &mut Cursor<'_>,
+) -> Result<WalletShortTransactionFenceV1, MachineError> {
+    WalletShortTransactionFenceV1::new(
+        cursor.read_text()?,
+        cursor.read_u64()?,
+        cursor.read_u64()?,
+        cursor.read_u64()?,
+        cursor.read_u64()?,
+        cursor.read_text()?,
+    )
+    .map_err(|error| state_error(format!("stored wallet short fence is invalid: {error}")))
+}
+
+fn encode_callback(output: &mut Vec<u8>, callback: &WalletEffectCallbackV1) {
+    encode_text(output, callback.operation_id());
+    encode_text(output, callback.attempt_id());
+    encode_text(output, callback.idempotency_token());
+    encode_text(output, callback.request_fingerprint());
+    output.push(callback_outcome_tag(callback.outcome()));
+}
+
+fn decode_callback(cursor: &mut Cursor<'_>) -> Result<WalletEffectCallbackV1, MachineError> {
+    WalletEffectCallbackV1::new(
+        cursor.read_text()?,
+        cursor.read_text()?,
+        cursor.read_text()?,
+        cursor.read_text()?,
+        callback_outcome_from_tag(cursor.read_u8()?)?,
+    )
+    .map_err(|error| {
+        state_error(format!(
+            "stored wallet callback identity is invalid: {:?}: {}",
+            error.code(),
+            error.diagnostic()
+        ))
+    })
+}
+
+fn encode_optional_text(output: &mut Vec<u8>, value: Option<&str>) {
+    match value {
+        Some(text) => {
+            output.push(1);
+            encode_text(output, text);
+        }
+        None => output.push(0),
+    }
+}
+
+fn encode_optional_text_state(
+    output: &mut Vec<u8>,
+    value: Option<&str>,
+) -> Result<(), MachineError> {
+    match value {
+        Some(text) => {
+            output.push(1);
+            write_text(output, text)?;
+        }
+        None => output.push(0),
+    }
+    Ok(())
+}
+
+fn decode_optional_text(cursor: &mut Cursor<'_>) -> Result<Option<String>, MachineError> {
+    match cursor.read_u8()? {
+        0 => Ok(None),
+        1 => Ok(Some(cursor.read_text()?)),
+        _ => Err(command_decode_error(
+            "optional text presence flag must be zero or one",
+        )),
+    }
+}
+
+fn decode_optional_text_state(cursor: &mut Cursor<'_>) -> Result<Option<String>, MachineError> {
+    decode_optional_text(cursor).map_err(|_| state_error("stored optional text flag is invalid"))
+}
+
 fn encode_wallet_command(output: &mut Vec<u8>, kind: u8, sequence: u64, job_id: u64) {
     output.push(kind);
     output.extend_from_slice(&sequence.to_be_bytes());
@@ -2445,6 +3616,20 @@ fn write_text(output: &mut Vec<u8>, value: &str) -> Result<(), MachineError> {
     output.extend_from_slice(&length.to_be_bytes());
     output.extend_from_slice(value.as_bytes());
     Ok(())
+}
+
+fn write_blob(output: &mut Vec<u8>, value: &[u8]) -> Result<(), MachineError> {
+    let length =
+        u64::try_from(value.len()).map_err(|_| state_error("state blob length exceeds u64"))?;
+    output.extend_from_slice(&length.to_be_bytes());
+    output.extend_from_slice(value);
+    Ok(())
+}
+
+fn encode_text(output: &mut Vec<u8>, value: &str) {
+    let length = u32::try_from(value.len()).unwrap_or(u32::MAX);
+    output.extend_from_slice(&length.to_be_bytes());
+    output.extend_from_slice(value.as_bytes());
 }
 
 fn validate_clean_mark(value: i64) -> Result<(), MachineError> {
@@ -2527,6 +3712,40 @@ fn commit_mode_from_tag(value: u8) -> Result<WalletEffectCommitModeV1, MachineEr
         1 => Ok(WalletEffectCommitModeV1::Failure),
         2 => Ok(WalletEffectCommitModeV1::Panic),
         _ => Err(state_error("unknown wallet commit mode tag")),
+    }
+}
+
+fn wallet_short_commit_mode_tag(mode: WalletShortCommitModeV1) -> u8 {
+    match mode {
+        WalletShortCommitModeV1::RuntimeCommit => 0,
+        WalletShortCommitModeV1::RejectAfterConfirmation => 1,
+        WalletShortCommitModeV1::PanicAfterConfirmation => 2,
+    }
+}
+
+fn wallet_short_commit_mode_from_tag(value: u8) -> Result<WalletShortCommitModeV1, MachineError> {
+    match value {
+        0 => Ok(WalletShortCommitModeV1::RuntimeCommit),
+        1 => Ok(WalletShortCommitModeV1::RejectAfterConfirmation),
+        2 => Ok(WalletShortCommitModeV1::PanicAfterConfirmation),
+        _ => Err(state_error("unknown wallet short commit mode tag")),
+    }
+}
+
+fn wallet_short_mode_tag(mode: WalletShortTransactionModeV1) -> u8 {
+    match mode {
+        WalletShortTransactionModeV1::Deposit => 0,
+        WalletShortTransactionModeV1::Withdrawal => 1,
+        WalletShortTransactionModeV1::Repayment => 2,
+    }
+}
+
+fn wallet_short_mode_from_tag(value: u8) -> Result<WalletShortTransactionModeV1, MachineError> {
+    match value {
+        0 => Ok(WalletShortTransactionModeV1::Deposit),
+        1 => Ok(WalletShortTransactionModeV1::Withdrawal),
+        2 => Ok(WalletShortTransactionModeV1::Repayment),
+        _ => Err(state_error("unknown wallet short transaction mode tag")),
     }
 }
 
@@ -2703,6 +3922,12 @@ impl<'a> Cursor<'a> {
             .map_err(|_| state_error("stored text is not valid UTF-8"))?
             .to_owned())
     }
+
+    fn read_blob_text(&mut self) -> Result<String, MachineError> {
+        let length = usize::try_from(self.read_u64()?)
+            .map_err(|_| state_error("stored blob length exceeds usize"))?;
+        self.read_text_body(length)
+    }
 }
 
 fn live_error(operation: &'static str, error: LiveRuntimeError) -> MachineError {
@@ -2726,6 +3951,34 @@ fn wallet_error(
     MachineError::new(
         "financing_wallet_effect_rejected",
         format!("{operation} failed: {:?} ({error})", error.code()),
+    )
+}
+
+fn automatic_monthly_error(
+    operation: &'static str,
+    error: &AutomaticMonthlyReportEffectErrorV1,
+) -> MachineError {
+    MachineError::new(
+        "financing_automatic_monthly_report_rejected",
+        format!(
+            "{operation} failed: {}: {}",
+            error.diagnostic_code(),
+            error.diagnostic()
+        ),
+    )
+}
+
+fn wallet_short_error(
+    operation: &'static str,
+    error: &sxb_application::WalletShortTransactionErrorV1,
+) -> MachineError {
+    MachineError::new(
+        "financing_wallet_short_transaction_rejected",
+        format!(
+            "{operation} failed: {}: {}",
+            error.code(),
+            error.diagnostic()
+        ),
     )
 }
 

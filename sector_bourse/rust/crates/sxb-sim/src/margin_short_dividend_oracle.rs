@@ -9,7 +9,8 @@
 //! 边界与不变量：
 //!   oracle 只读提交前/后状态，不调用状态机的转换函数或 runtime 校验入口；账本借贷、现金/预占、
 //!   多头批次、空头担保、借券池供给、合同费用、保证金容量、风险方程和月度分红金额均在本模块
-//!   独立重算，钱包动作日志由独立状态机重放后与生产 spine 观测逐字段比较。
+//!   独立重算，钱包动作日志由独立状态机重放后与生产 spine 观测逐字段比较；自动月报域 claim
+//!   与生产钱包短事务 trace/status 也独立核对，避免重复宿主写入和事实漂移。
 //!
 //! 失败语义：
 //!   任一身份重复、金额/供给/预占不闭合、风险方程偏差、分红重复应用、钱包动作状态漂移或命令
@@ -22,14 +23,14 @@
 //!   `sxb-risk` 风险快照由生产投影提供，oracle 独立核对输入余额、逐持仓名义、保证金分项及
 //!   全部聚合方程，但不复制风险策略阈值分类实现；错误分类仍需共享 `sxb-risk` 契约测试覆盖。
 //!
-//! 最近修改：2026-12-20 18:45:00 +08:00
+//! 最近修改：2026-12-23 05:51:37 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::margin_short_dividend::{
     DividendJobRecordV1, DividendJobSpecV1, FinancingCommandV1, FinancingDomainState,
-    WalletEffectJobObservationV1,
+    WalletEffectJobObservationV1, WalletShortTraceActionV1,
 };
 use crate::oracle::{IndependentOracle, OracleContext, OracleViolation};
 use crate::wallet_effect::{
@@ -38,8 +39,8 @@ use crate::wallet_effect::{
 };
 use sxb_application::{
     LiveCashStockSnapshotV1, LiveMarketStateV1, WalletEffectCallbackOutcomeV1,
-    WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectStateV1,
-    WALLET_EFFECT_POSTING_DOMAIN_V1,
+    WalletEffectCallbackV1, WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectStateV1,
+    WalletShortTransactionStatusKindV1, WALLET_EFFECT_POSTING_DOMAIN_V1,
 };
 use sxb_ledger::{AccountCode, LedgerStatus, LedgerTransaction, LedgerTransactionKind};
 use sxb_orders::{OrderSide, OrderStatus, OrderType, ReservationKind, ReservationState};
@@ -159,7 +160,9 @@ fn verify_state(
     verify_fills_and_receipts(snapshot, market, &ledger)?;
     verify_liquidation_plans(snapshot, market)?;
     verify_risk(state, snapshot, market, &ledger)?;
-    verify_dividend_jobs(state, verify_wallet_replay)
+    verify_dividend_jobs(state, verify_wallet_replay)?;
+    verify_automatic_monthly_report_claims(state)?;
+    verify_wallet_short_owner(state)
 }
 
 fn verify_snapshot_shape(
@@ -2016,7 +2019,7 @@ fn verify_wallet_job_observation(
         return Err(oracle_error(
             "dividend_wallet_observation_mismatch",
             format!(
-                "dividend job {job_id} production wallet observation differs from independent replay"
+                "dividend job {job_id} production wallet observation differs from independent replay: observed={observed:?}, expected={expected:?}"
             ),
         ));
     }
@@ -2042,6 +2045,318 @@ fn verify_wallet_job_observation(
     Ok(())
 }
 
+fn verify_automatic_monthly_report_claims(
+    state: &FinancingDomainState,
+) -> Result<(), OracleViolation> {
+    let mut expected = BTreeSet::new();
+    for job in state.jobs().values() {
+        let period = parse_dividend_period_key(job.spec().period_key())?;
+        let key = (
+            job.spec().account_id().to_owned(),
+            job.spec().instrument_id().to_owned(),
+            period,
+        );
+        if !expected.insert(key) {
+            return Err(oracle_error(
+                "monthly_report_claim_duplicate",
+                "multiple dividend jobs map to one monthly report domain claim",
+            ));
+        }
+        let claim = state
+            .automatic_monthly_reports()
+            .monthly_claim(job.spec().account_id(), job.spec().instrument_id(), period)
+            .ok_or_else(|| {
+                oracle_error(
+                    "monthly_report_claim_missing",
+                    "dividend job lacks its monthly report domain claim",
+                )
+            })?;
+        let expected_reporting_day = job.spec().reporting_day();
+        let resolved_period = expected_reporting_day
+            .checked_div(30)
+            .and_then(|value| value.checked_sub(1))
+            .ok_or_else(|| {
+                oracle_error(
+                    "monthly_report_day_invalid",
+                    "monthly report reporting day does not resolve a closed period",
+                )
+            })?;
+        let expected_payable = job.spec().direction() == WalletEffectDirectionV1::DebitWallet;
+        if claim.account_id() != job.spec().account_id()
+            || claim.instrument_id() != job.spec().instrument_id()
+            || claim.period() != period
+            || resolved_period != period
+            || claim.record_day() != expected_reporting_day
+            || claim.pay_day() != expected_reporting_day
+            || claim.signed_units() != job.spec().signed_units()
+            || claim.clean_mark_raw() != job.spec().clean_mark_raw()
+            || claim.amount_minor_units() != job.spec().amount().minor_units()
+            || claim.payable() != expected_payable
+            || claim.policy_version() != job.spec().policy_version()
+            || !is_sha256_hex(claim.payload_hash())
+        {
+            return Err(oracle_error(
+                "monthly_report_claim_mismatch",
+                "monthly report domain claim differs from independent job terms",
+            ));
+        }
+    }
+    if state.automatic_monthly_reports().claim_count() != expected.len() {
+        return Err(oracle_error(
+            "monthly_report_claim_set_mismatch",
+            "monthly report domain claim count differs from committed jobs",
+        ));
+    }
+    Ok(())
+}
+
+fn parse_dividend_period_key(period_key: &str) -> Result<u64, OracleViolation> {
+    let suffix = period_key.strip_prefix("dividend-period-").ok_or_else(|| {
+        oracle_error(
+            "dividend_period_key_invalid",
+            "dividend job period key lacks the frozen prefix",
+        )
+    })?;
+    if suffix.len() != 16
+        || !suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(oracle_error(
+            "dividend_period_key_invalid",
+            "dividend job period key is not 16 lower-case hexadecimal digits",
+        ));
+    }
+    let period = u64::from_str_radix(suffix, 16).map_err(|_| {
+        oracle_error(
+            "dividend_period_key_invalid",
+            "dividend job period key does not parse",
+        )
+    })?;
+    if format!("{period:016x}") != suffix {
+        return Err(oracle_error(
+            "dividend_period_key_invalid",
+            "dividend job period key is not canonical",
+        ));
+    }
+    Ok(period)
+}
+
+fn verify_wallet_short_owner(state: &FinancingDomainState) -> Result<(), OracleViolation> {
+    let trace = state.wallet_short_trace();
+    let status = state.wallet_short_status();
+    let Some(trace) = trace else {
+        if status.is_some() {
+            return Err(oracle_error(
+                "wallet_short_untraced_state",
+                "wallet short owner has state without a recovery trace",
+            ));
+        }
+        return Ok(());
+    };
+    if trace.actions.len() != state.wallet_short_trace_len() {
+        return Err(oracle_error(
+            "wallet_short_trace_length_mismatch",
+            "wallet short trace length differs from state projection",
+        ));
+    }
+    let Some(first) = trace.actions.first() else {
+        return Err(oracle_error(
+            "wallet_short_trace_empty",
+            "wallet short trace exists without a prepare action",
+        ));
+    };
+    let WalletShortTraceActionV1::Prepare {
+        request,
+        base_fence,
+        ..
+    } = first
+    else {
+        return Err(oracle_error(
+            "wallet_short_trace_order_invalid",
+            "wallet short trace does not begin with prepare",
+        ));
+    };
+    let mut expected = ExpectedWalletShortTraceV1::Pending;
+    let mut compensation_requests = 0_usize;
+    for (index, action) in trace.actions.iter().enumerate() {
+        match action {
+            WalletShortTraceActionV1::Prepare { .. } => {
+                if index != 0 {
+                    return Err(oracle_error(
+                        "wallet_short_duplicate_prepare",
+                        "wallet short trace contains more than one prepare",
+                    ));
+                }
+            }
+            WalletShortTraceActionV1::CompleteEffect { callback, .. } => {
+                expected = apply_expected_wallet_short_effect(&expected, callback)?;
+            }
+            WalletShortTraceActionV1::RequestCompensation => {
+                let ExpectedWalletShortTraceV1::Recovery {
+                    host_confirmed: true,
+                    compensation_requested: false,
+                    compensation_applied: false,
+                    completed_seen: false,
+                } = expected
+                else {
+                    return Err(oracle_error(
+                        "wallet_short_compensation_unexpected",
+                        "wallet short compensation request is outside the allowed transition",
+                    ));
+                };
+                compensation_requests = compensation_requests.checked_add(1).ok_or_else(|| {
+                    oracle_error(
+                        "wallet_short_compensation_count_overflow",
+                        "wallet short compensation count overflow",
+                    )
+                })?;
+                expected = ExpectedWalletShortTraceV1::Recovery {
+                    host_confirmed: true,
+                    compensation_requested: true,
+                    compensation_applied: false,
+                    completed_seen: false,
+                };
+            }
+            WalletShortTraceActionV1::CompleteCompensation { callback, .. } => {
+                let ExpectedWalletShortTraceV1::Recovery {
+                    host_confirmed: true,
+                    compensation_requested: true,
+                    compensation_applied: false,
+                    completed_seen: false,
+                } = expected
+                else {
+                    return Err(oracle_error(
+                        "wallet_short_compensation_completion_unexpected",
+                        "wallet short compensation completion is outside the allowed transition",
+                    ));
+                };
+                expected = ExpectedWalletShortTraceV1::Recovery {
+                    host_confirmed: true,
+                    compensation_requested: true,
+                    compensation_applied: callback.outcome()
+                        == WalletEffectCallbackOutcomeV1::Compensated,
+                    completed_seen: true,
+                };
+            }
+        }
+    }
+    let Some(status) = status else {
+        return Err(oracle_error(
+            "wallet_short_status_missing",
+            "wallet short trace exists while production owner reports no status",
+        ));
+    };
+    if status.request_id() != request.request_id()
+        || status.account_id() != request.account_id()
+        || status.mode() != request.mode()
+        || status.requested_amount() != request.requested_amount()
+        || status.operation_id().is_empty()
+        || status.attempt_id().is_empty()
+        || status.idempotency_token().is_empty()
+        || status.request_fingerprint().is_empty()
+        || base_fence.generation().is_empty()
+    {
+        return Err(oracle_error(
+            "wallet_short_identity_mismatch",
+            "wallet short status identity differs from its frozen prepare trace",
+        ));
+    }
+    let compensation_requested = compensation_requests == 1;
+    if compensation_requests > 1 || trace.last_compensation.is_some() != compensation_requested {
+        return Err(oracle_error(
+            "wallet_short_compensation_identity_mismatch",
+            "wallet short compensation identity does not match its single request",
+        ));
+    }
+    match expected {
+        ExpectedWalletShortTraceV1::Pending => {
+            if status.kind() != WalletShortTransactionStatusKindV1::HostEffectPending
+                || status.compensation_allowed()
+                || status.compensation_applied()
+            {
+                return Err(oracle_error(
+                    "wallet_short_pending_status_mismatch",
+                    "wallet short pending trace differs from production status",
+                ));
+            }
+        }
+        ExpectedWalletShortTraceV1::Recovery {
+            host_confirmed,
+            compensation_requested,
+            compensation_applied,
+            ..
+        } => {
+            if status.kind() != WalletShortTransactionStatusKindV1::RecoveryRequired
+                || status.compensation_allowed() != (host_confirmed && !compensation_requested)
+                || status.compensation_applied() != compensation_applied
+            {
+                return Err(oracle_error(
+                    "wallet_short_recovery_status_mismatch",
+                    "wallet short recovery trace differs from production status",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum ExpectedWalletShortTraceV1 {
+    Pending,
+    Recovery {
+        host_confirmed: bool,
+        compensation_requested: bool,
+        compensation_applied: bool,
+        completed_seen: bool,
+    },
+}
+
+fn apply_expected_wallet_short_effect(
+    expected: &ExpectedWalletShortTraceV1,
+    callback: &WalletEffectCallbackV1,
+) -> Result<ExpectedWalletShortTraceV1, OracleViolation> {
+    match expected {
+        ExpectedWalletShortTraceV1::Pending => match callback.outcome() {
+            WalletEffectCallbackOutcomeV1::Confirmed => Ok(ExpectedWalletShortTraceV1::Recovery {
+                host_confirmed: true,
+                compensation_requested: false,
+                compensation_applied: false,
+                completed_seen: false,
+            }),
+            WalletEffectCallbackOutcomeV1::Unknown => Ok(ExpectedWalletShortTraceV1::Recovery {
+                host_confirmed: false,
+                compensation_requested: false,
+                compensation_applied: false,
+                completed_seen: false,
+            }),
+            WalletEffectCallbackOutcomeV1::Failed | WalletEffectCallbackOutcomeV1::Compensated => {
+                Err(oracle_error(
+                    "wallet_short_terminal_effect_traced",
+                    "terminal non-recovery callback cannot remain in the recovery trace",
+                ))
+            }
+        },
+        ExpectedWalletShortTraceV1::Recovery {
+            host_confirmed: false,
+            compensation_requested: false,
+            compensation_applied: false,
+            completed_seen: false,
+        } if callback.outcome() == WalletEffectCallbackOutcomeV1::Confirmed => {
+            Ok(ExpectedWalletShortTraceV1::Recovery {
+                host_confirmed: true,
+                compensation_requested: false,
+                compensation_applied: false,
+                completed_seen: false,
+            })
+        }
+        ExpectedWalletShortTraceV1::Recovery { .. } => Err(oracle_error(
+            "wallet_short_duplicate_effect_traced",
+            "callback that cannot change recovery state was recorded in trace",
+        )),
+    }
+}
+
 fn verify_dividend_job_spec(
     state: &FinancingDomainState,
     job: &DividendJobRecordV1,
@@ -2050,6 +2365,7 @@ fn verify_dividend_job_spec(
     if spec.yield_ppm() != EXPECTED_DIVIDEND_YIELD_PPM
         || spec.policy_version() != EXPECTED_MONTHLY_DIVIDEND_POLICY
         || spec.attempt_number() == 0
+        || spec.reporting_day() < 30
         || !is_dividend_period_key(spec.period_key())
         || !state.snapshot().account_ids().contains(spec.account_id())
         || !state
@@ -2103,6 +2419,7 @@ fn replay_independent_wallet(
         crash: None,
     };
     let mut crash: Option<(u64, WalletEffectFaultPointV1)> = None;
+    let mut compensation_evidence_seen = false;
     for (index, action) in job.actions().iter().enumerate() {
         let step = u64::try_from(index)
             .ok()
@@ -2177,7 +2494,7 @@ fn replay_independent_wallet(
                             "duplicate delivery counter overflow",
                         )?;
                     }
-                    apply_callback(&mut expected, outcome)?;
+                    apply_callback(&mut expected, outcome, &mut compensation_evidence_seen)?;
                 }
             }
             WalletEffectSimulationCommandV1::CommitCapacity(mode) => {
@@ -2268,9 +2585,8 @@ fn replay_independent_wallet(
 fn apply_callback(
     expected: &mut WalletEffectJobObservationV1,
     outcome: WalletEffectCallbackOutcomeV1,
+    compensation_evidence_seen: &mut bool,
 ) -> Result<(), String> {
-    let before_state = expected.state;
-    let before_capacity_committed = expected.capacity_committed;
     let before_capacity_attempted = expected.capacity_commit_attempted;
     let disposition = match expected.state {
         WalletEffectStateV1::Pending => CallbackDisposition::Rejected,
@@ -2280,9 +2596,8 @@ fn apply_callback(
                 WalletEffectCallbackOutcomeV1::Failed => WalletEffectStateV1::Failed,
                 WalletEffectCallbackOutcomeV1::Unknown => WalletEffectStateV1::RecoveryRequired,
                 WalletEffectCallbackOutcomeV1::Compensated => {
-                    expected.compensation_requested = true;
-                    expected.candidate_present = false;
-                    WalletEffectStateV1::Compensated
+                    *compensation_evidence_seen = true;
+                    WalletEffectStateV1::RecoveryRequired
                 }
             };
             CallbackDisposition::Applied
@@ -2298,9 +2613,8 @@ fn apply_callback(
                 CallbackDisposition::Applied
             }
             WalletEffectCallbackOutcomeV1::Compensated => {
-                expected.compensation_requested = true;
-                expected.candidate_present = false;
-                expected.state = WalletEffectStateV1::Compensated;
+                *compensation_evidence_seen = true;
+                expected.state = WalletEffectStateV1::RecoveryRequired;
                 CallbackDisposition::Applied
             }
         },
@@ -2310,7 +2624,7 @@ fn apply_callback(
             | WalletEffectCallbackOutcomeV1::Unknown
             | WalletEffectCallbackOutcomeV1::Compensated => {
                 if outcome == WalletEffectCallbackOutcomeV1::Compensated {
-                    expected.compensation_requested = true;
+                    *compensation_evidence_seen = true;
                 }
                 expected.state = WalletEffectStateV1::RecoveryRequired;
                 CallbackDisposition::Applied
@@ -2337,22 +2651,25 @@ fn apply_callback(
             CallbackDisposition::Applied
         }
         WalletEffectStateV1::RecoveryRequired => {
-            if before_capacity_attempted {
-                if outcome == WalletEffectCallbackOutcomeV1::Compensated
-                    && !before_capacity_committed
-                {
-                    expected.compensation_requested = true;
-                    expected.candidate_present = false;
-                    expected.state = WalletEffectStateV1::Compensated;
-                    CallbackDisposition::Applied
-                } else {
-                    CallbackDisposition::DuplicateIgnored
-                }
-            } else if expected.compensation_requested {
+            if before_capacity_attempted && outcome != WalletEffectCallbackOutcomeV1::Compensated {
+                CallbackDisposition::DuplicateIgnored
+            } else if before_capacity_attempted
+                || expected.compensation_requested
+                || *compensation_evidence_seen
+            {
                 if outcome == WalletEffectCallbackOutcomeV1::Compensated {
-                    expected.candidate_present = false;
-                    expected.state = WalletEffectStateV1::Compensated;
-                    CallbackDisposition::Applied
+                    if expected.compensation_requested {
+                        *compensation_evidence_seen = true;
+                        expected.candidate_present = false;
+                        expected.state = WalletEffectStateV1::Compensated;
+                        CallbackDisposition::Applied
+                    } else {
+                        increment_u32(
+                            &mut expected.contradictory_callback_count,
+                            "contradictory callback counter overflow",
+                        )?;
+                        CallbackDisposition::Rejected
+                    }
                 } else {
                     CallbackDisposition::DuplicateIgnored
                 }
@@ -2367,9 +2684,8 @@ fn apply_callback(
                         CallbackDisposition::Applied
                     }
                     WalletEffectCallbackOutcomeV1::Compensated => {
-                        expected.compensation_requested = true;
-                        expected.candidate_present = false;
-                        expected.state = WalletEffectStateV1::Compensated;
+                        *compensation_evidence_seen = true;
+                        expected.state = WalletEffectStateV1::RecoveryRequired;
                         CallbackDisposition::Applied
                     }
                     WalletEffectCallbackOutcomeV1::Unknown => CallbackDisposition::DuplicateIgnored,
@@ -2401,14 +2717,6 @@ fn apply_callback(
             "duplicate callback counter overflow",
         )?,
         CallbackDisposition::Rejected => {}
-    }
-    if before_state != WalletEffectStateV1::RecoveryRequired
-        && expected.state == WalletEffectStateV1::RecoveryRequired
-    {
-        increment_u32(
-            &mut expected.recovery_entry_count,
-            "recovery entry counter overflow",
-        )?;
     }
     Ok(())
 }
@@ -2808,13 +3116,22 @@ fn verify_transition_specific(
             period_index,
             attempt_number,
             ..
-        } => verify_queue_dividends_transition(
-            before,
-            after,
-            account_id_oracle(*account_index)?,
-            *period_index,
-            *attempt_number,
-        )?,
+        } => {
+            let reporting_day = period_index
+                .checked_add(1)
+                .and_then(|value| value.checked_mul(30))
+                .ok_or_else(|| {
+                    oracle_error("monthly_report_day_overflow", "monthly report day overflow")
+                })?;
+            verify_queue_dividends_transition(
+                before,
+                after,
+                account_id_oracle(*account_index)?,
+                *period_index,
+                reporting_day,
+                *attempt_number,
+            )?;
+        }
         FinancingCommandV1::WalletRequestHostEffect { job_id, .. } => verify_wallet_transition(
             before,
             after,
@@ -2855,6 +3172,43 @@ fn verify_transition_specific(
             *job_id,
             WalletEffectSimulationCommandV1::RecoverFromCrash,
         )?,
+        FinancingCommandV1::QueueMonthlyReport {
+            account_index,
+            reporting_day,
+            month_boundary_observed,
+            attempt_number,
+            ..
+        } => {
+            if !month_boundary_observed || *reporting_day < 30 {
+                return Err(oracle_error(
+                    "monthly_report_boundary_invalid",
+                    "successful monthly report claim must use a valid close boundary",
+                ));
+            }
+            let period = reporting_day
+                .checked_div(30)
+                .and_then(|value| value.checked_sub(1))
+                .ok_or_else(|| {
+                    oracle_error(
+                        "monthly_report_period_underflow",
+                        "monthly report period underflow",
+                    )
+                })?;
+            verify_queue_dividends_transition(
+                before,
+                after,
+                account_id_oracle(*account_index)?,
+                period,
+                *reporting_day,
+                *attempt_number,
+            )?;
+        }
+        FinancingCommandV1::WalletShortPrepare { .. }
+        | FinancingCommandV1::WalletShortCompleteEffect { .. }
+        | FinancingCommandV1::WalletShortRequestCompensation { .. }
+        | FinancingCommandV1::WalletShortCompleteCompensation { .. } => {
+            verify_wallet_short_transition(before, command, after)?;
+        }
     }
     Ok(())
 }
@@ -3226,12 +3580,17 @@ fn verify_queue_dividends_transition(
     after: &FinancingDomainState,
     account_id: &str,
     period_index: u64,
+    reporting_day: u64,
     attempt_number: u32,
 ) -> Result<(), OracleViolation> {
-    if before.snapshot() != after.snapshot() {
+    if before.snapshot() != after.snapshot()
+        || before.market() != after.market()
+        || before.wallet_short_status() != after.wallet_short_status()
+        || before.wallet_short_trace() != after.wallet_short_trace()
+    {
         return Err(oracle_error(
             "dividend_queue_changed_runtime",
-            "queue-dividends changed live runtime snapshot",
+            "queue-dividends changed live runtime, market, or wallet-short state",
         ));
     }
     if before.jobs() == after.jobs() && before.next_job_id() == after.next_job_id() {
@@ -3243,6 +3602,7 @@ fn verify_queue_dividends_transition(
         before.market(),
         account_id,
         &expected_period,
+        reporting_day,
         attempt_number,
     )?;
     for existing in before.jobs().values() {
@@ -3367,11 +3727,225 @@ fn verify_wallet_transition(
     Ok(())
 }
 
+fn verify_wallet_short_transition(
+    before: &FinancingDomainState,
+    command: &FinancingCommandV1,
+    after: &FinancingDomainState,
+) -> Result<(), OracleViolation> {
+    if before.market() != after.market() {
+        return Err(oracle_error(
+            "wallet_short_changed_other_owner",
+            "wallet short transaction changed market state",
+        ));
+    }
+    let before_trace_len = before.wallet_short_trace_len();
+    let after_trace_len = after.wallet_short_trace_len();
+    let grew = after_trace_len == before_trace_len.saturating_add(1);
+    let unchanged_trace = after_trace_len == before_trace_len;
+    if !dividend_identity_unchanged(before, after) {
+        return Err(oracle_error(
+            "wallet_short_changed_dividend_state",
+            "wallet short transaction changed jobs, monthly report claims, or fault policy",
+        ));
+    }
+    match command {
+        FinancingCommandV1::WalletShortPrepare {
+            request_id,
+            account_index,
+            mode,
+            requested_minor_units,
+            observed_wallet_balance_minor_units,
+            ..
+        } => {
+            if before.snapshot() != after.snapshot() {
+                return Err(oracle_error(
+                    "wallet_short_prepare_mutated_ledger",
+                    "wallet short prepare changed committed ledger or positions",
+                ));
+            }
+            let pending_transition = before.wallet_short_status().is_none()
+                && after.wallet_short_status().is_some_and(|status| {
+                    status.kind() == WalletShortTransactionStatusKindV1::HostEffectPending
+                });
+            if pending_transition {
+                if !grew {
+                    return Err(oracle_error(
+                        "wallet_short_prepare_trace_missing",
+                        "new wallet short plan lacks one prepare trace action",
+                    ));
+                }
+                let action = after
+                    .wallet_short_trace()
+                    .and_then(|trace| trace.actions.last())
+                    .ok_or_else(|| {
+                        oracle_error(
+                            "wallet_short_prepare_trace_missing",
+                            "new wallet short plan trace disappeared",
+                        )
+                    })?;
+                let WalletShortTraceActionV1::Prepare {
+                    request,
+                    base_fence,
+                    ..
+                } = action
+                else {
+                    return Err(oracle_error(
+                        "wallet_short_prepare_action_mismatch",
+                        "wallet short plan did not record a prepare action",
+                    ));
+                };
+                if request.request_id() != request_id
+                    || request.account_id() != account_id_oracle(*account_index)?
+                    || request.mode() != *mode
+                    || request.requested_amount().minor_units() != *requested_minor_units
+                    || request.observed_wallet_balance().minor_units()
+                        != *observed_wallet_balance_minor_units
+                    || base_fence.day_id() != before.market().clock().day_id()
+                    || base_fence.ledger_tick() != before.market().ledger_tick()
+                {
+                    return Err(oracle_error(
+                        "wallet_short_prepare_action_mismatch",
+                        "wallet short prepare trace differs from command",
+                    ));
+                }
+            } else if before.wallet_short_status() != after.wallet_short_status()
+                || before.wallet_short_trace() != after.wallet_short_trace()
+            {
+                return Err(oracle_error(
+                    "wallet_short_prepare_unexpected_mutation",
+                    "non-planning wallet short prepare changed owner state",
+                ));
+            }
+        }
+        FinancingCommandV1::WalletShortCompleteEffect {
+            callback,
+            commit_mode,
+            ..
+        } => {
+            let committed = before.wallet_short_status().is_some_and(|status| {
+                status.kind() == WalletShortTransactionStatusKindV1::HostEffectPending
+            }) && after.wallet_short_status().is_none()
+                && *commit_mode
+                    == crate::margin_short_dividend::WalletShortCommitModeV1::RuntimeCommit
+                && callback.outcome() == WalletEffectCallbackOutcomeV1::Confirmed;
+            if committed {
+                if after.wallet_short_trace().is_some()
+                    || before.snapshot() == after.snapshot()
+                    || !ledger_only_snapshot_change(before.snapshot(), after.snapshot())
+                {
+                    return Err(oracle_error(
+                        "wallet_short_commit_closure_mismatch",
+                        "confirmed wallet short commit did not change only the committed ledger",
+                    ));
+                }
+            } else if before.snapshot() != after.snapshot() {
+                return Err(oracle_error(
+                    "wallet_short_noncommit_changed_ledger",
+                    "wallet short non-commit completion changed committed ledger",
+                ));
+            }
+            let terminal_without_side_effect = after.wallet_short_status().is_none();
+            if terminal_without_side_effect {
+                if !before.snapshot().eq(after.snapshot()) && !committed
+                    || after.wallet_short_trace().is_some()
+                {
+                    return Err(oracle_error(
+                        "wallet_short_terminal_trace_mismatch",
+                        "terminal wallet short transaction retained a recovery trace or unexpected state",
+                    ));
+                }
+            } else if !grew && !unchanged_trace {
+                return Err(oracle_error(
+                    "wallet_short_completion_trace_mismatch",
+                    "wallet short completion trace grew by more than one action",
+                ));
+            }
+        }
+        FinancingCommandV1::WalletShortRequestCompensation { .. } => {
+            if before.snapshot() != after.snapshot() {
+                return Err(oracle_error(
+                    "wallet_short_compensation_changed_ledger",
+                    "wallet short compensation request changed committed ledger",
+                ));
+            }
+            if grew {
+                let action = after
+                    .wallet_short_trace()
+                    .and_then(|trace| trace.actions.last())
+                    .ok_or_else(|| {
+                        oracle_error(
+                            "wallet_short_compensation_trace_missing",
+                            "wallet short compensation dispatch trace is missing",
+                        )
+                    })?;
+                if !matches!(action, WalletShortTraceActionV1::RequestCompensation)
+                    || after
+                        .wallet_short_trace()
+                        .and_then(|trace| trace.last_compensation.as_ref())
+                        .is_none()
+                {
+                    return Err(oracle_error(
+                        "wallet_short_compensation_trace_mismatch",
+                        "wallet short compensation dispatch lacks its stable identity",
+                    ));
+                }
+            } else if before.wallet_short_trace() != after.wallet_short_trace()
+                || before.wallet_short_status() != after.wallet_short_status()
+            {
+                return Err(oracle_error(
+                    "wallet_short_compensation_unexpected_mutation",
+                    "non-dispatch compensation request changed wallet short state",
+                ));
+            }
+        }
+        FinancingCommandV1::WalletShortCompleteCompensation { .. } => {
+            if before.snapshot() != after.snapshot() {
+                return Err(oracle_error(
+                    "wallet_short_compensation_completion_changed_ledger",
+                    "wallet short compensation completion changed committed ledger",
+                ));
+            }
+            if !grew
+                && (before.wallet_short_trace() != after.wallet_short_trace()
+                    || before.wallet_short_status() != after.wallet_short_status())
+            {
+                return Err(oracle_error(
+                    "wallet_short_compensation_completion_mismatch",
+                    "wallet short compensation completion changed state without one trace action",
+                ));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn ledger_only_snapshot_change(
+    before: &LiveCashStockSnapshotV1,
+    after: &LiveCashStockSnapshotV1,
+) -> bool {
+    before.generation_id() == after.generation_id()
+        && before.account_ids() == after.account_ids()
+        && before.positions() == after.positions()
+        && before.orders() == after.orders()
+        && before.margin_capacity() == after.margin_capacity()
+        && before.stock_borrow_pools() == after.stock_borrow_pools()
+        && before.short_position_books() == after.short_position_books()
+        && before.risk_confirmation_states() == after.risk_confirmation_states()
+        && before.circuit_breaker_states() == after.circuit_breaker_states()
+        && before.liquidation_plans() == after.liquidation_plans()
+        && before.commodity_contract_policy() == after.commodity_contract_policy()
+        && before.commodity_margin_policy() == after.commodity_margin_policy()
+        && before.commodity_contract_book() == after.commodity_contract_book()
+        && before.termination_receipt_count() == after.termination_receipt_count()
+}
+
 fn independent_monthly_dividend_lines(
     snapshot: &LiveCashStockSnapshotV1,
     market: &LiveMarketStateV1,
     account_id: &str,
     period_key: &str,
+    reporting_day: u64,
     attempt_number: u32,
 ) -> Result<BTreeMap<String, DividendJobSpecV1>, OracleViolation> {
     let mut positions = BTreeMap::<String, i128>::new();
@@ -3425,6 +3999,7 @@ fn independent_monthly_dividend_lines(
             instrument_id.clone(),
             DividendJobSpecV1 {
                 period_key: period_key.to_owned(),
+                reporting_day,
                 account_id: account_id.to_owned(),
                 instrument_id,
                 signed_units,
@@ -3517,9 +4092,19 @@ fn jobs_and_identity_unchanged(
     before: &FinancingDomainState,
     after: &FinancingDomainState,
 ) -> bool {
+    dividend_identity_unchanged(before, after)
+        && before.wallet_short_status() == after.wallet_short_status()
+        && before.wallet_short_trace() == after.wallet_short_trace()
+}
+
+fn dividend_identity_unchanged(
+    before: &FinancingDomainState,
+    after: &FinancingDomainState,
+) -> bool {
     before.jobs() == after.jobs()
         && before.next_job_id() == after.next_job_id()
         && before.dividend_fault_template() == after.dividend_fault_template()
+        && before.automatic_monthly_reports() == after.automatic_monthly_reports()
 }
 
 fn verify_advance_tick_transition(
