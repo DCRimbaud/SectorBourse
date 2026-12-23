@@ -58,9 +58,10 @@ public final class StarsectorCompanyLifecycleObserver {
    *
    * @param authority 正在推进的 Rust 交易权威
    * @param gameDay 已关闭市场日
-   * @return 严格 JSON 公司日观察对象
+   * @return 生成 typed ABI117 公司日观察 DTO
    */
-  public String prepareObservationJson(RustTradingAuthorityV1 authority, long gameDay) {
+  public sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T prepareObservation(
+      RustTradingAuthorityV1 authority, long gameDay) {
     Objects.requireNonNull(authority, "authority");
     CompanyLifecycleSnapshotV1 snapshot =
         authority

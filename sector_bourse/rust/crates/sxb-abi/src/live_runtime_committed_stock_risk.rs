@@ -143,6 +143,59 @@ struct PreparedEvaluation {
     policy: StockRiskPolicyV1,
 }
 
+fn evaluate_committed_stock_risk_typed(request: EvaluationRequest) -> EvaluationResponse {
+    let serialize = |value: EvaluationResponse| value;
+    let prepared = match prepare(request) {
+        Ok(prepared) => prepared,
+        Err(diagnostic_code) => return serialize(EvaluationResponse::invalid(diagnostic_code)),
+    };
+    let policy_id = prepared.policy.policy_id().to_owned();
+    let policy_hash = prepared.policy.policy_hash().to_owned();
+    let result = match evaluate_committed_stock_risk(
+        &prepared.account_id,
+        prepared.cash_free,
+        prepared.order_reserved,
+        &prepared.lots,
+        &prepared.markets,
+        prepared.policy,
+    ) {
+        Ok(result) => result,
+        Err(error) => return serialize(EvaluationResponse::invalid(diagnostic_code(error))),
+    };
+    let response = match result {
+        StockRiskResultV1::Available(snapshot) => {
+            let view = match snapshot_view(&snapshot) {
+                Ok(view) => view,
+                Err(()) => {
+                    return serialize(EvaluationResponse::invalid("SXB-STOCK-RISK-CONTRACT"))
+                }
+            };
+            EvaluationResponse {
+                schema_version: SCHEMA_VERSION,
+                status: "AVAILABLE",
+                diagnostic_code: None,
+                reason_code: None,
+                account_id: Some(prepared.account_id),
+                risk_policy_id: Some(policy_id),
+                risk_policy_hash: Some(policy_hash),
+                snapshot: Some(view),
+            }
+        }
+        StockRiskResultV1::Unavailable(reason) => EvaluationResponse {
+            schema_version: SCHEMA_VERSION,
+            status: "UNAVAILABLE",
+            diagnostic_code: None,
+            reason_code: Some(reason.as_str()),
+            account_id: Some(prepared.account_id),
+            risk_policy_id: Some(policy_id),
+            risk_policy_hash: Some(policy_hash),
+            snapshot: None,
+        },
+    };
+    serialize(response)
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_committed_stock_risk_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(EvaluationResponse::invalid("SXB-STOCK-RISK-CAPACITY"));
@@ -319,11 +372,19 @@ fn snapshot_view(snapshot: &StockRiskSnapshotV1) -> Result<RiskSnapshotView, ()>
     })
 }
 
+#[cfg(test)]
 fn serialize(response: EvaluationResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-STOCK-RISK-SERIALIZE\",\"reasonCode\":null,\"accountId\":null,\"riskPolicyId\":null,\"riskPolicyHash\":null,\"snapshot\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_committed_stock_risk.rs
+#[path = "wire_generated/live_runtime_committed_stock_risk.rs"]
+mod _sxb_wire_generated_live_runtime_committed_stock_risk;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_committed_stock_risk::*;
+// @sxb-wire-bindings-end live_runtime_committed_stock_risk.rs
 
 #[cfg(test)]
 mod tests {

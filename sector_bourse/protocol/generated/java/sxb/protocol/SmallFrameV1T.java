@@ -23,7 +23,10 @@ public class SmallFrameV1T {
   private long correlationId;
   private int kind;
   private int flags;
-  private int[] payload;
+  private int operation;
+  private int direction;
+  private long schemaVersion;
+  private sxb.protocol.SmallFrameBodyUnion body;
 
   public long getMessageId() { return messageId; }
 
@@ -41,9 +44,21 @@ public class SmallFrameV1T {
 
   public void setFlags(int flags) { this.flags = flags; }
 
-  public int[] getPayload() { return payload; }
+  public int getOperation() { return operation; }
 
-  public void setPayload(int[] payload) { this.payload = payload; }
+  public void setOperation(int operation) { this.operation = operation; }
+
+  public int getDirection() { return direction; }
+
+  public void setDirection(int direction) { this.direction = direction; }
+
+  public long getSchemaVersion() { return schemaVersion; }
+
+  public void setSchemaVersion(long schemaVersion) { this.schemaVersion = schemaVersion; }
+
+  public sxb.protocol.SmallFrameBodyUnion getBody() { return body; }
+
+  public void setBody(sxb.protocol.SmallFrameBodyUnion body) { this.body = body; }
 
 
   public SmallFrameV1T() {
@@ -51,7 +66,9 @@ public class SmallFrameV1T {
     this.correlationId = 0L;
     this.kind = 0;
     this.flags = 0;
-    this.payload = null;
+    this.operation = 0;
+    this.direction = 0;
+    this.schemaVersion = 1L;
+    this.body = null;
   }
 }
-

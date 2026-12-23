@@ -14,4 +14,3 @@ public final class MessageKind {
 
   public static String name(int e) { return names[e - Handshake]; }
 }
-

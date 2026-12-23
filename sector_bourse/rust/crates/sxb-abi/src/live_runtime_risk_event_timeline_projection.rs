@@ -82,6 +82,53 @@ impl TimelineResult {
     }
 }
 
+fn project_typed(request: TimelineRequest) -> TimelineResult {
+    let serialize = |value: TimelineResult| value;
+    let risk_result = match request.risk_result {
+        None => None,
+        Some(risk) => match risk_result_input(risk) {
+            Ok(risk) => Some(risk),
+            Err(error) => return serialize(TimelineResult::invalid(error.diagnostic_code())),
+        },
+    };
+    let markets = request
+        .markets
+        .into_iter()
+        .map(|market| RiskEventMarketInputV1 {
+            instrument_id: market.instrument_id,
+            instrument_status: market.instrument_status,
+            availability: market.availability,
+            tick: market.tick,
+        })
+        .collect::<Vec<_>>();
+    let order_events = request
+        .order_events
+        .into_iter()
+        .map(|event| RiskEventOrderEventInputV1 {
+            tick: event.tick,
+            sequence: event.sequence,
+            to_status: event.to_status,
+            reason_code: event.reason_code,
+            order_id: event.order_id,
+        })
+        .collect::<Vec<_>>();
+    match project_risk_event_timeline(
+        risk_result.as_ref(),
+        &markets,
+        &order_events,
+        request.maximum_events,
+    ) {
+        Ok(events) => serialize(TimelineResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            events: events.into_iter().map(event_result).collect(),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(TimelineResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(TimelineResult::invalid("SXB-RISK-TIMELINE-CAPACITY"));
@@ -189,11 +236,19 @@ fn event_result(event: RiskEventTimelineEventV1) -> EventResult {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: TimelineResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"events\":[],\"diagnosticCode\":\"SXB-RISK-TIMELINE-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_risk_event_timeline_projection.rs
+#[path = "wire_generated/live_runtime_risk_event_timeline_projection.rs"]
+mod _sxb_wire_generated_live_runtime_risk_event_timeline_projection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_risk_event_timeline_projection::*;
+// @sxb-wire-bindings-end live_runtime_risk_event_timeline_projection.rs
 
 #[cfg(test)]
 mod tests {

@@ -83,13 +83,14 @@ public final class StarsectorEconomyObserver {
     return capture.withClassification(classifierAdapter.classify(capture.markets()));
   }
 
-  /** 把已由 Rust 分类的观察和已由 ABI126 选出的可选 fallback 交由 Rust 装配首日公司日对象。 */
-  public String assembleCompanyDayInitializationJson(
-      GameEconomySnapshot economy,
-      EconomyCompanyProjectionPolicyV1 projectionPolicy,
-      CompanyCatalogV1 companyCatalog,
-      long gameDay,
-      Optional<StarsectorNpcEquityBootstrapClientV1.FallbackResultV1> fallback) {
+  /** 把已由 Rust 分类的观察和已由 ABI126 选出的可选 fallback 交由 Rust 装配首日公司日 typed 对象。 */
+  public sxb.protocol.SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T
+      assembleCompanyDayInitialization(
+          GameEconomySnapshot economy,
+          EconomyCompanyProjectionPolicyV1 projectionPolicy,
+          CompanyCatalogV1 companyCatalog,
+          long gameDay,
+          Optional<StarsectorNpcEquityBootstrapClientV1.FallbackResultV1> fallback) {
     Objects.requireNonNull(economy, "economy");
     Objects.requireNonNull(projectionPolicy, "projectionPolicy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");

@@ -18,7 +18,6 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyCompanyProjectionAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.StarsectorEconomyObserver;
@@ -45,6 +44,20 @@ import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
+import sxb.protocol.SxbHostRuntimeBootstrapFirstDayObservationDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapLiquidityPolicyDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapParticipantLiquidityObservationDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapParticipantObservationDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapParticipantOpenObservationDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1KindV1;
+import sxb.protocol.SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1T;
+import sxb.protocol.SxbMarketAdvanceLiquidityPolicyDtoV1T;
+import sxb.protocol.SxbMarketAdvanceParticipantLiquidityObservationDtoV1T;
+import sxb.protocol.SxbMarketAdvanceParticipantObservationDtoV1T;
+import sxb.protocol.SxbMarketAdvanceParticipantOpenObservationDtoV1T;
+import sxb.protocol.SxbMarketAdvanceRawDayOpenLaneDtoV1KindV1;
+import sxb.protocol.SxbMarketAdvanceRawDayOpenLaneDtoV1T;
+import sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T;
 
 /**
  * 采集首日与下一日原始市场观察。
@@ -164,7 +177,8 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       Map<String, FillStagedCommitMarketStateV1> currentMarkets,
       Map<String, NpcEquityBootstrapPlanV1.SelectionV1> initialSelections) {
     DayInputs inputs = collectDayInputs(targetDay, instrumentIds, initialSelections);
-    List<Object> lanes = new ArrayList<Object>();
+    List<SxbMarketAdvanceRawDayOpenLaneDtoV1T> lanes =
+        new ArrayList<SxbMarketAdvanceRawDayOpenLaneDtoV1T>();
     Map<String, ParticipantMarketContextV1> contexts =
         new LinkedHashMap<String, ParticipantMarketContextV1>();
     for (String instrumentId : instrumentIds) {
@@ -187,11 +201,11 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       contexts.put(instrumentId, participant.context());
       lanes.add(encodeObservedRawLane(selection, participant));
     }
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("dayId", Long.valueOf(targetDay));
-    root.put("lanes", lanes);
-    return new RawDayOpenPlanV1(
-        targetDay, LiveRuntimeJsonWriteV1.write(root), Collections.unmodifiableMap(contexts));
+    SxbMarketAdvanceRawDayOpenObservationDtoV1T observation =
+        new SxbMarketAdvanceRawDayOpenObservationDtoV1T();
+    observation.setDayId(targetDay);
+    observation.setLanes(lanes.toArray(new SxbMarketAdvanceRawDayOpenLaneDtoV1T[0]));
+    return new RawDayOpenPlanV1(targetDay, observation, Collections.unmodifiableMap(contexts));
   }
 
   private DayInputs collectDayInputs(
@@ -233,91 +247,88 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
     return new DayInputs(selections, signalBatches);
   }
 
-  private static Map<String, Object> encodeObservedRawLane(
+  private static SxbMarketAdvanceRawDayOpenLaneDtoV1T encodeObservedRawLane(
       NpcEquityBootstrapPlanV1.SelectionV1 selection,
       ParticipantMarketBootstrapServiceV1.ResultV1 participant) {
-    Map<String, Object> lane = new LinkedHashMap<String, Object>();
-    lane.put("kind", "OBSERVED");
-    lane.put("instrumentId", selection.instrumentId());
-    lane.put("externalReferencePriceRaw", Long.valueOf(selection.referencePrice().raw()));
-    lane.put("sharesOutstandingUnits", Long.valueOf(selection.sharesOutstandingUnits()));
-    lane.put("liquidityPolicy", encodeLiquidityPolicy(selection.liquidityPolicy()));
-    lane.put("tickAllocationPolicyVersion", Long.valueOf(RAW_TICK_ALLOCATION_POLICY_VERSION));
-    lane.put("tickShareFactorPpm", Long.valueOf(RAW_TICK_SHARE_FACTOR_PPM));
-    lane.put("companyEvidenceHash", selection.companyEvidenceHash());
-    lane.put("valuationEvidenceHash", selection.valuationEvidenceHash());
-    lane.put("participant", encodeParticipantObservation(participant));
+    SxbMarketAdvanceRawDayOpenLaneDtoV1T lane = new SxbMarketAdvanceRawDayOpenLaneDtoV1T();
+    lane.setKind(SxbMarketAdvanceRawDayOpenLaneDtoV1KindV1.Observed);
+    lane.setInstrumentId(selection.instrumentId());
+    lane.setExternalReferencePriceRaw(selection.referencePrice().raw());
+    lane.setSharesOutstandingUnits(selection.sharesOutstandingUnits());
+    lane.setLiquidityPolicy(encodeLiquidityPolicy(selection.liquidityPolicy()));
+    lane.setTickAllocationPolicyVersion(RAW_TICK_ALLOCATION_POLICY_VERSION);
+    lane.setTickShareFactorPpm(RAW_TICK_SHARE_FACTOR_PPM);
+    lane.setCompanyEvidenceHash(selection.companyEvidenceHash());
+    lane.setValuationEvidenceHash(selection.valuationEvidenceHash());
+    lane.setParticipant(encodeParticipantObservation(participant));
     return lane;
   }
 
-  private Map<String, Object> encodeFrozenRawLane(String instrumentId) {
-    Map<String, Object> lane = new LinkedHashMap<String, Object>();
-    lane.put("kind", "FROZEN");
-    lane.put("instrumentId", instrumentId);
-    lane.put("sharesOutstandingUnits", Long.valueOf(bootstrapSharesOutstandingUnits));
-    lane.put("liquidityPolicy", encodeLiquidityPolicy(MarketLiquidityPolicyV1.defaults()));
-    lane.put("tickAllocationPolicyVersion", Long.valueOf(RAW_TICK_ALLOCATION_POLICY_VERSION));
-    lane.put("tickShareFactorPpm", Long.valueOf(RAW_TICK_SHARE_FACTOR_PPM));
+  private SxbMarketAdvanceRawDayOpenLaneDtoV1T encodeFrozenRawLane(String instrumentId) {
+    SxbMarketAdvanceRawDayOpenLaneDtoV1T lane = new SxbMarketAdvanceRawDayOpenLaneDtoV1T();
+    lane.setKind(SxbMarketAdvanceRawDayOpenLaneDtoV1KindV1.Frozen);
+    lane.setInstrumentId(instrumentId);
+    lane.setSharesOutstandingUnits(bootstrapSharesOutstandingUnits);
+    lane.setLiquidityPolicy(encodeLiquidityPolicy(MarketLiquidityPolicyV1.defaults()));
+    lane.setTickAllocationPolicyVersion(RAW_TICK_ALLOCATION_POLICY_VERSION);
+    lane.setTickShareFactorPpm(RAW_TICK_SHARE_FACTOR_PPM);
     return lane;
   }
 
-  private static Map<String, Object> encodeLiquidityPolicy(MarketLiquidityPolicyV1 policy) {
-    Map<String, Object> encoded = new LinkedHashMap<String, Object>();
-    encoded.put("dailyLiquidityRatePpm", Long.valueOf(policy.dailyLiquidityRate().ppm()));
-    encoded.put("totalSpreadRatePpm", Long.valueOf(policy.totalSpreadRate().ppm()));
-    encoded.put("maximumDailyVolumeUnits", Long.valueOf(policy.maximumDailyVolumeUnits()));
+  private static SxbMarketAdvanceLiquidityPolicyDtoV1T encodeLiquidityPolicy(
+      MarketLiquidityPolicyV1 policy) {
+    SxbMarketAdvanceLiquidityPolicyDtoV1T encoded = new SxbMarketAdvanceLiquidityPolicyDtoV1T();
+    encoded.setDailyLiquidityRatePpm(policy.dailyLiquidityRate().ppm());
+    encoded.setTotalSpreadRatePpm(policy.totalSpreadRate().ppm());
+    encoded.setMaximumDailyVolumeUnits(policy.maximumDailyVolumeUnits());
     return encoded;
   }
 
-  private static Map<String, Object> encodeParticipantObservation(
+  private static SxbMarketAdvanceParticipantObservationDtoV1T encodeParticipantObservation(
       ParticipantMarketBootstrapServiceV1.ResultV1 participant) {
     ParticipantOpenInput open = participant.openInput();
     ParticipantLiquidityInput liquidity = participant.liquidityInput();
-    Map<String, Object> encoded = new LinkedHashMap<String, Object>();
-    encoded.put(
-        "expectedWarRiskBpsMinorUnits",
-        Long.valueOf(participant.context().conflictState().expectedWarRiskBps().minorUnits()));
-    encoded.put("contextPayload", participant.context().canonicalPayload());
-    encoded.put("previousLiquiditySnapshotHash", liquidity.previousLiquiditySnapshotHash());
-    Map<String, Object> openFields = new LinkedHashMap<String, Object>();
-    openFields.put("inputId", open.inputId());
-    openFields.put("configHash", open.configHash());
-    openFields.put("participantPolicyVersion", Long.valueOf(open.participantPolicyVersion()));
-    openFields.put("instrumentStateVersion", Long.valueOf(open.instrumentStateVersion()));
-    openFields.put("participantStateHash", open.participantStateHash());
-    openFields.put(
-        "previousDaySummaryHash",
-        open.previousDaySummaryHash().isPresent() ? open.previousDaySummaryHash().get() : null);
-    openFields.put("retailActivityDeltaPpm", Long.valueOf(open.retailActivityDeltaPpm().ppm()));
-    openFields.put(
-        "institutionActivityDeltaPpm", Long.valueOf(open.institutionActivityDeltaPpm().ppm()));
-    openFields.put("factionActivityDeltaPpm", Long.valueOf(open.factionActivityDeltaPpm().ppm()));
-    openFields.put("retailParticipationPpm", Long.valueOf(open.retailParticipationPpm().ppm()));
-    openFields.put(
-        "institutionParticipationPpm", Long.valueOf(open.institutionParticipationPpm().ppm()));
-    openFields.put("factionParticipationPpm", Long.valueOf(open.factionParticipationPpm().ppm()));
-    openFields.put(
-        "externalFlowPressureBpsMinorUnits",
-        Long.valueOf(open.externalFlowPressureBps().minorUnits()));
-    openFields.put("attentionPpm", Long.valueOf(open.attentionPpm().ppm()));
-    openFields.put("liquidityStressPpm", Long.valueOf(open.liquidityStressPpm().ppm()));
-    openFields.put("borrowSupplyHintUnits", Long.valueOf(open.borrowSupplyHintUnits().units()));
-    openFields.put("dataQuality", open.dataQuality().name());
-    encoded.put("open", openFields);
-    Map<String, Object> liquidityFields = new LinkedHashMap<String, Object>();
-    liquidityFields.put("inputId", liquidity.inputId());
-    liquidityFields.put("retailFlowPpm", Long.valueOf(liquidity.retailFlowPpm().ppm()));
-    liquidityFields.put("institutionFlowPpm", Long.valueOf(liquidity.institutionFlowPpm().ppm()));
-    liquidityFields.put("factionFlowPpm", Long.valueOf(liquidity.factionFlowPpm().ppm()));
-    liquidityFields.put(
-        "retailParticipationPpm", Long.valueOf(liquidity.retailParticipationPpm().ppm()));
-    liquidityFields.put(
-        "institutionParticipationPpm", Long.valueOf(liquidity.institutionParticipationPpm().ppm()));
-    liquidityFields.put(
-        "factionParticipationPpm", Long.valueOf(liquidity.factionParticipationPpm().ppm()));
-    liquidityFields.put(
-        "flowPressureBpsMinorUnits", Long.valueOf(liquidity.flowPressureBps().minorUnits()));
-    encoded.put("liquidity", liquidityFields);
+    SxbMarketAdvanceParticipantOpenObservationDtoV1T openFields =
+        new SxbMarketAdvanceParticipantOpenObservationDtoV1T();
+    openFields.setInputId(open.inputId());
+    openFields.setConfigHash(open.configHash());
+    openFields.setParticipantPolicyVersion(open.participantPolicyVersion());
+    openFields.setInstrumentStateVersion(open.instrumentStateVersion());
+    openFields.setParticipantStateHash(open.participantStateHash());
+    openFields.setHasPreviousDaySummaryHash(true);
+    openFields.setPreviousDaySummaryHashIsNull(!open.previousDaySummaryHash().isPresent());
+    if (open.previousDaySummaryHash().isPresent()) {
+      openFields.setPreviousDaySummaryHash(open.previousDaySummaryHash().get());
+    }
+    openFields.setRetailActivityDeltaPpm(open.retailActivityDeltaPpm().ppm());
+    openFields.setInstitutionActivityDeltaPpm(open.institutionActivityDeltaPpm().ppm());
+    openFields.setFactionActivityDeltaPpm(open.factionActivityDeltaPpm().ppm());
+    openFields.setRetailParticipationPpm(open.retailParticipationPpm().ppm());
+    openFields.setInstitutionParticipationPpm(open.institutionParticipationPpm().ppm());
+    openFields.setFactionParticipationPpm(open.factionParticipationPpm().ppm());
+    openFields.setExternalFlowPressureBpsMinorUnits(open.externalFlowPressureBps().minorUnits());
+    openFields.setAttentionPpm(open.attentionPpm().ppm());
+    openFields.setLiquidityStressPpm(open.liquidityStressPpm().ppm());
+    openFields.setBorrowSupplyHintUnits(open.borrowSupplyHintUnits().units());
+    openFields.setDataQuality(open.dataQuality().name());
+    SxbMarketAdvanceParticipantLiquidityObservationDtoV1T liquidityFields =
+        new SxbMarketAdvanceParticipantLiquidityObservationDtoV1T();
+    liquidityFields.setInputId(liquidity.inputId());
+    liquidityFields.setRetailFlowPpm(liquidity.retailFlowPpm().ppm());
+    liquidityFields.setInstitutionFlowPpm(liquidity.institutionFlowPpm().ppm());
+    liquidityFields.setFactionFlowPpm(liquidity.factionFlowPpm().ppm());
+    liquidityFields.setRetailParticipationPpm(liquidity.retailParticipationPpm().ppm());
+    liquidityFields.setInstitutionParticipationPpm(liquidity.institutionParticipationPpm().ppm());
+    liquidityFields.setFactionParticipationPpm(liquidity.factionParticipationPpm().ppm());
+    liquidityFields.setFlowPressureBpsMinorUnits(liquidity.flowPressureBps().minorUnits());
+    SxbMarketAdvanceParticipantObservationDtoV1T encoded =
+        new SxbMarketAdvanceParticipantObservationDtoV1T();
+    encoded.setExpectedWarRiskBpsMinorUnits(
+        participant.context().conflictState().expectedWarRiskBps().minorUnits());
+    encoded.setPreviousLiquiditySnapshotHash(liquidity.previousLiquiditySnapshotHash());
+    encoded.setOpen(openFields);
+    encoded.setLiquidity(liquidityFields);
+    encoded.setContextPayload(participant.context().canonicalPayload());
     return encoded;
   }
 
@@ -481,13 +492,15 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   /** 下一市场日的原始观察计划和仅用于后续参与者规划的上下文。 */
   public static final class RawDayOpenPlanV1 {
     private final long dayId;
-    private final String dayJson;
+    private final SxbMarketAdvanceRawDayOpenObservationDtoV1T advanceObservation;
     private final Map<String, ParticipantMarketContextV1> contexts;
 
     private RawDayOpenPlanV1(
-        long dayId, String dayJson, Map<String, ParticipantMarketContextV1> contexts) {
+        long dayId,
+        SxbMarketAdvanceRawDayOpenObservationDtoV1T advanceObservation,
+        Map<String, ParticipantMarketContextV1> contexts) {
       this.dayId = dayId;
-      this.dayJson = Objects.requireNonNull(dayJson, "dayJson");
+      this.advanceObservation = Objects.requireNonNull(advanceObservation, "advanceObservation");
       this.contexts = Objects.requireNonNull(contexts, "contexts");
     }
 
@@ -496,15 +509,107 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
       return dayId;
     }
 
-    /** 返回可直接放入 ABI117 {@code dayOpenFacts} 数组的原始观察对象。 */
-    public String dayJson() {
-      return dayJson;
+    /** 返回可直接放入 ABI117 {@code dayOpenFacts} 数组的强类型原始观察。 */
+    public SxbMarketAdvanceRawDayOpenObservationDtoV1T advanceObservation() {
+      return advanceObservation;
+    }
+
+    /** 返回可直接放入 ABI114 {@code firstDayObservation} 的强类型原始观察。 */
+    public SxbHostRuntimeBootstrapFirstDayObservationDtoV1T initialObservation() {
+      SxbHostRuntimeBootstrapFirstDayObservationDtoV1T output =
+          new SxbHostRuntimeBootstrapFirstDayObservationDtoV1T();
+      output.setDayId(advanceObservation.getDayId());
+      SxbMarketAdvanceRawDayOpenLaneDtoV1T[] lanes = advanceObservation.getLanes();
+      SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1T[] encoded =
+          new SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1T[lanes.length];
+      for (int index = 0; index < lanes.length; index++) {
+        encoded[index] = toInitialLane(Objects.requireNonNull(lanes[index], "raw day lane"));
+      }
+      output.setLanes(encoded);
+      return output;
     }
 
     /** 返回与 Rust 已排序原始 lanes 同序的下一轮参与者规划上下文。 */
     public Map<String, ParticipantMarketContextV1> participantContexts() {
       return contexts;
     }
+  }
+
+  private static SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1T toInitialLane(
+      SxbMarketAdvanceRawDayOpenLaneDtoV1T source) {
+    SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1T output =
+        new SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1T();
+    output.setKind(
+        source.getKind() == SxbMarketAdvanceRawDayOpenLaneDtoV1KindV1.Observed
+            ? SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1KindV1.Observed
+            : SxbHostRuntimeBootstrapRawDayOpenLaneDtoV1KindV1.Frozen);
+    output.setInstrumentId(source.getInstrumentId());
+    output.setExternalReferencePriceRaw(source.getExternalReferencePriceRaw());
+    output.setSharesOutstandingUnits(source.getSharesOutstandingUnits());
+    output.setLiquidityPolicy(toInitialLiquidity(source.getLiquidityPolicy()));
+    output.setTickAllocationPolicyVersion(source.getTickAllocationPolicyVersion());
+    output.setTickShareFactorPpm(source.getTickShareFactorPpm());
+    output.setCompanyEvidenceHash(source.getCompanyEvidenceHash());
+    output.setValuationEvidenceHash(source.getValuationEvidenceHash());
+    if (source.getParticipant() != null) {
+      output.setParticipant(toInitialParticipant(source.getParticipant()));
+    }
+    return output;
+  }
+
+  private static SxbHostRuntimeBootstrapLiquidityPolicyDtoV1T toInitialLiquidity(
+      SxbMarketAdvanceLiquidityPolicyDtoV1T source) {
+    SxbHostRuntimeBootstrapLiquidityPolicyDtoV1T output =
+        new SxbHostRuntimeBootstrapLiquidityPolicyDtoV1T();
+    output.setDailyLiquidityRatePpm(source.getDailyLiquidityRatePpm());
+    output.setTotalSpreadRatePpm(source.getTotalSpreadRatePpm());
+    output.setMaximumDailyVolumeUnits(source.getMaximumDailyVolumeUnits());
+    return output;
+  }
+
+  private static SxbHostRuntimeBootstrapParticipantObservationDtoV1T toInitialParticipant(
+      SxbMarketAdvanceParticipantObservationDtoV1T source) {
+    SxbHostRuntimeBootstrapParticipantObservationDtoV1T output =
+        new SxbHostRuntimeBootstrapParticipantObservationDtoV1T();
+    output.setExpectedWarRiskBpsMinorUnits(source.getExpectedWarRiskBpsMinorUnits());
+    output.setPreviousLiquiditySnapshotHash(source.getPreviousLiquiditySnapshotHash());
+    output.setContextPayload(source.getContextPayload());
+    SxbMarketAdvanceParticipantOpenObservationDtoV1T open = source.getOpen();
+    SxbHostRuntimeBootstrapParticipantOpenObservationDtoV1T targetOpen =
+        new SxbHostRuntimeBootstrapParticipantOpenObservationDtoV1T();
+    targetOpen.setInputId(open.getInputId());
+    targetOpen.setConfigHash(open.getConfigHash());
+    targetOpen.setParticipantPolicyVersion(open.getParticipantPolicyVersion());
+    targetOpen.setInstrumentStateVersion(open.getInstrumentStateVersion());
+    targetOpen.setParticipantStateHash(open.getParticipantStateHash());
+    targetOpen.setHasPreviousDaySummaryHash(open.getHasPreviousDaySummaryHash());
+    targetOpen.setPreviousDaySummaryHashIsNull(open.getPreviousDaySummaryHashIsNull());
+    targetOpen.setPreviousDaySummaryHash(open.getPreviousDaySummaryHash());
+    targetOpen.setRetailActivityDeltaPpm(open.getRetailActivityDeltaPpm());
+    targetOpen.setInstitutionActivityDeltaPpm(open.getInstitutionActivityDeltaPpm());
+    targetOpen.setFactionActivityDeltaPpm(open.getFactionActivityDeltaPpm());
+    targetOpen.setRetailParticipationPpm(open.getRetailParticipationPpm());
+    targetOpen.setInstitutionParticipationPpm(open.getInstitutionParticipationPpm());
+    targetOpen.setFactionParticipationPpm(open.getFactionParticipationPpm());
+    targetOpen.setExternalFlowPressureBpsMinorUnits(open.getExternalFlowPressureBpsMinorUnits());
+    targetOpen.setAttentionPpm(open.getAttentionPpm());
+    targetOpen.setLiquidityStressPpm(open.getLiquidityStressPpm());
+    targetOpen.setBorrowSupplyHintUnits(open.getBorrowSupplyHintUnits());
+    targetOpen.setDataQuality(open.getDataQuality());
+    output.setOpen(targetOpen);
+    SxbMarketAdvanceParticipantLiquidityObservationDtoV1T liquidity = source.getLiquidity();
+    SxbHostRuntimeBootstrapParticipantLiquidityObservationDtoV1T targetLiquidity =
+        new SxbHostRuntimeBootstrapParticipantLiquidityObservationDtoV1T();
+    targetLiquidity.setInputId(liquidity.getInputId());
+    targetLiquidity.setRetailFlowPpm(liquidity.getRetailFlowPpm());
+    targetLiquidity.setInstitutionFlowPpm(liquidity.getInstitutionFlowPpm());
+    targetLiquidity.setFactionFlowPpm(liquidity.getFactionFlowPpm());
+    targetLiquidity.setRetailParticipationPpm(liquidity.getRetailParticipationPpm());
+    targetLiquidity.setInstitutionParticipationPpm(liquidity.getInstitutionParticipationPpm());
+    targetLiquidity.setFactionParticipationPpm(liquidity.getFactionParticipationPpm());
+    targetLiquidity.setFlowPressureBpsMinorUnits(liquidity.getFlowPressureBpsMinorUnits());
+    output.setLiquidity(targetLiquidity);
+    return output;
   }
 
   private static final class DayInputs {

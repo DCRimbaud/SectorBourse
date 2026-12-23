@@ -4,11 +4,14 @@ use crate::{
     advance_live_market_session, decode_host_runtime_bootstrap_json,
     decode_live_cash_stock_snapshot, decode_live_market_state, encode_live_cash_stock_snapshot,
     encode_live_market_state, live_committed_state_hash_v3, project_market_activity_tick_units_v1,
-    LiveMarketAdvancePlanV1, LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1,
-    LiveMarketSideDomainStateV1, LiveRuntimeErrorCode,
+    LiveMarketAdvancePlanV1, LiveMarketAdvanceResultV1, LiveMarketPriceHistoryV1,
+    LiveMarketPriceSampleV1, LiveMarketSideDomainStateV1, LiveRuntimeErrorCode,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use sxb_canonical::{
+    decode_binary_snapshot, BinarySnapshotKind, BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_corporate::DividendRuntimeOwnerV1;
 use sxb_funds::{
     FundCalendarPolicyV1, FundDefinitionV1, FundFeePolicyV1, FundQuotaPolicyV1, FundRuntimeOwnerV1,
@@ -20,6 +23,16 @@ use sxb_orders::{OrderSide, OrderSubmissionCommandV1, OrderType, TimeInForce};
 use sxb_risk::{MarginCapacityReserveStatusV1, ReserveRequestV1};
 use sxb_types::Price;
 use sxb_types::{GenerationId, Money, Quantity};
+
+fn decode_advance_result(
+    source: &[u8],
+) -> Result<LiveMarketAdvanceResultV1, Box<dyn std::error::Error>> {
+    Ok(decode_binary_snapshot(
+        BinarySnapshotKind::MarketAdvanceResult,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )?)
+}
 
 pub(crate) fn bootstrap(
     ticks_per_day: u32,
@@ -412,12 +425,9 @@ fn market_advance_closes_day_after_last_executable_tick_fill(
     )?;
     assert!(applied.market.clock().is_closed());
     assert_eq!(applied.market.clock().local_tick(), 0);
-    let result_json: Value = serde_json::from_str(&applied.result_json)?;
-    assert_eq!(
-        result_json["ticks"][0]["fillIds"].as_array().map(Vec::len),
-        Some(1)
-    );
-    assert_eq!(result_json["closedDays"], serde_json::json!([1]));
+    let result = decode_advance_result(&applied.result_snapshot)?;
+    assert_eq!(result.ticks[0].fill_ids.len(), 1);
+    assert_eq!(result.closed_days, vec![1]);
     Ok(())
 }
 
@@ -453,16 +463,13 @@ fn market_advance_executes_same_tick_fills_once_and_replays_after_restore(
     assert!(!applied.replayed);
     assert_eq!(applied.market.receipts().len(), 1);
     assert_eq!(applied.market.ledger_tick(), 1);
-    let result_json: Value = serde_json::from_str(&applied.result_json)?;
-    assert_eq!(
-        result_json["ticks"][0]["fillIds"].as_array().map(Vec::len),
-        Some(2)
-    );
+    let result = decode_advance_result(&applied.result_snapshot)?;
+    assert_eq!(result.ticks[0].fill_ids.len(), 2);
     let receipt = applied
         .market
         .receipt("app-multi-fill")
         .ok_or("receipt missing")?;
-    assert_eq!(receipt.result_json(), applied.result_json);
+    assert_eq!(receipt.result_snapshot(), applied.result_snapshot);
 
     let replayed = advance_live_market_session(
         applied.runtime.clone(),
@@ -475,7 +482,7 @@ fn market_advance_executes_same_tick_fills_once_and_replays_after_restore(
         plan.clone(),
     )?;
     assert!(replayed.replayed);
-    assert_eq!(replayed.result_json, applied.result_json);
+    assert_eq!(replayed.result_snapshot, applied.result_snapshot);
     assert_eq!(replayed.market.receipts().len(), 1);
 
     let mut conflicting = plan.clone();
@@ -513,7 +520,7 @@ fn market_advance_executes_same_tick_fills_once_and_replays_after_restore(
         plan,
     )?;
     assert!(restored_replay.replayed);
-    assert_eq!(restored_replay.result_json, applied.result_json);
+    assert_eq!(restored_replay.result_snapshot, applied.result_snapshot);
     Ok(())
 }
 
@@ -605,11 +612,11 @@ fn multi_day_advance_uses_ordered_open_facts_and_certifies_each_close(
     assert_eq!(outcome.market.clock().day_id(), 3);
     assert_eq!(outcome.market.clock().local_tick(), 0);
     assert_eq!(outcome.market.ledger_tick(), 2);
-    let payload: Value = serde_json::from_str(&outcome.result_json)?;
-    assert_eq!(payload["closedDays"], json!([1, 2]));
-    assert_eq!(payload["openedDays"].as_array().map(Vec::len), Some(2));
-    assert_eq!(payload["fundService"]["afterTick"], 6);
-    assert_eq!(payload["fundService"]["afterDay"], 3);
+    let payload = decode_advance_result(&outcome.result_snapshot)?;
+    assert_eq!(payload.closed_days, vec![1, 2]);
+    assert_eq!(payload.opened_days.len(), 2);
+    assert_eq!(payload.fund_service.after_tick, Some(6));
+    assert_eq!(payload.fund_service.after_day, Some(3));
     assert_eq!(
         outcome
             .market
@@ -666,13 +673,13 @@ fn multi_day_advance_closes_real_fund_and_dividend_service_clocks(
             company_day_observations: Vec::new(),
         },
     )?;
-    let payload: Value = serde_json::from_str(&outcome.result_json)?;
-    assert_eq!(payload["fundService"]["beforeTick"], 2);
-    assert_eq!(payload["fundService"]["beforeDay"], 1);
-    assert_eq!(payload["fundService"]["afterTick"], 6);
-    assert_eq!(payload["fundService"]["afterDay"], 3);
-    assert_eq!(payload["dividendService"]["beforeDay"], 1);
-    assert_eq!(payload["dividendService"]["afterDay"], 3);
+    let payload = decode_advance_result(&outcome.result_snapshot)?;
+    assert_eq!(payload.fund_service.before_tick, Some(2));
+    assert_eq!(payload.fund_service.before_day, Some(1));
+    assert_eq!(payload.fund_service.after_tick, Some(6));
+    assert_eq!(payload.fund_service.after_day, Some(3));
+    assert_eq!(payload.dividend_service.before_day, Some(1));
+    assert_eq!(payload.dividend_service.after_day, Some(3));
     let fund_after = outcome
         .side_domains
         .fund_runtime

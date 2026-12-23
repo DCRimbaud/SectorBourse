@@ -18,7 +18,10 @@
 //! SXB-RUST-FILE-HEADER:END
 
 use crate::codec::validate_payload_fields;
-use crate::{PayloadFragment, ProtocolError, MAX_FRAGMENT_CHUNK_BYTES, MAX_TRANSFER_ID_BYTES};
+use crate::{
+    FrameDirection, LiveOperation, PayloadFragment, ProtocolError, MAX_FRAGMENT_CHUNK_BYTES,
+    MAX_TRANSFER_ID_BYTES, SCHEMA_VERSION,
+};
 use sha2::{Digest, Sha256};
 
 const DEFAULT_MAX_TRANSFER_BYTES: u64 = 64 * 1024 * 1024;
@@ -114,6 +117,9 @@ impl FragmentAssembler {
                 total_bytes: fragment.total_bytes,
                 chunk_count: fragment.chunk_count,
                 payload_sha256: fragment.payload_sha256,
+                operation: fragment.operation,
+                direction: fragment.direction,
+                schema_version: fragment.schema_version,
             });
             self.chunks = chunks;
         }
@@ -241,6 +247,23 @@ pub fn fragment_payload(
     payload: &[u8],
     chunk_bytes: usize,
 ) -> Result<Vec<PayloadFragment>, ProtocolError> {
+    fragment_frame_payload(
+        transfer_id,
+        LiveOperation::INITIALIZE,
+        FrameDirection::Request,
+        payload,
+        chunk_bytes,
+    )
+}
+
+/// 把一个逻辑帧字节流显式切分为带操作、方向和 schema 版本的分片。
+pub fn fragment_frame_payload(
+    transfer_id: &str,
+    operation: LiveOperation,
+    direction: FrameDirection,
+    payload: &[u8],
+    chunk_bytes: usize,
+) -> Result<Vec<PayloadFragment>, ProtocolError> {
     let transfer_id_length = transfer_id.len();
     if transfer_id_length == 0 || transfer_id_length > MAX_TRANSFER_ID_BYTES {
         return Err(ProtocolError::InvalidTransferIdLength {
@@ -270,6 +293,9 @@ pub fn fragment_payload(
             chunk_count: 1,
             payload_sha256: digest_bytes,
             chunk: Vec::new(),
+            operation,
+            direction,
+            schema_version: u32::from(SCHEMA_VERSION),
         }]);
     }
 
@@ -292,6 +318,9 @@ pub fn fragment_payload(
             chunk_count,
             payload_sha256: digest_bytes,
             chunk: chunk.to_vec(),
+            operation,
+            direction,
+            schema_version: u32::from(SCHEMA_VERSION),
         };
         validate_payload_fields(
             &fragment.transfer_id,
@@ -344,6 +373,9 @@ struct TransferMetadata {
     total_bytes: u64,
     chunk_count: u32,
     payload_sha256: [u8; 32],
+    operation: LiveOperation,
+    direction: FrameDirection,
+    schema_version: u32,
 }
 
 #[derive(Debug)]
@@ -367,6 +399,15 @@ fn compare_metadata(
     }
     if expected.payload_sha256 != actual.payload_sha256 {
         return Err(ProtocolError::FragmentMetadataMismatch("payload_sha256"));
+    }
+    if expected.operation != actual.operation {
+        return Err(ProtocolError::FragmentMetadataMismatch("operation"));
+    }
+    if expected.direction != actual.direction {
+        return Err(ProtocolError::FragmentMetadataMismatch("direction"));
+    }
+    if expected.schema_version != actual.schema_version {
+        return Err(ProtocolError::FragmentMetadataMismatch("schema_version"));
     }
     Ok(())
 }

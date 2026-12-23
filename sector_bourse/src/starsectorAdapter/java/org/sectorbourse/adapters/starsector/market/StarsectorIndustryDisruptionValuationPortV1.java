@@ -1,26 +1,21 @@
 /*
- * 职责：把停产现金流暴露与差分重估请求转发给无状态 Rust ABI106，并严格解析闭合结果。
- * 边界：只映射不可变字段、枚举与协议形状；不计算期限损失、覆盖汇总、差分或重估金额。
- * 失败语义：畸形协议、未知字段、非法枚举或 Rust 拒绝全部 fail closed，不回退到 Java 算法。
+ * 职责：把停产现金流暴露与差分重估请求转发给无状态 Rust ABI106，并映射生成 typed 结果。
+ * 边界：只复制生成 DTO 字段、枚举与协议形状；不计算期限损失、覆盖汇总、差分或重估金额。
+ * 失败语义：畸形协议、非法枚举或 Rust 拒绝全部 fail closed，不回退到 Java 算法。
  */
 package org.sectorbourse.adapters.starsector.market;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryObservationV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
@@ -33,112 +28,75 @@ import org.sectorbourse.contracts.economy.IndustryDisruptionRevaluationV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionRevaluationV1.FacilityDeltaV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationClassificationRequestV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationCompanyProjectionRequestV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationCompanyProjectionViewV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationFacilityDeltaViewV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationFacilityValuationRequestV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationFacilityValuationViewV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationObservationRequestV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationProjectionInputRequestV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationProjectionViewV1T;
+import sxb.protocol.SxbIndustryDisruptionValuationRequestV1KindV1;
+import sxb.protocol.SxbIndustryDisruptionValuationRevaluationViewV1T;
+import sxb.protocol.SxbOp106EvaluateIndustryDisruptionValuationRequestV1T;
+import sxb.protocol.SxbOp106EvaluateIndustryDisruptionValuationResultV1T;
 
 /** 停产现金流暴露与差分重估的 Starsector Rust ABI106 端口。 */
 public final class StarsectorIndustryDisruptionValuationPortV1
     implements IndustryDisruptionValuationPortV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESPONSE_FIELDS =
-      fields(
-          "schemaVersion", "status", "projection", "revaluation", "projections", "diagnosticCode");
-  private static final Set<String> PROJECTION_FIELDS =
-      fields(
-          "policyVersion",
-          "facilities",
-          "knownCurrentRemainingLossMinorUnits",
-          "knownOneDayIncomeLossMinorUnits",
-          "knownSixtyDayIncomeLossMinorUnits",
-          "knownOneHundredTwentyDayIncomeLossMinorUnits",
-          "knownPermanentDamageMinorUnits",
-          "knownRestartCostMinorUnits",
-          "knownTotalExposureMinorUnits",
-          "completeFacilityCount",
-          "allCurrentRemainingLossKnown",
-          "allScenariosKnown",
-          "allPermanentDamageKnown",
-          "allRestartCostKnown",
-          "fullyComplete");
-  private static final Set<String> FACILITY_VALUATION_FIELDS =
-      fields(
-          "facilityId",
-          "monthlyIncomeMinorUnits",
-          "effectiveRemainingDisruptedDaysMilli",
-          "currentRemainingLostIncomeMinorUnits",
-          "oneDayIncomeLossMinorUnits",
-          "sixtyDayIncomeLossMinorUnits",
-          "oneHundredTwentyDayIncomeLossMinorUnits",
-          "permanentDamageMinorUnits",
-          "restartCostMinorUnits",
-          "reasons");
-  private static final Set<String> REVALUATION_FIELDS =
-      fields(
-          "elapsedDays",
-          "facilities",
-          "matchedFacilityCount",
-          "addedFacilityCount",
-          "removedFacilityCount",
-          "completeFacilityCount",
-          "knownExpectedRemainingLossMinorUnits",
-          "knownRemainingLossDeltaMinorUnits",
-          "knownPermanentDamageDeltaMinorUnits",
-          "knownRestartCostDeltaMinorUnits",
-          "knownTotalDeltaMinorUnits",
-          "fullyComplete",
-          "duplicateStable");
-  private static final Set<String> FACILITY_DELTA_FIELDS =
-      fields(
-          "facilityId",
-          "kind",
-          "expectedRemainingDisruptedDaysMilli",
-          "remainingDisruptedDaysDeltaMilli",
-          "expectedRemainingLossMinorUnits",
-          "remainingLossDeltaMinorUnits",
-          "permanentDamageDeltaMinorUnits",
-          "restartCostDeltaMinorUnits",
-          "totalDeltaMinorUnits",
-          "incomeBasisChanged",
-          "duplicateStable",
-          "reasons");
-  private static final Set<String> COMPANY_PROJECTION_FIELDS = fields("instrumentId", "projection");
-  private static final Set<String> DELTA_KINDS = fields("MATCHED", "ADDED", "REMOVED");
-  private static final Set<String> DELTA_REASONS =
-      fields(
-          "PREVIOUS_INCOME_MISSING",
-          "CURRENT_INCOME_MISSING",
-          "PREVIOUS_DURATION_MISSING",
-          "CURRENT_DURATION_MISSING",
-          "PREVIOUS_PERMANENT_DAMAGE_MISSING",
-          "CURRENT_PERMANENT_DAMAGE_MISSING",
-          "PREVIOUS_RESTART_COST_MISSING",
-          "CURRENT_RESTART_COST_MISSING",
-          "INCOME_BASIS_CHANGED",
-          "REMOVED_FACILITY");
+  @FunctionalInterface
+  interface Delivery {
+    ResponseEnvelopeV1T invoke(SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request);
+  }
 
   /** 生产单例。 */
   public static final StarsectorIndustryDisruptionValuationPortV1 INSTANCE =
       new StarsectorIndustryDisruptionValuationPortV1(
-          SectorBourseNativeBridge::evaluateIndustryDisruptionValuation);
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.EVALUATE_INDUSTRY_DISRUPTION_VALUATION,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "industry-disruption:" + request.getTag()));
 
-  private final UnaryOperator<String> nativeCall;
+  private final Delivery delivery;
 
-  /** 使用显式原生调用函数创建端口，供离线协议测试使用。 */
-  StarsectorIndustryDisruptionValuationPortV1(UnaryOperator<String> nativeCall) {
-    this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
+  /** 使用显式 typed 调用函数创建端口，供离线协议测试使用。 */
+  StarsectorIndustryDisruptionValuationPortV1(Delivery delivery) {
+    this.delivery = Objects.requireNonNull(delivery, "delivery");
   }
 
   @Override
   public IndustryDisruptionProjectionV1 project(
       List<IndustryDisruptionFacilityEvidenceV1> evidence) {
-    return projectFromObservationsInternal(projectRequest(evidence), this.nativeCall);
+    Objects.requireNonNull(evidence, "evidence");
+    SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request =
+        new SxbOp106EvaluateIndustryDisruptionValuationRequestV1T();
+    request.setTag(SxbIndustryDisruptionValuationRequestV1KindV1.Project);
+    SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T[] encoded =
+        new SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T[evidence.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      encoded[index] = facilityEvidence(evidence.get(index));
+    }
+    request.setEvidence(encoded);
+    return projectResponse(invoke(request));
   }
 
   @Override
   public IndustryDisruptionProjectionV1 projectFromObservations(
       List<EconomyIndustryObservationV1> observations) {
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "PROJECT_FROM_OBSERVATIONS");
-    root.put("observations", observationsMap(observations));
-    return projectFromObservationsInternal(request(root), this.nativeCall);
+    Objects.requireNonNull(observations, "observations");
+    SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request =
+        new SxbOp106EvaluateIndustryDisruptionValuationRequestV1T();
+    request.setTag(SxbIndustryDisruptionValuationRequestV1KindV1.ProjectFromObservations);
+    request.setObservations(encodeObservations(observations));
+    return projectResponse(invoke(request));
   }
 
   @Override
@@ -146,11 +104,12 @@ public final class StarsectorIndustryDisruptionValuationPortV1
       EconomyCompanyProjectionV1 projection, EconomySectorClassificationBatchV1 classifications) {
     Objects.requireNonNull(projection, "projection");
     Objects.requireNonNull(classifications, "classifications");
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "PROJECT_FOR_COMPANY");
-    root.put("sourceClassificationHashes", projection.sourceClassificationHashes());
-    root.put("classifications", classificationsMap(classifications));
-    return projectFromObservationsInternal(request(root), this.nativeCall);
+    SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request =
+        new SxbOp106EvaluateIndustryDisruptionValuationRequestV1T();
+    request.setTag(SxbIndustryDisruptionValuationRequestV1KindV1.ProjectForCompany);
+    request.setSourceClassificationHashes(stringArray(projection.sourceClassificationHashes()));
+    request.setClassifications(encodeClassifications(classifications));
+    return projectResponse(invoke(request));
   }
 
   @Override
@@ -159,19 +118,24 @@ public final class StarsectorIndustryDisruptionValuationPortV1
       EconomySectorClassificationBatchV1 classifications) {
     Objects.requireNonNull(projections, "projections");
     Objects.requireNonNull(classifications, "classifications");
-    List<Map<String, Object>> encodedProjections =
-        new ArrayList<Map<String, Object>>(projections.companies().size());
-    for (EconomyCompanyProjectionV1 projection : projections.companies()) {
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("instrumentId", projection.instrument().instrumentSpec().instrumentId());
-      item.put("sourceClassificationHashes", projection.sourceClassificationHashes());
-      encodedProjections.add(item);
+    SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request =
+        new SxbOp106EvaluateIndustryDisruptionValuationRequestV1T();
+    request.setTag(SxbIndustryDisruptionValuationRequestV1KindV1.ProjectForCompanies);
+    List<EconomyCompanyProjectionV1> companies = projections.companies();
+    SxbIndustryDisruptionValuationCompanyProjectionRequestV1T[] encoded =
+        new SxbIndustryDisruptionValuationCompanyProjectionRequestV1T[companies.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      EconomyCompanyProjectionV1 company =
+          Objects.requireNonNull(companies.get(index), "projection");
+      SxbIndustryDisruptionValuationCompanyProjectionRequestV1T item =
+          new SxbIndustryDisruptionValuationCompanyProjectionRequestV1T();
+      item.setInstrumentId(company.instrument().instrumentSpec().instrumentId());
+      item.setSourceClassificationHashes(stringArray(company.sourceClassificationHashes()));
+      encoded[index] = item;
     }
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "PROJECT_FOR_COMPANIES");
-    root.put("projections", encodedProjections);
-    root.put("classifications", classificationsMap(classifications));
-    return parseCompaniesResponse(invoke(this.nativeCall, request(root)));
+    request.setProjections(encoded);
+    request.setClassifications(encodeClassifications(classifications));
+    return companiesResponse(invoke(request));
   }
 
   @Override
@@ -181,412 +145,415 @@ public final class StarsectorIndustryDisruptionValuationPortV1
       long elapsedDays) {
     Objects.requireNonNull(previous, "previous");
     Objects.requireNonNull(current, "current");
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "REVALUE");
-    root.put("previous", projectionInputMap(previous));
-    root.put("current", projectionInputMap(current));
-    root.put("elapsedDays", Long.valueOf(elapsedDays));
-    return parseRevaluationResponse(invoke(this.nativeCall, request(root)));
+    SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request =
+        new SxbOp106EvaluateIndustryDisruptionValuationRequestV1T();
+    request.setTag(SxbIndustryDisruptionValuationRequestV1KindV1.Revalue);
+    request.setPrevious(encodeProjectionInput(previous));
+    request.setCurrent(encodeProjectionInput(current));
+    request.setElapsedDays(elapsedDays);
+    return revaluationResponse(invoke(request));
   }
 
-  private static IndustryDisruptionProjectionV1 projectFromObservationsInternal(
-      String request, UnaryOperator<String> nativeCall) {
-    return parseProjectionResponse(invoke(nativeCall, request));
-  }
-
-  static String projectRequest(List<IndustryDisruptionFacilityEvidenceV1> evidence) {
-    Objects.requireNonNull(evidence, "evidence");
-    List<Map<String, Object>> encodedEvidence = new ArrayList<Map<String, Object>>(evidence.size());
-    for (IndustryDisruptionFacilityEvidenceV1 facility : evidence) {
-      Objects.requireNonNull(facility, "facility");
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("facilityId", facility.facilityId());
-      item.put("monthlyIncomeMinorUnits", nullableLong(facility.monthlyIncomeMinorUnits()));
-      item.put("remainingDisruptedDaysMilli", nullableLong(facility.remainingDisruptedDaysMilli()));
-      item.put("permanentDamageMinorUnits", nullableLong(facility.permanentDamageMinorUnits()));
-      item.put("restartCostMinorUnits", nullableLong(facility.restartCostMinorUnits()));
-      item.put("functional", Boolean.valueOf(facility.functional()));
-      item.put("disrupted", Boolean.valueOf(facility.disrupted()));
-      encodedEvidence.add(item);
-    }
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "PROJECT");
-    root.put("evidence", encodedEvidence);
-    return request(root);
-  }
-
-  static IndustryDisruptionProjectionV1 parseProjectionResponse(String response) {
-    Map<String, Object> root = parseEnvelope(response);
-    rejectInvalid(root);
-    if (!"PROJECTED".equals(root.get("status"))
-        || root.get("diagnosticCode") != null
-        || root.get("revaluation") != null
-        || root.get("projections") != null) {
-      throw new IllegalStateException("industry disruption projection payload is not closed");
-    }
-    return parseProjection(requiredMap(root, "projection"));
-  }
-
-  static IndustryDisruptionRevaluationV1 parseRevaluationResponse(String response) {
-    Map<String, Object> root = parseEnvelope(response);
-    rejectInvalid(root);
-    if (!"REVALUED".equals(root.get("status"))
-        || root.get("diagnosticCode") != null
-        || root.get("projection") != null
-        || root.get("projections") != null) {
-      throw new IllegalStateException("industry disruption revaluation payload is not closed");
-    }
-    return parseRevaluation(requiredMap(root, "revaluation"));
-  }
-
-  static Map<String, IndustryDisruptionProjectionV1> parseCompaniesResponse(String response) {
-    Map<String, Object> root = parseEnvelope(response);
-    rejectInvalid(root);
-    if (!"PROJECTED".equals(root.get("status"))
-        || root.get("diagnosticCode") != null
-        || root.get("projection") != null
-        || root.get("revaluation") != null) {
-      throw new IllegalStateException("industry disruption company payload is not closed");
-    }
-    List<?> values = requiredList(root, "projections");
-    TreeMap<String, IndustryDisruptionProjectionV1> result =
-        new TreeMap<String, IndustryDisruptionProjectionV1>();
-    String previousInstrument = null;
-    for (Object raw : values) {
-      if (!(raw instanceof Map)) {
-        throw new IllegalStateException("industry disruption company entry is not an object");
-      }
-      Map<?, ?> map = (Map<?, ?>) raw;
-      requireKeys(map, COMPANY_PROJECTION_FIELDS, "company projection");
-      String instrumentId = requireText(map.get("instrumentId"), "instrumentId");
-      if (previousInstrument != null && previousInstrument.compareTo(instrumentId) >= 0) {
-        throw new IllegalStateException(
-            "industry disruption company projections are not strictly sorted");
-      }
-      previousInstrument = instrumentId;
-      Object projectionValue = map.get("projection");
-      if (!(projectionValue instanceof Map)) {
-        throw new IllegalStateException("industry disruption company projection is not an object");
-      }
-      result.put(instrumentId, parseProjection(castMap(projectionValue, "company projection")));
-    }
-    return Collections.unmodifiableMap(result);
-  }
-
-  private static Map<String, Object> parseEnvelope(String response) {
-    if (response == null) {
-      throw new IllegalStateException("industry disruption response is null");
-    }
-    Map<String, Object> root;
+  private ResponseEnvelopeV1T invoke(
+      SxbOp106EvaluateIndustryDisruptionValuationRequestV1T request) {
     try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("industry disruption response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESPONSE_FIELDS)) {
-      throw new IllegalStateException("industry disruption response fields are not canonical");
-    }
-    if (requiredLong(root, "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("industry disruption response schema is unsupported");
-    }
-    return root;
-  }
-
-  private static void rejectInvalid(Map<String, Object> root) {
-    if (!"INVALID_INPUT".equals(root.get("status"))) {
-      return;
-    }
-    Object diagnostic = root.get("diagnosticCode");
-    if (!(diagnostic instanceof String)
-        || ((String) diagnostic).isEmpty()
-        || root.get("projection") != null
-        || root.get("revaluation") != null
-        || root.get("projections") != null) {
-      throw new IllegalStateException("industry disruption failure payload is inconsistent");
-    }
-    throw new IllegalArgumentException((String) diagnostic);
-  }
-
-  private static IndustryDisruptionProjectionV1 parseProjection(Map<String, Object> root) {
-    requireKeys(root, PROJECTION_FIELDS, "projection");
-    String policyVersion = requireText(root.get("policyVersion"), "policyVersion");
-    List<?> facilityValues = requiredList(root, "facilities");
-    List<FacilityValuationV1> facilities =
-        new ArrayList<FacilityValuationV1>(facilityValues.size());
-    for (Object value : facilityValues) {
-      if (!(value instanceof Map)) {
-        throw new IllegalStateException("industry disruption facility is not an object");
-      }
-      facilities.add(parseFacility(castMap(value, "facility")));
-    }
-    return new IndustryDisruptionProjectionV1(
-        policyVersion,
-        facilities,
-        nullableLong(root, "knownCurrentRemainingLossMinorUnits"),
-        nullableLong(root, "knownOneDayIncomeLossMinorUnits"),
-        nullableLong(root, "knownSixtyDayIncomeLossMinorUnits"),
-        nullableLong(root, "knownOneHundredTwentyDayIncomeLossMinorUnits"),
-        nullableLong(root, "knownPermanentDamageMinorUnits"),
-        nullableLong(root, "knownRestartCostMinorUnits"),
-        nullableLong(root, "knownTotalExposureMinorUnits"),
-        requiredInt(root, "completeFacilityCount"),
-        requiredBoolean(root, "allCurrentRemainingLossKnown"),
-        requiredBoolean(root, "allScenariosKnown"),
-        requiredBoolean(root, "allPermanentDamageKnown"),
-        requiredBoolean(root, "allRestartCostKnown"),
-        requiredBoolean(root, "fullyComplete"));
-  }
-
-  private static FacilityValuationV1 parseFacility(Map<String, Object> root) {
-    requireKeys(root, FACILITY_VALUATION_FIELDS, "facility valuation");
-    List<?> rawReasons = requiredList(root, "reasons");
-    EnumSet<ReasonV1> reasons = EnumSet.noneOf(ReasonV1.class);
-    for (Object rawReason : rawReasons) {
-      if (!(rawReason instanceof String)) {
-        throw new IllegalStateException("industry disruption reason is not a string");
-      }
-      try {
-        if (!reasons.add(ReasonV1.valueOf((String) rawReason))) {
-          throw new IllegalStateException("industry disruption reason is duplicated");
-        }
-      } catch (IllegalArgumentException failure) {
-        throw new IllegalStateException("industry disruption reason is unknown", failure);
-      }
-    }
-    return new FacilityValuationV1(
-        requireText(root.get("facilityId"), "facilityId"),
-        nullableLong(root, "monthlyIncomeMinorUnits"),
-        nullableLong(root, "effectiveRemainingDisruptedDaysMilli"),
-        nullableLong(root, "currentRemainingLostIncomeMinorUnits"),
-        nullableLong(root, "oneDayIncomeLossMinorUnits"),
-        nullableLong(root, "sixtyDayIncomeLossMinorUnits"),
-        nullableLong(root, "oneHundredTwentyDayIncomeLossMinorUnits"),
-        nullableLong(root, "permanentDamageMinorUnits"),
-        nullableLong(root, "restartCostMinorUnits"),
-        reasons);
-  }
-
-  private static IndustryDisruptionRevaluationV1 parseRevaluation(Map<String, Object> root) {
-    requireKeys(root, REVALUATION_FIELDS, "revaluation");
-    List<?> deltaValues = requiredList(root, "facilities");
-    List<FacilityDeltaV1> facilities = new ArrayList<FacilityDeltaV1>(deltaValues.size());
-    for (Object value : deltaValues) {
-      if (!(value instanceof Map)) {
-        throw new IllegalStateException("industry disruption delta is not an object");
-      }
-      facilities.add(parseDelta(castMap(value, "delta")));
-    }
-    return new IndustryDisruptionRevaluationV1(
-        requiredLong(root, "elapsedDays"),
-        facilities,
-        requiredInt(root, "matchedFacilityCount"),
-        requiredInt(root, "addedFacilityCount"),
-        requiredInt(root, "removedFacilityCount"),
-        requiredInt(root, "completeFacilityCount"),
-        nullableLong(root, "knownExpectedRemainingLossMinorUnits"),
-        nullableLong(root, "knownRemainingLossDeltaMinorUnits"),
-        nullableLong(root, "knownPermanentDamageDeltaMinorUnits"),
-        nullableLong(root, "knownRestartCostDeltaMinorUnits"),
-        nullableLong(root, "knownTotalDeltaMinorUnits"),
-        requiredBoolean(root, "fullyComplete"),
-        requiredBoolean(root, "duplicateStable"));
-  }
-
-  private static FacilityDeltaV1 parseDelta(Map<String, Object> root) {
-    requireKeys(root, FACILITY_DELTA_FIELDS, "facility delta");
-    Object kindValue = root.get("kind");
-    if (!(kindValue instanceof String) || !DELTA_KINDS.contains(kindValue)) {
-      throw new IllegalStateException("industry disruption delta kind is unknown");
-    }
-    FacilityDeltaV1.KindV1 kind = FacilityDeltaV1.KindV1.valueOf((String) kindValue);
-    List<?> rawReasons = requiredList(root, "reasons");
-    EnumSet<FacilityDeltaV1.ReasonV1> reasons = EnumSet.noneOf(FacilityDeltaV1.ReasonV1.class);
-    for (Object rawReason : rawReasons) {
-      if (!(rawReason instanceof String) || !DELTA_REASONS.contains(rawReason)) {
-        throw new IllegalStateException("industry disruption delta reason is unknown");
-      }
-      FacilityDeltaV1.ReasonV1 reason = FacilityDeltaV1.ReasonV1.valueOf((String) rawReason);
-      if (!reasons.add(reason)) {
-        throw new IllegalStateException("industry disruption delta reason is duplicated");
-      }
-    }
-    return new FacilityDeltaV1(
-        requireText(root.get("facilityId"), "facilityId"),
-        kind,
-        nullableLong(root, "expectedRemainingDisruptedDaysMilli"),
-        nullableLong(root, "remainingDisruptedDaysDeltaMilli"),
-        nullableLong(root, "expectedRemainingLossMinorUnits"),
-        nullableLong(root, "remainingLossDeltaMinorUnits"),
-        nullableLong(root, "permanentDamageDeltaMinorUnits"),
-        nullableLong(root, "restartCostDeltaMinorUnits"),
-        nullableLong(root, "totalDeltaMinorUnits"),
-        requiredBoolean(root, "incomeBasisChanged"),
-        requiredBoolean(root, "duplicateStable"),
-        reasons);
-  }
-
-  private static Map<String, Object> projectionInputMap(IndustryDisruptionProjectionV1 projection) {
-    Map<String, Object> input = new LinkedHashMap<String, Object>();
-    input.put("policyVersion", projection.policyVersion());
-    List<Map<String, Object>> facilities =
-        new ArrayList<Map<String, Object>>(projection.facilities().size());
-    for (FacilityValuationV1 facility : projection.facilities()) {
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("facilityId", facility.facilityId());
-      item.put("monthlyIncomeMinorUnits", nullableLong(facility.monthlyIncomeMinorUnits()));
-      item.put(
-          "effectiveRemainingDisruptedDaysMilli",
-          nullableLong(facility.effectiveRemainingDisruptedDaysMilli()));
-      item.put(
-          "currentRemainingLostIncomeMinorUnits",
-          nullableLong(facility.currentRemainingLostIncomeMinorUnits()));
-      item.put("oneDayIncomeLossMinorUnits", nullableLong(facility.oneDayIncomeLossMinorUnits()));
-      item.put(
-          "sixtyDayIncomeLossMinorUnits", nullableLong(facility.sixtyDayIncomeLossMinorUnits()));
-      item.put(
-          "oneHundredTwentyDayIncomeLossMinorUnits",
-          nullableLong(facility.oneHundredTwentyDayIncomeLossMinorUnits()));
-      item.put("permanentDamageMinorUnits", nullableLong(facility.permanentDamageMinorUnits()));
-      item.put("restartCostMinorUnits", nullableLong(facility.restartCostMinorUnits()));
-      List<String> reasons = new ArrayList<String>(facility.reasons().size());
-      for (ReasonV1 reason : facility.reasons()) {
-        reasons.add(reason.name());
-      }
-      item.put("reasons", reasons);
-      facilities.add(item);
-    }
-    input.put("facilities", facilities);
-    return input;
-  }
-
-  private static List<Map<String, Object>> classificationsMap(
-      EconomySectorClassificationBatchV1 classifications) {
-    List<Map<String, Object>> encoded =
-        new ArrayList<Map<String, Object>>(classifications.results().size());
-    for (EconomySectorClassificationV1 result : classifications.results()) {
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("classificationHash", result.classificationHash());
-      item.put("observation", observationMap(result.observation()));
-      encoded.add(item);
-    }
-    return encoded;
-  }
-
-  private static List<Map<String, Object>> observationsMap(
-      List<EconomyIndustryObservationV1> observations) {
-    Objects.requireNonNull(observations, "observations");
-    List<Map<String, Object>> encoded = new ArrayList<Map<String, Object>>(observations.size());
-    for (EconomyIndustryObservationV1 observation : observations) {
-      encoded.add(observationMap(Objects.requireNonNull(observation, "observation")));
-    }
-    return encoded;
-  }
-
-  private static Map<String, Object> observationMap(EconomyIndustryObservationV1 observation) {
-    Map<String, Object> item = new LinkedHashMap<String, Object>();
-    item.put("marketId", observation.marketId());
-    item.put("industryId", observation.industryId());
-    item.put("monthlyIncomeMinorUnits", nullableLong(observation.incomeMinorUnits()));
-    item.put("remainingDisruptedDaysMilli", nullableLong(observation.disruptedDaysMilli()));
-    item.put("permanentDamageMinorUnits", nullableLong(observation.permanentDamageMinorUnits()));
-    item.put("restartCostMinorUnits", nullableLong(observation.restartCostMinorUnits()));
-    item.put("functional", Boolean.valueOf(observation.operationalEvidence().functional()));
-    item.put("disrupted", Boolean.valueOf(observation.operationalEvidence().disrupted()));
-    return item;
-  }
-
-  private static String request(Map<String, Object> root) {
-    return LiveRuntimeJsonWriteV1.write(root);
-  }
-
-  private static String invoke(UnaryOperator<String> call, String request) {
-    try {
-      return call.apply(request);
+      return Objects.requireNonNull(delivery.invoke(request), "industry disruption response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("industry disruption native call failed", failure);
     }
   }
 
-  private static Object nullableLong(OptionalLong value) {
-    OptionalLong checked = Objects.requireNonNull(value, "optionalLong");
-    return checked.isPresent() ? Long.valueOf(checked.getAsLong()) : null;
-  }
-
-  private static void requireKeys(Map<?, ?> root, Set<String> expected, String label) {
-    if (!root.keySet().equals(expected)) {
-      throw new IllegalStateException(label + " fields are not canonical");
+  static IndustryDisruptionProjectionV1 projectResponse(ResponseEnvelopeV1T response) {
+    LiveRuntimeTypedOperationV1.requireStatus(
+        Objects.requireNonNull(response, "response"), LiveStatus.PROJECTED);
+    SxbOp106EvaluateIndustryDisruptionValuationResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp106(response);
+    SxbIndustryDisruptionValuationProjectionViewV1T projection = result.getProjection();
+    if (projection == null || result.getRevaluation() != null || result.getProjections() != null) {
+      throw new IllegalStateException("industry disruption projection payload is not closed");
     }
+    return mapProjection(projection);
   }
 
-  private static Map<String, Object> requiredMap(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException("industry disruption field is not an object: " + field);
+  static IndustryDisruptionRevaluationV1 revaluationResponse(ResponseEnvelopeV1T response) {
+    LiveRuntimeTypedOperationV1.requireStatus(
+        Objects.requireNonNull(response, "response"), LiveStatus.REVALUED);
+    SxbOp106EvaluateIndustryDisruptionValuationResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp106(response);
+    SxbIndustryDisruptionValuationRevaluationViewV1T revaluation = result.getRevaluation();
+    if (revaluation == null || result.getProjection() != null || result.getProjections() != null) {
+      throw new IllegalStateException("industry disruption revaluation payload is not closed");
     }
-    return castMap(value, field);
+    return mapRevaluation(revaluation);
   }
 
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> castMap(Object value, String label) {
-    for (Object key : ((Map<?, ?>) value).keySet()) {
-      if (!(key instanceof String)) {
-        throw new IllegalStateException(label + " contains a non-string key");
+  static Map<String, IndustryDisruptionProjectionV1> companiesResponse(
+      ResponseEnvelopeV1T response) {
+    LiveRuntimeTypedOperationV1.requireStatus(
+        Objects.requireNonNull(response, "response"), LiveStatus.PROJECTED);
+    SxbOp106EvaluateIndustryDisruptionValuationResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp106(response);
+    if (result.getProjection() != null || result.getRevaluation() != null) {
+      throw new IllegalStateException("industry disruption company payload is not closed");
+    }
+    SxbIndustryDisruptionValuationCompanyProjectionViewV1T[] values = result.getProjections();
+    if (values == null) {
+      throw new IllegalStateException("industry disruption company projections are missing");
+    }
+    TreeMap<String, IndustryDisruptionProjectionV1> output =
+        new TreeMap<String, IndustryDisruptionProjectionV1>();
+    String previous = null;
+    for (SxbIndustryDisruptionValuationCompanyProjectionViewV1T value : values) {
+      if (value == null || value.getProjection() == null) {
+        throw new IllegalStateException("industry disruption company entry is incomplete");
       }
+      String instrumentId = requireText(value.getInstrumentId(), "instrumentId");
+      if (previous != null && previous.compareTo(instrumentId) >= 0) {
+        throw new IllegalStateException(
+            "industry disruption company projections are not strictly sorted");
+      }
+      previous = instrumentId;
+      output.put(instrumentId, mapProjection(value.getProjection()));
     }
-    return (Map<String, Object>) value;
+    return Collections.unmodifiableMap(output);
   }
 
-  private static List<?> requiredList(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("industry disruption field is not a list: " + field);
-    }
-    return (List<?>) value;
+  private static SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T facilityEvidence(
+      IndustryDisruptionFacilityEvidenceV1 source) {
+    Objects.requireNonNull(source, "facility");
+    SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T target =
+        new SxbIndustryDisruptionValuationFacilityEvidenceRequestV1T();
+    target.setFacilityId(source.facilityId());
+    setNullable(
+        target::setHasMonthlyIncomeMinorUnits,
+        target::setMonthlyIncomeMinorUnitsIsNull,
+        source.monthlyIncomeMinorUnits(),
+        target::setMonthlyIncomeMinorUnits);
+    setNullable(
+        target::setHasRemainingDisruptedDaysMilli,
+        target::setRemainingDisruptedDaysMilliIsNull,
+        source.remainingDisruptedDaysMilli(),
+        target::setRemainingDisruptedDaysMilli);
+    setNullable(
+        target::setHasPermanentDamageMinorUnits,
+        target::setPermanentDamageMinorUnitsIsNull,
+        source.permanentDamageMinorUnits(),
+        target::setPermanentDamageMinorUnits);
+    setNullable(
+        target::setHasRestartCostMinorUnits,
+        target::setRestartCostMinorUnitsIsNull,
+        source.restartCostMinorUnits(),
+        target::setRestartCostMinorUnits);
+    target.setFunctional(source.functional());
+    target.setDisrupted(source.disrupted());
+    return target;
   }
 
-  private static long requiredLong(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("industry disruption field is not a long: " + field);
+  private static SxbIndustryDisruptionValuationObservationRequestV1T[] encodeObservations(
+      List<EconomyIndustryObservationV1> observations) {
+    SxbIndustryDisruptionValuationObservationRequestV1T[] output =
+        new SxbIndustryDisruptionValuationObservationRequestV1T[observations.size()];
+    for (int index = 0; index < output.length; index++) {
+      output[index] = observation(Objects.requireNonNull(observations.get(index), "observation"));
     }
-    return ((Long) value).longValue();
+    return output;
   }
 
-  private static int requiredInt(Map<String, Object> root, String field) {
-    long value = requiredLong(root, field);
+  private static SxbIndustryDisruptionValuationObservationRequestV1T observation(
+      EconomyIndustryObservationV1 source) {
+    SxbIndustryDisruptionValuationObservationRequestV1T target =
+        new SxbIndustryDisruptionValuationObservationRequestV1T();
+    target.setMarketId(source.marketId());
+    target.setIndustryId(source.industryId());
+    setNullable(
+        target::setHasMonthlyIncomeMinorUnits,
+        target::setMonthlyIncomeMinorUnitsIsNull,
+        source.incomeMinorUnits(),
+        target::setMonthlyIncomeMinorUnits);
+    setNullable(
+        target::setHasRemainingDisruptedDaysMilli,
+        target::setRemainingDisruptedDaysMilliIsNull,
+        source.disruptedDaysMilli(),
+        target::setRemainingDisruptedDaysMilli);
+    setNullable(
+        target::setHasPermanentDamageMinorUnits,
+        target::setPermanentDamageMinorUnitsIsNull,
+        source.permanentDamageMinorUnits(),
+        target::setPermanentDamageMinorUnits);
+    setNullable(
+        target::setHasRestartCostMinorUnits,
+        target::setRestartCostMinorUnitsIsNull,
+        source.restartCostMinorUnits(),
+        target::setRestartCostMinorUnits);
+    target.setFunctional(source.operationalEvidence().functional());
+    target.setDisrupted(source.operationalEvidence().disrupted());
+    return target;
+  }
+
+  private static SxbIndustryDisruptionValuationClassificationRequestV1T[] encodeClassifications(
+      EconomySectorClassificationBatchV1 source) {
+    List<EconomySectorClassificationV1> results = source.results();
+    SxbIndustryDisruptionValuationClassificationRequestV1T[] output =
+        new SxbIndustryDisruptionValuationClassificationRequestV1T[results.size()];
+    for (int index = 0; index < output.length; index++) {
+      EconomySectorClassificationV1 result =
+          Objects.requireNonNull(results.get(index), "classification");
+      SxbIndustryDisruptionValuationClassificationRequestV1T target =
+          new SxbIndustryDisruptionValuationClassificationRequestV1T();
+      target.setClassificationHash(result.classificationHash());
+      target.setObservation(observation(result.observation()));
+      output[index] = target;
+    }
+    return output;
+  }
+
+  private static SxbIndustryDisruptionValuationProjectionInputRequestV1T encodeProjectionInput(
+      IndustryDisruptionProjectionV1 source) {
+    SxbIndustryDisruptionValuationProjectionInputRequestV1T target =
+        new SxbIndustryDisruptionValuationProjectionInputRequestV1T();
+    target.setPolicyVersion(source.policyVersion());
+    List<FacilityValuationV1> facilities = source.facilities();
+    SxbIndustryDisruptionValuationFacilityValuationRequestV1T[] encoded =
+        new SxbIndustryDisruptionValuationFacilityValuationRequestV1T[facilities.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      FacilityValuationV1 facility = Objects.requireNonNull(facilities.get(index), "facility");
+      SxbIndustryDisruptionValuationFacilityValuationRequestV1T item =
+          new SxbIndustryDisruptionValuationFacilityValuationRequestV1T();
+      item.setFacilityId(facility.facilityId());
+      setNullable(
+          item::setHasMonthlyIncomeMinorUnits,
+          item::setMonthlyIncomeMinorUnitsIsNull,
+          facility.monthlyIncomeMinorUnits(),
+          item::setMonthlyIncomeMinorUnits);
+      setNullable(
+          item::setHasEffectiveRemainingDisruptedDaysMilli,
+          item::setEffectiveRemainingDisruptedDaysMilliIsNull,
+          facility.effectiveRemainingDisruptedDaysMilli(),
+          item::setEffectiveRemainingDisruptedDaysMilli);
+      setNullable(
+          item::setHasCurrentRemainingLostIncomeMinorUnits,
+          item::setCurrentRemainingLostIncomeMinorUnitsIsNull,
+          facility.currentRemainingLostIncomeMinorUnits(),
+          item::setCurrentRemainingLostIncomeMinorUnits);
+      setNullable(
+          item::setHasOneDayIncomeLossMinorUnits,
+          item::setOneDayIncomeLossMinorUnitsIsNull,
+          facility.oneDayIncomeLossMinorUnits(),
+          item::setOneDayIncomeLossMinorUnits);
+      setNullable(
+          item::setHasSixtyDayIncomeLossMinorUnits,
+          item::setSixtyDayIncomeLossMinorUnitsIsNull,
+          facility.sixtyDayIncomeLossMinorUnits(),
+          item::setSixtyDayIncomeLossMinorUnits);
+      setNullable(
+          item::setHasOneHundredTwentyDayIncomeLossMinorUnits,
+          item::setOneHundredTwentyDayIncomeLossMinorUnitsIsNull,
+          facility.oneHundredTwentyDayIncomeLossMinorUnits(),
+          item::setOneHundredTwentyDayIncomeLossMinorUnits);
+      setNullable(
+          item::setHasPermanentDamageMinorUnits,
+          item::setPermanentDamageMinorUnitsIsNull,
+          facility.permanentDamageMinorUnits(),
+          item::setPermanentDamageMinorUnits);
+      setNullable(
+          item::setHasRestartCostMinorUnits,
+          item::setRestartCostMinorUnitsIsNull,
+          facility.restartCostMinorUnits(),
+          item::setRestartCostMinorUnits);
+      List<String> reasons = new ArrayList<String>(facility.reasons().size());
+      for (ReasonV1 reason : facility.reasons()) {
+        reasons.add(reason.name());
+      }
+      item.setReasons(reasons.toArray(new String[0]));
+      encoded[index] = item;
+    }
+    target.setFacilities(encoded);
+    return target;
+  }
+
+  private static IndustryDisruptionProjectionV1 mapProjection(
+      SxbIndustryDisruptionValuationProjectionViewV1T source) {
+    SxbIndustryDisruptionValuationFacilityValuationViewV1T[] rawFacilities = source.getFacilities();
+    if (rawFacilities == null) {
+      throw new IllegalStateException("industry disruption facilities are missing");
+    }
+    List<FacilityValuationV1> facilities = new ArrayList<FacilityValuationV1>(rawFacilities.length);
+    for (SxbIndustryDisruptionValuationFacilityValuationViewV1T value : rawFacilities) {
+      if (value == null) {
+        throw new IllegalStateException("industry disruption facility is missing");
+      }
+      EnumSet<ReasonV1> reasons = enumSet(ReasonV1.class, value.getReasons(), "reason");
+      facilities.add(
+          new FacilityValuationV1(
+              requireText(value.getFacilityId(), "facilityId"),
+              optionalLong(
+                  value.getHasMonthlyIncomeMinorUnits(), value.getMonthlyIncomeMinorUnits()),
+              optionalLong(
+                  value.getHasEffectiveRemainingDisruptedDaysMilli(),
+                  value.getEffectiveRemainingDisruptedDaysMilli()),
+              optionalLong(
+                  value.getHasCurrentRemainingLostIncomeMinorUnits(),
+                  value.getCurrentRemainingLostIncomeMinorUnits()),
+              optionalLong(
+                  value.getHasOneDayIncomeLossMinorUnits(), value.getOneDayIncomeLossMinorUnits()),
+              optionalLong(
+                  value.getHasSixtyDayIncomeLossMinorUnits(),
+                  value.getSixtyDayIncomeLossMinorUnits()),
+              optionalLong(
+                  value.getHasOneHundredTwentyDayIncomeLossMinorUnits(),
+                  value.getOneHundredTwentyDayIncomeLossMinorUnits()),
+              optionalLong(
+                  value.getHasPermanentDamageMinorUnits(), value.getPermanentDamageMinorUnits()),
+              optionalLong(value.getHasRestartCostMinorUnits(), value.getRestartCostMinorUnits()),
+              reasons));
+    }
+    return new IndustryDisruptionProjectionV1(
+        requireText(source.getPolicyVersion(), "policyVersion"),
+        facilities,
+        optionalLong(
+            source.getHasKnownCurrentRemainingLossMinorUnits(),
+            source.getKnownCurrentRemainingLossMinorUnits()),
+        optionalLong(
+            source.getHasKnownOneDayIncomeLossMinorUnits(),
+            source.getKnownOneDayIncomeLossMinorUnits()),
+        optionalLong(
+            source.getHasKnownSixtyDayIncomeLossMinorUnits(),
+            source.getKnownSixtyDayIncomeLossMinorUnits()),
+        optionalLong(
+            source.getHasKnownOneHundredTwentyDayIncomeLossMinorUnits(),
+            source.getKnownOneHundredTwentyDayIncomeLossMinorUnits()),
+        optionalLong(
+            source.getHasKnownPermanentDamageMinorUnits(),
+            source.getKnownPermanentDamageMinorUnits()),
+        optionalLong(
+            source.getHasKnownRestartCostMinorUnits(), source.getKnownRestartCostMinorUnits()),
+        optionalLong(
+            source.getHasKnownTotalExposureMinorUnits(), source.getKnownTotalExposureMinorUnits()),
+        checkedInt(source.getCompleteFacilityCount(), "completeFacilityCount"),
+        source.getAllCurrentRemainingLossKnown(),
+        source.getAllScenariosKnown(),
+        source.getAllPermanentDamageKnown(),
+        source.getAllRestartCostKnown(),
+        source.getFullyComplete());
+  }
+
+  private static IndustryDisruptionRevaluationV1 mapRevaluation(
+      SxbIndustryDisruptionValuationRevaluationViewV1T source) {
+    SxbIndustryDisruptionValuationFacilityDeltaViewV1T[] rawFacilities = source.getFacilities();
+    if (rawFacilities == null) {
+      throw new IllegalStateException("industry disruption facility deltas are missing");
+    }
+    List<FacilityDeltaV1> facilities = new ArrayList<FacilityDeltaV1>(rawFacilities.length);
+    for (SxbIndustryDisruptionValuationFacilityDeltaViewV1T value : rawFacilities) {
+      if (value == null) {
+        throw new IllegalStateException("industry disruption facility delta is missing");
+      }
+      String kind = requireText(value.getKind(), "kind");
+      EnumSet<FacilityDeltaV1.ReasonV1> reasons =
+          enumSet(FacilityDeltaV1.ReasonV1.class, value.getReasons(), "delta reason");
+      facilities.add(
+          new FacilityDeltaV1(
+              requireText(value.getFacilityId(), "facilityId"),
+              FacilityDeltaV1.KindV1.valueOf(kind),
+              optionalLong(
+                  value.getHasExpectedRemainingDisruptedDaysMilli(),
+                  value.getExpectedRemainingDisruptedDaysMilli()),
+              optionalLong(
+                  value.getHasRemainingDisruptedDaysDeltaMilli(),
+                  value.getRemainingDisruptedDaysDeltaMilli()),
+              optionalLong(
+                  value.getHasExpectedRemainingLossMinorUnits(),
+                  value.getExpectedRemainingLossMinorUnits()),
+              optionalLong(
+                  value.getHasRemainingLossDeltaMinorUnits(),
+                  value.getRemainingLossDeltaMinorUnits()),
+              optionalLong(
+                  value.getHasPermanentDamageDeltaMinorUnits(),
+                  value.getPermanentDamageDeltaMinorUnits()),
+              optionalLong(
+                  value.getHasRestartCostDeltaMinorUnits(), value.getRestartCostDeltaMinorUnits()),
+              optionalLong(value.getHasTotalDeltaMinorUnits(), value.getTotalDeltaMinorUnits()),
+              value.getIncomeBasisChanged(),
+              value.getDuplicateStable(),
+              reasons));
+    }
+    return new IndustryDisruptionRevaluationV1(
+        source.getElapsedDays(),
+        facilities,
+        checkedInt(source.getMatchedFacilityCount(), "matchedFacilityCount"),
+        checkedInt(source.getAddedFacilityCount(), "addedFacilityCount"),
+        checkedInt(source.getRemovedFacilityCount(), "removedFacilityCount"),
+        checkedInt(source.getCompleteFacilityCount(), "completeFacilityCount"),
+        optionalLong(
+            source.getHasKnownExpectedRemainingLossMinorUnits(),
+            source.getKnownExpectedRemainingLossMinorUnits()),
+        optionalLong(
+            source.getHasKnownRemainingLossDeltaMinorUnits(),
+            source.getKnownRemainingLossDeltaMinorUnits()),
+        optionalLong(
+            source.getHasKnownPermanentDamageDeltaMinorUnits(),
+            source.getKnownPermanentDamageDeltaMinorUnits()),
+        optionalLong(
+            source.getHasKnownRestartCostDeltaMinorUnits(),
+            source.getKnownRestartCostDeltaMinorUnits()),
+        optionalLong(
+            source.getHasKnownTotalDeltaMinorUnits(), source.getKnownTotalDeltaMinorUnits()),
+        source.getFullyComplete(),
+        source.getDuplicateStable());
+  }
+
+  private static void setNullable(
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.Consumer<Boolean> setIsNull,
+      OptionalLong value,
+      java.util.function.LongConsumer setValue) {
+    Objects.requireNonNull(value, "optional value");
+    setHas.accept(Boolean.TRUE);
+    setIsNull.accept(Boolean.valueOf(!value.isPresent()));
+    if (value.isPresent()) {
+      setValue.accept(value.getAsLong());
+    }
+  }
+
+  private static OptionalLong optionalLong(boolean present, long value) {
+    return present ? OptionalLong.of(value) : OptionalLong.empty();
+  }
+
+  private static int checkedInt(long value, String label) {
     if (value < 0L || value > Integer.MAX_VALUE) {
-      throw new IllegalStateException("industry disruption field is outside int range: " + field);
+      throw new IllegalStateException("industry disruption field is outside int range: " + label);
     }
     return (int) value;
   }
 
-  private static boolean requiredBoolean(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (!(value instanceof Boolean)) {
-      throw new IllegalStateException("industry disruption field is not a boolean: " + field);
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
+      throw new IllegalStateException(label + " must be a non-empty string");
     }
-    return ((Boolean) value).booleanValue();
+    return value;
   }
 
-  private static String requireText(Object value, String field) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
-      throw new IllegalStateException(field + " must be a non-empty string");
-    }
-    return (String) value;
+  private static String[] stringArray(List<String> values) {
+    return Objects.requireNonNull(values, "values").toArray(new String[0]);
   }
 
-  private static OptionalLong nullableLong(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (value == null) {
-      return OptionalLong.empty();
+  private static <E extends Enum<E>> EnumSet<E> enumSet(
+      Class<E> type, String[] values, String label) {
+    if (values == null) {
+      throw new IllegalStateException("industry disruption " + label + " list is missing");
     }
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException(field + " must be a long or null");
+    EnumSet<E> output = EnumSet.noneOf(type);
+    for (String value : values) {
+      E parsed;
+      try {
+        parsed = Enum.valueOf(type, requireText(value, label));
+      } catch (IllegalArgumentException failure) {
+        throw new IllegalStateException("industry disruption " + label + " is unknown", failure);
+      }
+      if (!output.add(parsed)) {
+        throw new IllegalStateException("industry disruption " + label + " is duplicated");
+      }
     }
-    return OptionalLong.of(((Long) value).longValue());
-  }
-
-  private static Set<String> fields(String... values) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(values)));
+    return output;
   }
 }

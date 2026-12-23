@@ -37,6 +37,27 @@ impl NumericResult {
     }
 }
 
+fn parse_typed(request: NumericRequest) -> NumericResult {
+    let serialize = |value: NumericResult| value;
+    let parsed = match request.kind.as_str() {
+        "CREDITS" => parse_player_credits(&request.text),
+        "QUANTITY" => parse_player_quantity(&request.text),
+        "PRICE" => parse_player_price_raw(&request.text),
+        "PERCENT_BPS" => parse_player_percent_bps(&request.text),
+        _ => return serialize(NumericResult::invalid("SXB-NUMERIC-KIND")),
+    };
+    match parsed {
+        Ok(value) => serialize(NumericResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PARSED",
+            long_value: Some(value),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(NumericResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn parse_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(NumericResult::invalid("SXB-NUMERIC-CAPACITY"));
@@ -63,11 +84,19 @@ pub(crate) fn parse_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: NumericResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"longValue\":null,\"diagnosticCode\":\"SXB-NUMERIC-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_player_numeric_input.rs
+#[path = "wire_generated/live_runtime_player_numeric_input.rs"]
+mod _sxb_wire_generated_live_runtime_player_numeric_input;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_player_numeric_input::*;
+// @sxb-wire-bindings-end live_runtime_player_numeric_input.rs
 
 #[cfg(test)]
 mod tests {

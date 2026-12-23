@@ -1,28 +1,23 @@
 /*
- * 文件职责：映射参与者市场日初 bootstrap ABI137 请求/响应与 host snapshot 原生上下文对象。
- * 边界与不变量：只做字段映射、严格键集合/类型/既有子 DTO 校验与规范载荷转运；
- * 信号选择、事件解释、策略读取、日计划、流投影、冲突适应、上下文关系及上下文哈希由 Rust 持有。
- * 失败语义：协议损坏、未知/缺失字段、子 DTO 哈希不一致或载荷形态错误立即抛出
- * IllegalStateException；稳定领域诊断映射为对应运行时异常，不返回部分结果。
- * 线程与生命周期：无状态静态入口，每次调用局部构造请求、响应树或原生上下文镜像。
+ * 文件职责：在领域 DTO 与 ABI137 生成 typed 请求/结果之间做零动态字段解释的薄映射。
+ * 边界与不变量：请求、响应与上下文均只消费生成 DTO 和 SXB-PMC-1 版本化二进制快照；
+ * 哈希闭合、排序与业务推导由 Rust owner 持有，本类只核对响应身份和字段关系。
+ * 失败语义：协议缺字段、上下文载荷损坏或哈希不闭合立即抛出，不返回部分投影。
+ * 线程与生命周期：静态无状态映射入口，不持有句柄、缓存或宿主持久化状态。
  */
 package org.sectorbourse.modules.participant;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import org.sectorbourse.contracts.market.DataQuality;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
-import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
@@ -35,210 +30,24 @@ import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.ParticipantTickObservationV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
-import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp137BootstrapParticipantMarketDayRequestV1T;
+import sxb.protocol.SxbOp137BootstrapParticipantMarketDayResultV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapBootstrapResultViewV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapConflictStateViewV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapDayPlanViewV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapEventViewV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapFlowMetricsViewV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapSignalBatchRequestV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapSignalRequestV1T;
+import sxb.protocol.SxbParticipantMarketBootstrapSignalViewV1T;
 
-/** ABI137 请求/响应映射器。 */
+/** ABI137 typed 请求/结果与领域 DTO 的薄映射器。 */
 public final class ParticipantMarketBootstrapProtocolV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESPONSE_FIELDS =
-      fields("schemaVersion", "status", "diagnosticCode", "result");
-  private static final Set<String> RESULT_FIELDS =
-      fields(
-          "kind",
-          "flowPolicy",
-          "plan",
-          "event",
-          "flowMetrics",
-          "conflictState",
-          "sourceSignals",
-          "stateHash",
-          "openInputHash",
-          "eventInputHash",
-          "coverageHash",
-          "observationHash",
-          "liquidityInputHash",
-          "conflictStateHash",
-          "contextHash",
-          "contextPayload");
-  private static final Set<String> POLICY_FIELDS =
-      fields(
-          "schemaVersion",
-          "canonicalEncodingVersion",
-          "participantPolicyVersion",
-          "modelVersion",
-          "retailSentimentWeightPpm",
-          "institutionRebalanceWeightPpm",
-          "factionActivationWeightPpm",
-          "retailPressureWeightBps",
-          "institutionPressureWeightBps",
-          "factionPressureWeightBps",
-          "pressureCapBps",
-          "baseLiquidityStressPpm",
-          "retailStressWeightPpm",
-          "institutionStressWeightPpm",
-          "factionStressWeightPpm",
-          "stressCapPpm",
-          "institutionRebalanceRateCapPpm",
-          "factionBudgetCapUnits",
-          "externalFlowInfluencePpm",
-          "policyHash");
-  private static final Set<String> PLAN_FIELDS =
-      fields(
-          "stateVersion",
-          "retailAttentionPpm",
-          "retailSentimentPpm",
-          "institutionValuationGapPpm",
-          "institutionTargetExposurePpm",
-          "institutionRebalanceRatePpm",
-          "factionBudgetUnits",
-          "factionStrategicTargetPpm",
-          "factionStrategicPressureBps",
-          "externalSavingsRatePpm",
-          "externalWithdrawalRatePpm",
-          "instrumentStateVersion",
-          "priorSummaryHash",
-          "openInputId",
-          "tickInputId",
-          "openRetailActivityDeltaPpm",
-          "openInstitutionActivityDeltaPpm",
-          "openFactionActivityDeltaPpm",
-          "openRetailParticipationPpm",
-          "openInstitutionParticipationPpm",
-          "openFactionParticipationPpm",
-          "openExternalFlowPressureBps",
-          "openAttentionPpm",
-          "openLiquidityStressPpm",
-          "openBorrowSupplyHintUnits");
-  private static final Set<String> EVENT_FIELDS =
-      fields(
-          "eventId",
-          "instrumentId",
-          "dayId",
-          "tick",
-          "attentionDeltaPpm",
-          "pressureDeltaBps",
-          "factionActivationPpm",
-          "liquidityReductionPpm");
-  private static final Set<String> METRICS_FIELDS =
-      fields(
-          "retailFlowPpm",
-          "institutionFlowPpm",
-          "factionFlowPpm",
-          "retailParticipationPpm",
-          "institutionParticipationPpm",
-          "factionParticipationPpm",
-          "flowPressureBps",
-          "attentionPpm",
-          "liquidityStressPpm",
-          "coverageId",
-          "eventInputCount");
-  private static final Set<String> CONFLICT_FIELDS =
-      fields(
-          "instrumentId",
-          "dayId",
-          "stateVersion",
-          "policyHash",
-          "warIntensityPpm",
-          "expectedWarRiskBps",
-          "warAdaptationPpm",
-          "warFatiguePpm",
-          "materialDamageSurpriseBps",
-          "appliedDamageSourceHashes");
-  private static final Set<String> CONTEXT_FIELDS =
-      fields(
-          "openInput",
-          "flowState",
-          "flowPolicy",
-          "conflictState",
-          "sourceSignals",
-          "contextHash",
-          "canonicalPayload");
-  private static final Set<String> CONTEXT_OPEN_FIELDS =
-      fields(
-          "schemaVersion",
-          "inputId",
-          "instrumentId",
-          "instrumentSpecHash",
-          "dayId",
-          "generationId",
-          "seed",
-          "configHash",
-          "participantPolicyVersion",
-          "instrumentStateVersion",
-          "participantStateHash",
-          "previousDaySummaryHash",
-          "marketOpenBaseSnapshotHash",
-          "canonicalEncodingVersion",
-          "retailActivityDeltaPpm",
-          "institutionActivityDeltaPpm",
-          "factionActivityDeltaPpm",
-          "retailParticipationPpm",
-          "institutionParticipationPpm",
-          "factionParticipationPpm",
-          "externalFlowPressureBps",
-          "attentionPpm",
-          "liquidityStressPpm",
-          "borrowSupplyHintUnits",
-          "dataQuality",
-          "inputHash");
-  private static final Set<String> CONTEXT_FLOW_STATE_FIELDS =
-      fields(
-          "schemaVersion",
-          "canonicalEncodingVersion",
-          "instrumentId",
-          "dayId",
-          "stateVersion",
-          "participantModelVersion",
-          "sourceGeneration",
-          "retailAttentionPpm",
-          "retailSentimentPpm",
-          "institutionValuationGapPpm",
-          "institutionTargetExposurePpm",
-          "institutionRebalanceRatePpm",
-          "factionBudgetUnits",
-          "factionStrategicTargetPpm",
-          "factionStrategicPressureBps",
-          "externalSavingsRatePpm",
-          "externalWithdrawalRatePpm",
-          "lastPolicyHash",
-          "stateHash");
-  private static final Set<String> CONTEXT_CONFLICT_FIELDS =
-      fields(
-          "schemaVersion",
-          "canonicalEncodingVersion",
-          "instrumentId",
-          "dayId",
-          "stateVersion",
-          "policyHash",
-          "warIntensityPpm",
-          "expectedWarRiskBps",
-          "warAdaptationPpm",
-          "warFatiguePpm",
-          "materialDamageSurpriseBps",
-          "appliedDamageSourceHashes",
-          "stateHash");
-  private static final Set<String> SIGNAL_FIELDS =
-      fields(
-          "kind",
-          "sourceId",
-          "sourceDay",
-          "marketId",
-          "factionId",
-          "relatedCommodityId",
-          "attentionDeltaPpm",
-          "pressureDeltaBps",
-          "factionActivationPpm",
-          "liquidityReductionPpm",
-          "sourceWeightPpm",
-          "capacityLossPpm",
-          "outputLossPpm",
-          "routeDisruptionPpm",
-          "marketAccessLossPpm",
-          "expectedDamageBps",
-          "warIntensityPpm",
-          "expiresAfterDays",
-          "sourceHash");
+  private static final String CONTEXT_PAYLOAD_PREFIX = "SXB-PMC-1:";
   private static final List<ParticipantClassV1> COVERED_CLASSES =
       Collections.unmodifiableList(
           Arrays.asList(
@@ -248,180 +57,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
 
   private ParticipantMarketBootstrapProtocolV1() {}
 
-  /**
-   * 把 Rust 已提交快照中的完整参与者上下文 JSON 投影为不可变 Java 只读镜像。
-   *
-   * <p>上下文关系、规范哈希与载荷 canonicality 均由 Rust 校验；本方法只做字段映射和既有子 DTO 形态校验。
-   */
-  public static ParticipantMarketContextV1 parseNativeContextObject(Map<String, Object> values) {
-    Objects.requireNonNull(values, "values");
-    requireExactFields(values, CONTEXT_FIELDS, "participantContext");
-    ParticipantOpenInput open =
-        parseNativeOpen(requireMap(values.get("openInput"), "participantContext.openInput"));
-    ParticipantFlowStateV1 state =
-        parseNativeFlowState(requireMap(values.get("flowState"), "participantContext.flowState"));
-    ParticipantFlowPolicyV1 policy =
-        reconstructPolicy(requireMap(values.get("flowPolicy"), "participantContext.flowPolicy"));
-    ConflictAdaptationStateV1 conflict =
-        parseNativeConflict(
-            requireMap(values.get("conflictState"), "participantContext.conflictState"));
-    List<Object> rawSignals =
-        requireList(values.get("sourceSignals"), "participantContext.sourceSignals");
-    List<PublicMarketSignalV1> signals = new ArrayList<PublicMarketSignalV1>(rawSignals.size());
-    for (Object raw : rawSignals) {
-      Map<String, Object> signal =
-          new LinkedHashMap<String, Object>(requireMap(raw, "participantContext.sourceSignal"));
-      if (preciseInt(requireLong(signal.remove("schemaVersion"), "schemaVersion"), "schemaVersion")
-              != MarketSchemaVersions.SCHEMA_VERSION
-          || preciseInt(
-                  requireLong(
-                      signal.remove("canonicalEncodingVersion"), "canonicalEncodingVersion"),
-                  "canonicalEncodingVersion")
-              != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-        throw new IllegalStateException("native participant signal schema is unsupported");
-      }
-      signals.add(reconstructSignal(signal));
-    }
-    return ParticipantMarketContextV1.fromRustProjection(
-        open,
-        state,
-        policy,
-        conflict,
-        signals,
-        requireHash(values.get("contextHash"), "participantContext.contextHash"),
-        requireText(values.get("canonicalPayload"), "participantContext.canonicalPayload"));
-  }
-
-  private static ParticipantOpenInput parseNativeOpen(Map<String, Object> values) {
-    requireExactFields(values, CONTEXT_OPEN_FIELDS, "participantContext.openInput");
-    ParticipantOpenInput result =
-        ParticipantOpenInput.create(
-            preciseInt(requireLong(values.get("schemaVersion"), "schemaVersion"), "schemaVersion"),
-            requireText(values.get("inputId"), "inputId"),
-            requireText(values.get("instrumentId"), "instrumentId"),
-            requireText(values.get("instrumentSpecHash"), "instrumentSpecHash"),
-            requireLong(values.get("dayId"), "dayId"),
-            requireText(values.get("generationId"), "generationId"),
-            requireLong(values.get("seed"), "seed"),
-            requireText(values.get("configHash"), "configHash"),
-            requireLong(values.get("participantPolicyVersion"), "participantPolicyVersion"),
-            requireLong(values.get("instrumentStateVersion"), "instrumentStateVersion"),
-            requireText(values.get("participantStateHash"), "participantStateHash"),
-            optionalText(values.get("previousDaySummaryHash"), "previousDaySummaryHash"),
-            requireText(values.get("marketOpenBaseSnapshotHash"), "marketOpenBaseSnapshotHash"),
-            preciseInt(
-                requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
-                "canonicalEncodingVersion"),
-            RatePpm.ofPpm(
-                requireLong(values.get("retailActivityDeltaPpm"), "retailActivityDeltaPpm")),
-            RatePpm.ofPpm(
-                requireLong(
-                    values.get("institutionActivityDeltaPpm"), "institutionActivityDeltaPpm")),
-            RatePpm.ofPpm(
-                requireLong(values.get("factionActivityDeltaPpm"), "factionActivityDeltaPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("retailParticipationPpm"), "retailParticipationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    values.get("institutionParticipationPpm"), "institutionParticipationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("factionParticipationPpm"), "factionParticipationPpm")),
-            RateBps.ofMinorUnits(
-                requireLong(values.get("externalFlowPressureBps"), "externalFlowPressureBps")),
-            RatePpm.ofUnitInterval(requireLong(values.get("attentionPpm"), "attentionPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("liquidityStressPpm"), "liquidityStressPpm")),
-            Quantity.ofUnits(
-                requireLong(values.get("borrowSupplyHintUnits"), "borrowSupplyHintUnits")),
-            DataQuality.valueOf(requireText(values.get("dataQuality"), "dataQuality")));
-    if (!result.inputHash().equals(requireHash(values.get("inputHash"), "inputHash"))) {
-      throw new IllegalStateException("native participant open input hash is inconsistent");
-    }
-    return result;
-  }
-
-  private static ParticipantFlowStateV1 parseNativeFlowState(Map<String, Object> values) {
-    requireExactFields(values, CONTEXT_FLOW_STATE_FIELDS, "participantContext.flowState");
-    ParticipantFlowStateV1 result =
-        ParticipantFlowStateV1.create(
-            preciseInt(requireLong(values.get("schemaVersion"), "schemaVersion"), "schemaVersion"),
-            preciseInt(
-                requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
-                "canonicalEncodingVersion"),
-            requireText(values.get("instrumentId"), "instrumentId"),
-            requireLong(values.get("dayId"), "dayId"),
-            requireLong(values.get("stateVersion"), "stateVersion"),
-            requireText(values.get("participantModelVersion"), "participantModelVersion"),
-            requireText(values.get("sourceGeneration"), "sourceGeneration"),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("retailAttentionPpm"), "retailAttentionPpm")),
-            RatePpm.ofPpm(requireLong(values.get("retailSentimentPpm"), "retailSentimentPpm")),
-            RatePpm.ofPpm(
-                requireLong(
-                    values.get("institutionValuationGapPpm"), "institutionValuationGapPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    values.get("institutionTargetExposurePpm"), "institutionTargetExposurePpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    values.get("institutionRebalanceRatePpm"), "institutionRebalanceRatePpm")),
-            Quantity.ofUnits(requireLong(values.get("factionBudgetUnits"), "factionBudgetUnits")),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("factionStrategicTargetPpm"), "factionStrategicTargetPpm")),
-            RateBps.ofMinorUnits(
-                requireLong(
-                    values.get("factionStrategicPressureBps"), "factionStrategicPressureBps")),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("externalSavingsRatePpm"), "externalSavingsRatePpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(values.get("externalWithdrawalRatePpm"), "externalWithdrawalRatePpm")),
-            requireText(values.get("lastPolicyHash"), "lastPolicyHash"));
-    if (!result.stateHash().equals(requireHash(values.get("stateHash"), "stateHash"))) {
-      throw new IllegalStateException("native participant flow state hash is inconsistent");
-    }
-    return result;
-  }
-
-  private static ConflictAdaptationStateV1 parseNativeConflict(Map<String, Object> values) {
-    requireExactFields(values, CONTEXT_CONFLICT_FIELDS, "participantContext.conflictState");
-    List<Object> rawHashes =
-        requireList(values.get("appliedDamageSourceHashes"), "appliedDamageSourceHashes");
-    List<String> hashes = new ArrayList<String>(rawHashes.size());
-    for (Object raw : rawHashes) {
-      hashes.add(requireHash(raw, "damageSourceHash"));
-    }
-    ConflictAdaptationStateV1 result =
-        ConflictAdaptationStateV1.create(
-            preciseInt(requireLong(values.get("schemaVersion"), "schemaVersion"), "schemaVersion"),
-            preciseInt(
-                requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
-                "canonicalEncodingVersion"),
-            requireText(values.get("instrumentId"), "instrumentId"),
-            requireLong(values.get("dayId"), "dayId"),
-            requireLong(values.get("stateVersion"), "stateVersion"),
-            requireHash(values.get("policyHash"), "policyHash"),
-            RatePpm.ofUnitInterval(requireLong(values.get("warIntensityPpm"), "warIntensityPpm")),
-            RateBps.ofMinorUnits(
-                requireLong(values.get("expectedWarRiskBps"), "expectedWarRiskBps")),
-            RatePpm.ofUnitInterval(requireLong(values.get("warAdaptationPpm"), "warAdaptationPpm")),
-            RatePpm.ofUnitInterval(requireLong(values.get("warFatiguePpm"), "warFatiguePpm")),
-            RateBps.ofMinorUnits(
-                requireLong(values.get("materialDamageSurpriseBps"), "materialDamageSurpriseBps")),
-            hashes);
-    if (!result.stateHash().equals(requireHash(values.get("stateHash"), "stateHash"))) {
-      throw new IllegalStateException("native conflict state hash is inconsistent");
-    }
-    return result;
-  }
-
-  private static int preciseInt(long value, String label) {
-    if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
-      throw new IllegalStateException(label + " is outside the int range");
-    }
-    return (int) value;
-  }
-
-  static String requestJson(
+  static SxbOp137BootstrapParticipantMarketDayRequestV1T request(
       String generationId,
       String instrumentId,
       long dayId,
@@ -442,40 +78,37 @@ public final class ParticipantMarketBootstrapProtocolV1 {
     Objects.requireNonNull(previousLiquiditySnapshotHash, "previousLiquiditySnapshotHash");
     Objects.requireNonNull(signalBatch, "signalBatch");
     Objects.requireNonNull(previousContext, "previousContext");
-    StringBuilder out = new StringBuilder(4096);
-    out.append("{\"generationId\":");
-    appendString(out, generationId);
-    out.append(",\"instrumentId\":");
-    appendString(out, instrumentId);
-    out.append(",\"dayId\":")
-        .append(dayId)
-        .append(",\"seed\":")
-        .append(seed)
-        .append(",\"sharesOutstandingUnits\":")
-        .append(sharesOutstandingUnits)
-        .append(",\"syntheticActivityUnits\":")
-        .append(syntheticActivityUnits)
-        .append(",\"instrumentSpecHash\":");
-    appendString(out, instrumentSpecHash);
-    out.append(",\"marketOpenBaseHash\":");
-    appendString(out, marketOpenBaseHash);
-    out.append(",\"previousDaySummaryHash\":");
-    appendOptionalString(out, previousDaySummaryHash);
-    out.append(",\"previousLiquiditySnapshotHash\":");
-    appendString(out, previousLiquiditySnapshotHash);
-    out.append(",\"signalBatch\":");
+    SxbOp137BootstrapParticipantMarketDayRequestV1T output =
+        new SxbOp137BootstrapParticipantMarketDayRequestV1T();
+    output.setGenerationId(generationId);
+    output.setInstrumentId(instrumentId);
+    output.setDayId(dayId);
+    output.setSeed(seed);
+    output.setSharesOutstandingUnits(sharesOutstandingUnits);
+    output.setSyntheticActivityUnits(syntheticActivityUnits);
+    output.setInstrumentSpecHash(instrumentSpecHash);
+    output.setMarketOpenBaseHash(marketOpenBaseHash);
+    setOptionalString(
+        previousDaySummaryHash,
+        output::setHasPreviousDaySummaryHash,
+        output::setPreviousDaySummaryHashIsNull,
+        output::setPreviousDaySummaryHash);
+    output.setPreviousLiquiditySnapshotHash(previousLiquiditySnapshotHash);
+    output.setHasSignalBatch(true);
     if (signalBatch.isPresent()) {
-      appendSignalBatch(out, signalBatch.get());
+      output.setSignalBatchIsNull(false);
+      output.setSignalBatch(toSignalBatch(signalBatch.get()));
     } else {
-      out.append("null");
+      output.setSignalBatchIsNull(true);
     }
-    out.append(",\"previousContextPayload\":");
+    output.setHasPreviousContextPayload(true);
     if (previousContext.isPresent()) {
-      appendString(out, previousContext.get().canonicalPayload());
+      output.setPreviousContextPayloadIsNull(false);
+      output.setPreviousContextPayload(previousContext.get().canonicalPayload());
     } else {
-      out.append("null");
+      output.setPreviousContextPayloadIsNull(true);
     }
-    return out.append('}').toString();
+    return output;
   }
 
   static RequestContext requestContext(
@@ -514,37 +147,34 @@ public final class ParticipantMarketBootstrapProtocolV1 {
   }
 
   static ParticipantMarketBootstrapServiceV1.ResultV1 parseResponse(
-      RequestContext context, String response) {
+      RequestContext context, ResponseEnvelopeV1T response) {
+    Objects.requireNonNull(context, "context");
     if (response == null) {
       throw new IllegalStateException("participant bootstrap response is null");
     }
-    final Map<String, Object> root;
-    try {
-      root = StrictResponseJsonParser.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("participant bootstrap response is not strict JSON", failure);
+    if (response.getSchemaVersion() != 1L) {
+      throw new IllegalStateException("participant bootstrap schemaVersion is unsupported");
     }
-    requireExactFields(root, RESPONSE_FIELDS, "response");
-    if (requireLong(root.get("schemaVersion"), "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("participant bootstrap schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    Object result = root.get("result");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String)
-          || ((String) diagnostic).trim().isEmpty()
-          || result != null) {
-        throw new IllegalStateException("participant bootstrap failure payload is inconsistent");
+    int status = response.getStatus();
+    if (status == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
+        throw new IllegalStateException("participant bootstrap failure lacks a diagnostic code");
       }
-      throw domainFailure((String) diagnostic);
+      throw domainFailure(diagnostic);
     }
-    if (!"PROJECTED".equals(status) || diagnostic != null || !(result instanceof Map)) {
+    if (status != LiveStatus.PROJECTED) {
       throw new IllegalStateException("participant bootstrap success payload is inconsistent");
     }
-    Map<String, Object> values = requireMap(result, "result");
-    requireExactFields(values, RESULT_FIELDS, "result");
-    if (!"PARTICIPANT_MARKET_BOOTSTRAP".equals(values.get("kind"))) {
+    final SxbOp137BootstrapParticipantMarketDayResultV1T encoded;
+    try {
+      encoded = GeneratedLiveOperationBindingsV1.requireResultOp137(response);
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException("participant bootstrap typed result is invalid", failure);
+    }
+    SxbParticipantMarketBootstrapBootstrapResultViewV1T values = encoded.getResult();
+    if (values == null
+        || !"PARTICIPANT_MARKET_BOOTSTRAP".equals(requireText(values.getKind(), "kind"))) {
       throw new IllegalStateException("participant bootstrap result kind is inconsistent");
     }
     try {
@@ -556,124 +186,35 @@ public final class ParticipantMarketBootstrapProtocolV1 {
   }
 
   private static ParticipantMarketBootstrapServiceV1.ResultV1 reconstruct(
-      RequestContext context, Map<String, Object> values) {
-    ParticipantFlowPolicyV1 policy =
-        reconstructPolicy(requireMap(values.get("flowPolicy"), "flowPolicy"));
-    Map<String, Object> plan = requireMap(values.get("plan"), "plan");
-    requireExactFields(plan, PLAN_FIELDS, "plan");
-    ParticipantFlowStateV1 state =
-        ParticipantFlowStateV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            context.instrumentId,
-            context.dayId,
-            requireLong(plan.get("stateVersion"), "stateVersion"),
-            policy.modelVersion(),
-            context.generationId,
-            RatePpm.ofUnitInterval(
-                requireLong(plan.get("retailAttentionPpm"), "retailAttentionPpm")),
-            RatePpm.ofPpm(requireLong(plan.get("retailSentimentPpm"), "retailSentimentPpm")),
-            RatePpm.ofPpm(
-                requireLong(plan.get("institutionValuationGapPpm"), "institutionValuationGapPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    plan.get("institutionTargetExposurePpm"), "institutionTargetExposurePpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    plan.get("institutionRebalanceRatePpm"), "institutionRebalanceRatePpm")),
-            Quantity.ofUnits(requireLong(plan.get("factionBudgetUnits"), "factionBudgetUnits")),
-            RatePpm.ofUnitInterval(
-                requireLong(plan.get("factionStrategicTargetPpm"), "factionStrategicTargetPpm")),
-            RateBps.ofMinorUnits(
-                requireLong(
-                    plan.get("factionStrategicPressureBps"), "factionStrategicPressureBps")),
-            RatePpm.ofUnitInterval(
-                requireLong(plan.get("externalSavingsRatePpm"), "externalSavingsRatePpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(plan.get("externalWithdrawalRatePpm"), "externalWithdrawalRatePpm")),
-            policy.policyHash());
-    String stateHash = requireHash(values.get("stateHash"), "stateHash");
-    if (!stateHash.equals(state.stateHash())) {
-      throw new IllegalStateException("participant state hash disagrees with reconstructed DTO");
+      RequestContext context, SxbParticipantMarketBootstrapBootstrapResultViewV1T values) {
+    String contextPayload = requireText(values.getContextPayload(), "contextPayload");
+    ParticipantMarketContextV1 participantContext = decodeContextPayload(contextPayload);
+    String contextHash = requireHash(values.getContextHash(), "contextHash");
+    if (!contextHash.equals(participantContext.contextHash())) {
+      throw new IllegalStateException("participant context hash is inconsistent");
     }
-    Optional<String> priorSummaryHash =
-        optionalText(plan.get("priorSummaryHash"), "priorSummaryHash");
-    if (!priorSummaryHash.equals(Optional.ofNullable(context.expectedPriorSummaryHash))) {
-      throw new IllegalStateException(
-          "participant prior summary hash disagrees with request context");
+    ParticipantOpenInput open = participantContext.openInput();
+    ParticipantFlowStateV1 state = participantContext.flowState();
+    ParticipantFlowPolicyV1 policy = participantContext.flowPolicy();
+    if (!requireHash(values.getStateHash(), "stateHash").equals(state.stateHash())) {
+      throw new IllegalStateException("participant state hash disagrees with typed context");
     }
+    if (!requireHash(values.getOpenInputHash(), "openInputHash").equals(open.inputHash())) {
+      throw new IllegalStateException("participant open-input hash disagrees with typed context");
+    }
+    if (values.getFlowPolicy() == null
+        || !requireHash(values.getFlowPolicy().getPolicyHash(), "policyHash")
+            .equals(policy.policyHash())) {
+      throw new IllegalStateException("participant flow policy hash is inconsistent");
+    }
+    SxbParticipantMarketBootstrapDayPlanViewV1T plan = values.getPlan();
+    if (plan == null) {
+      throw new IllegalStateException("participant day plan is missing");
+    }
+    validatePlan(plan, context, open, state, policy);
 
-    ParticipantOpenInput open =
-        ParticipantOpenInput.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            requireText(plan.get("openInputId"), "openInputId"),
-            context.instrumentId,
-            context.instrumentSpecHash,
-            context.dayId,
-            context.generationId,
-            context.seed,
-            policy.policyHash(),
-            policy.participantPolicyVersion(),
-            requireLong(plan.get("instrumentStateVersion"), "instrumentStateVersion"),
-            state.stateHash(),
-            priorSummaryHash,
-            context.marketOpenBaseHash,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            RatePpm.ofPpm(
-                requireLong(plan.get("openRetailActivityDeltaPpm"), "openRetailActivityDeltaPpm")),
-            RatePpm.ofPpm(
-                requireLong(
-                    plan.get("openInstitutionActivityDeltaPpm"),
-                    "openInstitutionActivityDeltaPpm")),
-            RatePpm.ofPpm(
-                requireLong(
-                    plan.get("openFactionActivityDeltaPpm"), "openFactionActivityDeltaPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(plan.get("openRetailParticipationPpm"), "openRetailParticipationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    plan.get("openInstitutionParticipationPpm"),
-                    "openInstitutionParticipationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    plan.get("openFactionParticipationPpm"), "openFactionParticipationPpm")),
-            RateBps.ofMinorUnits(
-                requireLong(
-                    plan.get("openExternalFlowPressureBps"), "openExternalFlowPressureBps")),
-            RatePpm.ofUnitInterval(requireLong(plan.get("openAttentionPpm"), "openAttentionPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(plan.get("openLiquidityStressPpm"), "openLiquidityStressPpm")),
-            Quantity.ofUnits(
-                requireLong(plan.get("openBorrowSupplyHintUnits"), "openBorrowSupplyHintUnits")),
-            DataQuality.VALID);
-    String openInputHash = requireHash(values.get("openInputHash"), "openInputHash");
-    if (!openInputHash.equals(open.inputHash())) {
-      throw new IllegalStateException(
-          "participant open-input hash disagrees with reconstructed DTO");
-    }
-
-    Object rawEvent = values.get("event");
-    ParticipantEventInputV1 event = null;
-    String eventInputHash = nullableHash(values.get("eventInputHash"), "eventInputHash");
-    if (rawEvent != null) {
-      Map<String, Object> eventValues = requireMap(rawEvent, "event");
-      requireExactFields(eventValues, EVENT_FIELDS, "event");
-      event =
-          ParticipantEventInputV1.create(
-              MarketSchemaVersions.SCHEMA_VERSION,
-              MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-              requireText(eventValues.get("eventId"), "eventId"),
-              requireText(eventValues.get("instrumentId"), "instrumentId"),
-              requireLong(eventValues.get("dayId"), "dayId"),
-              requireLong(eventValues.get("tick"), "tick"),
-              RatePpm.ofPpm(requireLong(eventValues.get("attentionDeltaPpm"), "attentionDeltaPpm")),
-              RateBps.ofMinorUnits(
-                  requireLong(eventValues.get("pressureDeltaBps"), "pressureDeltaBps")),
-              RatePpm.ofUnitInterval(
-                  requireLong(eventValues.get("factionActivationPpm"), "factionActivationPpm")),
-              RatePpm.ofUnitInterval(
-                  requireLong(eventValues.get("liquidityReductionPpm"), "liquidityReductionPpm")));
-    }
+    String eventInputHash = nullableHash(values.getEventInputHash(), "eventInputHash");
+    ParticipantEventInputV1 event = typedEvent(values.getEvent());
     if ((event == null) != (eventInputHash == null)
         || event != null && !event.inputHash().equals(eventInputHash)) {
       throw new IllegalStateException("participant event hash/presence is inconsistent");
@@ -685,9 +226,11 @@ public final class ParticipantMarketBootstrapProtocolV1 {
       throw new IllegalStateException("participant event identity is inconsistent");
     }
 
-    Map<String, Object> metrics = requireMap(values.get("flowMetrics"), "flowMetrics");
-    requireExactFields(metrics, METRICS_FIELDS, "flowMetrics");
-    long eventCount = requireLong(metrics.get("eventInputCount"), "eventInputCount");
+    SxbParticipantMarketBootstrapFlowMetricsViewV1T metrics = values.getFlowMetrics();
+    if (metrics == null) {
+      throw new IllegalStateException("participant flow metrics are missing");
+    }
+    long eventCount = metrics.getEventInputCount();
     if (eventCount < 0L || eventCount > 1L || eventCount != (event == null ? 0L : 1L)) {
       throw new IllegalStateException("participant event count is inconsistent");
     }
@@ -695,7 +238,7 @@ public final class ParticipantMarketBootstrapProtocolV1 {
         ParticipantCoverageV1.create(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            requireText(metrics.get("coverageId"), "coverageId"),
+            requireText(metrics.getCoverageId(), "coverageId"),
             context.instrumentId,
             context.dayId,
             0L,
@@ -703,9 +246,8 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             COVERED_CLASSES,
             (int) eventCount,
             DataQuality.VALID);
-    String coverageHash = requireHash(values.get("coverageHash"), "coverageHash");
-    if (!coverageHash.equals(coverage.coverageHash())) {
-      throw new IllegalStateException("participant coverage hash disagrees with reconstructed DTO");
+    if (!requireHash(values.getCoverageHash(), "coverageHash").equals(coverage.coverageHash())) {
+      throw new IllegalStateException("participant coverage hash disagrees with typed result");
     }
     ParticipantTickObservationV1 observation =
         ParticipantTickObservationV1.create(
@@ -715,32 +257,26 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             context.dayId,
             0L,
             context.generationId,
-            RatePpm.ofPpm(requireLong(metrics.get("retailFlowPpm"), "retailFlowPpm")),
-            RatePpm.ofPpm(requireLong(metrics.get("institutionFlowPpm"), "institutionFlowPpm")),
-            RatePpm.ofPpm(requireLong(metrics.get("factionFlowPpm"), "factionFlowPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(metrics.get("retailParticipationPpm"), "retailParticipationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    metrics.get("institutionParticipationPpm"), "institutionParticipationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(metrics.get("factionParticipationPpm"), "factionParticipationPpm")),
+            RatePpm.ofPpm(metrics.getRetailFlowPpm()),
+            RatePpm.ofPpm(metrics.getInstitutionFlowPpm()),
+            RatePpm.ofPpm(metrics.getFactionFlowPpm()),
+            RatePpm.ofUnitInterval(metrics.getRetailParticipationPpm()),
+            RatePpm.ofUnitInterval(metrics.getInstitutionParticipationPpm()),
+            RatePpm.ofUnitInterval(metrics.getFactionParticipationPpm()),
             open.borrowSupplyHintUnits(),
-            RateBps.ofMinorUnits(requireLong(metrics.get("flowPressureBps"), "flowPressureBps")),
-            RatePpm.ofUnitInterval(requireLong(metrics.get("attentionPpm"), "attentionPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(metrics.get("liquidityStressPpm"), "liquidityStressPpm")),
+            RateBps.ofMinorUnits(metrics.getFlowPressureBps()),
+            RatePpm.ofUnitInterval(metrics.getAttentionPpm()),
+            RatePpm.ofUnitInterval(metrics.getLiquidityStressPpm()),
             DataQuality.VALID,
             coverage.coverageHash());
-    String observationHash = requireHash(values.get("observationHash"), "observationHash");
-    if (!observationHash.equals(observation.observationHash())) {
-      throw new IllegalStateException(
-          "participant observation hash disagrees with reconstructed DTO");
+    if (!requireHash(values.getObservationHash(), "observationHash")
+        .equals(observation.observationHash())) {
+      throw new IllegalStateException("participant observation hash disagrees with typed result");
     }
     ParticipantLiquidityInput liquidity =
         ParticipantLiquidityInput.create(
             MarketSchemaVersions.SCHEMA_VERSION,
-            requireText(plan.get("tickInputId"), "tickInputId"),
+            requireText(plan.getTickInputId(), "tickInputId"),
             open.inputId(),
             open.inputHash(),
             context.instrumentId,
@@ -767,702 +303,285 @@ public final class ParticipantMarketBootstrapProtocolV1 {
             observation.attentionPpm(),
             observation.liquidityStressPpm(),
             observation.dataQuality());
-    String liquidityInputHash = requireHash(values.get("liquidityInputHash"), "liquidityInputHash");
-    if (!liquidityInputHash.equals(liquidity.inputHash())) {
+    if (!requireHash(values.getLiquidityInputHash(), "liquidityInputHash")
+        .equals(liquidity.inputHash())) {
       throw new IllegalStateException(
-          "participant liquidity-input hash disagrees with reconstructed DTO");
+          "participant liquidity-input hash disagrees with typed result");
     }
     ParticipantFlowProjectionV1 projection =
         ParticipantFlowProjectionV1.create(observation, coverage, liquidity);
 
-    ConflictAdaptationStateV1 conflict =
-        reconstructConflict(requireMap(values.get("conflictState"), "conflictState"));
-    String conflictStateHash = requireHash(values.get("conflictStateHash"), "conflictStateHash");
-    if (!conflictStateHash.equals(conflict.stateHash())) {
+    ConflictAdaptationStateV1 conflict = participantContext.conflictState();
+    if (!requireHash(values.getConflictStateHash(), "conflictStateHash")
+        .equals(conflict.stateHash())) {
       throw new IllegalStateException("participant conflict-state hash is inconsistent");
     }
-    List<Object> rawSignals = requireList(values.get("sourceSignals"), "sourceSignals");
-    List<PublicMarketSignalV1> sourceSignals = new ArrayList<PublicMarketSignalV1>();
-    String previousSourceHash = null;
-    for (Object raw : rawSignals) {
-      PublicMarketSignalV1 signal = reconstructSignal(requireMap(raw, "sourceSignal"));
-      if (previousSourceHash != null && previousSourceHash.compareTo(signal.sourceHash()) >= 0) {
-        throw new IllegalStateException("participant source signals are not sorted and unique");
-      }
-      previousSourceHash = signal.sourceHash();
-      sourceSignals.add(signal);
-    }
-    if (!sourceSignalsHashes(sourceSignals).equals(context.expectedSourceSignalHashes)) {
+    validateConflictView(values.getConflictState(), conflict);
+    List<PublicMarketSignalV1> sourceSignals = participantContext.sourceSignals();
+    validateSourceSignalViews(values.getSourceSignals(), sourceSignals);
+    if (!sourceSignalHashes(sourceSignals).equals(context.expectedSourceSignalHashes)) {
       throw new IllegalStateException(
           "participant source signals disagree with request signal batch");
     }
-    String contextHash = requireHash(values.get("contextHash"), "contextHash");
-    String contextPayload = requireText(values.get("contextPayload"), "contextPayload");
-    if (!contextPayload.startsWith("SXB-PMC-1:")) {
-      throw new IllegalStateException("participant context payload prefix is inconsistent");
-    }
-    ParticipantMarketContextV1 participantContext =
-        ParticipantMarketContextV1.fromRustProjection(
-            open, state, policy, conflict, sourceSignals, contextHash, contextPayload);
     return new ParticipantMarketBootstrapServiceV1.ResultV1(
         open, state, policy, event, projection, participantContext);
   }
 
-  private static ParticipantFlowPolicyV1 reconstructPolicy(Map<String, Object> policy) {
-    requireExactFields(policy, POLICY_FIELDS, "flowPolicy");
-    long schema = requireLong(policy.get("schemaVersion"), "schemaVersion");
-    long canonical =
-        requireLong(policy.get("canonicalEncodingVersion"), "canonicalEncodingVersion");
-    if (schema != MarketSchemaVersions.SCHEMA_VERSION
-        || canonical != MarketSchemaVersions.CANONICAL_ENCODING_VERSION) {
-      throw new IllegalStateException("participant flow policy version is unsupported");
+  private static void validatePlan(
+      SxbParticipantMarketBootstrapDayPlanViewV1T plan,
+      RequestContext context,
+      ParticipantOpenInput open,
+      ParticipantFlowStateV1 state,
+      ParticipantFlowPolicyV1 policy) {
+    if (plan.getStateVersion() != state.stateVersion()
+        || plan.getRetailAttentionPpm() != state.retailAttentionPpm().ppm()
+        || plan.getRetailSentimentPpm() != state.retailSentimentPpm().ppm()
+        || plan.getInstitutionValuationGapPpm() != state.institutionValuationGapPpm().ppm()
+        || plan.getInstitutionTargetExposurePpm() != state.institutionTargetExposurePpm().ppm()
+        || plan.getInstitutionRebalanceRatePpm() != state.institutionRebalanceRatePpm().ppm()
+        || plan.getFactionBudgetUnits() != state.factionBudgetUnits().units()
+        || plan.getFactionStrategicTargetPpm() != state.factionStrategicTargetPpm().ppm()
+        || plan.getFactionStrategicPressureBps() != state.factionStrategicPressureBps().minorUnits()
+        || plan.getExternalSavingsRatePpm() != state.externalSavingsRatePpm().ppm()
+        || plan.getExternalWithdrawalRatePpm() != state.externalWithdrawalRatePpm().ppm()
+        || !plan.getOpenInputId().equals(open.inputId())
+        || plan.getInstrumentStateVersion() != open.instrumentStateVersion()
+        || plan.getOpenRetailActivityDeltaPpm() != open.retailActivityDeltaPpm().ppm()
+        || plan.getOpenInstitutionActivityDeltaPpm() != open.institutionActivityDeltaPpm().ppm()
+        || plan.getOpenFactionActivityDeltaPpm() != open.factionActivityDeltaPpm().ppm()
+        || plan.getOpenRetailParticipationPpm() != open.retailParticipationPpm().ppm()
+        || plan.getOpenInstitutionParticipationPpm() != open.institutionParticipationPpm().ppm()
+        || plan.getOpenFactionParticipationPpm() != open.factionParticipationPpm().ppm()
+        || plan.getOpenExternalFlowPressureBps() != open.externalFlowPressureBps().minorUnits()
+        || plan.getOpenAttentionPpm() != open.attentionPpm().ppm()
+        || plan.getOpenLiquidityStressPpm() != open.liquidityStressPpm().ppm()
+        || plan.getOpenBorrowSupplyHintUnits() != open.borrowSupplyHintUnits().units()
+        || !state.lastPolicyHash().equals(policy.policyHash())) {
+      throw new IllegalStateException("participant day plan disagrees with typed context");
     }
-    ParticipantFlowPolicyV1 result =
-        ParticipantFlowPolicyV1.create(
-            (int) schema,
-            (int) canonical,
-            requireLong(policy.get("participantPolicyVersion"), "participantPolicyVersion"),
-            requireText(policy.get("modelVersion"), "modelVersion"),
-            RatePpm.ofPpm(
-                requireLong(policy.get("retailSentimentWeightPpm"), "retailSentimentWeightPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    policy.get("institutionRebalanceWeightPpm"), "institutionRebalanceWeightPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    policy.get("factionActivationWeightPpm"), "factionActivationWeightPpm")),
-            RateBps.ofMinorUnits(
-                requireLong(policy.get("retailPressureWeightBps"), "retailPressureWeightBps")),
-            RateBps.ofMinorUnits(
-                requireLong(
-                    policy.get("institutionPressureWeightBps"), "institutionPressureWeightBps")),
-            RateBps.ofMinorUnits(
-                requireLong(policy.get("factionPressureWeightBps"), "factionPressureWeightBps")),
-            RateBps.ofMinorUnits(requireLong(policy.get("pressureCapBps"), "pressureCapBps")),
-            RatePpm.ofUnitInterval(
-                requireLong(policy.get("baseLiquidityStressPpm"), "baseLiquidityStressPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(policy.get("retailStressWeightPpm"), "retailStressWeightPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    policy.get("institutionStressWeightPpm"), "institutionStressWeightPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(policy.get("factionStressWeightPpm"), "factionStressWeightPpm")),
-            RatePpm.ofUnitInterval(requireLong(policy.get("stressCapPpm"), "stressCapPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(
-                    policy.get("institutionRebalanceRateCapPpm"),
-                    "institutionRebalanceRateCapPpm")),
-            Quantity.ofUnits(
-                requireLong(policy.get("factionBudgetCapUnits"), "factionBudgetCapUnits")),
-            RatePpm.ofUnitInterval(
-                requireLong(policy.get("externalFlowInfluencePpm"), "externalFlowInfluencePpm")));
-    if (!result.policyHash().equals(requireHash(policy.get("policyHash"), "policyHash"))) {
-      throw new IllegalStateException("participant flow policy hash is inconsistent");
+    String priorSummaryHash = nullableText(plan.getPriorSummaryHash(), "priorSummaryHash");
+    if (!Objects.equals(priorSummaryHash, context.expectedPriorSummaryHash)) {
+      throw new IllegalStateException(
+          "participant prior summary hash disagrees with request context");
     }
-    return result;
   }
 
-  private static ConflictAdaptationStateV1 reconstructConflict(Map<String, Object> state) {
-    requireExactFields(state, CONFLICT_FIELDS, "conflictState");
-    List<Object> rawHashes =
-        requireList(state.get("appliedDamageSourceHashes"), "appliedDamageSourceHashes");
-    List<String> hashes = new ArrayList<String>(rawHashes.size());
-    for (Object raw : rawHashes) {
-      hashes.add(requireHash(raw, "damageSourceHash"));
+  private static ParticipantEventInputV1 typedEvent(
+      SxbParticipantMarketBootstrapEventViewV1T value) {
+    if (value == null) {
+      return null;
     }
-    return ConflictAdaptationStateV1.create(
+    return ParticipantEventInputV1.create(
         MarketSchemaVersions.SCHEMA_VERSION,
         MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-        requireText(state.get("instrumentId"), "instrumentId"),
-        requireLong(state.get("dayId"), "dayId"),
-        requireLong(state.get("stateVersion"), "stateVersion"),
-        requireHash(state.get("policyHash"), "policyHash"),
-        RatePpm.ofUnitInterval(requireLong(state.get("warIntensityPpm"), "warIntensityPpm")),
-        RateBps.ofMinorUnits(requireLong(state.get("expectedWarRiskBps"), "expectedWarRiskBps")),
-        RatePpm.ofUnitInterval(requireLong(state.get("warAdaptationPpm"), "warAdaptationPpm")),
-        RatePpm.ofUnitInterval(requireLong(state.get("warFatiguePpm"), "warFatiguePpm")),
-        RateBps.ofMinorUnits(
-            requireLong(state.get("materialDamageSurpriseBps"), "materialDamageSurpriseBps")),
-        hashes);
+        requireText(value.getEventId(), "eventId"),
+        requireText(value.getInstrumentId(), "instrumentId"),
+        value.getDayId(),
+        value.getTick(),
+        RatePpm.ofPpm(value.getAttentionDeltaPpm()),
+        RateBps.ofMinorUnits(value.getPressureDeltaBps()),
+        RatePpm.ofUnitInterval(value.getFactionActivationPpm()),
+        RatePpm.ofUnitInterval(value.getLiquidityReductionPpm()));
   }
 
-  private static PublicMarketSignalV1 reconstructSignal(Map<String, Object> signal) {
-    requireExactFields(signal, SIGNAL_FIELDS, "sourceSignal");
-    PublicMarketSignalKindV1 kind;
+  private static void validateConflictView(
+      SxbParticipantMarketBootstrapConflictStateViewV1T value, ConflictAdaptationStateV1 expected) {
+    if (value == null
+        || !value.getInstrumentId().equals(expected.instrumentId())
+        || value.getDayId() != expected.dayId()
+        || value.getStateVersion() != expected.stateVersion()
+        || !value.getPolicyHash().equals(expected.policyHash())
+        || value.getWarIntensityPpm() != expected.warIntensityPpm().ppm()
+        || value.getExpectedWarRiskBps() != expected.expectedWarRiskBps().minorUnits()
+        || value.getWarAdaptationPpm() != expected.warAdaptationPpm().ppm()
+        || value.getWarFatiguePpm() != expected.warFatiguePpm().ppm()
+        || value.getMaterialDamageSurpriseBps()
+            != expected.materialDamageSurpriseBps().minorUnits()) {
+      throw new IllegalStateException("participant conflict view disagrees with typed context");
+    }
+    String[] hashes = value.getAppliedDamageSourceHashes();
+    if (hashes == null || hashes.length != expected.appliedDamageSourceHashes().size()) {
+      throw new IllegalStateException("participant conflict hashes are inconsistent");
+    }
+    for (int index = 0; index < hashes.length; index++) {
+      if (!expected.appliedDamageSourceHashes().get(index).equals(hashes[index])) {
+        throw new IllegalStateException("participant conflict hashes are inconsistent");
+      }
+    }
+  }
+
+  private static void validateSourceSignalViews(
+      SxbParticipantMarketBootstrapSignalViewV1T[] views, List<PublicMarketSignalV1> signals) {
+    if (views == null || views.length != signals.size()) {
+      throw new IllegalStateException("participant source signal count is inconsistent");
+    }
+    for (int index = 0; index < views.length; index++) {
+      SxbParticipantMarketBootstrapSignalViewV1T view = views[index];
+      PublicMarketSignalV1 signal = signals.get(index);
+      if (view == null
+          || !signal.kind().name().equals(view.getKind())
+          || !signal.sourceId().equals(view.getSourceId())
+          || signal.sourceDay() != view.getSourceDay()
+          || !signal.sourceHash().equals(view.getSourceHash())) {
+        throw new IllegalStateException("participant source signal view is inconsistent");
+      }
+    }
+  }
+
+  private static ParticipantMarketContextV1 decodeContextPayload(String payload) {
+    if (!payload.startsWith(CONTEXT_PAYLOAD_PREFIX)) {
+      throw new IllegalStateException("participant context payload prefix is inconsistent");
+    }
+    byte[] binary;
     try {
-      kind = PublicMarketSignalKindV1.valueOf(requireText(signal.get("kind"), "kind"));
+      binary = Base64.getDecoder().decode(payload.substring(CONTEXT_PAYLOAD_PREFIX.length()));
     } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException("participant source signal kind is unsupported", failure);
+      throw new IllegalStateException("participant context payload is not valid base64", failure);
     }
-    long expires = requireLong(signal.get("expiresAfterDays"), "expiresAfterDays");
-    if (expires < Integer.MIN_VALUE || expires > Integer.MAX_VALUE) {
-      throw new IllegalStateException("participant signal expiry is outside int range");
+    ParticipantMarketContextV1 context;
+    try {
+      context = ParticipantMarketContextBinaryCodecV1.decode(binary);
+    } catch (RuntimeException failure) {
+      throw new IllegalStateException("participant context binary payload is invalid", failure);
     }
-    PublicMarketSignalV1 result =
-        PublicMarketSignalV1.create(
-            MarketSchemaVersions.SCHEMA_VERSION,
-            MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            kind,
-            requireText(signal.get("sourceId"), "sourceId"),
-            requireLong(signal.get("sourceDay"), "sourceDay"),
-            requireText(signal.get("marketId"), "marketId"),
-            requireText(signal.get("factionId"), "factionId"),
-            optionalText(signal.get("relatedCommodityId"), "relatedCommodityId"),
-            RatePpm.ofPpm(requireLong(signal.get("attentionDeltaPpm"), "attentionDeltaPpm")),
-            RateBps.ofMinorUnits(requireLong(signal.get("pressureDeltaBps"), "pressureDeltaBps")),
-            RatePpm.ofUnitInterval(
-                requireLong(signal.get("factionActivationPpm"), "factionActivationPpm")),
-            RatePpm.ofUnitInterval(
-                requireLong(signal.get("liquidityReductionPpm"), "liquidityReductionPpm")),
-            RatePpm.ofUnitInterval(requireLong(signal.get("sourceWeightPpm"), "sourceWeightPpm")),
-            optionalPpm(signal.get("capacityLossPpm"), "capacityLossPpm"),
-            optionalPpm(signal.get("outputLossPpm"), "outputLossPpm"),
-            optionalPpm(signal.get("routeDisruptionPpm"), "routeDisruptionPpm"),
-            optionalPpm(signal.get("marketAccessLossPpm"), "marketAccessLossPpm"),
-            optionalBps(signal.get("expectedDamageBps"), "expectedDamageBps"),
-            optionalPpm(signal.get("warIntensityPpm"), "warIntensityPpm"),
-            (int) expires);
-    if (!result.sourceHash().equals(requireHash(signal.get("sourceHash"), "sourceHash"))) {
-      throw new IllegalStateException("participant source signal hash is inconsistent");
+    if (!payload.equals(context.canonicalPayload())) {
+      throw new IllegalStateException("participant context payload is not canonical");
     }
-    return result;
+    return context;
   }
 
-  private static void appendSignalBatch(StringBuilder out, PublicMarketSignalBatchV1 batch) {
-    out.append("{\"instrumentId\":");
-    appendString(out, batch.instrumentId());
-    out.append(",\"batchHash\":");
-    appendString(out, batch.batchHash());
-    out.append(",\"signals\":");
-    appendSignals(out, batch.signals());
-    out.append('}');
-  }
-
-  private static void appendSignals(StringBuilder out, List<PublicMarketSignalV1> signals) {
-    out.append('[');
+  private static SxbParticipantMarketBootstrapSignalBatchRequestV1T toSignalBatch(
+      PublicMarketSignalBatchV1 batch) {
+    SxbParticipantMarketBootstrapSignalBatchRequestV1T output =
+        new SxbParticipantMarketBootstrapSignalBatchRequestV1T();
+    output.setInstrumentId(batch.instrumentId());
+    output.setBatchHash(batch.batchHash());
+    List<PublicMarketSignalV1> signals = batch.signals();
+    SxbParticipantMarketBootstrapSignalRequestV1T[] encoded =
+        new SxbParticipantMarketBootstrapSignalRequestV1T[signals.size()];
     for (int index = 0; index < signals.size(); index++) {
-      if (index > 0) {
-        out.append(',');
-      }
-      appendSignal(out, signals.get(index));
+      encoded[index] = toSignal(signals.get(index));
     }
-    out.append(']');
+    output.setSignals(encoded);
+    return output;
   }
 
-  private static void appendSignal(StringBuilder out, PublicMarketSignalV1 signal) {
-    out.append("{\"kind\":");
-    appendString(out, signal.kind().name());
-    out.append(",\"sourceId\":");
-    appendString(out, signal.sourceId());
-    out.append(",\"sourceDay\":").append(signal.sourceDay()).append(",\"marketId\":");
-    appendString(out, signal.marketId());
-    out.append(",\"factionId\":");
-    appendString(out, signal.factionId());
-    out.append(",\"relatedCommodityId\":");
-    appendOptionalString(out, signal.relatedCommodityId());
-    out.append(",\"attentionDeltaPpm\":")
-        .append(signal.attentionDeltaPpm().ppm())
-        .append(",\"pressureDeltaBps\":")
-        .append(signal.pressureDeltaBps().minorUnits())
-        .append(",\"factionActivationPpm\":")
-        .append(signal.factionActivationPpm().ppm())
-        .append(",\"liquidityReductionPpm\":")
-        .append(signal.liquidityReductionPpm().ppm())
-        .append(",\"sourceWeightPpm\":")
-        .append(signal.sourceWeightPpm().ppm())
-        .append(",\"capacityLossPpm\":");
-    appendOptionalPpm(out, signal.capacityLossPpm());
-    out.append(",\"outputLossPpm\":");
-    appendOptionalPpm(out, signal.outputLossPpm());
-    out.append(",\"routeDisruptionPpm\":");
-    appendOptionalPpm(out, signal.routeDisruptionPpm());
-    out.append(",\"marketAccessLossPpm\":");
-    appendOptionalPpm(out, signal.marketAccessLossPpm());
-    out.append(",\"expectedDamageBps\":");
-    appendOptionalBps(out, signal.expectedDamageBps());
-    out.append(",\"warIntensityPpm\":");
-    appendOptionalPpm(out, signal.warIntensityPpm());
-    out.append(",\"expiresAfterDays\":")
-        .append(signal.expiresAfterDays())
-        .append(",\"sourceHash\":");
-    appendString(out, signal.sourceHash());
-    out.append('}');
+  private static SxbParticipantMarketBootstrapSignalRequestV1T toSignal(
+      PublicMarketSignalV1 signal) {
+    SxbParticipantMarketBootstrapSignalRequestV1T output =
+        new SxbParticipantMarketBootstrapSignalRequestV1T();
+    output.setKind(signal.kind().name());
+    output.setSourceId(signal.sourceId());
+    output.setSourceDay(signal.sourceDay());
+    output.setMarketId(signal.marketId());
+    output.setFactionId(signal.factionId());
+    setOptionalString(
+        signal.relatedCommodityId(),
+        output::setHasRelatedCommodityId,
+        output::setRelatedCommodityIdIsNull,
+        output::setRelatedCommodityId);
+    output.setAttentionDeltaPpm(signal.attentionDeltaPpm().ppm());
+    output.setPressureDeltaBps(signal.pressureDeltaBps().minorUnits());
+    output.setFactionActivationPpm(signal.factionActivationPpm().ppm());
+    output.setLiquidityReductionPpm(signal.liquidityReductionPpm().ppm());
+    output.setSourceWeightPpm(signal.sourceWeightPpm().ppm());
+    setOptionalLong(
+        signal.capacityLossPpm().map(RatePpm::ppm),
+        output::setHasCapacityLossPpm,
+        output::setCapacityLossPpmIsNull,
+        output::setCapacityLossPpm);
+    setOptionalLong(
+        signal.outputLossPpm().map(RatePpm::ppm),
+        output::setHasOutputLossPpm,
+        output::setOutputLossPpmIsNull,
+        output::setOutputLossPpm);
+    setOptionalLong(
+        signal.routeDisruptionPpm().map(RatePpm::ppm),
+        output::setHasRouteDisruptionPpm,
+        output::setRouteDisruptionPpmIsNull,
+        output::setRouteDisruptionPpm);
+    setOptionalLong(
+        signal.marketAccessLossPpm().map(RatePpm::ppm),
+        output::setHasMarketAccessLossPpm,
+        output::setMarketAccessLossPpmIsNull,
+        output::setMarketAccessLossPpm);
+    setOptionalLong(
+        signal.expectedDamageBps().map(RateBps::minorUnits),
+        output::setHasExpectedDamageBps,
+        output::setExpectedDamageBpsIsNull,
+        output::setExpectedDamageBps);
+    setOptionalLong(
+        signal.warIntensityPpm().map(RatePpm::ppm),
+        output::setHasWarIntensityPpm,
+        output::setWarIntensityPpmIsNull,
+        output::setWarIntensityPpm);
+    output.setExpiresAfterDays(signal.expiresAfterDays());
+    output.setSourceHash(signal.sourceHash());
+    return output;
   }
 
-  private static void appendOptionalPpm(StringBuilder out, Optional<RatePpm> value) {
+  private static void setOptionalString(
+      Optional<String> value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.Consumer<Boolean> setIsNull,
+      java.util.function.Consumer<String> setValue) {
+    setHas.accept(Boolean.TRUE);
+    setIsNull.accept(Boolean.valueOf(!value.isPresent()));
     if (value.isPresent()) {
-      out.append(value.get().ppm());
-    } else {
-      out.append("null");
+      setValue.accept(value.get());
     }
   }
 
-  private static void appendOptionalBps(StringBuilder out, Optional<RateBps> value) {
+  private static void setOptionalLong(
+      Optional<Long> value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.Consumer<Boolean> setIsNull,
+      java.util.function.LongConsumer setValue) {
+    setHas.accept(Boolean.TRUE);
+    setIsNull.accept(Boolean.valueOf(!value.isPresent()));
     if (value.isPresent()) {
-      out.append(value.get().minorUnits());
-    } else {
-      out.append("null");
+      setValue.accept(value.get().longValue());
     }
   }
 
-  private static void appendStringArray(StringBuilder out, List<String> values) {
-    out.append('[');
-    for (int index = 0; index < values.size(); index++) {
-      if (index > 0) {
-        out.append(',');
-      }
-      appendString(out, values.get(index));
+  private static String nullableText(String value, String label) {
+    if (value == null) {
+      return null;
     }
-    out.append(']');
+    return requireText(value, label);
   }
 
-  private static void appendOptionalString(StringBuilder out, Optional<String> value) {
-    if (value.isPresent()) {
-      appendString(out, value.get());
-    } else {
-      out.append("null");
-    }
+  private static String nullableHash(String value, String label) {
+    return value == null ? null : requireHash(value, label);
   }
 
-  private static void appendString(StringBuilder out, String value) {
-    Objects.requireNonNull(value, "JSON string");
-    out.append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char current = value.charAt(index);
-      switch (current) {
-        case '"':
-          out.append("\\\"");
-          break;
-        case '\\':
-          out.append("\\\\");
-          break;
-        case '\b':
-          out.append("\\b");
-          break;
-        case '\f':
-          out.append("\\f");
-          break;
-        case '\n':
-          out.append("\\n");
-          break;
-        case '\r':
-          out.append("\\r");
-          break;
-        case '\t':
-          out.append("\\t");
-          break;
-        default:
-          if (current < 0x20) {
-            out.append(String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(current)));
-          } else {
-            out.append(current);
-          }
-      }
-    }
-    out.append('"');
-  }
-
-  private static Optional<String> optionalText(Object raw, String label) {
-    return raw == null ? Optional.<String>empty() : Optional.of(requireText(raw, label));
-  }
-
-  private static Optional<RatePpm> optionalPpm(Object raw, String label) {
-    return raw == null
-        ? Optional.<RatePpm>empty()
-        : Optional.of(RatePpm.ofUnitInterval(requireLong(raw, label)));
-  }
-
-  private static Optional<RateBps> optionalBps(Object raw, String label) {
-    return raw == null
-        ? Optional.<RateBps>empty()
-        : Optional.of(RateBps.ofMinorUnits(requireLong(raw, label)));
-  }
-
-  private static Map<String, Object> requireMap(Object raw, String label) {
-    if (!(raw instanceof Map)) {
-      throw new IllegalStateException(label + " must be an object");
-    }
-    @SuppressWarnings("unchecked")
-    Map<String, Object> map = (Map<String, Object>) raw;
-    return map;
-  }
-
-  private static List<Object> requireList(Object raw, String label) {
-    if (!(raw instanceof List)) {
-      throw new IllegalStateException(label + " must be an array");
-    }
-    @SuppressWarnings("unchecked")
-    List<Object> list = (List<Object>) raw;
-    return list;
-  }
-
-  private static void requireExactFields(
-      Map<String, Object> values, Set<String> expected, String label) {
-    if (!values.keySet().equals(expected)) {
-      throw new IllegalStateException(label + " fields are not canonical");
-    }
-  }
-
-  private static long requireLong(Object raw, String label) {
-    if (!(raw instanceof Long)) {
-      throw new IllegalStateException(label + " must be an integer");
-    }
-    return ((Long) raw).longValue();
-  }
-
-  private static String requireText(Object raw, String label) {
-    if (!(raw instanceof String) || ((String) raw).trim().isEmpty()) {
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException(label + " must be non-empty text");
-    }
-    return (String) raw;
-  }
-
-  private static String requireHash(Object raw, String label) {
-    String value = requireText(raw, label);
-    if (value.length() != 64) {
-      throw new IllegalStateException(label + " must be a lower-case SHA-256 value");
-    }
-    for (int index = 0; index < value.length(); index++) {
-      char current = value.charAt(index);
-      if (!(current >= '0' && current <= '9') && !(current >= 'a' && current <= 'f')) {
-        throw new IllegalStateException(label + " must be a lower-case SHA-256 value");
-      }
     }
     return value;
   }
 
-  private static String nullableHash(Object raw, String label) {
-    return raw == null ? null : requireHash(raw, label);
+  private static String requireHash(String value, String label) {
+    String checked = requireText(value, label);
+    if (checked.length() != 64) {
+      throw new IllegalStateException(label + " must be a lower-case SHA-256 value");
+    }
+    for (int index = 0; index < checked.length(); index++) {
+      char current = checked.charAt(index);
+      if (!(current >= '0' && current <= '9') && !(current >= 'a' && current <= 'f')) {
+        throw new IllegalStateException(label + " must be a lower-case SHA-256 value");
+      }
+    }
+    return checked;
   }
 
-  private static List<String> sourceSignalsHashes(List<PublicMarketSignalV1> signals) {
+  private static List<String> sourceSignalHashes(List<PublicMarketSignalV1> signals) {
     List<String> hashes = new ArrayList<String>(signals.size());
     for (PublicMarketSignalV1 signal : signals) {
       hashes.add(signal.sourceHash());
     }
     return Collections.unmodifiableList(hashes);
-  }
-
-  private static Set<String> fields(String... names) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
-  }
-
-  /**
-   * 有界严格 JSON 响应解析器，拒绝重复键、浮点数、非法转义、控制字符和超深嵌套。
-   *
-   * <p>解析只产生 {@code Map<String,Object>}、{@code List<Object>}、{@code String}、 {@code Long}、{@code
-   * Boolean} 或 {@code null}，供上方固定字段集合和响应契约逐层核对。
-   */
-  private static final class StrictResponseJsonParser {
-    private static final int MAX_DEPTH = 64;
-
-    private final String source;
-    private int index;
-    private int depth;
-
-    private StrictResponseJsonParser(String source) {
-      this.source = source;
-    }
-
-    static Map<String, Object> parseObject(String source) {
-      if (source == null) {
-        throw new NullPointerException("source");
-      }
-      StrictResponseJsonParser parser = new StrictResponseJsonParser(source);
-      Object value = parser.parseValue();
-      parser.skipWhitespace();
-      if (!parser.atEnd()) {
-        throw parser.failure("trailing content");
-      }
-      if (!(value instanceof Map)) {
-        throw parser.failure("response must be a JSON object");
-      }
-      return asStringMap(value);
-    }
-
-    private Object parseValue() {
-      skipWhitespace();
-      if (atEnd()) {
-        throw failure("expected value");
-      }
-      char current = source.charAt(index);
-      if (current == '{') {
-        return parseObjectValue();
-      }
-      if (current == '[') {
-        return parseArrayValue();
-      }
-      if (current == '"') {
-        return parseStringValue();
-      }
-      if (current == 't') {
-        parseLiteral("true");
-        return Boolean.TRUE;
-      }
-      if (current == 'f') {
-        parseLiteral("false");
-        return Boolean.FALSE;
-      }
-      if (current == 'n') {
-        parseLiteral("null");
-        return null;
-      }
-      if (current == '-' || isAsciiDigit(current)) {
-        return Long.valueOf(parseInteger());
-      }
-      throw failure("unsupported value");
-    }
-
-    private Map<String, Object> parseObjectValue() {
-      enterDepth();
-      expect('{');
-      LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
-      skipWhitespace();
-      if (consume('}')) {
-        depth--;
-        return result;
-      }
-      while (true) {
-        skipWhitespace();
-        if (atEnd() || source.charAt(index) != '"') {
-          throw failure("expected object key");
-        }
-        String key = parseStringValue();
-        if (result.containsKey(key)) {
-          throw failure("duplicate object key: " + key);
-        }
-        skipWhitespace();
-        expect(':');
-        result.put(key, parseValue());
-        skipWhitespace();
-        if (consume('}')) {
-          depth--;
-          return result;
-        }
-        expect(',');
-      }
-    }
-
-    private List<Object> parseArrayValue() {
-      enterDepth();
-      expect('[');
-      List<Object> result = new ArrayList<Object>();
-      skipWhitespace();
-      if (consume(']')) {
-        depth--;
-        return result;
-      }
-      while (true) {
-        result.add(parseValue());
-        skipWhitespace();
-        if (consume(']')) {
-          depth--;
-          return result;
-        }
-        expect(',');
-      }
-    }
-
-    private void enterDepth() {
-      depth++;
-      if (depth > MAX_DEPTH) {
-        throw failure("maximum JSON nesting depth exceeded");
-      }
-    }
-
-    private String parseStringValue() {
-      expect('"');
-      StringBuilder result = new StringBuilder();
-      while (!atEnd()) {
-        char current = source.charAt(index++);
-        if (current == '"') {
-          return result.toString();
-        }
-        if (current == '\\') {
-          result.append(parseEscapeValue());
-        } else {
-          if (current < 0x20) {
-            throw failure("unescaped control character in string");
-          }
-          if (Character.isHighSurrogate(current)) {
-            if (atEnd() || !Character.isLowSurrogate(source.charAt(index))) {
-              throw failure("unpaired high surrogate in string");
-            }
-            result.append(current);
-            result.append(source.charAt(index++));
-            continue;
-          }
-          if (Character.isLowSurrogate(current)) {
-            throw failure("unpaired low surrogate in string");
-          }
-          result.append(current);
-        }
-      }
-      throw failure("unterminated string");
-    }
-
-    private String parseEscapeValue() {
-      if (atEnd()) {
-        throw failure("unterminated escape");
-      }
-      char escaped = source.charAt(index++);
-      switch (escaped) {
-        case '"':
-          return "\"";
-        case '\\':
-          return "\\";
-        case '/':
-          return "/";
-        case 'b':
-          return "\b";
-        case 'f':
-          return "\f";
-        case 'n':
-          return "\n";
-        case 'r':
-          return "\r";
-        case 't':
-          return "\t";
-        case 'u':
-          return parseUnicodeEscape();
-        default:
-          throw failure("invalid string escape");
-      }
-    }
-
-    private String parseUnicodeEscape() {
-      char first = parseUnicodeCodeUnit();
-      if (Character.isHighSurrogate(first)) {
-        if (index + 1 >= source.length()
-            || source.charAt(index) != '\\'
-            || source.charAt(index + 1) != 'u') {
-          throw failure("high surrogate must be followed by a unicode low surrogate");
-        }
-        index += 2;
-        char second = parseUnicodeCodeUnit();
-        if (!Character.isLowSurrogate(second)) {
-          throw failure("high surrogate must be followed by a unicode low surrogate");
-        }
-        return new String(new char[] {first, second});
-      }
-      if (Character.isLowSurrogate(first)) {
-        throw failure("unpaired low surrogate in unicode escape");
-      }
-      return String.valueOf(first);
-    }
-
-    private char parseUnicodeCodeUnit() {
-      if (index + 4 > source.length()) {
-        throw failure("truncated unicode escape");
-      }
-      int value = 0;
-      for (int digit = 0; digit < 4; digit++) {
-        int hex = asciiHexValue(source.charAt(index++));
-        if (hex < 0) {
-          throw failure("invalid unicode escape");
-        }
-        value = (value << 4) | hex;
-      }
-      return (char) value;
-    }
-
-    private long parseInteger() {
-      int start = index;
-      if (source.charAt(index) == '-') {
-        index++;
-        if (atEnd()) {
-          throw failure("truncated integer");
-        }
-      }
-      if (source.charAt(index) == '0') {
-        index++;
-        if (!atEnd() && isAsciiDigit(source.charAt(index))) {
-          throw failure("leading zero in integer");
-        }
-      } else {
-        if (source.charAt(index) < '1' || source.charAt(index) > '9') {
-          throw failure("invalid integer");
-        }
-        while (!atEnd() && isAsciiDigit(source.charAt(index))) {
-          index++;
-        }
-      }
-      if (!atEnd()
-          && (source.charAt(index) == '.'
-              || source.charAt(index) == 'e'
-              || source.charAt(index) == 'E')) {
-        throw failure("response requires integer numbers");
-      }
-      try {
-        return Long.parseLong(source.substring(start, index));
-      } catch (NumberFormatException exception) {
-        throw failure("integer is outside long range");
-      }
-    }
-
-    private void parseLiteral(String literal) {
-      if (!source.startsWith(literal, index)) {
-        throw failure("expected " + literal);
-      }
-      index += literal.length();
-    }
-
-    private void expect(char expected) {
-      skipWhitespace();
-      if (atEnd() || source.charAt(index) != expected) {
-        throw failure("expected '" + expected + "'");
-      }
-      index++;
-    }
-
-    private boolean consume(char expected) {
-      if (!atEnd() && source.charAt(index) == expected) {
-        index++;
-        return true;
-      }
-      return false;
-    }
-
-    private void skipWhitespace() {
-      while (!atEnd()) {
-        char current = source.charAt(index);
-        if (current != ' ' && current != '\n' && current != '\r' && current != '\t') {
-          break;
-        }
-        index++;
-      }
-    }
-
-    private boolean atEnd() {
-      return index >= source.length();
-    }
-
-    private IllegalArgumentException failure(String message) {
-      return new IllegalArgumentException(message + " at JSON index " + index);
-    }
-
-    private static boolean isAsciiDigit(char value) {
-      return value >= '0' && value <= '9';
-    }
-
-    private static int asciiHexValue(char value) {
-      if (value >= '0' && value <= '9') {
-        return value - '0';
-      }
-      if (value >= 'a' && value <= 'f') {
-        return value - 'a' + 10;
-      }
-      if (value >= 'A' && value <= 'F') {
-        return value - 'A' + 10;
-      }
-      return -1;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> asStringMap(Object value) {
-      return (Map<String, Object>) value;
-    }
   }
 
   private static RuntimeException domainFailure(String diagnosticCode) {

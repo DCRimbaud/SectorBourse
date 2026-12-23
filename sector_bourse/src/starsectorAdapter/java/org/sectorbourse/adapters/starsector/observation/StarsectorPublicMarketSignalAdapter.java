@@ -1,32 +1,26 @@
 /*
- * 文件职责：捕获公开事件来源并序列化为无状态 ABI131/ABI139 请求，严格解析 Rust 返回的公开市场信号批次。
- * 边界与不变量：Java 只捕获游戏管理器事件与 Rust 已持久化事件原始事实、调用原生桥并回填 DTO；
- * 来源合并覆盖、筛选、匹配、优先级、权重、有效期、规范哈希和稳定排序全部由 Rust 生成。
- * 失败语义：已持久化事件读取失败时跳过该来源并保留管理事件与经济事实；协议或领域错误全部失败关闭。
+ * 文件职责：捕获公开事件来源并映射为无状态 ABI131/ABI139 typed 请求，读取生成结果批次。
+ * 边界与不变量：Java 只复制宿主观察与已持久化事件原始事实；来源合并、筛选、匹配、优先级、权重、
+ * 有效期、规范哈希和稳定排序全部由 Rust 持有。
+ * 失败语义：已持久化事件读取失败时标记缺失来源；协议或领域错误全部 fail closed。
  * 线程与生命周期：所有调用在战役主线程完成；实例不保存业务状态或游戏对象，每次返回不可变 TreeMap。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
 import com.fs.starfarer.api.campaign.SectorAPI;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.LongFunction;
-import java.util.function.UnaryOperator;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionSourceV1;
@@ -37,52 +31,69 @@ import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp131AdaptPublicMarketSignalSourcesRequestV1T;
+import sxb.protocol.SxbOp131AdaptPublicMarketSignalSourcesResultV1T;
+import sxb.protocol.SxbOp139AssembleProductionPublicMarketSignalsRequestV1T;
+import sxb.protocol.SxbOp139AssembleProductionPublicMarketSignalsResultV1T;
+import sxb.protocol.SxbOptionalPublicMarketSignalSourcesClassificationRequestV1T;
+import sxb.protocol.SxbOptionalPublicMarketSignalSourcesIndustryRequestV1T;
+import sxb.protocol.SxbOptionalPublicMarketSignalSourcesMarketRequestV1T;
+import sxb.protocol.SxbProductionPublicSignalAssemblyEventRequestV1T;
+import sxb.protocol.SxbProductionPublicSignalAssemblyPriceUpdateRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesBatchViewV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesClassificationRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesCommodityRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesCompanyRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesCompanySourceRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesConditionRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesEventRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesIndustryRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesMarketRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesPriceUpdateRequestV1T;
+import sxb.protocol.SxbPublicMarketSignalSourcesSignalViewV1T;
 
 /** 公开市场信号来源与生产组合的无状态 Rust 投影适配器。 */
 public final class StarsectorPublicMarketSignalAdapter {
   private static final Logger LOG = Logger.getLogger(StarsectorPublicMarketSignalAdapter.class);
-  private static final long SCHEMA_VERSION = 1L;
   private static final String PERSISTED_EVENTS_UNAVAILABLE_DIAGNOSTIC =
       "SXB-PUBLIC-SIGNAL-SOURCE-PERSISTED-EVENTS-UNAVAILABLE";
-  private static final Set<String> RESPONSE_FIELDS =
-      fields("schemaVersion", "status", "diagnosticCode", "batches");
-  private static final Set<String> BATCH_FIELDS = fields("instrumentId", "batchHash", "signals");
-  private static final Set<String> SIGNAL_FIELDS =
-      fields(
-          "schemaVersion",
-          "canonicalEncodingVersion",
-          "kind",
-          "sourceId",
-          "sourceDay",
-          "marketId",
-          "factionId",
-          "relatedCommodityId",
-          "attentionDeltaPpm",
-          "pressureDeltaBps",
-          "factionActivationPpm",
-          "liquidityReductionPpm",
-          "sourceWeightPpm",
-          "capacityLossPpm",
-          "outputLossPpm",
-          "routeDisruptionPpm",
-          "marketAccessLossPpm",
-          "expectedDamageBps",
-          "warIntensityPpm",
-          "expiresAfterDays",
-          "sourceHash");
+
+  @FunctionalInterface
+  interface SourceDelivery {
+    ResponseEnvelopeV1T invoke(SxbOp131AdaptPublicMarketSignalSourcesRequestV1T request);
+  }
+
+  @FunctionalInterface
+  interface ProductionDelivery {
+    ResponseEnvelopeV1T invoke(SxbOp139AssembleProductionPublicMarketSignalsRequestV1T request);
+  }
 
   private final StarsectorPublicMarketSignalObserver eventObserver;
   private final StarsectorCampaignEventJournalV1 campaignEventJournal;
-  private final UnaryOperator<String> sourceNativeCall;
-  private final UnaryOperator<String> productionNativeCall;
+  private final SourceDelivery sourceDelivery;
+  private final ProductionDelivery productionDelivery;
 
-  /** 生产无参构造，使用空持久化事件源并固定经 handle 0 调用无状态 ABI131/ABI139。 */
+  /** 生产无参构造，固定经 handle 0 调用无状态 ABI131/ABI139。 */
   public StarsectorPublicMarketSignalAdapter() {
     this(
         new StarsectorPublicMarketSignalObserver(),
         new StarsectorCampaignEventJournalV1(),
-        SectorBourseNativeBridge::adaptPublicMarketSignalSources,
-        SectorBourseNativeBridge::assembleProductionPublicMarketSignals);
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                LiveOperation.ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "public-signal-sources:" + request.getCurrentDay()),
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                LiveOperation.ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "public-signal-production:" + request.getCurrentDay()));
   }
 
   /** 使用当前战役事件 journal 创建生产公开信号适配器。 */
@@ -91,72 +102,68 @@ public final class StarsectorPublicMarketSignalAdapter {
     this(
         new StarsectorPublicMarketSignalObserver(),
         Objects.requireNonNull(campaignEventJournal, "campaignEventJournal"),
-        SectorBourseNativeBridge::adaptPublicMarketSignalSources,
-        SectorBourseNativeBridge::assembleProductionPublicMarketSignals);
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                LiveOperation.ADAPT_PUBLIC_MARKET_SIGNAL_SOURCES,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "public-signal-sources:" + request.getCurrentDay()),
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                LiveOperation.ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "public-signal-production:" + request.getCurrentDay()));
   }
 
-  /** 使用显式原生调用函数创建协议测试适配器。 */
-  StarsectorPublicMarketSignalAdapter(UnaryOperator<String> nativeCall) {
+  /** 使用显式 typed 调用函数创建协议测试适配器。 */
+  StarsectorPublicMarketSignalAdapter(SourceDelivery sourceDelivery) {
     this(
-        new StarsectorPublicMarketSignalObserver(),
-        new StarsectorCampaignEventJournalV1(),
-        nativeCall,
-        nativeCall);
+        sourceDelivery,
+        request -> {
+          throw new UnsupportedOperationException("ABI139 delivery is not configured");
+        });
   }
 
-  /** 使用显式 ABI131/ABI139 原生调用函数创建协议测试适配器。 */
+  /** 使用显式 ABI131/ABI139 typed 调用函数创建协议测试适配器。 */
   StarsectorPublicMarketSignalAdapter(
-      UnaryOperator<String> sourceNativeCall, UnaryOperator<String> productionNativeCall) {
+      SourceDelivery sourceDelivery, ProductionDelivery productionDelivery) {
     this(
         new StarsectorPublicMarketSignalObserver(),
         new StarsectorCampaignEventJournalV1(),
-        sourceNativeCall,
-        productionNativeCall);
+        sourceDelivery,
+        productionDelivery);
   }
 
   private StarsectorPublicMarketSignalAdapter(
       StarsectorPublicMarketSignalObserver eventObserver,
       StarsectorCampaignEventJournalV1 campaignEventJournal,
-      UnaryOperator<String> sourceNativeCall,
-      UnaryOperator<String> productionNativeCall) {
+      SourceDelivery sourceDelivery,
+      ProductionDelivery productionDelivery) {
     this.eventObserver = Objects.requireNonNull(eventObserver, "eventObserver");
     this.campaignEventJournal =
         Objects.requireNonNull(campaignEventJournal, "campaignEventJournal");
-    this.sourceNativeCall = Objects.requireNonNull(sourceNativeCall, "sourceNativeCall");
-    this.productionNativeCall =
-        Objects.requireNonNull(productionNativeCall, "productionNativeCall");
+    this.sourceDelivery = Objects.requireNonNull(sourceDelivery, "sourceDelivery");
+    this.productionDelivery = Objects.requireNonNull(productionDelivery, "productionDelivery");
   }
 
-  /**
-   * 把当前经济与公开事件事实投影为按 instrumentId 排序的公开市场信号批次。
-   *
-   * @param snapshot 当前主线程经济快照
-   * @param projections 当前公司投影批次
-   * @param currentDay 当前非负游戏日
-   * @param eventObservations 当前结构化公开事件观察
-   * @return 仅包含 Rust 已确认非空批次的不可变、按标的排序映射
-   */
   public Map<String, PublicMarketSignalBatchV1> adapt(
       GameEconomySnapshot snapshot,
       EconomyCompanyProjectionBatchV1 projections,
       long currentDay,
       Collection<GamePublicEventObservation> eventObservations) {
-    String request = requestJson(snapshot, projections, currentDay, eventObservations);
-    String response;
+    SxbOp131AdaptPublicMarketSignalSourcesRequestV1T request =
+        encodeSourceRequest(snapshot, projections, currentDay, eventObservations);
+    final ResponseEnvelopeV1T response;
     try {
-      response = sourceNativeCall.apply(request);
+      response =
+          Objects.requireNonNull(sourceDelivery.invoke(request), "public market signal response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("public market signal source native call failed", failure);
     }
-    return parseResponse(response);
+    return parseSourceResponse(response);
   }
 
-  /**
-   * 兼容以来源哈希索引事件调用方的重载。
-   *
-   * @param eventObservations 事件来源哈希到观察的映射
-   * @return 与集合重载相同的确定性结果
-   */
   public Map<String, PublicMarketSignalBatchV1> adapt(
       GameEconomySnapshot snapshot,
       EconomyCompanyProjectionBatchV1 projections,
@@ -166,15 +173,6 @@ public final class StarsectorPublicMarketSignalAdapter {
     return adapt(snapshot, projections, currentDay, eventObservations.values());
   }
 
-  /**
-   * 捕获管理事件与已持久化事件原始事实，交由 Rust 单入口完成来源组合与信号批次投影。
-   *
-   * @param sector 当前战役入口，仅用于读取结构化管理事件
-   * @param snapshot 当前不可变经济快照
-   * @param projections 当前公司投影批次
-   * @param currentDay 当前非负游戏日
-   * @return 仅包含 Rust 已确认非空批次的不可变、按标的排序映射
-   */
   public Map<String, PublicMarketSignalBatchV1> observe(
       SectorAPI sector,
       GameEconomySnapshot snapshot,
@@ -209,16 +207,18 @@ public final class StarsectorPublicMarketSignalAdapter {
     } catch (RuntimeException | LinkageError failure) {
       LOG.warn("Sector Bourse skipped persisted public events because the read failed.", failure);
     }
-    String request =
-        productionRequestJson(
+    SxbOp139AssembleProductionPublicMarketSignalsRequestV1T request =
+        encodeProductionRequest(
             snapshot,
             projections,
             currentDay,
             managedEvents,
             persistedAvailable ? persistedEvents : null);
-    String response;
+    final ResponseEnvelopeV1T response;
     try {
-      response = productionNativeCall.apply(request);
+      response =
+          Objects.requireNonNull(
+              productionDelivery.invoke(request), "production public signal response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException(
           "production public signal assembly native call failed", failure);
@@ -226,172 +226,366 @@ public final class StarsectorPublicMarketSignalAdapter {
     return parseProductionResponse(response, persistedAvailable);
   }
 
-  static String requestJson(
+  static SxbOp131AdaptPublicMarketSignalSourcesRequestV1T encodeSourceRequest(
       GameEconomySnapshot snapshot,
       EconomyCompanyProjectionBatchV1 projections,
       long currentDay,
       Collection<GamePublicEventObservation> eventObservations) {
     Objects.requireNonNull(eventObservations, "eventObservations");
-    List<Object> events = new ArrayList<Object>(eventObservations.size());
+    SxbOp131AdaptPublicMarketSignalSourcesRequestV1T request =
+        new SxbOp131AdaptPublicMarketSignalSourcesRequestV1T();
+    fillBaseRequest(
+        request::setCurrentDay,
+        request::setMarkets,
+        request::setClassifications,
+        request::setCompanies,
+        snapshot,
+        projections,
+        currentDay);
+    SxbPublicMarketSignalSourcesEventRequestV1T[] events =
+        new SxbPublicMarketSignalSourcesEventRequestV1T[eventObservations.size()];
+    int index = 0;
     for (GamePublicEventObservation event : eventObservations) {
-      events.add(eventMap(Objects.requireNonNull(event, "eventObservation")));
+      events[index++] = eventRequest(Objects.requireNonNull(event, "eventObservation"));
     }
-    Map<String, Object> request = baseRequestMap(snapshot, projections, currentDay);
-    request.put("events", events);
-    return LiveRuntimeJsonWriteV1.write(request);
+    request.setEvents(events);
+    return request;
   }
 
-  static String productionRequestJson(
+  static SxbOp139AssembleProductionPublicMarketSignalsRequestV1T encodeProductionRequest(
       GameEconomySnapshot snapshot,
       EconomyCompanyProjectionBatchV1 projections,
       long currentDay,
       List<GamePublicEventObservation> managedEvents,
       List<GamePublicEventObservation> persistedEvents) {
     Objects.requireNonNull(managedEvents, "managedEvents");
-    List<Object> managed = new ArrayList<Object>(managedEvents.size());
-    for (GamePublicEventObservation event : managedEvents) {
-      managed.add(productionEventMap(Objects.requireNonNull(event, "managedEvent")));
+    SxbOp139AssembleProductionPublicMarketSignalsRequestV1T request =
+        new SxbOp139AssembleProductionPublicMarketSignalsRequestV1T();
+    fillBaseRequest(
+        request::setCurrentDay,
+        request::setMarkets,
+        request::setClassifications,
+        request::setCompanies,
+        snapshot,
+        projections,
+        currentDay);
+    SxbProductionPublicSignalAssemblyEventRequestV1T[] managed =
+        new SxbProductionPublicSignalAssemblyEventRequestV1T[managedEvents.size()];
+    for (int index = 0; index < managed.length; index++) {
+      managed[index] =
+          productionEventRequest(Objects.requireNonNull(managedEvents.get(index), "managedEvent"));
     }
-    List<Object> persisted = null;
+    request.setManagedEvents(managed);
+    request.setHasPersistedEvents(true);
+    request.setPersistedEventsIsNull(persistedEvents == null);
     if (persistedEvents != null) {
-      persisted = new ArrayList<Object>(persistedEvents.size());
-      for (GamePublicEventObservation event : persistedEvents) {
-        persisted.add(productionEventMap(Objects.requireNonNull(event, "persistedEvent")));
+      SxbProductionPublicSignalAssemblyEventRequestV1T[] persisted =
+          new SxbProductionPublicSignalAssemblyEventRequestV1T[persistedEvents.size()];
+      for (int index = 0; index < persisted.length; index++) {
+        persisted[index] =
+            productionEventRequest(
+                Objects.requireNonNull(persistedEvents.get(index), "persistedEvent"));
       }
+      request.setPersistedEvents(persisted);
     }
-    Map<String, Object> request = baseRequestMap(snapshot, projections, currentDay);
-    request.put("managedEvents", managed);
-    request.put("persistedEvents", persisted);
-    return LiveRuntimeJsonWriteV1.write(request);
+    return request;
   }
 
-  private static Map<String, Object> baseRequestMap(
-      GameEconomySnapshot snapshot, EconomyCompanyProjectionBatchV1 projections, long currentDay) {
+  private static void fillBaseRequest(
+      java.util.function.LongConsumer setCurrentDay,
+      java.util.function.Consumer<SxbOptionalPublicMarketSignalSourcesMarketRequestV1T[]>
+          setMarkets,
+      java.util.function.Consumer<SxbOptionalPublicMarketSignalSourcesClassificationRequestV1T[]>
+          setClassifications,
+      java.util.function.Consumer<SxbPublicMarketSignalSourcesCompanyRequestV1T[]> setCompanies,
+      GameEconomySnapshot snapshot,
+      EconomyCompanyProjectionBatchV1 projections,
+      long currentDay) {
     Objects.requireNonNull(snapshot, "snapshot");
     Objects.requireNonNull(projections, "projections");
     if (currentDay < 0L) {
       throw new IllegalArgumentException("currentDay must be non-negative");
     }
+    setCurrentDay.accept(currentDay);
 
-    List<Object> markets = new ArrayList<Object>(snapshot.markets().size());
-    for (GameMarketObservation market : snapshot.markets()) {
-      markets.add(market == null ? null : marketMap(market));
-    }
-
-    List<Object> classifications =
-        new ArrayList<Object>(snapshot.classification().results().size());
-    for (EconomySectorClassificationV1 classification : snapshot.classification().results()) {
-      if (classification == null) {
-        classifications.add(null);
-        continue;
+    List<GameMarketObservation> markets = snapshot.markets();
+    SxbOptionalPublicMarketSignalSourcesMarketRequestV1T[] encodedMarkets =
+        new SxbOptionalPublicMarketSignalSourcesMarketRequestV1T[markets.size()];
+    for (int index = 0; index < encodedMarkets.length; index++) {
+      GameMarketObservation market = markets.get(index);
+      SxbOptionalPublicMarketSignalSourcesMarketRequestV1T wrapper =
+          new SxbOptionalPublicMarketSignalSourcesMarketRequestV1T();
+      if (market != null) {
+        wrapper.setHasValue(true);
+        wrapper.setValue(marketRequest(market));
+      } else {
+        wrapper.setHasValue(false);
       }
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("classificationHash", classification.classificationHash());
-      item.put("marketId", classification.observation().marketId());
-      item.put("industryId", classification.observation().industryId());
-      classifications.add(item);
+      encodedMarkets[index] = wrapper;
     }
+    setMarkets.accept(encodedMarkets);
 
-    List<Object> companies = new ArrayList<Object>(projections.companies().size());
-    for (EconomyCompanyProjectionV1 company : projections.companies()) {
-      companies.add(companyMap(company));
+    List<EconomySectorClassificationV1> classifications = snapshot.classification().results();
+    SxbOptionalPublicMarketSignalSourcesClassificationRequestV1T[] encodedClassifications =
+        new SxbOptionalPublicMarketSignalSourcesClassificationRequestV1T[classifications.size()];
+    for (int index = 0; index < encodedClassifications.length; index++) {
+      EconomySectorClassificationV1 classification = classifications.get(index);
+      SxbOptionalPublicMarketSignalSourcesClassificationRequestV1T wrapper =
+          new SxbOptionalPublicMarketSignalSourcesClassificationRequestV1T();
+      if (classification != null) {
+        wrapper.setHasValue(true);
+        SxbPublicMarketSignalSourcesClassificationRequestV1T target =
+            new SxbPublicMarketSignalSourcesClassificationRequestV1T();
+        target.setClassificationHash(classification.classificationHash());
+        target.setMarketId(classification.observation().marketId());
+        target.setIndustryId(classification.observation().industryId());
+        wrapper.setValue(target);
+      } else {
+        wrapper.setHasValue(false);
+      }
+      encodedClassifications[index] = wrapper;
     }
+    setClassifications.accept(encodedClassifications);
 
-    Map<String, Object> request = new LinkedHashMap<String, Object>();
-    request.put("currentDay", Long.valueOf(currentDay));
-    request.put("markets", markets);
-    request.put("classifications", classifications);
-    request.put("companies", companies);
-    return request;
+    List<EconomyCompanyProjectionV1> companies = projections.companies();
+    SxbPublicMarketSignalSourcesCompanyRequestV1T[] encodedCompanies =
+        new SxbPublicMarketSignalSourcesCompanyRequestV1T[companies.size()];
+    for (int index = 0; index < encodedCompanies.length; index++) {
+      encodedCompanies[index] =
+          companyRequest(Objects.requireNonNull(companies.get(index), "company"));
+    }
+    setCompanies.accept(encodedCompanies);
   }
 
-  static Map<String, PublicMarketSignalBatchV1> parseResponse(String response) {
-    Map<String, Object> root = parseEnvelope(response);
-    if (!"ADAPTED".equals(root.get("status"))) {
-      throw new IllegalStateException("public market signal source success payload is invalid");
+  private static SxbPublicMarketSignalSourcesMarketRequestV1T marketRequest(
+      GameMarketObservation market) {
+    SxbPublicMarketSignalSourcesMarketRequestV1T target =
+        new SxbPublicMarketSignalSourcesMarketRequestV1T();
+    target.setMarketId(market.marketId());
+    target.setFactionId(market.factionId());
+    setNullable(
+        target::setHasStabilityMilli,
+        target::setStabilityMilliIsNull,
+        market.stabilityMilli(),
+        target::setStabilityMilli);
+    setNullable(
+        target::setHasNetIncomeMinorUnits,
+        target::setNetIncomeMinorUnitsIsNull,
+        market.netIncomeMinorUnits(),
+        target::setNetIncomeMinorUnits);
+
+    List<GameIndustryObservation> industries = market.industries();
+    SxbOptionalPublicMarketSignalSourcesIndustryRequestV1T[] encodedIndustries =
+        new SxbOptionalPublicMarketSignalSourcesIndustryRequestV1T[industries.size()];
+    for (int index = 0; index < encodedIndustries.length; index++) {
+      GameIndustryObservation industry = industries.get(index);
+      SxbOptionalPublicMarketSignalSourcesIndustryRequestV1T wrapper =
+          new SxbOptionalPublicMarketSignalSourcesIndustryRequestV1T();
+      if (industry != null) {
+        wrapper.setHasValue(true);
+        SxbPublicMarketSignalSourcesIndustryRequestV1T value =
+            new SxbPublicMarketSignalSourcesIndustryRequestV1T();
+        value.setId(industry.id());
+        value.setFunctional(industry.functional());
+        value.setDisrupted(industry.disrupted());
+        value.setBuilding(industry.building());
+        value.setUpgrading(industry.upgrading());
+        setNullable(
+            value::setHasDisruptedDaysMilli,
+            value::setDisruptedDaysMilliIsNull,
+            industry.disruptedDaysMilli(),
+            value::setDisruptedDaysMilli);
+        value.setSupplyCommodityIds(industry.supplyCommodityIds().toArray(new String[0]));
+        value.setDemandCommodityIds(industry.demandCommodityIds().toArray(new String[0]));
+        wrapper.setValue(value);
+      } else {
+        wrapper.setHasValue(false);
+      }
+      encodedIndustries[index] = wrapper;
     }
-    return parseBatches((List<?>) root.get("batches"));
+    target.setIndustries(encodedIndustries);
+
+    List<GameCommodityObservation> commodities = market.commodities();
+    SxbPublicMarketSignalSourcesCommodityRequestV1T[] encodedCommodities =
+        new SxbPublicMarketSignalSourcesCommodityRequestV1T[commodities.size()];
+    for (int index = 0; index < encodedCommodities.length; index++) {
+      GameCommodityObservation commodity =
+          Objects.requireNonNull(commodities.get(index), "commodity");
+      SxbPublicMarketSignalSourcesCommodityRequestV1T value =
+          new SxbPublicMarketSignalSourcesCommodityRequestV1T();
+      value.setId(commodity.id());
+      value.setSourceModId(commodity.sourceModId());
+      value.setDeficitUnits(commodity.deficitUnits());
+      value.setExcessUnits(commodity.excessUnits());
+      encodedCommodities[index] = value;
+    }
+    target.setCommodities(encodedCommodities);
+
+    List<GameMarketConditionObservation> conditions = market.conditions();
+    SxbPublicMarketSignalSourcesConditionRequestV1T[] encodedConditions =
+        new SxbPublicMarketSignalSourcesConditionRequestV1T[conditions.size()];
+    for (int index = 0; index < encodedConditions.length; index++) {
+      GameMarketConditionObservation condition =
+          Objects.requireNonNull(conditions.get(index), "condition");
+      SxbPublicMarketSignalSourcesConditionRequestV1T value =
+          new SxbPublicMarketSignalSourcesConditionRequestV1T();
+      value.setConditionId(condition.conditionId());
+      value.setInstanceId(condition.instanceId());
+      value.setSourceHash(condition.sourceHash());
+      value.setRelatedCommodityIds(condition.relatedCommodityIds().toArray(new String[0]));
+      encodedConditions[index] = value;
+    }
+    target.setConditions(encodedConditions);
+    return target;
+  }
+
+  private static SxbPublicMarketSignalSourcesCompanyRequestV1T companyRequest(
+      EconomyCompanyProjectionV1 company) {
+    SxbPublicMarketSignalSourcesCompanyRequestV1T target =
+        new SxbPublicMarketSignalSourcesCompanyRequestV1T();
+    target.setCompanyId(company.company().companyId());
+    target.setFactionId(company.company().factionId());
+    target.setInstrumentId(company.instrument().instrumentSpec().instrumentId());
+    target.setRole(company.role().name());
+    target.setIncomeKnownSumMinorUnits(company.income().knownSumMinorUnits());
+    target.setIncomeSourceCount(company.income().sourceCount());
+    target.setIncomePresentSourceCount(company.income().presentSourceCount());
+    List<EconomyCompanyProjectionSourceV1> sources = company.sources();
+    SxbPublicMarketSignalSourcesCompanySourceRequestV1T[] encoded =
+        new SxbPublicMarketSignalSourcesCompanySourceRequestV1T[sources.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      EconomyCompanyProjectionSourceV1 source =
+          Objects.requireNonNull(sources.get(index), "company source");
+      SxbPublicMarketSignalSourcesCompanySourceRequestV1T value =
+          new SxbPublicMarketSignalSourcesCompanySourceRequestV1T();
+      value.setMarketId(source.marketId());
+      value.setClassificationHash(source.classificationHash());
+      encoded[index] = value;
+    }
+    target.setSources(encoded);
+    return target;
+  }
+
+  private static SxbPublicMarketSignalSourcesEventRequestV1T eventRequest(
+      GamePublicEventObservation event) {
+    SxbPublicMarketSignalSourcesEventRequestV1T target =
+        new SxbPublicMarketSignalSourcesEventRequestV1T();
+    target.setEventType(event.eventType());
+    target.setEventId(event.eventId());
+    target.setSourceHash(event.sourceHash());
+    target.setMarketId(event.marketId());
+    target.setFactionId(event.factionId());
+    target.setRelatedCommodityIds(event.relatedCommodityIds().toArray(new String[0]));
+    List<GamePriceUpdateObservation> updates = event.priceUpdates();
+    SxbPublicMarketSignalSourcesPriceUpdateRequestV1T[] encoded =
+        new SxbPublicMarketSignalSourcesPriceUpdateRequestV1T[updates.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      GamePriceUpdateObservation update = Objects.requireNonNull(updates.get(index), "priceUpdate");
+      SxbPublicMarketSignalSourcesPriceUpdateRequestV1T value =
+          new SxbPublicMarketSignalSourcesPriceUpdateRequestV1T();
+      value.setCommodityId(update.commodityId());
+      value.setState(update.state().name());
+      encoded[index] = value;
+    }
+    target.setPriceUpdates(encoded);
+    return target;
+  }
+
+  private static SxbProductionPublicSignalAssemblyEventRequestV1T productionEventRequest(
+      GamePublicEventObservation event) {
+    SxbProductionPublicSignalAssemblyEventRequestV1T target =
+        new SxbProductionPublicSignalAssemblyEventRequestV1T();
+    target.setEventType(event.eventType());
+    target.setEventId(event.eventId());
+    target.setStage(event.stage());
+    target.setMarketId(event.marketId());
+    target.setFactionId(event.factionId());
+    target.setSourceHash(event.sourceHash());
+    target.setRelatedCommodityIds(event.relatedCommodityIds().toArray(new String[0]));
+    List<GamePriceUpdateObservation> updates = event.priceUpdates();
+    SxbProductionPublicSignalAssemblyPriceUpdateRequestV1T[] encoded =
+        new SxbProductionPublicSignalAssemblyPriceUpdateRequestV1T[updates.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      GamePriceUpdateObservation update = Objects.requireNonNull(updates.get(index), "priceUpdate");
+      SxbProductionPublicSignalAssemblyPriceUpdateRequestV1T value =
+          new SxbProductionPublicSignalAssemblyPriceUpdateRequestV1T();
+      value.setSourceHash(update.sourceHash());
+      value.setMarketId(update.marketId());
+      value.setCommodityId(update.commodityId());
+      value.setState(update.state().name());
+      setNullable(
+          value::setHasSupplyPriceRaw,
+          value::setSupplyPriceRawIsNull,
+          update.supplyPriceRaw(),
+          value::setSupplyPriceRaw);
+      setNullable(
+          value::setHasDemandPriceRaw,
+          value::setDemandPriceRawIsNull,
+          update.demandPriceRaw(),
+          value::setDemandPriceRaw);
+      setNullable(
+          value::setHasDemandRaw,
+          value::setDemandRawIsNull,
+          update.demandRaw(),
+          value::setDemandRaw);
+      setNullable(
+          value::setHasAvailableRaw,
+          value::setAvailableRawIsNull,
+          update.availableRaw(),
+          value::setAvailableRaw);
+      value.setTimestamp(update.timestamp());
+      encoded[index] = value;
+    }
+    target.setPriceUpdates(encoded);
+    return target;
+  }
+
+  static Map<String, PublicMarketSignalBatchV1> parseSourceResponse(ResponseEnvelopeV1T response) {
+    requireSuccessStatus(response, LiveStatus.ADAPTED, null);
+    SxbOp131AdaptPublicMarketSignalSourcesResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp131(response);
+    return mapBatches(result.getBatches());
   }
 
   static Map<String, PublicMarketSignalBatchV1> parseProductionResponse(
-      String response, boolean persistedEventsAvailable) {
-    Map<String, Object> root = parseEnvelope(response);
-    Object status = root.get("status");
-    Object diagnosticCode = root.get("diagnosticCode");
+      ResponseEnvelopeV1T response, boolean persistedEventsAvailable) {
     if (persistedEventsAvailable) {
-      if (!"ADAPTED".equals(status) || diagnosticCode != null) {
-        throw new IllegalStateException(
-            "production public signal response hides persisted source degradation");
-      }
-    } else if (!"ADAPTED_DEGRADED".equals(status)
-        || !PERSISTED_EVENTS_UNAVAILABLE_DIAGNOSTIC.equals(diagnosticCode)) {
-      throw new IllegalStateException(
-          "production public signal response hides unavailable persisted events");
+      requireSuccessStatus(response, LiveStatus.ADAPTED, null);
+    } else {
+      requireSuccessStatus(
+          response, LiveStatus.ADAPTED_DEGRADED, PERSISTED_EVENTS_UNAVAILABLE_DIAGNOSTIC);
     }
-    return parseBatches((List<?>) root.get("batches"));
+    SxbOp139AssembleProductionPublicMarketSignalsResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp139(response);
+    return mapBatches(result.getBatches());
   }
 
-  private static Map<String, Object> parseEnvelope(String response) {
-    if (response == null) {
-      throw new IllegalStateException("public market signal source response is null");
-    }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "public market signal source response is not strict JSON", failure);
-    }
-    requireExactFields(root, RESPONSE_FIELDS, "public market signal source response");
-    if (requireLong(root.get("schemaVersion"), "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("public market signal source schema is unsupported");
-    }
-    Object statusValue = root.get("status");
-    Object diagnosticValue = root.get("diagnosticCode");
-    Object batchesValue = root.get("batches");
-    if (!(statusValue instanceof String)) {
-      throw new IllegalStateException("public market signal source status is invalid");
-    }
-    String status = (String) statusValue;
-    String diagnostic = null;
-    if (diagnosticValue != null) {
-      if (!(diagnosticValue instanceof String) || ((String) diagnosticValue).trim().isEmpty()) {
-        throw new IllegalStateException(
-            "public market signal source diagnostic payload is invalid");
-      }
-      diagnostic = (String) diagnosticValue;
-    }
-    if ("INVALID_INPUT".equals(status)) {
-      if (diagnostic == null || batchesValue != null) {
-        throw new IllegalStateException(
-            "public market signal source failure payload is inconsistent");
-      }
+  private static void requireSuccessStatus(
+      ResponseEnvelopeV1T response, int expectedStatus, String expectedDiagnostic) {
+    Objects.requireNonNull(response, "public market signal response");
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = diagnostic(response);
       throw new IllegalArgumentException(diagnostic);
     }
-    if (!(batchesValue instanceof List)) {
+    if (response.getStatus() != expectedStatus
+        || !Objects.equals(expectedDiagnostic, response.getDiagnosticCode())) {
       throw new IllegalStateException("public market signal source success payload is invalid");
     }
-    if ("ADAPTED".equals(status)) {
-      if (diagnostic != null) {
-        throw new IllegalStateException("public market signal source success payload is invalid");
-      }
-      return root;
-    }
-    if ("ADAPTED_DEGRADED".equals(status)) {
-      if (diagnostic == null) {
-        throw new IllegalStateException("public market signal source success payload is invalid");
-      }
-      return root;
-    }
-    throw new IllegalStateException("public market signal source success payload is invalid");
   }
 
-  private static Map<String, PublicMarketSignalBatchV1> parseBatches(List<?> batchesValue) {
+  private static Map<String, PublicMarketSignalBatchV1> mapBatches(
+      SxbPublicMarketSignalSourcesBatchViewV1T[] batches) {
+    if (batches == null) {
+      throw new IllegalStateException("public market signal source batches are missing");
+    }
     TreeMap<String, PublicMarketSignalBatchV1> result =
         new TreeMap<String, PublicMarketSignalBatchV1>();
-    for (Object rawBatch : batchesValue) {
-      PublicMarketSignalBatchV1 batch = parseBatch(rawBatch);
-      if (result.put(batch.instrumentId(), batch) != null) {
+    for (SxbPublicMarketSignalSourcesBatchViewV1T batch : batches) {
+      if (batch == null) {
+        throw new IllegalStateException("public market signal source batch is missing");
+      }
+      PublicMarketSignalBatchV1 mapped = mapBatch(batch);
+      if (result.put(mapped.instrumentId(), mapped) != null) {
         throw new IllegalStateException(
             "public market signal source response contains duplicate instruments");
       }
@@ -399,142 +593,20 @@ public final class StarsectorPublicMarketSignalAdapter {
     return Collections.unmodifiableMap(result);
   }
 
-  private static Map<String, Object> marketMap(GameMarketObservation market) {
-    List<Object> industries = new ArrayList<Object>(market.industries().size());
-    for (GameIndustryObservation industry : market.industries()) {
-      if (industry == null) {
-        industries.add(null);
-        continue;
-      }
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("id", industry.id());
-      item.put("functional", Boolean.valueOf(industry.functional()));
-      item.put("disrupted", Boolean.valueOf(industry.disrupted()));
-      item.put("building", Boolean.valueOf(industry.building()));
-      item.put("upgrading", Boolean.valueOf(industry.upgrading()));
-      item.put("disruptedDaysMilli", nullableLong(industry.disruptedDaysMilli()));
-      item.put("supplyCommodityIds", industry.supplyCommodityIds());
-      item.put("demandCommodityIds", industry.demandCommodityIds());
-      industries.add(item);
-    }
-
-    List<Object> commodities = new ArrayList<Object>(market.commodities().size());
-    for (GameCommodityObservation commodity : market.commodities()) {
-      Objects.requireNonNull(commodity, "commodity");
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("id", commodity.id());
-      item.put("sourceModId", commodity.sourceModId());
-      item.put("deficitUnits", Integer.valueOf(commodity.deficitUnits()));
-      item.put("excessUnits", Integer.valueOf(commodity.excessUnits()));
-      commodities.add(item);
-    }
-
-    List<Object> conditions = new ArrayList<Object>(market.conditions().size());
-    for (GameMarketConditionObservation condition : market.conditions()) {
-      Objects.requireNonNull(condition, "condition");
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("conditionId", condition.conditionId());
-      item.put("instanceId", condition.instanceId());
-      item.put("sourceHash", condition.sourceHash());
-      item.put("relatedCommodityIds", condition.relatedCommodityIds());
-      conditions.add(item);
-    }
-
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("marketId", market.marketId());
-    result.put("factionId", market.factionId());
-    result.put("stabilityMilli", nullableLong(market.stabilityMilli()));
-    result.put("netIncomeMinorUnits", nullableLong(market.netIncomeMinorUnits()));
-    result.put("industries", industries);
-    result.put("commodities", commodities);
-    result.put("conditions", conditions);
-    return result;
-  }
-
-  private static Map<String, Object> companyMap(EconomyCompanyProjectionV1 company) {
-    List<Object> sources = new ArrayList<Object>(company.sources().size());
-    for (EconomyCompanyProjectionSourceV1 source : company.sources()) {
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("marketId", source.marketId());
-      item.put("classificationHash", source.classificationHash());
-      sources.add(item);
-    }
-
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("companyId", company.company().companyId());
-    result.put("factionId", company.company().factionId());
-    result.put("instrumentId", company.instrument().instrumentSpec().instrumentId());
-    result.put("role", company.role().name());
-    result.put("incomeKnownSumMinorUnits", Long.valueOf(company.income().knownSumMinorUnits()));
-    result.put("incomeSourceCount", Integer.valueOf(company.income().sourceCount()));
-    result.put("incomePresentSourceCount", Integer.valueOf(company.income().presentSourceCount()));
-    result.put("sources", sources);
-    return result;
-  }
-
-  private static Map<String, Object> eventMap(GamePublicEventObservation event) {
-    List<Object> priceUpdates = new ArrayList<Object>(event.priceUpdates().size());
-    for (GamePriceUpdateObservation update : event.priceUpdates()) {
-      Objects.requireNonNull(update, "priceUpdate");
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("commodityId", update.commodityId());
-      item.put("state", update.state().name());
-      priceUpdates.add(item);
-    }
-
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("eventType", event.eventType());
-    result.put("eventId", event.eventId());
-    result.put("sourceHash", event.sourceHash());
-    result.put("marketId", event.marketId());
-    result.put("factionId", event.factionId());
-    result.put("relatedCommodityIds", event.relatedCommodityIds());
-    result.put("priceUpdates", priceUpdates);
-    return result;
-  }
-
-  private static Map<String, Object> productionEventMap(GamePublicEventObservation event) {
-    List<Object> priceUpdates = new ArrayList<Object>(event.priceUpdates().size());
-    for (GamePriceUpdateObservation update : event.priceUpdates()) {
-      Objects.requireNonNull(update, "priceUpdate");
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("sourceHash", update.sourceHash());
-      item.put("marketId", update.marketId());
-      item.put("commodityId", update.commodityId());
-      item.put("state", update.state().name());
-      item.put("supplyPriceRaw", nullableLong(update.supplyPriceRaw()));
-      item.put("demandPriceRaw", nullableLong(update.demandPriceRaw()));
-      item.put("demandRaw", nullableLong(update.demandRaw()));
-      item.put("availableRaw", nullableLong(update.availableRaw()));
-      item.put("timestamp", Long.valueOf(update.timestamp()));
-      priceUpdates.add(item);
-    }
-
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("eventType", event.eventType());
-    result.put("eventId", event.eventId());
-    result.put("stage", event.stage());
-    result.put("marketId", event.marketId());
-    result.put("factionId", event.factionId());
-    result.put("sourceHash", event.sourceHash());
-    result.put("relatedCommodityIds", event.relatedCommodityIds());
-    result.put("priceUpdates", priceUpdates);
-    return result;
-  }
-
-  private static PublicMarketSignalBatchV1 parseBatch(Object rawBatch) {
-    Map<String, Object> values = requireMap(rawBatch, "batch");
-    requireExactFields(values, BATCH_FIELDS, "batch");
-    String instrumentId = requireText(values.get("instrumentId"), "instrumentId");
-    String batchHash = requireSha256(values.get("batchHash"), "batchHash");
-    Object rawSignals = values.get("signals");
-    if (!(rawSignals instanceof List) || ((List<?>) rawSignals).isEmpty()) {
+  private static PublicMarketSignalBatchV1 mapBatch(
+      SxbPublicMarketSignalSourcesBatchViewV1T source) {
+    String instrumentId = requireText(source.getInstrumentId(), "instrumentId");
+    String batchHash = requireSha256(source.getBatchHash(), "batchHash");
+    SxbPublicMarketSignalSourcesSignalViewV1T[] rawSignals = source.getSignals();
+    if (rawSignals == null || rawSignals.length == 0) {
       throw new IllegalStateException("public market signal source batch signals are invalid");
     }
-    List<PublicMarketSignalV1> signals =
-        new ArrayList<PublicMarketSignalV1>(((List<?>) rawSignals).size());
-    for (Object rawSignal : (List<?>) rawSignals) {
-      signals.add(parseSignal(rawSignal));
+    List<PublicMarketSignalV1> signals = new ArrayList<PublicMarketSignalV1>(rawSignals.length);
+    for (SxbPublicMarketSignalSourcesSignalViewV1T signal : rawSignals) {
+      if (signal == null) {
+        throw new IllegalStateException("public market signal source signal is missing");
+      }
+      signals.add(mapSignal(signal));
     }
     PublicMarketSignalBatchV1 batch;
     try {
@@ -549,32 +621,25 @@ public final class StarsectorPublicMarketSignalAdapter {
     return batch;
   }
 
-  private static PublicMarketSignalV1 parseSignal(Object rawSignal) {
-    Map<String, Object> values = requireMap(rawSignal, "signal");
-    requireExactFields(values, SIGNAL_FIELDS, "signal");
-    if (requireLong(values.get("schemaVersion"), "schemaVersion") != SCHEMA_VERSION
-        || requireLong(values.get("canonicalEncodingVersion"), "canonicalEncodingVersion")
-            != SCHEMA_VERSION) {
+  private static PublicMarketSignalV1 mapSignal(SxbPublicMarketSignalSourcesSignalViewV1T source) {
+    if (source.getSchemaVersion() != 1L || source.getCanonicalEncodingVersion() != 1L) {
       throw new IllegalStateException("public market signal source signal schema is unsupported");
+    }
+    if (source.getHasCapacityLossPpm()
+        || source.getHasOutputLossPpm()
+        || source.getHasRouteDisruptionPpm()
+        || source.getHasMarketAccessLossPpm()
+        || source.getHasExpectedDamageBps()
+        || source.getHasWarIntensityPpm()) {
+      throw new IllegalStateException("public market signal source optional fields must be absent");
     }
     PublicMarketSignalKindV1 kind;
     try {
-      kind = PublicMarketSignalKindV1.valueOf(requireText(values.get("kind"), "kind"));
+      kind = PublicMarketSignalKindV1.valueOf(requireText(source.getKind(), "kind"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("public market signal source kind is unsupported", failure);
     }
-    String sourceHash = requireSha256(values.get("sourceHash"), "sourceHash");
-    for (String absentField :
-        Arrays.asList(
-            "capacityLossPpm",
-            "outputLossPpm",
-            "routeDisruptionPpm",
-            "marketAccessLossPpm",
-            "expectedDamageBps",
-            "warIntensityPpm")) {
-      requireNull(values.get(absentField), absentField);
-    }
-
+    String sourceHash = requireSha256(source.getSourceHash(), "sourceHash");
     PublicMarketSignalV1 signal;
     try {
       signal =
@@ -582,25 +647,24 @@ public final class StarsectorPublicMarketSignalAdapter {
               MarketSchemaVersions.SCHEMA_VERSION,
               MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
               kind,
-              requireText(values.get("sourceId"), "sourceId"),
-              requireLong(values.get("sourceDay"), "sourceDay"),
-              requireText(values.get("marketId"), "marketId"),
-              requireText(values.get("factionId"), "factionId"),
-              optionalText(values.get("relatedCommodityId"), "relatedCommodityId"),
-              RatePpm.ofPpm(requireLong(values.get("attentionDeltaPpm"), "attentionDeltaPpm")),
-              RateBps.ofMinorUnits(requireLong(values.get("pressureDeltaBps"), "pressureDeltaBps")),
-              RatePpm.ofUnitInterval(
-                  requireLong(values.get("factionActivationPpm"), "factionActivationPpm")),
-              RatePpm.ofUnitInterval(
-                  requireLong(values.get("liquidityReductionPpm"), "liquidityReductionPpm")),
-              RatePpm.ofUnitInterval(requireLong(values.get("sourceWeightPpm"), "sourceWeightPpm")),
+              requireText(source.getSourceId(), "sourceId"),
+              source.getSourceDay(),
+              requireText(source.getMarketId(), "marketId"),
+              requireText(source.getFactionId(), "factionId"),
+              Optional.ofNullable(source.getRelatedCommodityId())
+                  .map(value -> requireText(value, "relatedCommodityId")),
+              RatePpm.ofPpm(source.getAttentionDeltaPpm()),
+              RateBps.ofMinorUnits(source.getPressureDeltaBps()),
+              RatePpm.ofUnitInterval(source.getFactionActivationPpm()),
+              RatePpm.ofUnitInterval(source.getLiquidityReductionPpm()),
+              RatePpm.ofUnitInterval(source.getSourceWeightPpm()),
               Optional.<RatePpm>empty(),
               Optional.<RatePpm>empty(),
               Optional.<RatePpm>empty(),
               Optional.<RatePpm>empty(),
               Optional.<RateBps>empty(),
               Optional.<RatePpm>empty(),
-              requireInt(values.get("expiresAfterDays"), "expiresAfterDays"));
+              source.getExpiresAfterDays());
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException(
           "public market signal source signal violates DTO contract", failure);
@@ -611,80 +675,41 @@ public final class StarsectorPublicMarketSignalAdapter {
     return signal;
   }
 
-  private static Object nullableLong(OptionalLong value) {
-    Objects.requireNonNull(value, "optionalLong");
-    return value.isPresent() ? Long.valueOf(value.getAsLong()) : null;
-  }
-
-  private static Map<String, Object> requireMap(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException(
-          "public market signal source " + label + " must be an object");
-    }
-    Map<?, ?> raw = (Map<?, ?>) value;
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    for (Map.Entry<?, ?> entry : raw.entrySet()) {
-      if (!(entry.getKey() instanceof String)) {
-        throw new IllegalStateException(
-            "public market signal source " + label + " has a non-string field");
-      }
-      result.put((String) entry.getKey(), entry.getValue());
-    }
-    return result;
-  }
-
-  private static void requireExactFields(
-      Map<String, Object> values, Set<String> expected, String label) {
-    if (!values.keySet().equals(expected)) {
-      throw new IllegalStateException(label + " fields are not canonical");
+  private static void setNullable(
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.Consumer<Boolean> setIsNull,
+      OptionalLong value,
+      java.util.function.LongConsumer setValue) {
+    Objects.requireNonNull(value, "optional value");
+    setHas.accept(Boolean.TRUE);
+    setIsNull.accept(Boolean.valueOf(!value.isPresent()));
+    if (value.isPresent()) {
+      setValue.accept(value.getAsLong());
     }
   }
 
-  private static long requireLong(Object value, String label) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException(
-          "public market signal source " + label + " must be an integer");
+  private static String diagnostic(ResponseEnvelopeV1T response) {
+    String code = response.getDiagnosticCode();
+    if (code == null || code.trim().isEmpty()) {
+      code = response.getDiagnostic();
     }
-    return ((Long) value).longValue();
+    return code == null || code.trim().isEmpty() ? "SXB-PUBLIC-SIGNAL-SOURCE" : code;
   }
 
-  private static int requireInt(Object value, String label) {
-    long parsed = requireLong(value, label);
-    if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
-      throw new IllegalStateException(
-          "public market signal source " + label + " is outside int range");
-    }
-    return (int) parsed;
-  }
-
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException(
           "public market signal source " + label + " must be a non-empty string");
     }
-    return (String) value;
+    return value;
   }
 
-  private static String requireSha256(Object value, String label) {
+  private static String requireSha256(String value, String label) {
     String parsed = requireText(value, label);
     if (!parsed.matches("[0-9a-f]{64}")) {
       throw new IllegalStateException(
           "public market signal source " + label + " must be a lower-case SHA-256 digest");
     }
     return parsed;
-  }
-
-  private static Optional<String> optionalText(Object value, String label) {
-    return value == null ? Optional.<String>empty() : Optional.of(requireText(value, label));
-  }
-
-  private static void requireNull(Object value, String label) {
-    if (value != null) {
-      throw new IllegalStateException("public market signal source " + label + " must be null");
-    }
-  }
-
-  private static Set<String> fields(String... names) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
   }
 }

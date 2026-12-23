@@ -38,4 +38,3 @@ public class ProtocolEnvelopeT {
     return fbb.sizedByteArray();
   }
 }
-

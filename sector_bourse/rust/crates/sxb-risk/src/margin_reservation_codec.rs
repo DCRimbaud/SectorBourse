@@ -24,6 +24,7 @@
 //! 或未按 reservationId 排序的 entries 都不能作为合法持久化输入。
 
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 use sxb_types::{GenerationId, Money};
 
 use crate::margin_reservation::{
@@ -81,6 +82,51 @@ pub fn decode_margin_capacity_snapshot(
         ));
     }
     Ok(journal)
+}
+
+/// 将保证金容量快照编码为版本化强类型二进制载荷。
+pub fn encode_margin_capacity_snapshot_binary(
+    snapshot: &MarginCapacitySnapshotV1,
+) -> Result<Vec<u8>, MarginCapacityJournalError> {
+    if snapshot.schema_version() != MARGIN_CAPACITY_JOURNAL_SCHEMA_VERSION
+        || snapshot.canonical_encoding_version()
+            != MARGIN_CAPACITY_JOURNAL_CANONICAL_ENCODING_VERSION
+    {
+        return Err(MarginCapacityJournalError::new(
+            MarginCapacityJournalErrorCode::UnsupportedSnapshotVersion,
+            "snapshot.version",
+        ));
+    }
+    encode_binary_snapshot(
+        BinarySnapshotKind::MarginCapacity,
+        &SnapshotWire::from_snapshot(snapshot),
+        MAX_MARGIN_CAPACITY_SNAPSHOT_JSON_BYTES,
+    )
+    .map_err(|_| {
+        MarginCapacityJournalError::new(
+            MarginCapacityJournalErrorCode::CanonicalEncoding,
+            "snapshot_binary",
+        )
+    })
+}
+
+/// 解码版本化强类型二进制保证金容量快照并重建 journal。
+pub fn decode_margin_capacity_snapshot_binary(
+    source: &[u8],
+) -> Result<MarginCapacityJournalV1, MarginCapacityJournalError> {
+    let wire: SnapshotWire = decode_binary_snapshot(
+        BinarySnapshotKind::MarginCapacity,
+        source,
+        MAX_MARGIN_CAPACITY_SNAPSHOT_JSON_BYTES,
+    )
+    .map_err(|_| {
+        MarginCapacityJournalError::new(
+            MarginCapacityJournalErrorCode::InvalidSnapshotJson,
+            "snapshot_binary",
+        )
+    })?;
+    let snapshot = wire.into_snapshot()?;
+    MarginCapacityJournalV1::from_snapshot(snapshot)
 }
 
 fn require_size(length: usize) -> Result<(), MarginCapacityJournalError> {

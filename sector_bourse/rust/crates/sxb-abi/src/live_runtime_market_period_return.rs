@@ -44,6 +44,30 @@ impl ReferenceResult {
     }
 }
 
+fn reference_price_typed(request: ReferenceRequest) -> ReferenceResult {
+    let serialize = |value: ReferenceResult| value;
+    let mut samples = Vec::with_capacity(request.samples.len());
+    for sample in request.samples {
+        match MarketPeriodPriceSampleV1::new(sample.day_id, sample.tick, sample.price_raw) {
+            Ok(sample) => samples.push(sample),
+            Err(error) => {
+                return serialize(ReferenceResult::invalid(error.diagnostic_code()));
+            }
+        }
+    }
+    match market_period_reference_price_raw(&samples, request.current_day_id, request.lookback_days)
+    {
+        Ok(reference_price_raw) => serialize(ReferenceResult {
+            schema_version: SCHEMA_VERSION,
+            status: "AVAILABLE",
+            reference_price_raw,
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(ReferenceResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn reference_price_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ReferenceResult::invalid("SXB-RETURN-CAPACITY"));
@@ -73,11 +97,19 @@ pub(crate) fn reference_price_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: ReferenceResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"referencePriceRaw\":null,\"diagnosticCode\":\"SXB-RETURN-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_period_return.rs
+#[path = "wire_generated/live_runtime_market_period_return.rs"]
+mod _sxb_wire_generated_live_runtime_market_period_return;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_period_return::*;
+// @sxb-wire-bindings-end live_runtime_market_period_return.rs
 
 #[cfg(test)]
 mod tests {

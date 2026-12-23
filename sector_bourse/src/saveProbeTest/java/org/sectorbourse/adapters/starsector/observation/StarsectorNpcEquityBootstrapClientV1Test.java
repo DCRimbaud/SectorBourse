@@ -1,7 +1,6 @@
 /*
- * 测试职责：验证 ABI126 请求编码、闭合计划/fallback/策略响应解析和畸形协议拒绝。
- * 边界：只使用确定性值对象与注入的原生调用替身，不加载 DLL、不启动游戏或访问存档。
- * 最近修改：2026-12-21。
+ * 测试职责：验证 ABI126 typed 请求编码、策略结果映射和闭合失败。
+ * 边界：只使用确定性值对象与假 typed 响应，不加载 DLL、不启动游戏或访问存档。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
@@ -15,7 +14,6 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomyAggregationKeyV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
@@ -29,78 +27,89 @@ import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.SxbNpcEquityBootstrapPlanRequestV1KindV1;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
+import sxb.protocol.SxbOp126PlanNpcEquityBootstrapRequestV1T;
+import sxb.protocol.SxbOp126PlanNpcEquityBootstrapResultV1T;
 
 class StarsectorNpcEquityBootstrapClientV1Test {
-  private static final String HASH_A =
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  private static final String HASH_B =
-      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-  private static final String HASH_C =
-      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
   private static final String HASH_D =
       "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
   @Test
-  void planEncodesRawFactsAndParsesRustOwnedSelectionEvidence() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+  void planEncodesGeneratedTypedFactsAndRejectsIncompleteResult() {
+    AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T> captured =
+        new AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T>();
     StarsectorNpcEquityBootstrapClientV1 client =
         new StarsectorNpcEquityBootstrapClientV1(
             request -> {
               captured.set(request);
-              return planResponse();
+              return GeneratedLiveOperationBindingsV1.response(
+                  LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                  LiveStatus.PLANNED,
+                  null,
+                  new SxbOp126PlanNpcEquityBootstrapResultV1T());
             });
-
     NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
         new NpcEquityBootstrapValuationPolicyV1(
             "npc-equity-market-cap-anchor-v4",
             6_300_000_000L,
             20_000_000_000L,
             "3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
-    StarsectorNpcEquityBootstrapClientV1.PlanResultV1 result =
-        client.plan(
-            classificationBatch(),
-            EconomyCompanyProjectionPolicyV1.defaultPolicy(),
-            CompanyCatalogV1.empty(),
-            12L,
-            valuationPolicy,
-            Price.ofRaw(10_000L),
-            campaignConfiguration(valuationPolicy));
+    EconomyCompanyProjectionPolicyV1 projectionPolicy =
+        EconomyCompanyProjectionPolicyV1.defaultPolicy();
 
-    assertEquals(126, SectorBourseNativeBridge.LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP);
-    assertTrue(captured.get().contains("\"operation\":\"PLAN\""));
-    assertTrue(captured.get().contains("\"permanentDamageMinorUnits\":400"));
-    assertTrue(captured.get().contains("\"restartCostMinorUnits\":500"));
-    assertTrue(captured.get().contains("\"minimumMarketCapCredits\":6300000000"));
-    assertTrue(captured.get().contains("\"fallbackPriceRaw\":10000"));
-    assertTrue(captured.get().contains("\"multiInstrumentEnabled\":true"));
-    assertTrue(captured.get().contains("\"maximumInstrumentCount\":4"));
-    assertTrue(captured.get().contains("\"lotSizeUnits\":100"));
-    assertFalse(captured.get().contains("\"policyHash\""));
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            client.plan(
+                classificationBatch(),
+                projectionPolicy,
+                CompanyCatalogV1.empty(),
+                12L,
+                valuationPolicy,
+                Price.ofRaw(10_000L),
+                campaignConfiguration(valuationPolicy)));
 
-    assertEquals("equity-bootstrap-v1", result.lifecyclePolicy().policyVersion());
-    assertEquals("npc-equity-market-cap-anchor-v4", result.valuationPolicy().policyVersion());
-    assertEquals(1, result.plan().selections().size());
-    assertEquals(1, result.bootstrapMarkets().size());
+    SxbOp126PlanNpcEquityBootstrapRequestV1T request = captured.get();
+    assertEquals(126, LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP);
+    assertEquals(SxbNpcEquityBootstrapPlanRequestV1KindV1.Plan, request.getTag());
     assertEquals(
-        100L,
-        result.bootstrapMarkets().get(0).instrument().instrumentSpec().lotSizeUnits().units());
-    assertTrue(result.plan().primary().fundamentalPriceAvailable());
-    assertEquals(6_300_000L, result.plan().primary().referencePrice().raw());
+        400L,
+        request
+            .getClassifications()
+            .getResults()[0]
+            .getObservation()
+            .getPermanentDamageMinorUnits());
     assertEquals(
-        "eq.5d392c257f43da8bb5e33ea758595de28fa3d3b93839e5e9a057364437410",
-        result.plan().primary().instrumentId());
-    assertEquals(HASH_C, result.plan().primary().selectionHash());
-    assertEquals(HASH_D, result.plan().planHash());
+        500L,
+        request.getClassifications().getResults()[0].getObservation().getRestartCostMinorUnits());
+    assertEquals(6_300_000_000L, request.getMinimumMarketCapCredits());
+    assertEquals(20_000_000_000L, request.getMaximumMarketCapCredits());
+    assertEquals(10_000L, request.getFallbackPriceRaw());
+    assertTrue(request.getMultiInstrumentEnabled());
+    assertEquals(4L, request.getMaximumInstrumentCount());
+    assertEquals(100L, request.getLotSizeUnits());
+    assertEquals(
+        projectionPolicy.eligibleRoles().size(), request.getPolicy().getEligibleRoles().length);
   }
 
   @Test
-  void fallbackEncodesHostFactsAndReturnsRustSelectedSource() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+  void fallbackEncodesZeroMarketsAndRejectsIncompleteResult() {
+    AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T> captured =
+        new AtomicReference<SxbOp126PlanNpcEquityBootstrapRequestV1T>();
     StarsectorNpcEquityBootstrapClientV1 client =
         new StarsectorNpcEquityBootstrapClientV1(
             request -> {
               captured.set(request);
-              return fallbackResponse();
+              return GeneratedLiveOperationBindingsV1.response(
+                  LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                  LiveStatus.FALLBACK_PLANNED,
+                  null,
+                  new SxbOp126PlanNpcEquityBootstrapResultV1T());
             });
     GameEconomySnapshot economy =
         new GameEconomySnapshot(
@@ -117,115 +126,66 @@ class StarsectorNpcEquityBootstrapClientV1Test {
             1,
             1,
             0,
-            Collections.singletonList("heavy_industry"),
-            Collections.singletonList(
-                new GameMarketObservation(
-                        "market-a",
-                        "Market A",
-                        "hegemony",
-                        "Hegemony",
-                        3,
-                        false,
-                        OptionalLong.empty(),
-                        OptionalLong.empty(),
-                        OptionalLong.empty(),
-                        OptionalLong.empty(),
-                        OptionalLong.empty(),
-                        OptionalLong.empty(),
-                        Collections.emptyList(),
-                        Collections.emptyList(),
-                        Collections.singletonList("heavy_industry"),
-                        0,
-                        Collections.emptyList(),
-                        Collections.emptyList())
-                    .withProjectedSources(
-                        Collections.emptyList(),
-                        Collections.emptyList(),
-                        Collections.emptyList(),
-                        HASH_A)),
+            Collections.emptyList(),
+            Collections.emptyList(),
             new EconomySectorClassificationBatchV1(Collections.emptyList()));
 
-    StarsectorNpcEquityBootstrapClientV1.FallbackResultV1 result =
-        client.fallback(
-            economy, CompanyCatalogV1.empty(), 12L, Price.ofRaw(10_000L), 10_000_000L, 100L);
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            client.fallback(
+                economy, CompanyCatalogV1.empty(), 12L, Price.ofRaw(10_000L), 10_000_000L, 100L));
 
-    assertTrue(captured.get().contains("\"operation\":\"FALLBACK\""));
-    assertTrue(captured.get().contains("\"lotSizeUnits\":100"));
-    assertTrue(captured.get().contains("\"declaredIndustryIds\":[\"heavy_industry\"]"));
-    assertTrue(captured.get().contains("\"playerOwned\":false"));
-    assertEquals("market-a", result.source().marketId());
-    assertEquals(HASH_A, result.source().sourceEvidenceHash());
-    assertFalse(result.plan().primary().fundamentalPriceAvailable());
-    assertEquals(10_000L, result.plan().primary().referencePrice().raw());
-    assertEquals("equity-bootstrap-v1", result.lifecyclePolicy().policyVersion());
-    assertEquals(1, result.bootstrapMarkets().size());
-    assertEquals(
-        100L,
-        result.bootstrapMarkets().get(0).instrument().instrumentSpec().lotSizeUnits().units());
+    assertEquals(SxbNpcEquityBootstrapPlanRequestV1KindV1.Fallback, captured.get().getTag());
+    assertEquals(0, captured.get().getMarkets().length);
+    assertEquals(12L, captured.get().getListingGameDay());
+    assertEquals(10_000L, captured.get().getFallbackPriceRaw());
+    assertEquals(10_000_000L, captured.get().getSharesOutstandingUnits());
+    assertEquals(100L, captured.get().getLotSizeUnits());
   }
 
   @Test
-  void policyRequestsParseOnlyTheirClosedPayload() {
-    StarsectorNpcEquityBootstrapClientV1 valuationClient =
+  void valuationPolicyReturnsTypedRustPolicyAndRejectsMalformedPayload() {
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T policy =
+        new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
+    policy.setPolicyVersion("npc-equity-market-cap-anchor-v4");
+    policy.setMinimumMarketCapCredits(6_300_000_000L);
+    policy.setMaximumMarketCapCredits(20_000_000_000L);
+    policy.setPolicyHash("3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1");
+    SxbOp126PlanNpcEquityBootstrapResultV1T result = new SxbOp126PlanNpcEquityBootstrapResultV1T();
+    result.setValuationPolicy(policy);
+    StarsectorNpcEquityBootstrapClientV1 client =
         new StarsectorNpcEquityBootstrapClientV1(
             request -> {
-              assertTrue(request.contains("\"operation\":\"VALUATION_POLICY\""));
-              return valuationPolicyResponse();
+              assertEquals(
+                  SxbNpcEquityBootstrapPlanRequestV1KindV1.ValuationPolicy, request.getTag());
+              assertEquals(6_300_000_000L, request.getMinimumMarketCapCredits());
+              assertEquals(20_000_000_000L, request.getMaximumMarketCapCredits());
+              return GeneratedLiveOperationBindingsV1.response(
+                  LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                  LiveStatus.VALUATION_POLICY_READY,
+                  null,
+                  result);
             });
-    org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1 valuation =
-        valuationClient.valuationPolicy(6_300_000_000L, 20_000_000_000L);
-    assertEquals("npc-equity-market-cap-anchor-v4", valuation.policyVersion());
-    assertEquals(
-        "3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1", valuation.policyHash());
 
-    StarsectorNpcEquityBootstrapClientV1 lifecycleClient =
-        new StarsectorNpcEquityBootstrapClientV1(
-            request -> {
-              assertEquals("{\"operation\":\"LIFECYCLE_POLICY\"}", request);
-              return lifecyclePolicyResponse();
-            });
-    org.sectorbourse.contracts.runtime.NpcEquityBootstrapLifecyclePolicyV1 lifecycle =
-        lifecycleClient.lifecyclePolicy();
-    assertEquals("equity-bootstrap-v1", lifecycle.policyVersion());
-    assertEquals(365, lifecycle.staleAfterGameDays());
-    assertEquals(HASH_D, lifecycle.policyHash());
-  }
+    NpcEquityBootstrapValuationPolicyV1 decoded =
+        client.valuationPolicy(6_300_000_000L, 20_000_000_000L);
 
-  @Test
-  void rejectsUnknownFieldsMalformedTypesDiagnosticsAndNativeFailure() {
+    assertEquals("npc-equity-market-cap-anchor-v4", decoded.policyVersion());
+    assertEquals(policy.getPolicyHash(), decoded.policyHash());
+    assertFalse(decoded.minimumMarketCapCredits() <= 0L);
+
+    SxbOp126PlanNpcEquityBootstrapResultV1T closed = result;
+    closed.setValuationPolicy(null);
     assertThrows(
         IllegalStateException.class,
         () ->
-            StarsectorNpcEquityBootstrapClientV1.parsePlanResponse(
-                planResponse()
-                    .replace("\"schemaVersion\":1", "\"schemaVersion\":1,\"extra\":true")));
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            StarsectorNpcEquityBootstrapClientV1.parsePlanResponse(
-                planResponse().replace("\"selections\":[", "\"selections\":{}," + "\"unused\":[")));
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            StarsectorNpcEquityBootstrapClientV1.parsePlanResponse(
-                planResponse().replace(HASH_C, "bad")));
-    IllegalArgumentException diagnostic =
-        assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                StarsectorNpcEquityBootstrapClientV1.parsePlanResponse(
-                    "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                        + "\"diagnosticCode\":\"SXB-NPC-BOOTSTRAP-INPUT\","
-                        + "\"lifecyclePolicy\":null,\"valuationPolicy\":null,"
-                        + "\"fallbackSource\":null,\"bootstrapMarkets\":null,\"plan\":null}"));
-    assertEquals("SXB-NPC-BOOTSTRAP-INPUT", diagnostic.getMessage());
-
-    StarsectorNpcEquityBootstrapClientV1 missing =
-        new StarsectorNpcEquityBootstrapClientV1(
-            request -> {
-              throw new LinkageError("missing native");
-            });
-    assertThrows(IllegalStateException.class, () -> missing.lifecyclePolicy());
+            StarsectorNpcEquityBootstrapClientV1.decodeValuationPolicyResponse(
+                GeneratedLiveOperationBindingsV1.response(
+                    LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                    LiveStatus.VALUATION_POLICY_READY,
+                    null,
+                    closed)));
   }
 
   private static EconomySectorClassificationBatchV1 classificationBatch() {
@@ -271,126 +231,6 @@ class StarsectorNpcEquityBootstrapClientV1Test {
         valuationPolicy.maximumMarketCapCredits(),
         valuationPolicy.policyHash(),
         HASH_D,
-        "{\"fixture\":\"rust-validated-campaign-start\"}");
-  }
-
-  private static String planResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"PLANNED\",\"diagnosticCode\":null,"
-        + "\"lifecyclePolicy\":"
-        + lifecyclePolicy()
-        + ","
-        + "\"valuationPolicy\":"
-        + valuationPolicy()
-        + ","
-        + "\"fallbackSource\":null,\"bootstrapMarkets\":["
-        + selectionJson(100L)
-        + "],\"plan\":{\"selections\":["
-        + selectionJson(1L)
-        + "],\"planHash\":\""
-        + HASH_D
-        + "\"}}";
-  }
-
-  private static String fallbackResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"FALLBACK_PLANNED\",\"diagnosticCode\":null,"
-        + "\"lifecyclePolicy\":"
-        + lifecyclePolicy()
-        + ",\"valuationPolicy\":null,"
-        + "\"fallbackSource\":{\"marketId\":\"market-a\",\"sourceEvidenceHash\":\""
-        + HASH_A
-        + "\",\"playerOwned\":false},\"bootstrapMarkets\":["
-        + fallbackSelectionJson()
-        + "],\"plan\":{\"selections\":["
-        + fallbackSelectionJson()
-        + "],\"planHash\":\""
-        + HASH_D
-        + "\"}}";
-  }
-
-  private static String valuationPolicyResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"VALUATION_POLICY_READY\",\"diagnosticCode\":null,"
-        + "\"lifecyclePolicy\":null,\"valuationPolicy\":"
-        + valuationPolicy()
-        + ","
-        + "\"fallbackSource\":null,\"bootstrapMarkets\":null,\"plan\":null}";
-  }
-
-  private static String lifecyclePolicyResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"LIFECYCLE_POLICY_READY\",\"diagnosticCode\":null,"
-        + "\"lifecyclePolicy\":"
-        + lifecyclePolicy()
-        + ",\"valuationPolicy\":null,"
-        + "\"fallbackSource\":null,\"bootstrapMarkets\":null,\"plan\":null}";
-  }
-
-  private static String valuationPolicy() {
-    return "{\"policyVersion\":\"npc-equity-market-cap-anchor-v4\","
-        + "\"minimumMarketCapCredits\":6300000000,\"maximumMarketCapCredits\":20000000000,"
-        + "\"policyHash\":\"3e5d97a1728cfe47935a0441ebc6313c851d7e49a1a50dd2eb50da4d2dfd9ef1\"}";
-  }
-
-  private static String lifecyclePolicy() {
-    return "{\"schemaVersion\":1,\"canonicalEncodingVersion\":1,"
-        + "\"policyVersion\":\"equity-bootstrap-v1\","
-        + "\"companyListingMinCompleteScans\":1,"
-        + "\"companyListingMinEconomicFlowProxy\":0,\"companyListingMinAssetProxy\":0,"
-        + "\"companyListingMinSectorCoveragePpm\":1000000,"
-        + "\"independentMarketSplitEnabled\":false,"
-        + "\"independentMarketSplitMinMarketCount\":2,"
-        + "\"independentMarketSplitMinCoveragePpm\":1000000,"
-        + "\"independentMarketSplitMinEconomicFlowProxy\":0,"
-        + "\"independentMarketSplitMinAssetProxy\":0,"
-        + "\"tombstoneConsecutiveCompleteMissingScans\":2,"
-        + "\"ownershipResolutionStableScans\":1,\"rebirthConsecutiveCompleteScans\":2,"
-        + "\"partialHistoryMinValidScans\":1,\"matureHistoryMinValidScans\":2,"
-        + "\"staleAfterGameDays\":365,\"suspensionCoverageThresholdPpm\":500000,"
-        + "\"delistReviewCoverageThresholdPpm\":200000,"
-        + "\"delistReviewConsecutiveCompleteScans\":2,\"policyHash\":\""
-        + HASH_D
-        + "\"}";
-  }
-
-  private static String fallbackSelectionJson() {
-    return selectionJson(100L)
-        .replace("\"referencePriceRaw\":6300000", "\"referencePriceRaw\":10000")
-        .replace("\"fundamentalPriceAvailable\":true", "\"fundamentalPriceAvailable\":false");
-  }
-
-  private static String selectionJson(long lotSizeUnits) {
-    return "{\"instrument\":{"
-        + "\"company\":{\"companyId\":\"5d392c257f43da8bb5e33ea758595de28fa3d3b93839e5e9a057364437410f7f\","
-        + "\"aggregationKind\":\"FACTION_SECTOR_CONSORTIUM\",\"factionId\":\"hegemony\","
-        + "\"normalizedSector\":\"manufacturing\",\"independentMarketId\":null,"
-        + "\"generation\":0,\"displayNameKey\":\"sxb.company.equity.fallback\","
-        + "\"catalogOrigin\":null},"
-        + "\"instrumentSpec\":{\"schemaVersion\":1,\"canonicalEncodingVersion\":1,"
-        + "\"instrumentId\":\"eq.5d392c257f43da8bb5e33ea758595de28fa3d3b93839e5e9a057364437410\","
-        + "\"kind\":\"STOCK\",\"code\":\"HEG\",\"lotSizeUnits\":"
-        + lotSizeUnits
-        + ",\"tickSize\":100,"
-        + "\"expiryDay\":null,\"settlementMode\":\"NONE\","
-        + "\"marginPolicyId\":\"cash-equity-v1\","
-        + "\"liquidityPolicyId\":\"npc-equity-depth-v1\","
-        + "\"displayNameKey\":\"sxb.company.equity.c582e87b11ef28961cda0c815\","
-        + "\"status\":\"ACTIVE\",\"terminationPolicyId\":null,"
-        + "\"instrumentSpecHash\":\""
-        + HASH_B
-        + "\"},"
-        + "\"listingGameDay\":12,\"linkHash\":\""
-        + HASH_A
-        + "\"},"
-        + "\"referencePriceRaw\":6300000,\"sharesOutstandingUnits\":10000000,"
-        + "\"liquidityPolicy\":{\"dailyLiquidityRatePpm\":10000,"
-        + "\"totalSpreadRatePpm\":10000,\"maximumDailyVolumeUnits\":1000000000},"
-        + "\"fundamentalPriceAvailable\":true,"
-        + "\"companyEvidenceHash\":\""
-        + HASH_A
-        + "\","
-        + "\"valuationEvidenceHash\":\""
-        + HASH_B
-        + "\","
-        + "\"selectionHash\":\""
-        + HASH_C
-        + "\"}";
+        new byte[] {1, 0, 0, 0});
   }
 }

@@ -21,7 +21,9 @@ use sxb_orders::OrderSubmissionCommandV1;
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-ORDER-TICKET-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-ORDER-TICKET-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-ORDER-TICKET-SERIALIZE";
 
 /// 区分“显式 null”与“字段缺失”的请求包装值。
@@ -188,6 +190,24 @@ struct TrailingStopView {
 }
 
 /// 执行一次无状态现金订单票据构造并返回严格 JSON。
+fn create_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    let input = match into_application_request(request) {
+        Ok(input) => input,
+        Err(diagnostic) => return serialize(Response::invalid(diagnostic)),
+    };
+    match create_cash_order_ticket(input) {
+        Ok(command) => serialize(Response {
+            schema_version: SCHEMA_VERSION,
+            status: "CREATED",
+            diagnostic_code: None,
+            command: Some(CommandView::from_command(&command)),
+        }),
+        Err(error) => serialize(Response::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn create_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -267,6 +287,7 @@ fn require_present<T>(value: Option<PresentNullable<T>>) -> Result<Option<T>, &'
     value.map(|present| present.0).ok_or(REQUEST_DIAGNOSTIC)
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -274,6 +295,13 @@ fn serialize(response: Response) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_cash_order_ticket_factory.rs
+#[path = "wire_generated/live_runtime_cash_order_ticket_factory.rs"]
+mod _sxb_wire_generated_live_runtime_cash_order_ticket_factory;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_cash_order_ticket_factory::*;
+// @sxb-wire-bindings-end live_runtime_cash_order_ticket_factory.rs
 
 #[cfg(test)]
 mod tests {

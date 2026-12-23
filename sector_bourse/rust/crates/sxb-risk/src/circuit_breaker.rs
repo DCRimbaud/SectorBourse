@@ -15,6 +15,7 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 
 use sxb_types::{Price, RateBps, RATE_BPS_RATIO_DENOMINATOR};
 
@@ -1074,6 +1075,42 @@ pub fn decode_circuit_breaker_state(
             "circuitBreakerState.nonCanonical",
         ));
     }
+    Ok(state)
+}
+
+/// 将单个熔断状态编码为版本化强类型二进制快照。
+pub fn encode_circuit_breaker_state_binary(
+    state: &CircuitBreakerStateV1,
+) -> Result<Vec<u8>, CircuitBreakerError> {
+    validate_persisted_state(state)?;
+    encode_binary_snapshot(
+        BinarySnapshotKind::CircuitBreaker,
+        &CircuitBreakerStateDto::from(state),
+        1024 * 1024,
+    )
+    .map_err(|_| {
+        CircuitBreakerError::new(
+            CircuitBreakerErrorCode::InvalidObservation,
+            "circuitBreakerState.binary",
+        )
+    })
+}
+
+/// 从版本化强类型二进制快照恢复单个熔断状态。
+pub fn decode_circuit_breaker_state_binary(
+    source: &[u8],
+) -> Result<CircuitBreakerStateV1, CircuitBreakerError> {
+    let value: CircuitBreakerStateDto =
+        decode_binary_snapshot(BinarySnapshotKind::CircuitBreaker, source, 1024 * 1024).map_err(
+            |_| {
+                CircuitBreakerError::new(
+                    CircuitBreakerErrorCode::InvalidObservation,
+                    "circuitBreakerState.binary",
+                )
+            },
+        )?;
+    let state = value.into_state()?;
+    validate_persisted_state(&state)?;
     Ok(state)
 }
 

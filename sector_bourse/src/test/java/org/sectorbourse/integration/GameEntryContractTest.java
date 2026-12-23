@@ -128,7 +128,12 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
                 + "SectorBourseNativeBridge.java");
-    assertTrue(bridge.contains("LIVE_OPERATION_PLAN_NPC_EQUITY_BOOTSTRAP = 126"));
+    String bootstrapClient =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorNpcEquityBootstrapClientV1.java");
+    assertTrue(bootstrapClient.contains("LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP"));
+    assertTrue(bootstrapClient.contains("SxbOp126PlanNpcEquityBootstrapRequestV1T"));
     assertFalse(bridge.contains("LIVE_OPERATION_READ_NPC_EQUITY_BOOTSTRAP_VALUATION_POLICY"));
     assertFalse(bridge.contains("LIVE_OPERATION_EVALUATE_NPC_EQUITY_BOOTSTRAP_VALUATION"));
     assertFalse(bridge.contains("LIVE_OPERATION_PROJECT_EQUITY_MARKET_LIQUIDITY"));
@@ -164,8 +169,12 @@ class GameEntryContractTest {
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
                 + "SectorBourseNativeBridge.java");
-    assertTrue(bridge.contains("LIVE_OPERATION_BOOTSTRAP_PARTICIPANT_MARKET_DAY = 137"));
-    assertTrue(bridge.contains("LIVE_OPERATION_ASSEMBLE_ECONOMY_OBSERVATION = 138"));
+    String classifier =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorEconomyClassifierAdapter.java");
+    assertTrue(bridge.contains("LiveOperation.BOOTSTRAP_PARTICIPANT_MARKET_DAY"));
+    assertTrue(classifier.contains("LiveOperation.ASSEMBLE_ECONOMY_OBSERVATION"));
     assertFalse(bridge.contains("LIVE_OPERATION_PROJECT_CONFLICT_ADAPTATION"));
     assertFalse(bridge.contains("LIVE_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN"));
     assertFalse(bridge.contains("LIVE_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS"));
@@ -507,16 +516,17 @@ class GameEntryContractTest {
     assertFalse(companyObserver.contains("CoreSessionRuntime"));
     assertFalse(companyObserver.contains("observeCompanyLifecycle("));
     assertFalse(companyObserver.contains("prepareObservationJson(CoreSessionRuntime"));
-    assertTrue(companyObserver.contains("prepareObservationJson(RustTradingAuthorityV1"));
+    assertTrue(companyObserver.contains("prepareObservation("));
+    assertTrue(companyObserver.contains("RustTradingAuthorityV1 authority, long gameDay"));
     assertTrue(plugin.contains("Optional<TradingRuntimeSessionV1> tradingRuntimeSession()"));
     assertTrue(plugin.contains("RustHostRuntimePersistenceV1"));
     assertTrue(plugin.contains("persistence.restoreIfPresent()"));
-    assertTrue(plugin.contains("persistence.bootstrap(freshPlan.requestJson())"));
+    assertTrue(plugin.contains("persistence.bootstrap(freshPlan.request())"));
     assertTrue(plugin.contains("persistence.save(authority)"));
     assertTrue(plugin.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
     assertTrue(plugin.contains("advanceMarketClockTo("));
     assertTrue(plugin.contains("restoredClient"));
-    assertTrue(plugin.contains("restoredClient.readHostRuntimeSnapshot("));
+    assertTrue(plugin.contains("restoredClient.readCampaignStartConfigurationSnapshot("));
     assertFalse(plugin.contains(".readCommittedHostView("));
     assertFalse(plugin.contains("CoreSessionRuntimePersistenceCoordinator"));
     assertFalse(plugin.contains("runtimePersistence"));
@@ -548,12 +558,13 @@ class GameEntryContractTest {
     assertTrue(authority.contains("executeNpcTermination("));
     assertTrue(authority.contains("advanceMarketClockTo("));
     assertTrue(authority.contains("advanceToCampaignDay("));
-    assertTrue(authority.contains("restoreCommittedSnapshot("));
+    assertTrue(authority.contains("fromLiveRuntimeClient("));
+    assertTrue(authority.contains("LiveRuntimeDomainAdapterV1"));
     assertFalse(authority.contains("CoreSessionRuntime"));
     assertFalse(authority.contains("RustLiveRuntimeConfigMapperV1"));
     assertFalse(authority.contains("restoreCommittedRequest("));
     assertTrue(authority.contains("cashSession.advanceMarketSession("));
-    assertTrue(authority.contains("cashSession.committedSnapshot()"));
+    assertTrue(authority.contains("cashSession.liveRuntimeClient()"));
     assertTrue(authority.contains("public static boolean isTerminalRecoveryFailure"));
     assertTrue(plugin.contains("campaignSession.rustAuthorityRebindTerminal"));
     assertTrue(plugin.contains("adoptRustTradingAuthority(session, authority)"));
@@ -611,7 +622,7 @@ class GameEntryContractTest {
     assertFalse(commandBridge.contains("recoverWalletSaga("));
     assertTrue(commandBridge.contains("previewMarginLong("));
     assertTrue(commandBridge.contains("submitMarginLong("));
-    assertTrue(economyClassifier.contains("assembleEconomyObservation"));
+    assertTrue(economyClassifier.contains("AssembleEconomyObservation"));
     assertFalse(economyClassifier.contains("metricAllocation.allocate("));
     assertTrue(dialog.contains("OPTION_SELECT_MARKET_PREFIX"));
     assertTrue(dialog.contains("selectedMarket("));
@@ -937,8 +948,8 @@ class GameEntryContractTest {
         adapterSettings.contains(
             "StarsectorWalletCreditLimitPolicyProjectionV1.INSTANCE.resolve("));
     assertFalse(adapterSettings.contains("WalletCreditLimitPolicyV1.fromExtendedBoolean"));
-    assertTrue(projection.contains("resolveWalletCreditLimitPolicy"));
-    assertTrue(projection.contains("evaluateWalletCreditLimitPolicy"));
+    assertTrue(projection.contains("LiveOperation.RESOLVE_WALLET_CREDIT_LIMIT"));
+    assertTrue(projection.contains("LiveOperation.EVALUATE_WALLET_CREDIT_LIMIT"));
     assertTrue(projection.contains("\"wallet-credit-limit-v1\""));
     assertTrue(wallet.contains("WalletCreditLimitPolicyV1"));
     assertTrue(wallet.contains("creditLimitEvaluator.test"));
@@ -946,8 +957,8 @@ class GameEntryContractTest {
     assertTrue(wallet.contains("wallet-credit-limit-exceeded"));
     assertTrue(wallet.contains("requireWithinCreditLimit(expectedBalanceAfter)"));
     assertFalse(wallet.contains("creditLimitPolicy.allows"));
-    assertTrue(bridge.contains("LIVE_OPERATION_RESOLVE_WALLET_CREDIT_LIMIT = 127"));
-    assertTrue(bridge.contains("LIVE_OPERATION_EVALUATE_WALLET_CREDIT_LIMIT = 128"));
+    assertTrue(projection.contains("requireResultOp127"));
+    assertTrue(projection.contains("requireResultOp128"));
   }
 
   @Test
@@ -983,15 +994,15 @@ class GameEntryContractTest {
               + "StarsectorCommodityContractSettings.java")
     };
 
-    assertTrue(bridge.contains("LIVE_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY = 129"));
-    assertTrue(bridge.contains("resolvePlayerSettingsPolicy(String requestJson)"));
+    assertTrue(projection.contains("LiveOperation.RESOLVE_PLAYER_SETTINGS_POLICY"));
+    assertTrue(projection.contains("SxbOp129ResolvePlayerSettingsPolicyRequestV1T"));
     assertTrue(projection.contains("\"MARKET_RUNTIME\""));
     assertTrue(projection.contains("\"COMPANY\""));
     assertTrue(projection.contains("\"ORDER\""));
     assertTrue(projection.contains("\"PRODUCT_INDEX\""));
     assertTrue(projection.contains("\"TERMINAL_TRADING\""));
     assertTrue(projection.contains("\"COMMODITY_CONTRACT\""));
-    assertTrue(projection.contains("requireExactFields"));
+    assertTrue(projection.contains("encodeSettings(root)"));
     assertTrue(projection.contains("fail-closed"));
     assertTrue(rust.contains("resolve_json"));
     assertTrue(rust.contains("SXB-PLAYER-SETTINGS-OPERATION"));
@@ -1021,18 +1032,18 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/settings/"
                 + "StarsectorCampaignStartConfigurationProjectionV1.java");
 
-    assertTrue(bridge.contains("LIVE_OPERATION_CAMPAIGN_START_CONFIGURATION = 130"));
-    assertTrue(bridge.contains("resolveCampaignStartConfiguration(String requestJson)"));
-    assertTrue(rust.contains("Request::Freeze"));
-    assertTrue(rust.contains("Request::Encode"));
-    assertTrue(rust.contains("Request::Decode"));
-    assertTrue(rust.contains("resolve_valuation_policy"));
+    assertTrue(projection.contains("LiveOperation.CAMPAIGN_START_CONFIGURATION"));
+    assertTrue(projection.contains("SxbOp130CampaignStartConfigurationRequestV1T"));
+    assertTrue(rust.contains("fn resolve_typed"));
+    assertTrue(rust.contains("\"FREEZE\""));
+    assertTrue(rust.contains("\"ENCODE\""));
+    assertTrue(rust.contains("\"DECODE\""));
+    assertTrue(rust.contains("resolve_valuation_policy_typed"));
     assertTrue(rust.contains("CampaignStartConfigurationV1::from_resolved_settings"));
     assertTrue(rustApp.contains("pub fn from_resolved_settings"));
-    assertTrue(rustApp.contains("pub fn encode_canonical_json"));
-    assertTrue(projection.contains("SectorBourseNativeBridge::resolveCampaignStartConfiguration"));
-    assertTrue(projection.contains("requireExactFields"));
-    assertTrue(projection.contains("requireCanonicalEnumSet"));
+    assertTrue(rustApp.contains("pub fn encode_binary"));
+    assertTrue(projection.contains("snapshotRequest("));
+    assertTrue(projection.contains("requireResultOp130"));
     assertFalse(projection.contains("RuntimeSnapshotDigest"));
     assertFalse(projection.contains("computeHash"));
   }
@@ -1238,7 +1249,8 @@ class GameEntryContractTest {
     assertTrue(factory.contains("OPEN_SHORT_LIMIT"));
     assertTrue(factory.contains("CLOSE_SHORT_MARKET"));
     assertTrue(factory.contains("CLOSE_SHORT_LIMIT"));
-    assertTrue(factory.contains("SectorBourseNativeBridge::createCashOrderTicket"));
+    assertTrue(factory.contains("LiveOperation.CREATE_CASH_ORDER_TICKET"));
+    assertTrue(factory.contains("SxbOp134CreateCashOrderTicketRequestV1T"));
     assertFalse(factory.contains("BigDecimal"));
     assertFalse(factory.contains("RoundingMode"));
     assertFalse(factory.contains("switch (ticketType)"));
@@ -1834,16 +1846,15 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("captureManualExport("));
     assertFalse(plugin.contains("writeTextFileToCommon(path, report)"));
     assertFalse(plugin.contains("DiagnosticCommandV1.REPAIR"));
-    assertTrue(bridge.contains("LIVE_OPERATION_RESOLVE_DIAGNOSTICS = 140"));
-    assertTrue(bridge.contains("resolveDiagnostics(String requestJson)"));
+    assertTrue(bridge.contains("LiveOperation.RESOLVE_DIAGNOSTICS"));
     assertTrue(bridge.contains("DiagnosticCommandV1.bindNativeTransport("));
-    assertTrue(command.contains("PARSE_COMMAND"));
-    assertTrue(command.contains("COMMAND_USAGE"));
+    assertTrue(command.contains("SxbDiagnosticReportRequestV1KindV1.ParseCommand"));
+    assertTrue(command.contains("SxbDiagnosticReportRequestV1KindV1.CommandUsage"));
     assertFalse(command.contains("trim().toLowerCase"));
     assertFalse(command.contains("sxb check | sxb dump"));
-    assertTrue(report.contains("RENDER_REPORT"));
+    assertTrue(report.contains("SxbDiagnosticReportRequestV1KindV1.RenderReport"));
     assertFalse(report.contains("persistence_status="));
-    assertTrue(compact.contains("FORMAT_FAILURE"));
+    assertTrue(compact.contains("SxbDiagnosticReportRequestV1KindV1.FormatFailure"));
     assertFalse(compact.contains("SXB1|E="));
     assertFalse(compact.contains("0x100000001b3"));
     assertFalse(report.contains("SAVE_BUDGET_JAVA_CHARS"));
@@ -2018,7 +2029,7 @@ class GameEntryContractTest {
     assertTrue(profile.contains("valuationPolicyHash()"));
     assertTrue(profile.contains("configurationHash()"));
     assertTrue(profile.contains("fromRustValidated"));
-    assertTrue(profile.contains("canonicalJson()"));
+    assertTrue(profile.contains("canonicalSnapshot()"));
     assertFalse(profile.contains("RuntimeSnapshotDigest"));
     assertFalse(profile.contains("computeHash"));
     assertFalse(profile.contains("MAXIMUM_TICKS_PER_DAY"));
@@ -2036,16 +2047,14 @@ class GameEntryContractTest {
     assertFalse(adapter.contains("LiveRuntimeJsonWriteV1"));
     assertFalse(adapter.contains("StrictJson"));
     assertFalse(adapter.contains("EnumSet"));
-    assertTrue(projection.contains("SectorBourseNativeBridge::resolveCampaignStartConfiguration"));
+    assertTrue(projection.contains("LiveOperation.CAMPAIGN_START_CONFIGURATION"));
     assertTrue(projection.contains("OPERATION_FREEZE"));
     assertTrue(projection.contains("OPERATION_ENCODE"));
     assertTrue(projection.contains("OPERATION_DECODE"));
     assertTrue(projection.contains("OPERATION_RESOLVE_VALUATION_POLICY"));
     assertFalse(projection.contains("RuntimeSnapshotDigest"));
     assertTrue(bootstrap.contains("StarsectorCampaignStartSettings.loadCurrent()"));
-    assertTrue(
-        bootstrap.contains(
-            "StarsectorCampaignStartSettings.encodeFrozen(campaignStartConfiguration)"));
+    assertTrue(bootstrap.contains("campaignStartConfiguration.canonicalSnapshot()"));
     assertTrue(
         bootstrap.contains(
             "campaignStartConfiguration.marketRuntimeConfiguration(selected.instrumentId())"));
@@ -3256,7 +3265,7 @@ class GameEntryContractTest {
     assertTrue(settings.contains("WorkspaceId.canonicalForNavigation("));
     assertTrue(
         adapterSettings.contains(
-            "StarsectorTerminalDisplaySettingsResolverV1.INSTANCE.resolve(merged.toString())"));
+            "StarsectorTerminalDisplaySettingsResolverV1.INSTANCE.resolve(toTyped(merged))"));
     assertTrue(
         dialog.contains("WorkspaceId.canonicalForNavigation(displaySettings.initialWorkspace())"));
     assertTrue(dialog.contains("return WorkspaceId.canonicalForNavigation(workspace);"));
@@ -3553,8 +3562,8 @@ class GameEntryContractTest {
 
     assertTrue(bootstrap.contains("StarsectorNpcEquityBootstrapClientV1"));
     assertTrue(bootstrap.contains("economyObserver.observe(sector)"));
-    assertTrue(bootstrap.contains("assembleCompanyDayInitializationJson("));
-    assertTrue(bootstrap.contains("companyDayInitializationJson"));
+    assertTrue(bootstrap.contains("assembleCompanyDayInitialization("));
+    assertTrue(bootstrap.contains("companyDayInitialization"));
     assertTrue(
         bootstrap.contains("CompanyCatalogV1 companyCatalog = CompanyCatalogSettings.load()"));
     assertFalse(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1"));
@@ -3610,7 +3619,7 @@ class GameEntryContractTest {
     assertTrue(bootstrap.contains("campaignStartConfiguration.companyProjectionPolicy()"));
     assertTrue(bootstrap.contains("campaignStartConfiguration.bootstrapFallbackPrice()"));
     assertTrue(bootstrap.contains("economyObserver.observe(sector)"));
-    assertTrue(bootstrap.contains("assembleCompanyDayInitializationJson("));
+    assertTrue(bootstrap.contains("assembleCompanyDayInitialization("));
     assertTrue(bootstrap.contains("Optional.ofNullable(fallback)"));
     assertFalse(bootstrap.contains("StarsectorEconomyCompanyProjectionAdapterV1.INSTANCE.project"));
     assertTrue(dayOpen.contains("CampaignStartConfigurationV1 configuration"));
@@ -3633,7 +3642,7 @@ class GameEntryContractTest {
                 + "StarsectorMarketClockScript.java");
     assertTrue(plugin.contains("ensureMarketClockScript()"));
     assertTrue(plugin.contains("StarsectorMarketClockScript.class"));
-    assertTrue(plugin.contains("observer.prepareObservationJson(authority, closedDay)"));
+    assertTrue(plugin.contains("observer.prepareObservation(authority, closedDay)"));
     assertTrue(
         Files.notExists(
             PROJECT_ROOT.resolve(
@@ -3647,7 +3656,7 @@ class GameEntryContractTest {
                     + "StarsectorMarketClockCatchUpV1.java")));
     assertTrue(script.contains("implements EveryFrameScript"));
     assertTrue(script.contains("RustTradingAuthorityV1"));
-    assertTrue(script.contains("BiFunction<RustTradingAuthorityV1, Long, String>"));
+    assertTrue(script.contains("SxbMarketAdvanceCompanyDayObservationDtoV1T"));
     assertFalse(script.contains("RustCompanyDayObservationSourceV1"));
     assertTrue(script.contains("maximumCatchUpTicksPerFrame"));
     assertTrue(script.contains("StarsectorCampaignTime.tickForCalendar("));
@@ -4060,10 +4069,10 @@ class GameEntryContractTest {
     assertTrue(plugin.contains("new StarsectorMarketDayOpenSource("));
     String restore = methodBody(plugin, "private void restoreRuntimeSession(");
     assertTrue(restore.contains("persistence.restoreIfPresent()"));
-    assertTrue(restore.contains("persistence.bootstrap(freshPlan.requestJson())"));
+    assertTrue(restore.contains("persistence.bootstrap(freshPlan.request())"));
     assertTrue(restore.contains("restoredClient"));
-    assertTrue(restore.contains("restoredClient.readHostRuntimeSnapshot("));
-    assertTrue(restore.contains("campaignStartConfigurationJson()"));
+    assertTrue(restore.contains("frozenConfigurationSnapshot"));
+    assertTrue(restore.contains("readCampaignStartConfigurationSnapshot("));
     assertFalse(restore.contains(".readCommittedHostView("));
     assertTrue(restore.contains("StarsectorCampaignStartSettings.decodeFrozen("));
     assertTrue(restore.contains("RustTradingAuthorityV1.fromLiveRuntimeClient("));
@@ -4181,7 +4190,7 @@ class GameEntryContractTest {
     assertTrue(
         plugin.contains("new StarsectorPublicMarketSignalAdapter(session.campaignEventJournal)"));
     assertTrue(adapter.contains("campaignEventJournal.observationsForSignal(gameDay)"));
-    assertTrue(adapter.contains("assembleProductionPublicMarketSignals"));
+    assertTrue(adapter.contains("LiveOperation.ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS"));
     assertFalse(adapter.contains("ProductionPublicSignalPortV1"));
     assertTrue(
         Files.notExists(
@@ -4221,14 +4230,14 @@ class GameEntryContractTest {
 
   @Test
   void campaignPublicEventsUseRustCommittedFactsInsteadOfJavaRingStorage() throws IOException {
-    String bridge =
+    String signalAdapter =
         read(
-            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
-                + "SectorBourseNativeBridge.java");
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
+                + "StarsectorPublicMarketSignalAdapter.java");
     String client =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/nativebridge/"
-                + "LiveRuntimeClientV1.java");
+                + "LiveRuntimeDomainAdapterV1.java");
     String journal =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
@@ -4238,12 +4247,10 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "SectorBourseModPlugin.java");
 
-    assertTrue(bridge.contains("LIVE_OPERATION_RECORD_PUBLIC_EVENT = 132"));
-    assertTrue(bridge.contains("LIVE_OPERATION_READ_PENDING_PUBLIC_EVENTS = 133"));
-    assertTrue(bridge.contains("LIVE_OPERATION_ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS = 139"));
-    assertTrue(client.contains("recordPublicEvent(String requestJson)"));
-    assertTrue(client.contains("readPendingPublicEvents(long currentDay)"));
-    assertTrue(journal.contains("port.record(requestJson("));
+    assertTrue(client.contains("LiveOperation.RECORD_PUBLIC_EVENT"));
+    assertTrue(client.contains("LiveOperation.READ_PENDING_PUBLIC_EVENTS"));
+    assertTrue(signalAdapter.contains("LiveOperation.ASSEMBLE_PRODUCTION_PUBLIC_MARKET_SIGNALS"));
+    assertTrue(journal.contains("port.record("));
     assertTrue(journal.contains("port.readPending(currentDay)"));
     assertFalse(journal.contains("ArrayDeque"));
     assertFalse(journal.contains("DEFAULT_CAPACITY"));
@@ -4671,7 +4678,7 @@ class GameEntryContractTest {
     String classifier =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
-                + "StarsectorEconomyClassifierAdapter.java");
+                + "StarsectorEconomyTypedWireV1.java");
     String bootstrapClient =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
@@ -4711,9 +4718,13 @@ class GameEntryContractTest {
     assertTrue(companyObserver.contains("StarsectorCompanyDayObservationProjectionV1"));
     assertFalse(companyObserver.contains("coveredMarketIds"));
     assertFalse(companyObserver.contains("shutdownEvidence"));
-    assertTrue(companyDayProjection.contains("ASSEMBLE_COMPANY_DAY_OBSERVATION"));
-    assertTrue(companyDayProjection.contains("ASSEMBLE_COMPANY_DAY_INITIALIZATION"));
-    assertTrue(companyDayProjection.contains("classificationBatchMap"));
+    assertTrue(
+        companyDayProjection.contains(
+            "SxbEconomyObservationAssemblyRequestV1KindV1.AssembleCompanyDayObservation"));
+    assertTrue(
+        companyDayProjection.contains(
+            "SxbEconomyObservationAssemblyRequestV1KindV1.AssembleCompanyDayInitialization"));
+    assertTrue(companyDayProjection.contains("toCompanyClassificationBatch"));
     assertTrue(companyDayProjection.contains("bootstrapFallback"));
     assertTrue(
         Files.notExists(
@@ -4725,8 +4736,8 @@ class GameEntryContractTest {
             PROJECT_ROOT.resolve(
                 "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/observation/"
                     + "StarsectorEconomyMetricAllocationProjectionV1.java")));
-    assertTrue(bootstrapClient.contains("operation\", \"PLAN\""));
-    assertTrue(bootstrapClient.contains("operation\", \"FALLBACK\""));
+    assertTrue(bootstrapClient.contains("SxbNpcEquityBootstrapPlanRequestV1KindV1.Plan"));
+    assertTrue(bootstrapClient.contains("SxbNpcEquityBootstrapPlanRequestV1KindV1.Fallback"));
     assertTrue(projectionAdapter.contains("permanentDamageMinorUnits"));
     assertTrue(projectionAdapter.contains("restartCostMinorUnits"));
     assertTrue(rustApplication.contains("NpcEquityBootstrapDisruptionEvidenceV1"));
@@ -4742,7 +4753,7 @@ class GameEntryContractTest {
     assertFalse(freshBootstrap.contains("StarsectorCompanyObservationFactoryV1"));
     assertFalse(freshBootstrap.contains("completeObservation("));
     assertFalse(freshBootstrap.contains("shutdownEvidence"));
-    assertTrue(freshBootstrap.contains("assembleCompanyDayInitializationJson("));
+    assertTrue(freshBootstrap.contains("assembleCompanyDayInitialization("));
     assertTrue(freshBootstrap.contains("Optional.ofNullable(fallback)"));
     assertFalse(economySnapshot.contains("completeObservation("));
     assertTrue(marketOpen.contains("bootstrapClient"));

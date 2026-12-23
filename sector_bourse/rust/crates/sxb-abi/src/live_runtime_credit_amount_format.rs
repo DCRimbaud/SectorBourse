@@ -10,7 +10,7 @@ const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct FormatRequest {
+pub(crate) struct FormatRequest {
     minor_units: i64,
     abbreviate_large_amounts: bool,
     mode: String,
@@ -18,7 +18,7 @@ struct FormatRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct FormatResult {
+pub(crate) struct FormatResult {
     schema_version: u32,
     status: &'static str,
     text: Option<String>,
@@ -36,14 +36,8 @@ impl FormatResult {
     }
 }
 
-pub(crate) fn format_json(source: &str) -> String {
-    if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
-        return serialize(FormatResult::invalid("SXB-FORMAT-CAPACITY"));
-    }
-    let request: FormatRequest = match serde_json::from_str(source) {
-        Ok(request) => request,
-        Err(_) => return serialize(FormatResult::invalid("SXB-FORMAT-REQUEST")),
-    };
+pub(crate) fn format_typed(request: FormatRequest) -> FormatResult {
+    let serialize = |value: FormatResult| value;
     let mode = match request.mode.as_str() {
         "COMPACT" => CreditAmountFormatModeV1::Compact,
         "COMPACT_CREDITS" => CreditAmountFormatModeV1::CompactCredits,
@@ -62,11 +56,31 @@ pub(crate) fn format_json(source: &str) -> String {
     })
 }
 
+#[cfg(test)]
+pub(crate) fn format_json(source: &str) -> String {
+    if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
+        return serialize(FormatResult::invalid("SXB-FORMAT-CAPACITY"));
+    }
+    let request: FormatRequest = match serde_json::from_str(source) {
+        Ok(request) => request,
+        Err(_) => return serialize(FormatResult::invalid("SXB-FORMAT-REQUEST")),
+    };
+    serialize(format_typed(request))
+}
+
+#[cfg(test)]
 fn serialize(result: FormatResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"text\":null,\"diagnosticCode\":\"SXB-FORMAT-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_credit_amount_format.rs
+#[path = "wire_generated/live_runtime_credit_amount_format.rs"]
+mod _sxb_wire_generated_live_runtime_credit_amount_format;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_credit_amount_format::*;
+// @sxb-wire-bindings-end live_runtime_credit_amount_format.rs
 
 #[cfg(test)]
 mod tests {

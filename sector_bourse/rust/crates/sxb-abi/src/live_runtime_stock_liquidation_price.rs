@@ -51,6 +51,48 @@ impl EstimateResult {
     }
 }
 
+fn estimate_typed(request: EstimateRequest) -> EstimateResult {
+    let serialize = |value: EstimateResult| value;
+    let mut positions = Vec::with_capacity(request.positions.len());
+    for position in request.positions {
+        match StockRiskLiquidationPositionInputV1::new(
+            position.instrument_id,
+            position.is_long,
+            position.mark_price_raw,
+            position.risk_notional_minor_units,
+            position.liquidation_margin_minor_units,
+        ) {
+            Ok(position) => positions.push(position),
+            Err(error) => return serialize(EstimateResult::invalid(error.diagnostic_code())),
+        }
+    }
+    let snapshot = match StockRiskLiquidationSnapshotInputV1::new(
+        request.margin_equity_minor_units,
+        request.liquidation_margin_minor_units,
+        request.requires_liquidation,
+        positions,
+    ) {
+        Ok(snapshot) => snapshot,
+        Err(error) => return serialize(EstimateResult::invalid(error.diagnostic_code())),
+    };
+    match estimate_stock_liquidation_price(&snapshot, &request.instrument_id) {
+        Ok(Some(price)) => serialize(EstimateResult {
+            schema_version: SCHEMA_VERSION,
+            status: "ESTIMATED",
+            estimated_liquidation_price_raw: Some(price.raw()),
+            diagnostic_code: None,
+        }),
+        Ok(None) => serialize(EstimateResult {
+            schema_version: SCHEMA_VERSION,
+            status: "UNAVAILABLE",
+            estimated_liquidation_price_raw: None,
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(EstimateResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn estimate_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(EstimateResult::invalid("SXB-RISK-LIQUIDATION-CAPACITY"));
@@ -98,11 +140,19 @@ pub(crate) fn estimate_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: EstimateResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"estimatedLiquidationPriceRaw\":null,\"diagnosticCode\":\"SXB-RISK-LIQUIDATION-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_stock_liquidation_price.rs
+#[path = "wire_generated/live_runtime_stock_liquidation_price.rs"]
+mod _sxb_wire_generated_live_runtime_stock_liquidation_price;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_stock_liquidation_price::*;
+// @sxb-wire-bindings-end live_runtime_stock_liquidation_price.rs
 
 #[cfg(test)]
 mod tests {

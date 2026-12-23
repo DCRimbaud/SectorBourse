@@ -39,7 +39,6 @@ import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagno
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorDiagnosticIncidentSessionV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketClockScript;
 import org.sectorbourse.adapters.starsector.market.StarsectorMonthlyDividendIncomeListenerV1;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustHostRuntimePersistenceV1;
 import org.sectorbourse.adapters.starsector.observation.GamePublicEventObservation;
 import org.sectorbourse.adapters.starsector.observation.StarsectorCampaignEventJournalV1;
@@ -48,6 +47,13 @@ import org.sectorbourse.contracts.persistence.PersistenceSaveEventV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionModeV1;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T;
+import sxb.protocol.SxbOp144OpenDiagnosticSessionResultV1T;
+import sxb.protocol.SxbOp147CloseDiagnosticSessionResultV1T;
 
 class CampaignSessionOwnerTest {
   private SectorAPI previousSector;
@@ -412,7 +418,7 @@ class CampaignSessionOwnerTest {
                       ? Optional.ofNullable(session.rustTradingAuthority)
                       : Optional.empty(),
               1,
-              (authority, closedDay) -> "{}",
+              (authority, closedDay) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
               () -> {},
               () -> SectorBourseModPlugin.isCampaignSessionCurrent(session));
       session.marketClockScript = script;
@@ -480,32 +486,34 @@ class CampaignSessionOwnerTest {
             new Class<?>[] {transportType},
             (proxy, method, arguments) -> {
               if ("open".equals(method.getName())) {
-                Map<String, Object> result = new LinkedHashMap<String, Object>();
-                result.put("sessionId", "session-pending-close");
-                result.put("rootPath", "C:\\diag");
-                result.put("storeMaxFiles", 32L);
-                result.put("storeMaxBytes", 16_777_216L);
-                result.put("flightCapacity", 512L);
-                result.put("actionRingCapacity", 256L);
-                Map<String, Object> envelope = new LinkedHashMap<String, Object>();
-                envelope.put("status", "OPENED");
-                envelope.put("diagnosticCode", null);
-                envelope.put("diagnostic", null);
-                envelope.put("handleId", Long.valueOf(handleId));
-                envelope.put("result", result);
-                return LiveRuntimeJsonWriteV1.write(envelope);
+                SxbOp144OpenDiagnosticSessionResultV1T result =
+                    new SxbOp144OpenDiagnosticSessionResultV1T();
+                result.setSessionId("session-pending-close");
+                result.setRootPath("C:\\diag");
+                result.setStoreMaxFiles(32L);
+                result.setStoreMaxBytes(16_777_216L);
+                result.setFlightCapacity(512L);
+                result.setActionRingCapacity(256L);
+                ResponseEnvelopeV1T response =
+                    GeneratedLiveOperationBindingsV1.response(
+                        LiveOperation.OPEN_DIAGNOSTIC_SESSION, LiveStatus.OPENED, null, result);
+                response.setHasHandleId(true);
+                response.setHandleId(handleId);
+                return response;
               }
               if ("close".equals(method.getName())) {
                 if (closeCalls.incrementAndGet() == 1) {
                   throw new IllegalStateException("simulated close transport failure");
                 }
-                Map<String, Object> envelope = new LinkedHashMap<String, Object>();
-                envelope.put("status", "CLOSED");
-                envelope.put("diagnosticCode", null);
-                envelope.put("diagnostic", null);
-                envelope.put("handleId", Long.valueOf(handleId));
-                envelope.put("result", null);
-                return LiveRuntimeJsonWriteV1.write(envelope);
+                ResponseEnvelopeV1T response =
+                    GeneratedLiveOperationBindingsV1.response(
+                        LiveOperation.CLOSE_DIAGNOSTIC_SESSION,
+                        LiveStatus.CLOSED,
+                        null,
+                        new SxbOp147CloseDiagnosticSessionResultV1T());
+                response.setHasHandleId(true);
+                response.setHandleId(handleId);
+                return response;
               }
               throw new UnsupportedOperationException(method.getName());
             });

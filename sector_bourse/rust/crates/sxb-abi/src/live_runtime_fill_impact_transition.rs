@@ -14,7 +14,9 @@ const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-FILL-IMPACT-REQUEST";
 const POLICY_DIAGNOSTIC: &str = "SXB-FILL-IMPACT-POLICY";
 const INPUT_DIAGNOSTIC: &str = "SXB-FILL-IMPACT-INPUT";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-FILL-IMPACT-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-FILL-IMPACT-SERIALIZE";
 
 type Diagnostic = &'static str;
@@ -135,6 +137,15 @@ impl Response {
     }
 }
 
+fn evaluate_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    match evaluate(request) {
+        Ok(state) => serialize(Response::transitioned(&state)),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -182,6 +193,7 @@ fn evaluate(request: Request) -> ApiResult<ImpactState> {
         .map_err(|_| INPUT_DIAGNOSTIC)
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -193,6 +205,13 @@ fn serialize(response: Response) -> String {
 fn rate(minor_units: i64) -> ApiResult<RateBps> {
     RateBps::from_minor_units(minor_units).map_err(|_| INPUT_DIAGNOSTIC)
 }
+
+// @sxb-wire-bindings-begin live_runtime_fill_impact_transition.rs
+#[path = "wire_generated/live_runtime_fill_impact_transition.rs"]
+mod _sxb_wire_generated_live_runtime_fill_impact_transition;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_fill_impact_transition::*;
+// @sxb-wire-bindings-end live_runtime_fill_impact_transition.rs
 
 #[cfg(test)]
 mod tests {

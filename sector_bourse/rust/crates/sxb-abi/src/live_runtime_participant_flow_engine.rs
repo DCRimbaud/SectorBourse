@@ -138,6 +138,59 @@ impl From<ParticipantFlowMetricsV1> for MetricsView {
     }
 }
 
+fn project_typed(request: FlowRequest) -> FlowResponse {
+    let serialize = |value: FlowResponse| value;
+    let fact = ParticipantFlowProjectionFactV1 {
+        open: ParticipantFlowOpenFactV1 {
+            input_hash: request.open.input_hash,
+            instrument_id: request.open.instrument_id,
+            day_id: request.open.day_id,
+            retail_participation_ppm: request.open.retail_participation_ppm,
+            institution_participation_ppm: request.open.institution_participation_ppm,
+            faction_participation_ppm: request.open.faction_participation_ppm,
+        },
+        state: ParticipantFlowStateFactV1 {
+            retail_attention_ppm: request.state.retail_attention_ppm,
+            retail_sentiment_ppm: request.state.retail_sentiment_ppm,
+            institution_valuation_gap_ppm: request.state.institution_valuation_gap_ppm,
+            institution_target_exposure_ppm: request.state.institution_target_exposure_ppm,
+            institution_rebalance_rate_ppm: request.state.institution_rebalance_rate_ppm,
+            faction_budget_units: request.state.faction_budget_units,
+            faction_strategic_target_ppm: request.state.faction_strategic_target_ppm,
+            faction_strategic_pressure_bps: request.state.faction_strategic_pressure_bps,
+        },
+        policy: ParticipantFlowPolicyFactV1 {
+            policy_hash: request.policy.policy_hash,
+            retail_sentiment_weight_ppm: request.policy.retail_sentiment_weight_ppm,
+            institution_rebalance_weight_ppm: request.policy.institution_rebalance_weight_ppm,
+            faction_activation_weight_ppm: request.policy.faction_activation_weight_ppm,
+            retail_pressure_weight_bps: request.policy.retail_pressure_weight_bps,
+            institution_pressure_weight_bps: request.policy.institution_pressure_weight_bps,
+            faction_pressure_weight_bps: request.policy.faction_pressure_weight_bps,
+            pressure_cap_bps: request.policy.pressure_cap_bps,
+            base_liquidity_stress_ppm: request.policy.base_liquidity_stress_ppm,
+            retail_stress_weight_ppm: request.policy.retail_stress_weight_ppm,
+            institution_stress_weight_ppm: request.policy.institution_stress_weight_ppm,
+            faction_stress_weight_ppm: request.policy.faction_stress_weight_ppm,
+            stress_cap_ppm: request.policy.stress_cap_ppm,
+            institution_rebalance_rate_cap_ppm: request.policy.institution_rebalance_rate_cap_ppm,
+            faction_budget_cap_units: request.policy.faction_budget_cap_units,
+        },
+        event: request.event.map(|event| ParticipantFlowEventFactV1 {
+            attention_delta_ppm: event.attention_delta_ppm,
+            pressure_delta_bps: event.pressure_delta_bps,
+            faction_activation_ppm: event.faction_activation_ppm,
+        }),
+        tick: request.tick,
+        synthetic_activity_units: request.synthetic_activity_units,
+    };
+    match project_participant_flow(&fact) {
+        Ok(metrics) => serialize(FlowResponse::projected(metrics.into())),
+        Err(error) => serialize(FlowResponse::invalid(diagnostic_code(error))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(FlowResponse::invalid("SXB-PARTICIPANT-FLOW-CAPACITY"));
@@ -202,11 +255,19 @@ fn diagnostic_code(error: ParticipantFlowProjectionErrorV1) -> &'static str {
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize(response: FlowResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PARTICIPANT-FLOW-SERIALIZE\",\"metrics\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_flow_engine.rs
+#[path = "wire_generated/live_runtime_participant_flow_engine.rs"]
+mod _sxb_wire_generated_live_runtime_participant_flow_engine;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_flow_engine::*;
+// @sxb-wire-bindings-end live_runtime_participant_flow_engine.rs
 
 #[cfg(test)]
 mod tests {

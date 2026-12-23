@@ -81,7 +81,7 @@ pub fn encode_order_snapshot(snapshot: &RuntimeCashOrderSnapshotV1) -> Result<St
     Ok(result)
 }
 
-fn canonical_encoding_version(snapshot: &RuntimeCashOrderSnapshotV1) -> u32 {
+pub(crate) fn canonical_encoding_version(snapshot: &RuntimeCashOrderSnapshotV1) -> u32 {
     if snapshot
         .reservations()
         .iter()
@@ -101,7 +101,7 @@ fn canonical_encoding_version(snapshot: &RuntimeCashOrderSnapshotV1) -> u32 {
     }
 }
 
-fn has_advanced_payload(snapshot: &RuntimeCashOrderSnapshotV1) -> bool {
+pub(crate) fn has_advanced_payload(snapshot: &RuntimeCashOrderSnapshotV1) -> bool {
     snapshot.advanced_clock_moment() > 0
         || snapshot.advanced_scheduler_state().is_some()
         || snapshot

@@ -50,7 +50,7 @@ struct PlanResponse {
     schema_version: u32,
     status: &'static str,
     diagnostic_code: Option<&'static str>,
-    body_json: Option<String>,
+    body: Option<ReplacementBody>,
 }
 
 impl PlanResponse {
@@ -59,7 +59,7 @@ impl PlanResponse {
             schema_version: SCHEMA_VERSION,
             status: "INVALID_INPUT",
             diagnostic_code: Some(diagnostic_code),
-            body_json: None,
+            body: None,
         }
     }
 }
@@ -85,6 +85,56 @@ struct ComponentView {
     weight_ppm: i64,
 }
 
+fn plan_typed(request: PlanRequest) -> PlanResponse {
+    let serialize = |value: PlanResponse| value;
+    let companies = match request
+        .companies
+        .into_iter()
+        .map(prepare_company)
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(companies) => companies,
+        Err(error) => return serialize(PlanResponse::invalid(error.diagnostic_code())),
+    };
+    let policy = ProductIndexPolicyV1 {
+        composite_enabled: request.policy.composite_enabled,
+        industry_enabled: request.policy.industry_enabled,
+        faction_read_only_enabled: request.policy.faction_read_only_enabled,
+        minimum_group_components: request.policy.minimum_group_components,
+        maximum_industry_indices: request.policy.maximum_industry_indices,
+        maximum_faction_indices: request.policy.maximum_faction_indices,
+    };
+    let definitions = match plan_product_index_definitions(policy, &companies) {
+        Ok(definitions) => definitions,
+        Err(error) => return serialize(PlanResponse::invalid(error.diagnostic_code())),
+    };
+    let body = ReplacementBody {
+        indices: definitions
+            .into_iter()
+            .map(|definition| IndexView {
+                index_id: definition.index_id,
+                display_name_key: definition.display_name_key,
+                kind: definition.kind.as_str(),
+                components: definition
+                    .components
+                    .into_iter()
+                    .map(|component| ComponentView {
+                        instrument_id: component.instrument_id,
+                        weight_ppm: component.weight_ppm,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    };
+    serialize(PlanResponse {
+        schema_version: SCHEMA_VERSION,
+        status: "PLANNED",
+        diagnostic_code: None,
+        body: Some(body),
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn plan_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(PlanResponse::invalid("SXB-PRODUCT-INDEX-PLANNER-CAPACITY"));
@@ -132,15 +182,11 @@ pub(crate) fn plan_json(source: &str) -> String {
             })
             .collect(),
     };
-    let body_json = match serde_json::to_string(&body) {
-        Ok(body_json) => body_json,
-        Err(_) => return serialize(PlanResponse::invalid("SXB-PRODUCT-INDEX-PLANNER-SERIALIZE")),
-    };
     serialize(PlanResponse {
         schema_version: SCHEMA_VERSION,
         status: "PLANNED",
         diagnostic_code: None,
-        body_json: Some(body_json),
+        body: Some(body),
     })
 }
 
@@ -168,11 +214,19 @@ fn prepare_company(
     })
 }
 
+#[cfg(test)]
 fn serialize(response: PlanResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
-        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PRODUCT-INDEX-PLANNER-SERIALIZE\",\"bodyJson\":null}".to_owned()
+        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PRODUCT-INDEX-PLANNER-SERIALIZE\",\"body\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_product_index_definition_planner.rs
+#[path = "wire_generated/live_runtime_product_index_definition_planner.rs"]
+mod _sxb_wire_generated_live_runtime_product_index_definition_planner;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_product_index_definition_planner::*;
+// @sxb-wire-bindings-end live_runtime_product_index_definition_planner.rs
 
 #[cfg(test)]
 mod tests {
@@ -189,7 +243,7 @@ mod tests {
             r#"{"policy":{"compositeEnabled":true,"industryEnabled":true,"factionReadOnlyEnabled":true,"minimumGroupComponents":2,"maximumIndustryIndices":12,"maximumFactionIndices":8},"companies":[{"companyId":"company.alpha","normalizedSector":"refining","factionId":"faction-a","listed":true,"marketExistence":"PRESENT","instrumentLifecycle":"ACTIVE","observationQuality":"VALID","hasBlockers":false,"economicFlowProxy":100}]}"#,
         ));
         assert_eq!(response["status"], "PLANNED");
-        let body = parse(response["bodyJson"].as_str().expect("body"));
+        let body = &response["body"];
         assert_eq!(1, body["indices"].as_array().expect("indices").len());
         assert_eq!(body["indices"][0]["indexId"], "sxb-composite");
         assert_eq!(body["indices"][0]["kind"], "COMPOSITE");
@@ -216,6 +270,6 @@ mod tests {
             duplicate["diagnosticCode"],
             "SXB-PRODUCT-INDEX-DUPLICATE-INSTRUMENT"
         );
-        assert!(duplicate["bodyJson"].is_null());
+        assert!(duplicate["body"].is_null());
     }
 }

@@ -1,211 +1,163 @@
 /*
- * 职责：把订单方向、整手、数量、最大可买上限与现金预占参数转发给无状态 Rust ABI143，
- * 并严格解析数量规则、现金预占明细和最大可买整手数量。
- * 边界：只做字段映射、严格 JSON 校验与不可变 DTO 构造，不在 Java 执行数量规则、冲击、
- * 费用或最大可买数量计算。
- * 失败语义：Rust 拒绝转为 IllegalArgumentException；原生不可用、畸形响应或字段不一致
- * 一律以 IllegalStateException fail closed。
+ * 职责：把订单方向、整手、数量、最大可买上限与现金预占映射为 ABI143 typed DTO。
+ * 边界：只复制字段和校验协议/DTO；不在 Java 执行数量、冲击、费用或最大可买计算。
+ * 失败语义：Rust 拒绝转为 IllegalArgumentException；畸形响应或字段不一致 fail closed。
  */
 package org.sectorbourse.adapters.starsector.trading;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp143ProjectOrderTicketQuantityRequestV1T;
+import sxb.protocol.SxbOp143ProjectOrderTicketQuantityResultV1T;
+import sxb.protocol.SxbOrderTicketQuantityCashReservationOutputV1T;
+import sxb.protocol.SxbOrderTicketQuantityCashReservationRequestV1T;
 
 /** 订单票据数量规则与现金买入预占的 Starsector Rust 端口。 */
 public final class OrderTicketQuantityProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "schemaVersion",
-                  "status",
-                  "minimumQuantityUnits",
-                  "quantityStepUnits",
-                  "requestedQuantityValid",
-                  "normalizedQuantityUnits",
-                  "boundedMaximumBuyQuantityUnits",
-                  "cashReservation",
-                  "maximumAffordableCashBuyQuantityUnits",
-                  "diagnosticCode")));
-  private static final Set<String> CASH_RESERVATION_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "principalMinorUnits", "feeMinorUnits", "impactMinorUnits", "totalMinorUnits")));
+  @FunctionalInterface
+  interface Delivery {
+    ResponseEnvelopeV1T invoke(SxbOp143ProjectOrderTicketQuantityRequestV1T request);
+  }
 
   /** 进程内默认 ABI143 原生入口。 */
   public static final OrderTicketQuantityProjectionV1 INSTANCE =
-      new OrderTicketQuantityProjectionV1(SectorBourseNativeBridge::projectOrderTicketQuantity);
+      new OrderTicketQuantityProjectionV1(
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PROJECT_ORDER_TICKET_QUANTITY,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "order-ticket-quantity"));
 
-  private final UnaryOperator<String> nativeCall;
+  private final Delivery delivery;
 
-  OrderTicketQuantityProjectionV1(UnaryOperator<String> nativeCall) {
-    this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
+  OrderTicketQuantityProjectionV1(Delivery delivery) {
+    this.delivery = Objects.requireNonNull(delivery, "delivery");
   }
 
-  /**
-   * 投影一笔票据的数量规则和可选现金预占结果。
-   *
-   * @param side 买卖方向
-   * @param lotSizeUnits 正数整手股数
-   * @param quantityUnits 当前输入或配置数量
-   * @param rawMaximumUnits 可选的后端或保证金原始最大可买数量
-   * @param cashReservation 可选现金买入预占输入
-   * @return Rust 已校验的数量规则与预占投影
-   */
   public ProjectionV1 project(
       OrderSide side,
       long lotSizeUnits,
       long quantityUnits,
       Long rawMaximumUnits,
       CashReservationInputV1 cashReservation) {
-    Objects.requireNonNull(side, "side");
-    return parseResponse(
-        nativeCall.apply(
-            requestJson(side, lotSizeUnits, quantityUnits, rawMaximumUnits, cashReservation)));
+    SxbOp143ProjectOrderTicketQuantityRequestV1T request =
+        encodeRequest(side, lotSizeUnits, quantityUnits, rawMaximumUnits, cashReservation);
+    final ResponseEnvelopeV1T response;
+    try {
+      response = Objects.requireNonNull(delivery.invoke(request), "order ticket quantity response");
+    } catch (RuntimeException | LinkageError failure) {
+      throw new IllegalStateException("order ticket quantity native call failed", failure);
+    }
+    return parseResponse(response);
   }
 
-  static String requestJson(
+  static SxbOp143ProjectOrderTicketQuantityRequestV1T encodeRequest(
       OrderSide side,
       long lotSizeUnits,
       long quantityUnits,
       Long rawMaximumUnits,
       CashReservationInputV1 cashReservation) {
     Objects.requireNonNull(side, "side");
-    StringBuilder request =
-        new StringBuilder(384)
-            .append("{\"schemaVersion\":1,\"side\":\"")
-            .append(side == OrderSide.BUY ? "BUY" : "SELL")
-            .append("\",\"lotSizeUnits\":")
-            .append(lotSizeUnits)
-            .append(",\"quantityUnits\":")
-            .append(quantityUnits)
-            .append(",\"rawMaximumUnits\":")
-            .append(rawMaximumUnits == null ? "null" : rawMaximumUnits.toString())
-            .append(",\"cashReservation\":");
-    if (cashReservation == null) {
-      request.append("null");
-    } else {
-      appendCashReservation(request, cashReservation);
+    SxbOp143ProjectOrderTicketQuantityRequestV1T request =
+        new SxbOp143ProjectOrderTicketQuantityRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setSide(side == OrderSide.BUY ? "BUY" : "SELL");
+    request.setLotSizeUnits(lotSizeUnits);
+    request.setQuantityUnits(quantityUnits);
+    request.setHasRawMaximumUnits(rawMaximumUnits != null);
+    if (rawMaximumUnits != null) {
+      request.setRawMaximumUnits(rawMaximumUnits.longValue());
     }
-    return request.append('}').toString();
+    if (cashReservation != null) {
+      SxbOrderTicketQuantityCashReservationRequestV1T financing =
+          new SxbOrderTicketQuantityCashReservationRequestV1T();
+      financing.setPolicyId(cashReservation.policyId);
+      financing.setBasePriceRaw(cashReservation.basePriceRaw);
+      financing.setBaseVolumeAtOpenUnits(cashReservation.baseVolumeAtOpenUnits);
+      financing.setInventoryPressureBpsMinorUnits(cashReservation.inventoryPressureBpsMinorUnits);
+      financing.setImpactAmplitudeBpsMinorUnits(cashReservation.impactAmplitudeBpsMinorUnits);
+      financing.setImpactBufferBpsMinorUnits(cashReservation.impactBufferBpsMinorUnits);
+      financing.setPriceBufferBpsMinorUnits(cashReservation.priceBufferBpsMinorUnits);
+      financing.setFeeRateBpsMinorUnits(cashReservation.feeRateBpsMinorUnits);
+      financing.setMinimumFeeMinorUnits(cashReservation.minimumFeeMinorUnits);
+      financing.setHasSpendableCashMinorUnits(cashReservation.spendableCashMinorUnits != null);
+      if (cashReservation.spendableCashMinorUnits != null) {
+        financing.setSpendableCashMinorUnits(cashReservation.spendableCashMinorUnits.longValue());
+      }
+      request.setCashReservation(financing);
+    }
+    return request;
   }
 
-  private static void appendCashReservation(
-      StringBuilder request, CashReservationInputV1 financing) {
-    request
-        .append("{\"policyId\":")
-        .append(quoted(financing.policyId))
-        .append(",\"basePriceRaw\":")
-        .append(financing.basePriceRaw)
-        .append(",\"baseVolumeAtOpenUnits\":")
-        .append(financing.baseVolumeAtOpenUnits)
-        .append(",\"inventoryPressureBpsMinorUnits\":")
-        .append(financing.inventoryPressureBpsMinorUnits)
-        .append(",\"impactAmplitudeBpsMinorUnits\":")
-        .append(financing.impactAmplitudeBpsMinorUnits)
-        .append(",\"impactBufferBpsMinorUnits\":")
-        .append(financing.impactBufferBpsMinorUnits)
-        .append(",\"priceBufferBpsMinorUnits\":")
-        .append(financing.priceBufferBpsMinorUnits)
-        .append(",\"feeRateBpsMinorUnits\":")
-        .append(financing.feeRateBpsMinorUnits)
-        .append(",\"minimumFeeMinorUnits\":")
-        .append(financing.minimumFeeMinorUnits)
-        .append(",\"spendableCashMinorUnits\":")
-        .append(
-            financing.spendableCashMinorUnits == null
-                ? "null"
-                : financing.spendableCashMinorUnits.toString())
-        .append('}');
-  }
-
-  static ProjectionV1 parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("order ticket quantity response is null");
-    }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("order ticket quantity response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("order ticket quantity response fields are not canonical");
-    }
-    if (requireLong(root, "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("order ticket quantity response schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty()) {
+  static ProjectionV1 parseResponse(ResponseEnvelopeV1T response) {
+    Objects.requireNonNull(response, "order ticket quantity response");
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.isEmpty()) {
+        diagnostic = response.getDiagnostic();
+      }
+      if (diagnostic == null || diagnostic.isEmpty()) {
         throw new IllegalStateException("order ticket quantity failure payload is inconsistent");
       }
-      for (String field : RESULT_FIELDS) {
-        if (!field.equals("schemaVersion")
-            && !field.equals("status")
-            && !field.equals("diagnosticCode")
-            && root.get(field) != null) {
-          throw new IllegalStateException("order ticket quantity failure payload exposes values");
-        }
-      }
-      throw new IllegalArgumentException((String) diagnostic);
+      throw new IllegalArgumentException(diagnostic);
     }
-    if (!"PROJECTED".equals(status) || diagnostic != null) {
+    if (response.getStatus() != LiveStatus.PROJECTED || response.getDiagnosticCode() != null) {
       throw new IllegalStateException("order ticket quantity response status is inconsistent");
     }
-    long minimumQuantityUnits = requirePositiveProjectedLong(root, "minimumQuantityUnits");
-    long quantityStepUnits = requirePositiveProjectedLong(root, "quantityStepUnits");
-    if (!(root.get("requestedQuantityValid") instanceof Boolean)) {
-      throw new IllegalStateException("order ticket quantity validity flag is missing");
+    SxbOp143ProjectOrderTicketQuantityResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp143(response);
+    if (!result.getHasMinimumQuantityUnits()
+        || !result.getHasQuantityStepUnits()
+        || !result.getHasRequestedQuantityValid()
+        || !result.getHasNormalizedQuantityUnits()) {
+      throw new IllegalStateException("order ticket quantity required fields are missing");
     }
-    boolean requestedQuantityValid = ((Boolean) root.get("requestedQuantityValid")).booleanValue();
-    long normalizedQuantityUnits = requirePositiveProjectedLong(root, "normalizedQuantityUnits");
-    Long boundedMaximumBuyQuantityUnits =
-        optionalProjectedLong(root, "boundedMaximumBuyQuantityUnits");
-    EstimateV1 cashReservation = parseCashReservation(root.get("cashReservation"));
-    Long maximumAffordableCashBuyQuantityUnits =
-        optionalProjectedLong(root, "maximumAffordableCashBuyQuantityUnits");
+    long minimum = positiveProjectedLong(result.getMinimumQuantityUnits(), "minimumQuantityUnits");
+    long step = positiveProjectedLong(result.getQuantityStepUnits(), "quantityStepUnits");
+    long normalized =
+        positiveProjectedLong(result.getNormalizedQuantityUnits(), "normalizedQuantityUnits");
+    Long bounded =
+        result.getHasBoundedMaximumBuyQuantityUnits()
+            ? optionalProjectedLong(
+                result.getBoundedMaximumBuyQuantityUnits(), "boundedMaximumBuyQuantityUnits")
+            : null;
+    EstimateV1 cashReservation = mapCashReservation(result.getCashReservation());
+    Long maximumAffordable =
+        result.getHasMaximumAffordableCashBuyQuantityUnits()
+            ? optionalProjectedLong(
+                result.getMaximumAffordableCashBuyQuantityUnits(),
+                "maximumAffordableCashBuyQuantityUnits")
+            : null;
     return new ProjectionV1(
-        minimumQuantityUnits,
-        quantityStepUnits,
-        requestedQuantityValid,
-        normalizedQuantityUnits,
-        boundedMaximumBuyQuantityUnits,
+        minimum,
+        step,
+        result.getRequestedQuantityValid(),
+        normalized,
+        bounded,
         cashReservation,
-        maximumAffordableCashBuyQuantityUnits);
+        maximumAffordable);
   }
 
-  private static EstimateV1 parseCashReservation(Object value) {
-    if (value == null) {
+  private static EstimateV1 mapCashReservation(
+      SxbOrderTicketQuantityCashReservationOutputV1T source) {
+    if (source == null) {
       return null;
     }
-    if (!(value instanceof Map<?, ?>)) {
-      throw new IllegalStateException("order ticket cash reservation is not an object");
-    }
-    @SuppressWarnings("unchecked")
-    Map<String, Object> cash = (Map<String, Object>) value;
-    if (!cash.keySet().equals(CASH_RESERVATION_FIELDS)) {
-      throw new IllegalStateException("order ticket cash reservation fields are not canonical");
-    }
-    long principal = requireNonNegativeLong(cash, "principalMinorUnits");
-    long fee = requireNonNegativeLong(cash, "feeMinorUnits");
-    long impact = requireNonNegativeLong(cash, "impactMinorUnits");
-    long total = requireNonNegativeLong(cash, "totalMinorUnits");
+    long principal = nonNegative(source.getPrincipalMinorUnits(), "principalMinorUnits");
+    long fee = nonNegative(source.getFeeMinorUnits(), "feeMinorUnits");
+    long impact = nonNegative(source.getImpactMinorUnits(), "impactMinorUnits");
+    long total = nonNegative(source.getTotalMinorUnits(), "totalMinorUnits");
     try {
       long expected = Math.addExact(Math.addExact(principal, fee), impact);
       if (expected != total) {
@@ -217,41 +169,23 @@ public final class OrderTicketQuantityProjectionV1 {
     return new EstimateV1(principal, fee, impact, total);
   }
 
-  private static long requirePositiveProjectedLong(Map<String, Object> root, String field) {
-    long value = requireLong(root, field);
+  private static long positiveProjectedLong(long value, String label) {
     if (value <= 0L || value > TerminalTradingSettingsV1.MAX_ORDER_QUANTITY) {
-      throw new IllegalStateException("order ticket quantity field is outside range: " + field);
+      throw new IllegalStateException("order ticket quantity field is outside range: " + label);
     }
     return value;
   }
 
-  private static Long optionalProjectedLong(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (value == null) {
-      return null;
+  private static Long optionalProjectedLong(long value, String label) {
+    if (value < 0L || value > TerminalTradingSettingsV1.MAX_ORDER_QUANTITY) {
+      throw new IllegalStateException("order ticket quantity field is outside range: " + label);
     }
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("order ticket quantity field is not an integer: " + field);
-    }
-    long result = ((Long) value).longValue();
-    if (result < 0L || result > TerminalTradingSettingsV1.MAX_ORDER_QUANTITY) {
-      throw new IllegalStateException("order ticket quantity field is outside range: " + field);
-    }
-    return Long.valueOf(result);
+    return Long.valueOf(value);
   }
 
-  private static long requireLong(Map<String, Object> root, String field) {
-    Object value = root.get(field);
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("order ticket quantity field is not an integer: " + field);
-    }
-    return ((Long) value).longValue();
-  }
-
-  private static long requireNonNegativeLong(Map<String, Object> root, String field) {
-    long value = requireLong(root, field);
+  private static long nonNegative(long value, String label) {
     if (value < 0L) {
-      throw new IllegalStateException("order ticket cash reservation field is negative: " + field);
+      throw new IllegalStateException("order ticket cash reservation field is negative: " + label);
     }
     return value;
   }
@@ -269,16 +203,6 @@ public final class OrderTicketQuantityProjectionV1 {
     private final long minimumFeeMinorUnits;
     private final Long spendableCashMinorUnits;
 
-    /**
-     * 从宿主领域值复制协议字段，不做任何预占或费用计算。
-     *
-     * @param basePrice 用于预占的买价
-     * @param baseVolumeAtOpenUnits 开盘基础活动量
-     * @param inventoryPressureBps 当前库存压力
-     * @param policy 现金预占策略
-     * @param impactAmplitudeBps 当前市场冲击振幅
-     * @param spendableCashMinorUnits 可选可用现金；为 {@code null} 时只计算单笔预占，不反推最大可买
-     */
     public CashReservationInputV1(
         Price basePrice,
         long baseVolumeAtOpenUnits,
@@ -389,43 +313,5 @@ public final class OrderTicketQuantityProjectionV1 {
     public long totalMinorUnits() {
       return totalMinorUnits;
     }
-  }
-
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
-      }
-    }
-    return output.append('"').toString();
   }
 }

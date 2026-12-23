@@ -7,17 +7,9 @@
  */
 package org.sectorbourse.adapters.starsector.trading;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
@@ -30,34 +22,32 @@ import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryAdvancedSpecRequestV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryAdvancedSpecViewV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryCommandViewV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryQuoteRequestV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryTrailingStopRequestV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryTrailingStopViewV1T;
+import sxb.protocol.SxbOp134CreateCashOrderTicketRequestV1T;
 
 /** 使用 Rust ABI134 构造终端支持的现金订单 ticket。 */
 public final class CashOrderTicketFactoryV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESPONSE_FIELDS =
-      fields("schemaVersion", "status", "diagnosticCode", "command");
-  private static final Set<String> COMMAND_FIELDS =
-      fields(
-          "accountId",
-          "instrumentId",
-          "orderType",
-          "side",
-          "requestedQuantityUnits",
-          "limitPriceRaw",
-          "triggerPriceRaw",
-          "protectionBps",
-          "timeInForce",
-          "generationId",
-          "idempotencyKey",
-          "createdMoment",
-          "globalSequenceNo",
-          "advancedSpec",
-          "marginLeverageHalfUnits",
-          "fillPolicy");
-  private static final Set<String> ADVANCED_SPEC_FIELDS =
-      fields("kind", "expiresAtMoment", "ocoGroupId", "trailing");
-  private static final Set<String> TRAILING_FIELDS =
-      fields("activationPriceRaw", "trailingDistanceBps", "minimumStepBps");
+  @FunctionalInterface
+  interface Delivery {
+    ResponseEnvelopeV1T invoke(SxbOp134CreateCashOrderTicketRequestV1T request);
+  }
+
+  private static final Delivery NATIVE_DELIVERY =
+      request ->
+          LiveRuntimeTypedInvocationV1.invoke(
+              LiveOperation.CREATE_CASH_ORDER_TICKET,
+              request,
+              LiveRuntimeOperationContextV1.Origin.OBSERVER,
+              "cash-order-ticket:" + request.getIdempotencyKey());
 
   private CashOrderTicketFactoryV1() {}
 
@@ -254,7 +244,7 @@ public final class CashOrderTicketFactoryV1 {
     Objects.requireNonNull(timeInForce, "timeInForce");
     Objects.requireNonNull(settings, "settings");
     Objects.requireNonNull(marginLeverage, "marginLeverage");
-    String request =
+    SxbOp134CreateCashOrderTicketRequestV1T request =
         quotedRequestJson(
             accountId,
             instrumentId,
@@ -268,7 +258,7 @@ public final class CashOrderTicketFactoryV1 {
             timeInForce,
             settings,
             marginLeverage);
-    return execute(SectorBourseNativeBridge::createCashOrderTicket, request);
+    return execute(NATIVE_DELIVERY, request);
   }
 
   /**
@@ -331,7 +321,7 @@ public final class CashOrderTicketFactoryV1 {
     Objects.requireNonNull(idempotencyKey, "idempotencyKey");
     Objects.requireNonNull(timeInForce, "timeInForce");
     Objects.requireNonNull(marginLeverage, "marginLeverage");
-    String request =
+    SxbOp134CreateCashOrderTicketRequestV1T request =
         customRequestJson(
             "CUSTOM",
             accountId,
@@ -346,7 +336,7 @@ public final class CashOrderTicketFactoryV1 {
             idempotencyKey,
             marginLeverage,
             null);
-    return execute(SectorBourseNativeBridge::createCashOrderTicket, request);
+    return execute(NATIVE_DELIVERY, request);
   }
 
   /**
@@ -414,7 +404,7 @@ public final class CashOrderTicketFactoryV1 {
     Objects.requireNonNull(timeInForce, "timeInForce");
     Objects.requireNonNull(advancedSpec, "advancedSpec");
     Objects.requireNonNull(marginLeverage, "marginLeverage");
-    String request =
+    SxbOp134CreateCashOrderTicketRequestV1T request =
         customRequestJson(
             "ADVANCED",
             accountId,
@@ -429,10 +419,10 @@ public final class CashOrderTicketFactoryV1 {
             idempotencyKey,
             marginLeverage,
             advancedSpec);
-    return execute(SectorBourseNativeBridge::createCashOrderTicket, request);
+    return execute(NATIVE_DELIVERY, request);
   }
 
-  static String quotedRequestJson(
+  static SxbOp134CreateCashOrderTicketRequestV1T quotedRequestJson(
       String accountId,
       String instrumentId,
       GenerationId generationId,
@@ -445,12 +435,11 @@ public final class CashOrderTicketFactoryV1 {
       TimeInForce timeInForce,
       TerminalTradingSettingsV1 settings,
       MarginLeverageV1 marginLeverage) {
-    Map<String, Object> quote = new LinkedHashMap<String, Object>();
-    quote.put("bidRaw", Long.valueOf(bid.raw()));
-    quote.put("askRaw", Long.valueOf(ask.raw()));
-    quote.put(
-        "stopTriggerDiscountBps", Long.valueOf(settings.stopTriggerDiscountBps().minorUnits()));
-    quote.put("stopProtectionBps", Long.valueOf(settings.stopProtectionBps().minorUnits()));
+    SxbCashOrderTicketFactoryQuoteRequestV1T quote = new SxbCashOrderTicketFactoryQuoteRequestV1T();
+    quote.setBidRaw(bid.raw());
+    quote.setAskRaw(ask.raw());
+    quote.setStopTriggerDiscountBps(settings.stopTriggerDiscountBps().minorUnits());
+    quote.setStopProtectionBps(settings.stopProtectionBps().minorUnits());
     return requestJson(
         "QUOTED",
         accountId,
@@ -468,7 +457,7 @@ public final class CashOrderTicketFactoryV1 {
         null);
   }
 
-  static String customRequestJson(
+  static SxbOp134CreateCashOrderTicketRequestV1T customRequestJson(
       String mode,
       String accountId,
       String instrumentId,
@@ -499,7 +488,7 @@ public final class CashOrderTicketFactoryV1 {
         advancedSpec == null ? null : advancedSpecMap(advancedSpec));
   }
 
-  private static String requestJson(
+  private static SxbOp134CreateCashOrderTicketRequestV1T requestJson(
       String mode,
       String accountId,
       String instrumentId,
@@ -510,130 +499,145 @@ public final class CashOrderTicketFactoryV1 {
       TimeInForce timeInForce,
       String idempotencyKey,
       MarginLeverageV1 marginLeverage,
-      Object quote,
-      Object conditionalPriceRaw,
-      Object protectionBps,
-      Object advancedSpec) {
-    Map<String, Object> request = new LinkedHashMap<String, Object>();
-    request.put("mode", mode);
-    request.put("accountId", accountId);
-    request.put("instrumentId", instrumentId);
-    request.put("generationId", generationId.toString());
-    request.put("marketTick", Long.valueOf(marketTick));
-    request.put("ticketType", ticketType.name());
-    request.put("quantityUnits", Long.valueOf(quantity));
-    request.put("idempotencyKey", idempotencyKey);
-    request.put("timeInForce", timeInForce.name());
-    request.put("marginLeverageHalfUnits", Long.valueOf(marginLeverage.halfUnits()));
-    request.put("quote", quote);
-    request.put("conditionalPriceRaw", conditionalPriceRaw);
-    request.put("protectionBps", protectionBps);
-    request.put("advancedSpec", advancedSpec);
-    return LiveRuntimeJsonWriteV1.write(request);
+      SxbCashOrderTicketFactoryQuoteRequestV1T quote,
+      Long conditionalPriceRaw,
+      Long protectionBps,
+      SxbCashOrderTicketFactoryAdvancedSpecRequestV1T advancedSpec) {
+    SxbOp134CreateCashOrderTicketRequestV1T request = new SxbOp134CreateCashOrderTicketRequestV1T();
+    request.setMode(mode);
+    request.setAccountId(accountId);
+    request.setInstrumentId(instrumentId);
+    request.setGenerationId(generationId.toString());
+    request.setMarketTick(marketTick);
+    request.setTicketType(ticketType.name());
+    request.setQuantityUnits(quantity);
+    request.setIdempotencyKey(idempotencyKey);
+    request.setTimeInForce(timeInForce.name());
+    request.setMarginLeverageHalfUnits(marginLeverage.halfUnits());
+    request.setHasQuote(true);
+    request.setQuoteIsNull(quote == null);
+    request.setQuote(quote);
+    request.setHasConditionalPriceRaw(true);
+    request.setConditionalPriceRawIsNull(conditionalPriceRaw == null);
+    if (conditionalPriceRaw != null) {
+      request.setConditionalPriceRaw(conditionalPriceRaw.longValue());
+    }
+    request.setHasProtectionBps(true);
+    request.setProtectionBpsIsNull(protectionBps == null);
+    if (protectionBps != null) {
+      request.setProtectionBps(protectionBps.longValue());
+    }
+    request.setHasAdvancedSpec(true);
+    request.setAdvancedSpecIsNull(advancedSpec == null);
+    request.setAdvancedSpec(advancedSpec);
+    return request;
   }
 
-  private static Map<String, Object> advancedSpecMap(AdvancedOrderSpecV1 spec) {
+  private static SxbCashOrderTicketFactoryAdvancedSpecRequestV1T advancedSpecMap(
+      AdvancedOrderSpecV1 spec) {
     AdvancedOrderSpecV1.TrailingStopParameters trailing = spec.trailing();
-    Map<String, Object> trailingMap = null;
+    SxbCashOrderTicketFactoryTrailingStopRequestV1T trailingWire = null;
     if (trailing != null) {
-      trailingMap = new LinkedHashMap<String, Object>();
-      trailingMap.put("activationPriceRaw", Long.valueOf(trailing.activationPrice().raw()));
-      trailingMap.put(
-          "trailingDistanceBps", Long.valueOf(trailing.trailingDistanceBps().minorUnits()));
-      trailingMap.put("minimumStepBps", Long.valueOf(trailing.minimumStepBps().minorUnits()));
+      trailingWire = new SxbCashOrderTicketFactoryTrailingStopRequestV1T();
+      trailingWire.setActivationPriceRaw(trailing.activationPrice().raw());
+      trailingWire.setTrailingDistanceBps(trailing.trailingDistanceBps().minorUnits());
+      trailingWire.setMinimumStepBps(trailing.minimumStepBps().minorUnits());
     }
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("kind", spec.kind() == null ? null : spec.kind().name());
-    result.put("expiresAtMoment", spec.expiresAtMoment());
-    result.put("ocoGroupId", spec.ocoGroupId());
-    result.put("trailing", trailingMap);
+    SxbCashOrderTicketFactoryAdvancedSpecRequestV1T result =
+        new SxbCashOrderTicketFactoryAdvancedSpecRequestV1T();
+    result.setHasKind(true);
+    result.setKindIsNull(spec.kind() == null);
+    if (spec.kind() != null) {
+      result.setKind(spec.kind().name());
+    }
+    result.setHasExpiresAtMoment(true);
+    result.setExpiresAtMomentIsNull(spec.expiresAtMoment() == null);
+    if (spec.expiresAtMoment() != null) {
+      result.setExpiresAtMoment(spec.expiresAtMoment().longValue());
+    }
+    result.setHasOcoGroupId(true);
+    result.setOcoGroupIdIsNull(spec.ocoGroupId() == null);
+    if (spec.ocoGroupId() != null) {
+      result.setOcoGroupId(spec.ocoGroupId());
+    }
+    result.setHasTrailing(true);
+    result.setTrailingIsNull(trailingWire == null);
+    result.setTrailing(trailingWire);
     return result;
   }
 
-  static OrderSubmissionCommandV1 execute(UnaryOperator<String> nativeCall, String request) {
-    Objects.requireNonNull(nativeCall, "nativeCall");
+  static OrderSubmissionCommandV1 execute(
+      Delivery delivery, SxbOp134CreateCashOrderTicketRequestV1T request) {
+    Objects.requireNonNull(delivery, "delivery");
     Objects.requireNonNull(request, "request");
-    String response;
+    final ResponseEnvelopeV1T response;
     try {
-      response = nativeCall.apply(request);
+      response = Objects.requireNonNull(delivery.invoke(request), "cash order ticket response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("cash order ticket native call failed", failure);
     }
     return parseResponse(response);
   }
 
-  static OrderSubmissionCommandV1 parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("cash order ticket response is null");
-    }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("cash order ticket response is not strict JSON", failure);
-    }
-    requireExactFields(root, RESPONSE_FIELDS, "cash order ticket response");
-    if (requireLong(root.get("schemaVersion"), "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("cash order ticket schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    Object command = root.get("command");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String)
-          || ((String) diagnostic).trim().isEmpty()
-          || command != null) {
+  static OrderSubmissionCommandV1 parseResponse(ResponseEnvelopeV1T response) {
+    Objects.requireNonNull(response, "cash order ticket response");
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
+        diagnostic = response.getDiagnostic();
+      }
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
         throw new IllegalStateException("cash order ticket failure payload is inconsistent");
       }
-      throw new IllegalArgumentException((String) diagnostic);
+      throw new IllegalArgumentException(diagnostic);
     }
-    if (!"CREATED".equals(status) || diagnostic != null || !(command instanceof Map)) {
+    if (response.getStatus() != LiveStatus.CREATED || response.getDiagnosticCode() != null) {
       throw new IllegalStateException("cash order ticket success payload is inconsistent");
     }
-    return parseCommand(requireMap(command, "command"));
+    SxbCashOrderTicketFactoryCommandViewV1T command =
+        GeneratedLiveOperationBindingsV1.requireResultOp134(response).getCommand();
+    if (command == null) {
+      throw new IllegalStateException("cash order ticket command is missing");
+    }
+    return parseCommand(command);
   }
 
-  private static OrderSubmissionCommandV1 parseCommand(Map<String, Object> values) {
-    requireExactFields(values, COMMAND_FIELDS, "command");
-    String accountId = requireText(values.get("accountId"), "accountId");
-    String instrumentId = requireText(values.get("instrumentId"), "instrumentId");
-    OrderType orderType = parseEnum(OrderType.class, values.get("orderType"), "orderType");
-    OrderSide side = parseEnum(OrderSide.class, values.get("side"), "side");
-    long requestedQuantityUnits =
-        requireLong(values.get("requestedQuantityUnits"), "requestedQuantityUnits");
-    Long limitPriceRaw = requireNullableLong(values.get("limitPriceRaw"), "limitPriceRaw");
-    Long triggerPriceRaw = requireNullableLong(values.get("triggerPriceRaw"), "triggerPriceRaw");
-    Long protectionBps = requireNullableLong(values.get("protectionBps"), "protectionBps");
-    TimeInForce timeInForce =
-        parseEnum(TimeInForce.class, values.get("timeInForce"), "timeInForce");
-    String generationId = requireText(values.get("generationId"), "generationId");
-    String idempotencyKey = requireText(values.get("idempotencyKey"), "idempotencyKey");
-    long createdMoment = requireLong(values.get("createdMoment"), "createdMoment");
-    long globalSequenceNo = requireLong(values.get("globalSequenceNo"), "globalSequenceNo");
-    Object advancedValue = values.get("advancedSpec");
+  private static OrderSubmissionCommandV1 parseCommand(
+      SxbCashOrderTicketFactoryCommandViewV1T values) {
+    String accountId = requireText(values.getAccountId(), "accountId");
+    String instrumentId = requireText(values.getInstrumentId(), "instrumentId");
+    OrderType orderType = parseEnum(OrderType.class, values.getOrderType(), "orderType");
+    OrderSide side = parseEnum(OrderSide.class, values.getSide(), "side");
+    Long limitPriceRaw =
+        values.getHasLimitPriceRaw() ? Long.valueOf(values.getLimitPriceRaw()) : null;
+    Long triggerPriceRaw =
+        values.getHasTriggerPriceRaw() ? Long.valueOf(values.getTriggerPriceRaw()) : null;
+    Long protectionBps =
+        values.getHasProtectionBps() ? Long.valueOf(values.getProtectionBps()) : null;
+    TimeInForce timeInForce = parseEnum(TimeInForce.class, values.getTimeInForce(), "timeInForce");
+    String generationId = requireText(values.getGenerationId(), "generationId");
+    String idempotencyKey = requireText(values.getIdempotencyKey(), "idempotencyKey");
     AdvancedOrderSpecV1 advancedSpec =
-        advancedValue == null ? null : parseAdvancedSpec(requireMap(advancedValue, "advancedSpec"));
-    long marginLeverageHalfUnits =
-        requireLong(values.get("marginLeverageHalfUnits"), "marginLeverageHalfUnits");
+        values.getAdvancedSpec() == null ? null : parseAdvancedSpec(values.getAdvancedSpec());
     OrderFillPolicy fillPolicy =
-        parseEnum(OrderFillPolicy.class, values.get("fillPolicy"), "fillPolicy");
+        parseEnum(OrderFillPolicy.class, values.getFillPolicy(), "fillPolicy");
     try {
       return new OrderSubmissionCommandV1(
           accountId,
           instrumentId,
           orderType,
           side,
-          Quantity.ofUnits(requestedQuantityUnits),
+          Quantity.ofUnits(values.getRequestedQuantityUnits()),
           limitPriceRaw == null ? null : Price.ofRaw(limitPriceRaw.longValue()),
           triggerPriceRaw == null ? null : Price.ofRaw(triggerPriceRaw.longValue()),
           protectionBps == null ? null : RateBps.ofMinorUnits(protectionBps.longValue()),
           timeInForce,
           new GenerationId(generationId),
           idempotencyKey,
-          createdMoment,
-          globalSequenceNo,
+          values.getCreatedMoment(),
+          values.getGlobalSequenceNo(),
           advancedSpec,
-          MarginLeverageV1.ofHalfUnits(Math.toIntExact(marginLeverageHalfUnits)),
+          MarginLeverageV1.ofHalfUnits(Math.toIntExact(values.getMarginLeverageHalfUnits())),
           fillPolicy);
     } catch (IllegalArgumentException | NullPointerException | ArithmeticException failure) {
       throw new IllegalStateException(
@@ -641,17 +645,15 @@ public final class CashOrderTicketFactoryV1 {
     }
   }
 
-  private static AdvancedOrderSpecV1 parseAdvancedSpec(Map<String, Object> values) {
-    requireExactFields(values, ADVANCED_SPEC_FIELDS, "advancedSpec");
-    String kind = requireNullableText(values.get("kind"), "advancedSpec.kind");
+  private static AdvancedOrderSpecV1 parseAdvancedSpec(
+      SxbCashOrderTicketFactoryAdvancedSpecViewV1T values) {
+    String kind = nullableText(values.getKind(), "advancedSpec.kind");
     Long expiresAtMoment =
-        requireNullableLong(values.get("expiresAtMoment"), "advancedSpec.expiresAtMoment");
-    String ocoGroupId = requireNullableText(values.get("ocoGroupId"), "advancedSpec.ocoGroupId");
-    Object trailingValue = values.get("trailing");
+        values.getHasExpiresAtMoment() ? Long.valueOf(values.getExpiresAtMoment()) : null;
+    String ocoGroupId = nullableText(values.getOcoGroupId(), "advancedSpec.ocoGroupId");
+    SxbCashOrderTicketFactoryTrailingStopViewV1T trailingWire = values.getTrailing();
     AdvancedOrderSpecV1.TrailingStopParameters trailing =
-        trailingValue == null
-            ? null
-            : parseTrailing(requireMap(trailingValue, "advancedSpec.trailing"));
+        trailingWire == null ? null : parseTrailing(trailingWire);
     try {
       if (kind == null) {
         if (trailing != null) {
@@ -685,73 +687,35 @@ public final class CashOrderTicketFactoryV1 {
   }
 
   private static AdvancedOrderSpecV1.TrailingStopParameters parseTrailing(
-      Map<String, Object> values) {
-    requireExactFields(values, TRAILING_FIELDS, "advancedSpec.trailing");
+      SxbCashOrderTicketFactoryTrailingStopViewV1T values) {
     try {
       return new AdvancedOrderSpecV1.TrailingStopParameters(
-          Price.ofRaw(requireLong(values.get("activationPriceRaw"), "activationPriceRaw")),
-          RateBps.ofMinorUnits(
-              requireLong(values.get("trailingDistanceBps"), "trailingDistanceBps")),
-          RateBps.ofMinorUnits(requireLong(values.get("minimumStepBps"), "minimumStepBps")));
+          Price.ofRaw(values.getActivationPriceRaw()),
+          RateBps.ofMinorUnits(values.getTrailingDistanceBps()),
+          RateBps.ofMinorUnits(values.getMinimumStepBps()));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException(
           "cash order ticket trailing parameters violate DTO contract", failure);
     }
   }
 
-  private static long requireLong(Object value, String label) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("cash order ticket " + label + " must be an integer");
-    }
-    return ((Long) value).longValue();
-  }
-
-  private static Long requireNullableLong(Object value, String label) {
-    return value == null ? null : Long.valueOf(requireLong(value, label));
-  }
-
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException("cash order ticket " + label + " must be non-empty text");
     }
-    return (String) value;
+    return value;
   }
 
-  private static String requireNullableText(Object value, String label) {
+  private static String nullableText(String value, String label) {
     return value == null ? null : requireText(value, label);
   }
 
-  private static <E extends Enum<E>> E parseEnum(Class<E> type, Object value, String label) {
+  private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, String label) {
     String text = requireText(value, label);
     try {
       return Enum.valueOf(type, text);
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("cash order ticket " + label + " is unsupported", failure);
     }
-  }
-
-  private static Map<String, Object> requireMap(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException("cash order ticket " + label + " must be an object");
-    }
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
-      if (!(entry.getKey() instanceof String)) {
-        throw new IllegalStateException("cash order ticket " + label + " has a non-string field");
-      }
-      result.put((String) entry.getKey(), entry.getValue());
-    }
-    return result;
-  }
-
-  private static void requireExactFields(
-      Map<String, Object> values, Set<String> expected, String label) {
-    if (!values.keySet().equals(expected)) {
-      throw new IllegalStateException("cash order ticket " + label + " fields are not canonical");
-    }
-  }
-
-  private static Set<String> fields(String... names) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
   }
 }

@@ -1,6 +1,6 @@
 /*
  * 职责：在主线程扫描公共 EconomyAPI，生成 ABI24 产品目录观测请求体。
- * 输入输出：活的 SectorAPI 只读投影为严格 JSON；不保留 MarketAPI、CommoditySpecAPI 等对象引用。
+ * 输入输出：活的 SectorAPI 只读投影为生成 ABI031 typed 请求；不保留 MarketAPI、CommoditySpecAPI 等对象引用。
  * 不变量：商品身份使用 sourceModId + commodityId；当前事实排序稳定，上市历史和首见日由 Rust 维护。
  * 失败语义：经济 API 缺失或时钟不可读时拒绝生成请求，不用空集合伪装完整扫描。
  */
@@ -13,11 +13,8 @@ import com.fs.starfarer.api.campaign.econ.CommodityOnMarketAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.campaign.econ.EconomyAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,9 +22,13 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.observation.StarsectorStableIdentityV1;
+import sxb.protocol.SxbHandleCommodityKeyDtoV1T;
+import sxb.protocol.SxbHandleProductCatalogObservationDtoV1T;
+import sxb.protocol.SxbHandleProductListingPolicyDtoV1T;
+import sxb.protocol.SxbHandleProductVenuePolicyDtoV1T;
+import sxb.protocol.SxbOp031ObserveProductCatalogRequestV1T;
 
 /** Starsector EconomyAPI 到 canonical 产品目录观测请求的只读适配器。 */
 public final class StarsectorProductCatalogObservationAdapterV1 {
@@ -51,32 +52,20 @@ public final class StarsectorProductCatalogObservationAdapterV1 {
    * 扫描当前星区并返回严格观测请求体。
    *
    * @param sector 当前 Campaign 星区
-   * @return 可直接交给 {@link LiveRuntimeClientV1#observeProductCatalog(String, long)} 的 JSON
+   * @return 生成 ABI031 typed 请求
    */
-  public String observe(SectorAPI sector) {
-    return observe(sector, null, -1L);
-  }
-
-  /**
-   * 扫描当前星区，并与已持久化目录比较生成来源消失键。
-   *
-   * @param sector 当前 Campaign 星区
-   * @param previousCatalogJson 已安装 canonical 产品目录，或 {@code null}
-   * @return 严格产品目录观测请求体
-   */
-  public String observe(SectorAPI sector, String previousCatalogJson) {
-    return observe(sector, previousCatalogJson, -1L);
+  public SxbOp031ObserveProductCatalogRequestV1T observe(SectorAPI sector) {
+    return observe(sector, -1L);
   }
 
   /**
    * 扫描当前星区，并校验游戏日与研究内核权威 dayId 一致。
    *
    * @param sector 当前 Campaign 星区
-   * @param previousCatalogJson 已安装 canonical 产品目录，或 {@code null}
    * @param expectedGameDay Rust 权威 dayId；负数表示不校验
-   * @return 严格产品目录观测请求体
+   * @return 生成 typed ABI031 请求
    */
-  public String observe(SectorAPI sector, String previousCatalogJson, long expectedGameDay) {
+  public SxbOp031ObserveProductCatalogRequestV1T observe(SectorAPI sector, long expectedGameDay) {
     Objects.requireNonNull(sector, "sector");
     EconomyAPI economy = sector.getEconomy();
     if (economy == null) {
@@ -90,8 +79,7 @@ public final class StarsectorProductCatalogObservationAdapterV1 {
               + " rust="
               + expectedGameDay);
     }
-    Map<String, Object> previousCatalog = parsePreviousCatalog(previousCatalogJson);
-    Map<String, CommodityAccumulator> byKey = new TreeMap<String, CommodityAccumulator>();
+    TreeMap<String, CommodityAccumulator> byKey = new TreeMap<String, CommodityAccumulator>();
     ScanDiagnostics diagnostics = new ScanDiagnostics();
     boolean completeSpecScan = seedSpecs(economy, asOfGameDay, byKey, diagnostics);
     int eligibleMarketCount = aggregateMarkets(economy, asOfGameDay, byKey, diagnostics);
@@ -109,128 +97,38 @@ public final class StarsectorProductCatalogObservationAdapterV1 {
             && !byKey.isEmpty()
             && hasAnyEconomicSample(byKey));
 
-    List<Map<String, Object>> observations = new ArrayList<Map<String, Object>>();
-    Set<String> currentKeys = new java.util.HashSet<String>();
+    SxbHandleProductCatalogObservationDtoV1T[] observations =
+        new SxbHandleProductCatalogObservationDtoV1T[byKey.size()];
+    int observationIndex = 0;
     for (CommodityAccumulator value : byKey.values()) {
-      observations.add(value.toJson(asOfGameDay));
-      currentKeys.add(value.identity());
+      observations[observationIndex++] = value.toTyped(asOfGameDay);
     }
-    List<Map<String, Object>> missing = missingKeys(previousCatalog, currentKeys);
-    Map<String, Object> policy = policy(previousCatalog);
-    Map<String, Object> venue = venue(previousCatalog);
-    Map<String, Object> body = new LinkedHashMap<String, Object>();
-    body.put("policy", policy);
-    body.put("venue", venue);
-    body.put("observations", observations);
-    body.put("sourceMissingCommodityKeys", missing);
-    body.put("sourceMissingAsOfGameDay", missing.isEmpty() ? null : Long.valueOf(asOfGameDay));
+    SxbHandleProductListingPolicyDtoV1T policy = new SxbHandleProductListingPolicyDtoV1T();
+    policy.setPolicyId(POLICY_ID);
+    policy.setMinimumHistoryGameDays(MINIMUM_HISTORY_GAME_DAYS);
+    policy.setMinimumActiveTradeDays(MINIMUM_ACTIVE_TRADE_DAYS);
+    policy.setMinimumProductionMarkets(MINIMUM_PRODUCTION_MARKETS);
+    policy.setMinimumDemandMarkets(MINIMUM_DEMAND_MARKETS);
+    policy.setMinimumEconomicScale(MINIMUM_ECONOMIC_SCALE);
+    SxbHandleProductVenuePolicyDtoV1T venue = new SxbHandleProductVenuePolicyDtoV1T();
+    venue.setVenueId(VENUE_ID);
+    venue.setJurisdictionId(JURISDICTION_ID);
+    venue.setProhibitedCommodities(new SxbHandleCommodityKeyDtoV1T[0]);
+    SxbOp031ObserveProductCatalogRequestV1T request = new SxbOp031ObserveProductCatalogRequestV1T();
+    request.setPolicy(policy);
+    request.setVenue(venue);
+    request.setObservations(observations);
+    // 缺失键由 Rust 基于已提交产品目录与本次完整观测集合派生。
+    request.setSourceMissingCommodityKeys(new SxbHandleCommodityKeyDtoV1T[0]);
+    request.setHasSourceMissingAsOfGameDay(true);
+    request.setSourceMissingAsOfGameDay(asOfGameDay);
     LOG.info(
         "[SXB][PRODUCT] EconomyAPI observation prepared: day="
             + asOfGameDay
             + " commodities="
-            + observations.size()
-            + " missing="
-            + missing.size());
-    return LiveRuntimeClientV1.JsonWrite.write(body);
-  }
-
-  static List<Map<String, Object>> missingKeys(
-      String previousCatalogJson, Set<String> currentKeys) {
-    return missingKeys(parsePreviousCatalog(previousCatalogJson), currentKeys);
-  }
-
-  private static Map<String, Object> parsePreviousCatalog(String previousCatalogJson) {
-    return previousCatalogJson == null || previousCatalogJson.isEmpty()
-        ? null
-        : StrictJson.parseObject(previousCatalogJson);
-  }
-
-  private static List<Map<String, Object>> missingKeys(
-      Map<String, Object> catalog, Set<String> currentKeys) {
-    if (catalog == null) {
-      return Collections.emptyList();
-    }
-    Object values = catalog.get("commodities");
-    if (!(values instanceof List)) {
-      throw new IllegalArgumentException("previous product catalog commodities are missing");
-    }
-    List<Map<String, Object>> missing = new ArrayList<Map<String, Object>>();
-    for (Object value : (List<?>) values) {
-      if (!(value instanceof Map)) {
-        throw new IllegalArgumentException("previous product commodity is not an object");
-      }
-      Map<?, ?> commodity = (Map<?, ?>) value;
-      Object keyValue = commodity.get("key");
-      if (!(keyValue instanceof Map)) {
-        throw new IllegalArgumentException("previous product commodity key is missing");
-      }
-      Map<?, ?> key = (Map<?, ?>) keyValue;
-      Object sourceValue = key.get("sourceModId");
-      Object commodityValue = key.get("commodityId");
-      if (!(sourceValue instanceof String) || !(commodityValue instanceof String)) {
-        throw new IllegalArgumentException("previous product commodity identity is invalid");
-      }
-      String source = (String) sourceValue;
-      String commodityId = (String) commodityValue;
-      String identity = source + '\u0000' + commodityId;
-      if (currentKeys.contains(identity)) {
-        continue;
-      }
-      Map<String, Object> missingKey = new LinkedHashMap<String, Object>();
-      missingKey.put("sourceModId", source);
-      missingKey.put("commodityId", commodityId);
-      missing.add(missingKey);
-    }
-    missing.sort(
-        Comparator.comparing((Map<String, Object> key) -> (String) key.get("sourceModId"))
-            .thenComparing(key -> (String) key.get("commodityId")));
-    return missing;
-  }
-
-  static Map<String, Object> policy(Map<String, Object> catalog) {
-    if (catalog == null) {
-      Map<String, Object> policy = new LinkedHashMap<String, Object>();
-      policy.put("policyId", POLICY_ID);
-      policy.put("minimumHistoryGameDays", Integer.valueOf(MINIMUM_HISTORY_GAME_DAYS));
-      policy.put("minimumActiveTradeDays", Integer.valueOf(MINIMUM_ACTIVE_TRADE_DAYS));
-      policy.put("minimumProductionMarkets", Integer.valueOf(MINIMUM_PRODUCTION_MARKETS));
-      policy.put("minimumDemandMarkets", Integer.valueOf(MINIMUM_DEMAND_MARKETS));
-      policy.put("minimumEconomicScale", Long.valueOf(MINIMUM_ECONOMIC_SCALE));
-      return policy;
-    }
-    Object value = catalog.get("policy");
-    if (!(value instanceof Map)) {
-      throw new IllegalArgumentException("previous product catalog policy is missing");
-    }
-    Map<?, ?> source = (Map<?, ?>) value;
-    Map<String, Object> policy = new LinkedHashMap<String, Object>();
-    policy.put("policyId", source.get("policyId"));
-    policy.put("minimumHistoryGameDays", source.get("minimumHistoryGameDays"));
-    policy.put("minimumActiveTradeDays", source.get("minimumActiveTradeDays"));
-    policy.put("minimumProductionMarkets", source.get("minimumProductionMarkets"));
-    policy.put("minimumDemandMarkets", source.get("minimumDemandMarkets"));
-    policy.put("minimumEconomicScale", source.get("minimumEconomicScale"));
-    return policy;
-  }
-
-  static Map<String, Object> venue(Map<String, Object> catalog) {
-    if (catalog == null) {
-      Map<String, Object> venue = new LinkedHashMap<String, Object>();
-      venue.put("venueId", VENUE_ID);
-      venue.put("jurisdictionId", JURISDICTION_ID);
-      venue.put("prohibitedCommodities", Collections.emptyList());
-      return venue;
-    }
-    Object value = catalog.get("venue");
-    if (!(value instanceof Map)) {
-      throw new IllegalArgumentException("previous product catalog venue is missing");
-    }
-    Map<?, ?> source = (Map<?, ?>) value;
-    Map<String, Object> venue = new LinkedHashMap<String, Object>();
-    venue.put("venueId", source.get("venueId"));
-    venue.put("jurisdictionId", source.get("jurisdictionId"));
-    venue.put("prohibitedCommodities", source.get("prohibitedCommodities"));
-    return venue;
+            + observations.length
+            + " missing=derived-by-rust");
+    return request;
   }
 
   private static boolean seedSpecs(
@@ -444,25 +342,24 @@ public final class StarsectorProductCatalogObservationAdapterV1 {
       observedInStoryMarket = true;
     }
 
-    private Map<String, Object> toJson(long defaultAsOfDay) {
-      Map<String, Object> key = new LinkedHashMap<String, Object>();
-      key.put("sourceModId", sourceModId);
-      key.put("commodityId", commodityId);
-      Map<String, Object> value = new LinkedHashMap<String, Object>();
-      value.put("key", key);
-      value.put("asOfGameDay", Long.valueOf(asOfGameDay < 0L ? defaultAsOfDay : asOfGameDay));
-      value.put("productionMarketCount", Integer.valueOf(productionMarketCount));
-      value.put("demandMarketCount", Integer.valueOf(demandMarketCount));
-      value.put("economicScale", Long.valueOf(economicScale));
-      value.put("hasEconomicSample", Boolean.valueOf(hasEconomicSample));
-      value.put("positiveReferencePrice", Boolean.valueOf(positiveReferencePrice));
-      value.put("stableIdentity", Boolean.TRUE);
-      value.put("nonEconomic", Boolean.valueOf(nonEconomic));
-      value.put("meta", Boolean.valueOf(meta));
-      value.put("personnel", Boolean.valueOf(personnel));
-      value.put(
-          "storyOnlyMarket",
-          Boolean.valueOf(storyOnlySpec || (observedInStoryMarket && !observedInNormalMarket)));
+    private SxbHandleProductCatalogObservationDtoV1T toTyped(long defaultAsOfDay) {
+      SxbHandleCommodityKeyDtoV1T key = new SxbHandleCommodityKeyDtoV1T();
+      key.setSourceModId(sourceModId);
+      key.setCommodityId(commodityId);
+      SxbHandleProductCatalogObservationDtoV1T value =
+          new SxbHandleProductCatalogObservationDtoV1T();
+      value.setKey(key);
+      value.setAsOfGameDay(asOfGameDay < 0L ? defaultAsOfDay : asOfGameDay);
+      value.setProductionMarketCount(productionMarketCount);
+      value.setDemandMarketCount(demandMarketCount);
+      value.setEconomicScale(economicScale);
+      value.setHasEconomicSample(hasEconomicSample);
+      value.setPositiveReferencePrice(positiveReferencePrice);
+      value.setStableIdentity(true);
+      value.setNonEconomic(nonEconomic);
+      value.setMeta(meta);
+      value.setPersonnel(personnel);
+      value.setStoryOnlyMarket(storyOnlySpec || (observedInStoryMarket && !observedInNormalMarket));
       return value;
     }
 

@@ -171,6 +171,16 @@ impl ViewResult {
     }
 }
 
+fn project_typed(request: ViewRequest) -> ViewResult {
+    let serialize = |value: ViewResult| value;
+    let source = source_input(request.source);
+    match project_dividend_ui_view(&request.account_id, &request.quoted_instrument_ids, &source) {
+        Ok(projection) => serialize(project_result(projection)),
+        Err(error) => serialize(ViewResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ViewResult::invalid("SXB-DIVIDEND-VIEW-CAPACITY"));
@@ -320,11 +330,19 @@ fn project_result(projection: DividendUiViewProjectionV1) -> ViewResult {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: ViewResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"authoritySequence\":null,\"serviceDay\":null,\"activeScenario\":null,\"actions\":[],\"claims\":[],\"receipts\":[],\"paymentItems\":[],\"diagnosticCode\":\"SXB-DIVIDEND-VIEW-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_dividend_ui_view_projection.rs
+#[path = "wire_generated/live_runtime_dividend_ui_view_projection.rs"]
+mod _sxb_wire_generated_live_runtime_dividend_ui_view_projection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_dividend_ui_view_projection::*;
+// @sxb-wire-bindings-end live_runtime_dividend_ui_view_projection.rs
 
 #[cfg(test)]
 mod tests {

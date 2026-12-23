@@ -30,10 +30,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Debug, Formatter};
 use std::sync::OnceLock;
 use sxb_application::{
-    encode_live_cash_stock_snapshot, encode_live_market_state, evaluate_committed_stock_risk,
-    CommittedStockRiskLotV1, CommittedStockRiskMarketV1, LiveAccountBootstrapV1,
-    LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1, LiveMarketStateV1,
-    LiveRuntimeError,
+    encode_live_cash_stock_snapshot_binary, encode_live_market_state_binary,
+    evaluate_committed_stock_risk, CommittedStockRiskLotV1, CommittedStockRiskMarketV1,
+    LiveAccountBootstrapV1, LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1,
+    LiveMarketStateV1, LiveRuntimeError,
 };
 use sxb_ledger::{
     AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
@@ -48,7 +48,7 @@ use sxb_risk::{StockRiskResultV1, StockRiskSnapshotV1};
 use sxb_types::{GenerationId, Money, OrderSide, Price, Quantity, RateBps};
 
 const DOMAIN_COMMAND_VERSION: u8 = 1;
-const DOMAIN_STATE_ENVELOPE_VERSION: u8 = 2;
+const DOMAIN_STATE_ENVELOPE_VERSION: u8 = 3;
 const DOMAIN_SNAPSHOT_HASH_DOMAIN: &[u8] = b"SXB_SIM_LIVE_DOMAIN_SNAPSHOT_V1";
 const ACCOUNT_COUNT: usize = 2;
 const INSTRUMENT_COUNT: usize = 2;
@@ -637,9 +637,9 @@ impl DeterministicMachine for LiveDomainState {
     }
 
     fn decode_state(bytes: &[u8]) -> Result<Self, MachineError> {
-        let (market_json, runtime_json, stored_hash) = decode_domain_envelope(bytes)?;
-        let (runtime, market, snapshot) =
-            decode_live_owners(market_json, runtime_json).map_err(|error| {
+        let (market_snapshot, runtime_snapshot, stored_hash) = decode_domain_envelope(bytes)?;
+        let (runtime, market, snapshot) = decode_live_owners(market_snapshot, runtime_snapshot)
+            .map_err(|error| {
                 domain_decode_error(format!(
                     "domain owner restore failed: {}: {}",
                     error.code(),
@@ -984,31 +984,33 @@ fn encode_domain_state(
     snapshot: &LiveCashStockSnapshotV1,
     domain_hash: HashDigest,
 ) -> Result<Vec<u8>, MachineError> {
-    let market_json = encode_live_market_state(market)
+    let market_snapshot = encode_live_market_state_binary(market)
         .map_err(|error| domain_error(format!("market snapshot encode failed: {error}")))?;
-    let runtime_json = encode_live_cash_stock_snapshot(snapshot)
+    let runtime_snapshot = encode_live_cash_stock_snapshot_binary(snapshot)
         .map_err(|error| domain_error(format!("runtime snapshot encode failed: {error}")))?;
-    let market_len = u32::try_from(market_json.len())
+    let market_len = u32::try_from(market_snapshot.len())
         .map_err(|_| domain_error("market snapshot length exceeds u32"))?;
-    let runtime_len = u32::try_from(runtime_json.len())
+    let runtime_len = u32::try_from(runtime_snapshot.len())
         .map_err(|_| domain_error("runtime snapshot length exceeds u32"))?;
     let capacity = 1_usize
         .saturating_add(4)
-        .saturating_add(market_json.len())
+        .saturating_add(market_snapshot.len())
         .saturating_add(4)
-        .saturating_add(runtime_json.len())
+        .saturating_add(runtime_snapshot.len())
         .saturating_add(32);
     let mut output = Vec::with_capacity(capacity);
     output.push(DOMAIN_STATE_ENVELOPE_VERSION);
     output.extend_from_slice(&market_len.to_be_bytes());
-    output.extend_from_slice(market_json.as_bytes());
+    output.extend_from_slice(&market_snapshot);
     output.extend_from_slice(&runtime_len.to_be_bytes());
-    output.extend_from_slice(runtime_json.as_bytes());
+    output.extend_from_slice(&runtime_snapshot);
     output.extend_from_slice(domain_hash.as_bytes());
     Ok(output)
 }
 
-fn decode_domain_envelope(bytes: &[u8]) -> Result<(&str, &str, [u8; 32]), MachineError> {
+type DomainEnvelopeParts<'a> = (&'a [u8], &'a [u8], [u8; 32]);
+
+fn decode_domain_envelope(bytes: &[u8]) -> Result<DomainEnvelopeParts<'_>, MachineError> {
     let mut offset = 0_usize;
     let version = *bytes
         .get(offset)
@@ -1021,7 +1023,7 @@ fn decode_domain_envelope(bytes: &[u8]) -> Result<(&str, &str, [u8; 32]), Machin
             "unsupported domain state envelope version",
         ));
     }
-    let read_blob = |offset: &mut usize, label: &str| -> Result<&str, MachineError> {
+    let read_blob = |offset: &mut usize, label: &str| -> Result<&[u8], MachineError> {
         let length_end = offset
             .checked_add(4)
             .ok_or_else(|| domain_decode_error("domain state length overflow"))?;
@@ -1040,11 +1042,10 @@ fn decode_domain_envelope(bytes: &[u8]) -> Result<(&str, &str, [u8; 32]), Machin
             .get(start..end)
             .ok_or_else(|| domain_decode_error(format!("{label} payload is truncated")))?;
         *offset = end;
-        std::str::from_utf8(raw)
-            .map_err(|_| domain_decode_error(format!("{label} payload is not UTF-8")))
+        Ok(raw)
     };
-    let market_json = read_blob(&mut offset, "market snapshot")?;
-    let runtime_json = read_blob(&mut offset, "runtime snapshot")?;
+    let market_snapshot = read_blob(&mut offset, "market snapshot")?;
+    let runtime_snapshot = read_blob(&mut offset, "runtime snapshot")?;
     let hash_end = offset
         .checked_add(32)
         .ok_or_else(|| domain_decode_error("domain state hash offset overflow"))?;
@@ -1058,7 +1059,7 @@ fn decode_domain_envelope(bytes: &[u8]) -> Result<(&str, &str, [u8; 32]), Machin
             "domain state envelope has trailing bytes",
         ));
     }
-    Ok((market_json, runtime_json, stored_hash))
+    Ok((market_snapshot, runtime_snapshot, stored_hash))
 }
 
 fn verify_state_invariants(

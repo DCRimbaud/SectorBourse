@@ -17,7 +17,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 
 const CATALOG_HASH_DOMAIN_V1: &str = "SXB_PRODUCT_CATALOG_V1";
 const CATALOG_HASH_DOMAIN_V2: &str = "SXB_PRODUCT_CATALOG_V2";
@@ -259,6 +261,62 @@ pub fn decode_product_catalog(source: &str) -> ProductResult<ProductCatalogSnaps
     ProductCatalogSnapshotV1::new(catalog)
 }
 
+/// 把当前产品目录编码为版本化二进制快照。
+pub fn encode_product_catalog_binary(catalog: &ProductCatalogV1) -> ProductResult<Vec<u8>> {
+    let document = catalog_json(
+        catalog,
+        PRODUCTS_SCHEMA_VERSION,
+        CATALOG_JSON_SCHEMA_VERSION,
+        true,
+    )?;
+    let document = CatalogBinaryJson::from(document);
+    encode_binary_snapshot(
+        BinarySnapshotKind::ProductCatalog,
+        &document,
+        MAX_PRODUCT_CATALOG_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            ProductErrorCode::HashEncoding,
+            format!("product catalog binary encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 严格解码版本化二进制产品目录快照并重算目录状态哈希。
+pub fn decode_product_catalog_binary(source: &[u8]) -> ProductResult<ProductCatalogSnapshotV1> {
+    let document: CatalogBinaryJson = decode_binary_snapshot(
+        BinarySnapshotKind::ProductCatalog,
+        source,
+        MAX_PRODUCT_CATALOG_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            ProductErrorCode::InvalidState,
+            format!("product catalog binary decoding failed: {failure}"),
+        )
+    })?;
+    let document = document.into_json();
+    if document.schema_version != PRODUCTS_SCHEMA_VERSION
+        || document.json_schema_version != CATALOG_JSON_SCHEMA_VERSION
+    {
+        return Err(error(
+            ProductErrorCode::InvalidState,
+            "product catalog binary schema version mismatch",
+        ));
+    }
+    let expected_hash = document.state_hash.clone();
+    let catalog = rebuild_catalog(document, true)?;
+    let snapshot = ProductCatalogSnapshotV1::new(catalog)?;
+    if snapshot.state_hash() != expected_hash {
+        return Err(error(
+            ProductErrorCode::InvalidState,
+            "product catalog binary state hash mismatch",
+        ));
+    }
+    Ok(snapshot)
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CatalogJson {
@@ -269,6 +327,45 @@ struct CatalogJson {
     commodities: Vec<CommodityRecordJson>,
     indices: Vec<IndexJson>,
     state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CatalogBinaryJson {
+    schema_version: u32,
+    json_schema_version: u32,
+    policy: PolicyJson,
+    venue: VenueJson,
+    commodities: Vec<CommodityRecordBinaryJson>,
+    indices: Vec<IndexJson>,
+    state_hash: String,
+}
+
+impl From<CatalogJson> for CatalogBinaryJson {
+    fn from(value: CatalogJson) -> Self {
+        Self {
+            schema_version: value.schema_version,
+            json_schema_version: value.json_schema_version,
+            policy: value.policy,
+            venue: value.venue,
+            commodities: value.commodities.into_iter().map(Into::into).collect(),
+            indices: value.indices,
+            state_hash: value.state_hash,
+        }
+    }
+}
+
+impl CatalogBinaryJson {
+    fn into_json(self) -> CatalogJson {
+        CatalogJson {
+            schema_version: self.schema_version,
+            json_schema_version: self.json_schema_version,
+            policy: self.policy,
+            venue: self.venue,
+            commodities: self.commodities.into_iter().map(Into::into).collect(),
+            indices: self.indices,
+            state_hash: self.state_hash,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -309,6 +406,45 @@ struct CommodityRecordJson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     active_trade_game_days: Option<u32>,
     reasons: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CommodityRecordBinaryJson {
+    schema_version: u32,
+    key: CommodityKeyJson,
+    state: String,
+    first_seen_game_day: u64,
+    last_evaluated_game_day: u64,
+    active_trade_game_days: Option<u32>,
+    reasons: Vec<String>,
+}
+
+impl From<CommodityRecordJson> for CommodityRecordBinaryJson {
+    fn from(value: CommodityRecordJson) -> Self {
+        Self {
+            schema_version: value.schema_version,
+            key: value.key,
+            state: value.state,
+            first_seen_game_day: value.first_seen_game_day,
+            last_evaluated_game_day: value.last_evaluated_game_day,
+            active_trade_game_days: value.active_trade_game_days,
+            reasons: value.reasons,
+        }
+    }
+}
+
+impl From<CommodityRecordBinaryJson> for CommodityRecordJson {
+    fn from(value: CommodityRecordBinaryJson) -> Self {
+        Self {
+            schema_version: value.schema_version,
+            key: value.key,
+            state: value.state,
+            first_seen_game_day: value.first_seen_game_day,
+            last_evaluated_game_day: value.last_evaluated_game_day,
+            active_trade_game_days: value.active_trade_game_days,
+            reasons: value.reasons,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]

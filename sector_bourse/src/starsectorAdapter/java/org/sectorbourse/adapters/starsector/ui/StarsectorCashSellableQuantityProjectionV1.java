@@ -1,148 +1,99 @@
 /*
- * 职责：把已提交持仓批次转发给无状态 Rust ABI67，并严格解析整仓可卖多头数量。
- * 边界：只序列化批次原始字段、校验协议和映射 OptionalLong，不筛选或汇总数量。
+ * 职责：把已提交持仓批次转发给无状态 Rust ABI67 typed 操作。
+ * 边界：只映射批次原始字段、校验生成结果和映射 OptionalLong，不筛选或汇总数量。
  * 失败语义：负批次、数量溢出或畸形响应 fail-closed，不回退到 Java 汇总公式。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCashSellableQuantityLotRequestV1T;
+import sxb.protocol.SxbOp067ProjectCashSellableQuantityRequestV1T;
+import sxb.protocol.SxbOp067ProjectCashSellableQuantityResultV1T;
 
 /** 现金多头整仓可卖数量的 Starsector Rust 端口。 */
 final class StarsectorCashSellableQuantityProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "sellableLongUnits", "diagnosticCode")));
-
   static final StarsectorCashSellableQuantityProjectionV1 INSTANCE =
       new StarsectorCashSellableQuantityProjectionV1(
-          SectorBourseNativeBridge::projectCashSellableQuantity);
+          StarsectorCashSellableQuantityProjectionV1::invokeTyped);
 
-  private final UnaryOperator<String> nativeCall;
+  private final Function<SxbOp067ProjectCashSellableQuantityRequestV1T, TypedProjectionV1>
+      nativeCall;
 
-  StarsectorCashSellableQuantityProjectionV1(UnaryOperator<String> nativeCall) {
+  StarsectorCashSellableQuantityProjectionV1(
+      Function<SxbOp067ProjectCashSellableQuantityRequestV1T, TypedProjectionV1> nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
   OptionalLong sellableLongUnits(
       List<CashTradingAccountReadViewV1.LotV1> positions, String instrumentId) {
     Objects.requireNonNull(positions, "positions");
-    return parseResponse(nativeCall.apply(requestJson(positions, instrumentId)));
-  }
-
-  static String requestJson(
-      List<CashTradingAccountReadViewV1.LotV1> positions, String instrumentId) {
-    Objects.requireNonNull(positions, "positions");
-    StringBuilder request =
-        new StringBuilder(256)
-            .append("{\"instrumentId\":")
-            .append(instrumentId == null ? "null" : quoted(instrumentId))
-            .append(",\"positions\":[");
+    SxbCashSellableQuantityLotRequestV1T[] lots =
+        new SxbCashSellableQuantityLotRequestV1T[positions.size()];
     for (int index = 0; index < positions.size(); index++) {
-      if (index > 0) {
-        request.append(',');
-      }
       CashTradingAccountReadViewV1.LotV1 lot =
           Objects.requireNonNull(positions.get(index), "positionLot");
-      request
-          .append("{\"instrumentId\":")
-          .append(quoted(lot.instrumentId()))
-          .append(",\"signedQuantity\":")
-          .append(lot.signedQuantityUnits())
-          .append('}');
+      SxbCashSellableQuantityLotRequestV1T target = new SxbCashSellableQuantityLotRequestV1T();
+      target.setInstrumentId(lot.instrumentId());
+      target.setSignedQuantity(lot.signedQuantityUnits());
+      lots[index] = target;
     }
-    return request.append("]}").toString();
-  }
-
-  static OptionalLong parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("cash sellable quantity response is null");
+    SxbOp067ProjectCashSellableQuantityRequestV1T request =
+        new SxbOp067ProjectCashSellableQuantityRequestV1T();
+    request.setInstrumentId(instrumentId);
+    request.setPositions(lots);
+    TypedProjectionV1 projection = nativeCall.apply(request);
+    if (projection == null || projection.result == null) {
+      throw new IllegalStateException("cash sellable quantity result is null");
     }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "cash sellable quantity response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("cash sellable quantity fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("cash sellable quantity schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object quantity = root.get("sellableLongUnits");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty() || quantity != null) {
-        throw new IllegalStateException("cash sellable quantity failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if ("EMPTY".equals(status)) {
-      if (quantity != null || diagnostic != null) {
+    SxbOp067ProjectCashSellableQuantityResultV1T result = projection.result;
+    if (projection.status == LiveStatus.EMPTY) {
+      if (result.getHasSellableLongUnits()) {
         throw new IllegalStateException("cash sellable quantity empty payload is inconsistent");
       }
       return OptionalLong.empty();
     }
-    if (!"AVAILABLE".equals(status)
-        || diagnostic != null
-        || !(quantity instanceof Long)
-        || ((Long) quantity).longValue() <= 0L) {
+    if (projection.status != LiveStatus.AVAILABLE
+        || !result.getHasSellableLongUnits()
+        || result.getSellableLongUnits() <= 0L) {
       throw new IllegalStateException("cash sellable quantity available payload is inconsistent");
     }
-    return OptionalLong.of(((Long) quantity).longValue());
+    return OptionalLong.of(result.getSellableLongUnits());
   }
 
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
-      }
+  private static TypedProjectionV1 invokeTyped(
+      SxbOp067ProjectCashSellableQuantityRequestV1T request) {
+    ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            LiveOperation.PROJECT_CASH_SELLABLE_QUANTITY,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "cash-sellable-quantity:"
+                + Objects.toString(request.getInstrumentId(), "")
+                + ":"
+                + request.getPositions().length);
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.AVAILABLE, LiveStatus.EMPTY);
+    return new TypedProjectionV1(
+        response.getStatus(), GeneratedLiveOperationBindingsV1.requireResultOp067(response));
+  }
+
+  static final class TypedProjectionV1 {
+    private final int status;
+    private final SxbOp067ProjectCashSellableQuantityResultV1T result;
+
+    TypedProjectionV1(int status, SxbOp067ProjectCashSellableQuantityResultV1T result) {
+      this.status = status;
+      this.result = result;
     }
-    return output.append('"').toString();
   }
 }

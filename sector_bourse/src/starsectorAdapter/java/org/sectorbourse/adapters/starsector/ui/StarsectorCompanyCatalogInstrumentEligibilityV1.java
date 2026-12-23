@@ -1,46 +1,47 @@
 /*
- * 职责：把公司目录条目与身份转发给无状态 Rust ABI75，并按身份缓存公开主体键。
- * 边界：只序列化原始字段、严格解析结果和执行适配器缓存，不计算类别映射或分组键。
+ * 职责：把公司目录条目与身份转发给无状态 Rust ABI75 typed 操作，并按身份缓存公开主体键。
+ * 边界：只映射原始字段、校验生成结果和执行适配器缓存，不计算类别映射或分组键。
  * 失败语义：Rust 拒绝或畸形协议 fail-closed，禁止回退到 Java legacy/catalog 公式。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyIdentityV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T;
+import sxb.protocol.SxbCompanyCatalogInstrumentEligibilityIdentityRequestV1T;
+import sxb.protocol.SxbOp075ProjectCompanyCatalogEligibilityRequestV1T;
+import sxb.protocol.SxbOp075ProjectCompanyCatalogEligibilityResultV1T;
 
 /** 公司目录公开主体资格的 Starsector Rust 端口。 */
 final class StarsectorCompanyCatalogInstrumentEligibilityV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "groupKey", "diagnosticCode")));
-
-  private final String catalogEntriesJson;
-  private final UnaryOperator<String> nativeCall;
+  private final SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T[] catalogEntries;
+  private final Function<SxbOp075ProjectCompanyCatalogEligibilityRequestV1T, TypedEligibilityV1>
+      nativeCall;
   private final Map<CompanyIdentityV1, Optional<String>> cache =
       new HashMap<CompanyIdentityV1, Optional<String>>();
 
   StarsectorCompanyCatalogInstrumentEligibilityV1(CompanyCatalogV1 catalog) {
-    this(catalog, SectorBourseNativeBridge::projectCompanyCatalogEligibility);
+    this(catalog, StarsectorCompanyCatalogInstrumentEligibilityV1::invokeTyped);
   }
 
   StarsectorCompanyCatalogInstrumentEligibilityV1(
-      CompanyCatalogV1 catalog, UnaryOperator<String> nativeCall) {
+      CompanyCatalogV1 catalog,
+      Function<SxbOp075ProjectCompanyCatalogEligibilityRequestV1T, TypedEligibilityV1> nativeCall) {
     Objects.requireNonNull(catalog, "catalog");
-    this.catalogEntriesJson = catalogEntriesJson(catalog);
+    this.catalogEntries = catalogEntries(catalog);
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
@@ -50,128 +51,92 @@ final class StarsectorCompanyCatalogInstrumentEligibilityV1 {
     if (cached != null) {
       return cached;
     }
-    String response;
+    SxbOp075ProjectCompanyCatalogEligibilityRequestV1T request = request(catalogEntries, identity);
+    TypedEligibilityV1 response;
     try {
-      response = nativeCall.apply(requestJson(catalogEntriesJson, identity));
+      response = nativeCall.apply(request);
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("company catalog eligibility native call failed", failure);
     }
-    Optional<String> projected = parseResponse(response);
+    Optional<String> projected = validate(response);
     cache.put(identity, projected);
     return projected;
   }
 
-  static String catalogEntriesJson(CompanyCatalogV1 catalog) {
+  static SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T[] catalogEntries(
+      CompanyCatalogV1 catalog) {
     Objects.requireNonNull(catalog, "catalog");
-    StringBuilder result = new StringBuilder(512).append('[');
+    SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T[] result =
+        new SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T[catalog.entries().size()];
     int index = 0;
     for (CompanyCatalogEntryV1 entry : catalog.entries()) {
-      if (index++ > 0) {
-        result.append(',');
-      }
-      result
-          .append("{\"factionId\":")
-          .append(quoted(entry.factionId()))
-          .append(",\"categoryId\":")
-          .append(quoted(entry.categoryId()))
-          .append(",\"companyId\":")
-          .append(quoted(entry.companyId()))
-          .append('}');
+      SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T target =
+          new SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T();
+      target.setFactionId(entry.factionId());
+      target.setCategoryId(entry.categoryId());
+      target.setCompanyId(entry.companyId());
+      result[index++] = target;
     }
-    return result.append(']').toString();
+    return result;
   }
 
-  static String requestJson(String catalogEntriesJson, CompanyIdentityV1 identity) {
-    Objects.requireNonNull(catalogEntriesJson, "catalogEntriesJson");
+  static SxbOp075ProjectCompanyCatalogEligibilityRequestV1T request(
+      SxbCompanyCatalogInstrumentEligibilityCatalogEntryRequestV1T[] catalogEntries,
+      CompanyIdentityV1 identity) {
+    Objects.requireNonNull(catalogEntries, "catalogEntries");
     Objects.requireNonNull(identity, "identity");
-    return "{\"catalogEntries\":"
-        + catalogEntriesJson
-        + ",\"identity\":{\"companyId\":"
-        + quoted(identity.companyId())
-        + ",\"factionId\":"
-        + quoted(identity.factionId())
-        + ",\"normalizedSector\":"
-        + quoted(identity.normalizedSector())
-        + "}}";
+    SxbCompanyCatalogInstrumentEligibilityIdentityRequestV1T identityTarget =
+        new SxbCompanyCatalogInstrumentEligibilityIdentityRequestV1T();
+    identityTarget.setCompanyId(identity.companyId());
+    identityTarget.setFactionId(identity.factionId());
+    identityTarget.setNormalizedSector(identity.normalizedSector());
+    SxbOp075ProjectCompanyCatalogEligibilityRequestV1T request =
+        new SxbOp075ProjectCompanyCatalogEligibilityRequestV1T();
+    request.setCatalogEntries(catalogEntries);
+    request.setIdentity(identityTarget);
+    return request;
   }
 
-  static Optional<String> parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("company catalog eligibility response is null");
+  static Optional<String> validate(TypedEligibilityV1 response) {
+    if (response == null || response.result == null) {
+      throw new IllegalStateException("company catalog eligibility result is null");
     }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "company catalog eligibility response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("company catalog eligibility fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("company catalog eligibility schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object groupKey = root.get("groupKey");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty() || groupKey != null) {
-        throw new IllegalStateException("company catalog eligibility failure payload is invalid");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if ("ABSENT".equals(status)) {
-      if (groupKey != null || diagnostic != null) {
+    String groupKey = response.result.getGroupKey();
+    if (response.status == LiveStatus.ABSENT) {
+      if (groupKey != null) {
         throw new IllegalStateException("company catalog eligibility absence payload is invalid");
       }
       return Optional.empty();
     }
-    if (!"PUBLIC".equals(status)
-        || diagnostic != null
-        || !(groupKey instanceof String)
-        || ((String) groupKey).trim().isEmpty()) {
+    if (response.status != LiveStatus.PUBLIC || groupKey == null || groupKey.trim().isEmpty()) {
       throw new IllegalStateException("company catalog eligibility public payload is invalid");
     }
-    return Optional.of((String) groupKey);
+    return Optional.of(groupKey);
   }
 
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
-      }
+  private static TypedEligibilityV1 invokeTyped(
+      SxbOp075ProjectCompanyCatalogEligibilityRequestV1T request) {
+    ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            LiveOperation.PROJECT_COMPANY_CATALOG_ELIGIBILITY,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "company-catalog-eligibility:"
+                + request.getIdentity().getCompanyId()
+                + ":"
+                + request.getCatalogEntries().length);
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PUBLIC, LiveStatus.ABSENT);
+    return new TypedEligibilityV1(
+        response.getStatus(), GeneratedLiveOperationBindingsV1.requireResultOp075(response));
+  }
+
+  static final class TypedEligibilityV1 {
+    private final int status;
+    private final SxbOp075ProjectCompanyCatalogEligibilityResultV1T result;
+
+    TypedEligibilityV1(int status, SxbOp075ProjectCompanyCatalogEligibilityResultV1T result) {
+      this.status = status;
+      this.result = result;
     }
-    return output.append('"').toString();
   }
 }

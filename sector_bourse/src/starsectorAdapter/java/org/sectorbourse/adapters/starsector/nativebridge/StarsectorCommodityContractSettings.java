@@ -1,6 +1,6 @@
 /*
- * 职责：读取合并模组设置并转发给无状态 Rust ABI129，映射商品合约开关与规范策略 JSON。
- * 边界：只读取宿主设置文本并返回 Rust 生成的策略文本，不决定周期、结算窗口、乘数或策略标识。
+ * 职责：读取合并模组设置并转发给无状态 Rust ABI129，映射商品合约开关与 typed 策略。
+ * 边界：只读取宿主设置文本并返回 Rust 生成的策略表，不决定周期、结算窗口、乘数或策略标识。
  * 失败语义：设置读取失败时向 Rust 提交空对象并使用 Rust 默认策略；Rust 拒绝或协议畸形 fail-closed。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
@@ -23,9 +23,9 @@ public final class StarsectorCommodityContractSettings {
     return resolvePolicy().enabled();
   }
 
-  /** 返回 Rust 生成的严格 canonical 商品合约策略 JSON。 */
-  public static String loadPolicyJson() {
-    return resolvePolicy().policyJson();
+  /** 返回 Rust 生成的 typed 商品合约策略。 */
+  public static sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T loadPolicy() {
+    return resolvePolicy().policy();
   }
 
   private static CommodityContractPolicyV1 resolvePolicy() {

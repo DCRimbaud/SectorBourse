@@ -3,27 +3,37 @@
 //! 在同一个 committed 候选中完成逐 tick 成交与冲击、跨日闭市和开盘、公司日观察、基金与
 //! 分红服务时钟派生；生产请求只接收原始 OBSERVED/FROZEN lane 观察，完整 facts 解析仅作为测试兼容 oracle。
 
+use super::attach_observation;
 use super::company_day::ShutdownFacilityRequest;
 use super::company_lifecycle::{CompanyLifecyclePolicyRequest, CompanyObservationBatchRequest};
 use super::{
-    attach_observation, commit_committed_candidate, fence, fence_generation, guarded,
-    parse_request, run_handle, runtime_failure, share_company_day_domain, LiveCommittedStateV1,
-    LiveFailure, LiveHandleResponse, Observation,
+    commit_committed_candidate_typed, fence, fence_generation, run_handle, runtime_failure,
+    share_company_day_domain, LiveCommittedStateV1, LiveFailure, Observation,
 };
-use serde::{Deserialize, Deserializer};
+#[cfg(test)]
+use super::{guarded, parse_request, LiveHandleResponse};
+use serde::{Deserialize, Deserializer, Serialize};
+#[cfg(test)]
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 #[cfg(test)]
 use sxb_application::advance_live_market_session;
 use sxb_application::{
-    encode_live_market_state, market_advance_request_hash, LiveCompanyDayObservationV1,
-    LiveMarketAdvancePlanV1, LiveMarketSideDomainStateV1, LiveRuntimeError, LiveRuntimeErrorCode,
+    encode_live_market_state_binary, market_advance_request_hash, LiveCompanyDayObservationV1,
+    LiveMarketAdvanceCompanyDayV1, LiveMarketAdvanceDividendServiceV1,
+    LiveMarketAdvanceFundServiceV1, LiveMarketAdvanceOpenDayV1, LiveMarketAdvancePlanV1,
+    LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1, LiveMarketAdvanceTickV1,
+    LiveMarketSideDomainStateV1, LiveRuntimeError, LiveRuntimeErrorCode,
+};
+use sxb_canonical::{
+    decode_binary_snapshot, BinarySnapshotKind, BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
 };
 use sxb_corporate::{
-    decode_company_catalog, encode_dividend_runtime_snapshot, ShutdownBaselineObservationV1,
+    decode_company_catalog_binary, encode_dividend_runtime_snapshot_binary,
+    ShutdownBaselineObservationV1,
 };
-use sxb_funds::encode_fund_runtime_snapshot;
+use sxb_funds::encode_fund_runtime_snapshot_binary;
 use sxb_market::{
     DataQuality, MarketClockTargetV1, MarketDayOpenFrozenLaneV1, MarketDayOpenLaneObservationV1,
     MarketDayOpenLiquidityPolicyV1, MarketDayOpenObservationV1, MarketDayOpenObservedLaneV1,
@@ -39,7 +49,7 @@ use sxb_types::{Price, Quantity, RateBps, RatePpm};
 
 const SCHEMA_VERSION: u32 = 1;
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct AdvanceMarketSessionRequest {
     schema_version: u32,
@@ -53,21 +63,30 @@ struct AdvanceMarketSessionRequest {
     company_day_observations: Vec<CompanyDayObservationDto>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize)]
+struct MarketAdvanceHashInput<'a> {
+    schema_version: u32,
+    request_id: Option<&'a str>,
+    target: &'a MarketTargetDto,
+    day_open_facts: &'a [DayOpenEntryDto],
+    company_day_observations: &'a [CompanyDayObservationDto],
+}
+
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct MarketTargetDto {
     day_id: u64,
     local_tick: u32,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RawDayOpenObservationDto {
     day_id: u64,
     lanes: Vec<RawDayOpenLaneDto>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "SCREAMING_SNAKE_CASE",
@@ -95,7 +114,7 @@ enum RawDayOpenLaneDto {
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct LiquidityPolicyDto {
     daily_liquidity_rate_ppm: i64,
@@ -103,7 +122,7 @@ struct LiquidityPolicyDto {
     maximum_daily_volume_units: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ParticipantObservationDto {
     expected_war_risk_bps_minor_units: i64,
@@ -114,7 +133,7 @@ struct ParticipantObservationDto {
     context_payload: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ParticipantOpenObservationDto {
     input_id: String,
@@ -136,7 +155,7 @@ struct ParticipantOpenObservationDto {
     data_quality: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ParticipantLiquidityObservationDto {
     input_id: String,
@@ -149,6 +168,8 @@ struct ParticipantLiquidityObservationDto {
     flow_pressure_bps_minor_units: i64,
 }
 
+#[derive(Serialize)]
+#[serde(transparent)]
 struct RequiredNullable<T>(Option<T>);
 
 impl<'de, T> Deserialize<'de> for RequiredNullable<T>
@@ -167,7 +188,7 @@ where
 type DayOpenEntryDto = RawDayOpenObservationDto;
 
 #[cfg(test)]
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(untagged)]
 enum DayOpenEntryDto {
     Raw(RawDayOpenObservationDto),
@@ -175,7 +196,7 @@ enum DayOpenEntryDto {
 }
 
 #[cfg(test)]
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct LegacyDayOpenFactsDto {
     day_id: u64,
@@ -183,7 +204,7 @@ struct LegacyDayOpenFactsDto {
 }
 
 #[cfg(test)]
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct LegacyDayOpenLaneDto {
     instrument_id: String,
@@ -206,55 +227,285 @@ struct LegacyDayOpenLaneDto {
     instrument_availability: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CompanyDayObservationDto {
     game_day: u64,
     #[serde(default)]
-    catalog_json: Option<String>,
+    catalog_snapshot: Option<Vec<u8>>,
     batch: CompanyObservationBatchRequest,
     policy: CompanyLifecyclePolicyRequest,
     #[serde(default)]
     shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketPosition {
+    pub(super) day_id: u64,
+    pub(super) local_tick: u32,
+    pub(super) ledger_tick: u64,
+    pub(super) closed: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketTick {
+    pub(super) day_id: u64,
+    pub(super) local_tick: u32,
+    pub(super) ledger_tick: u64,
+    pub(super) fill_ids: Vec<String>,
+    pub(super) expired_order_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketOpenDay {
+    pub(super) day_id: u64,
+    pub(super) facts_hash: String,
+    pub(super) bundle_hash: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketCompanyDay {
+    pub(super) game_day: u64,
+    pub(super) status: String,
+    pub(super) reason_code: Option<String>,
+    pub(super) lifecycle_status: Option<String>,
+    pub(super) lifecycle_reason_code: Option<String>,
+    pub(super) shutdown_baseline: String,
+    pub(super) state_hash: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketFundService {
+    pub(super) before_tick: Option<i64>,
+    pub(super) before_day: Option<u64>,
+    pub(super) after_tick: Option<i64>,
+    pub(super) after_day: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketDividendService {
+    pub(super) before_day: Option<u64>,
+    pub(super) after_day: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AdvanceMarketSessionResult {
+    pub(super) status: String,
+    pub(super) request_id: String,
+    pub(super) from: AdvanceMarketPosition,
+    pub(super) to: AdvanceMarketPosition,
+    pub(super) ticks: Vec<AdvanceMarketTick>,
+    pub(super) closed_days: Vec<u64>,
+    pub(super) opened_days: Vec<AdvanceMarketOpenDay>,
+    pub(super) company_days: Vec<AdvanceMarketCompanyDay>,
+    pub(super) fund_service: AdvanceMarketFundService,
+    pub(super) dividend_service: AdvanceMarketDividendService,
+    pub(super) reason_code: Option<String>,
+    pub(super) diagnostic_code: Option<String>,
+    pub(super) diagnostic: Option<String>,
+}
+
+impl From<LiveMarketAdvanceResultV1> for AdvanceMarketSessionResult {
+    fn from(value: LiveMarketAdvanceResultV1) -> Self {
+        Self {
+            status: value.status,
+            request_id: value.request_id,
+            from: AdvanceMarketPosition::from(value.from),
+            to: AdvanceMarketPosition::from(value.to),
+            ticks: value
+                .ticks
+                .into_iter()
+                .map(AdvanceMarketTick::from)
+                .collect(),
+            closed_days: value.closed_days,
+            opened_days: value
+                .opened_days
+                .into_iter()
+                .map(AdvanceMarketOpenDay::from)
+                .collect(),
+            company_days: value
+                .company_days
+                .into_iter()
+                .map(AdvanceMarketCompanyDay::from)
+                .collect(),
+            fund_service: AdvanceMarketFundService::from(value.fund_service),
+            dividend_service: AdvanceMarketDividendService::from(value.dividend_service),
+            reason_code: value.reason_code,
+            diagnostic_code: value.diagnostic_code,
+            diagnostic: value.diagnostic,
+        }
+    }
+}
+
+impl From<LiveMarketAdvancePositionV1> for AdvanceMarketPosition {
+    fn from(value: LiveMarketAdvancePositionV1) -> Self {
+        Self {
+            day_id: value.day_id,
+            local_tick: value.local_tick,
+            ledger_tick: value.ledger_tick,
+            closed: value.closed,
+        }
+    }
+}
+
+impl From<LiveMarketAdvanceTickV1> for AdvanceMarketTick {
+    fn from(value: LiveMarketAdvanceTickV1) -> Self {
+        Self {
+            day_id: value.day_id,
+            local_tick: value.local_tick,
+            ledger_tick: value.ledger_tick,
+            fill_ids: value.fill_ids,
+            expired_order_ids: value.expired_order_ids,
+        }
+    }
+}
+
+impl From<LiveMarketAdvanceOpenDayV1> for AdvanceMarketOpenDay {
+    fn from(value: LiveMarketAdvanceOpenDayV1) -> Self {
+        Self {
+            day_id: value.day_id,
+            facts_hash: value.facts_hash,
+            bundle_hash: value.bundle_hash,
+        }
+    }
+}
+
+impl From<LiveMarketAdvanceCompanyDayV1> for AdvanceMarketCompanyDay {
+    fn from(value: LiveMarketAdvanceCompanyDayV1) -> Self {
+        Self {
+            game_day: value.game_day,
+            status: value.status,
+            reason_code: value.reason_code,
+            lifecycle_status: value.lifecycle_status,
+            lifecycle_reason_code: value.lifecycle_reason_code,
+            shutdown_baseline: value.shutdown_baseline,
+            state_hash: value.state_hash,
+        }
+    }
+}
+
+impl From<LiveMarketAdvanceFundServiceV1> for AdvanceMarketFundService {
+    fn from(value: LiveMarketAdvanceFundServiceV1) -> Self {
+        Self {
+            before_tick: value.before_tick,
+            before_day: value.before_day,
+            after_tick: value.after_tick,
+            after_day: value.after_day,
+        }
+    }
+}
+
+impl From<LiveMarketAdvanceDividendServiceV1> for AdvanceMarketDividendService {
+    fn from(value: LiveMarketAdvanceDividendServiceV1) -> Self {
+        Self {
+            before_day: value.before_day,
+            after_day: value.after_day,
+        }
+    }
+}
+
+struct AdvanceMarketSessionOutcome {
+    observation: Observation,
+    status: &'static str,
+    result: AdvanceMarketSessionResult,
+    diagnostic_code: Option<String>,
+    diagnostic: Option<String>,
+}
+
 /// 执行一次原子 committed 市场会话推进。
+#[cfg(test)]
 pub(crate) fn advance_market_session(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
-            advance_market_session_inner(handle_id, entry, source)
+            let before = entry.observation()?;
+            let request: AdvanceMarketSessionRequest =
+                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
+            advance_market_session_entry(entry, request)
         }) {
-            Ok(response) => response,
+            Ok(outcome) => match serde_json::to_value(&outcome.result) {
+                Ok(value) if outcome.status == "REJECTED" => {
+                    LiveHandleResponse::rejected(handle_id, outcome.observation, value)
+                }
+                Ok(value) => LiveHandleResponse::success(
+                    outcome.status,
+                    handle_id,
+                    outcome.observation,
+                    Some(value),
+                    None,
+                ),
+                Err(error) => LiveHandleResponse::failure(
+                    Some(handle_id),
+                    LiveFailure::with_observation(
+                        "SXB-LIVE-MARKET-ADVANCE-RESULT",
+                        outcome.observation,
+                    )
+                    .diagnostic_with(error.to_string()),
+                ),
+            },
             Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
         }
     })
 }
 
-fn advance_market_session_inner(
+pub(crate) fn op_117_advance_market_session_wire_typed(
     handle_id: u64,
+    request: &sxb_protocol::generated::sxb::protocol::SxbOp117AdvanceMarketSessionRequestV1T,
+) -> Result<
+    super::live_protocol_dispatch::TypedSuccess,
+    super::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    let request = decode_op_117_request(request)
+        .map_err(super::live_protocol_dispatch::LiveDispatchFailure::request)?;
+    let outcome = run_handle(handle_id, |entry| {
+        advance_market_session_entry(entry, request)
+    })
+    .map_err(|failure| {
+        super::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure)
+    })?;
+    let result = encode_op_117_result(outcome.result)
+        .map_err(super::live_protocol_dispatch::LiveDispatchFailure::request)?;
+    let status = super::live_protocol_dispatch::status_from_name(outcome.status)
+        .map_err(super::live_protocol_dispatch::LiveDispatchFailure::request)?;
+    Ok(super::live_protocol_dispatch::TypedSuccess {
+        status,
+        diagnostic_code: outcome.diagnostic_code,
+        diagnostic: outcome.diagnostic,
+        handle_id: Some(handle_id),
+        observation: Some(super::live_protocol_dispatch::wire_observation(
+            &outcome.observation,
+        )),
+        result: sxb_protocol::OperationResultLowT::NONE,
+        high_result: sxb_protocol::OperationResultHighT::SxbOp117AdvanceMarketSessionResultV1(
+            Box::new(result),
+        ),
+    })
+}
+
+fn advance_market_session_entry(
     entry: &mut super::HandleEntry,
-    source: &str,
-) -> Result<LiveHandleResponse, LiveFailure> {
+    request: AdvanceMarketSessionRequest,
+) -> Result<AdvanceMarketSessionOutcome, LiveFailure> {
     let before = entry.observation()?;
-    let request: AdvanceMarketSessionRequest =
-        parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
     if request.schema_version != SCHEMA_VERSION {
         return Err(LiveFailure::with_observation("SXB-LIVE-REQUEST", before)
             .diagnostic_with("market advance schemaVersion must be 1"));
     }
     fence_generation(entry, &request.expected_generation, &before)?;
-    let mut request_value: Value = serde_json::from_str(source).map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-MARKET-ADVANCE-REQUEST", before.clone())
-            .diagnostic_with(error.to_string())
-    })?;
-    if let Some(object) = request_value.as_object_mut() {
-        object.remove("expectedGeneration");
-        object.remove("expectedSequence");
-        if object.get("requestId").is_some_and(Value::is_null) {
-            object.remove("requestId");
-        }
-    }
-    let request_hash = market_advance_request_hash(&request_value).map_err(|error| {
+    let request_hash = market_advance_request_hash(&MarketAdvanceHashInput {
+        schema_version: request.schema_version,
+        request_id: request.request_id.as_deref(),
+        target: &request.target,
+        day_open_facts: &request.day_open_facts,
+        company_day_observations: &request.company_day_observations,
+    })
+    .map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-MARKET-ADVANCE-REQUEST", before.clone())
             .diagnostic_with(error.to_string())
     })?;
@@ -268,8 +519,7 @@ fn advance_market_session_inner(
     };
     if let Some(existing) = entry.committed.market.receipt(&request_id) {
         if existing.request_hash() != request_hash {
-            return Ok(rejected_response(
-                handle_id,
+            return Ok(rejected_market_outcome(
                 before,
                 &request_id,
                 "IDEMPOTENCY_CONFLICT",
@@ -277,14 +527,8 @@ fn advance_market_session_inner(
                 "market advance requestId was reused with another payload",
             ));
         }
-        let result = result_with_status(existing.result_json(), "REPLAYED", &before)?;
-        return Ok(LiveHandleResponse::success(
-            "REPLAYED",
-            handle_id,
-            before,
-            Some(result),
-            None,
-        ));
+        let result = result_with_status_typed(existing.result_snapshot(), "REPLAYED", &before)?;
+        return Ok(success_market_outcome(before, "REPLAYED", result));
     }
     fence(
         entry,
@@ -360,34 +604,23 @@ fn advance_market_session_inner(
         Ok(value) => value,
         Err(error) => {
             if is_rejected_domain_error(error.code()) {
-                return Ok(rejected_domain_response(
-                    handle_id,
-                    before,
-                    &request_id,
-                    error,
-                ));
+                return Ok(rejected_domain_market_outcome(before, &request_id, error));
             }
             return Err(runtime_failure(error, Some(before)));
         }
     };
     if outcome.replayed {
-        let result = result_with_status(&outcome.result_json, "REPLAYED", &before)?;
-        return Ok(LiveHandleResponse::success(
-            "REPLAYED",
-            handle_id,
-            before,
-            Some(result),
-            None,
-        ));
+        let result = result_with_status_typed(&outcome.result_snapshot, "REPLAYED", &before)?;
+        return Ok(success_market_outcome(before, "REPLAYED", result));
     }
 
-    encode_live_market_state(&outcome.market).map_err(|error| {
+    encode_live_market_state_binary(&outcome.market).map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-MARKET", before.clone())
             .diagnostic_with(error.to_string())
     })?;
     let fund_runtime = match outcome.side_domains.fund_runtime {
         Some(owner) => {
-            let encoded = encode_fund_runtime_snapshot(&owner).map_err(|error| {
+            let encoded = encode_fund_runtime_snapshot_binary(&owner).map_err(|error| {
                 LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                     .diagnostic_with(error.to_string())
             })?;
@@ -404,7 +637,7 @@ fn advance_market_session_inner(
     };
     let dividend_runtime = match outcome.side_domains.dividend_runtime {
         Some(owner) => {
-            let encoded = encode_dividend_runtime_snapshot(&owner).map_err(|error| {
+            let encoded = encode_dividend_runtime_snapshot_binary(&owner).map_err(|error| {
                 LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
                     .diagnostic_with(error.to_string())
             })?;
@@ -455,8 +688,10 @@ fn advance_market_session_inner(
         termination_store: entry.committed.termination_store.clone(),
         public_events,
     };
-    let result = result_with_status(&outcome.result_json, "APPLIED", &before)?;
-    commit_committed_candidate(handle_id, entry, committed, before, "APPLIED", result, None)
+    let result = result_with_status_typed(&outcome.result_snapshot, "APPLIED", &before)?;
+    let (observation, status, result) =
+        commit_committed_candidate_typed(entry, committed, before, "APPLIED", result)?;
+    Ok(success_market_outcome(observation, status, result))
 }
 
 enum DecodedDayOpenInputsV1 {
@@ -812,9 +1047,9 @@ fn decode_company_observation(
     before: &Observation,
 ) -> Result<LiveCompanyDayObservationV1, LiveFailure> {
     let catalog = value
-        .catalog_json
+        .catalog_snapshot
         .as_deref()
-        .map(decode_company_catalog)
+        .map(decode_company_catalog_binary)
         .transpose()
         .map_err(|error| request_failure(before, error.to_string()))?;
     let batch = value.batch.to_domain(before)?;
@@ -842,21 +1077,36 @@ fn request_failure(before: &Observation, diagnostic: impl Into<String>) -> LiveF
         .diagnostic_with(diagnostic)
 }
 
-fn result_with_status(
-    source: &str,
+fn result_with_status_typed(
+    source: &[u8],
     status: &'static str,
     before: &Observation,
-) -> Result<Value, LiveFailure> {
-    let mut result: Value = serde_json::from_str(source).map_err(|error| {
+) -> Result<AdvanceMarketSessionResult, LiveFailure> {
+    let mut result: LiveMarketAdvanceResultV1 = decode_binary_snapshot(
+        BinarySnapshotKind::MarketAdvanceResult,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-MARKET-ADVANCE-RESULT", before.clone())
             .diagnostic_with(error.to_string())
     })?;
-    let object = result.as_object_mut().ok_or_else(|| {
-        LiveFailure::with_observation("SXB-LIVE-MARKET-ADVANCE-RESULT", before.clone())
-            .diagnostic_with("market advance result is not a JSON object")
-    })?;
-    object.insert("status".to_owned(), Value::String(status.to_owned()));
-    Ok(result)
+    result.status = status.to_owned();
+    Ok(result.into())
+}
+
+fn success_market_outcome(
+    observation: Observation,
+    status: &'static str,
+    result: AdvanceMarketSessionResult,
+) -> AdvanceMarketSessionOutcome {
+    AdvanceMarketSessionOutcome {
+        observation,
+        status,
+        result,
+        diagnostic_code: None,
+        diagnostic: None,
+    }
 }
 
 fn is_rejected_domain_error(code: LiveRuntimeErrorCode) -> bool {
@@ -872,12 +1122,11 @@ fn is_rejected_domain_error(code: LiveRuntimeErrorCode) -> bool {
     )
 }
 
-fn rejected_domain_response(
-    handle_id: u64,
+fn rejected_domain_market_outcome(
     before: Observation,
     request_id: &str,
     error: LiveRuntimeError,
-) -> LiveHandleResponse {
+) -> AdvanceMarketSessionOutcome {
     let (reason_code, diagnostic_code) = match error.code() {
         LiveRuntimeErrorCode::IdempotencyConflict => (
             "IDEMPOTENCY_CONFLICT",
@@ -896,8 +1145,7 @@ fn rejected_domain_response(
         }
         _ => ("DOMAIN_REJECTED", "SXB-LIVE-MARKET-ADVANCE-DOMAIN"),
     };
-    rejected_response(
-        handle_id,
+    rejected_market_outcome(
         before,
         request_id,
         reason_code,
@@ -908,26 +1156,62 @@ fn rejected_domain_response(
     )
 }
 
-fn rejected_response(
-    handle_id: u64,
+fn rejected_market_outcome(
     before: Observation,
     request_id: &str,
     reason_code: &'static str,
     diagnostic_code: &'static str,
     diagnostic: impl Into<String>,
-) -> LiveHandleResponse {
-    LiveHandleResponse::rejected(
-        handle_id,
-        before,
-        json!({
-            "status": "REJECTED",
-            "requestId": request_id,
-            "reasonCode": reason_code,
-            "diagnosticCode": diagnostic_code,
-            "diagnostic": diagnostic.into(),
-        }),
-    )
+) -> AdvanceMarketSessionOutcome {
+    let diagnostic = diagnostic.into();
+    let result = AdvanceMarketSessionResult {
+        status: "REJECTED".to_owned(),
+        request_id: request_id.to_owned(),
+        from: AdvanceMarketPosition {
+            day_id: 0,
+            local_tick: 0,
+            ledger_tick: 0,
+            closed: false,
+        },
+        to: AdvanceMarketPosition {
+            day_id: 0,
+            local_tick: 0,
+            ledger_tick: 0,
+            closed: false,
+        },
+        ticks: Vec::new(),
+        closed_days: Vec::new(),
+        opened_days: Vec::new(),
+        company_days: Vec::new(),
+        fund_service: AdvanceMarketFundService {
+            before_tick: None,
+            before_day: None,
+            after_tick: None,
+            after_day: None,
+        },
+        dividend_service: AdvanceMarketDividendService {
+            before_day: None,
+            after_day: None,
+        },
+        reason_code: Some(reason_code.to_owned()),
+        diagnostic_code: Some(diagnostic_code.to_owned()),
+        diagnostic: Some(diagnostic.clone()),
+    };
+    AdvanceMarketSessionOutcome {
+        observation: before,
+        status: "REJECTED",
+        result,
+        diagnostic_code: Some(diagnostic_code.to_owned()),
+        diagnostic: Some(diagnostic),
+    }
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_advance.rs
+#[path = "wire_generated/live_runtime_market_advance.rs"]
+mod _sxb_wire_generated_live_runtime_market_advance;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_advance::*;
+// @sxb-wire-bindings-end live_runtime_market_advance.rs
 
 #[cfg(test)]
 mod tests {
@@ -1569,8 +1853,9 @@ mod tests {
         let handle_id = handle(&initialized)?;
         let mut facts = day_open_facts(handle_id, 2)?;
         facts.extend(day_open_facts(handle_id, 3)?);
-        let catalog =
-            sxb_corporate::encode_company_catalog(&sxb_corporate::CompanyCatalogV1::empty())?;
+        let catalog = sxb_corporate::encode_company_catalog_binary(
+            &sxb_corporate::CompanyCatalogV1::empty(),
+        )?;
         let policy = json!({
             "schemaVersion": 1,
             "canonicalEncodingVersion": 1,
@@ -1597,7 +1882,7 @@ mod tests {
         let observation = |day: u64| {
             json!({
                 "gameDay": day,
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
                 "batch": {
                     "scanId": format!("scan-{day}"),
                     "idempotencyKey": format!("batch-{day}"),
@@ -1745,8 +2030,9 @@ mod tests {
         let handle_id = handle(&initialized)?;
         let before = response(&super::super::snapshot(handle_id))?;
         let facts = day_open_facts(handle_id, 2)?;
-        let catalog =
-            sxb_corporate::encode_company_catalog(&sxb_corporate::CompanyCatalogV1::empty())?;
+        let catalog = sxb_corporate::encode_company_catalog_binary(
+            &sxb_corporate::CompanyCatalogV1::empty(),
+        )?;
         let policy = json!({
             "schemaVersion": 1,
             "canonicalEncodingVersion": 1,
@@ -1779,7 +2065,7 @@ mod tests {
             "dayOpenFacts": facts,
             "companyDayObservations": [{
                 "gameDay": 1,
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
                 "batch": {
                     "scanId": "rollback-scan",
                     "idempotencyKey": "rollback-batch",
@@ -2043,15 +2329,24 @@ mod tests {
         let host_lanes = host_snapshot["result"]["market"]["lanes"]
             .as_array()
             .ok_or("host snapshot lanes are missing")?;
-        let host_context = host_lanes
+        let host_context_bytes = host_lanes
             .iter()
             .find(|lane| lane["instrumentId"] == "equity:aaa")
-            .and_then(|lane| lane.get("participantContext"))
-            .ok_or("host snapshot participant context is missing")?;
-        assert_eq!(host_context["contextHash"], expected_hash.as_str());
-        assert!(host_context["canonicalPayload"]
-            .as_str()
-            .is_some_and(|value| value.starts_with("SXB-PMC-1:")));
+            .and_then(|lane| lane.get("participantContextSnapshot"))
+            .and_then(Value::as_array)
+            .ok_or("host snapshot participant context snapshot is missing")?
+            .iter()
+            .map(|value| {
+                value
+                    .as_u64()
+                    .and_then(|byte| u8::try_from(byte).ok())
+                    .ok_or_else(|| "participant context snapshot byte is invalid".to_owned())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let host_context =
+            sxb_market::decode_participant_market_context_v1_binary(&host_context_bytes)?;
+        assert_eq!(host_context.context_hash(), expected_hash.as_str());
+        assert!(host_context.canonical_payload().starts_with("SXB-PMC-1:"));
 
         let (first_payload, first_hash, restored_payload, restored_hash) =
             super::super::run_handle(with_context, |entry| {
@@ -2067,13 +2362,12 @@ mod tests {
                     LiveFailure::diagnostic("SXB-TEST-CONTEXT", "context is missing")
                 })?;
                 let encoded =
-                    sxb_application::encode_live_market_state(market).map_err(|error| {
+                    sxb_application::encode_live_market_state_binary(market).map_err(|error| {
                         LiveFailure::diagnostic("SXB-TEST-CONTEXT", error.to_string())
                     })?;
-                let decoded =
-                    sxb_application::decode_live_market_state(&encoded).map_err(|error| {
-                        LiveFailure::diagnostic("SXB-TEST-CONTEXT", error.to_string())
-                    })?;
+                let decoded = sxb_application::decode_live_market_state_binary(&encoded).map_err(
+                    |error| LiveFailure::diagnostic("SXB-TEST-CONTEXT", error.to_string()),
+                )?;
                 let decoded_state = decoded
                     .clock()
                     .lanes()

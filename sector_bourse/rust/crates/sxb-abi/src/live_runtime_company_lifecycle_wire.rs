@@ -7,6 +7,7 @@
 //! 最近修改：2026-12-21。
 
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::Value;
 use std::collections::BTreeMap;
 use sxb_corporate::{
@@ -541,11 +542,19 @@ impl CompanyLifecycleBatchRecordWireV1 {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn to_json_value(
     snapshot: &CompanyLifecycleSnapshotV1,
 ) -> Result<Value, serde_json::Error> {
     serde_json::to_value(CompanyLifecycleSnapshotWireV1::from(snapshot))
 }
+
+// @sxb-wire-bindings-begin live_runtime_company_lifecycle_wire.rs
+#[path = "wire_generated/live_runtime_company_lifecycle_wire.rs"]
+mod _sxb_wire_generated_live_runtime_company_lifecycle_wire;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_lifecycle_wire::*;
+// @sxb-wire-bindings-end live_runtime_company_lifecycle_wire.rs
 
 #[cfg(test)]
 mod tests {

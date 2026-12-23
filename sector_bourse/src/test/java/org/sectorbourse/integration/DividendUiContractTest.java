@@ -83,7 +83,7 @@ class DividendUiContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/"
                 + "SectorBourseModPlugin.java");
     assertTrue(plugin.contains("persistence.restoreIfPresent()"));
-    assertTrue(plugin.contains("persistence.bootstrap(freshPlan.requestJson())"));
+    assertTrue(plugin.contains("persistence.bootstrap(freshPlan.request())"));
     assertTrue(plugin.contains("persistence.save(authority)"));
     assertFalse(plugin.contains("rustDividendRuntimeText()"));
     assertFalse(plugin.contains("CoreSessionRuntimePersistenceCoordinator"));

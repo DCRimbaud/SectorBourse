@@ -30,12 +30,14 @@ use sxb_application::{
     IndustryDisruptionEvidenceSourceOutcomeV1, IndustryDisruptionEvidenceSourceV1,
 };
 use sxb_corporate::{
-    CompanyAggregationKindV1, CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecyclePolicyV1,
-    CompanyMarketObservationV1, CompanyObservationBatchV1, CompanyScanStatus,
+    encode_company_catalog_binary, CompanyAggregationKindV1, CompanyCatalogEntryV1,
+    CompanyLifecyclePolicyV1, CompanyMarketObservationV1, CompanyObservationBatchV1,
+    CompanyScanStatus,
 };
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-CAPACITY";
 const INPUT_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-INPUT";
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-ECONOMY-OBSERVATION-SERIALIZE";
@@ -669,7 +671,7 @@ struct CommodityObservationView {
 #[serde(rename_all = "camelCase")]
 struct CompanyDayObservationView {
     game_day: i64,
-    catalog_json: String,
+    catalog_snapshot: Vec<u8>,
     batch: CompanyObservationBatchView,
     policy: CompanyLifecyclePolicyView,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -682,7 +684,8 @@ impl CompanyDayObservationView {
     ) -> Result<Self, &'static str> {
         Ok(Self {
             game_day: assembly.game_day,
-            catalog_json: encode_catalog(&assembly.catalog)?,
+            catalog_snapshot: encode_company_catalog_binary(&assembly.catalog)
+                .map_err(|_| SERIALIZE_DIAGNOSTIC)?,
             batch: CompanyObservationBatchView::from_batch(&assembly.batch),
             policy: CompanyLifecyclePolicyView::from_policy(&assembly.lifecycle_policy),
             shutdown_evidence: assembly.shutdown_evidence.map(|values| {
@@ -709,58 +712,13 @@ impl CompanyDayObservationView {
             .unwrap_or_default();
         Ok(Self {
             game_day: assembly.game_day,
-            catalog_json: encode_catalog(&assembly.catalog)?,
+            catalog_snapshot: encode_company_catalog_binary(&assembly.catalog)
+                .map_err(|_| SERIALIZE_DIAGNOSTIC)?,
             batch: CompanyObservationBatchView::from_batch(&assembly.batch),
             policy: CompanyLifecyclePolicyView::from_policy(&assembly.lifecycle_policy),
             shutdown_evidence: Some(shutdown_evidence),
         })
     }
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct CatalogJsonView {
-    entries: Vec<CatalogEntryView>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct CatalogEntryView {
-    company_id: String,
-    profile_id: String,
-    source_mod_id: String,
-    faction_id: String,
-    category_id: String,
-    chinese_name: String,
-    english_name: String,
-    ticker: String,
-    catalog_source: String,
-    runtime_state: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    display_name_override: Option<String>,
-}
-
-fn encode_catalog(catalog: &CompanyCatalogV1) -> Result<String, &'static str> {
-    let document = CatalogJsonView {
-        entries: catalog
-            .entries()
-            .iter()
-            .map(|entry| CatalogEntryView {
-                company_id: entry.company_id().to_owned(),
-                profile_id: entry.profile_id().to_owned(),
-                source_mod_id: entry.source_mod_id().to_owned(),
-                faction_id: entry.faction_id().to_owned(),
-                category_id: entry.category_id().to_owned(),
-                chinese_name: entry.chinese_name().to_owned(),
-                english_name: entry.english_name().to_owned(),
-                ticker: entry.ticker().to_owned(),
-                catalog_source: entry.catalog_source().to_owned(),
-                runtime_state: entry.runtime_state().to_owned(),
-                display_name_override: entry.display_name_override().map(str::to_owned),
-            })
-            .collect(),
-    };
-    serde_json::to_string(&document).map_err(|_| SERIALIZE_DIAGNOSTIC)
 }
 
 #[derive(Debug, Serialize)]
@@ -948,6 +906,15 @@ impl ShutdownEvidenceView {
 }
 
 /// 执行一个 ABI138 无状态操作并返回严格 JSON。
+fn evaluate_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    match evaluate(request) {
+        Ok(response) => serialize(response),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -1408,16 +1375,25 @@ fn parse_industry_kind(value: &str) -> Result<EconomyIndustryKindV1, &'static st
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-ECONOMY-OBSERVATION-SERIALIZE\",\"classification\":null,\"companyDayObservation\":null}".to_owned()
     })
 }
 
+// @sxb-wire-bindings-begin live_runtime_economy_observation_assembly.rs
+#[path = "wire_generated/live_runtime_economy_observation_assembly.rs"]
+mod _sxb_wire_generated_live_runtime_economy_observation_assembly;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_economy_observation_assembly::*;
+// @sxb-wire-bindings-end live_runtime_economy_observation_assembly.rs
+
 #[cfg(test)]
 mod tests {
     use super::evaluate_json;
     use serde_json::{json, Value};
+    use sxb_corporate::decode_company_catalog_binary;
 
     fn parse(source: &str) -> Value {
         serde_json::from_str(source).expect("response JSON")
@@ -1707,7 +1683,7 @@ mod tests {
             observation_fields,
             [
                 "gameDay",
-                "catalogJson",
+                "catalogSnapshot",
                 "batch",
                 "policy",
                 "shutdownEvidence"
@@ -1717,14 +1693,16 @@ mod tests {
             .collect()
         );
         assert_eq!(observation["gameDay"], 7);
-        let catalog_text = observation["catalogJson"].as_str().expect("catalog JSON");
-        let catalog: Value = serde_json::from_str(catalog_text).expect("catalog value");
-        let entry = &catalog["entries"][0];
+        let catalog_snapshot: Vec<u8> =
+            serde_json::from_value(observation["catalogSnapshot"].clone())
+                .expect("catalog binary snapshot");
+        let catalog = decode_company_catalog_binary(&catalog_snapshot).expect("catalog snapshot");
+        let entry = &catalog.entries()[0];
         assert_eq!(
-            entry["companyId"],
+            entry.company_id(),
             "company.v1.5e4f46ef686d8bd43e9034386067a5e29364cb5fff711320119928b39bd8bd82"
         );
-        assert!(entry.get("displayNameOverride").is_none());
+        assert!(entry.display_name_override().is_none());
         let batch = &observation["batch"];
         assert_eq!(batch["gameDay"], 7);
         assert_eq!(batch["scanStatus"], "COMPLETE");

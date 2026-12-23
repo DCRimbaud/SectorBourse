@@ -103,6 +103,25 @@ impl SelectionResponse {
     }
 }
 
+fn select_typed(request: SelectionRequest) -> SelectionResponse {
+    let serialize = |value: SelectionResponse| value;
+    let previous = request
+        .previous_signals
+        .into_iter()
+        .map(Into::into)
+        .collect::<Vec<_>>();
+    let source_signals = request
+        .source_signals
+        .into_iter()
+        .map(Into::into)
+        .collect::<Vec<_>>();
+    match select_participant_market_signals(request.day_id, &previous, &source_signals) {
+        Ok(indices) => serialize(SelectionResponse::selected(indices)),
+        Err(error) => serialize(SelectionResponse::invalid(diagnostic_code(error))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn select_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(SelectionResponse::invalid(
@@ -137,11 +156,19 @@ fn diagnostic_code(error: ParticipantSignalSelectionErrorV1) -> &'static str {
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize(response: SelectionResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PARTICIPANT-SIGNAL-SELECT-SERIALIZE\",\"selectedIndices\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_signal_selection.rs
+#[path = "wire_generated/live_runtime_participant_signal_selection.rs"]
+mod _sxb_wire_generated_live_runtime_participant_signal_selection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_signal_selection::*;
+// @sxb-wire-bindings-end live_runtime_participant_signal_selection.rs
 
 #[cfg(test)]
 mod tests {

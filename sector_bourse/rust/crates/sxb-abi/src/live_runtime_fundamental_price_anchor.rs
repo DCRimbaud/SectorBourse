@@ -43,6 +43,32 @@ impl ConvergeFundamentalPriceResult {
 }
 
 /// 执行一次基本面锚收敛，返回版本化 JSON，不修改任何运行时状态。
+fn converge_fundamental_price_typed(
+    request: ConvergeFundamentalPriceRequest,
+) -> ConvergeFundamentalPriceResult {
+    let serialize_result = |value: ConvergeFundamentalPriceResult| value;
+    let convergence_ppm = request
+        .convergence_ppm
+        .unwrap_or(DEFAULT_FUNDAMENTAL_ANCHOR_CONVERGENCE_PPM);
+    match converge_fundamental_price(
+        request.observed_price_raw,
+        request.fundamental_price_raw,
+        convergence_ppm,
+    ) {
+        Ok(price_raw) => serialize_result(ConvergeFundamentalPriceResult {
+            schema_version: SCHEMA_VERSION,
+            status: "CONVERGED",
+            price_raw: Some(price_raw),
+            applied_convergence_ppm: Some(convergence_ppm),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize_result(ConvergeFundamentalPriceResult::invalid(anchor_error_code(
+            error,
+        ))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn converge_fundamental_price_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_result(ConvergeFundamentalPriceResult::invalid(
@@ -82,11 +108,19 @@ const fn anchor_error_code(error: FundamentalPriceAnchorErrorV1) -> &'static str
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize_result(result: ConvergeFundamentalPriceResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"priceRaw\":null,\"appliedConvergencePpm\":null,\"diagnosticCode\":\"SXB-ANCHOR-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_fundamental_price_anchor.rs
+#[path = "wire_generated/live_runtime_fundamental_price_anchor.rs"]
+mod _sxb_wire_generated_live_runtime_fundamental_price_anchor;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_fundamental_price_anchor::*;
+// @sxb-wire-bindings-end live_runtime_fundamental_price_anchor.rs
 
 #[cfg(test)]
 mod tests {

@@ -1,27 +1,21 @@
 /*
- * 职责：把政策、分类批次、目录和公司身份编码为 ABI102 请求，并严格还原 Rust 闭合 DTO。
- * 边界：只序列化、协议校验和 DTO 映射；不执行分组、资格、聚合、目录映射、优选或哈希计算。
- * 失败语义：Rust 拒绝、未知字段、类型错误、顺序不闭合或字段冲突时 fail closed。
- * 最近修改：2026-12-21。
+ * 职责：把政策、分类批次、目录和公司身份映射为生成 ABI102 typed DTO，并还原 Rust 闭合 DTO。
+ * 边界：只做字段映射；不执行分组、资格、聚合、目录映射、优选或哈希计算。
+ * 失败语义：Rust 拒绝、顺序不闭合或字段冲突时 fail closed。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogOriginV1;
@@ -49,115 +43,58 @@ import org.sectorbourse.contracts.market.InstrumentStatus;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.SettlementMode;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionAggregationKeyRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionAggregationKeyViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionBatchViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionCatalogEntryRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionCatalogOriginRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionCatalogOriginViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionClassificationBatchRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionClassificationRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionCompanyIdentityRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionCompanyViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionExclusionViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionInstrumentLinkViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionInstrumentSpecViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionMetricViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionObservationRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionPolicyRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionPolicyViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionProjectionInstrumentViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionProjectionRequestV1KindV1;
+import sxb.protocol.SxbEconomyCompanyProjectionProjectionViewV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionSelectionRequestV1T;
+import sxb.protocol.SxbEconomyCompanyProjectionSourceViewV1T;
+import sxb.protocol.SxbOp102ProjectEconomyCompanyRequestV1T;
+import sxb.protocol.SxbOp102ProjectEconomyCompanyResultV1T;
 
 /** 经济公司投影与公司工具链接的 Starsector Rust ABI102 适配器。 */
 public final class StarsectorEconomyCompanyProjectionAdapterV1 {
-  private static final long SCHEMA_VERSION = 1L;
   private static final String OVERFLOW_DIAGNOSTIC = "SXB-EQUITY-PROJECTION-OVERFLOW";
 
-  private static final Set<String> RESPONSE_FIELDS =
-      fields(
-          "schemaVersion",
-          "status",
-          "diagnosticCode",
-          "policy",
-          "batch",
-          "instrumentLink",
-          "selectedIndices");
-  private static final Set<String> POLICY_FIELDS =
-      fields(
-          "policyVersion",
-          "eligibleRoles",
-          "eligibleKinds",
-          "allowPlayerOwned",
-          "allowNonFunctional",
-          "allowBuilding",
-          "allowUpgrading",
-          "policyHash");
-  private static final Set<String> BATCH_FIELDS =
-      fields(
-          "inputClassificationHash",
-          "inputClassificationCount",
-          "policy",
-          "companies",
-          "exclusions",
-          "projectionBatchHash");
-  private static final Set<String> PROJECTION_FIELDS =
-      fields(
-          "company",
-          "instrument",
-          "aggregationKey",
-          "role",
-          "income",
-          "upkeep",
-          "disruption",
-          "sources",
-          "projectionHash");
-  private static final Set<String> COMPANY_FIELDS =
-      fields(
-          "companyId",
-          "aggregationKind",
-          "factionId",
-          "normalizedSector",
-          "independentMarketId",
-          "generation",
-          "displayNameKey",
-          "catalogOrigin");
-  private static final Set<String> CATALOG_ORIGIN_FIELDS =
-      fields("sourceModId", "factionId", "categoryId", "profileId");
-  private static final Set<String> INSTRUMENT_FIELDS =
-      fields("instrumentSpec", "listingGameDay", "linkHash");
-  private static final Set<String> LINK_FIELDS =
-      fields("company", "instrumentSpec", "listingGameDay", "linkHash");
-  private static final Set<String> INSTRUMENT_SPEC_FIELDS =
-      fields(
-          "schemaVersion",
-          "canonicalEncodingVersion",
-          "instrumentId",
-          "kind",
-          "code",
-          "lotSizeUnits",
-          "tickSize",
-          "expiryDay",
-          "settlementMode",
-          "marginPolicyId",
-          "liquidityPolicyId",
-          "displayNameKey",
-          "status",
-          "terminationPolicyId",
-          "instrumentSpecHash");
-  private static final Set<String> AGGREGATION_KEY_FIELDS =
-      fields("kind", "factionId", "normalizedFactionId", "aggregationIdentity", "keyHash");
-  private static final Set<String> METRIC_FIELDS =
-      fields("knownSumMinorUnits", "sourceCount", "presentSourceCount", "aggregateHash");
-  private static final Set<String> SOURCE_FIELDS =
-      fields(
-          "marketId",
-          "classificationHash",
-          "kind",
-          "playerOwned",
-          "functional",
-          "disrupted",
-          "building",
-          "upgrading");
-  private static final Set<String> EXCLUSION_FIELDS =
-      fields(
-          "reason",
-          "marketId",
-          "industryId",
-          "classificationHash",
-          "aggregationKeyHash",
-          "exclusionHash");
+  @FunctionalInterface
+  interface Delivery {
+    ResponseEnvelopeV1T invoke(SxbOp102ProjectEconomyCompanyRequestV1T request);
+  }
 
   /** 生产单例。 */
   public static final StarsectorEconomyCompanyProjectionAdapterV1 INSTANCE =
       new StarsectorEconomyCompanyProjectionAdapterV1(
-          SectorBourseNativeBridge::projectEconomyCompany);
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PROJECT_ECONOMY_COMPANY,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "economy-company:" + request.getTag()));
 
-  private final UnaryOperator<String> nativeCall;
+  private final Delivery delivery;
 
-  StarsectorEconomyCompanyProjectionAdapterV1(UnaryOperator<String> nativeCall) {
-    this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
+  StarsectorEconomyCompanyProjectionAdapterV1(Delivery delivery) {
+    this.delivery = Objects.requireNonNull(delivery, "delivery");
   }
 
   /** 通过 Rust 规范化公司投影策略。 */
@@ -169,14 +106,10 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       boolean allowNonFunctional,
       boolean allowBuilding,
       boolean allowUpgrading) {
-    Objects.requireNonNull(policyVersion, "policyVersion");
-    Objects.requireNonNull(eligibleRoles, "eligibleRoles");
-    Objects.requireNonNull(eligibleKinds, "eligibleKinds");
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "POLICY");
-    root.put(
-        "policy",
-        policyMap(
+    SxbOp102ProjectEconomyCompanyRequestV1T request = new SxbOp102ProjectEconomyCompanyRequestV1T();
+    request.setTag(SxbEconomyCompanyProjectionProjectionRequestV1KindV1.Policy);
+    request.setPolicy(
+        encodePolicy(
             policyVersion,
             eligibleRoles,
             eligibleKinds,
@@ -184,8 +117,12 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
             allowNonFunctional,
             allowBuilding,
             allowUpgrading));
-    PolicyResponse response = parsePolicyResponse(invoke(LiveRuntimeJsonWriteV1.write(root)));
-    EconomyCompanyProjectionPolicyV1 policy = response.policy;
+    ResponseEnvelopeV1T response = invoke(request);
+    requireExpectedStatus(response, LiveStatus.POLICY_READY);
+    SxbOp102ProjectEconomyCompanyResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp102(response);
+    requireClosedChildren(result, true, false, false, false);
+    EconomyCompanyProjectionPolicyV1 policy = decodePolicy(result.getPolicy());
     if (!policy.policyVersion().equals(policyVersion.trim())
         || !policy.eligibleRoles().equals(eligibleRoles)
         || !policy.eligibleKinds().equals(eligibleKinds)
@@ -207,39 +144,34 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     Objects.requireNonNull(classifications, "classifications");
     Objects.requireNonNull(policy, "policy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "PROJECT");
-    root.put("classifications", classificationBatchMap(classifications));
-    root.put("policy", policyMap(policy));
-    root.put("catalog", catalogMap(companyCatalog));
-    root.put("listingGameDay", Long.valueOf(listingGameDay));
-    root.put("lotSizeUnits", Long.valueOf(1L));
-    Map<String, Object> response = parseRoot(invoke(LiveRuntimeJsonWriteV1.write(root)));
-    BatchResponse batchResponse = parseBatchResponse(response);
-    if (batchResponse.batch == null) {
-      throw new IllegalStateException("economy projection batch payload is missing");
-    }
-    String inputHash =
-        requireText(batchResponse.batch.get("inputClassificationHash"), "inputClassificationHash");
-    if (!inputHash.equals(classifications.classificationHash())) {
+    SxbOp102ProjectEconomyCompanyRequestV1T request = new SxbOp102ProjectEconomyCompanyRequestV1T();
+    request.setTag(SxbEconomyCompanyProjectionProjectionRequestV1KindV1.Project);
+    request.setClassifications(encodeClassificationBatch(classifications));
+    request.setPolicy(encodePolicy(policy));
+    request.setCatalog(encodeCatalog(companyCatalog));
+    request.setListingGameDay(listingGameDay);
+    request.setLotSizeUnits(1L);
+    ResponseEnvelopeV1T response = invoke(request);
+    requireExpectedStatus(response, LiveStatus.PROJECTED);
+    SxbOp102ProjectEconomyCompanyResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp102(response);
+    requireClosedChildren(result, false, true, false, false);
+    SxbEconomyCompanyProjectionBatchViewV1T batch = result.getBatch();
+    if (!requireText(batch.getInputClassificationHash(), "inputClassificationHash")
+        .equals(classifications.classificationHash())) {
       throw new IllegalStateException("economy projection input classification hash differs");
     }
-    int inputCount =
-        requireInt(batchResponse.batch.get("inputClassificationCount"), "inputClassificationCount");
-    if (inputCount != classifications.results().size()) {
+    if (checkedInt(batch.getInputClassificationCount(), "inputClassificationCount")
+        != classifications.results().size()) {
       throw new IllegalStateException("economy projection input classification count differs");
     }
-    List<EconomyCompanyProjectionV1> companies =
-        parseProjections(batchResponse.batch.get("companies"));
-    List<EconomyCompanyExclusionV1> exclusions =
-        parseExclusions(batchResponse.batch.get("exclusions"));
-    EconomyCompanyProjectionPolicyV1 responsePolicy =
-        parsePolicy(batchResponse.batch.get("policy"));
+    EconomyCompanyProjectionPolicyV1 responsePolicy = decodePolicy(batch.getPolicy());
     if (!samePolicy(policy, responsePolicy)) {
       throw new IllegalStateException("economy projection response policy disagrees with request");
     }
-    String batchHash =
-        requireText(batchResponse.batch.get("projectionBatchHash"), "projectionBatchHash");
+    List<EconomyCompanyProjectionV1> companies = decodeProjections(batch.getCompanies());
+    List<EconomyCompanyExclusionV1> exclusions = decodeExclusions(batch.getExclusions());
+    String batchHash = requireText(batch.getProjectionBatchHash(), "projectionBatchHash");
     try {
       return new EconomyCompanyProjectionBatchV1(
           classifications, responsePolicy, companies, exclusions, batchHash);
@@ -253,37 +185,41 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       List<EconomyCompanyProjectionV1> projections, CompanyCatalogV1 companyCatalog) {
     Objects.requireNonNull(projections, "projections");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
-    List<Map<String, Object>> encoded = new ArrayList<Map<String, Object>>(projections.size());
-    for (EconomyCompanyProjectionV1 projection : projections) {
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("company", companyMap(Objects.requireNonNull(projection, "projection").company()));
-      item.put("incomeKnownSumMinorUnits", Long.valueOf(projection.income().knownSumMinorUnits()));
-      item.put("projectionHash", projection.projectionHash());
-      encoded.add(item);
+    SxbOp102ProjectEconomyCompanyRequestV1T request = new SxbOp102ProjectEconomyCompanyRequestV1T();
+    request.setTag(SxbEconomyCompanyProjectionProjectionRequestV1KindV1.SelectCatalog);
+    SxbEconomyCompanyProjectionSelectionRequestV1T[] encoded =
+        new SxbEconomyCompanyProjectionSelectionRequestV1T[projections.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      EconomyCompanyProjectionV1 projection =
+          Objects.requireNonNull(projections.get(index), "projection");
+      SxbEconomyCompanyProjectionSelectionRequestV1T item =
+          new SxbEconomyCompanyProjectionSelectionRequestV1T();
+      item.setCompany(encodeCompany(projection.company()));
+      item.setIncomeKnownSumMinorUnits(projection.income().knownSumMinorUnits());
+      item.setProjectionHash(projection.projectionHash());
+      encoded[index] = item;
     }
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "SELECT_CATALOG");
-    root.put("projections", encoded);
-    root.put("catalog", catalogMap(companyCatalog));
-    Map<String, Object> response = parseRoot(invoke(LiveRuntimeJsonWriteV1.write(root)));
-    ChildPayloads payloads = childPayloads(response, "SELECTED");
-    if (payloads.selectedIndices == null) {
+    request.setProjections(encoded);
+    request.setCatalog(encodeCatalog(companyCatalog));
+    ResponseEnvelopeV1T response = invoke(request);
+    requireExpectedStatus(response, LiveStatus.SELECTED);
+    SxbOp102ProjectEconomyCompanyResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp102(response);
+    requireClosedChildren(result, false, false, false, true);
+    long[] indices = result.getSelectedIndices();
+    if (indices == null) {
       throw new IllegalStateException("economy catalog selection indices are missing");
-    }
-    if (!(payloads.selectedIndices instanceof List)) {
-      throw new IllegalStateException("economy catalog selection indices are invalid");
     }
     Set<Integer> seen = new LinkedHashSet<Integer>();
     List<EconomyCompanyProjectionV1> selected =
-        new ArrayList<EconomyCompanyProjectionV1>(((List<?>) payloads.selectedIndices).size());
-    for (Object value : (List<?>) payloads.selectedIndices) {
-      long parsed = requireLong(value, "selectedIndex");
-      if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
+        new ArrayList<EconomyCompanyProjectionV1>(indices.length);
+    for (long raw : indices) {
+      if (raw < 0L || raw >= projections.size()) {
         throw new IllegalStateException("economy catalog selection index is out of range");
       }
-      int index = (int) parsed;
-      if (index < 0 || index >= projections.size() || !seen.add(Integer.valueOf(index))) {
-        throw new IllegalStateException("economy catalog selection index is out of range");
+      int index = (int) raw;
+      if (!seen.add(Integer.valueOf(index))) {
+        throw new IllegalStateException("economy catalog selection contains a duplicate index");
       }
       selected.add(projections.get(index));
     }
@@ -298,203 +234,33 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       long lotSizeUnits) {
     Objects.requireNonNull(company, "company");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "LINK");
-    root.put("company", companyMap(company));
-    root.put("catalog", catalogMap(companyCatalog));
-    root.put("listingGameDay", Long.valueOf(listingGameDay));
-    root.put("lotSizeUnits", Long.valueOf(lotSizeUnits));
-    Map<String, Object> response = parseRoot(invoke(LiveRuntimeJsonWriteV1.write(root)));
-    ChildPayloads payloads = childPayloads(response, "LINKED");
-    if (payloads.instrumentLink == null) {
-      throw new IllegalStateException("economy instrument link payload is missing");
-    }
-    return parseInstrumentLink(payloads.instrumentLink);
+    SxbOp102ProjectEconomyCompanyRequestV1T request = new SxbOp102ProjectEconomyCompanyRequestV1T();
+    request.setTag(SxbEconomyCompanyProjectionProjectionRequestV1KindV1.Link);
+    request.setCompany(encodeCompany(company));
+    request.setCatalog(encodeCatalog(companyCatalog));
+    request.setListingGameDay(listingGameDay);
+    request.setLotSizeUnits(lotSizeUnits);
+    ResponseEnvelopeV1T response = invoke(request);
+    requireExpectedStatus(response, LiveStatus.LINKED);
+    SxbOp102ProjectEconomyCompanyResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp102(response);
+    requireClosedChildren(result, false, false, true, false);
+    return decodeInstrumentLink(result.getInstrumentLink());
   }
 
-  private String invoke(String request) {
+  private ResponseEnvelopeV1T invoke(SxbOp102ProjectEconomyCompanyRequestV1T request) {
     try {
-      return nativeCall.apply(request);
+      return Objects.requireNonNull(
+          delivery.invoke(request), "economy company projection response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("economy company projection native call failed", failure);
     }
   }
 
-  static Map<String, Object> policyMap(EconomyCompanyProjectionPolicyV1 policy) {
-    Map<String, Object> map = new LinkedHashMap<String, Object>();
-    map.put("policyVersion", policy.policyVersion());
-    map.put("eligibleRoles", enumNames(policy.eligibleRoles()));
-    map.put("eligibleKinds", enumNames(policy.eligibleKinds()));
-    map.put("allowPlayerOwned", Boolean.valueOf(policy.allowPlayerOwned()));
-    map.put("allowNonFunctional", Boolean.valueOf(policy.allowNonFunctional()));
-    map.put("allowBuilding", Boolean.valueOf(policy.allowBuilding()));
-    map.put("allowUpgrading", Boolean.valueOf(policy.allowUpgrading()));
-    return map;
-  }
-
-  private static Map<String, Object> policyMap(
-      String policyVersion,
-      Set<EconomySectorRoleV1> eligibleRoles,
-      Set<EconomyIndustryKindV1> eligibleKinds,
-      boolean allowPlayerOwned,
-      boolean allowNonFunctional,
-      boolean allowBuilding,
-      boolean allowUpgrading) {
-    Map<String, Object> map = new LinkedHashMap<String, Object>();
-    map.put("policyVersion", policyVersion);
-    map.put("eligibleRoles", enumNames(eligibleRoles));
-    map.put("eligibleKinds", enumNames(eligibleKinds));
-    map.put("allowPlayerOwned", Boolean.valueOf(allowPlayerOwned));
-    map.put("allowNonFunctional", Boolean.valueOf(allowNonFunctional));
-    map.put("allowBuilding", Boolean.valueOf(allowBuilding));
-    map.put("allowUpgrading", Boolean.valueOf(allowUpgrading));
-    return map;
-  }
-
-  static Map<String, Object> classificationBatchMap(EconomySectorClassificationBatchV1 batch) {
-    List<Map<String, Object>> results = new ArrayList<Map<String, Object>>(batch.results().size());
-    for (EconomySectorClassificationV1 result : batch.results()) {
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("classificationHash", result.classificationHash());
-      item.put("status", result.status().name());
-      item.put("role", result.role().name());
-      item.put("aggregationKey", aggregationKeyMap(result.aggregationKey()));
-      item.put("observation", observationMap(result.observation()));
-      results.add(item);
-    }
-    Map<String, Object> map = new LinkedHashMap<String, Object>();
-    map.put("classificationHash", batch.classificationHash());
-    map.put("results", results);
-    return map;
-  }
-
-  private static Map<String, Object> aggregationKeyMap(EconomyAggregationKeyV1 key) {
-    Map<String, Object> map = new LinkedHashMap<String, Object>();
-    map.put("kind", key.kind().name());
-    map.put("factionId", key.factionId());
-    map.put("normalizedFactionId", key.normalizedFactionId());
-    map.put("aggregationIdentity", key.aggregationIdentity());
-    map.put("keyHash", key.keyHash());
-    return map;
-  }
-
-  private static Map<String, Object> observationMap(EconomyIndustryObservationV1 observation) {
-    Map<String, Object> map = new LinkedHashMap<String, Object>();
-    map.put("marketId", observation.marketId());
-    map.put("factionId", observation.factionId());
-    map.put("normalizedFactionId", observation.normalizedFactionId());
-    map.put("industryId", observation.industryId());
-    map.put("normalizedIndustryId", observation.normalizedIndustryId());
-    map.put("sourceQuantity", optionalLong(observation.sourceQuantity()));
-    map.put("kind", observation.kind().name());
-    map.put("playerOwned", Boolean.valueOf(observation.operationalEvidence().playerOwned()));
-    map.put("functional", Boolean.valueOf(observation.operationalEvidence().functional()));
-    map.put("disrupted", Boolean.valueOf(observation.operationalEvidence().disrupted()));
-    map.put("building", Boolean.valueOf(observation.operationalEvidence().building()));
-    map.put("upgrading", Boolean.valueOf(observation.operationalEvidence().upgrading()));
-    map.put("incomeMinorUnits", optionalLong(observation.incomeMinorUnits()));
-    map.put("upkeepMinorUnits", optionalLong(observation.upkeepMinorUnits()));
-    map.put("disruptedDaysMilli", optionalLong(observation.disruptedDaysMilli()));
-    map.put("permanentDamageMinorUnits", optionalLong(observation.permanentDamageMinorUnits()));
-    map.put("restartCostMinorUnits", optionalLong(observation.restartCostMinorUnits()));
-    map.put("observationHash", observation.observationHash());
-    return map;
-  }
-
-  static List<Map<String, Object>> catalogMap(CompanyCatalogV1 catalog) {
-    List<Map<String, Object>> entries =
-        new ArrayList<Map<String, Object>>(catalog.entries().size());
-    for (CompanyCatalogEntryV1 entry : catalog.entries()) {
-      Map<String, Object> map = new LinkedHashMap<String, Object>();
-      map.put("companyId", entry.companyId());
-      map.put("profileId", entry.profileId());
-      map.put("sourceModId", entry.sourceModId());
-      map.put("factionId", entry.factionId());
-      map.put("categoryId", entry.categoryId());
-      map.put("chineseName", entry.chineseName());
-      map.put("englishName", entry.englishName());
-      map.put("ticker", entry.ticker());
-      map.put("catalogSource", entry.catalogSource());
-      map.put("runtimeState", entry.runtimeState());
-      map.put("displayNameOverride", entry.displayNameOverride().orElse(null));
-      entries.add(map);
-    }
-    return entries;
-  }
-
-  private static Map<String, Object> companyMap(CompanyIdentityV1 company) {
-    Map<String, Object> map = new LinkedHashMap<String, Object>();
-    map.put("companyId", company.companyId());
-    map.put("aggregationKind", company.aggregationKind().name());
-    map.put("factionId", company.factionId());
-    map.put("normalizedSector", company.normalizedSector());
-    map.put("independentMarketId", company.independentMarketId().orElse(null));
-    map.put("generation", Long.valueOf(company.generation()));
-    map.put("displayNameKey", company.displayNameKey());
-    Map<String, Object> origin = null;
-    if (company.catalogOrigin().isPresent()) {
-      CompanyCatalogOriginV1 value = company.catalogOrigin().get();
-      origin = new LinkedHashMap<String, Object>();
-      origin.put("sourceModId", value.sourceModId());
-      origin.put("factionId", value.factionId());
-      origin.put("categoryId", value.categoryId());
-      origin.put("profileId", value.profileId());
-    }
-    map.put("catalogOrigin", origin);
-    return map;
-  }
-
-  private static List<String> enumNames(Set<? extends Enum<?>> values) {
-    List<String> names = new ArrayList<String>(values.size());
-    for (Enum<?> value : values) {
-      names.add(value.name());
-    }
-    return names;
-  }
-
-  private static Long optionalLong(OptionalLong value) {
-    return value.isPresent() ? Long.valueOf(value.getAsLong()) : null;
-  }
-
-  private static Map<String, Object> parseRoot(String response) {
-    if (response == null) {
-      throw new IllegalStateException("economy company projection response is null");
-    }
-    final Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "economy company projection response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESPONSE_FIELDS)) {
-      throw new IllegalStateException(
-          "economy company projection response fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("economy company projection schema is unsupported");
-    }
-    return root;
-  }
-
-  private static ChildPayloads childPayloads(Map<String, Object> root, String expectedStatus) {
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    Object policy = root.get("policy");
-    Object batch = root.get("batch");
-    Object instrumentLink = root.get("instrumentLink");
-    Object selectedIndices = root.get("selectedIndices");
-    if ("INVALID_INPUT".equals(status)) {
-      if (policy != null
-          || batch != null
-          || instrumentLink != null
-          || selectedIndices != null
-          || !(diagnostic instanceof String)
-          || ((String) diagnostic).trim().isEmpty()) {
-        throw new IllegalStateException("economy company projection failure payload is not closed");
-      }
-      String code = (String) diagnostic;
+  private static void requireExpectedStatus(ResponseEnvelopeV1T response, int expectedStatus) {
+    int status = Objects.requireNonNull(response, "response").getStatus();
+    if (status == LiveStatus.INVALID_INPUT) {
+      String code = diagnosticCode(response);
       if (OVERFLOW_DIAGNOSTIC.equals(code)) {
         throw new ArithmeticException(code);
       }
@@ -503,78 +269,326 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
       }
       throw new IllegalStateException(code);
     }
-    if (!expectedStatus.equals(status) || diagnostic != null) {
+    if (status != expectedStatus || response.getDiagnosticCode() != null) {
       throw new IllegalStateException("economy company projection success status is invalid");
     }
-    return new ChildPayloads(policy, batch, instrumentLink, selectedIndices);
   }
 
-  private static PolicyResponse parsePolicyResponse(String response) {
-    Map<String, Object> root = parseRoot(response);
-    ChildPayloads payloads = childPayloads(root, "POLICY_READY");
-    if (payloads.policy == null
-        || payloads.batch != null
-        || payloads.instrumentLink != null
-        || payloads.selectedIndices != null) {
-      throw new IllegalStateException("economy policy response payload is not closed");
+  private static void requireClosedChildren(
+      SxbOp102ProjectEconomyCompanyResultV1T result,
+      boolean policy,
+      boolean batch,
+      boolean link,
+      boolean selected) {
+    if ((result.getPolicy() != null) != policy
+        || (result.getBatch() != null) != batch
+        || (result.getInstrumentLink() != null) != link
+        || (result.getSelectedIndices() != null) != selected) {
+      throw new IllegalStateException("economy company projection response payload is not closed");
     }
-    return new PolicyResponse(parsePolicy(payloads.policy));
   }
 
-  private static BatchResponse parseBatchResponse(Map<String, Object> root) {
-    ChildPayloads payloads = childPayloads(root, "PROJECTED");
-    if (payloads.batch == null
-        || payloads.policy != null
-        || payloads.instrumentLink != null
-        || payloads.selectedIndices != null
-        || !(payloads.batch instanceof Map)) {
-      throw new IllegalStateException("economy projection batch payload is not closed");
-    }
-    Map<?, ?> batch = (Map<?, ?>) payloads.batch;
-    if (!batch.keySet().equals(BATCH_FIELDS)) {
-      throw new IllegalStateException("economy projection batch fields are not canonical");
-    }
-    return new BatchResponse(batch);
+  static SxbEconomyCompanyProjectionPolicyRequestV1T encodePolicy(
+      EconomyCompanyProjectionPolicyV1 policy) {
+    Objects.requireNonNull(policy, "policy");
+    return encodePolicy(
+        policy.policyVersion(),
+        policy.eligibleRoles(),
+        policy.eligibleKinds(),
+        policy.allowPlayerOwned(),
+        policy.allowNonFunctional(),
+        policy.allowBuilding(),
+        policy.allowUpgrading());
   }
 
-  private static EconomyCompanyProjectionPolicyV1 parsePolicy(Object value) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException("economy projection policy is not an object");
+  private static SxbEconomyCompanyProjectionPolicyRequestV1T encodePolicy(
+      String policyVersion,
+      Set<EconomySectorRoleV1> eligibleRoles,
+      Set<EconomyIndustryKindV1> eligibleKinds,
+      boolean allowPlayerOwned,
+      boolean allowNonFunctional,
+      boolean allowBuilding,
+      boolean allowUpgrading) {
+    Objects.requireNonNull(policyVersion, "policyVersion");
+    Objects.requireNonNull(eligibleRoles, "eligibleRoles");
+    Objects.requireNonNull(eligibleKinds, "eligibleKinds");
+    SxbEconomyCompanyProjectionPolicyRequestV1T target =
+        new SxbEconomyCompanyProjectionPolicyRequestV1T();
+    target.setPolicyVersion(policyVersion.trim());
+    target.setEligibleRoles(enumNames(eligibleRoles));
+    target.setEligibleKinds(enumNames(eligibleKinds));
+    target.setAllowPlayerOwned(allowPlayerOwned);
+    target.setAllowNonFunctional(allowNonFunctional);
+    target.setAllowBuilding(allowBuilding);
+    target.setAllowUpgrading(allowUpgrading);
+    return target;
+  }
+
+  static SxbEconomyCompanyProjectionClassificationBatchRequestV1T encodeClassificationBatch(
+      EconomySectorClassificationBatchV1 batch) {
+    Objects.requireNonNull(batch, "classification batch");
+    SxbEconomyCompanyProjectionClassificationBatchRequestV1T target =
+        new SxbEconomyCompanyProjectionClassificationBatchRequestV1T();
+    target.setClassificationHash(batch.classificationHash());
+    List<EconomySectorClassificationV1> results = batch.results();
+    SxbEconomyCompanyProjectionClassificationRequestV1T[] encoded =
+        new SxbEconomyCompanyProjectionClassificationRequestV1T[results.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      EconomySectorClassificationV1 result =
+          Objects.requireNonNull(results.get(index), "classification");
+      SxbEconomyCompanyProjectionClassificationRequestV1T item =
+          new SxbEconomyCompanyProjectionClassificationRequestV1T();
+      item.setClassificationHash(result.classificationHash());
+      item.setStatus(result.status().name());
+      item.setRole(result.role().name());
+      item.setAggregationKey(encodeAggregationKey(result.aggregationKey()));
+      item.setObservation(encodeObservation(result.observation()));
+      encoded[index] = item;
     }
-    Map<?, ?> map = (Map<?, ?>) value;
-    if (!map.keySet().equals(POLICY_FIELDS)) {
-      throw new IllegalStateException("economy projection policy fields are not canonical");
+    target.setResults(encoded);
+    return target;
+  }
+
+  private static SxbEconomyCompanyProjectionAggregationKeyRequestV1T encodeAggregationKey(
+      EconomyAggregationKeyV1 key) {
+    SxbEconomyCompanyProjectionAggregationKeyRequestV1T target =
+        new SxbEconomyCompanyProjectionAggregationKeyRequestV1T();
+    target.setKind(key.kind().name());
+    target.setFactionId(key.factionId());
+    target.setNormalizedFactionId(key.normalizedFactionId());
+    target.setAggregationIdentity(key.aggregationIdentity());
+    target.setKeyHash(key.keyHash());
+    return target;
+  }
+
+  private static SxbEconomyCompanyProjectionObservationRequestV1T encodeObservation(
+      EconomyIndustryObservationV1 observation) {
+    Objects.requireNonNull(observation, "observation");
+    SxbEconomyCompanyProjectionObservationRequestV1T target =
+        new SxbEconomyCompanyProjectionObservationRequestV1T();
+    target.setMarketId(observation.marketId());
+    target.setFactionId(observation.factionId());
+    target.setNormalizedFactionId(observation.normalizedFactionId());
+    target.setIndustryId(observation.industryId());
+    target.setNormalizedIndustryId(observation.normalizedIndustryId());
+    setOptional(
+        target::setHasSourceQuantity, observation.sourceQuantity(), target::setSourceQuantity);
+    target.setKind(observation.kind().name());
+    EconomyIndustryOperationalEvidenceV1 operational = observation.operationalEvidence();
+    target.setPlayerOwned(operational.playerOwned());
+    target.setFunctional(operational.functional());
+    target.setDisrupted(operational.disrupted());
+    target.setBuilding(operational.building());
+    target.setUpgrading(operational.upgrading());
+    setOptional(
+        target::setHasIncomeMinorUnits,
+        observation.incomeMinorUnits(),
+        target::setIncomeMinorUnits);
+    setOptional(
+        target::setHasUpkeepMinorUnits,
+        observation.upkeepMinorUnits(),
+        target::setUpkeepMinorUnits);
+    setOptional(
+        target::setHasDisruptedDaysMilli,
+        observation.disruptedDaysMilli(),
+        target::setDisruptedDaysMilli);
+    setOptional(
+        target::setHasPermanentDamageMinorUnits,
+        observation.permanentDamageMinorUnits(),
+        target::setPermanentDamageMinorUnits);
+    setOptional(
+        target::setHasRestartCostMinorUnits,
+        observation.restartCostMinorUnits(),
+        target::setRestartCostMinorUnits);
+    target.setObservationHash(observation.observationHash());
+    return target;
+  }
+
+  static SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] encodeCatalog(
+      CompanyCatalogV1 catalog) {
+    Objects.requireNonNull(catalog, "catalog");
+    List<CompanyCatalogEntryV1> entries = catalog.entries();
+    SxbEconomyCompanyProjectionCatalogEntryRequestV1T[] encoded =
+        new SxbEconomyCompanyProjectionCatalogEntryRequestV1T[entries.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      CompanyCatalogEntryV1 entry = Objects.requireNonNull(entries.get(index), "catalog entry");
+      SxbEconomyCompanyProjectionCatalogEntryRequestV1T item =
+          new SxbEconomyCompanyProjectionCatalogEntryRequestV1T();
+      item.setCompanyId(entry.companyId());
+      item.setProfileId(entry.profileId());
+      item.setSourceModId(entry.sourceModId());
+      item.setFactionId(entry.factionId());
+      item.setCategoryId(entry.categoryId());
+      item.setChineseName(entry.chineseName());
+      item.setEnglishName(entry.englishName());
+      item.setTicker(entry.ticker());
+      item.setCatalogSource(entry.catalogSource());
+      item.setRuntimeState(entry.runtimeState());
+      item.setDisplayNameOverride(entry.displayNameOverride().orElse(null));
+      encoded[index] = item;
+    }
+    return encoded;
+  }
+
+  static SxbEconomyCompanyProjectionCompanyIdentityRequestV1T encodeCompany(
+      CompanyIdentityV1 company) {
+    Objects.requireNonNull(company, "company");
+    SxbEconomyCompanyProjectionCompanyIdentityRequestV1T target =
+        new SxbEconomyCompanyProjectionCompanyIdentityRequestV1T();
+    target.setCompanyId(company.companyId());
+    target.setAggregationKind(company.aggregationKind().name());
+    target.setFactionId(company.factionId());
+    target.setNormalizedSector(company.normalizedSector());
+    target.setIndependentMarketId(company.independentMarketId().orElse(null));
+    target.setGeneration(company.generation());
+    target.setDisplayNameKey(company.displayNameKey());
+    CompanyCatalogOriginV1 origin = company.catalogOrigin().orElse(null);
+    if (origin != null) {
+      SxbEconomyCompanyProjectionCatalogOriginRequestV1T encoded =
+          new SxbEconomyCompanyProjectionCatalogOriginRequestV1T();
+      encoded.setSourceModId(origin.sourceModId());
+      encoded.setFactionId(origin.factionId());
+      encoded.setCategoryId(origin.categoryId());
+      encoded.setProfileId(origin.profileId());
+      target.setCatalogOrigin(encoded);
+    }
+    return target;
+  }
+
+  static EconomyCompanyProjectionPolicyV1 decodePolicy(
+      SxbEconomyCompanyProjectionPolicyViewV1T view) {
+    if (view == null) {
+      throw new IllegalStateException("economy projection policy is missing");
     }
     Set<EconomySectorRoleV1> roles =
-        enumSet(map.get("eligibleRoles"), EconomySectorRoleV1.class, "eligibleRoles");
+        enumSet(view.getEligibleRoles(), EconomySectorRoleV1.class, "eligibleRoles");
     Set<EconomyIndustryKindV1> kinds =
-        enumSet(map.get("eligibleKinds"), EconomyIndustryKindV1.class, "eligibleKinds");
+        enumSet(view.getEligibleKinds(), EconomyIndustryKindV1.class, "eligibleKinds");
     try {
       return new EconomyCompanyProjectionPolicyV1(
-          requireText(map.get("policyVersion"), "policyVersion"),
+          requireText(view.getPolicyVersion(), "policyVersion"),
           roles,
           kinds,
-          requireBoolean(map.get("allowPlayerOwned"), "allowPlayerOwned"),
-          requireBoolean(map.get("allowNonFunctional"), "allowNonFunctional"),
-          requireBoolean(map.get("allowBuilding"), "allowBuilding"),
-          requireBoolean(map.get("allowUpgrading"), "allowUpgrading"),
-          requireText(map.get("policyHash"), "policyHash"));
+          view.getAllowPlayerOwned(),
+          view.getAllowNonFunctional(),
+          view.getAllowBuilding(),
+          view.getAllowUpgrading(),
+          requireText(view.getPolicyHash(), "policyHash"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("economy projection policy violates Java contract", failure);
     }
   }
 
-  private static List<EconomyCompanyProjectionV1> parseProjections(Object value) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("economy projection companies is not an array");
+  static EquityInstrumentLinkV1 decodeInstrumentLink(
+      SxbEconomyCompanyProjectionInstrumentLinkViewV1T view) {
+    if (view == null) {
+      throw new IllegalStateException("economy instrument link payload is missing");
     }
-    List<?> raw = (List<?>) value;
+    try {
+      return new EquityInstrumentLinkV1(
+          decodeCompany(view.getCompany()),
+          decodeInstrumentSpec(view.getInstrumentSpec()),
+          view.getListingGameDay(),
+          requireText(view.getLinkHash(), "linkHash"));
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("economy instrument link violates Java contract", failure);
+    }
+  }
+
+  private static EquityInstrumentLinkV1 decodeProjectionInstrument(
+      SxbEconomyCompanyProjectionProjectionInstrumentViewV1T view, CompanyIdentityV1 company) {
+    if (view == null) {
+      throw new IllegalStateException("economy projection instrument is missing");
+    }
+    try {
+      return new EquityInstrumentLinkV1(
+          company,
+          decodeInstrumentSpec(view.getInstrumentSpec()),
+          view.getListingGameDay(),
+          requireText(view.getLinkHash(), "linkHash"));
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException(
+          "economy projection instrument violates Java contract", failure);
+    }
+  }
+
+  private static InstrumentSpec decodeInstrumentSpec(
+      SxbEconomyCompanyProjectionInstrumentSpecViewV1T view) {
+    if (view == null) {
+      throw new IllegalStateException("economy instrument spec is missing");
+    }
+    try {
+      OptionalLong expiry =
+          view.getHasExpiryDay() ? OptionalLong.of(view.getExpiryDay()) : OptionalLong.empty();
+      Optional<String> termination =
+          Optional.ofNullable(view.getTerminationPolicyId())
+              .map(value -> requireText(value, "terminationPolicyId"));
+      return InstrumentSpec.fromCanonicalFields(
+          checkedInt(view.getSchemaVersion(), "schemaVersion"),
+          checkedInt(view.getCanonicalEncodingVersion(), "canonicalEncodingVersion"),
+          requireText(view.getInstrumentId(), "instrumentId"),
+          InstrumentKind.valueOf(requireText(view.getKind(), "kind")),
+          requireText(view.getCode(), "code"),
+          Quantity.ofUnits(view.getLotSizeUnits()),
+          Price.ofRaw(view.getTickSize()),
+          expiry,
+          SettlementMode.valueOf(requireText(view.getSettlementMode(), "settlementMode")),
+          requireText(view.getMarginPolicyId(), "marginPolicyId"),
+          requireText(view.getLiquidityPolicyId(), "liquidityPolicyId"),
+          requireText(view.getDisplayNameKey(), "displayNameKey"),
+          InstrumentStatus.valueOf(requireText(view.getStatus(), "status")),
+          termination,
+          requireText(view.getInstrumentSpecHash(), "instrumentSpecHash"));
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("economy instrument spec violates Java contract", failure);
+    }
+  }
+
+  static CompanyIdentityV1 decodeCompany(SxbEconomyCompanyProjectionCompanyViewV1T view) {
+    if (view == null) {
+      throw new IllegalStateException("economy company is missing");
+    }
+    try {
+      SxbEconomyCompanyProjectionCatalogOriginViewV1T originView = view.getCatalogOrigin();
+      Optional<CompanyCatalogOriginV1> origin =
+          originView == null
+              ? Optional.<CompanyCatalogOriginV1>empty()
+              : Optional.of(
+                  new CompanyCatalogOriginV1(
+                      requireText(originView.getSourceModId(), "sourceModId"),
+                      requireText(originView.getFactionId(), "factionId"),
+                      requireText(originView.getCategoryId(), "categoryId"),
+                      requireText(originView.getProfileId(), "profileId")));
+      return CompanyIdentityV1.fromCanonicalFields(
+          requireText(view.getCompanyId(), "companyId"),
+          CompanyAggregationKindV1.valueOf(
+              requireText(view.getAggregationKind(), "aggregationKind")),
+          requireText(view.getFactionId(), "factionId"),
+          requireText(view.getNormalizedSector(), "normalizedSector"),
+          Optional.ofNullable(view.getIndependentMarketId())
+              .map(value -> requireText(value, "independentMarketId")),
+          view.getGeneration(),
+          requireText(view.getDisplayNameKey(), "displayNameKey"),
+          origin);
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("economy company violates Java contract", failure);
+    }
+  }
+
+  private static List<EconomyCompanyProjectionV1> decodeProjections(
+      SxbEconomyCompanyProjectionProjectionViewV1T[] values) {
+    if (values == null) {
+      throw new IllegalStateException("economy projection companies is missing");
+    }
     List<EconomyCompanyProjectionV1> companies =
-        new ArrayList<EconomyCompanyProjectionV1>(raw.size());
+        new ArrayList<EconomyCompanyProjectionV1>(values.length);
     String previousId = null;
     long previousGeneration = Long.MIN_VALUE;
-    for (Object item : raw) {
-      EconomyCompanyProjectionV1 projection = parseProjection(item);
+    for (SxbEconomyCompanyProjectionProjectionViewV1T value : values) {
+      if (value == null) {
+        throw new IllegalStateException("economy projection entry is missing");
+      }
+      EconomyCompanyProjectionV1 projection = decodeProjection(value);
       String companyId = projection.company().companyId();
       if (previousId != null
           && (previousId.compareTo(companyId) > 0
@@ -589,33 +603,27 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     return companies;
   }
 
-  private static EconomyCompanyProjectionV1 parseProjection(Object value) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException("economy projection entry is invalid");
-    }
-    Map<?, ?> map = (Map<?, ?>) value;
-    if (!map.keySet().equals(PROJECTION_FIELDS)) {
-      throw new IllegalStateException("economy projection entry fields are not canonical");
-    }
+  private static EconomyCompanyProjectionV1 decodeProjection(
+      SxbEconomyCompanyProjectionProjectionViewV1T view) {
     try {
-      CompanyIdentityV1 company = parseCompany(map.get("company"));
-      EquityInstrumentLinkV1 instrument = parseProjectionInstrument(map.get("instrument"), company);
+      CompanyIdentityV1 company = decodeCompany(view.getCompany());
+      EquityInstrumentLinkV1 instrument = decodeProjectionInstrument(view.getInstrument(), company);
+      SxbEconomyCompanyProjectionAggregationKeyViewV1T key = view.getAggregationKey();
+      if (key == null) {
+        throw new IllegalStateException("economy aggregation key is missing");
+      }
       EconomyAggregationKeyV1 aggregationKey =
           EconomyAggregationKeyV1.fromCanonicalFields(
-              parseAggregationKind(map.get("aggregationKey")),
-              requireText(requireMap(map.get("aggregationKey")).get("factionId"), "factionId"),
-              requireText(
-                  requireMap(map.get("aggregationKey")).get("normalizedFactionId"),
-                  "normalizedFactionId"),
-              requireText(
-                  requireMap(map.get("aggregationKey")).get("aggregationIdentity"),
-                  "aggregationIdentity"),
-              requireText(requireMap(map.get("aggregationKey")).get("keyHash"), "keyHash"));
-      EconomySectorRoleV1 role = EconomySectorRoleV1.valueOf(requireText(map.get("role"), "role"));
-      EconomyMetricAggregateV1 income = parseMetric(map.get("income"));
-      EconomyMetricAggregateV1 upkeep = parseMetric(map.get("upkeep"));
-      EconomyMetricAggregateV1 disruption = parseMetric(map.get("disruption"));
-      List<EconomyCompanyProjectionSourceV1> sources = parseSources(map.get("sources"));
+              EconomyAggregationKindV1.valueOf(requireText(key.getKind(), "aggregationKind")),
+              requireText(key.getFactionId(), "factionId"),
+              requireText(key.getNormalizedFactionId(), "normalizedFactionId"),
+              requireText(key.getAggregationIdentity(), "aggregationIdentity"),
+              requireText(key.getKeyHash(), "keyHash"));
+      EconomySectorRoleV1 role = EconomySectorRoleV1.valueOf(requireText(view.getRole(), "role"));
+      EconomyMetricAggregateV1 income = decodeMetric(view.getIncome());
+      EconomyMetricAggregateV1 upkeep = decodeMetric(view.getUpkeep());
+      EconomyMetricAggregateV1 disruption = decodeMetric(view.getDisruption());
+      List<EconomyCompanyProjectionSourceV1> sources = decodeSources(view.getSources());
       return new EconomyCompanyProjectionV1(
           company,
           instrument,
@@ -625,85 +633,27 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
           upkeep,
           disruption,
           sources,
-          requireText(map.get("projectionHash"), "projectionHash"));
+          requireText(view.getProjectionHash(), "projectionHash"));
     } catch (IllegalArgumentException | ArithmeticException failure) {
       throw new IllegalStateException("economy projection entry violates Java contract", failure);
     }
   }
 
-  private static EquityInstrumentLinkV1 parseProjectionInstrument(
-      Object value, CompanyIdentityV1 company) {
-    Map<?, ?> map = requireMap(value);
-    if (!map.keySet().equals(INSTRUMENT_FIELDS)) {
-      throw new IllegalStateException("economy projection instrument fields are not canonical");
-    }
-    return new EquityInstrumentLinkV1(
-        company,
-        parseInstrumentSpec(map.get("instrumentSpec")),
-        requireLong(map.get("listingGameDay"), "listingGameDay"),
-        requireText(map.get("linkHash"), "linkHash"));
-  }
-
-  static EquityInstrumentLinkV1 parseInstrumentLink(Object value) {
-    Map<?, ?> map = requireMap(value);
-    if (!map.keySet().equals(LINK_FIELDS)) {
-      throw new IllegalStateException("economy instrument link fields are not canonical");
-    }
-    try {
-      return new EquityInstrumentLinkV1(
-          parseCompany(map.get("company")),
-          parseInstrumentSpec(map.get("instrumentSpec")),
-          requireLong(map.get("listingGameDay"), "listingGameDay"),
-          requireText(map.get("linkHash"), "linkHash"));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException("economy instrument link violates Java contract", failure);
-    }
-  }
-
-  private static InstrumentSpec parseInstrumentSpec(Object value) {
-    Map<?, ?> map = requireMap(value);
-    if (!map.keySet().equals(INSTRUMENT_SPEC_FIELDS)) {
-      throw new IllegalStateException("economy instrument spec fields are not canonical");
-    }
-    try {
-      OptionalLong expiry = optionalLong(map.get("expiryDay"));
-      Optional<String> termination = optionalString(map.get("terminationPolicyId"));
-      return InstrumentSpec.fromCanonicalFields(
-          requireInt(map.get("schemaVersion"), "schemaVersion"),
-          requireInt(map.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
-          requireText(map.get("instrumentId"), "instrumentId"),
-          InstrumentKind.valueOf(requireText(map.get("kind"), "kind")),
-          requireText(map.get("code"), "code"),
-          Quantity.ofUnits(requireLong(map.get("lotSizeUnits"), "lotSizeUnits")),
-          Price.ofRaw(requireLong(map.get("tickSize"), "tickSize")),
-          expiry,
-          SettlementMode.valueOf(requireText(map.get("settlementMode"), "settlementMode")),
-          requireText(map.get("marginPolicyId"), "marginPolicyId"),
-          requireText(map.get("liquidityPolicyId"), "liquidityPolicyId"),
-          requireText(map.get("displayNameKey"), "displayNameKey"),
-          InstrumentStatus.valueOf(requireText(map.get("status"), "status")),
-          termination,
-          requireText(map.get("instrumentSpecHash"), "instrumentSpecHash"));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException("economy instrument spec violates Java contract", failure);
-    }
-  }
-
-  private static List<EconomyCompanyProjectionSourceV1> parseSources(Object value) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("economy projection sources is not an array");
+  private static List<EconomyCompanyProjectionSourceV1> decodeSources(
+      SxbEconomyCompanyProjectionSourceViewV1T[] values) {
+    if (values == null) {
+      throw new IllegalStateException("economy projection sources is missing");
     }
     List<EconomyCompanyProjectionSourceV1> sources =
-        new ArrayList<EconomyCompanyProjectionSourceV1>(((List<?>) value).size());
+        new ArrayList<EconomyCompanyProjectionSourceV1>(values.length);
     String previousMarket = null;
     String previousHash = null;
-    for (Object item : (List<?>) value) {
-      Map<?, ?> map = requireMap(item);
-      if (!map.keySet().equals(SOURCE_FIELDS)) {
-        throw new IllegalStateException("economy projection source fields are not canonical");
+    for (SxbEconomyCompanyProjectionSourceViewV1T value : values) {
+      if (value == null) {
+        throw new IllegalStateException("economy projection source is missing");
       }
-      String market = requireText(map.get("marketId"), "marketId");
-      String hash = requireText(map.get("classificationHash"), "classificationHash");
+      String market = requireText(value.getMarketId(), "marketId");
+      String hash = requireText(value.getClassificationHash(), "classificationHash");
       if (previousMarket != null
           && (previousMarket.compareTo(market) > 0
               || previousMarket.equals(market) && previousHash.compareTo(hash) > 0)) {
@@ -713,52 +663,52 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
           new EconomyCompanyProjectionSourceV1(
               market,
               hash,
-              parseIndustryKind(requireText(map.get("kind"), "kind")),
+              EconomyIndustryKindV1.valueOf(requireText(value.getKind(), "kind")),
               new EconomyIndustryOperationalEvidenceV1(
-                  requireBoolean(map.get("playerOwned"), "playerOwned"),
-                  requireBoolean(map.get("functional"), "functional"),
-                  requireBoolean(map.get("disrupted"), "disrupted"),
-                  requireBoolean(map.get("building"), "building"),
-                  requireBoolean(map.get("upgrading"), "upgrading"))));
+                  value.getPlayerOwned(),
+                  value.getFunctional(),
+                  value.getDisrupted(),
+                  value.getBuilding(),
+                  value.getUpgrading())));
       previousMarket = market;
       previousHash = hash;
     }
     return sources;
   }
 
-  private static EconomyMetricAggregateV1 parseMetric(Object value) {
-    Map<?, ?> map = requireMap(value);
-    if (!map.keySet().equals(METRIC_FIELDS)) {
-      throw new IllegalStateException("economy metric fields are not canonical");
+  private static EconomyMetricAggregateV1 decodeMetric(
+      SxbEconomyCompanyProjectionMetricViewV1T view) {
+    if (view == null) {
+      throw new IllegalStateException("economy metric is missing");
     }
     try {
       return new EconomyMetricAggregateV1(
-          requireLong(map.get("knownSumMinorUnits"), "knownSumMinorUnits"),
-          requireInt(map.get("sourceCount"), "sourceCount"),
-          requireInt(map.get("presentSourceCount"), "presentSourceCount"),
-          requireText(map.get("aggregateHash"), "aggregateHash"));
+          view.getKnownSumMinorUnits(),
+          checkedInt(view.getSourceCount(), "sourceCount"),
+          checkedInt(view.getPresentSourceCount(), "presentSourceCount"),
+          requireText(view.getAggregateHash(), "aggregateHash"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("economy metric violates Java contract", failure);
     }
   }
 
-  private static List<EconomyCompanyExclusionV1> parseExclusions(Object value) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("economy projection exclusions is not an array");
+  private static List<EconomyCompanyExclusionV1> decodeExclusions(
+      SxbEconomyCompanyProjectionExclusionViewV1T[] values) {
+    if (values == null) {
+      throw new IllegalStateException("economy projection exclusions is missing");
     }
     List<EconomyCompanyExclusionV1> exclusions =
-        new ArrayList<EconomyCompanyExclusionV1>(((List<?>) value).size());
+        new ArrayList<EconomyCompanyExclusionV1>(values.length);
     String previousMarket = null;
     String previousIndustry = null;
     String previousReason = null;
-    for (Object item : (List<?>) value) {
-      Map<?, ?> map = requireMap(item);
-      if (!map.keySet().equals(EXCLUSION_FIELDS)) {
-        throw new IllegalStateException("economy exclusion fields are not canonical");
+    for (SxbEconomyCompanyProjectionExclusionViewV1T value : values) {
+      if (value == null) {
+        throw new IllegalStateException("economy exclusion is missing");
       }
-      String reason = requireText(map.get("reason"), "reason");
-      String market = requireText(map.get("marketId"), "marketId");
-      String industry = requireText(map.get("industryId"), "industryId");
+      String reason = requireText(value.getReason(), "reason");
+      String market = requireText(value.getMarketId(), "marketId");
+      String industry = requireText(value.getIndustryId(), "industryId");
       if (previousMarket != null
           && (previousMarket.compareTo(market) > 0
               || previousMarket.equals(market) && previousIndustry.compareTo(industry) > 0
@@ -773,9 +723,9 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
                 EconomyCompanyExclusionReasonV1.valueOf(reason),
                 market,
                 industry,
-                requireText(map.get("classificationHash"), "classificationHash"),
-                requireText(map.get("aggregationKeyHash"), "aggregationKeyHash"),
-                requireText(map.get("exclusionHash"), "exclusionHash")));
+                requireText(value.getClassificationHash(), "classificationHash"),
+                requireText(value.getAggregationKeyHash(), "aggregationKeyHash"),
+                requireText(value.getExclusionHash(), "exclusionHash")));
       } catch (IllegalArgumentException failure) {
         throw new IllegalStateException("economy exclusion violates Java contract", failure);
       }
@@ -786,95 +736,42 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
     return exclusions;
   }
 
-  private static CompanyIdentityV1 parseCompany(Object value) {
-    Map<?, ?> map = requireMap(value);
-    if (!map.keySet().equals(COMPANY_FIELDS)) {
-      throw new IllegalStateException("economy company fields are not canonical");
+  private static <E extends Enum<E>> Set<E> enumSet(String[] values, Class<E> type, String label) {
+    if (values == null) {
+      throw new IllegalStateException("economy projection " + label + " is missing");
     }
-    try {
-      CompanyAggregationKindV1 kind =
-          CompanyAggregationKindV1.valueOf(
-              requireText(map.get("aggregationKind"), "aggregationKind"));
-      Optional<CompanyCatalogOriginV1> origin;
-      Object originValue = map.get("catalogOrigin");
-      if (originValue == null) {
-        origin = Optional.empty();
-      } else {
-        Map<?, ?> originMap = requireMap(originValue);
-        if (!originMap.keySet().equals(CATALOG_ORIGIN_FIELDS)) {
-          throw new IllegalStateException(
-              "economy company catalog origin fields are not canonical");
-        }
-        origin =
-            Optional.of(
-                new CompanyCatalogOriginV1(
-                    requireText(originMap.get("sourceModId"), "sourceModId"),
-                    requireText(originMap.get("factionId"), "factionId"),
-                    requireText(originMap.get("categoryId"), "categoryId"),
-                    requireText(originMap.get("profileId"), "profileId")));
-      }
-      return CompanyIdentityV1.fromCanonicalFields(
-          requireText(map.get("companyId"), "companyId"),
-          kind,
-          requireText(map.get("factionId"), "factionId"),
-          requireText(map.get("normalizedSector"), "normalizedSector"),
-          optionalString(map.get("independentMarketId")),
-          requireLong(map.get("generation"), "generation"),
-          requireText(map.get("displayNameKey"), "displayNameKey"),
-          origin);
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException("economy company violates Java contract", failure);
-    }
-  }
-
-  private static EconomyAggregationKindV1 parseAggregationKind(Object value) {
-    Map<?, ?> map = requireMap(value);
-    if (!map.keySet().equals(AGGREGATION_KEY_FIELDS)) {
-      throw new IllegalStateException("economy aggregation key fields are not canonical");
-    }
-    String kind = requireText(map.get("kind"), "aggregationKind");
-    if ("FACTION_SECTOR".equals(kind)) {
-      return EconomyAggregationKindV1.FACTION_SECTOR;
-    }
-    if ("FACTION_UNCLASSIFIED_INDUSTRY".equals(kind)) {
-      return EconomyAggregationKindV1.FACTION_UNCLASSIFIED_INDUSTRY;
-    }
-    throw new IllegalStateException("economy aggregation kind is unknown");
-  }
-
-  private static EconomyIndustryKindV1 parseIndustryKind(String value) {
-    if ("INDUSTRY".equals(value)) {
-      return EconomyIndustryKindV1.INDUSTRY;
-    }
-    if ("STRUCTURE".equals(value)) {
-      return EconomyIndustryKindV1.STRUCTURE;
-    }
-    if ("OTHER".equals(value)) {
-      return EconomyIndustryKindV1.OTHER;
-    }
-    if ("UNKNOWN".equals(value)) {
-      return EconomyIndustryKindV1.UNKNOWN;
-    }
-    throw new IllegalStateException("economy industry kind is unknown");
-  }
-
-  private static <E extends Enum<E>> Set<E> enumSet(Object value, Class<E> type, String label) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("economy projection " + label + " is not an array");
-    }
-    Set<E> values = EnumSet.noneOf(type);
-    for (Object item : (List<?>) value) {
+    Set<E> result = EnumSet.noneOf(type);
+    for (String value : values) {
       E parsed;
       try {
-        parsed = Enum.valueOf(type, requireText(item, label));
+        parsed = Enum.valueOf(type, requireText(value, label));
       } catch (IllegalArgumentException failure) {
         throw new IllegalStateException("economy projection enum is unknown", failure);
       }
-      if (!values.add(parsed)) {
+      if (!result.add(parsed)) {
         throw new IllegalStateException("economy projection enum set contains duplicates");
       }
     }
-    return Collections.unmodifiableSet(values);
+    return Collections.unmodifiableSet(result);
+  }
+
+  private static String[] enumNames(Set<? extends Enum<?>> values) {
+    String[] result = new String[values.size()];
+    int index = 0;
+    for (Enum<?> value : values) {
+      result[index++] = value.name();
+    }
+    return result;
+  }
+
+  private static void setOptional(
+      java.util.function.Consumer<Boolean> setHas,
+      OptionalLong value,
+      java.util.function.LongConsumer setValue) {
+    setHas.accept(Boolean.valueOf(value.isPresent()));
+    if (value.isPresent()) {
+      setValue.accept(value.getAsLong());
+    }
   }
 
   private static boolean samePolicy(
@@ -889,86 +786,25 @@ public final class StarsectorEconomyCompanyProjectionAdapterV1 {
         && left.policyHash().equals(right.policyHash());
   }
 
-  private static Map<?, ?> requireMap(Object value) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException("economy projection payload is not an object");
-    }
-    return (Map<?, ?>) value;
-  }
-
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
-      throw new IllegalStateException("economy projection " + label + " is invalid");
-    }
-    return (String) value;
-  }
-
-  private static long requireLong(Object value, String label) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("economy projection " + label + " is not an integer");
-    }
-    return ((Long) value).longValue();
-  }
-
-  private static int requireInt(Object value, String label) {
-    long parsed = requireLong(value, label);
-    if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
+  private static int checkedInt(long value, String label) {
+    if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
       throw new IllegalStateException("economy projection " + label + " is out of range");
     }
-    return (int) parsed;
+    return (int) value;
   }
 
-  private static boolean requireBoolean(Object value, String label) {
-    if (!(value instanceof Boolean)) {
-      throw new IllegalStateException("economy projection " + label + " is not a boolean");
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
+      throw new IllegalStateException("economy projection " + label + " is invalid");
     }
-    return ((Boolean) value).booleanValue();
+    return value;
   }
 
-  private static Optional<String> optionalString(Object value) {
-    return value == null
-        ? Optional.<String>empty()
-        : Optional.of(requireText(value, "optional text"));
-  }
-
-  private static OptionalLong optionalLong(Object value) {
-    return value == null
-        ? OptionalLong.empty()
-        : OptionalLong.of(requireLong(value, "optional integer"));
-  }
-
-  private static Set<String> fields(String... values) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(values)));
-  }
-
-  private static final class PolicyResponse {
-    private final EconomyCompanyProjectionPolicyV1 policy;
-
-    private PolicyResponse(EconomyCompanyProjectionPolicyV1 policy) {
-      this.policy = policy;
+  private static String diagnosticCode(ResponseEnvelopeV1T response) {
+    String code = response.getDiagnosticCode();
+    if (code == null || code.trim().isEmpty()) {
+      code = response.getDiagnostic();
     }
-  }
-
-  private static final class BatchResponse {
-    private final Map<?, ?> batch;
-
-    private BatchResponse(Map<?, ?> batch) {
-      this.batch = batch;
-    }
-  }
-
-  private static final class ChildPayloads {
-    private final Object policy;
-    private final Object batch;
-    private final Object instrumentLink;
-    private final Object selectedIndices;
-
-    private ChildPayloads(
-        Object policy, Object batch, Object instrumentLink, Object selectedIndices) {
-      this.policy = policy;
-      this.batch = batch;
-      this.instrumentLink = instrumentLink;
-      this.selectedIndices = selectedIndices;
-    }
+    return code == null || code.trim().isEmpty() ? "SXB-EQUITY-PROJECTION" : code;
   }
 }

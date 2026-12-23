@@ -14,7 +14,11 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
-use sxb_ledger::{decode_transaction_json, encode_transaction_json};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
+use sxb_ledger::{
+    decode_transaction_binary, decode_transaction_json, encode_transaction_binary,
+    encode_transaction_json, LedgerTransaction,
+};
 use sxb_types::{Money, Price, Quantity};
 
 use super::{
@@ -30,7 +34,7 @@ pub fn encode_termination_settlement_cashflow(
 ) -> Result<String, SettlementError> {
     let ledger_transaction = encode_transaction_json(cashflow.ledger_transaction())
         .map_err(|failure| SettlementError::new(failure.to_string()))?;
-    let dto = CashflowDto::from_parts(cashflow, ledger_transaction)?;
+    let dto = CashflowDto::<String>::from_parts(cashflow, ledger_transaction)?;
     let encoded = serde_json::to_string(&dto).map_err(|failure| {
         SettlementError::new(format!("settlement-cashflow encoding failed: {failure}"))
     })?;
@@ -40,6 +44,25 @@ pub fn encode_termination_settlement_cashflow(
         ));
     }
     Ok(encoded)
+}
+
+/// 把结算现金流编码为版本化二进制快照。
+pub fn encode_termination_settlement_cashflow_binary(
+    cashflow: &TerminationSettlementCashflowV1,
+) -> Result<Vec<u8>, SettlementError> {
+    let ledger_transaction = encode_transaction_binary(cashflow.ledger_transaction())
+        .map_err(|failure| SettlementError::new(failure.to_string()))?;
+    let dto = CashflowDto::<Vec<u8>>::from_parts(cashflow, ledger_transaction)?;
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementCashflow,
+        &dto,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-cashflow binary encoding failed: {failure}"
+        ))
+    })
 }
 
 /// 解码并验证一个嵌套规范结算现金流。
@@ -54,9 +77,63 @@ pub fn decode_termination_settlement_cashflow(
             "settlement cashflow exceeds the 16 MiB canonical limit",
         ));
     }
-    let dto: CashflowDto = serde_json::from_str(source).map_err(|failure| {
+    let dto: CashflowDto<String> = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("settlement-cashflow decoding failed: {failure}"))
     })?;
+    let ledger_transaction = decode_transaction_json(&dto.ledger_transaction)
+        .map_err(|failure| SettlementError::new(failure.to_string()))?;
+    let cashflow = decode_cashflow_dto(dto, plan, record, quote, ledger_transaction)?;
+    if encode_termination_settlement_cashflow(&cashflow)? != source {
+        return Err(SettlementError::new(
+            "termination settlement cashflow is not canonical JSON",
+        ));
+    }
+    Ok(cashflow)
+}
+
+/// 严格解码版本化二进制结算现金流并复核父引用、账本分录与载荷哈希。
+pub fn decode_termination_settlement_cashflow_binary(
+    source: &[u8],
+    plan: &TerminationExecutionPlanRefV1,
+    record: &TerminationPriceRecordV1,
+    quote: &TerminationCashflowQuoteRefV1,
+) -> Result<TerminationSettlementCashflowV1, SettlementError> {
+    let dto: CashflowDto<Vec<u8>> = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementCashflow,
+        source,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-cashflow binary decoding failed: {failure}"
+        ))
+    })?;
+    let ledger_transaction = decode_transaction_binary(&dto.ledger_transaction)
+        .map_err(|failure| SettlementError::new(failure.to_string()))?;
+    decode_cashflow_dto(dto, plan, record, quote, ledger_transaction)
+}
+
+pub(crate) fn binary_reference(source: &[u8]) -> Result<(String, String, String), SettlementError> {
+    let dto: CashflowDto<Vec<u8>> = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementCashflow,
+        source,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-cashflow binary reference decoding failed: {failure}"
+        ))
+    })?;
+    Ok((dto.plan_id, dto.termination_price_record_id, dto.quote_id))
+}
+
+fn decode_cashflow_dto<T>(
+    dto: CashflowDto<T>,
+    plan: &TerminationExecutionPlanRefV1,
+    record: &TerminationPriceRecordV1,
+    quote: &TerminationCashflowQuoteRefV1,
+    ledger_transaction: LedgerTransaction,
+) -> Result<TerminationSettlementCashflowV1, SettlementError> {
     if dto.plan_id != plan.plan_id()
         || dto.plan_hash != plan.plan_hash()
         || dto.quote_id != quote.quote_id()
@@ -67,8 +144,6 @@ pub fn decode_termination_settlement_cashflow(
             "settlement cashflow references do not close",
         ));
     }
-    let ledger_transaction = decode_transaction_json(&dto.ledger_transaction)
-        .map_err(|failure| SettlementError::new(failure.to_string()))?;
     let cashflow = TerminationSettlementCashflowV1::new(
         dto.cashflow_id,
         dto.idempotency_key,
@@ -103,11 +178,6 @@ pub fn decode_termination_settlement_cashflow(
             "termination settlement cashflow hash mismatch",
         ));
     }
-    if encode_termination_settlement_cashflow(&cashflow)? != source {
-        return Err(SettlementError::new(
-            "termination settlement cashflow is not canonical JSON",
-        ));
-    }
     Ok(cashflow)
 }
 
@@ -118,7 +188,7 @@ fn to_u64(value: i64, label: &str) -> Result<u64, SettlementError> {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CashflowDto {
+struct CashflowDto<T> {
     cashflow_id: String,
     idempotency_key: String,
     plan_id: String,
@@ -145,14 +215,14 @@ struct CashflowDto {
     before_position_hash: String,
     after_position_version: i64,
     after_position_hash: String,
-    ledger_transaction: String,
+    ledger_transaction: T,
     cashflow_payload_hash: String,
 }
 
-impl CashflowDto {
+impl<T> CashflowDto<T> {
     fn from_parts(
         value: &TerminationSettlementCashflowV1,
-        ledger_transaction: String,
+        ledger_transaction: T,
     ) -> Result<Self, SettlementError> {
         Ok(Self {
             cashflow_id: value.cashflow_id().to_owned(),

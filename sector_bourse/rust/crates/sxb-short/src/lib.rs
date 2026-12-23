@@ -20,7 +20,8 @@ pub use short_book::{
     ShortPositionBookV1, SHORT_BOOK_SCHEMA_VERSION,
 };
 pub use short_book_codec::{
-    decode_short_position_book_snapshot, encode_short_position_book_snapshot,
+    decode_short_position_book_snapshot, decode_short_position_book_snapshot_binary,
+    encode_short_position_book_snapshot, encode_short_position_book_snapshot_binary,
 };
 pub use short_trade::{
     ShortCoverFillInputV1, ShortCoverFillPlanV1, ShortOpenFeeSourceV1, ShortOpenFillInputV1,

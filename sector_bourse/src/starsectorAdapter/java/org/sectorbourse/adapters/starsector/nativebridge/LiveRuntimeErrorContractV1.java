@@ -11,6 +11,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.sectorbourse.contracts.order.OrderReasonCode;
+import sxb.protocol.ErrorContractV1T;
+import sxb.protocol.ErrorRecoverability;
+import sxb.protocol.ErrorSeverity;
 
 /** Rust 返回给宿主的统一错误契约。 */
 final class LiveRuntimeErrorContractV1 implements Serializable {
@@ -89,6 +92,38 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
     }
   }
 
+  /** 从生成协议错误契约无损映射到宿主稳定错误枚举。 */
+  static LiveRuntimeErrorContractV1 fromWire(ErrorContractV1T source) {
+    if (source == null) {
+      throw new IllegalArgumentException("typed error contract is missing");
+    }
+    Severity severity;
+    if (source.getSeverity() == ErrorSeverity.ERROR) {
+      severity = Severity.ERROR;
+    } else if (source.getSeverity() == ErrorSeverity.CRITICAL) {
+      severity = Severity.CRITICAL;
+    } else {
+      throw new IllegalArgumentException("unknown typed error severity");
+    }
+    Recoverability recoverability;
+    if (source.getRecoverability() == ErrorRecoverability.RECOVERABLE) {
+      recoverability = Recoverability.RECOVERABLE;
+    } else if (source.getRecoverability() == ErrorRecoverability.RECOVERY_REQUIRED) {
+      recoverability = Recoverability.RECOVERY_REQUIRED;
+    } else if (source.getRecoverability() == ErrorRecoverability.FATAL) {
+      recoverability = Recoverability.FATAL;
+    } else {
+      throw new IllegalArgumentException("unknown typed error recoverability");
+    }
+    return new LiveRuntimeErrorContractV1(
+        severity,
+        recoverability,
+        source.getRetryable(),
+        source.getPlayerMessageKey(),
+        source.getOperationId(),
+        source.getDomainReasonCode());
+  }
+
   /** 返回 Rust 判定的错误严重度。 */
   Severity severity() {
     return severity;
@@ -126,7 +161,7 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
 
   /** Java 宿主状态 fence 在调用 Rust 前失败时使用；语义与 Rust 保持同一组稳定值。 */
   static LiveRuntimeErrorContractV1 hostStateFence() {
-    return hostStateFence(LiveOperationProtocolV1.current());
+    return hostStateFence(LiveRuntimeOperationContextV1.current());
   }
 
   static LiveRuntimeErrorContractV1 hostStateFence(LiveRuntimeOperationContextV1 context) {
@@ -141,7 +176,7 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
 
   /** Java 宿主协议解析失败时使用；不得把半解析响应视为可继续 runtime。 */
   static LiveRuntimeErrorContractV1 hostProtocolFailure() {
-    return hostProtocolFailure(LiveOperationProtocolV1.current());
+    return hostProtocolFailure(LiveRuntimeOperationContextV1.current());
   }
 
   static LiveRuntimeErrorContractV1 hostProtocolFailure(LiveRuntimeOperationContextV1 context) {
@@ -164,7 +199,7 @@ final class LiveRuntimeErrorContractV1 implements Serializable {
 
   /** Rust 结果无法无损映射到既有 DTO 时使用。 */
   static LiveRuntimeErrorContractV1 hostDomainMappingFailure() {
-    return hostFatal("sxb.error.ui.inconsistent_snapshot", LiveOperationProtocolV1.current());
+    return hostFatal("sxb.error.ui.inconsistent_snapshot", LiveRuntimeOperationContextV1.current());
   }
 
   private static LiveRuntimeErrorContractV1 hostFatal(

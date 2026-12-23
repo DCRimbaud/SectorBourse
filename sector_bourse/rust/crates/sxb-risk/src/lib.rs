@@ -23,26 +23,29 @@ mod stock_borrow;
 mod stock_borrow_pool;
 
 pub use circuit_breaker::{
-    decode_circuit_breaker_state, encode_circuit_breaker_state, CircuitBreakerActionV1,
+    decode_circuit_breaker_state, decode_circuit_breaker_state_binary,
+    encode_circuit_breaker_state, encode_circuit_breaker_state_binary, CircuitBreakerActionV1,
     CircuitBreakerError, CircuitBreakerErrorCode, CircuitBreakerInputV1, CircuitBreakerPolicyV1,
     CircuitBreakerStateV1, MoveBpsEvidenceV1,
 };
 pub use liquidation_confirmation::{
-    decode_liquidation_confirmation_state, encode_liquidation_confirmation_state,
+    decode_liquidation_confirmation_state, decode_liquidation_confirmation_state_binary,
+    encode_liquidation_confirmation_state, encode_liquidation_confirmation_state_binary,
     LiquidationConfirmationError, LiquidationConfirmationErrorCode, LiquidationConfirmationInputV1,
     LiquidationConfirmationPolicyV1, LiquidationConfirmationResultV1,
     LiquidationConfirmationStateV1, LiquidationConfirmationStatusV1,
 };
 pub use liquidation_plan::{
-    decode_liquidation_plan_snapshot, encode_liquidation_plan_snapshot, LiquidationBatchDecisionV1,
-    LiquidationBatchV1, LiquidationBudgetSnapshotV1, LiquidationCandidateV1,
-    LiquidationFillResultV1, LiquidationFillStatusV1, LiquidationInstrumentBudgetV1,
-    LiquidationPlanCauseV1, LiquidationPlanError, LiquidationPlanErrorCode,
-    LiquidationPlanPolicyV1, LiquidationPlanSnapshotV1, LiquidationPlanStatusV1, LiquidationPlanV1,
-    LiquidationRemainderCloseReasonV1, LiquidationRemainderCloseResultV1,
-    LiquidationRemainderCloseStatusV1, LiquidationRiskEvidenceV1, LiquidationRiskMetricsV1,
-    LiquidationSideV1, LiquidationStallReasonV1, LiquidationStallV1,
-    LIQUIDATION_PLAN_SNAPSHOT_SCHEMA_VERSION,
+    decode_liquidation_plan_snapshot, decode_liquidation_plan_snapshot_binary,
+    encode_liquidation_plan_snapshot, encode_liquidation_plan_snapshot_binary,
+    LiquidationBatchDecisionV1, LiquidationBatchV1, LiquidationBudgetSnapshotV1,
+    LiquidationCandidateV1, LiquidationFillResultV1, LiquidationFillStatusV1,
+    LiquidationInstrumentBudgetV1, LiquidationPlanCauseV1, LiquidationPlanError,
+    LiquidationPlanErrorCode, LiquidationPlanPolicyV1, LiquidationPlanSnapshotV1,
+    LiquidationPlanStatusV1, LiquidationPlanV1, LiquidationRemainderCloseReasonV1,
+    LiquidationRemainderCloseResultV1, LiquidationRemainderCloseStatusV1,
+    LiquidationRiskEvidenceV1, LiquidationRiskMetricsV1, LiquidationSideV1,
+    LiquidationStallReasonV1, LiquidationStallV1, LIQUIDATION_PLAN_SNAPSHOT_SCHEMA_VERSION,
 };
 pub use liquidation_price_estimator::{
     estimate_stock_liquidation_price, StockRiskLiquidationPositionInputV1,
@@ -57,7 +60,8 @@ pub use margin_reservation::{
     MARGIN_CAPACITY_JOURNAL_CANONICAL_ENCODING_VERSION, MARGIN_CAPACITY_JOURNAL_SCHEMA_VERSION,
 };
 pub use margin_reservation_codec::{
-    decode_margin_capacity_snapshot, encode_margin_capacity_snapshot,
+    decode_margin_capacity_snapshot, decode_margin_capacity_snapshot_binary,
+    encode_margin_capacity_snapshot, encode_margin_capacity_snapshot_binary,
 };
 pub use stock_borrow::{
     StockBorrowAccrualResultV1, StockBorrowAccrualStatusV1, StockBorrowCloseResultV1,

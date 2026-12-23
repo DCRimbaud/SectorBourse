@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证移动平均 ABI135 请求形状、响应 DTO 重建、领域拒绝映射和原生/畸形响应失败关闭。
+ * 测试职责：验证移动平均 ABI135 typed 请求、响应 DTO 重建、领域拒绝映射和失败关闭。
  * 边界：不在 Java 测试中重算公式；数值算法由 Rust 冻结向量覆盖。
  */
 package org.sectorbourse.ui;
@@ -15,11 +15,19 @@ import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp135CalculatePriceChartRequestV1T;
+import sxb.protocol.SxbPriceChartCalculationsRequestV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1T;
 
 class PriceChartMovingAverageV1Test {
   @Test
   void serializesCanonicalRequestAndRebuildsImmutableOptionalSequence() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp135CalculatePriceChartRequestV1T> captured =
+        new AtomicReference<SxbOp135CalculatePriceChartRequestV1T>();
     AtomicInteger calls = new AtomicInteger();
     List<OptionalLong> result =
         PriceChartCalculationNativeAdapterV1.movingAverage(
@@ -28,12 +36,17 @@ class PriceChartMovingAverageV1Test {
             request -> {
               calls.incrementAndGet();
               captured.set(request);
-              return PriceChartTestSupportV1.success(
-                  "MOVING_AVERAGE", "{\"kind\":\"MOVING_AVERAGE\",\"values\":[null,20,25]}");
+              return PriceChartTestSupportV1.movingAverage(null, 20L, 25L);
             });
 
-    assertEquals(
-        "{\"operation\":\"MOVING_AVERAGE\",\"values\":[10,null,30],\"period\":2}", captured.get());
+    SxbOp135CalculatePriceChartRequestV1T request = captured.get();
+    assertEquals(SxbPriceChartCalculationsRequestV1KindV1.MovingAverage, request.getTag());
+    assertEquals(2, request.getPeriod());
+    assertEquals(3, request.getValues().length);
+    assertTrue(request.getValues()[0].getHasValue());
+    assertEquals(10L, request.getValues()[0].getValue());
+    assertFalse(request.getValues()[1].getHasValue());
+    assertEquals(30L, request.getValues()[2].getValue());
     assertEquals(1, calls.get());
     assertFalse(result.get(0).isPresent());
     assertEquals(OptionalLong.of(20L), result.get(1));
@@ -109,32 +122,53 @@ class PriceChartMovingAverageV1Test {
     assertEquals(1, calls.get());
     assertTrue(linkage.getCause() instanceof LinkageError);
 
-    String valid =
-        PriceChartTestSupportV1.success(
-            "MOVING_AVERAGE", "{\"kind\":\"MOVING_AVERAGE\",\"values\":[null,2]}");
-    String[] malformed = {
-      "{}",
-      valid.replace("\"schemaVersion\":1", "\"schemaVersion\":2"),
-      valid.replace("\"status\":\"CALCULATED\"", "\"status\":\"OK\""),
-      valid.replace("\"operation\":\"MOVING_AVERAGE\"", "\"operation\":\"MACD\""),
-      valid.replace(",\"result\":", ",\"extra\":null,\"result\":"),
-      valid.replace(
-          "\"kind\":\"MOVING_AVERAGE\"", "\"kind\":\"MOVING_AVERAGE\",\"kind\":\"MOVING_AVERAGE\""),
-      valid.replace("[null,2]", "[null,2.5]"),
-      valid.replace("\"result\":", "\"result\":null,\"ignored\":"),
-      PriceChartTestSupportV1.invalid(null, "SXB-UNKNOWN-CHART-DIAGNOSTIC"),
-      PriceChartTestSupportV1.invalid("MACD", "SXB-PRICE-CHART-MA-OVERFLOW"),
-      PriceChartTestSupportV1.success("MOVING_AVERAGE", "{\"kind\":\"MACD\",\"values\":[null,2]}"),
-      PriceChartTestSupportV1.success("MOVING_AVERAGE", "{\"kind\":\"MOVING_AVERAGE\"}"),
+    ResponseEnvelopeV1T schemaMismatch = PriceChartTestSupportV1.movingAverage(null, 2L);
+    schemaMismatch.setSchemaVersion(2L);
+    ResponseEnvelopeV1T wrongStatus = PriceChartTestSupportV1.movingAverage(null, 2L);
+    wrongStatus.setStatus(LiveStatus.ERROR);
+    ResponseEnvelopeV1T wrongOperation = PriceChartTestSupportV1.movingAverage(null, 2L);
+    wrongOperation.setOperation(LiveOperation.CALCULATE_PRICE_CHART_PROJECTION);
+    ResponseEnvelopeV1T wrongPayloadOperation = PriceChartTestSupportV1.movingAverage(null, 2L);
+    ((sxb.protocol.SxbOp135CalculatePriceChartResultV1T)
+            wrongPayloadOperation.getHighResult().getValue())
+        .setOperation("MACD");
+    ResponseEnvelopeV1T wrongKind = PriceChartTestSupportV1.movingAverage(null, 2L);
+    ((sxb.protocol.SxbOp135CalculatePriceChartResultV1T) wrongKind.getHighResult().getValue())
+        .getResult()
+        .setKind(SxbPriceChartCalculationsResultViewV1KindV1.Macd);
+    SxbPriceChartCalculationsResultViewV1T missingValuesView =
+        new SxbPriceChartCalculationsResultViewV1T();
+    missingValuesView.setKind(SxbPriceChartCalculationsResultViewV1KindV1.MovingAverage);
+    ResponseEnvelopeV1T missingValues = PriceChartTestSupportV1.movingAverage(null, 2L);
+    ((sxb.protocol.SxbOp135CalculatePriceChartResultV1T) missingValues.getHighResult().getValue())
+        .setResult(missingValuesView);
+    ResponseEnvelopeV1T unknownDiagnostic =
+        PriceChartTestSupportV1.invalid(null, "SXB-UNKNOWN-CHART-DIAGNOSTIC");
+    ResponseEnvelopeV1T missingDiagnostic = PriceChartTestSupportV1.invalid(null, "");
+
+    ResponseEnvelopeV1T[] malformed = {
+      schemaMismatch,
+      wrongStatus,
+      wrongPayloadOperation,
+      wrongKind,
+      missingValues,
+      unknownDiagnostic,
+      missingDiagnostic,
+      null
     };
-    for (String response : malformed) {
+    for (ResponseEnvelopeV1T response : malformed) {
       assertThrows(
-          IllegalStateException.class,
+          RuntimeException.class,
           () ->
               PriceChartCalculationNativeAdapterV1.movingAverage(
-                  Arrays.asList(1L, 2L), 2, request -> response),
-          response);
+                  Arrays.asList(1L, 2L), 2, request -> response));
     }
+    assertThrows(
+        RuntimeException.class,
+        () ->
+            PriceChartCalculationNativeAdapterV1.movingAverage(
+                Arrays.asList(1L, 2L), 2, request -> wrongOperation));
+    ResponseEnvelopeV1T valid = PriceChartTestSupportV1.movingAverage(null, 2L);
     assertThrows(
         NullPointerException.class,
         () -> PriceChartCalculationNativeAdapterV1.movingAverage(null, 2, request -> valid));

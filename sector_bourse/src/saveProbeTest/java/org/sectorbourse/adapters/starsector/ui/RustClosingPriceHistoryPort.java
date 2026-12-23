@@ -11,7 +11,7 @@ package org.sectorbourse.adapters.starsector.ui;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
@@ -54,10 +54,10 @@ public final class RustClosingPriceHistoryPort implements CommittedClosingPriceH
             CommittedClosingPriceHistoryStatusV1.PARTIAL,
             java.util.Collections.<CommittedClosingPriceSnapshotV1>emptyList());
       }
-      LiveRuntimeClientV1.OfficialCloseHistoryViewV1 view =
+      LiveRuntimeDomainAdapterV1.OfficialCloseHistoryViewV1 view =
           source.session.officialCloseHistory(instrumentId, throughGameDay, targetWindowDays);
       List<CommittedClosingPriceSnapshotV1> samples = new ArrayList<>(view.snapshots().size());
-      for (LiveRuntimeClientV1.OfficialCloseSnapshotViewV1 snapshot : view.snapshots()) {
+      for (LiveRuntimeDomainAdapterV1.OfficialCloseSnapshotViewV1 snapshot : view.snapshots()) {
         samples.add(
             new CommittedClosingPriceSnapshotV1(
                 snapshot.snapshotId(),

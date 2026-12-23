@@ -25,8 +25,11 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 
-use crate::codec::{decode_fund_book, encode_fund_book};
+use crate::codec::{
+    decode_fund_book, decode_fund_book_binary, encode_fund_book, encode_fund_book_binary,
+};
 use crate::runtime::{FundNavCursorV1, FundRuntimeOwnerV1, FUND_RUNTIME_SCHEMA_VERSION};
 use crate::{FundError, FundErrorCodeV1};
 
@@ -115,6 +118,101 @@ pub fn decode_fund_runtime_snapshot(source: &str) -> Result<FundRuntimeOwnerV1, 
     Ok(owner)
 }
 
+/// 把基金运行时编码为版本化二进制快照。
+pub fn encode_fund_runtime_snapshot_binary(
+    owner: &FundRuntimeOwnerV1,
+) -> Result<Vec<u8>, FundError> {
+    owner.validate()?;
+    let book_snapshot = encode_fund_book_binary(owner.book())?;
+    let document = RuntimeSnapshotBinaryDto {
+        schema_version: owner.schema_version(),
+        runtime_id: owner.runtime_id().to_owned(),
+        service_tick: owner.service_tick(),
+        service_day: owner.service_day(),
+        nav_cursors: owner
+            .nav_cursors()
+            .values()
+            .map(|value| NavCursorBinaryDto {
+                fund_id: value.fund_id().to_owned(),
+                last_cutoff_tick: value.last_cutoff_tick(),
+                last_published_tick: value.last_published_tick(),
+                last_snapshot_id: value.last_snapshot_id().to_owned(),
+                last_snapshot_hash: value.last_snapshot_hash().to_owned(),
+                cursor_hash: value.cursor_hash().to_owned(),
+            })
+            .collect(),
+        book_snapshot,
+        book_state_hash: owner.book().state_hash().to_owned(),
+        state_hash: owner.state_hash().to_owned(),
+    };
+    encode_binary_snapshot(
+        BinarySnapshotKind::FundRuntime,
+        &document,
+        FundRuntimeOwnerV1::snapshot_size_limit(),
+    )
+    .map_err(|failure| {
+        FundError::new(
+            FundErrorCodeV1::CanonicalEncoding,
+            "fundRuntimeSnapshot",
+            format!("fund runtime binary snapshot encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 从版本化二进制快照恢复并校验基金运行时 owner。
+pub fn decode_fund_runtime_snapshot_binary(source: &[u8]) -> Result<FundRuntimeOwnerV1, FundError> {
+    let document: RuntimeSnapshotBinaryDto = decode_binary_snapshot(
+        BinarySnapshotKind::FundRuntime,
+        source,
+        FundRuntimeOwnerV1::snapshot_size_limit(),
+    )
+    .map_err(|failure| {
+        FundError::new(
+            FundErrorCodeV1::InvalidState,
+            "fundRuntimeSnapshot",
+            format!("fund runtime binary snapshot decoding failed: {failure}"),
+        )
+    })?;
+    if document.schema_version != FUND_RUNTIME_SCHEMA_VERSION {
+        return Err(FundError::new(
+            FundErrorCodeV1::UnsupportedVersion,
+            "fundRuntimeSnapshot.schemaVersion",
+            "fund runtime snapshot schema is not supported",
+        ));
+    }
+    let book = decode_fund_book_binary(&document.book_snapshot)?;
+    if book.state_hash() != document.book_state_hash {
+        return Err(non_canonical(
+            "embedded fund book state hash does not match the outer snapshot",
+        ));
+    }
+    let mut nav_cursors = BTreeMap::new();
+    for cursor in document.nav_cursors {
+        let value = FundNavCursorV1::from_parts(
+            cursor.fund_id.clone(),
+            cursor.last_cutoff_tick,
+            cursor.last_published_tick,
+            cursor.last_snapshot_id,
+            cursor.last_snapshot_hash,
+            cursor.cursor_hash,
+        )?;
+        if nav_cursors.insert(cursor.fund_id, value).is_some() {
+            return Err(non_canonical(
+                "fund runtime snapshot contains duplicate NAV cursor identities",
+            ));
+        }
+    }
+    FundRuntimeOwnerV1::from_parts(
+        document.schema_version,
+        document.runtime_id,
+        book,
+        document.service_tick,
+        document.service_day,
+        nav_cursors,
+        document.state_hash,
+    )
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RuntimeSnapshotDocument<'a> {
@@ -168,6 +266,30 @@ struct RuntimeSnapshotDecodeDto {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct NavCursorDecodeDto {
+    fund_id: String,
+    last_cutoff_tick: i64,
+    last_published_tick: i64,
+    last_snapshot_id: String,
+    last_snapshot_hash: String,
+    cursor_hash: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct RuntimeSnapshotBinaryDto {
+    schema_version: u32,
+    runtime_id: String,
+    service_tick: Option<i64>,
+    service_day: Option<u64>,
+    nav_cursors: Vec<NavCursorBinaryDto>,
+    book_snapshot: Vec<u8>,
+    book_state_hash: String,
+    state_hash: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct NavCursorBinaryDto {
     fund_id: String,
     last_cutoff_tick: i64,
     last_published_tick: i64,

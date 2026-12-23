@@ -1,6 +1,6 @@
 /*
- * 职责：验证公开信号解释端口的 ABI83 请求、合同映射和严格响应解析。
- * 边界：使用纯值批次和假原生响应，不加载 DLL、启动游戏或访问存档。
+ * 职责：验证公开信号解释端口的 ABI83 typed 请求、合同映射和失败边界。
+ * 边界：使用纯值批次和假 typed 响应，不加载 DLL、启动游戏或访问存档。
  */
 package org.sectorbourse.adapters.starsector.market;
 
@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
@@ -22,41 +22,46 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalHashVerifier;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp083InterpretPublicMarketSignalRequestV1T;
+import sxb.protocol.SxbOp083InterpretPublicMarketSignalResultV1T;
+import sxb.protocol.SxbPublicMarketSignalInterpreterEventResultV1T;
 
 class StarsectorPublicMarketSignalInterpreterPortV1Test {
   @Test
-  void serializesRawBatchAndParsesRustEvent() {
+  void serializesTypedBatchAndParsesGeneratedEvent() {
     PublicMarketSignalBatchV1 batch = batch();
     String eventId =
         PublicMarketSignalHashVerifier.assignmentId(batch.batchHash(), "equity:a", 5L, 0L);
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp083InterpretPublicMarketSignalRequestV1T> captured =
+        new AtomicReference<SxbOp083InterpretPublicMarketSignalRequestV1T>();
     StarsectorPublicMarketSignalInterpreterPortV1 port =
         new StarsectorPublicMarketSignalInterpreterPortV1(
             request -> {
               captured.set(request);
-              return "{\"schemaVersion\":1,\"status\":\"INTERPRETED\",\"event\":{"
-                  + "\"eventId\":\""
-                  + eventId
-                  + "\","
-                  + "\"instrumentId\":\"equity:a\",\"dayId\":5,\"tick\":0,"
-                  + "\"attentionDeltaPpm\":-1250,\"pressureDeltaBps\":-5000,"
-                  + "\"factionActivationPpm\":62500,"
-                  + "\"liquidityReductionPpm\":12500},\"diagnosticCode\":null}";
+              return new StarsectorPublicMarketSignalInterpreterPortV1.TypedProjectionV1(
+                  LiveStatus.INTERPRETED,
+                  event(eventId, "equity:a", 5L, 0L, -1_250L, -5_000L, 62_500L, 12_500L));
             });
 
     Optional<ParticipantEventInputV1> result = port.interpret("equity:a", 5L, 0L, batch);
 
-    assertEquals(
-        "{\"instrumentId\":\"equity:a\",\"dayId\":5,\"tick\":0,"
-            + "\"batch\":{\"instrumentId\":\"equity:a\","
-            + "\"batchHash\":\""
-            + batch.batchHash()
-            + "\","
-            + "\"signals\":[{\"sourceDay\":0,\"expiresAfterDays\":5,"
-            + "\"attentionDeltaPpm\":-5000,\"pressureDeltaBps\":-20000,"
-            + "\"factionActivationPpm\":250000,\"liquidityReductionPpm\":50000,"
-            + "\"sourceWeightPpm\":250000}]}}",
-        captured.get());
+    SxbOp083InterpretPublicMarketSignalRequestV1T request = captured.get();
+    assertEquals("equity:a", request.getInstrumentId());
+    assertEquals(5L, request.getDayId());
+    assertEquals(0L, request.getTick());
+    assertEquals("equity:a", request.getBatch().getInstrumentId());
+    assertEquals(batch.batchHash(), request.getBatch().getBatchHash());
+    assertEquals(1, request.getBatch().getSignals().length);
+    assertEquals(-5_000L, request.getBatch().getSignals()[0].getAttentionDeltaPpm());
+    assertEquals(-20_000L, request.getBatch().getSignals()[0].getPressureDeltaBps());
+    assertEquals(250_000L, request.getBatch().getSignals()[0].getFactionActivationPpm());
+    assertEquals(50_000L, request.getBatch().getSignals()[0].getLiquidityReductionPpm());
+    assertEquals(250_000L, request.getBatch().getSignals()[0].getSourceWeightPpm());
+
     assertTrue(result.isPresent());
     assertEquals(eventId, result.get().eventId());
     assertEquals(-1_250L, result.get().attentionDeltaPpm().ppm());
@@ -64,40 +69,69 @@ class StarsectorPublicMarketSignalInterpreterPortV1Test {
     assertEquals(62_500L, result.get().factionActivationPpm().ppm());
     assertEquals(12_500L, result.get().liquidityReductionPpm().ppm());
     assertEquals(64, result.get().inputHash().length());
-    assertEquals(83, SectorBourseNativeBridge.LIVE_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL);
+    assertEquals(83, LiveOperation.INTERPRET_PUBLIC_MARKET_SIGNAL);
   }
 
   @Test
-  void mapsEmptyAndRejectsInvalidMalformedOrOutOfRangeResponses() {
+  void mapsEmptyAndRejectsInvalidOrOutOfRangeResponses() {
     assertFalse(
-        StarsectorPublicMarketSignalInterpreterPortV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"EMPTY\",\"event\":null,"
-                    + "\"diagnosticCode\":null}")
+        StarsectorPublicMarketSignalInterpreterPortV1.validate(
+                new StarsectorPublicMarketSignalInterpreterPortV1.TypedProjectionV1(
+                    LiveStatus.EMPTY, null))
             .isPresent());
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            StarsectorPublicMarketSignalInterpreterPortV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"event\":null,"
-                    + "\"diagnosticCode\":\"SXB-PUBLIC-SIGNAL-BATCH-HASH\"}"));
-    assertThrows(
-        IllegalStateException.class,
-        () -> StarsectorPublicMarketSignalInterpreterPortV1.parseResponse("{}"));
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            StarsectorPublicMarketSignalInterpreterPortV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"INTERPRETED\",\"event\":{"
-                    + "\"eventId\":\"public-a\",\"instrumentId\":\"equity:a\","
-                    + "\"dayId\":0,\"tick\":0,\"attentionDeltaPpm\":0,"
-                    + "\"pressureDeltaBps\":0,\"factionActivationPpm\":1000001,"
-                    + "\"liquidityReductionPpm\":0},\"diagnosticCode\":null}"));
+
+    ResponseEnvelopeV1T invalid =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.INTERPRET_PUBLIC_MARKET_SIGNAL,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp083InterpretPublicMarketSignalResultV1T());
+    invalid.setDiagnosticCode("SXB-PUBLIC-SIGNAL-BATCH-HASH");
+    IllegalArgumentException rejected =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                LiveRuntimeTypedOperationV1.requireStatus(
+                    invalid, LiveStatus.INTERPRETED, LiveStatus.EMPTY));
+    assertEquals("SXB-PUBLIC-SIGNAL-BATCH-HASH", rejected.getMessage());
+
     assertThrows(
         IllegalStateException.class,
         () ->
-            StarsectorPublicMarketSignalInterpreterPortV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"EMPTY\",\"event\":null,"
-                    + "\"diagnosticCode\":null,\"extra\":true}"));
+            StarsectorPublicMarketSignalInterpreterPortV1.validate(
+                new StarsectorPublicMarketSignalInterpreterPortV1.TypedProjectionV1(
+                    LiveStatus.INTERPRETED, null)));
+
+    SxbPublicMarketSignalInterpreterEventResultV1T outOfRange =
+        event("public-a", "equity:a", 0L, 0L, 0L, 0L, 1_000_001L, 0L);
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            StarsectorPublicMarketSignalInterpreterPortV1.validate(
+                new StarsectorPublicMarketSignalInterpreterPortV1.TypedProjectionV1(
+                    LiveStatus.INTERPRETED, outOfRange)));
+  }
+
+  private static SxbPublicMarketSignalInterpreterEventResultV1T event(
+      String eventId,
+      String instrumentId,
+      long dayId,
+      long tick,
+      long attention,
+      long pressure,
+      long faction,
+      long liquidity) {
+    SxbPublicMarketSignalInterpreterEventResultV1T event =
+        new SxbPublicMarketSignalInterpreterEventResultV1T();
+    event.setEventId(eventId);
+    event.setInstrumentId(instrumentId);
+    event.setDayId(dayId);
+    event.setTick(tick);
+    event.setAttentionDeltaPpm(attention);
+    event.setPressureDeltaBps(pressure);
+    event.setFactionActivationPpm(faction);
+    event.setLiquidityReductionPpm(liquidity);
+    return event;
   }
 
   private static PublicMarketSignalBatchV1 batch() {

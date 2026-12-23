@@ -275,6 +275,46 @@ $profiles = [ordered]@{
         lifecycle = 'No static session state or file writer; closed sessions reject late capture and manual export returns false.'
         failureSemantics = 'Disk, transport or closed-session failure returns false and never changes terminal, order, ledger, market or save state.'
     }
+    'typed-protocol-wire-codec' = [ordered]@{
+        threadModel = 'Caller thread; all frame buffers and fragment assemblies are call-local with no shared mutable state.'
+        lifecycle = 'Stateless codec over generated FlatBuffers types; it owns no handle, session, or business state.'
+        failureSemantics = 'Magic, ABI, schema, length, union, fragment metadata, digest, or UTF-8 mismatch rejects immediately without interpreting domain fields or falling back to JSON.'
+    }
+    'typed-protocol-frame-transport' = [ordered]@{
+        threadModel = 'Owner thread of the active live handle; synchronous JNI frame exchange only.'
+        lifecycle = 'Process-scoped handshake latch plus message-id counter; it retains no game objects, authority, ledger, or persistence state.'
+        failureSemantics = 'Handshake mismatch, frame error, undrained response, or JNI state failure throws and never retries writes or falls back to the removed handwritten transport.'
+    }
+    'typed-live-client' = [ordered]@{
+        threadModel = 'Each client is bound to its creating owner thread; explicit retry context is ThreadLocal and call-scoped.'
+        lifecycle = 'One transient client per live handle with an idempotent close; closing rejects later calls and no financial or persistence authority is retained.'
+        failureSemantics = 'JNI, handshake, error-contract, handle-binding, context, or status mismatch fails closed; retries preserve operationId and increment attempt identity.'
+    }
+    'typed-live-call-port' = [ordered]@{
+        threadModel = 'Caller thread; the functional port performs one synchronous typed call.'
+        lifecycle = 'Stateless function boundary exposing only generated request objects and validated response envelopes.'
+        failureSemantics = 'Transport, context, or response validation failures propagate unchanged; the port never exposes JSON keys or a second transport fallback.'
+    }
+    'typed-live-invocation' = [ordered]@{
+        threadModel = 'Caller thread; stateless typed invocations execute synchronously through the production frame transport.'
+        lifecycle = 'Static facade with no retained handle; handle-scoped variants delegate to the owner-thread typed client.'
+        failureSemantics = 'Handshake, transport, context, error-contract, or response validation failures throw stable exceptions without JSON fallback.'
+    }
+    'typed-live-operation-guard' = [ordered]@{
+        threadModel = 'Caller thread; pure status inspection over an already validated response envelope.'
+        lifecycle = 'Stateless guard with no retained response, handle, or business state.'
+        failureSemantics = 'INVALID_INPUT maps to IllegalArgumentException with the Rust diagnostic code; every unexpected status fails closed.'
+    }
+    'typed-live-domain-adapter' = [ordered]@{
+        threadModel = 'Campaign owner thread; generated typed requests and results are mapped synchronously through the owner-thread typed client.'
+        lifecycle = 'One adapter per live handle with an idempotent close; all durable state and business rules remain in Rust, and the class is a B09 structural split target.'
+        failureSemantics = 'Missing or mismatched handle, generation fence, thread, closed state, malformed typed value, or domain mapping error fails closed without publishing a partial response or computing a Java fallback.'
+    }
+    'economy-typed-wire-mapping' = [ordered]@{
+        threadModel = 'Campaign owner thread; synchronous field-by-field mapping between host observation DTOs and generated typed DTOs.'
+        lifecycle = 'Stateless mapper with no retained game objects, caches, hashes, or persistence state.'
+        failureSemantics = 'Missing generated wire value, unknown enum, malformed shape, or Rust-returned hash mismatch fails closed without interpreting string-key trees or recomputing business formulas.'
+    }
 }
 
 $profileByClass = @{
@@ -310,7 +350,6 @@ $profileByClass = @{
     'PriceChartPriceViewportV1' = 'rust-projection-adapter'
     'PriceChartProjectedSeriesV1' = 'rust-projection-adapter'
     'PriceChartProjectionNativeAdapterV1' = 'rust-projection-adapter'
-    'PriceChartProjectionStrictJsonParserV1' = 'rust-projection-adapter'
     'PriceChartProjectionTransportV1' = 'rust-port-delegation'
     'PriceChartRenderSeriesV1' = 'rust-projection-adapter'
     'PriceChartTechnicalIndicatorsV1' = 'rust-projection-adapter'
@@ -326,9 +365,15 @@ $profileByClass = @{
     'StarsectorWalletCreditLimitSettings' = 'rust-projection-adapter'
     'SectorBourseNativeBridge' = 'native-jni-bridge'
     'SectorBourseNativeRuntimeLoaderV1' = 'native-runtime-loader'
-    'LiveOperationProtocolV1' = 'operation-context-transport'
-    'LiveOperationTransportV1' = 'operation-context-transport'
     'LiveRuntimeOperationContextV1' = 'operation-context-transport'
+    'ProtocolWireFrameCodecV1' = 'typed-protocol-wire-codec'
+    'LiveProtocolFrameTransportV1' = 'typed-protocol-frame-transport'
+    'LiveRuntimeTypedCallV1' = 'typed-live-call-port'
+    'LiveRuntimeTypedClientV1' = 'typed-live-client'
+    'LiveRuntimeTypedInvocationV1' = 'typed-live-invocation'
+    'LiveRuntimeTypedOperationV1' = 'typed-live-operation-guard'
+    'LiveRuntimeDomainAdapterV1' = 'typed-live-domain-adapter'
+    'StarsectorEconomyTypedWireV1' = 'economy-typed-wire-mapping'
     'RustHostRuntimePersistenceV1' = 'runtime-persistence'
     'StarsectorSingleKeySnapshotStoreV1' = 'single-key-snapshot-store'
     'StarsectorCommodityQuoteObservationAdapterV1' = 'economy-scan-adapter'

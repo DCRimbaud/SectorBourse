@@ -44,7 +44,7 @@ import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLo
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.GameCommodityObservation;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameIndustryObservation;
@@ -533,7 +533,7 @@ final class TradingTerminalSessionController {
   String commodityQuantityDraft = "1";
 
   /** 已通过 Rust preview 的商品动作；确认前不提交账本或持仓。 */
-  Optional<LiveRuntimeClientV1.CommodityTradePreviewV1> commodityPreview = Optional.empty();
+  Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> commodityPreview = Optional.empty();
 
   /** 当前 preview 是否为 FIFO 平仓。 */
   boolean commodityPreviewClose;
@@ -547,7 +547,7 @@ final class TradingTerminalSessionController {
   boolean commodityActionMessageError;
 
   /** 商品 book 只读投影及其读取 fence，避免每个 UI 事件重复访问 native。 */
-  Optional<LiveRuntimeClientV1.CommodityBookViewV1> commodityBook = Optional.empty();
+  Optional<LiveRuntimeDomainAdapterV1.CommodityBookViewV1> commodityBook = Optional.empty();
 
   String commodityBookIdentity;
 
@@ -2247,7 +2247,7 @@ final class TradingTerminalSessionController {
     }
     long previousBookSequence =
         commodityBook.map(value -> value.observation().sequence()).orElse(-1L);
-    Optional<LiveRuntimeClientV1.CommodityBookViewV1> next =
+    Optional<LiveRuntimeDomainAdapterV1.CommodityBookViewV1> next =
         commandProvider.readCommodityBook(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID, null);
     if (commodityPreview.isPresent()
         && commodityPreviewClose
@@ -2276,12 +2276,13 @@ final class TradingTerminalSessionController {
   }
 
   /** 返回当前选中商品的 LONG 持仓；不把其他商品或其他账户的持仓混入票据。 */
-  Optional<LiveRuntimeClientV1.CommodityBookPositionV1> selectedCommodityPosition() {
+  Optional<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> selectedCommodityPosition() {
     if (!commodityBook.isPresent() || selectedCommodityKey == null) {
       return Optional.empty();
     }
-    for (LiveRuntimeClientV1.CommodityBookPositionV1 position : commodityBook.get().positions()) {
-      if (position.side() == LiveRuntimeClientV1.CommodityPositionSideV1.LONG
+    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position :
+        commodityBook.get().positions()) {
+      if (position.side() == LiveRuntimeDomainAdapterV1.CommodityPositionSideV1.LONG
           && position.quantity().units() > 0L
           && selectedCommodityKey.sourceModId().equals(position.contract().sourceModId())
           && selectedCommodityKey.commodityId().equals(position.contract().commodityId())) {
@@ -2325,7 +2326,7 @@ final class TradingTerminalSessionController {
     }
     commodityCommandInFlight = true;
     try {
-      Optional<LiveRuntimeClientV1.CommodityTradePreviewV1> preview =
+      Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> preview =
           commandProvider.previewCommodityOpen(
               selected.get().sourceModId(), selected.get().commodityId(), quantity);
       commodityPreview = preview;
@@ -2364,7 +2365,8 @@ final class TradingTerminalSessionController {
     if (commodityCommandInFlight) {
       return;
     }
-    Optional<LiveRuntimeClientV1.CommodityBookPositionV1> position = selectedCommodityPosition();
+    Optional<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> position =
+        selectedCommodityPosition();
     if (!position.isPresent() || selectedCommodityKey == null) {
       setCommodityFeedback(
           productLabel(
@@ -2386,7 +2388,7 @@ final class TradingTerminalSessionController {
     }
     commodityCommandInFlight = true;
     try {
-      Optional<LiveRuntimeClientV1.CommodityTradePreviewV1> preview =
+      Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> preview =
           commandProvider.previewCommodityClose(
               position.get().contract().contractInstrumentId(), quantity);
       commodityPreview = preview;
@@ -2425,7 +2427,7 @@ final class TradingTerminalSessionController {
     if (commodityCommandInFlight) {
       return;
     }
-    Optional<LiveRuntimeClientV1.CommodityTradePreviewV1> preview = commodityPreview;
+    Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> preview = commodityPreview;
     if (!preview.isPresent()) {
       setCommodityFeedback(
           productLabel(
@@ -2435,7 +2437,7 @@ final class TradingTerminalSessionController {
           true);
       return;
     }
-    LiveRuntimeClientV1.CommodityTradePreviewV1 checked = preview.get();
+    LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 checked = preview.get();
     if (!commodityPreviewClose && selectedCommodityKey == null) {
       setCommodityFeedback(
           productLabel(
@@ -2449,7 +2451,7 @@ final class TradingTerminalSessionController {
         "sxb-commodity-" + (commodityPreviewClose ? "close" : "open") + "-" + UUID.randomUUID();
     commodityCommandInFlight = true;
     try {
-      Optional<LiveRuntimeClientV1.CommodityTradeResultV1> result =
+      Optional<LiveRuntimeDomainAdapterV1.CommodityTradeResultV1> result =
           commodityPreviewClose
               ? commandProvider.closeCommodityPosition(
                   requestId, checked.contract().contractInstrumentId(), checked.quantity().units())
@@ -2764,13 +2766,13 @@ final class TradingTerminalSessionController {
           + "/"
           + (commodityBookReadError == null ? "" : commodityBookReadError);
     }
-    LiveRuntimeClientV1.CommodityBookViewV1 book = commodityBook.get();
+    LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book = commodityBook.get();
     StringBuilder fingerprint = new StringBuilder(256);
     fingerprint
         .append(book.observation().sequence())
         .append('/')
         .append(commodityBookIdentity == null ? "" : commodityBookIdentity);
-    for (LiveRuntimeClientV1.CommodityBookPositionV1 position : book.positions()) {
+    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position : book.positions()) {
       fingerprint
           .append('|')
           .append(position.contract().contractInstrumentId())

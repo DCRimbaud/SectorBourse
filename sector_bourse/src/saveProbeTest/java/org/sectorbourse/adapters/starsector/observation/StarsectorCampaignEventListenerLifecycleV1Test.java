@@ -15,9 +15,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
+import sxb.protocol.SxbOp132RecordPublicEventRequestV1T;
 
 class StarsectorCampaignEventListenerLifecycleV1Test {
   @Test
@@ -116,13 +115,13 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
         new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", event.sourceHash());
 
     assertTrue(journal.record(10L, true, event));
-    Map<String, Object> request = StrictJson.parseObject(port.capturedRecordRequest);
-    assertEquals(10L, request.get("gameDay"));
-    assertEquals(Boolean.TRUE, request.get("signalEligible"));
-    assertEquals("listener.player_market_transaction", request.get("eventType"));
-    assertEquals("event-a", request.get("eventId"));
-    assertEquals("signal_attention", request.get("stage"));
-    assertEquals("hegemony", request.get("factionId"));
+    SxbOp132RecordPublicEventRequestV1T request = port.capturedRecordRequest;
+    assertEquals(10L, request.getGameDay());
+    assertTrue(request.getSignalEligible());
+    assertEquals("listener.player_market_transaction", request.getEventType());
+    assertEquals("event-a", request.getEventId());
+    assertEquals("signal_attention", request.getStage());
+    assertEquals("hegemony", request.getFactionId());
 
     port.recordOutcome =
         new StarsectorCampaignEventJournalV1.RecordOutcomeV1("DUPLICATE", event.sourceHash());
@@ -189,16 +188,17 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
   }
 
   private static final class FakePort implements StarsectorCampaignEventJournalV1.PortV1 {
-    private String capturedRecordRequest;
+    private SxbOp132RecordPublicEventRequestV1T capturedRecordRequest;
     private long capturedReadDay = Long.MIN_VALUE;
     private int recordCalls;
     private StarsectorCampaignEventJournalV1.RecordOutcomeV1 recordOutcome;
     private StarsectorCampaignEventJournalV1.ReadWindowV1 readWindow;
 
     @Override
-    public StarsectorCampaignEventJournalV1.RecordOutcomeV1 record(String requestJson) {
+    public StarsectorCampaignEventJournalV1.RecordOutcomeV1 record(
+        SxbOp132RecordPublicEventRequestV1T request) {
       recordCalls++;
-      capturedRecordRequest = requestJson;
+      capturedRecordRequest = request;
       return recordOutcome;
     }
 

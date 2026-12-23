@@ -18,8 +18,9 @@ use crate::{
     InMemoryLedger, LedgerError, LedgerErrorCode, LedgerPosting, LedgerSnapshot, LedgerTransaction,
 };
 use serde::de::Deserializer;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 use sxb_types::Money;
 
 const SCHEMA_VERSION: u32 = 1;
@@ -66,6 +67,31 @@ pub fn decode_snapshot(source: &str) -> Result<LedgerSnapshot, LedgerError> {
     }
     let document: SnapshotDocument = serde_json::from_str(source)
         .map_err(|error| codec_error(format!("invalid canonical ledger JSON: {error}")))?;
+    let snapshot = decode_snapshot_document(document)?;
+    if encode_snapshot(&snapshot)? != source {
+        return Err(codec_error("ledger snapshot is not canonical"));
+    }
+    Ok(snapshot)
+}
+
+/// 把完整账本快照编码为版本化二进制快照。
+pub fn encode_snapshot_binary(snapshot: &LedgerSnapshot) -> Result<Vec<u8>, LedgerError> {
+    let document = snapshot_document(snapshot)?;
+    encode_binary_snapshot(BinarySnapshotKind::Ledger, &document, MAX_CANONICAL_BYTES).map_err(
+        |failure| codec_error(format!("ledger snapshot binary encoding failed: {failure}")),
+    )
+}
+
+/// 严格解码版本化二进制账本快照并重算全部身份和状态哈希。
+pub fn decode_snapshot_binary(source: &[u8]) -> Result<LedgerSnapshot, LedgerError> {
+    let document: SnapshotDocument =
+        decode_binary_snapshot(BinarySnapshotKind::Ledger, source, MAX_CANONICAL_BYTES).map_err(
+            |failure| codec_error(format!("ledger snapshot binary decoding failed: {failure}")),
+        )?;
+    decode_snapshot_document(document)
+}
+
+fn decode_snapshot_document(document: SnapshotDocument) -> Result<LedgerSnapshot, LedgerError> {
     if document.schema_version != SCHEMA_VERSION {
         return Err(codec_error("schema_version mismatch"));
     }
@@ -89,9 +115,6 @@ pub fn decode_snapshot(source: &str) -> Result<LedgerSnapshot, LedgerError> {
     }
     // 快照是已提交账本的状态载体，必须同时满足恢复入口的全部闭合条件。
     InMemoryLedger::restore_snapshot(&snapshot)?;
-    if encode_snapshot(&snapshot)? != source {
-        return Err(codec_error("ledger snapshot is not canonical"));
-    }
     Ok(snapshot)
 }
 
@@ -124,6 +147,109 @@ pub fn decode_transaction_json(source: &str) -> Result<LedgerTransaction, Ledger
         return Err(codec_error("ledger transaction is not canonical JSON"));
     }
     Ok(transaction)
+}
+
+/// 把单笔账本交易编码为版本化二进制快照。
+pub fn encode_transaction_binary(transaction: &LedgerTransaction) -> Result<Vec<u8>, LedgerError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::Ledger,
+        &transaction_document(transaction)?,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        codec_error(format!(
+            "ledger transaction binary encoding failed: {failure}"
+        ))
+    })
+}
+
+/// 严格解码版本化二进制账本交易并验证平衡与身份。
+pub fn decode_transaction_binary(source: &[u8]) -> Result<LedgerTransaction, LedgerError> {
+    let document: TransactionDocument =
+        decode_binary_snapshot(BinarySnapshotKind::Ledger, source, MAX_CANONICAL_BYTES).map_err(
+            |failure| {
+                codec_error(format!(
+                    "ledger transaction binary decoding failed: {failure}"
+                ))
+            },
+        )?;
+    decode_transaction_document(document)
+}
+
+fn snapshot_document(snapshot: &LedgerSnapshot) -> Result<SnapshotDocument, LedgerError> {
+    let mut accounts = Vec::with_capacity(snapshot.transactions_by_account().len());
+    for (account_id, transactions) in snapshot.transactions_by_account() {
+        accounts.push(AccountDocument {
+            account_id: account_id.clone(),
+            transactions: transactions
+                .iter()
+                .map(transaction_document)
+                .collect::<Result<Vec<_>, _>>()?,
+        });
+    }
+    Ok(SnapshotDocument {
+        schema_version: SCHEMA_VERSION,
+        canonical_encoding_version: CANONICAL_ENCODING_VERSION,
+        accounts,
+        state_hash: snapshot.state_hash().to_owned(),
+    })
+}
+
+fn transaction_document(
+    transaction: &LedgerTransaction,
+) -> Result<TransactionDocument, LedgerError> {
+    let tick = i64::try_from(transaction.tick())
+        .map_err(|_| codec_error("transaction tick exceeds signed long"))?;
+    let settlement_cashflow_version = transaction
+        .settlement_cashflow_version()
+        .map(|value| {
+            i32::try_from(value)
+                .map_err(|_| codec_error("transaction settlement cashflow version exceeds int"))
+        })
+        .transpose()?;
+    Ok(TransactionDocument {
+        transaction_id: transaction.transaction_id().to_owned(),
+        account_id: transaction.account_id().to_owned(),
+        idempotency_key: transaction.idempotency_key().to_owned(),
+        tick,
+        kind: transaction.kind().persisted_name().to_owned(),
+        status: transaction.status().persisted_name().to_owned(),
+        source_event_id: RequiredNullable(transaction.source_event_id().map(str::to_owned)),
+        source_business_key: RequiredNullable(transaction.source_business_key().map(str::to_owned)),
+        termination_batch_identity_hash: RequiredNullable(
+            transaction
+                .termination_batch_identity_hash()
+                .map(str::to_owned),
+        ),
+        settlement_cashflow_version: RequiredNullable(settlement_cashflow_version),
+        postings: transaction
+            .postings()
+            .iter()
+            .map(posting_document)
+            .collect::<Result<Vec<_>, _>>()?,
+    })
+}
+
+fn posting_document(posting: &LedgerPosting) -> Result<PostingDocument, LedgerError> {
+    let settlement_cashflow_version = posting
+        .settlement_cashflow_version()
+        .map(|value| {
+            i32::try_from(value)
+                .map_err(|_| codec_error("posting settlement cashflow version exceeds int"))
+        })
+        .transpose()?;
+    Ok(PostingDocument {
+        account_code: posting.account_code().persisted_name().to_owned(),
+        debit_minor_units: posting.debit_amount().minor_units(),
+        credit_minor_units: posting.credit_amount().minor_units(),
+        instrument_id: RequiredNullable(posting.instrument_id().map(str::to_owned)),
+        quantity_units: RequiredNullable(posting.quantity()),
+        termination_batch_identity_hash: RequiredNullable(
+            posting.termination_batch_identity_hash().map(str::to_owned),
+        ),
+        settlement_cashflow_version: RequiredNullable(settlement_cashflow_version),
+        memo_key: RequiredNullable(posting.memo_key().map(str::to_owned)),
+    })
 }
 
 fn decode_transaction_document(
@@ -403,7 +529,7 @@ fn codec_error(message: impl Into<String>) -> LedgerError {
     LedgerError::new(LedgerErrorCode::InvalidPosting, Some(message.into()))
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 struct RequiredNullable<T>(Option<T>);
 
 impl<'de, T> Deserialize<'de> for RequiredNullable<T>
@@ -418,7 +544,7 @@ where
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct SnapshotDocument {
     schema_version: u32,
@@ -427,14 +553,14 @@ struct SnapshotDocument {
     state_hash: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AccountDocument {
     account_id: String,
     transactions: Vec<TransactionDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct TransactionDocument {
     transaction_id: String,
@@ -450,7 +576,7 @@ struct TransactionDocument {
     postings: Vec<PostingDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PostingDocument {
     account_code: String,

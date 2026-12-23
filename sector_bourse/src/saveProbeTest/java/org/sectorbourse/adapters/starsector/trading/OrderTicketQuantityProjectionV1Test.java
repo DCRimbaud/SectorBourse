@@ -1,5 +1,5 @@
 /*
- * 测试职责：验证订单数量与现金预占投影的请求序列化、严格响应解析和失败关闭。
+ * 测试职责：验证 ABI143 生成 typed 请求、订单数量投影和失败关闭。
  * 边界：纯协议值测试，不启动游戏、不读取账户或存档，也不在 Java 重算业务规则。
  */
 package org.sectorbourse.adapters.starsector.trading;
@@ -17,11 +17,19 @@ import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp143ProjectOrderTicketQuantityRequestV1T;
+import sxb.protocol.SxbOp143ProjectOrderTicketQuantityResultV1T;
+import sxb.protocol.SxbOrderTicketQuantityCashReservationOutputV1T;
 
 class OrderTicketQuantityProjectionV1Test {
   @Test
-  void serializesQuantityAndCashInputsAndParsesProjectedResponse() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+  void encodesTypedQuantityAndCashInputsAndProjectsResult() {
+    AtomicReference<SxbOp143ProjectOrderTicketQuantityRequestV1T> captured =
+        new AtomicReference<SxbOp143ProjectOrderTicketQuantityRequestV1T>();
     OrderTicketQuantityProjectionV1 projection =
         new OrderTicketQuantityProjectionV1(
             request -> {
@@ -47,14 +55,16 @@ class OrderTicketQuantityProjectionV1Test {
     OrderTicketQuantityProjectionV1.ProjectionV1 result =
         projection.project(OrderSide.BUY, 100L, 250L, Long.valueOf(44_444L), financing);
 
-    String request = captured.get();
-    assertTrue(request.contains("\"side\":\"BUY\""));
-    assertTrue(request.contains("\"lotSizeUnits\":100"));
-    assertTrue(request.contains("\"quantityUnits\":250"));
-    assertTrue(request.contains("\"rawMaximumUnits\":44444"));
-    assertTrue(request.contains("\"policyId\":\"cash-reservation-v1\""));
-    assertTrue(request.contains("\"priceBufferBpsMinorUnits\":500000"));
-    assertTrue(request.contains("\"spendableCashMinorUnits\":100000000"));
+    SxbOp143ProjectOrderTicketQuantityRequestV1T request = captured.get();
+    assertEquals(143, LiveOperation.PROJECT_ORDER_TICKET_QUANTITY);
+    assertEquals("BUY", request.getSide());
+    assertEquals(100L, request.getLotSizeUnits());
+    assertEquals(250L, request.getQuantityUnits());
+    assertTrue(request.getHasRawMaximumUnits());
+    assertEquals(44_444L, request.getRawMaximumUnits());
+    assertEquals("cash-reservation-v1", request.getCashReservation().getPolicyId());
+    assertEquals(500_000L, request.getCashReservation().getPriceBufferBpsMinorUnits());
+    assertEquals(100_000_000L, request.getCashReservation().getSpendableCashMinorUnits());
 
     assertEquals(100L, result.minimumQuantityUnits());
     assertEquals(100L, result.quantityStepUnits());
@@ -69,65 +79,89 @@ class OrderTicketQuantityProjectionV1Test {
   }
 
   @Test
-  void nullOptionalInputsSerializeAsExplicitNull() {
-    String request =
-        OrderTicketQuantityProjectionV1.requestJson(OrderSide.SELL, 100L, 1L, null, null);
-    assertTrue(request.contains("\"side\":\"SELL\""));
-    assertTrue(request.contains("\"rawMaximumUnits\":null"));
-    assertTrue(request.contains("\"cashReservation\":null"));
+  void absentOptionalInputsStayExplicitlyAbsentInTypedRequest() {
+    SxbOp143ProjectOrderTicketQuantityRequestV1T request =
+        OrderTicketQuantityProjectionV1.encodeRequest(OrderSide.SELL, 100L, 1L, null, null);
+    assertEquals("SELL", request.getSide());
+    assertFalse(request.getHasRawMaximumUnits());
+    assertNull(request.getCashReservation());
   }
 
   @Test
   void sellProjectionLeavesCashFieldsAbsent() {
-    OrderTicketQuantityProjectionV1.ProjectionV1 result =
-        OrderTicketQuantityProjectionV1.parseResponse(
-            "{\"schemaVersion\":1,\"status\":\"PROJECTED\","
-                + "\"minimumQuantityUnits\":1,\"quantityStepUnits\":1,"
-                + "\"requestedQuantityValid\":true,\"normalizedQuantityUnits\":1,"
-                + "\"boundedMaximumBuyQuantityUnits\":null,\"cashReservation\":null,"
-                + "\"maximumAffordableCashBuyQuantityUnits\":null,\"diagnosticCode\":null}");
-    assertNull(result.boundedMaximumBuyQuantityUnits());
-    assertNull(result.cashReservation());
-    assertNull(result.maximumAffordableCashBuyQuantityUnits());
+    SxbOp143ProjectOrderTicketQuantityResultV1T result =
+        new SxbOp143ProjectOrderTicketQuantityResultV1T();
+    result.setHasMinimumQuantityUnits(true);
+    result.setMinimumQuantityUnits(1L);
+    result.setHasQuantityStepUnits(true);
+    result.setQuantityStepUnits(1L);
+    result.setHasRequestedQuantityValid(true);
+    result.setRequestedQuantityValid(true);
+    result.setHasNormalizedQuantityUnits(true);
+    result.setNormalizedQuantityUnits(1L);
+    OrderTicketQuantityProjectionV1.ProjectionV1 projection =
+        OrderTicketQuantityProjectionV1.parseResponse(response(LiveStatus.PROJECTED, result));
+    assertNull(projection.boundedMaximumBuyQuantityUnits());
+    assertNull(projection.cashReservation());
+    assertNull(projection.maximumAffordableCashBuyQuantityUnits());
   }
 
   @Test
-  void rejectedAndMalformedResponsesFailClosed() {
-    assertThrows(
-        IllegalArgumentException.class,
-        () ->
-            OrderTicketQuantityProjectionV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                    + "\"minimumQuantityUnits\":null,\"quantityStepUnits\":null,"
-                    + "\"requestedQuantityValid\":null,\"normalizedQuantityUnits\":null,"
-                    + "\"boundedMaximumBuyQuantityUnits\":null,\"cashReservation\":null,"
-                    + "\"maximumAffordableCashBuyQuantityUnits\":null,"
-                    + "\"diagnosticCode\":\"SXB-ORDER-TICKET-LOT\"}"));
-    assertThrows(
-        IllegalStateException.class, () -> OrderTicketQuantityProjectionV1.parseResponse("{}"));
+  void rejectedAndInconsistentResponsesFailClosed() {
+    ResponseEnvelopeV1T rejected =
+        response(LiveStatus.INVALID_INPUT, new SxbOp143ProjectOrderTicketQuantityResultV1T());
+    rejected.setDiagnosticCode("SXB-ORDER-TICKET-LOT");
+    IllegalArgumentException diagnostic =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> OrderTicketQuantityProjectionV1.parseResponse(rejected));
+    assertEquals("SXB-ORDER-TICKET-LOT", diagnostic.getMessage());
+
     assertThrows(
         IllegalStateException.class,
         () ->
             OrderTicketQuantityProjectionV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"PROJECTED\","
-                    + "\"minimumQuantityUnits\":100,\"quantityStepUnits\":100,"
-                    + "\"requestedQuantityValid\":true,\"normalizedQuantityUnits\":100,"
-                    + "\"boundedMaximumBuyQuantityUnits\":null,"
-                    + "\"cashReservation\":{\"principalMinorUnits\":100,"
-                    + "\"feeMinorUnits\":1,\"impactMinorUnits\":2,"
-                    + "\"totalMinorUnits\":999},"
-                    + "\"maximumAffordableCashBuyQuantityUnits\":null,"
-                    + "\"diagnosticCode\":null}"));
+                response(LiveStatus.PROJECTED, new SxbOp143ProjectOrderTicketQuantityResultV1T())));
+
+    ResponseEnvelopeV1T inconsistent = projectedResponse();
+    inconsistent
+        .getHighResult()
+        .asSxbOp143ProjectOrderTicketQuantityResultV1()
+        .getCashReservation()
+        .setTotalMinorUnits(999L);
+    assertThrows(
+        IllegalStateException.class,
+        () -> OrderTicketQuantityProjectionV1.parseResponse(inconsistent));
   }
 
-  private static String projectedResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"PROJECTED\","
-        + "\"minimumQuantityUnits\":100,\"quantityStepUnits\":100,"
-        + "\"requestedQuantityValid\":false,\"normalizedQuantityUnits\":300,"
-        + "\"boundedMaximumBuyQuantityUnits\":44400,"
-        + "\"cashReservation\":{\"principalMinorUnits\":101000,"
-        + "\"feeMinorUnits\":10000,\"impactMinorUnits\":1000,"
-        + "\"totalMinorUnits\":112000},"
-        + "\"maximumAffordableCashBuyQuantityUnits\":500,\"diagnosticCode\":null}";
+  private static ResponseEnvelopeV1T projectedResponse() {
+    SxbOp143ProjectOrderTicketQuantityResultV1T result =
+        new SxbOp143ProjectOrderTicketQuantityResultV1T();
+    result.setHasMinimumQuantityUnits(true);
+    result.setMinimumQuantityUnits(100L);
+    result.setHasQuantityStepUnits(true);
+    result.setQuantityStepUnits(100L);
+    result.setHasRequestedQuantityValid(true);
+    result.setRequestedQuantityValid(false);
+    result.setHasNormalizedQuantityUnits(true);
+    result.setNormalizedQuantityUnits(300L);
+    result.setHasBoundedMaximumBuyQuantityUnits(true);
+    result.setBoundedMaximumBuyQuantityUnits(44_400L);
+    SxbOrderTicketQuantityCashReservationOutputV1T cash =
+        new SxbOrderTicketQuantityCashReservationOutputV1T();
+    cash.setPrincipalMinorUnits(101_000L);
+    cash.setFeeMinorUnits(10_000L);
+    cash.setImpactMinorUnits(1_000L);
+    cash.setTotalMinorUnits(112_000L);
+    result.setCashReservation(cash);
+    result.setHasMaximumAffordableCashBuyQuantityUnits(true);
+    result.setMaximumAffordableCashBuyQuantityUnits(500L);
+    return response(LiveStatus.PROJECTED, result);
+  }
+
+  private static ResponseEnvelopeV1T response(
+      int status, SxbOp143ProjectOrderTicketQuantityResultV1T result) {
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.PROJECT_ORDER_TICKET_QUANTITY, status, null, result);
   }
 }

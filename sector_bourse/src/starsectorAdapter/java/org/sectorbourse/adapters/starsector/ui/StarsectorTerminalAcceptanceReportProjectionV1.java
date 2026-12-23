@@ -1,67 +1,74 @@
 /*
- * 职责：把验收检查与报告请求转发给无状态 Rust ABI85/86，并严格解析结果。
- * 边界：只序列化、校验协议和构造 DTO，不归一文本、不统计、不生成摘要或报告 JSON。
+ * 职责：把验收检查与报告请求映射为生成 ABI85/86 typed DTO，并还原 Rust 结果。
+ * 边界：只复制生成字段、校验闭合状态并构造 DTO；报告 JSON 仅由生成文档渲染到诊断文件。
  * 失败语义：Rust 拒绝或畸形响应 fail-closed，禁止回退到 Java 报告公式。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.adapters.starsector.ui.TerminalAcceptanceReportV1.CheckStatusV1;
 import org.sectorbourse.adapters.starsector.ui.TerminalAcceptanceReportV1.CheckV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbEnumTerminalAcceptanceReportStatusRequestV1;
+import sxb.protocol.SxbOp085NormalizeTerminalAcceptanceCheckRequestV1T;
+import sxb.protocol.SxbOp085NormalizeTerminalAcceptanceCheckResultV1T;
+import sxb.protocol.SxbOp086ProjectTerminalAcceptanceReportRequestV1T;
+import sxb.protocol.SxbOp086ProjectTerminalAcceptanceReportResultV1T;
+import sxb.protocol.SxbTerminalAcceptanceReportCheckRequestV1T;
+import sxb.protocol.SxbTerminalAcceptanceReportCheckResultV1T;
+import sxb.protocol.SxbTerminalAcceptanceReportReportCheckDocumentV1T;
+import sxb.protocol.SxbTerminalAcceptanceReportReportDocumentV1T;
 
 /** 终端完整验收报告的 Starsector Rust 端口。 */
 final class StarsectorTerminalAcceptanceReportProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> NORMALIZE_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "check", "diagnosticCode")));
-  private static final Set<String> CHECK_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("category", "name", "status", "evidence", "compactText")));
-  private static final Set<String> REPORT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "schemaVersion",
-                  "status",
-                  "summary",
-                  "passCount",
-                  "failCount",
-                  "infoCount",
-                  "manualCount",
-                  "hasAutomatedFailure",
-                  "reportJson",
-                  "diagnosticCode")));
+  @FunctionalInterface
+  interface NormalizeDelivery {
+    ResponseEnvelopeV1T invoke(SxbOp085NormalizeTerminalAcceptanceCheckRequestV1T request);
+  }
+
+  @FunctionalInterface
+  interface ReportDelivery {
+    ResponseEnvelopeV1T invoke(SxbOp086ProjectTerminalAcceptanceReportRequestV1T request);
+  }
 
   static final StarsectorTerminalAcceptanceReportProjectionV1 INSTANCE =
       new StarsectorTerminalAcceptanceReportProjectionV1(
-          SectorBourseNativeBridge::normalizeTerminalAcceptanceCheck,
-          SectorBourseNativeBridge::projectTerminalAcceptanceReport);
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.NORMALIZE_TERMINAL_ACCEPTANCE_CHECK,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "terminal-acceptance-check"),
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PROJECT_TERMINAL_ACCEPTANCE_REPORT,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "terminal-acceptance-report:" + request.getSessionId()));
 
-  private final UnaryOperator<String> normalizeCall;
-  private final UnaryOperator<String> reportCall;
+  private final NormalizeDelivery normalizeDelivery;
+  private final ReportDelivery reportDelivery;
 
   StarsectorTerminalAcceptanceReportProjectionV1(
-      UnaryOperator<String> normalizeCall, UnaryOperator<String> reportCall) {
-    this.normalizeCall = Objects.requireNonNull(normalizeCall, "normalizeCall");
-    this.reportCall = Objects.requireNonNull(reportCall, "reportCall");
+      NormalizeDelivery normalizeDelivery, ReportDelivery reportDelivery) {
+    this.normalizeDelivery = Objects.requireNonNull(normalizeDelivery, "normalizeDelivery");
+    this.reportDelivery = Objects.requireNonNull(reportDelivery, "reportDelivery");
   }
 
   CheckV1 normalize(String category, String name, CheckStatusV1 status, String evidence) {
-    String response;
+    SxbOp085NormalizeTerminalAcceptanceCheckRequestV1T request =
+        encodeNormalizeRequest(category, name, status, evidence);
+    final ResponseEnvelopeV1T response;
     try {
-      response = normalizeCall.apply(normalizeRequestJson(category, name, status, evidence));
+      response =
+          Objects.requireNonNull(
+              normalizeDelivery.invoke(request), "terminal acceptance check response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("terminal acceptance check native call failed", failure);
     }
@@ -70,209 +77,157 @@ final class StarsectorTerminalAcceptanceReportProjectionV1 {
 
   ReportProjectionV1 project(
       String sessionId, String startedAt, String completedAt, List<CheckV1> checks) {
-    String response;
+    SxbOp086ProjectTerminalAcceptanceReportRequestV1T request =
+        encodeReportRequest(sessionId, startedAt, completedAt, checks);
+    final ResponseEnvelopeV1T response;
     try {
-      response = reportCall.apply(reportRequestJson(sessionId, startedAt, completedAt, checks));
+      response =
+          Objects.requireNonNull(
+              reportDelivery.invoke(request), "terminal acceptance report response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("terminal acceptance report native call failed", failure);
     }
     return parseReportResponse(response);
   }
 
-  static String normalizeRequestJson(
+  static SxbOp085NormalizeTerminalAcceptanceCheckRequestV1T encodeNormalizeRequest(
       String category, String name, CheckStatusV1 status, String evidence) {
-    return "{\"category\":"
-        + (category == null ? "null" : quoted(category))
-        + ",\"name\":"
-        + (name == null ? "null" : quoted(name))
-        + ",\"status\":"
-        + (status == null ? "null" : quoted(status.name()))
-        + ",\"evidence\":"
-        + (evidence == null ? "null" : quoted(evidence))
-        + "}";
+    if (category == null || name == null || status == null) {
+      throw new IllegalArgumentException("SXB-ACCEPTANCE-REQUEST");
+    }
+    SxbOp085NormalizeTerminalAcceptanceCheckRequestV1T request =
+        new SxbOp085NormalizeTerminalAcceptanceCheckRequestV1T();
+    request.setCategory(category);
+    request.setName(name);
+    request.setStatus(encodeStatus(status));
+    request.setEvidence(evidence);
+    return request;
   }
 
-  static String reportRequestJson(
+  static SxbOp086ProjectTerminalAcceptanceReportRequestV1T encodeReportRequest(
       String sessionId, String startedAt, String completedAt, List<CheckV1> checks) {
     Objects.requireNonNull(checks, "checks");
-    StringBuilder request =
-        new StringBuilder(256)
-            .append("{\"sessionId\":")
-            .append(sessionId == null ? "null" : quoted(sessionId))
-            .append(",\"startedAt\":")
-            .append(startedAt == null ? "null" : quoted(startedAt))
-            .append(",\"completedAt\":")
-            .append(completedAt == null ? "null" : quoted(completedAt))
-            .append(",\"checks\":[");
-    for (int index = 0; index < checks.size(); index++) {
-      if (index > 0) {
-        request.append(',');
-      }
+    SxbOp086ProjectTerminalAcceptanceReportRequestV1T request =
+        new SxbOp086ProjectTerminalAcceptanceReportRequestV1T();
+    request.setSessionId(sessionId);
+    request.setStartedAt(startedAt);
+    request.setCompletedAt(completedAt);
+    SxbTerminalAcceptanceReportCheckRequestV1T[] encoded =
+        new SxbTerminalAcceptanceReportCheckRequestV1T[checks.size()];
+    for (int index = 0; index < encoded.length; index++) {
       CheckV1 check = Objects.requireNonNull(checks.get(index), "check");
-      request
-          .append("{\"category\":")
-          .append(quoted(check.category()))
-          .append(",\"name\":")
-          .append(quoted(check.name()))
-          .append(",\"status\":")
-          .append(quoted(check.status().name()))
-          .append(",\"evidence\":")
-          .append(quoted(check.evidence()))
-          .append('}');
+      SxbTerminalAcceptanceReportCheckRequestV1T item =
+          new SxbTerminalAcceptanceReportCheckRequestV1T();
+      item.setCategory(requireText(check.category(), "category"));
+      item.setName(requireText(check.name(), "name"));
+      item.setStatus(encodeStatus(check.status()));
+      item.setEvidence(check.evidence());
+      encoded[index] = item;
     }
-    return request.append("]}").toString();
+    request.setChecks(encoded);
+    return request;
   }
 
-  static CheckV1 parseNormalizeResponse(String response) {
-    Map<String, Object> root = parseObject(response, "terminal acceptance check response");
-    if (!root.keySet().equals(NORMALIZE_FIELDS)) {
-      throw new IllegalStateException("terminal acceptance check fields are not canonical");
-    }
-    requireSchema(root);
-    Object status = root.get("status");
-    Object check = root.get("check");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      rejectInvalid(check, diagnostic);
-    }
-    if (!"NORMALIZED".equals(status) || diagnostic != null || !(check instanceof Map)) {
+  static CheckV1 parseNormalizeResponse(ResponseEnvelopeV1T response) {
+    requireStatus(response, LiveStatus.NORMALIZED);
+    SxbOp085NormalizeTerminalAcceptanceCheckResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp085(response);
+    SxbTerminalAcceptanceReportCheckResultV1T check = result.getCheck();
+    if (check == null) {
       throw new IllegalStateException("terminal acceptance check success payload is invalid");
     }
-    return parseCheck((Map<?, ?>) check);
-  }
-
-  static ReportProjectionV1 parseReportResponse(String response) {
-    Map<String, Object> root = parseObject(response, "terminal acceptance report response");
-    if (!root.keySet().equals(REPORT_FIELDS)) {
-      throw new IllegalStateException("terminal acceptance report fields are not canonical");
-    }
-    requireSchema(root);
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      rejectInvalid(null, diagnostic);
-    }
-    if (!"PROJECTED".equals(status) || diagnostic != null) {
-      throw new IllegalStateException("terminal acceptance report success payload is invalid");
-    }
-    String summary = requireText(root.get("summary"), "summary");
-    int pass = requireCount(root.get("passCount"), "passCount");
-    int fail = requireCount(root.get("failCount"), "failCount");
-    int info = requireCount(root.get("infoCount"), "infoCount");
-    int manual = requireCount(root.get("manualCount"), "manualCount");
-    Object automatedFailure = root.get("hasAutomatedFailure");
-    if (!(automatedFailure instanceof Boolean)) {
-      throw new IllegalStateException("terminal acceptance automated failure flag is invalid");
-    }
-    String reportJson = requireText(root.get("reportJson"), "reportJson");
-    return new ReportProjectionV1(
-        summary, pass, fail, info, manual, ((Boolean) automatedFailure).booleanValue(), reportJson);
-  }
-
-  private static CheckV1 parseCheck(Map<?, ?> check) {
-    if (!check.keySet().equals(CHECK_FIELDS)) {
-      throw new IllegalStateException("terminal acceptance check entry fields are not canonical");
-    }
-    String category = requireText(check.get("category"), "category");
-    String name = requireText(check.get("name"), "name");
-    Object status = check.get("status");
-    if (!(status instanceof String)) {
-      throw new IllegalStateException("terminal acceptance check status is invalid");
-    }
-    CheckStatusV1 parsedStatus;
+    CheckStatusV1 status;
     try {
-      parsedStatus = CheckStatusV1.valueOf((String) status);
+      status = CheckStatusV1.valueOf(requireText(check.getStatus(), "status"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("terminal acceptance check status is unknown", failure);
     }
-    Object evidence = check.get("evidence");
-    if (!(evidence instanceof String)) {
-      throw new IllegalStateException("terminal acceptance check evidence is invalid");
-    }
-    String compact = requireText(check.get("compactText"), "compactText");
-    return new CheckV1(category, name, parsedStatus, (String) evidence, compact);
+    return new CheckV1(
+        requireText(check.getCategory(), "category"),
+        requireText(check.getName(), "name"),
+        status,
+        check.getEvidence() == null ? "" : check.getEvidence(),
+        requireText(check.getCompactText(), "compactText"));
   }
 
-  private static Map<String, Object> parseObject(String response, String label) {
-    if (response == null) {
-      throw new IllegalStateException(label + " is null");
+  static ReportProjectionV1 parseReportResponse(ResponseEnvelopeV1T response) {
+    requireStatus(response, LiveStatus.PROJECTED);
+    SxbOp086ProjectTerminalAcceptanceReportResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp086(response);
+    if (!result.getHasPassCount()
+        || !result.getHasFailCount()
+        || !result.getHasInfoCount()
+        || !result.getHasManualCount()
+        || !result.getHasHasAutomatedFailure()
+        || result.getReport() == null) {
+      throw new IllegalStateException("terminal acceptance report success payload is invalid");
     }
-    try {
-      return StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(label + " is not strict JSON", failure);
+    SxbTerminalAcceptanceReportReportDocumentV1T report = result.getReport();
+    if (report.getSchemaVersion() != 1L
+        || report.getSessionId() == null
+        || report.getStartedAt() == null
+        || report.getCompletedAt() == null
+        || report.getSummary() == null
+        || report.getChecks() == null) {
+      throw new IllegalStateException("terminal acceptance report document is incomplete");
     }
+    return new ReportProjectionV1(
+        requireText(result.getSummary(), "summary"),
+        checkedCount(result.getPassCount(), "passCount"),
+        checkedCount(result.getFailCount(), "failCount"),
+        checkedCount(result.getInfoCount(), "infoCount"),
+        checkedCount(result.getManualCount(), "manualCount"),
+        result.getHasAutomatedFailure(),
+        report);
   }
 
-  private static void requireSchema(Map<String, Object> root) {
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("terminal acceptance response schema is unsupported");
-    }
-  }
-
-  private static void rejectInvalid(Object payload, Object diagnostic) {
-    if (payload != null || !(diagnostic instanceof String) || ((String) diagnostic).isEmpty()) {
-      throw new IllegalStateException("terminal acceptance failure payload is inconsistent");
-    }
-    throw new IllegalArgumentException((String) diagnostic);
-  }
-
-  private static int requireCount(Object value, String label) {
-    if (!(value instanceof Long)
-        || ((Long) value).longValue() < 0L
-        || ((Long) value).longValue() > Integer.MAX_VALUE) {
-      throw new IllegalStateException("terminal acceptance " + label + " is invalid");
-    }
-    return ((Long) value).intValue();
-  }
-
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
-      throw new IllegalStateException("terminal acceptance " + label + " is invalid");
-    }
-    return (String) value;
-  }
-
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
+  private static void requireStatus(ResponseEnvelopeV1T response, int expectedStatus) {
+    Objects.requireNonNull(response, "terminal acceptance response");
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.isEmpty()) {
+        diagnostic = response.getDiagnostic();
       }
+      if (diagnostic == null || diagnostic.isEmpty()) {
+        throw new IllegalStateException("terminal acceptance failure requires diagnosticCode");
+      }
+      throw new IllegalArgumentException(diagnostic);
     }
-    return output.append('"').toString();
+    if (response.getStatus() != expectedStatus || response.getDiagnosticCode() != null) {
+      throw new IllegalStateException("terminal acceptance response status is invalid");
+    }
   }
 
-  /** 已投影的验收摘要、计数和最终 JSON。 */
+  private static int encodeStatus(CheckStatusV1 status) {
+    switch (Objects.requireNonNull(status, "status")) {
+      case PASS:
+        return SxbEnumTerminalAcceptanceReportStatusRequestV1.Pass;
+      case FAIL:
+        return SxbEnumTerminalAcceptanceReportStatusRequestV1.Fail;
+      case INFO:
+        return SxbEnumTerminalAcceptanceReportStatusRequestV1.Info;
+      case MANUAL:
+        return SxbEnumTerminalAcceptanceReportStatusRequestV1.Manual;
+      default:
+        throw new AssertionError("unreachable acceptance status");
+    }
+  }
+
+  private static int checkedCount(long value, String label) {
+    if (value < 0L || value > Integer.MAX_VALUE) {
+      throw new IllegalStateException("terminal acceptance " + label + " is invalid");
+    }
+    return (int) value;
+  }
+
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
+      throw new IllegalStateException("terminal acceptance " + label + " is invalid");
+    }
+    return value;
+  }
+
+  /** 已投影的验收摘要、计数和 Rust 返回的生成报告文档。 */
   static final class ReportProjectionV1 {
     private final String summary;
     private final int passCount;
@@ -280,7 +235,7 @@ final class StarsectorTerminalAcceptanceReportProjectionV1 {
     private final int infoCount;
     private final int manualCount;
     private final boolean hasAutomatedFailure;
-    private final String reportJson;
+    private final SxbTerminalAcceptanceReportReportDocumentV1T report;
 
     ReportProjectionV1(
         String summary,
@@ -289,14 +244,14 @@ final class StarsectorTerminalAcceptanceReportProjectionV1 {
         int infoCount,
         int manualCount,
         boolean hasAutomatedFailure,
-        String reportJson) {
+        SxbTerminalAcceptanceReportReportDocumentV1T report) {
       this.summary = Objects.requireNonNull(summary, "summary");
       this.passCount = passCount;
       this.failCount = failCount;
       this.infoCount = infoCount;
       this.manualCount = manualCount;
       this.hasAutomatedFailure = hasAutomatedFailure;
-      this.reportJson = Objects.requireNonNull(reportJson, "reportJson");
+      this.report = Objects.requireNonNull(report, "report");
     }
 
     String summary() {
@@ -322,8 +277,77 @@ final class StarsectorTerminalAcceptanceReportProjectionV1 {
       return hasAutomatedFailure;
     }
 
+    /** 把 Rust 生成的 typed 报告文档渲染为可写入诊断文件的一行 JSON。 */
     String reportJson() {
-      return reportJson;
+      StringBuilder output = new StringBuilder(256);
+      output
+          .append("{\"schemaVersion\":")
+          .append(report.getSchemaVersion())
+          .append(",\"sessionId\":");
+      appendJsonString(output, report.getSessionId());
+      output.append(",\"startedAt\":");
+      appendJsonString(output, report.getStartedAt());
+      output.append(",\"completedAt\":");
+      appendJsonString(output, report.getCompletedAt());
+      output.append(",\"summary\":");
+      appendJsonString(output, report.getSummary());
+      output.append(",\"checks\":[");
+      SxbTerminalAcceptanceReportReportCheckDocumentV1T[] checks = report.getChecks();
+      for (int index = 0; index < checks.length; index++) {
+        if (index > 0) {
+          output.append(',');
+        }
+        SxbTerminalAcceptanceReportReportCheckDocumentV1T check = checks[index];
+        output.append("{\"category\":");
+        appendJsonString(output, check.getCategory());
+        output.append(",\"name\":");
+        appendJsonString(output, check.getName());
+        output.append(",\"status\":");
+        appendJsonString(output, check.getStatus());
+        output.append(",\"evidence\":");
+        appendJsonString(output, check.getEvidence());
+        output.append('}');
+      }
+      return output.append("]}").toString();
+    }
+
+    private static void appendJsonString(StringBuilder output, String value) {
+      String checked = Objects.requireNonNull(value, "report field");
+      output.append('"');
+      for (int index = 0; index < checked.length(); index++) {
+        char character = checked.charAt(index);
+        switch (character) {
+          case '"':
+            output.append("\\\"");
+            break;
+          case '\\':
+            output.append("\\\\");
+            break;
+          case '\b':
+            output.append("\\b");
+            break;
+          case '\f':
+            output.append("\\f");
+            break;
+          case '\n':
+            output.append("\\n");
+            break;
+          case '\r':
+            output.append("\\r");
+            break;
+          case '\t':
+            output.append("\\t");
+            break;
+          default:
+            if (character < 0x20) {
+              output.append(
+                  String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
+            } else {
+              output.append(character);
+            }
+        }
+      }
+      output.append('"');
     }
   }
 }

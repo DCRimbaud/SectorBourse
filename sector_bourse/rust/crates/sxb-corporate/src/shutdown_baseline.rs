@@ -7,7 +7,10 @@ use crate::{CompanyDayError, CompanyDayErrorCodeV1};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 
 /// 空停产基线使用的哨兵游戏日。
 pub const EMPTY_INDUSTRY_DISRUPTION_GAME_DAY_V1: i64 = -1;
@@ -240,6 +243,42 @@ pub fn decode_industry_disruption_ledger(
         ));
     }
     Ok(snapshot)
+}
+
+/// 把停产基线账本编码为版本化二进制快照。
+pub fn encode_industry_disruption_ledger_binary(
+    snapshot: &IndustryDisruptionLedgerSnapshotV1,
+) -> Result<Vec<u8>, CompanyDayError> {
+    let document = LedgerJson::from(snapshot);
+    encode_binary_snapshot(
+        BinarySnapshotKind::IndustryDisruptionLedger,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        CompanyDayError::new(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("industry disruption ledger binary encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 严格解码版本化二进制停产基线账本并重算观察集合与账本哈希。
+pub fn decode_industry_disruption_ledger_binary(
+    source: &[u8],
+) -> Result<IndustryDisruptionLedgerSnapshotV1, CompanyDayError> {
+    let document: LedgerJson = decode_binary_snapshot(
+        BinarySnapshotKind::IndustryDisruptionLedger,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        CompanyDayError::new(
+            CompanyDayErrorCodeV1::SnapshotCorrupt,
+            format!("industry disruption ledger binary decoding failed: {failure}"),
+        )
+    })?;
+    decode_document(document)
 }
 
 pub(crate) fn decode_industry_disruption_ledger_value(

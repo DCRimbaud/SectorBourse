@@ -12,6 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 import java.util.Optional;
 import org.sectorbourse.contracts.CanonicalByteArrayOutputStream;
+import org.sectorbourse.contracts.market.ParticipantOpenInput;
 import org.sectorbourse.contracts.market.RateBps;
 import org.sectorbourse.contracts.market.RatePpm;
 
@@ -251,6 +252,24 @@ final class CanonicalParticipantHash {
     writer.unsignedInt("appliedDamageSourceCount", value.appliedDamageSourceHashes().size());
     for (String sourceHash : value.appliedDamageSourceHashes()) {
       writer.hashRef("damageSourceHash", sourceHash);
+    }
+    return writer.finish();
+  }
+
+  static String context(
+      ParticipantOpenInput open,
+      ParticipantFlowStateV1 state,
+      ParticipantFlowPolicyV1 policy,
+      ConflictAdaptationStateV1 conflict,
+      java.util.List<PublicMarketSignalV1> signals) {
+    CanonicalWriter writer = new CanonicalWriter("PARTICIPANT_MARKET_CONTEXT_V1");
+    writer.hashRef("openInputHash", open.inputHash());
+    writer.hashRef("flowStateHash", state.stateHash());
+    writer.hashRef("flowPolicyHash", policy.policyHash());
+    writer.hashRef("conflictStateHash", conflict.stateHash());
+    writer.unsignedInt("sourceSignalCount", signals.size());
+    for (PublicMarketSignalV1 signal : signals) {
+      writer.hashRef("sourceSignalHash", signal.sourceHash());
     }
     return writer.finish();
   }

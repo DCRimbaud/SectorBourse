@@ -8,11 +8,13 @@ use crate::{
     LiveCashStockRuntimeV1, LiveMarketAdvanceReceiptV1, LiveMarketStateV1, LiveRuntimeError,
     LiveRuntimeErrorCode,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use sxb_canonical::{
+    encode_binary_snapshot, BinarySnapshotKind, BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_corporate::{
-    CompanyCatalogV1, CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyDayReasonCodeV1,
-    CompanyLifecycleMutationStatusV1, CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1,
+    CompanyCatalogV1, CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyLifecyclePolicyV1,
     CompanyObservationBatchV1, DividendRuntimeOwnerV1, ShutdownBaselineObservationV1,
 };
 use sxb_funds::FundRuntimeOwnerV1;
@@ -79,79 +81,128 @@ pub struct LiveMarketAdvanceOutcomeV1 {
     pub market: LiveMarketStateV1,
     /// 推进后的 side-domain 候选。
     pub side_domains: LiveMarketSideDomainStateV1,
-    /// 已持久化回执或新生成回执的规范结果 JSON。
-    pub result_json: String,
+    /// 已持久化回执或新生成回执的版本化二进制结果快照。
+    pub result_snapshot: Vec<u8>,
     /// 目标已由 committed 状态满足，未生成新回执或发布候选。
     pub replayed: bool,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct PositionDocument {
-    day_id: u64,
-    local_tick: u32,
-    ledger_tick: u64,
-    closed: bool,
+/// 市场推进结果中的时钟位置。
+pub struct LiveMarketAdvancePositionV1 {
+    /// 市场日。
+    pub day_id: u64,
+    /// 日内刻度。
+    pub local_tick: u32,
+    /// 全局账本刻度。
+    pub ledger_tick: u64,
+    /// 是否处于闭市游标。
+    pub closed: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct TickDocument {
-    day_id: u64,
-    local_tick: u32,
-    ledger_tick: u64,
-    fill_ids: Vec<String>,
-    expired_order_ids: Vec<String>,
+/// 单次推进的成交与过期事件摘要。
+pub struct LiveMarketAdvanceTickV1 {
+    /// 市场日。
+    pub day_id: u64,
+    /// 日内刻度。
+    pub local_tick: u32,
+    /// 全局账本刻度。
+    pub ledger_tick: u64,
+    /// 成交身份列表。
+    pub fill_ids: Vec<String>,
+    /// 过期订单身份列表。
+    pub expired_order_ids: Vec<String>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct OpenDayDocument {
-    day_id: u64,
-    facts_hash: String,
-    bundle_hash: String,
+/// 新开市场日的证据摘要。
+pub struct LiveMarketAdvanceOpenDayV1 {
+    /// 市场日。
+    pub day_id: u64,
+    /// 日开事实哈希。
+    pub facts_hash: String,
+    /// 日开组合哈希。
+    pub bundle_hash: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CompanyDayDocument {
-    game_day: u64,
-    status: &'static str,
-    reason_code: Option<&'static str>,
-    lifecycle_status: Option<&'static str>,
-    lifecycle_reason_code: Option<&'static str>,
-    shutdown_baseline: &'static str,
-    state_hash: String,
+/// 单个关闭日的公司日观察结果。
+pub struct LiveMarketAdvanceCompanyDayV1 {
+    /// 游戏日。
+    pub game_day: u64,
+    /// 公司日变更状态。
+    pub status: String,
+    /// 公司日原因码。
+    pub reason_code: Option<String>,
+    /// 生命周期状态。
+    pub lifecycle_status: Option<String>,
+    /// 生命周期原因码。
+    pub lifecycle_reason_code: Option<String>,
+    /// 停产基线观察状态。
+    pub shutdown_baseline: String,
+    /// 公司日状态哈希。
+    pub state_hash: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct FundServiceDocument {
-    before_tick: Option<i64>,
-    before_day: Option<u64>,
-    after_tick: Option<i64>,
-    after_day: Option<u64>,
+/// 基金服务时钟在推进前后的位置。
+pub struct LiveMarketAdvanceFundServiceV1 {
+    /// 推进前服务 tick。
+    pub before_tick: Option<i64>,
+    /// 推进前服务日。
+    pub before_day: Option<u64>,
+    /// 推进后服务 tick。
+    pub after_tick: Option<i64>,
+    /// 推进后服务日。
+    pub after_day: Option<u64>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct DividendServiceDocument {
-    before_day: Option<u64>,
-    after_day: Option<u64>,
+/// 分红服务时钟在推进前后的位置。
+pub struct LiveMarketAdvanceDividendServiceV1 {
+    /// 推进前服务日。
+    pub before_day: Option<u64>,
+    /// 推进后服务日。
+    pub after_day: Option<u64>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AdvanceResultDocument {
-    request_id: String,
-    from: PositionDocument,
-    to: PositionDocument,
-    ticks: Vec<TickDocument>,
-    closed_days: Vec<u64>,
-    opened_days: Vec<OpenDayDocument>,
-    company_days: Vec<CompanyDayDocument>,
-    fund_service: FundServiceDocument,
-    dividend_service: DividendServiceDocument,
+/// 市场会话推进的版本化强类型结果快照。
+pub struct LiveMarketAdvanceResultV1 {
+    /// 调用结果状态，由 ABI 在恢复回执时重写。
+    pub status: String,
+    /// 调用方幂等身份。
+    pub request_id: String,
+    /// 推进前位置。
+    pub from: LiveMarketAdvancePositionV1,
+    /// 推进后位置。
+    pub to: LiveMarketAdvancePositionV1,
+    /// 逐 tick 成交摘要。
+    pub ticks: Vec<LiveMarketAdvanceTickV1>,
+    /// 本次关闭的市场日。
+    pub closed_days: Vec<u64>,
+    /// 本次打开的市场日。
+    pub opened_days: Vec<LiveMarketAdvanceOpenDayV1>,
+    /// 本次关闭日的公司日观察结果。
+    pub company_days: Vec<LiveMarketAdvanceCompanyDayV1>,
+    /// 基金服务时钟变化。
+    pub fund_service: LiveMarketAdvanceFundServiceV1,
+    /// 分红服务时钟变化。
+    pub dividend_service: LiveMarketAdvanceDividendServiceV1,
+    /// 可恢复原因码。
+    pub reason_code: Option<String>,
+    /// 稳定诊断码。
+    pub diagnostic_code: Option<String>,
+    /// 稳定诊断文本。
+    pub diagnostic: Option<String>,
 }
 
 /// 在隔离候选上执行完整市场推进，并在成功时写入唯一幂等回执。
@@ -249,12 +300,12 @@ fn advance_live_market_session_from_source(
                 "market advance requestId was reused with another payload",
             ));
         }
-        let result_json = existing.result_json().to_owned();
+        let result_snapshot = existing.result_snapshot().to_vec();
         return Ok(LiveMarketAdvanceOutcomeV1 {
             runtime,
             market,
             side_domains,
-            result_json,
+            result_snapshot,
             replayed: true,
         });
     }
@@ -268,7 +319,8 @@ fn advance_live_market_session_from_source(
     validate_side_domain_clock_state(market.clock(), &side_domains)?;
     let from = market_position_document(&market);
     if target_reached(market.clock(), target) {
-        let result_json = encode_result(AdvanceResultDocument {
+        let result_snapshot = encode_result(LiveMarketAdvanceResultV1 {
+            status: String::new(),
             request_id,
             from: from.clone(),
             to: from,
@@ -285,12 +337,15 @@ fn advance_live_market_session_from_source(
                 &side_domains.dividend_runtime,
                 &side_domains.dividend_runtime,
             ),
+            reason_code: None,
+            diagnostic_code: None,
+            diagnostic: None,
         })?;
         return Ok(LiveMarketAdvanceOutcomeV1 {
             runtime,
             market,
             side_domains,
-            result_json,
+            result_snapshot,
             replayed: true,
         });
     }
@@ -341,10 +396,12 @@ fn advance_live_market_session_from_source(
                     "next market day open did not advance the clock",
                 ));
             }
-            opened_days.extend(advance.opened_days().iter().map(|value| OpenDayDocument {
-                day_id: value.day_id(),
-                facts_hash: value.facts_hash().to_owned(),
-                bundle_hash: value.bundle_hash().to_owned(),
+            opened_days.extend(advance.opened_days().iter().map(|value| {
+                LiveMarketAdvanceOpenDayV1 {
+                    day_id: value.day_id(),
+                    facts_hash: value.facts_hash().to_owned(),
+                    bundle_hash: value.bundle_hash().to_owned(),
+                }
             }));
             runtime_candidate.observe_committed_market_quotes(market_candidate.view())?;
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
@@ -372,7 +429,7 @@ fn advance_live_market_session_from_source(
             market_candidate.advance_ledger_tick()?;
             runtime_candidate.observe_committed_market_quotes(market_candidate.view())?;
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
-            ticks.push(TickDocument {
+            ticks.push(LiveMarketAdvanceTickV1 {
                 day_id,
                 local_tick,
                 ledger_tick,
@@ -411,7 +468,7 @@ fn advance_live_market_session_from_source(
             advance_service_clocks(&mut side_candidate, market_candidate.view())?;
             market_candidate.advance_ledger_tick()?;
             closed_days.push(day_id);
-            ticks.push(TickDocument {
+            ticks.push(LiveMarketAdvanceTickV1 {
                 day_id,
                 local_tick,
                 ledger_tick,
@@ -437,7 +494,8 @@ fn advance_live_market_session_from_source(
     }
     runtime_candidate.validate_state_with_market(market_candidate.view())?;
     let to = market_position_document(&market_candidate);
-    let result_json = encode_result(AdvanceResultDocument {
+    let result_snapshot = encode_result(LiveMarketAdvanceResultV1 {
+        status: String::new(),
         request_id: request_id.clone(),
         from: from.clone(),
         to: to.clone(),
@@ -454,6 +512,9 @@ fn advance_live_market_session_from_source(
             &original_dividend,
             &side_candidate.dividend_runtime,
         ),
+        reason_code: None,
+        diagnostic_code: None,
+        diagnostic: None,
     })?;
     let receipt = LiveMarketAdvanceReceiptV1::new(
         request_id,
@@ -464,7 +525,7 @@ fn advance_live_market_session_from_source(
         to.day_id,
         to.local_tick,
         to.ledger_tick,
-        result_json.clone(),
+        result_snapshot.clone(),
     )?;
     market_candidate.insert_receipt(receipt)?;
     market_candidate.validate()?;
@@ -472,7 +533,7 @@ fn advance_live_market_session_from_source(
         runtime: runtime_candidate,
         market: market_candidate,
         side_domains: side_candidate,
-        result_json,
+        result_snapshot,
         replayed: false,
     })
 }
@@ -799,12 +860,12 @@ pub fn validate_live_market_side_domain_clock_state(
 fn apply_company_day_observation(
     side: &mut LiveMarketSideDomainStateV1,
     observation: &LiveCompanyDayObservationV1,
-) -> Result<CompanyDayDocument, LiveRuntimeError> {
+) -> Result<LiveMarketAdvanceCompanyDayV1, LiveRuntimeError> {
     if side.company_day.is_none() {
         let catalog = observation.catalog.clone().ok_or_else(|| {
             failure(
                 LiveRuntimeErrorCode::InvalidConfig,
-                "initial company day observation requires catalogJson",
+                "initial company day observation requires catalog snapshot",
             )
         })?;
         side.company_day = Some(CompanyDayDomainV1::new(catalog).map_err(|error| {
@@ -859,19 +920,19 @@ fn apply_company_day_observation(
             format!("company day snapshot failed: {error}"),
         )
     })?;
-    Ok(CompanyDayDocument {
+    Ok(LiveMarketAdvanceCompanyDayV1 {
         game_day: observation.game_day,
-        status: result.status().persisted_name(),
+        status: result.status().persisted_name().to_owned(),
         reason_code: result
             .reason_code()
-            .map(CompanyDayReasonCodeV1::persisted_name),
+            .map(|value| value.persisted_name().to_owned()),
         lifecycle_status: result
             .lifecycle_status()
-            .map(CompanyLifecycleMutationStatusV1::persisted_name),
+            .map(|value| value.persisted_name().to_owned()),
         lifecycle_reason_code: result
             .lifecycle_reason_code()
-            .map(CompanyLifecycleReasonCodeV1::persisted_name),
-        shutdown_baseline: result.shutdown_baseline().persisted_name(),
+            .map(|value| value.persisted_name().to_owned()),
+        shutdown_baseline: result.shutdown_baseline().persisted_name().to_owned(),
         state_hash: snapshot.state_hash().to_owned(),
     })
 }
@@ -938,8 +999,8 @@ pub(crate) fn derived_fund_service_tick(
     })
 }
 
-fn market_position_document(market: &LiveMarketStateV1) -> PositionDocument {
-    PositionDocument {
+fn market_position_document(market: &LiveMarketStateV1) -> LiveMarketAdvancePositionV1 {
+    LiveMarketAdvancePositionV1 {
         day_id: market.clock().day_id(),
         local_tick: if market.clock().is_closed() {
             market.clock().ticks_per_day()
@@ -955,12 +1016,12 @@ fn fund_service_document(
     before: &Option<FundRuntimeOwnerV1>,
     after: &Option<FundRuntimeOwnerV1>,
     clock: &sxb_market::MarketSessionClockV1,
-) -> Result<FundServiceDocument, LiveRuntimeError> {
+) -> Result<LiveMarketAdvanceFundServiceV1, LiveRuntimeError> {
     let derived = after
         .is_none()
         .then(|| derived_fund_service_tick(clock))
         .transpose()?;
-    Ok(FundServiceDocument {
+    Ok(LiveMarketAdvanceFundServiceV1 {
         before_tick: before.as_ref().and_then(FundRuntimeOwnerV1::service_tick),
         before_day: before.as_ref().and_then(FundRuntimeOwnerV1::service_day),
         after_tick: after
@@ -977,8 +1038,8 @@ fn fund_service_document(
 fn dividend_service_document(
     before: &Option<DividendRuntimeOwnerV1>,
     after: &Option<DividendRuntimeOwnerV1>,
-) -> DividendServiceDocument {
-    DividendServiceDocument {
+) -> LiveMarketAdvanceDividendServiceV1 {
+    LiveMarketAdvanceDividendServiceV1 {
         before_day: before
             .as_ref()
             .and_then(DividendRuntimeOwnerV1::service_day),
@@ -986,8 +1047,13 @@ fn dividend_service_document(
     }
 }
 
-fn encode_result(document: AdvanceResultDocument) -> Result<String, LiveRuntimeError> {
-    serde_json::to_string(&document).map_err(|error| {
+fn encode_result(document: LiveMarketAdvanceResultV1) -> Result<Vec<u8>, LiveRuntimeError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::MarketAdvanceResult,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| {
         failure(
             LiveRuntimeErrorCode::InvalidCanonicalJson,
             format!("market advance result encoding failed: {error}"),

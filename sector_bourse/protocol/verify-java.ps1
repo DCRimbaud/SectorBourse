@@ -112,14 +112,25 @@ $classes8 = Join-Path $outputRoot 'release8'
 $classes17 = Join-Path $outputRoot 'release17'
 New-Item -ItemType Directory -Force -Path $classes8, $classes17 | Out-Null
 
-& $javac -encoding UTF-8 --release 8 -d $classes8 @runtimeSources @generatedSources @testSources
-if ($LASTEXITCODE -ne 0) {
-  throw "javac --release 8 failed with exit code $LASTEXITCODE"
+function Invoke-JavacSources {
+  param(
+    [string]$Release,
+    [string]$Destination,
+    [string[]]$Sources
+  )
+  $argfile = Join-Path $outputRoot "javac-release-$Release.args"
+  $arguments = @('-encoding', 'UTF-8', '--release', $Release, '-d', $Destination) + $Sources
+  $encoding = New-Object System.Text.UTF8Encoding($false)
+  [IO.File]::WriteAllLines($argfile, $arguments, $encoding)
+  & $javac "@$argfile"
+  if ($LASTEXITCODE -ne 0) {
+    throw "javac --release $Release failed with exit code $LASTEXITCODE"
+  }
 }
-& $javac -encoding UTF-8 --release 17 -d $classes17 @runtimeSources @generatedSources @testSources
-if ($LASTEXITCODE -ne 0) {
-  throw "javac --release 17 failed with exit code $LASTEXITCODE"
-}
+
+$allSources = $runtimeSources + $generatedSources + $testSources
+Invoke-JavacSources -Release '8' -Destination $classes8 -Sources $allSources
+Invoke-JavacSources -Release '17' -Destination $classes17 -Sources $allSources
 
 $classes8Count = @(Get-ChildItem -LiteralPath $classes8 -Filter '*.class' -File -Recurse).Count
 $classes17Count = @(Get-ChildItem -LiteralPath $classes17 -Filter '*.class' -File -Recurse).Count

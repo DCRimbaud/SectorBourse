@@ -81,6 +81,27 @@ impl From<OpeningBalanceBootstrapTransactionV1> for TransactionView {
     }
 }
 
+fn prepare_typed(request: BootstrapRequest) -> BootstrapResponse {
+    let serialize = |value: BootstrapResponse| value;
+    let fact = OpeningBalanceBootstrapFactV1 {
+        lineage_id: request.lineage_id,
+        opening_basis_id: request.opening_basis_id,
+        account_id: request.account_id,
+        wallet_minor_units: request.wallet_minor_units,
+        source_evidence_hash: request.source_evidence_hash,
+        game_day: request.game_day,
+    };
+    match prepare_opening_balance_bootstrap(&fact) {
+        Ok(result) => serialize(BootstrapResponse::prepared(BootstrapView {
+            claim_status: result.status.persisted_name(),
+            transaction: result.transaction.map(TransactionView::from),
+            journal_text: result.journal_text,
+        })),
+        Err(error) => serialize(BootstrapResponse::invalid(diagnostic_code(error))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn prepare_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(BootstrapResponse::invalid("SXB-OPENING-BALANCE-CAPACITY"));
@@ -113,11 +134,19 @@ fn diagnostic_code(error: OpeningBalanceBootstrapErrorV1) -> &'static str {
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize(response: BootstrapResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-OPENING-BALANCE-SERIALIZE\",\"result\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_opening_balance_bootstrap.rs
+#[path = "wire_generated/live_runtime_opening_balance_bootstrap.rs"]
+mod _sxb_wire_generated_live_runtime_opening_balance_bootstrap;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_opening_balance_bootstrap::*;
+// @sxb-wire-bindings-end live_runtime_opening_balance_bootstrap.rs
 
 #[cfg(test)]
 mod tests {

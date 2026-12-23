@@ -3,8 +3,8 @@
 //! Crate：sxb-abi
 //!
 //! 职责：
-//!   导出 ABI40 的普通 C/JNI 入口和有界 UTF-8/DirectByteBuffer 调度，统一返回版本、状态、
-//!   观察信息和严格 JSON。
+//!   导出 ABI40 的普通 C/JNI 入口；生产 live 使用 16 字节 FlatBuffers typed 帧与显式分片，
+//!   legacy/shadow 边界保留有界 UTF-8/DirectByteBuffer 调度。
 //!
 //! 边界与不变量：
 //!   JNI panic 不得越过 extern 边界；每个 handle 只能由其所属线程使用，generation/sequence
@@ -44,6 +44,7 @@ use jni::objects::{JByteBuffer, JClass, JString};
 use jni::sys::{jint, jlong, jstring};
 use jni::EnvUnowned;
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use std::thread;
 use sxb_statestore::{
     decode_root, decode_save_attempt_recovery, encode_save_attempt_recovery,
@@ -52,6 +53,8 @@ use sxb_statestore::{
 };
 mod buffer_bridge;
 mod generation_assembly_shadow;
+mod live_protocol_jni;
+mod live_protocol_result_models;
 mod live_runtime_campaign_start_configuration;
 mod live_runtime_cash_order_ticket_factory;
 mod live_runtime_company_lifecycle_wire;
@@ -87,119 +90,233 @@ const BUFFER_OPERATION_COMMAND: jint = 2;
 const BUFFER_OPERATION_SAVE: jint = 3;
 const BUFFER_OPERATION_SNAPSHOT: jint = 4;
 const BUFFER_OPERATION_CLOSE: jint = 5;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_INITIALIZE: jint = 0;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_RESTORE: jint = 1;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREVIEW: jint = 2;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SUBMIT: jint = 3;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CANCEL: jint = 4;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SET_QUOTES: jint = 5;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ADVANCE_TICK: jint = 6;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SNAPSHOT: jint = 7;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CLOSE: jint = 8;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_VIEW: jint = 9;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_RISK: jint = 10;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ACCOUNT_SNAPSHOT: jint = 11;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ORDER_SNAPSHOT: jint = 12;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_COMMIT_LEDGER: jint = 13;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SETTLE_TERMINATION: jint = 14;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_TERMINATION_RECEIPT: jint = 15;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_RESERVE_MARGIN_CAPACITY: jint = 16;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SETTLE_MARGIN_CAPACITY: jint = 17;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREVIEW_MARGIN_LONG: jint = 18;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SUBMIT_MARGIN_LONG: jint = 19;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_BORROW_POOLS: jint = 20;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREVIEW_OPEN_SHORT: jint = 21;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SUBMIT_OPEN_SHORT: jint = 22;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREVIEW_CLOSE_SHORT: jint = 23;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SUBMIT_CLOSE_SHORT: jint = 24;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_RECALL_BORROW: jint = 25;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_EXECUTE_BUY_IN: jint = 26;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ACCRUE_BORROW_FEE: jint = 27;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_REPAY_DEBT: jint = 28;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG: jint = 29;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_PRODUCT_CATALOG: jint = 30;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_CATALOG: jint = 31;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_REPLACE_PRODUCT_INDICES: jint = 32;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_CURRENT_COMMODITY_CONTRACTS: jint = 33;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_OBSERVE_PRODUCT_QUOTES: jint = 34;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTES: jint = 35;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES: jint = 36;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_PRODUCT_QUOTE_SNAPSHOT: jint = 37;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_PRODUCT_INDEX_LEVELS: jint = 38;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_FUND_COMMAND: jint = 39;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_FUND_SNAPSHOT: jint = 40;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_FUND_VIEW: jint = 41;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_DIVIDEND_COMMAND: jint = 42;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_DIVIDEND_SNAPSHOT: jint = 43;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_DIVIDEND_VIEW: jint = 44;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREVIEW_COMMODITY_ORDER: jint = 45;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_OPEN_COMMODITY_POSITION: jint = 46;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CLOSE_COMMODITY_POSITION: jint = 47;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_MARK_COMMODITY_CONTRACTS: jint = 48;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SETTLE_COMMODITY_EXPIRY: jint = 49;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_COMMODITY_BOOK: jint = 50;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_OFFICIAL_CLOSE_HISTORY: jint = 51;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_DAY_CONSUMED: jint = 52;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SET_EXTERNAL_QUOTES: jint = 53;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_HAS_COMMITTED_TRANSACTION: jint = 54;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ADVANCE_AND_SET_EXTERNAL_QUOTES: jint = 55;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_REKEY_COMPANY_CATALOG_HISTORY: jint = 56;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_COMPANY_VALUATION: jint = 57;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CONVERGE_FUNDAMENTAL_PRICE: jint = 58;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERIOD_RETURN_REFERENCE: jint = 61;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PARSE_PRICE_DIRECTION_COLOR_CONVENTION: jint = 62;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_FORMAT_CREDIT_AMOUNT: jint = 63;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_CANDIDATES: jint = 64;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_ATTRIBUTION: jint = 65;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ESTIMATE_STOCK_LIQUIDATION_PRICE: jint = 66;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_CASH_SELLABLE_QUANTITY: jint = 67;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_FORMAT_HOLDING_AVERAGE_COST: jint = 68;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_PLAYER_MARKET_IMPACT: jint = 69;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_LIQUIDITY_BOOTSTRAP: jint = 70;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PARSE_PLAYER_NUMERIC_INPUT: jint = 71;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ALLOCATE_ECONOMY_METRIC: jint = 72;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_MARKET_PERFORMANCE_PERIOD: jint = 73;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_MARKET_RETURN_PRESENTATION: jint = 74;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CATALOG_ELIGIBILITY: jint = 75;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_MONTHLY_DIVIDEND_INCOME: jint = 76;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_RISK_EVENT_TIMELINE: jint = 77;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_CONDITION_NEWS_ROWS: jint = 78;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_COMPANY_NEWS_FEED: jint = 79;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI: jint = 80;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_DIVIDEND_UI_VIEW: jint = 81;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_PRICE_CHART_TRADE_SUMMARY: jint = 82;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_INTERPRET_PUBLIC_MARKET_SIGNAL: jint = 83;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_RESOLVE_TERMINAL_DISPLAY_SETTINGS: jint = 84;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_NORMALIZE_TERMINAL_ACCEPTANCE_CHECK: jint = 85;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_TERMINAL_ACCEPTANCE_REPORT: jint = 86;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_EVALUATE_COMMITTED_STOCK_RISK: jint = 87;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CLASSIFY_ECONOMY_SECTORS: jint = 88;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PLAN_PRODUCT_INDEX_DEFINITIONS: jint = 90;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_SIGNAL: jint = 92;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ACCUMULATE_PARTICIPANT_DAY: jint = 93;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP: jint = 94;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_PARTICIPANT_FLOW: jint = 95;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_CONFLICT_ADAPTATION: jint = 96;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PREPARE_PARTICIPANT_MARKET_DAY_PLAN: jint = 97;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_SELECT_PARTICIPANT_MARKET_SIGNALS: jint = 98;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_RESOLVE_DEFAULT_PARTICIPANT_FLOW_POLICY: jint = 99;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND: jint = 100;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_COMPANY_LIFECYCLE_SNAPSHOT: jint = 101;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_PROJECT_ECONOMY_COMPANY: jint = 102;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_PRICE: jint = 103;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_CALCULATE_MARKET_DAY_OPEN_QUOTE: jint = 104;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_EVALUATE_INDUSTRY_DISRUPTION_VALUATION: jint = 106;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE: jint = 107;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_IMPACT: jint = 108;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_TRANSITION_FILL_MARKET_STATE: jint = 109;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_MIGRATE_COMPANY_CATALOG_LIFECYCLE: jint = 110;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_TRANSITION_MARKET_LANE_SET: jint = 111;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_DERIVE_RUNTIME_COMPOSITION_IDENTITY: jint = 113;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME: jint = 114;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW: jint = 115;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY: jint = 116;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_ADVANCE_MARKET_SESSION: jint = 117;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_TERMINATION_COMMAND: jint = 118;
+#[cfg(test)]
 const LIVE_BUFFER_OPERATION_READ_TERMINATION_STATE: jint = 119;
 /// ABI120：把完整 `LiveCommittedStateV1` 导出为单个 `sector_bourse.save` 不透明文本；请求为空，
 /// 不推进 sequence，结果位于 `result.singleKeySnapshot`。
@@ -260,6 +377,7 @@ pub const LIVE_BUFFER_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT: jint = 145;
 pub const LIVE_BUFFER_OPERATION_FLUSH_DIAGNOSTIC_SESSION: jint = 146;
 /// ABI147：关闭诊断句柄并留下永久关闭水位，迟到回调不得写入或复活新会话。
 pub const LIVE_BUFFER_OPERATION_CLOSE_DIAGNOSTIC_SESSION: jint = 147;
+#[cfg(test)]
 const MAX_LIVE_RUNTIME_RESPONSE_UTF8_BYTES: usize = 192 * 1024 * 1024;
 
 /// 通过普通 C 符号返回原生 ABI 版本，供构建探针读取。
@@ -285,6 +403,21 @@ pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_Se
         .with_env(|_env| -> Result<jint, jni::errors::Error> {
             jint::try_from(ABI_VERSION)
                 .map_err(|_| jni::errors::Error::JniCall(jni::errors::JniError::Unknown))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 返回当前仍活动的 live handle 数量，供真实 JNI 生命周期探针核验关闭不泄漏。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_activeLiveHandleCountNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) -> jlong {
+    unowned_env
+        .with_env(|_env| -> Result<jlong, jni::errors::Error> {
+            Ok(jlong::try_from(live_runtime_handle::active_handle_count()).unwrap_or(jlong::MAX))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -529,12 +662,128 @@ pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_Se
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// 通过调用方持有的直接字节缓冲区执行 typed FlatBuffers live 操作。
+///
+/// 单个调用接收一个编码 envelope，并写入首个响应 envelope；较大响应会在当前线程排队，
+/// 由 `pullLiveProtocolFrameNative` 逐帧拉取。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_invokeLiveProtocolFrameNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    request_length: jint,
+    request_buffer: JByteBuffer<'caller>,
+    response_buffer: JByteBuffer<'caller>,
+) -> jint {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jint> {
+            let request_length = match usize::try_from(request_length) {
+                Ok(length) if length > 0 && length <= sxb_protocol::MAX_ENCODED_FRAME_BYTES => {
+                    length
+                }
+                _ => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let request_capacity = env.get_direct_buffer_capacity(&request_buffer)?;
+            if request_length > request_capacity {
+                return Ok(buffer_bridge::STATUS_INVALID_REQUEST);
+            }
+            let request_address = env.get_direct_buffer_address(&request_buffer)?;
+            if request_address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 已证明请求直接缓冲至少有 request_length 个可读字节，
+            // 且该切片不跨 JNI 调用存活。
+            let request_bytes =
+                unsafe { std::slice::from_raw_parts(request_address, request_length) };
+            let handle_id = match u64::try_from(handle_id) {
+                Ok(value) => value,
+                Err(_) => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let response_capacity = env.get_direct_buffer_capacity(&response_buffer)?;
+            let response_address = if response_capacity == 0 {
+                std::ptr::null_mut()
+            } else {
+                env.get_direct_buffer_address(&response_buffer)?
+            };
+            if response_capacity > 0 && response_address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 已证明响应直接缓冲有 response_capacity 个可写字节；
+            // Rust 不保留该指针。
+            let response_bytes = if response_capacity == 0 {
+                &mut []
+            } else {
+                unsafe { std::slice::from_raw_parts_mut(response_address, response_capacity) }
+            };
+            Ok(live_protocol_jni::invoke_to_buffer(
+                handle_id,
+                request_bytes,
+                sxb_protocol::MAX_LOGICAL_FRAME_BYTES,
+                response_bytes,
+            ))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 拉取当前线程上一条 typed 响应尚未消费的下一帧；没有待取帧时返回 0。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_pullLiveProtocolFrameNative<
+    'caller,
+>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+    response_buffer: JByteBuffer<'caller>,
+) -> jint {
+    unowned_env
+        .with_env(|env| -> jni::errors::Result<jint> {
+            let handle_id = match u64::try_from(handle_id) {
+                Ok(value) => value,
+                Err(_) => return Ok(buffer_bridge::STATUS_INVALID_REQUEST),
+            };
+            let capacity = env.get_direct_buffer_capacity(&response_buffer)?;
+            let address = if capacity == 0 {
+                std::ptr::null_mut()
+            } else {
+                env.get_direct_buffer_address(&response_buffer)?
+            };
+            if capacity > 0 && address.is_null() {
+                return Ok(buffer_bridge::STATUS_INVALID_BUFFER);
+            }
+            // 安全性：JNI 已证明响应直接缓冲可写 capacity 字节，指针不跨调用保留。
+            let response_bytes = if capacity == 0 {
+                &mut []
+            } else {
+                unsafe { std::slice::from_raw_parts_mut(address, capacity) }
+            };
+            Ok(live_protocol_jni::pull_to_buffer(handle_id, response_bytes))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// 清理当前线程指定 handle 尚未拉完的协议响应帧。
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_clearLiveProtocolPendingNative<
+    'caller,
+>(
+    _unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle_id: jlong,
+) {
+    if let Ok(handle_id) = u64::try_from(handle_id) {
+        live_protocol_jni::clear_pending(handle_id);
+    }
+}
+
 /// 通过调用方持有的直接 UTF-8 缓冲区执行真实 live runtime 操作。
 ///
 /// 变更操作在 live 句柄注册表内部受 generation/sequence 栅栏保护。快照响应在
 /// `snapshotJson` 中嵌入精确规范 JSON；初始化和恢复还返回第一份规范快照。小响应缓冲区使用
 /// 共享的所需长度重试协议。
 #[unsafe(no_mangle)]
+#[cfg(test)]
 pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_SectorBourseNativeBridge_invokeLiveCashStockBufferNative<
     'caller,
 >(
@@ -645,6 +894,7 @@ pub extern "system" fn Java_org_sectorbourse_adapters_starsector_nativebridge_Se
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+#[cfg(test)]
 fn dispatch_live_runtime_buffer_operation(
     handle_id: u64,
     operation: jint,
@@ -665,6 +915,7 @@ fn dispatch_live_runtime_buffer_operation(
     outcome.output
 }
 
+#[cfg(test)]
 fn dispatch_live_runtime_buffer_operation_inner(
     handle_id: u64,
     operation: jint,
@@ -1187,9 +1438,6 @@ fn dispatch_live_runtime_buffer_operation_inner(
         LIVE_BUFFER_OPERATION_RESOLVE_PLAYER_SETTINGS_POLICY => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
-        LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION if handle_id == 0 => Ok(
-            live_runtime_campaign_start_configuration::resolve_json(request),
-        ),
         LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION => {
             Err(buffer_bridge::STATUS_INVALID_REQUEST)
         }
@@ -1280,6 +1528,7 @@ fn dispatch_live_runtime_buffer_operation_inner(
     }
 }
 
+#[cfg(test)]
 fn is_mutating_live_operation(operation: jint) -> bool {
     matches!(
         operation,
@@ -1845,31 +2094,48 @@ mod tests {
         assert!(!is_mutating_live_operation(
             LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION
         ));
-        let frozen = super::dispatch_live_runtime_buffer_operation(
-            0,
-            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
-            r#"{"operation":"FREEZE","settings":{}}"#,
-        )
-        .expect("freeze response");
-        assert!(frozen.contains("\"status\":\"RESOLVED\""));
-        assert!(frozen.contains("\"ticksPerDay\":1"));
-        assert!(frozen.contains("\"configurationHash\":"));
-        assert!(frozen.contains("\"canonicalJson\":"));
+        let mut request =
+            sxb_protocol::generated::sxb::protocol::SxbOp130CampaignStartConfigurationRequestV1T::default();
+        request.operation = Some("FREEZE".to_owned());
+        request.settings = Some(Box::new(
+            sxb_protocol::generated::sxb::protocol::SxbCampaignStartConfigurationCampaignStartSettingsInputV1T::default(),
+        ));
+        let (status, diagnostic_code, _, result) =
+            crate::live_runtime_campaign_start_configuration::invoke_op_130(0, &request)
+                .expect("typed freeze response");
         assert_eq!(
-            super::dispatch_live_runtime_buffer_operation(
-                1,
-                LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
-                "{}",
-            ),
-            Err(super::buffer_bridge::STATUS_INVALID_REQUEST)
+            status,
+            sxb_protocol::generated::sxb::protocol::LiveStatus::RESOLVED
         );
-        let unknown_operation = super::dispatch_live_runtime_buffer_operation(
-            0,
-            LIVE_BUFFER_OPERATION_CAMPAIGN_START_CONFIGURATION,
-            r#"{"operation":"UNKNOWN"}"#,
-        )
-        .expect("unknown operation response");
-        assert!(unknown_operation.contains("\"diagnosticCode\":\"SXB-CAMPAIGN-START-REQUEST\""));
+        assert_eq!(diagnostic_code, None);
+        let configuration = result.configuration.expect("configuration");
+        assert_eq!(configuration.ticks_per_day, 1);
+        assert_eq!(
+            configuration.configuration_hash.as_deref().map(str::len),
+            Some(64)
+        );
+        assert!(configuration
+            .canonical_snapshot
+            .is_some_and(|bytes| !bytes.is_empty()));
+        assert_eq!(
+            crate::live_runtime_campaign_start_configuration::invoke_op_130(1, &request)
+                .expect_err("nonzero handle must be rejected"),
+            "operation 130 requires handleId 0"
+        );
+        let mut unknown =
+            sxb_protocol::generated::sxb::protocol::SxbOp130CampaignStartConfigurationRequestV1T::default();
+        unknown.operation = Some("UNKNOWN".to_owned());
+        let (status, diagnostic_code, _, _) =
+            crate::live_runtime_campaign_start_configuration::invoke_op_130(0, &unknown)
+                .expect("unknown operation response");
+        assert_eq!(
+            status,
+            sxb_protocol::generated::sxb::protocol::LiveStatus::INVALID_INPUT
+        );
+        assert_eq!(
+            diagnostic_code.as_deref(),
+            Some("SXB-CAMPAIGN-START-REQUEST")
+        );
     }
 
     #[test]

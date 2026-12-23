@@ -2002,12 +2002,26 @@ impl LiveCashStockRuntimeV1 {
         crate::live_runtime_codec::encode_live_cash_stock_snapshot(&self.capture_snapshot()?)
     }
 
+    /// 将当前运行时快照编码为版本化强类型二进制载荷。
+    pub fn encode_binary_snapshot(&self) -> Result<Vec<u8>, LiveRuntimeError> {
+        crate::live_runtime_codec::encode_live_cash_stock_snapshot_binary(&self.capture_snapshot()?)
+    }
+
     /// 从严格规范 JSON 恢复运行时。
     pub fn restore_canonical_snapshot(
         source: &str,
         market: crate::LiveMarketViewV1<'_>,
     ) -> Result<Self, LiveRuntimeError> {
         let snapshot = crate::live_runtime_codec::decode_live_cash_stock_snapshot(source)?;
+        Self::restore(snapshot, market)
+    }
+
+    /// 从版本化强类型二进制快照恢复运行时。
+    pub fn restore_binary_snapshot(
+        source: &[u8],
+        market: crate::LiveMarketViewV1<'_>,
+    ) -> Result<Self, LiveRuntimeError> {
+        let snapshot = crate::live_runtime_codec::decode_live_cash_stock_snapshot_binary(source)?;
         Self::restore(snapshot, market)
     }
 

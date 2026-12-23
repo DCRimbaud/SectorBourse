@@ -15,10 +15,9 @@
 //!
 //! 最近修改：2026-12-09
 //! SXB-RUST-FILE-HEADER:END
-use super::{
-    attach_observation, fence, guarded, parse_request, run_handle, LiveFailure, LiveHandleResponse,
-    Observation,
-};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{fence, run_handle, LiveFailure, Observation};
 use serde::{Deserialize, Serialize};
 use sxb_application::{
     LiveCashStockRuntimeV1, LiveMarketViewV1, LiveRuntimeError, LiveRuntimeErrorCode,
@@ -45,7 +44,7 @@ struct RiskReadRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RiskReadResult {
+pub(super) struct RiskReadResult {
     evaluation_status: &'static str,
     risk_status: Option<&'static str>,
     reason_code: Option<&'static str>,
@@ -55,6 +54,14 @@ struct RiskReadResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     risk_account_projection: Option<RiskAccountProjectionView>,
     circuit_breakers: Vec<RiskCircuitBreakerView>,
+}
+
+impl RiskReadResult {
+    pub(super) fn available_margin_minor_units(&self) -> Option<i64> {
+        self.snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.available_margin_minor_units)
+    }
 }
 
 #[derive(Serialize)]
@@ -148,6 +155,34 @@ struct RiskPositionView {
     mark_evidence_hash: Option<String>,
 }
 
+fn read_risk_live_typed(
+    handle_id: u64,
+    request: RiskReadRequest,
+) -> Result<(Observation, &'static str, RiskReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let result = build_risk_result(
+            &entry.committed.runtime,
+            entry.committed.market.view(),
+            request,
+            &observation,
+        )?;
+        let status = if result.snapshot.is_some() {
+            "RISK_AVAILABLE"
+        } else {
+            "RISK_UNAVAILABLE"
+        };
+        Ok((observation, status, result))
+    })
+}
+
+#[cfg(test)]
 pub(super) fn read_risk(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -243,12 +278,12 @@ fn build_risk_result(
     Ok(result)
 }
 
-pub(super) fn committed_risk_json(
+pub(super) fn committed_risk_result(
     runtime: &LiveCashStockRuntimeV1,
     market: LiveMarketViewV1<'_>,
     account_id: &str,
     observation: &Observation,
-) -> Result<(bool, serde_json::Value), LiveFailure> {
+) -> Result<(bool, RiskReadResult), LiveFailure> {
     let request = RiskReadRequest {
         expected_generation: observation.generation.clone(),
         expected_sequence: observation.sequence,
@@ -259,11 +294,7 @@ pub(super) fn committed_risk_json(
     };
     let result = build_risk_result(runtime, market, request, observation)?;
     let available = result.snapshot.is_some();
-    let value = serde_json::to_value(result).map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-RISK-SERIALIZE", observation.clone())
-            .diagnostic_with(error.to_string())
-    })?;
-    Ok((available, value))
+    Ok((available, result))
 }
 
 fn build_risk_account_projection(
@@ -598,6 +629,13 @@ fn risk_failure(
     failure.diagnostic = Some(diagnostic.into());
     failure
 }
+
+// @sxb-wire-bindings-begin live_runtime_risk.rs
+#[path = "wire_generated/live_runtime_risk.rs"]
+mod _sxb_wire_generated_live_runtime_risk;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_risk::*;
+// @sxb-wire-bindings-end live_runtime_risk.rs
 
 #[cfg(test)]
 mod tests {

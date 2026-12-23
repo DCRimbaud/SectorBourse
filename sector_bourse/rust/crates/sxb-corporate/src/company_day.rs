@@ -6,20 +6,27 @@
 
 use crate::{
     category_for_sector, compute_portable_company_id, decode_company_lifecycle_snapshot,
-    encode_company_lifecycle_snapshot, shutdown_baseline::decode_industry_disruption_ledger_value,
-    shutdown_baseline::encode_industry_disruption_ledger, CompanyAggregationKindV1,
-    CompanyCatalogOriginV1, CompanyCatalogV1, CompanyError, CompanyIdentityV1,
-    CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1, CompanyLifecycleMutationStatusV1,
-    CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1, CompanyLifecycleSnapshotV1,
-    CompanyMarketObservationV1, CompanyObservationBatchV1, CompanyScanStatus,
-    IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
+    decode_company_lifecycle_snapshot_binary, encode_company_lifecycle_snapshot,
+    encode_company_lifecycle_snapshot_binary,
+    shutdown_baseline::{
+        decode_industry_disruption_ledger_binary, decode_industry_disruption_ledger_value,
+        encode_industry_disruption_ledger, encode_industry_disruption_ledger_binary,
+    },
+    CompanyAggregationKindV1, CompanyCatalogOriginV1, CompanyCatalogV1, CompanyError,
+    CompanyIdentityV1, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
+    CompanyLifecycleMutationStatusV1, CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1,
+    CompanyLifecycleSnapshotV1, CompanyMarketObservationV1, CompanyObservationBatchV1,
+    CompanyScanStatus, IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 use std::sync::atomic::{AtomicU64, Ordering};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 
 const COMPANY_DAY_SCHEMA_VERSION_V1: u32 = 1;
 const COMPANY_DAY_ENCODING_VERSION_V1: u32 = 1;
@@ -975,6 +982,66 @@ pub fn decode_company_day_snapshot(source: &str) -> Result<CompanyDaySnapshotV1,
     Ok(snapshot)
 }
 
+/// 把公司日组合快照编码为版本化二进制快照。
+pub fn encode_company_day_snapshot_binary(
+    snapshot: &CompanyDaySnapshotV1,
+) -> Result<Vec<u8>, CompanyDayError> {
+    let document = CompanyDayBinaryDto {
+        schema_version: COMPANY_DAY_SCHEMA_VERSION_V1,
+        canonical_encoding_version: COMPANY_DAY_ENCODING_VERSION_V1,
+        lifecycle_snapshot: encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())?,
+        shutdown_baseline: encode_industry_disruption_ledger_binary(snapshot.shutdown_baseline())?,
+        last_lifecycle_game_day: snapshot.last_lifecycle_game_day(),
+        last_capture_sequence: snapshot.last_capture_sequence(),
+        state_hash: snapshot.state_hash().to_owned(),
+    };
+    encode_binary_snapshot(
+        BinarySnapshotKind::CompanyDay,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::CanonicalEncoding,
+            format!("company day binary snapshot encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 严格解码版本化二进制公司日组合快照并复核水位与组合哈希。
+pub fn decode_company_day_snapshot_binary(
+    source: &[u8],
+) -> Result<CompanyDaySnapshotV1, CompanyDayError> {
+    let document: CompanyDayBinaryDto = decode_binary_snapshot(
+        BinarySnapshotKind::CompanyDay,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            CompanyDayErrorCodeV1::SnapshotCorrupt,
+            format!("company day binary snapshot decoding failed: {failure}"),
+        )
+    })?;
+    if document.schema_version != COMPANY_DAY_SCHEMA_VERSION_V1
+        || document.canonical_encoding_version != COMPANY_DAY_ENCODING_VERSION_V1
+    {
+        return Err(corrupted("company day binary snapshot version mismatch"));
+    }
+    let lifecycle = decode_company_lifecycle_snapshot_binary(&document.lifecycle_snapshot)?;
+    let shutdown_baseline = decode_industry_disruption_ledger_binary(&document.shutdown_baseline)?;
+    let snapshot = CompanyDaySnapshotV1::new(lifecycle, shutdown_baseline)?;
+    if snapshot.last_lifecycle_game_day() != document.last_lifecycle_game_day
+        || snapshot.last_capture_sequence() != document.last_capture_sequence
+        || snapshot.state_hash() != document.state_hash
+    {
+        return Err(corrupted(
+            "company day binary snapshot watermark or hash mismatch",
+        ));
+    }
+    Ok(snapshot)
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CompanyDaySnapshotJson {
@@ -982,6 +1049,18 @@ struct CompanyDaySnapshotJson {
     canonical_encoding_version: u32,
     lifecycle_snapshot: String,
     shutdown_baseline: Option<Value>,
+    last_lifecycle_game_day: Option<u64>,
+    last_capture_sequence: Option<u64>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompanyDayBinaryDto {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    lifecycle_snapshot: Vec<u8>,
+    shutdown_baseline: Vec<u8>,
     last_lifecycle_game_day: Option<u64>,
     last_capture_sequence: Option<u64>,
     state_hash: String,

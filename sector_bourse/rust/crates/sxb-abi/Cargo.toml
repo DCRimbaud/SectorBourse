@@ -15,6 +15,7 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 sxb-application = { path = "../sxb-application" }
+sxb-canonical.workspace = true
 sxb-corporate = { path = "../sxb-corporate" }
 sxb-flight-recorder = { path = "../sxb-flight-recorder" }
 sxb-funds.workspace = true
@@ -25,6 +26,7 @@ sxb-market.workspace = true
 sxb-orders.workspace = true
 sxb-operation-context.workspace = true
 sxb-products.workspace = true
+sxb-protocol.workspace = true
 sxb-risk = { path = "../sxb-risk" }
 sxb-settlement = { path = "../sxb-settlement" }
 sxb-snapshot-vnext = { path = "../sxb-snapshot-vnext" }

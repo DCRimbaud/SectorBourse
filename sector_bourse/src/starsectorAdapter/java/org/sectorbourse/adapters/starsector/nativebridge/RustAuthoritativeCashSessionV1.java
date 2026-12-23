@@ -1,5 +1,5 @@
 /*
- * 文件职责：以 LiveRuntimeClientV1 为底座，提供 owner-thread 的 authoritative cash session 包装，
+ * 文件职责：以 LiveRuntimeDomainAdapterV1 为底座，提供 owner-thread 的 authoritative cash session 包装，
  * 并在同一 Rust owner 会话边界内承载 ABI125 钱包短事务的薄客户端与执行器。
  * 关键输入输出：ABI114/121 构造输入；命令结果、账户/订单/风险/熔断证据/终止回执读视图、snapshot/导出和稳定错误输出。
  * 生命周期：handle 必须在同一线程 init、command、read、snapshot、close；关闭后不得重用。
@@ -10,11 +10,8 @@
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,7 +44,6 @@ import org.sectorbourse.contracts.runtime.CashTradingOrderReadPortV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderReadViewV1;
 import org.sectorbourse.contracts.runtime.CashTradingOrderScopeV1;
 import org.sectorbourse.contracts.runtime.CashTradingRiskReadPortV1;
-import org.sectorbourse.contracts.runtime.CashTradingSessionSnapshotV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.MonthlyReportDividendClaimV1;
@@ -63,6 +59,16 @@ import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTrans
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionResultV1;
 import org.sectorbourse.contracts.wallet.WalletRecoveryStatusV1.WalletShortTransactionStatusKindV1;
 import org.sectorbourse.contracts.wallet.WalletSagaOutcome;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp125WalletShortTransactionRequestV1T;
+import sxb.protocol.SxbOp125WalletShortTransactionResultV1T;
+import sxb.protocol.SxbWalletShortTransactionWalletShortTransactionCompensationDispatchViewV1T;
+import sxb.protocol.SxbWalletShortTransactionWalletShortTransactionPayloadV1T;
+import sxb.protocol.SxbWalletShortTransactionWalletShortTransactionPlanViewV1T;
+import sxb.protocol.SxbWalletShortTransactionWalletShortTransactionResultViewV1T;
+import sxb.protocol.SxbWalletShortTransactionWalletShortTransactionStatusViewV1T;
 
 /**
  * 基于一个 Rust live handle 的生产权威现金会话。
@@ -77,44 +83,20 @@ public final class RustAuthoritativeCashSessionV1
         CashTradingRiskReadPortV1,
         TerminationAuthorityExecutorV1,
         AutoCloseable {
-  private final LiveRuntimeClientV1 client;
+  private final LiveRuntimeDomainAdapterV1 client;
   private final Thread ownerThread;
   private volatile boolean closed;
 
-  private RustAuthoritativeCashSessionV1(LiveRuntimeClientV1 client) {
+  private RustAuthoritativeCashSessionV1(LiveRuntimeDomainAdapterV1 client) {
     this.client = Objects.requireNonNull(client, "client");
     this.ownerThread = Thread.currentThread();
   }
 
   /** 包装调用方已经创建且绑定当前 owner 线程的同一 live client。 */
-  static RustAuthoritativeCashSessionV1 wrapLiveRuntimeClient(LiveRuntimeClientV1 client) {
+  static RustAuthoritativeCashSessionV1 wrapLiveRuntimeClient(LiveRuntimeDomainAdapterV1 client) {
     Objects.requireNonNull(client, "client");
     client.observation();
     return new RustAuthoritativeCashSessionV1(client);
-  }
-
-  /** 使用 ABI114 host bootstrap 创建 owner-thread 现金会话。 */
-  public static RustAuthoritativeCashSessionV1 bootstrapHostRuntimeClient(String requestJson) {
-    return new RustAuthoritativeCashSessionV1(
-        LiveRuntimeClientV1.bootstrapHostRuntimeClient(requestJson));
-  }
-
-  static RustAuthoritativeCashSessionV1 bootstrapHostRuntimeClient(
-      String requestJson, LiveRuntimeClientV1.Transport transport) {
-    return new RustAuthoritativeCashSessionV1(
-        LiveRuntimeClientV1.bootstrapHostRuntimeClient(requestJson, transport));
-  }
-
-  /** 使用 ABI121 单 key committed snapshot 恢复 owner-thread 现金会话。 */
-  public static RustAuthoritativeCashSessionV1 restoreCommittedSnapshot(String singleKeySnapshot) {
-    return new RustAuthoritativeCashSessionV1(
-        LiveRuntimeClientV1.restoreCommittedSnapshot(singleKeySnapshot));
-  }
-
-  static RustAuthoritativeCashSessionV1 restoreCommittedSnapshot(
-      String singleKeySnapshot, LiveRuntimeClientV1.Transport transport) {
-    return new RustAuthoritativeCashSessionV1(
-        LiveRuntimeClientV1.restoreCommittedSnapshot(singleKeySnapshot, transport));
   }
 
   /**
@@ -146,56 +128,71 @@ public final class RustAuthoritativeCashSessionV1
     return mapObservation(client.observation());
   }
 
-  /**
-   * 安装或替换 canonical 产品目录。
-   *
-   * @param productCatalogJson canonical 产品目录
-   * @return 强类型安装结果
-   */
-  public LiveRuntimeClientV1.ProductCatalogMutationResultV1 installProductCatalog(
-      String productCatalogJson) {
+  /** 以生成 typed ABI031 请求应用一组 EconomyAPI 当前事实。 */
+  public LiveRuntimeDomainAdapterV1.ProductCatalogMutationResultV1 observeProductCatalog(
+      sxb.protocol.SxbOp031ObserveProductCatalogRequestV1T request) {
     requireOwnerThread();
     requireOpen();
-    return client.installProductCatalog(productCatalogJson, client.observation().sequence());
+    return client.observeProductCatalog(request, client.observation().sequence());
   }
 
-  /**
-   * 应用一组 EconomyAPI 当前事实并增量更新产品目录。
-   *
-   * @param observationBodyJson 严格产品目录观测对象
-   * @return 强类型观测更新结果
-   */
-  public LiveRuntimeClientV1.ProductCatalogMutationResultV1 observeProductCatalog(
-      String observationBodyJson) {
+  /** 以 ABI90 生成的 typed 替换体调用 ABI032。 */
+  public LiveRuntimeDomainAdapterV1.ProductCatalogMutationResultV1 replaceProductIndices(
+      sxb.protocol.SxbProductIndexDefinitionPlannerReplacementBodyV1T replacementBody) {
     requireOwnerThread();
     requireOpen();
-    return client.observeProductCatalog(observationBodyJson, client.observation().sequence());
+    Objects.requireNonNull(replacementBody, "replacementBody");
+    sxb.protocol.SxbOp032ReplaceProductIndicesRequestV1T request =
+        new sxb.protocol.SxbOp032ReplaceProductIndicesRequestV1T();
+    sxb.protocol.SxbProductIndexDefinitionPlannerIndexViewV1T[] indices =
+        replacementBody.getIndices();
+    if (indices == null) {
+      throw new IllegalArgumentException("replacementBody.indices is missing");
+    }
+    sxb.protocol.SxbHandleProductIndexDefinitionInputDtoV1T[] encoded =
+        new sxb.protocol.SxbHandleProductIndexDefinitionInputDtoV1T[indices.length];
+    for (int index = 0; index < indices.length; index++) {
+      sxb.protocol.SxbProductIndexDefinitionPlannerIndexViewV1T source = indices[index];
+      if (source == null) {
+        throw new IllegalArgumentException("replacementBody.indices contains null");
+      }
+      sxb.protocol.SxbHandleProductIndexDefinitionInputDtoV1T target =
+          new sxb.protocol.SxbHandleProductIndexDefinitionInputDtoV1T();
+      target.setIndexId(source.getIndexId());
+      target.setDisplayNameKey(source.getDisplayNameKey());
+      target.setKind(source.getKind());
+      sxb.protocol.SxbProductIndexDefinitionPlannerComponentViewV1T[] components =
+          source.getComponents();
+      if (components == null) {
+        throw new IllegalArgumentException("replacementBody.indices.components is missing");
+      }
+      sxb.protocol.SxbHandleProductIndexComponentInputDtoV1T[] encodedComponents =
+          new sxb.protocol.SxbHandleProductIndexComponentInputDtoV1T[components.length];
+      for (int componentIndex = 0; componentIndex < components.length; componentIndex++) {
+        sxb.protocol.SxbProductIndexDefinitionPlannerComponentViewV1T component =
+            components[componentIndex];
+        if (component == null) {
+          throw new IllegalArgumentException("replacementBody component is null");
+        }
+        sxb.protocol.SxbHandleProductIndexComponentInputDtoV1T componentTarget =
+            new sxb.protocol.SxbHandleProductIndexComponentInputDtoV1T();
+        componentTarget.setInstrumentId(component.getInstrumentId());
+        componentTarget.setWeightPpm(component.getWeightPpm());
+        encodedComponents[componentIndex] = componentTarget;
+      }
+      target.setComponents(encodedComponents);
+      encoded[index] = target;
+    }
+    request.setIndices(encoded);
+    return client.replaceProductIndices(request, client.observation().sequence());
   }
 
-  /**
-   * 替换当前产品目录中的全部指数定义。
-   *
-   * @param replacementBodyJson 严格指数定义替换对象
-   * @return 强类型替换结果
-   */
-  public LiveRuntimeClientV1.ProductCatalogMutationResultV1 replaceProductIndices(
-      String replacementBodyJson) {
+  /** 以 typed 商品合约策略读取当前合约。 */
+  public Optional<LiveRuntimeDomainAdapterV1.CurrentCommodityContractsViewV1>
+      currentCommodityContracts(sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T policy) {
     requireOwnerThread();
     requireOpen();
-    return client.replaceProductIndices(replacementBodyJson, client.observation().sequence());
-  }
-
-  /**
-   * 读取当前商品主力合约派生视图。
-   *
-   * @param policyJson 严格 canonical 商品合约周期策略
-   * @return 目录存在时的强类型合约视图
-   */
-  public Optional<LiveRuntimeClientV1.CurrentCommodityContractsViewV1> currentCommodityContracts(
-      String policyJson) {
-    requireOwnerThread();
-    requireOpen();
-    return client.readCurrentCommodityContracts(policyJson, client.observation().sequence());
+    return client.readCurrentCommodityContracts(policy, client.observation().sequence());
   }
 
   /**
@@ -203,38 +200,18 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return 目录存在时的强类型视图
    */
-  public Optional<LiveRuntimeClientV1.ProductCatalogViewV1> productCatalog() {
+  public Optional<LiveRuntimeDomainAdapterV1.ProductCatalogViewV1> productCatalog() {
     requireOwnerThread();
     requireOpen();
     return client.readProductCatalog(client.observation().sequence());
   }
 
-  /**
-   * 应用一组主线程商品公开报价观测。
-   *
-   * @param observationBodyJson 严格商品报价观测对象
-   * @return 强类型报价更新结果
-   */
-  public LiveRuntimeClientV1.ProductQuoteMutationResultV1 observeProductQuotes(
-      String observationBodyJson) {
+  /** 以生成 typed ABI034 请求应用一组主线程商品公开报价观测。 */
+  public LiveRuntimeDomainAdapterV1.ProductQuoteMutationResultV1 observeProductQuotes(
+      sxb.protocol.SxbOp034ObserveProductQuotesRequestV1T request) {
     requireOwnerThread();
     requireOpen();
-    return client.observeProductQuotes(observationBodyJson, client.observation().sequence());
-  }
-
-  /**
-   * 安装 canonical 商品报价快照。
-   *
-   * @param quoteJson canonical 商品报价快照
-   * @param catalogStateHash 快照绑定的产品目录哈希
-   * @return 强类型安装结果
-   */
-  public LiveRuntimeClientV1.ProductQuoteMutationResultV1 installProductQuotes(
-      String quoteJson, String catalogStateHash) {
-    requireOwnerThread();
-    requireOpen();
-    return client.installProductQuotes(
-        quoteJson, catalogStateHash, client.observation().sequence());
+    return client.observeProductQuotes(request, client.observation().sequence());
   }
 
   /**
@@ -242,7 +219,7 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return 报价存在时的强类型视图
    */
-  public Optional<LiveRuntimeClientV1.ProductQuotesViewV1> productQuotes() {
+  public Optional<LiveRuntimeDomainAdapterV1.ProductQuotesViewV1> productQuotes() {
     requireOwnerThread();
     requireOpen();
     return client.readProductQuotes(client.observation().sequence());
@@ -256,7 +233,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param historyDays 日线数量
    * @return 报价存在时的强类型视图
    */
-  public Optional<LiveRuntimeClientV1.ProductQuotesViewV1> productQuoteHistory(
+  public Optional<LiveRuntimeDomainAdapterV1.ProductQuotesViewV1> productQuoteHistory(
       String sourceModId, String commodityId, int historyDays) {
     requireOwnerThread();
     requireOpen();
@@ -269,7 +246,7 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return 报价存在时的强类型快照
    */
-  public Optional<LiveRuntimeClientV1.ProductQuoteSnapshotViewV1> productQuoteSnapshot() {
+  public Optional<LiveRuntimeDomainAdapterV1.ProductQuoteSnapshotViewV1> productQuoteSnapshot() {
     requireOwnerThread();
     requireOpen();
     return client.readProductQuoteSnapshot(client.observation().sequence());
@@ -280,14 +257,14 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return 产品目录存在时的强类型指数水平视图
    */
-  public Optional<LiveRuntimeClientV1.ProductIndexLevelsViewV1> productIndexLevels() {
+  public Optional<LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1> productIndexLevels() {
     requireOwnerThread();
     requireOpen();
     return client.readProductIndexLevels(client.observation().sequence());
   }
 
   /** 读取指定标的的已认证官方日收盘历史。 */
-  public LiveRuntimeClientV1.OfficialCloseHistoryViewV1 officialCloseHistory(
+  public LiveRuntimeDomainAdapterV1.OfficialCloseHistoryViewV1 officialCloseHistory(
       String instrumentId, long throughGameDay, int targetWindowDays) {
     requireOwnerThread();
     requireOpen();
@@ -295,14 +272,14 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 返回当前同代 catalog/quote 引用，仅供同一 owner-thread authority 使用。 */
-  public LiveRuntimeClientV1.CommodityMarketReferenceV1 commodityMarketReference() {
+  public LiveRuntimeDomainAdapterV1.CommodityMarketReferenceV1 commodityMarketReference() {
     requireOwnerThread();
     requireOpen();
     return client.commodityMarketReference();
   }
 
   /** 预览商品 LONG 开仓。 */
-  public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityOpen(
+  public LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 previewCommodityOpen(
       String accountId, String sourceModId, String commodityId, long quantityUnits) {
     requireOwnerThread();
     requireOpen();
@@ -311,7 +288,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 预览商品 LONG 平仓。 */
-  public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityClose(
+  public LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 previewCommodityClose(
       String accountId, String contractInstrumentId, long quantityUnits) {
     requireOwnerThread();
     requireOpen();
@@ -320,7 +297,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 提交商品 LONG 全额现金开仓。 */
-  public LiveRuntimeClientV1.CommodityTradeResultV1 openCommodityPosition(
+  public LiveRuntimeDomainAdapterV1.CommodityTradeResultV1 openCommodityPosition(
       String requestId,
       String accountId,
       String sourceModId,
@@ -333,7 +310,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 提交商品 LONG FIFO 平仓。 */
-  public LiveRuntimeClientV1.CommodityTradeResultV1 closeCommodityPosition(
+  public LiveRuntimeDomainAdapterV1.CommodityTradeResultV1 closeCommodityPosition(
       String requestId, String accountId, String contractInstrumentId, long quantityUnits) {
     requireOwnerThread();
     requireOpen();
@@ -342,7 +319,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 标记一组当前已持有商品合约。 */
-  public LiveRuntimeClientV1.CommodityMarkResultV1 markCommodityContracts(
+  public LiveRuntimeDomainAdapterV1.CommodityMarkResultV1 markCommodityContracts(
       List<String> contractInstrumentIds) {
     requireOwnerThread();
     requireOpen();
@@ -350,7 +327,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 结算一个到期商品合约的全部账户。 */
-  public LiveRuntimeClientV1.CommodityExpiryResultV1 settleCommodityExpiry(
+  public LiveRuntimeDomainAdapterV1.CommodityExpiryResultV1 settleCommodityExpiry(
       String requestId, String contractInstrumentId) {
     requireOwnerThread();
     requireOpen();
@@ -359,7 +336,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 读取商品 book；account/contract 均为可选过滤。 */
-  public LiveRuntimeClientV1.CommodityBookViewV1 commodityBook(
+  public LiveRuntimeDomainAdapterV1.CommodityBookViewV1 commodityBook(
       String accountId, String contractInstrumentId) {
     requireOwnerThread();
     requireOpen();
@@ -369,13 +346,22 @@ public final class RustAuthoritativeCashSessionV1
   /**
    * 在 owner 线程执行一条基金命令。
    *
-   * @param commandBodyJson canonical 基金命令体
+   * @param request 生成 typed 基金命令请求
    * @return 强类型命令结果
    */
-  public LiveRuntimeClientV1.FundCommandResultV1 executeFundCommand(String commandBodyJson) {
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 executeFundCommand(
+      sxb.protocol.SxbOp039FundCommandRequestV1T request) {
     requireOwnerThread();
     requireOpen();
-    return client.executeFundCommand(commandBodyJson, client.observation().sequence());
+    return client.executeFundCommand(request, client.observation().sequence());
+  }
+
+  /** 安装版本化二进制基金 runtime 快照。 */
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 installFundRuntimeSnapshot(
+      byte[] runtimeSnapshot) {
+    requireOwnerThread();
+    requireOpen();
+    return client.installFundRuntimeSnapshot(runtimeSnapshot);
   }
 
   /**
@@ -383,7 +369,7 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return 尚未安装基金状态时为空
    */
-  public Optional<LiveRuntimeClientV1.FundSnapshotViewV1> fundRuntimeSnapshot() {
+  public Optional<LiveRuntimeDomainAdapterV1.FundSnapshotViewV1> fundRuntimeSnapshot() {
     requireOwnerThread();
     requireOpen();
     return client.readFundSnapshot(client.observation().sequence());
@@ -395,22 +381,22 @@ public final class RustAuthoritativeCashSessionV1
    * @param orderId 可选订单过滤
    * @return 尚未注册基金时为空
    */
-  public Optional<LiveRuntimeClientV1.FundViewV1> fundView(String orderId) {
+  public Optional<LiveRuntimeDomainAdapterV1.FundViewV1> fundView(String orderId) {
     requireOwnerThread();
     requireOpen();
     return client.readFundView(client.observation().sequence(), orderId);
   }
 
   /** 安装分红 runtime canonical 快照。 */
-  public LiveRuntimeClientV1.DividendRuntimeMutationV1 installDividendRuntimeSnapshot(
-      String runtimeJson) {
+  public LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 installDividendRuntimeSnapshot(
+      byte[] runtimeSnapshot) {
     requireOwnerThread();
     requireOpen();
-    return client.installDividendRuntimeSnapshot(runtimeJson);
+    return client.installDividendRuntimeSnapshot(runtimeSnapshot);
   }
 
   /** 初始化分红 runtime。 */
-  public LiveRuntimeClientV1.DividendRuntimeMutationV1 initializeDividendRuntime(
+  public LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 initializeDividendRuntime(
       String runtimeId, Long serviceDay) {
     requireOwnerThread();
     requireOpen();
@@ -431,7 +417,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 注册分红公告。 */
-  public LiveRuntimeClientV1.DividendActionMutationV1 registerDividendAction(
+  public LiveRuntimeDomainAdapterV1.DividendActionMutationV1 registerDividendAction(
       String actionId,
       String companyId,
       String instrumentId,
@@ -454,50 +440,55 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /** 取消记录日前的分红公告。 */
-  public LiveRuntimeClientV1.DividendActionMutationV1 cancelDividendAction(String actionId) {
+  public LiveRuntimeDomainAdapterV1.DividendActionMutationV1 cancelDividendAction(String actionId) {
     requireOwnerThread();
     requireOpen();
     return client.cancelDividendAction(actionId);
   }
 
   /** 推进分红服务日。 */
-  public LiveRuntimeClientV1.DividendAdvanceResultV1 advanceDividendServiceDay(long serviceDay) {
+  public LiveRuntimeDomainAdapterV1.DividendAdvanceResultV1 advanceDividendServiceDay(
+      long serviceDay) {
     requireOwnerThread();
     requireOpen();
     return client.advanceDividendServiceDay(serviceDay);
   }
 
   /** 冻结记录日持仓。 */
-  public LiveRuntimeClientV1.DividendFreezeResultV1 freezeDividendRecordDay(
-      String actionId, long recordDay, LiveRuntimeClientV1.DividendPositionSnapshotV1 positions) {
+  public LiveRuntimeDomainAdapterV1.DividendFreezeResultV1 freezeDividendRecordDay(
+      String actionId,
+      long recordDay,
+      LiveRuntimeDomainAdapterV1.DividendPositionSnapshotV1 positions) {
     requireOwnerThread();
     requireOpen();
     return client.freezeDividendRecordDay(actionId, recordDay, positions);
   }
 
   /** 读取分红支付批次。 */
-  public LiveRuntimeClientV1.DividendPaymentBatchV1 prepareDividendPaymentBatch(String actionId) {
+  public LiveRuntimeDomainAdapterV1.DividendPaymentBatchV1 prepareDividendPaymentBatch(
+      String actionId) {
     requireOwnerThread();
     requireOpen();
     return client.prepareDividendPaymentBatch(actionId);
   }
 
   /** 仅按 claimId 结算当前分红 payment item。 */
-  public LiveRuntimeClientV1.DividendPaymentSettlementV1 settleDividendPayment(String claimId) {
+  public LiveRuntimeDomainAdapterV1.DividendPaymentSettlementV1 settleDividendPayment(
+      String claimId) {
     requireOwnerThread();
     requireOpen();
     return client.settleDividendPayment(claimId);
   }
 
   /** 读取分红 runtime canonical 快照。 */
-  public Optional<LiveRuntimeClientV1.DividendSnapshotViewV1> dividendRuntimeSnapshot() {
+  public Optional<LiveRuntimeDomainAdapterV1.DividendSnapshotViewV1> dividendRuntimeSnapshot() {
     requireOwnerThread();
     requireOpen();
     return client.readDividendSnapshot(client.observation().sequence());
   }
 
   /** 读取分红公告、claim、回执和 current payment item。 */
-  public Optional<LiveRuntimeClientV1.DividendViewV1> dividendView(String activeScenario) {
+  public Optional<LiveRuntimeDomainAdapterV1.DividendViewV1> dividendView(String activeScenario) {
     requireOwnerThread();
     requireOpen();
     return client.readDividendView(client.observation().sequence(), activeScenario);
@@ -607,8 +598,8 @@ public final class RustAuthoritativeCashSessionV1
     requireOpen();
     requireNonEmptyText(accountId, "accountId");
     requireNonEmptyText(riskPolicyId, "riskPolicyId");
-    LiveRuntimeClientV1.ObservationV1 before = client.observation();
-    LiveRuntimeClientV1.RiskReadResultV1 result =
+    LiveRuntimeDomainAdapterV1.ObservationV1 before = client.observation();
+    LiveRuntimeDomainAdapterV1.RiskReadResultV1 result =
         client.readRisk(before.generation(), before.sequence(), accountId, riskPolicyId);
     // READ_RISK 在同一 owner 线程内不得推进运行时；响应 observation 已足以验证 fence，
     // 不再额外触发一次 JNI observation 读取。
@@ -625,14 +616,14 @@ public final class RustAuthoritativeCashSessionV1
   RiskWithCircuitBreakersV1 mapHostRuntimeRisk(
       String accountId,
       String riskPolicyId,
-      LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 hostSnapshot) {
+      LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 hostSnapshot) {
     requireOwnerThread();
     requireOpen();
     requireNonEmptyText(accountId, "accountId");
     requireNonEmptyText(riskPolicyId, "riskPolicyId");
-    LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 required =
+    LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 required =
         Objects.requireNonNull(hostSnapshot, "hostSnapshot");
-    LiveRuntimeClientV1.RiskReadResultV1 result = required.risk();
+    LiveRuntimeDomainAdapterV1.RiskReadResultV1 result = required.risk();
     if (!required.observation().equals(result.observation())) {
       throw mappingFailure("host risk differs from the committed host observation", null);
     }
@@ -650,14 +641,15 @@ public final class RustAuthoritativeCashSessionV1
     requireOpen();
     requireNonEmptyText(accountId, "accountId");
     requireNonEmptyText(riskPolicyId, "riskPolicyId");
-    LiveRuntimeClientV1.ObservationV1 before = client.observation();
-    LiveRuntimeClientV1.RiskReadResultV1 result =
+    LiveRuntimeDomainAdapterV1.ObservationV1 before = client.observation();
+    LiveRuntimeDomainAdapterV1.RiskReadResultV1 result =
         client.readRiskWithAccountProjection(accountId, riskPolicyId, borrowInstrumentId);
     if (!before.equals(result.observation())) {
       throw mappingFailure("risk projection observation changed or differs from its fence", null);
     }
     StockRiskResultV1 riskResult = mapRiskResult(accountId, riskPolicyId, result, before);
-    LiveRuntimeClientV1.RiskAccountProjectionRawV1 projection = result.riskAccountProjection();
+    LiveRuntimeDomainAdapterV1.RiskAccountProjectionRawV1 projection =
+        result.riskAccountProjection();
     if (projection == null) {
       throw mappingFailure("risk projection payload is missing", null);
     }
@@ -745,7 +737,7 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return Rust typed 召回结果
    */
-  public LiveRuntimeClientV1.BorrowRecallResultV1 recallBorrow(
+  public LiveRuntimeDomainAdapterV1.BorrowRecallResultV1 recallBorrow(
       String accountId, String borrowId, long recallTick, long buyInWindowTicks) {
     requireOwnerThread();
     requireOpen();
@@ -757,7 +749,7 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return Rust typed 强制买券结果
    */
-  public LiveRuntimeClientV1.BuyInResultV1 executeBuyIn(
+  public LiveRuntimeDomainAdapterV1.BuyInResultV1 executeBuyIn(
       String accountId, String borrowId, String evidenceHash, long executionTick) {
     requireOwnerThread();
     requireOpen();
@@ -769,7 +761,7 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return Rust typed 借券费计提结果
    */
-  public LiveRuntimeClientV1.BorrowFeeAccrualResultV1 accrueBorrowFee(
+  public LiveRuntimeDomainAdapterV1.BorrowFeeAccrualResultV1 accrueBorrowFee(
       String accountId, String borrowId, long gameDay) {
     requireOwnerThread();
     requireOpen();
@@ -781,44 +773,22 @@ public final class RustAuthoritativeCashSessionV1
    *
    * @return Rust typed 债务偿还结果
    */
-  public LiveRuntimeClientV1.DebtRepaymentResultV1 repayDebt(
+  public LiveRuntimeDomainAdapterV1.DebtRepaymentResultV1 repayDebt(
       String accountId, Money amount, String idempotencyKey) {
     requireOwnerThread();
     requireOpen();
     return client.repayDebt(accountId, amount, idempotencyKey);
   }
 
-  /**
-   * 返回一个已验证 canonical 快照。
-   *
-   * @return 权威快照与 observation
-   */
-  public CashTradingSessionSnapshotV1 snapshot() {
-    LiveRuntimeClientV1.SnapshotResultV1 result = committedSnapshot();
-    return new CashTradingSessionSnapshotV1(
-        mapObservation(result.observation()), result.snapshotJson());
-  }
-
-  /**
-   * 返回同一 sequence 下的核心、产品、基金和分红 committed snapshot。
-   *
-   * <p>调用方只能使用同一结果的字段组装持久化载荷，不得再按字段分别发起读取。
-   */
-  public LiveRuntimeClientV1.SnapshotResultV1 committedSnapshot() {
-    requireOwnerThread();
-    requireOpen();
-    return client.snapshot();
-  }
-
   /** 导出 ABI120 单 key committed snapshot，不推进 observation。 */
-  public LiveRuntimeClientV1.CommittedSnapshotExportResultV1 exportCommittedSnapshot() {
+  public LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1 exportCommittedSnapshot() {
     requireOwnerThread();
     requireOpen();
     return client.exportCommittedSnapshot();
   }
 
   /** 返回同一 owner-thread live client，供同包终止与插件适配器后续复用。 */
-  LiveRuntimeClientV1 liveRuntimeClient() {
+  LiveRuntimeDomainAdapterV1 liveRuntimeClient() {
     requireOwnerThread();
     requireOpen();
     return client;
@@ -836,18 +806,6 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   /**
-   * 提交一笔由钱包 saga 构造的 canonical ledger transaction。
-   *
-   * @param transactionJson 严格 canonical transaction JSON
-   * @return 原生账本提交结果
-   */
-  public LiveRuntimeClientV1.LedgerCommitResultV1 commitLedgerTransaction(String transactionJson) {
-    requireOwnerThread();
-    requireOpen();
-    return client.commitLedgerTransaction(transactionJson);
-  }
-
-  /**
    * 执行 Rust 权威终止并把 ABI 回执映射为核心 typed 回执。
    *
    * <p>ledgerTransaction 来自 Rust ABI typed 对象映射，不解析或哈希交易 JSON。
@@ -862,7 +820,7 @@ public final class RustAuthoritativeCashSessionV1
     requireOwnerThread();
     requireOpen();
     Objects.requireNonNull(intent, "intent");
-    LiveRuntimeClientV1.TerminationSettlementReceiptV1 nativeReceipt =
+    LiveRuntimeDomainAdapterV1.TerminationSettlementReceiptV1 nativeReceipt =
         settleTermination(
             intent.command(),
             intent.auditBatchIdentityHash(),
@@ -905,12 +863,12 @@ public final class RustAuthoritativeCashSessionV1
       String accountId, String idempotencyKey) {
     requireOwnerThread();
     requireOpen();
-    Optional<LiveRuntimeClientV1.TerminationReceiptViewV1> nativeReceipt =
+    Optional<LiveRuntimeDomainAdapterV1.TerminationReceiptViewV1> nativeReceipt =
         client.terminationReceiptByIdempotencyKey(accountId, idempotencyKey);
     if (!nativeReceipt.isPresent()) {
       return Optional.empty();
     }
-    LiveRuntimeClientV1.TerminationReceiptViewV1 value = nativeReceipt.get();
+    LiveRuntimeDomainAdapterV1.TerminationReceiptViewV1 value = nativeReceipt.get();
     return Optional.of(
         mapTerminationReceipt(
             true,
@@ -946,7 +904,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param explicitHaircut 显式终止折价
    * @return 已应用或重放的原生结算回执
    */
-  public LiveRuntimeClientV1.TerminationSettlementReceiptV1 settleTermination(
+  public LiveRuntimeDomainAdapterV1.TerminationSettlementReceiptV1 settleTermination(
       TerminationSettlementCommandV1 command,
       String auditBatchIdentityHash,
       Price referencePrice,
@@ -975,7 +933,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param expectedSequence 客户端观察到或用于恢复的 sequence fence
    * @return 已应用或重放的原生结算回执
    */
-  public LiveRuntimeClientV1.TerminationSettlementReceiptV1 settleTermination(
+  public LiveRuntimeDomainAdapterV1.TerminationSettlementReceiptV1 settleTermination(
       TerminationSettlementCommandV1 command,
       String auditBatchIdentityHash,
       Price referencePrice,
@@ -1002,7 +960,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param idempotencyKey 原终止命令幂等键
    * @return 回执视图；不存在时为空
    */
-  public java.util.Optional<LiveRuntimeClientV1.TerminationReceiptViewV1>
+  public java.util.Optional<LiveRuntimeDomainAdapterV1.TerminationReceiptViewV1>
       terminationReceiptByIdempotencyKey(String accountId, String idempotencyKey) {
     requireOwnerThread();
     requireOpen();
@@ -1017,7 +975,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param expectedSequence 客户端最后观察到的 sequence
    * @return 回执视图；不存在时为空
    */
-  public java.util.Optional<LiveRuntimeClientV1.TerminationReceiptViewV1>
+  public java.util.Optional<LiveRuntimeDomainAdapterV1.TerminationReceiptViewV1>
       terminationReceiptByIdempotencyKey(
           String accountId, String idempotencyKey, long expectedSequence) {
     requireOwnerThread();
@@ -1032,7 +990,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param transactionId 终止账本交易身份
    * @return 回执视图；不存在时为空
    */
-  public java.util.Optional<LiveRuntimeClientV1.TerminationReceiptViewV1>
+  public java.util.Optional<LiveRuntimeDomainAdapterV1.TerminationReceiptViewV1>
       terminationReceiptByTransactionId(String accountId, String transactionId) {
     requireOwnerThread();
     requireOpen();
@@ -1047,7 +1005,7 @@ public final class RustAuthoritativeCashSessionV1
    * @param expectedSequence 客户端最后观察到的 sequence
    * @return 回执视图；不存在时为空
    */
-  public java.util.Optional<LiveRuntimeClientV1.TerminationReceiptViewV1>
+  public java.util.Optional<LiveRuntimeDomainAdapterV1.TerminationReceiptViewV1>
       terminationReceiptByTransactionId(
           String accountId, String transactionId, long expectedSequence) {
     requireOwnerThread();
@@ -1068,11 +1026,12 @@ public final class RustAuthoritativeCashSessionV1
     return client.hasCommittedTransaction(accountId, transactionId);
   }
 
-  /** 在单一 live handle 中原子推进市场会话。 */
-  public LiveRuntimeClientV1.AdvanceMarketSessionResultV1 advanceMarketSession(String requestJson) {
+  /** 以生成 typed ABI117 请求在单一 live handle 中原子推进市场会话。 */
+  public LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 advanceMarketSession(
+      sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request) {
     requireOwnerThread();
     requireOpen();
-    return client.advanceMarketSession(requestJson);
+    return client.advanceMarketSession(request);
   }
 
   /** 在 owner 线程上且仅关闭一次原生 handle。 */
@@ -1089,8 +1048,8 @@ public final class RustAuthoritativeCashSessionV1
   private static StockRiskResultV1 mapRiskResult(
       String accountId,
       String requestedPolicyId,
-      LiveRuntimeClientV1.RiskReadResultV1 result,
-      LiveRuntimeClientV1.ObservationV1 observation) {
+      LiveRuntimeDomainAdapterV1.RiskReadResultV1 result,
+      LiveRuntimeDomainAdapterV1.ObservationV1 observation) {
     Objects.requireNonNull(result, "result");
     Objects.requireNonNull(observation, "observation");
     StockRiskPolicyV1 policy = StockRiskPolicyV1.currentRetailDefault();
@@ -1099,7 +1058,7 @@ public final class RustAuthoritativeCashSessionV1
         || !policy.policyHash().equals(result.riskPolicyHash())) {
       throw mappingFailure("risk result policy is not the supported retail policy", null);
     }
-    if (result.evaluationStatus() == LiveRuntimeClientV1.RiskEvaluationStatusV1.AVAILABLE) {
+    if (result.evaluationStatus() == LiveRuntimeDomainAdapterV1.RiskEvaluationStatusV1.AVAILABLE) {
       if (result.riskStatus() == null || result.reasonCode() != null || result.snapshot() == null) {
         throw mappingFailure("available risk result payload is not closed", null);
       }
@@ -1120,7 +1079,7 @@ public final class RustAuthoritativeCashSessionV1
         throw mappingFailure("risk mapping violates the Java risk contract", exception);
       }
     }
-    if (result.evaluationStatus() != LiveRuntimeClientV1.RiskEvaluationStatusV1.UNAVAILABLE
+    if (result.evaluationStatus() != LiveRuntimeDomainAdapterV1.RiskEvaluationStatusV1.UNAVAILABLE
         || result.riskStatus() != null
         || result.reasonCode() == null
         || result.snapshot() != null) {
@@ -1162,12 +1121,12 @@ public final class RustAuthoritativeCashSessionV1
   private static StockRiskSnapshotV1 mapRiskSnapshot(
       String accountId,
       StockRiskPolicyV1 policy,
-      LiveRuntimeClientV1.RiskStatusV1 nativeStatus,
-      LiveRuntimeClientV1.RiskSnapshotV1 source,
-      LiveRuntimeClientV1.ObservationV1 observation) {
+      LiveRuntimeDomainAdapterV1.RiskStatusV1 nativeStatus,
+      LiveRuntimeDomainAdapterV1.RiskSnapshotV1 source,
+      LiveRuntimeDomainAdapterV1.ObservationV1 observation) {
     List<StockRiskPositionValuationV1> positions =
         new ArrayList<StockRiskPositionValuationV1>(source.positions().size());
-    for (LiveRuntimeClientV1.RiskPositionViewV1 position : source.positions()) {
+    for (LiveRuntimeDomainAdapterV1.RiskPositionViewV1 position : source.positions()) {
       positions.add(mapRiskPosition(position, policy, observation));
     }
     OptionalLong marginRatioPpm;
@@ -1208,9 +1167,9 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   private static StockRiskPositionValuationV1 mapRiskPosition(
-      LiveRuntimeClientV1.RiskPositionViewV1 source,
+      LiveRuntimeDomainAdapterV1.RiskPositionViewV1 source,
       StockRiskPolicyV1 policy,
-      LiveRuntimeClientV1.ObservationV1 observation) {
+      LiveRuntimeDomainAdapterV1.ObservationV1 observation) {
     Objects.requireNonNull(source, "position");
     if (source.signedUnits() == 0L
         || source.isLong() != (source.signedUnits() > 0L)
@@ -1235,7 +1194,7 @@ public final class RustAuthoritativeCashSessionV1
         Money.ofMinorUnits(source.liquidationMarginMinorUnits()));
   }
 
-  private static StockRiskStatusV1 mapRiskStatus(LiveRuntimeClientV1.RiskStatusV1 status) {
+  private static StockRiskStatusV1 mapRiskStatus(LiveRuntimeDomainAdapterV1.RiskStatusV1 status) {
     Objects.requireNonNull(status, "status");
     switch (status) {
       case NO_EXPOSURE:
@@ -1253,7 +1212,8 @@ public final class RustAuthoritativeCashSessionV1
     }
   }
 
-  private static StockRiskReasonCodeV1 mapRiskReason(LiveRuntimeClientV1.RiskReasonCodeV1 reason) {
+  private static StockRiskReasonCodeV1 mapRiskReason(
+      LiveRuntimeDomainAdapterV1.RiskReasonCodeV1 reason) {
     Objects.requireNonNull(reason, "reason");
     switch (reason) {
       case MISSING_MARK:
@@ -1335,7 +1295,7 @@ public final class RustAuthoritativeCashSessionV1
   }
 
   private static CashTradingObservationV1 mapObservation(
-      LiveRuntimeClientV1.ObservationV1 observation) {
+      LiveRuntimeDomainAdapterV1.ObservationV1 observation) {
     Objects.requireNonNull(observation, "observation");
     return new CashTradingObservationV1(
         observation.generation(),
@@ -1354,7 +1314,7 @@ public final class RustAuthoritativeCashSessionV1
 
   private static LiveRuntimeClientException mappingFailure(String diagnostic, Throwable cause) {
     return new LiveRuntimeClientException(
-        LiveRuntimeClientV1.DOMAIN_MAPPING_DIAGNOSTIC,
+        LiveRuntimeDomainAdapterV1.DOMAIN_MAPPING_DIAGNOSTIC,
         "",
         diagnostic,
         null,
@@ -1365,7 +1325,7 @@ public final class RustAuthoritativeCashSessionV1
   private void requireOwnerThread() {
     if (Thread.currentThread() != ownerThread) {
       throw new LiveRuntimeClientException(
-          LiveRuntimeClientV1.THREAD_DIAGNOSTIC,
+          LiveRuntimeDomainAdapterV1.THREAD_DIAGNOSTIC,
           "",
           "authoritative cash session is restricted to its owner thread",
           null,
@@ -1377,7 +1337,7 @@ public final class RustAuthoritativeCashSessionV1
   private void requireOpen() {
     if (closed || client.isClosed()) {
       throw new LiveRuntimeClientException(
-          LiveRuntimeClientV1.CLOSED_DIAGNOSTIC,
+          LiveRuntimeDomainAdapterV1.CLOSED_DIAGNOSTIC,
           "",
           "authoritative cash session is closed",
           null,
@@ -1538,87 +1498,11 @@ public final class RustAuthoritativeCashSessionV1
     }
   }
 
-  /** ABI125 钱包短事务严格客户端，只编码请求、解码闭合响应并同步 observation。 */
+  /** ABI125 钱包短事务 typed 客户端，只映射生成 DTO 并同步 observation。 */
   private static final class RustWalletShortTransactionClientV1 {
-    private static final Set<String> PLAN_FIELDS =
-        keys(
-            "baseGeneration",
-            "baseSequence",
-            "baseDayId",
-            "baseTick",
-            "baseLedgerTick",
-            "baseStateHash",
-            "requestId",
-            "accountId",
-            "mode",
-            "requestedAmountMinorUnits",
-            "plannedTransferMinorUnits",
-            "walletDeltaMinorUnits",
-            "observedWalletBalanceMinorUnits",
-            "expectedWalletBalanceAfterMinorUnits",
-            "mandatoryObligationMinorUnits",
-            "debtRepaidMinorUnits",
-            "marginLoanRepaidMinorUnits",
-            "operationId",
-            "attemptId",
-            "idempotencyToken",
-            "requestFingerprint");
-    private static final Set<String> RESULT_FIELDS =
-        keys(
-            "outcome",
-            "requestId",
-            "accountId",
-            "mode",
-            "requestedAmountMinorUnits",
-            "plannedTransferMinorUnits",
-            "walletDeltaMinorUnits",
-            "observedWalletBalanceMinorUnits",
-            "expectedWalletBalanceAfterMinorUnits",
-            "ledgerAppliedAmountMinorUnits",
-            "mandatoryObligationMinorUnits",
-            "debtRepaidMinorUnits",
-            "marginLoanRepaidMinorUnits",
-            "cashFreeAfterMinorUnits",
-            "debtAfterMinorUnits",
-            "marginLoanAfterMinorUnits",
-            "operationId",
-            "attemptId",
-            "idempotencyToken",
-            "requestFingerprint",
-            "replayed",
-            "recoveryRequired",
-            "compensationAllowed",
-            "compensationApplied",
-            "diagnosticCode");
-    private static final Set<String> COMPENSATION_FIELDS =
-        keys(
-            "accountId",
-            "reverseWalletDeltaMinorUnits",
-            "operationId",
-            "attemptId",
-            "idempotencyToken",
-            "requestFingerprint",
-            "compensationId",
-            "compensationToken");
-    private static final Set<String> STATUS_FIELDS =
-        keys(
-            "kind",
-            "requestId",
-            "accountId",
-            "mode",
-            "requestedAmountMinorUnits",
-            "plannedTransferMinorUnits",
-            "operationId",
-            "attemptId",
-            "idempotencyToken",
-            "requestFingerprint",
-            "diagnosticCode",
-            "compensationAllowed",
-            "compensationApplied");
+    private final LiveRuntimeDomainAdapterV1 client;
 
-    private final LiveRuntimeClientV1 client;
-
-    RustWalletShortTransactionClientV1(LiveRuntimeClientV1 client) {
+    RustWalletShortTransactionClientV1(LiveRuntimeDomainAdapterV1 client) {
       this.client = Objects.requireNonNull(client, "client");
     }
 
@@ -1628,23 +1512,40 @@ public final class RustAuthoritativeCashSessionV1
         WalletShortTransactionModeV1 mode,
         Money requestedAmount,
         Money observedWalletBalance) {
-      LiveRuntimeClientV1.ObservationV1 before = client.observation();
-      Map<String, Object> payload = new LinkedHashMap<String, Object>();
-      payload.put("expectedGeneration", before.generation().value());
-      payload.put("expectedSequence", Long.valueOf(before.sequence()));
-      payload.put("requestId", requestId);
-      payload.put("accountId", accountId);
-      payload.put("mode", mode.name());
-      payload.put("requestedMinorUnits", Long.valueOf(requestedAmount.minorUnits()));
-      payload.put(
-          "observedWalletBalanceMinorUnits", Long.valueOf(observedWalletBalance.minorUnits()));
-      LiveRuntimeEnvelopeV1 response = invoke("PREPARE", payload);
-      Map<String, Object> body = requireResult(response, "wallet prepare");
+      LiveRuntimeDomainAdapterV1.ObservationV1 before = client.observation();
+      SxbWalletShortTransactionWalletShortTransactionPayloadV1T payload =
+          new SxbWalletShortTransactionWalletShortTransactionPayloadV1T();
+      payload.setExpectedGeneration(before.generation().value());
+      payload.setHasExpectedSequence(true);
+      payload.setExpectedSequence(before.sequence());
+      payload.setRequestId(requestId);
+      payload.setAccountId(accountId);
+      payload.setMode(mode.name());
+      payload.setHasRequestedMinorUnits(true);
+      payload.setRequestedMinorUnits(requestedAmount.minorUnits());
+      payload.setHasObservedWalletBalanceMinorUnits(true);
+      payload.setObservedWalletBalanceMinorUnits(observedWalletBalance.minorUnits());
+      ResponseEnvelopeV1T response =
+          invoke(
+              "PREPARE",
+              payload,
+              "wallet-prepare:"
+                  + requestId
+                  + ":"
+                  + before.generation().value()
+                  + ":"
+                  + before.sequence());
+      SxbOp125WalletShortTransactionResultV1T body = requireResult(response, "wallet prepare");
+      int status = response.getStatus();
       PreparationV1 result;
-      if (response.status == LiveRuntimeEnvelopeV1.StatusV1.PREVIEWED) {
+      if (status == LiveStatus.PREVIEWED) {
+        requirePhase(body, "PLAN", "wallet prepare");
+        if (body.getPlan() == null) {
+          throw protocolFailure("wallet prepare plan is missing");
+        }
         PlanV1 plan =
             parsePlan(
-                requirePhaseObject(body, "PLAN", "plan", "wallet prepare"),
+                body.getPlan(),
                 requestId,
                 accountId,
                 mode,
@@ -1652,193 +1553,271 @@ public final class RustAuthoritativeCashSessionV1
                 observedWalletBalance,
                 before);
         result = PreparationV1.plan(plan);
-      } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED
-          || response.status == LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
-        Map<String, Object> resultObject =
-            requirePhaseObject(body, "RESULT", "result", "wallet prepare");
-        WalletShortTransactionResultV1 terminal = parseResult(resultObject);
-        if (terminal.replayed() != (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED)) {
+      } else if (status == LiveStatus.REPLAYED || status == LiveStatus.DEFERRED) {
+        requirePhase(body, "RESULT", "wallet prepare");
+        if (body.getResult() == null) {
+          throw protocolFailure("wallet prepare result is missing");
+        }
+        WalletShortTransactionResultV1 terminal = parseResult(body.getResult());
+        if (terminal.replayed() != (status == LiveStatus.REPLAYED)) {
           throw protocolFailure("wallet prepare replay status differs from result");
         }
-        if (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
+        if (status == LiveStatus.REPLAYED) {
           requireSuccessfulResult(terminal, "wallet prepare replay");
         }
         if (!terminal.recoveryRequired()) {
           requireResultMatchesRequest(
-              resultObject, requestId, accountId, mode, requestedAmount, observedWalletBalance);
+              body.getResult(), requestId, accountId, mode, requestedAmount, observedWalletBalance);
         }
         result = PreparationV1.result(terminal);
       } else {
         throw unexpectedStatus(response, "wallet prepare");
       }
-      client.acceptWalletShortTransactionObservation(response.observation, false);
+      client.acceptWalletShortTransactionObservation(
+          client.typedWalletObservation(response, "wallet prepare"), false);
       return result;
     }
 
     WalletShortTransactionResultV1 completeEffect(
         PlanV1 plan, String outcome, String hostDiagnosticCode) {
-      Map<String, Object> payload = new LinkedHashMap<String, Object>();
-      payload.put("expectedGeneration", plan.baseGeneration);
-      payload.put("expectedSequence", Long.valueOf(plan.baseSequence));
-      payload.put("requestId", plan.requestId);
-      payload.put("accountId", plan.accountId);
-      payload.put("mode", plan.mode.name());
-      payload.put("requestedMinorUnits", Long.valueOf(plan.requestedAmount.minorUnits()));
-      payload.put(
-          "observedWalletBalanceMinorUnits", Long.valueOf(plan.observedWalletBalance.minorUnits()));
-      payload.put("operationId", plan.operationId);
-      payload.put("attemptId", plan.attemptId);
-      payload.put("idempotencyToken", plan.idempotencyToken);
-      payload.put("requestFingerprint", plan.requestFingerprint);
-      payload.put("outcome", outcome);
+      SxbWalletShortTransactionWalletShortTransactionPayloadV1T payload =
+          new SxbWalletShortTransactionWalletShortTransactionPayloadV1T();
+      payload.setExpectedGeneration(plan.baseGeneration);
+      payload.setHasExpectedSequence(true);
+      payload.setExpectedSequence(plan.baseSequence);
+      payload.setRequestId(plan.requestId);
+      payload.setAccountId(plan.accountId);
+      payload.setMode(plan.mode.name());
+      payload.setHasRequestedMinorUnits(true);
+      payload.setRequestedMinorUnits(plan.requestedAmount.minorUnits());
+      payload.setHasObservedWalletBalanceMinorUnits(true);
+      payload.setObservedWalletBalanceMinorUnits(plan.observedWalletBalance.minorUnits());
+      payload.setOperationId(plan.operationId);
+      payload.setAttemptId(plan.attemptId);
+      payload.setIdempotencyToken(plan.idempotencyToken);
+      payload.setRequestFingerprint(plan.requestFingerprint);
+      payload.setOutcome(outcome);
       if (hostDiagnosticCode != null) {
-        payload.put("hostDiagnosticCode", hostDiagnosticCode);
+        payload.setHostDiagnosticCode(hostDiagnosticCode);
       }
-      LiveRuntimeEnvelopeV1 response = invoke("COMPLETE_EFFECT", payload);
-      if (response.status != LiveRuntimeEnvelopeV1.StatusV1.APPLIED
-          && response.status != LiveRuntimeEnvelopeV1.StatusV1.REPLAYED
-          && response.status != LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
+      ResponseEnvelopeV1T response =
+          invoke(
+              "COMPLETE_EFFECT",
+              payload,
+              "wallet-complete-effect:" + plan.operationId + ":" + plan.attemptId + ":" + outcome);
+      int status = response.getStatus();
+      if (status != LiveStatus.APPLIED
+          && status != LiveStatus.REPLAYED
+          && status != LiveStatus.DEFERRED) {
         throw unexpectedStatus(response, "wallet complete effect");
       }
-      Map<String, Object> resultObject =
-          requirePhaseObject(
-              requireResult(response, "wallet complete effect"),
-              "RESULT",
-              "result",
-              "wallet complete effect");
-      WalletShortTransactionResultV1 result = parseResult(resultObject);
-      requireResultMatchesPlan(
-          resultObject, plan, response.status == LiveRuntimeEnvelopeV1.StatusV1.APPLIED);
-      boolean applied = response.status == LiveRuntimeEnvelopeV1.StatusV1.APPLIED;
-      if (result.replayed() != (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED)) {
+      SxbOp125WalletShortTransactionResultV1T body =
+          requireResult(response, "wallet complete effect");
+      requirePhase(body, "RESULT", "wallet complete effect");
+      if (body.getResult() == null) {
+        throw protocolFailure("wallet complete effect result is missing");
+      }
+      WalletShortTransactionResultV1 result = parseResult(body.getResult());
+      boolean applied = status == LiveStatus.APPLIED;
+      requireResultMatchesPlan(body.getResult(), plan, applied);
+      if (result.replayed() != (status == LiveStatus.REPLAYED)) {
         throw protocolFailure("wallet complete effect replay flag differs from status");
       }
-      if (applied) {
-        requireSuccessfulResult(result, "wallet complete effect APPLIED");
-      } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.REPLAYED) {
-        requireSuccessfulResult(result, "wallet complete effect REPLAYED");
+      if (applied || status == LiveStatus.REPLAYED) {
+        requireSuccessfulResult(
+            result, applied ? "wallet complete effect APPLIED" : "wallet complete effect REPLAYED");
       }
       if (applied && result.recoveryRequired()) {
         throw protocolFailure("wallet APPLIED response is recovery-required");
       }
-      client.acceptWalletShortTransactionObservation(response.observation, applied);
+      client.acceptWalletShortTransactionObservation(
+          client.typedWalletObservation(response, "wallet complete effect"), applied);
       return result;
     }
 
     CompensationRequestOutcomeV1 requestCompensation(PlanV1 plan) {
-      Map<String, Object> payload = identityPayload(plan);
-      LiveRuntimeEnvelopeV1 response = invoke("REQUEST_COMPENSATION", payload);
-      Map<String, Object> body = requireResult(response, "wallet request compensation");
+      SxbWalletShortTransactionWalletShortTransactionPayloadV1T payload = identityPayload(plan);
+      ResponseEnvelopeV1T response =
+          invoke(
+              "REQUEST_COMPENSATION",
+              payload,
+              "wallet-request-compensation:" + plan.operationId + ":" + plan.attemptId);
+      SxbOp125WalletShortTransactionResultV1T body =
+          requireResult(response, "wallet request compensation");
+      int status = response.getStatus();
       CompensationRequestOutcomeV1 result;
-      if (response.status == LiveRuntimeEnvelopeV1.StatusV1.PREVIEWED) {
-        CompensationV1 compensation =
-            parseCompensation(
-                requirePhaseObject(
-                    body, "COMPENSATION", "compensation", "wallet request compensation"));
+      if (status == LiveStatus.PREVIEWED) {
+        requirePhase(body, "COMPENSATION", "wallet request compensation");
+        if (body.getCompensation() == null) {
+          throw protocolFailure("wallet compensation dispatch is missing");
+        }
+        CompensationV1 compensation = parseCompensation(body.getCompensation());
         requireCompensationMatchesPlan(compensation, plan);
         result = CompensationRequestOutcomeV1.dispatch(compensation);
-      } else if (response.status == LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
-        Map<String, Object> resultObject =
-            requirePhaseObject(body, "RESULT", "result", "wallet request compensation");
-        WalletShortTransactionResultV1 terminal = parseResult(resultObject);
+      } else if (status == LiveStatus.DEFERRED) {
+        requirePhase(body, "RESULT", "wallet request compensation");
+        if (body.getResult() == null) {
+          throw protocolFailure("wallet compensation result is missing");
+        }
+        WalletShortTransactionResultV1 terminal = parseResult(body.getResult());
         if (!terminal.recoveryRequired()) {
           throw protocolFailure("wallet compensation denial did not preserve recovery-required");
         }
-        requireResultMatchesPlan(resultObject, plan, false);
+        requireResultMatchesPlan(body.getResult(), plan, false);
         result = CompensationRequestOutcomeV1.result(terminal);
       } else {
         throw unexpectedStatus(response, "wallet request compensation");
       }
-      client.acceptWalletShortTransactionObservation(response.observation, false);
+      client.acceptWalletShortTransactionObservation(
+          client.typedWalletObservation(response, "wallet request compensation"), false);
       return result;
     }
 
     WalletShortTransactionResultV1 completeCompensation(
         PlanV1 plan, CompensationV1 compensation, String outcome, String hostDiagnosticCode) {
-      Map<String, Object> payload = identityPayload(plan);
-      payload.put("compensationId", compensation.compensationId);
-      payload.put("compensationToken", compensation.compensationToken);
-      payload.put("outcome", outcome);
+      SxbWalletShortTransactionWalletShortTransactionPayloadV1T payload = identityPayload(plan);
+      payload.setCompensationId(compensation.compensationId);
+      payload.setCompensationToken(compensation.compensationToken);
+      payload.setOutcome(outcome);
       if (hostDiagnosticCode != null) {
-        payload.put("hostDiagnosticCode", hostDiagnosticCode);
+        payload.setHostDiagnosticCode(hostDiagnosticCode);
       }
-      LiveRuntimeEnvelopeV1 response = invoke("COMPLETE_COMPENSATION", payload);
-      if (response.status != LiveRuntimeEnvelopeV1.StatusV1.DEFERRED) {
+      ResponseEnvelopeV1T response =
+          invoke(
+              "COMPLETE_COMPENSATION",
+              payload,
+              "wallet-complete-compensation:"
+                  + plan.operationId
+                  + ":"
+                  + plan.attemptId
+                  + ":"
+                  + compensation.compensationId
+                  + ":"
+                  + outcome);
+      if (response.getStatus() != LiveStatus.DEFERRED) {
         throw unexpectedStatus(response, "wallet complete compensation");
       }
-      Map<String, Object> resultObject =
-          requirePhaseObject(
-              requireResult(response, "wallet complete compensation"),
-              "RESULT",
-              "result",
-              "wallet complete compensation");
-      WalletShortTransactionResultV1 result = parseResult(resultObject);
+      SxbOp125WalletShortTransactionResultV1T body =
+          requireResult(response, "wallet complete compensation");
+      requirePhase(body, "RESULT", "wallet complete compensation");
+      if (body.getResult() == null) {
+        throw protocolFailure("wallet complete compensation result is missing");
+      }
+      WalletShortTransactionResultV1 result = parseResult(body.getResult());
       if (!result.recoveryRequired()
           || result.replayed()
           || result.compensationApplied() != "COMPENSATED".equals(outcome)) {
         throw protocolFailure("wallet compensation completion did not preserve recovery-required");
       }
-      requireResultMatchesPlan(resultObject, plan, false);
-      client.acceptWalletShortTransactionObservation(response.observation, false);
+      requireResultMatchesPlan(body.getResult(), plan, false);
+      client.acceptWalletShortTransactionObservation(
+          client.typedWalletObservation(response, "wallet complete compensation"), false);
       return result;
     }
 
     WalletRecoverySnapshotV1 recoverySnapshot() {
-      LiveRuntimeEnvelopeV1 response = invoke("STATUS", null);
-      if (response.status != LiveRuntimeEnvelopeV1.StatusV1.PREVIEWED) {
+      LiveRuntimeDomainAdapterV1.ObservationV1 current = client.observation();
+      ResponseEnvelopeV1T response =
+          invoke(
+              "STATUS",
+              null,
+              "wallet-status:" + current.generation().value() + ":" + current.sequence());
+      if (response.getStatus() != LiveStatus.PREVIEWED) {
         throw unexpectedStatus(response, "wallet status");
       }
-      Map<String, Object> body = requireResult(response, "wallet status");
-      requireExactKeys(body, keys("phase", "statuses"), "wallet status");
-      if (!"STATUS".equals(requiredText(body, "phase"))) {
-        throw protocolFailure("wallet status phase mismatch");
+      SxbOp125WalletShortTransactionResultV1T body = requireResult(response, "wallet status");
+      requirePhase(body, "STATUS", "wallet status");
+      if (body.getPlan() != null
+          || body.getResult() != null
+          || body.getCompensation() != null
+          || body.getStatuses() == null) {
+        throw protocolFailure("wallet status payload is inconsistent");
       }
-      List<Object> values = requiredArray(body, "statuses");
-      if (values.size() > 1) {
+      SxbWalletShortTransactionWalletShortTransactionStatusViewV1T[] values = body.getStatuses();
+      if (values.length > 1) {
         throw protocolFailure("wallet status returned multiple active transactions");
       }
-      List<WalletRecoveryStatusV1> statuses = new ArrayList<WalletRecoveryStatusV1>(values.size());
-      for (Object value : values) {
-        statuses.add(parseStatus(requireObject(value, "wallet status item")));
+      List<WalletRecoveryStatusV1> statuses = new ArrayList<WalletRecoveryStatusV1>(values.length);
+      for (SxbWalletShortTransactionWalletShortTransactionStatusViewV1T value : values) {
+        statuses.add(parseStatus(value));
       }
-      client.acceptWalletShortTransactionObservation(response.observation, false);
+      client.acceptWalletShortTransactionObservation(
+          client.typedWalletObservation(response, "wallet status"), false);
       return WalletRecoverySnapshotV1.available(statuses);
     }
 
-    private Map<String, Object> identityPayload(PlanV1 plan) {
-      Map<String, Object> payload = new LinkedHashMap<String, Object>();
-      payload.put("expectedGeneration", plan.baseGeneration);
-      payload.put("operationId", plan.operationId);
-      payload.put("attemptId", plan.attemptId);
-      payload.put("idempotencyToken", plan.idempotencyToken);
-      payload.put("requestFingerprint", plan.requestFingerprint);
+    private static SxbWalletShortTransactionWalletShortTransactionPayloadV1T identityPayload(
+        PlanV1 plan) {
+      SxbWalletShortTransactionWalletShortTransactionPayloadV1T payload =
+          new SxbWalletShortTransactionWalletShortTransactionPayloadV1T();
+      payload.setExpectedGeneration(plan.baseGeneration);
+      payload.setOperationId(plan.operationId);
+      payload.setAttemptId(plan.attemptId);
+      payload.setIdempotencyToken(plan.idempotencyToken);
+      payload.setRequestFingerprint(plan.requestFingerprint);
       return payload;
     }
 
-    private LiveRuntimeEnvelopeV1 invoke(String action, Map<String, Object> payload) {
-      Map<String, Object> envelope = new LinkedHashMap<String, Object>();
-      envelope.put("action", action);
-      if (payload != null) {
-        envelope.put("request", payload);
+    private ResponseEnvelopeV1T invoke(
+        String action,
+        SxbWalletShortTransactionWalletShortTransactionPayloadV1T payload,
+        String logicalKey) {
+      SxbOp125WalletShortTransactionRequestV1T request =
+          new SxbOp125WalletShortTransactionRequestV1T();
+      request.setAction(action);
+      request.setPayload(payload);
+      return client.invokeWalletShortTransaction(request, logicalKey);
+    }
+
+    private static SxbOp125WalletShortTransactionResultV1T requireResult(
+        ResponseEnvelopeV1T response, String label) {
+      try {
+        SxbOp125WalletShortTransactionResultV1T result =
+            GeneratedLiveOperationBindingsV1.requireResultOp125(response);
+        if (result == null) {
+          throw protocolFailure(label + " result is missing");
+        }
+        return result;
+      } catch (IllegalArgumentException failure) {
+        throw protocolFailure(label + " result is malformed");
       }
-      return client.invokeWalletShortTransaction(LiveRuntimeJsonWriteV1.write(envelope));
+    }
+
+    private static void requirePhase(
+        SxbOp125WalletShortTransactionResultV1T body, String expected, String label) {
+      if (!expected.equals(walletRequiredText(body.getPhase(), label + " phase"))
+          || (("PLAN".equals(expected)) != (body.getPlan() != null))
+          || (("RESULT".equals(expected)) != (body.getResult() != null))
+          || (("COMPENSATION".equals(expected)) != (body.getCompensation() != null))
+          || (!"STATUS".equals(expected)
+              && body.getStatuses() != null
+              && body.getStatuses().length != 0)
+          || ("STATUS".equals(expected)
+              && (body.getStatuses() == null || body.getStatuses().length == 0))) {
+        throw protocolFailure(label + " phase payload is inconsistent");
+      }
     }
 
     private static PlanV1 parsePlan(
-        Map<String, Object> value,
+        SxbWalletShortTransactionWalletShortTransactionPlanViewV1T value,
         String requestId,
         String accountId,
         WalletShortTransactionModeV1 mode,
         Money requestedAmount,
         Money observedWalletBalance,
-        LiveRuntimeClientV1.ObservationV1 before) {
-      requireExactKeys(value, PLAN_FIELDS, "wallet plan");
-      String baseGeneration = requiredText(value, "baseGeneration");
-      long baseSequence = requiredNonNegativeLong(value, "baseSequence");
-      long baseDayId = requiredNonNegativeLong(value, "baseDayId");
-      long baseTick = requiredNonNegativeLong(value, "baseTick");
-      long baseLedgerTick = requiredNonNegativeLong(value, "baseLedgerTick");
-      String baseStateHash = requiredText(value, "baseStateHash");
+        LiveRuntimeDomainAdapterV1.ObservationV1 before) {
+      if (value == null) {
+        throw protocolFailure("wallet plan is missing");
+      }
+      String baseGeneration =
+          walletRequiredText(value.getBaseGeneration(), "wallet plan baseGeneration");
+      long baseSequence = walletNonNegative(value.getBaseSequence(), "wallet plan baseSequence");
+      long baseDayId = walletNonNegative(value.getBaseDayId(), "wallet plan baseDayId");
+      long baseTick = walletNonNegative(value.getBaseTick(), "wallet plan baseTick");
+      long baseLedgerTick =
+          walletNonNegative(value.getBaseLedgerTick(), "wallet plan baseLedgerTick");
+      String baseStateHash =
+          walletRequiredText(value.getBaseStateHash(), "wallet plan baseStateHash");
       if (!baseGeneration.equals(before.generation().value())
           || baseSequence != before.sequence()
           || baseDayId != before.dayId()
@@ -1847,23 +1826,39 @@ public final class RustAuthoritativeCashSessionV1
           || !baseStateHash.equals(before.stateHash())) {
         throw protocolFailure("wallet plan does not close with the request observation");
       }
-      if (!requestId.equals(requiredText(value, "requestId"))
-          || !accountId.equals(requiredText(value, "accountId"))
-          || mode != parseMode(requiredText(value, "mode"))) {
+      if (!requestId.equals(walletRequiredText(value.getRequestId(), "wallet plan requestId"))
+          || !accountId.equals(walletRequiredText(value.getAccountId(), "wallet plan accountId"))
+          || mode != parseMode(walletRequiredText(value.getMode(), "wallet plan mode"))) {
         throw protocolFailure("wallet plan request identity differs");
       }
       Money planRequested =
-          Money.ofMinorUnits(requiredPositiveLong(value, "requestedAmountMinorUnits"));
-      Money planned = Money.ofMinorUnits(requiredPositiveLong(value, "plannedTransferMinorUnits"));
-      Money delta = Money.ofMinorUnits(requiredLong(value, "walletDeltaMinorUnits"));
+          Money.ofMinorUnits(
+              walletPositive(
+                  value.getRequestedAmountMinorUnits(), "wallet plan requestedAmountMinorUnits"));
+      Money planned =
+          Money.ofMinorUnits(
+              walletPositive(
+                  value.getPlannedTransferMinorUnits(), "wallet plan plannedTransferMinorUnits"));
+      Money delta = Money.ofMinorUnits(value.getWalletDeltaMinorUnits());
       Money observed =
-          Money.ofMinorUnits(requiredNonNegativeLong(value, "observedWalletBalanceMinorUnits"));
+          Money.ofMinorUnits(
+              walletNonNegative(
+                  value.getObservedWalletBalanceMinorUnits(),
+                  "wallet plan observedWalletBalanceMinorUnits"));
       Money expectedAfter =
           Money.ofMinorUnits(
-              requiredNonNegativeLong(value, "expectedWalletBalanceAfterMinorUnits"));
-      long mandatory = requiredNonNegativeLong(value, "mandatoryObligationMinorUnits");
-      long debtRepaid = requiredNonNegativeLong(value, "debtRepaidMinorUnits");
-      long marginLoanRepaid = requiredNonNegativeLong(value, "marginLoanRepaidMinorUnits");
+              walletNonNegative(
+                  value.getExpectedWalletBalanceAfterMinorUnits(),
+                  "wallet plan expectedWalletBalanceAfterMinorUnits"));
+      long mandatory =
+          walletNonNegative(
+              value.getMandatoryObligationMinorUnits(),
+              "wallet plan mandatoryObligationMinorUnits");
+      long debtRepaid =
+          walletNonNegative(value.getDebtRepaidMinorUnits(), "wallet plan debtRepaidMinorUnits");
+      long marginLoanRepaid =
+          walletNonNegative(
+              value.getMarginLoanRepaidMinorUnits(), "wallet plan marginLoanRepaidMinorUnits");
       if (!planRequested.equals(requestedAmount) || !observed.equals(observedWalletBalance)) {
         throw protocolFailure("wallet plan request amounts differ");
       }
@@ -1904,39 +1899,54 @@ public final class RustAuthoritativeCashSessionV1
           Money.ofMinorUnits(mandatory),
           Money.ofMinorUnits(debtRepaid),
           Money.ofMinorUnits(marginLoanRepaid),
-          requiredText(value, "operationId"),
-          requiredText(value, "attemptId"),
-          requiredText(value, "idempotencyToken"),
-          requiredText(value, "requestFingerprint"));
+          walletRequiredText(value.getOperationId(), "wallet plan operationId"),
+          walletRequiredText(value.getAttemptId(), "wallet plan attemptId"),
+          walletRequiredText(value.getIdempotencyToken(), "wallet plan idempotencyToken"),
+          walletRequiredText(value.getRequestFingerprint(), "wallet plan requestFingerprint"));
     }
 
-    private static WalletShortTransactionResultV1 parseResult(Map<String, Object> value) {
-      requireExactKeys(value, RESULT_FIELDS, "wallet result");
-      WalletSagaOutcome outcome = parseOutcome(requiredText(value, "outcome"));
-      WalletShortTransactionModeV1 mode = parseMode(requiredText(value, "mode"));
+    private static WalletShortTransactionResultV1 parseResult(
+        SxbWalletShortTransactionWalletShortTransactionResultViewV1T value) {
+      if (value == null) {
+        throw protocolFailure("wallet result is missing");
+      }
+      WalletSagaOutcome outcome =
+          parseOutcome(walletRequiredText(value.getOutcome(), "wallet result outcome"));
+      WalletShortTransactionModeV1 mode =
+          parseMode(walletRequiredText(value.getMode(), "wallet result mode"));
       Money requested =
-          Money.ofMinorUnits(requiredPositiveLong(value, "requestedAmountMinorUnits"));
+          Money.ofMinorUnits(
+              walletPositive(
+                  value.getRequestedAmountMinorUnits(), "wallet result requestedAmount"));
       Money planned =
-          Money.ofMinorUnits(requiredNonNegativeLong(value, "plannedTransferMinorUnits"));
-      Money delta = Money.ofMinorUnits(requiredLong(value, "walletDeltaMinorUnits"));
-      long observed = requiredNonNegativeLong(value, "observedWalletBalanceMinorUnits");
-      long expectedAfter = requiredNonNegativeLong(value, "expectedWalletBalanceAfterMinorUnits");
-      long ledgerApplied = requiredNonNegativeLong(value, "ledgerAppliedAmountMinorUnits");
-      requiredNonNegativeLong(value, "mandatoryObligationMinorUnits");
-      long debtRepaid = requiredNonNegativeLong(value, "debtRepaidMinorUnits");
-      long marginLoanRepaid = requiredNonNegativeLong(value, "marginLoanRepaidMinorUnits");
-      requiredNonNegativeLong(value, "cashFreeAfterMinorUnits");
-      requiredNonNegativeLong(value, "debtAfterMinorUnits");
-      requiredNonNegativeLong(value, "marginLoanAfterMinorUnits");
-      optionalText(value, "operationId");
-      optionalText(value, "attemptId");
-      optionalText(value, "idempotencyToken");
-      optionalText(value, "requestFingerprint");
-      boolean replayed = requiredBoolean(value, "replayed");
-      boolean recoveryRequired = requiredBoolean(value, "recoveryRequired");
-      boolean compensationAllowed = requiredBoolean(value, "compensationAllowed");
-      boolean compensationApplied = requiredBoolean(value, "compensationApplied");
-      String diagnosticCode = optionalText(value, "diagnosticCode");
+          Money.ofMinorUnits(
+              walletNonNegative(value.getPlannedTransferMinorUnits(), "wallet plannedTransfer"));
+      Money delta = Money.ofMinorUnits(value.getWalletDeltaMinorUnits());
+      long observed =
+          walletNonNegative(
+              value.getObservedWalletBalanceMinorUnits(), "wallet observedWalletBalance");
+      long expectedAfter =
+          walletNonNegative(
+              value.getExpectedWalletBalanceAfterMinorUnits(), "wallet expectedWalletBalanceAfter");
+      long ledgerApplied =
+          walletNonNegative(value.getLedgerAppliedAmountMinorUnits(), "wallet ledgerAppliedAmount");
+      walletNonNegative(value.getMandatoryObligationMinorUnits(), "wallet mandatoryObligation");
+      long debtRepaid = walletNonNegative(value.getDebtRepaidMinorUnits(), "wallet debtRepaid");
+      long marginLoanRepaid =
+          walletNonNegative(value.getMarginLoanRepaidMinorUnits(), "wallet marginLoanRepaid");
+      walletNonNegative(value.getCashFreeAfterMinorUnits(), "wallet cashFreeAfter");
+      walletNonNegative(value.getDebtAfterMinorUnits(), "wallet debtAfter");
+      walletNonNegative(value.getMarginLoanAfterMinorUnits(), "wallet marginLoanAfter");
+      walletOptionalText(value.getOperationId(), "wallet result operationId");
+      walletOptionalText(value.getAttemptId(), "wallet result attemptId");
+      walletOptionalText(value.getIdempotencyToken(), "wallet result idempotencyToken");
+      walletOptionalText(value.getRequestFingerprint(), "wallet result requestFingerprint");
+      boolean replayed = value.getReplayed();
+      boolean recoveryRequired = value.getRecoveryRequired();
+      boolean compensationAllowed = value.getCompensationAllowed();
+      boolean compensationApplied = value.getCompensationApplied();
+      String diagnosticCode =
+          walletOptionalText(value.getDiagnosticCode(), "wallet result diagnosticCode");
       if (recoveryRequired != (outcome == WalletSagaOutcome.RECOVERY_REQUIRED)) {
         throw protocolFailure("wallet result recoveryRequired differs from outcome");
       }
@@ -2014,25 +2024,28 @@ public final class RustAuthoritativeCashSessionV1
     }
 
     private static void requireResultMatchesRequest(
-        Map<String, Object> value,
+        SxbWalletShortTransactionWalletShortTransactionResultViewV1T value,
         String requestId,
         String accountId,
         WalletShortTransactionModeV1 mode,
         Money requestedAmount,
         Money observedWalletBalance) {
-      if (!requestId.equals(requiredText(value, "requestId"))
-          || !accountId.equals(requiredText(value, "accountId"))
-          || mode != parseMode(requiredText(value, "mode"))
-          || requiredPositiveLong(value, "requestedAmountMinorUnits")
+      if (!requestId.equals(walletRequiredText(value.getRequestId(), "wallet result requestId"))
+          || !accountId.equals(walletRequiredText(value.getAccountId(), "wallet result accountId"))
+          || mode != parseMode(walletRequiredText(value.getMode(), "wallet result mode"))
+          || walletPositive(value.getRequestedAmountMinorUnits(), "wallet result requestedAmount")
               != requestedAmount.minorUnits()
-          || requiredNonNegativeLong(value, "observedWalletBalanceMinorUnits")
+          || walletNonNegative(
+                  value.getObservedWalletBalanceMinorUnits(), "wallet result observedWalletBalance")
               != observedWalletBalance.minorUnits()) {
         throw protocolFailure("wallet result request identity differs from its command");
       }
     }
 
     private static void requireResultMatchesPlan(
-        Map<String, Object> value, PlanV1 plan, boolean requireSuccessfulAllocation) {
+        SxbWalletShortTransactionWalletShortTransactionResultViewV1T value,
+        PlanV1 plan,
+        boolean requireSuccessfulAllocation) {
       requireResultMatchesRequest(
           value,
           plan.requestId,
@@ -2040,27 +2053,38 @@ public final class RustAuthoritativeCashSessionV1
           plan.mode,
           plan.requestedAmount,
           plan.observedWalletBalance);
-      long planned = requiredNonNegativeLong(value, "plannedTransferMinorUnits");
-      long walletDelta = requiredLong(value, "walletDeltaMinorUnits");
-      long expectedAfter = requiredNonNegativeLong(value, "expectedWalletBalanceAfterMinorUnits");
+      long planned =
+          walletNonNegative(value.getPlannedTransferMinorUnits(), "wallet result plannedTransfer");
+      long walletDelta = value.getWalletDeltaMinorUnits();
+      long expectedAfter =
+          walletNonNegative(
+              value.getExpectedWalletBalanceAfterMinorUnits(),
+              "wallet result expectedWalletBalanceAfter");
       if (planned != plan.plannedTransfer.minorUnits()
           || walletDelta != plan.walletDelta.minorUnits()
           || expectedAfter != plan.expectedWalletBalanceAfter.minorUnits()) {
         throw protocolFailure("wallet result plan fields differ from the frozen plan");
       }
       if (requireSuccessfulAllocation
-          && (requiredNonNegativeLong(value, "mandatoryObligationMinorUnits")
+          && (walletNonNegative(
+                      value.getMandatoryObligationMinorUnits(), "wallet result mandatoryObligation")
                   != plan.mandatoryObligation.minorUnits()
-              || requiredNonNegativeLong(value, "debtRepaidMinorUnits")
+              || walletNonNegative(value.getDebtRepaidMinorUnits(), "wallet result debtRepaid")
                   != plan.debtRepaid.minorUnits()
-              || requiredNonNegativeLong(value, "marginLoanRepaidMinorUnits")
+              || walletNonNegative(
+                      value.getMarginLoanRepaidMinorUnits(), "wallet result marginLoanRepaid")
                   != plan.marginLoanRepaid.minorUnits())) {
         throw protocolFailure("wallet result allocation differs from the frozen plan");
       }
-      if (!plan.operationId.equals(requiredText(value, "operationId"))
-          || !plan.attemptId.equals(requiredText(value, "attemptId"))
-          || !plan.idempotencyToken.equals(requiredText(value, "idempotencyToken"))
-          || !plan.requestFingerprint.equals(requiredText(value, "requestFingerprint"))) {
+      if (!plan.operationId.equals(
+              walletRequiredText(value.getOperationId(), "wallet result operationId"))
+          || !plan.attemptId.equals(
+              walletRequiredText(value.getAttemptId(), "wallet result attemptId"))
+          || !plan.idempotencyToken.equals(
+              walletRequiredText(value.getIdempotencyToken(), "wallet result idempotencyToken"))
+          || !plan.requestFingerprint.equals(
+              walletRequiredText(
+                  value.getRequestFingerprint(), "wallet result requestFingerprint"))) {
         throw protocolFailure("wallet result identity differs from the frozen plan");
       }
     }
@@ -2076,32 +2100,45 @@ public final class RustAuthoritativeCashSessionV1
       }
     }
 
-    private static CompensationV1 parseCompensation(Map<String, Object> value) {
-      requireExactKeys(value, COMPENSATION_FIELDS, "wallet compensation");
-      long reverseDelta = requiredLong(value, "reverseWalletDeltaMinorUnits");
-      if (reverseDelta == 0L) {
+    private static CompensationV1 parseCompensation(
+        SxbWalletShortTransactionWalletShortTransactionCompensationDispatchViewV1T value) {
+      if (value == null) {
+        throw protocolFailure("wallet compensation is missing");
+      }
+      Money reverseDelta = Money.ofMinorUnits(value.getReverseWalletDeltaMinorUnits());
+      if (reverseDelta.isZero()) {
         throw protocolFailure("wallet compensation delta must be non-zero");
       }
       return new CompensationV1(
-          requiredText(value, "accountId"),
-          Money.ofMinorUnits(reverseDelta),
-          requiredText(value, "operationId"),
-          requiredText(value, "attemptId"),
-          requiredText(value, "idempotencyToken"),
-          requiredText(value, "requestFingerprint"),
-          requiredText(value, "compensationId"),
-          requiredText(value, "compensationToken"));
+          walletRequiredText(value.getAccountId(), "wallet compensation accountId"),
+          reverseDelta,
+          walletRequiredText(value.getOperationId(), "wallet compensation operationId"),
+          walletRequiredText(value.getAttemptId(), "wallet compensation attemptId"),
+          walletRequiredText(value.getIdempotencyToken(), "wallet compensation idempotencyToken"),
+          walletRequiredText(
+              value.getRequestFingerprint(), "wallet compensation requestFingerprint"),
+          walletRequiredText(value.getCompensationId(), "wallet compensation compensationId"),
+          walletRequiredText(
+              value.getCompensationToken(), "wallet compensation compensationToken"));
     }
 
-    private static WalletRecoveryStatusV1 parseStatus(Map<String, Object> value) {
-      requireExactKeys(value, STATUS_FIELDS, "wallet status item");
-      WalletShortTransactionStatusKindV1 kind = parseStatusKind(requiredText(value, "kind"));
+    private static WalletRecoveryStatusV1 parseStatus(
+        SxbWalletShortTransactionWalletShortTransactionStatusViewV1T value) {
+      if (value == null) {
+        throw protocolFailure("wallet status item is missing");
+      }
+      WalletShortTransactionStatusKindV1 kind =
+          parseStatusKind(walletRequiredText(value.getKind(), "wallet status kind"));
       Money requested =
-          Money.ofMinorUnits(requiredPositiveLong(value, "requestedAmountMinorUnits"));
+          Money.ofMinorUnits(
+              walletPositive(
+                  value.getRequestedAmountMinorUnits(), "wallet status requestedAmount"));
       Money plannedTransfer =
-          Money.ofMinorUnits(requiredNonNegativeLong(value, "plannedTransferMinorUnits"));
-      boolean compensationAllowed = requiredBoolean(value, "compensationAllowed");
-      boolean compensationApplied = requiredBoolean(value, "compensationApplied");
+          Money.ofMinorUnits(
+              walletNonNegative(
+                  value.getPlannedTransferMinorUnits(), "wallet status plannedTransfer"));
+      boolean compensationAllowed = value.getCompensationAllowed();
+      boolean compensationApplied = value.getCompensationApplied();
       if (kind == WalletShortTransactionStatusKindV1.HOST_EFFECT_PENDING
           && (compensationAllowed || compensationApplied)) {
         throw protocolFailure("pending wallet status carries compensation evidence");
@@ -2111,59 +2148,72 @@ public final class RustAuthoritativeCashSessionV1
               || compensationApplied)) {
         throw protocolFailure("wallet status compensation evidence is not closed");
       }
-      WalletRecoveryStatusV1 status =
-          new WalletRecoveryStatusV1(
-              kind,
-              requiredText(value, "requestId"),
-              requiredText(value, "accountId"),
-              parseMode(requiredText(value, "mode")),
-              requested,
-              plannedTransfer,
-              requiredText(value, "operationId"),
-              requiredText(value, "attemptId"),
-              requiredText(value, "idempotencyToken"),
-              requiredText(value, "requestFingerprint"),
-              requiredText(value, "diagnosticCode"),
-              compensationAllowed,
-              compensationApplied);
-      return status;
-    }
-
-    private static Map<String, Object> requirePhaseObject(
-        Map<String, Object> body, String phase, String field, String label) {
-      requireExactKeys(body, keys("phase", field), label);
-      if (!phase.equals(requiredText(body, "phase"))) {
-        throw protocolFailure(label + " phase mismatch");
-      }
-      return requiredObject(body.get(field), label + " " + field);
-    }
-
-    private static Map<String, Object> requireResult(LiveRuntimeEnvelopeV1 response, String label) {
-      if (response.result == null) {
-        throw protocolFailure(label + " response has no result object");
-      }
-      return response.result;
+      return new WalletRecoveryStatusV1(
+          kind,
+          walletRequiredText(value.getRequestId(), "wallet status requestId"),
+          walletRequiredText(value.getAccountId(), "wallet status accountId"),
+          parseMode(walletRequiredText(value.getMode(), "wallet status mode")),
+          requested,
+          plannedTransfer,
+          walletRequiredText(value.getOperationId(), "wallet status operationId"),
+          walletRequiredText(value.getAttemptId(), "wallet status attemptId"),
+          walletRequiredText(value.getIdempotencyToken(), "wallet status idempotencyToken"),
+          walletRequiredText(value.getRequestFingerprint(), "wallet status requestFingerprint"),
+          walletRequiredText(value.getDiagnosticCode(), "wallet status diagnosticCode"),
+          compensationAllowed,
+          compensationApplied);
     }
 
     private static LiveRuntimeClientException unexpectedStatus(
-        LiveRuntimeEnvelopeV1 response, String label) {
+        ResponseEnvelopeV1T response, String label) {
       return new LiveRuntimeClientException(
-          LiveRuntimeClientV1.ENVELOPE_DIAGNOSTIC,
-          response.status.name(),
-          label + " received unexpected status " + response.status,
-          response.observation,
+          LiveRuntimeDomainAdapterV1.ENVELOPE_DIAGNOSTIC,
+          LiveStatus.name(response.getStatus()),
+          label + " received unexpected status " + LiveStatus.name(response.getStatus()),
+          null,
           null,
           LiveRuntimeErrorContractV1.hostProtocolFailure());
     }
 
     private static LiveRuntimeClientException protocolFailure(String diagnostic) {
       return new LiveRuntimeClientException(
-          LiveRuntimeClientV1.ENVELOPE_DIAGNOSTIC,
+          LiveRuntimeDomainAdapterV1.ENVELOPE_DIAGNOSTIC,
           "",
           diagnostic,
           null,
           null,
           LiveRuntimeErrorContractV1.hostProtocolFailure());
+    }
+
+    private static String walletRequiredText(String value, String label) {
+      if (value == null || value.isEmpty()) {
+        throw protocolFailure(label + " must be non-empty text");
+      }
+      return value;
+    }
+
+    private static String walletOptionalText(String value, String label) {
+      if (value == null) {
+        return null;
+      }
+      if (value.isEmpty()) {
+        throw protocolFailure(label + " must be null or non-empty text");
+      }
+      return value;
+    }
+
+    private static long walletPositive(long value, String label) {
+      if (value <= 0L) {
+        throw protocolFailure(label + " must be positive");
+      }
+      return value;
+    }
+
+    private static long walletNonNegative(long value, String label) {
+      if (value < 0L) {
+        throw protocolFailure(label + " must be non-negative");
+      }
+      return value;
     }
 
     private static WalletShortTransactionModeV1 parseMode(String value) {
@@ -2190,80 +2240,6 @@ public final class RustAuthoritativeCashSessionV1
       }
     }
 
-    private static Map<String, Object> requireObject(Object value, String label) {
-      if (!(value instanceof Map<?, ?>)) {
-        throw protocolFailure(label + " must be an object");
-      }
-      @SuppressWarnings("unchecked")
-      Map<String, Object> result = (Map<String, Object>) value;
-      return result;
-    }
-
-    private static Map<String, Object> requiredObject(Object value, String label) {
-      return requireObject(value, label);
-    }
-
-    private static List<Object> requiredArray(Map<String, Object> object, String field) {
-      Object value = object.get(field);
-      if (!(value instanceof List<?>)) {
-        throw protocolFailure("wallet field " + field + " must be an array");
-      }
-      @SuppressWarnings("unchecked")
-      List<Object> result = (List<Object>) value;
-      return result;
-    }
-
-    private static String requiredText(Map<String, Object> object, String field) {
-      Object value = object.get(field);
-      if (!(value instanceof String) || ((String) value).isEmpty()) {
-        throw protocolFailure("wallet field " + field + " must be non-empty text");
-      }
-      return (String) value;
-    }
-
-    private static String optionalText(Map<String, Object> object, String field) {
-      Object value = object.get(field);
-      if (value == null) {
-        return null;
-      }
-      if (!(value instanceof String) || ((String) value).isEmpty()) {
-        throw protocolFailure("wallet optional field " + field + " must be non-empty text or null");
-      }
-      return (String) value;
-    }
-
-    private static long requiredLong(Map<String, Object> object, String field) {
-      Object value = object.get(field);
-      if (!(value instanceof Long) && !(value instanceof Integer)) {
-        throw protocolFailure("wallet field " + field + " must be an integer");
-      }
-      return ((Number) value).longValue();
-    }
-
-    private static long requiredPositiveLong(Map<String, Object> object, String field) {
-      long value = requiredLong(object, field);
-      if (value <= 0L) {
-        throw protocolFailure("wallet field " + field + " must be positive");
-      }
-      return value;
-    }
-
-    private static long requiredNonNegativeLong(Map<String, Object> object, String field) {
-      long value = requiredLong(object, field);
-      if (value < 0L) {
-        throw protocolFailure("wallet field " + field + " must be non-negative");
-      }
-      return value;
-    }
-
-    private static boolean requiredBoolean(Map<String, Object> object, String field) {
-      Object value = object.get(field);
-      if (!(value instanceof Boolean)) {
-        throw protocolFailure("wallet field " + field + " must be boolean");
-      }
-      return ((Boolean) value).booleanValue();
-    }
-
     private static Money safePlus(Money left, Money right) {
       try {
         return left.plus(right);
@@ -2285,17 +2261,6 @@ public final class RustAuthoritativeCashSessionV1
         return true;
       }
       return left > limit || right > limit - left;
-    }
-
-    private static void requireExactKeys(
-        Map<String, Object> object, Set<String> expected, String label) {
-      if (!object.keySet().equals(expected)) {
-        throw protocolFailure(label + " fields do not match the closed schema");
-      }
-    }
-
-    private static Set<String> keys(String... values) {
-      return Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(values)));
     }
 
     /** prepare 的可执行计划或无需宿主动作结果。 */

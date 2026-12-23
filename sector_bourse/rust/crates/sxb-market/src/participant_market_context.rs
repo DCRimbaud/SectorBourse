@@ -929,12 +929,34 @@ pub fn decode_participant_market_context_v1(
     decode_participant_context(source).map_err(ParticipantMarketContextErrorV1::new)
 }
 
+/// 把参与者市场上下文编码为其规范二进制载荷（不含 Base64 与文本前缀）。
+pub fn encode_participant_market_context_v1_binary(
+    context: &ParticipantMarketContextV1,
+) -> Result<Vec<u8>, ParticipantMarketContextErrorV1> {
+    encode_context_binary(context).map_err(ParticipantMarketContextErrorV1::new)
+}
+
+/// 严格解码参与者市场上下文的规范二进制载荷。
+pub fn decode_participant_market_context_v1_binary(
+    source: &[u8],
+) -> Result<ParticipantMarketContextV1, ParticipantMarketContextErrorV1> {
+    decode_binary_context(source).map_err(ParticipantMarketContextErrorV1::new)
+}
+
 fn decode_participant_context(source: &str) -> Result<ParticipantMarketContextV1, String> {
     let encoded = source
         .strip_prefix(PREFIX)
         .ok_or_else(|| "participant context prefix is unsupported".to_owned())?;
     let binary = decode_base64_canonical(encoded)?;
-    let mut reader = BinaryReader::new(&binary);
+    let value = decode_binary_context(&binary)?;
+    if value.canonical_payload != source {
+        return Err("participant context payload is not canonical Base64".to_owned());
+    }
+    Ok(value)
+}
+
+fn decode_binary_context(binary: &[u8]) -> Result<ParticipantMarketContextV1, String> {
+    let mut reader = BinaryReader::new(binary);
     if reader.read_i32("participant context magic")? != MAGIC {
         return Err("participant context magic is invalid".to_owned());
     }
@@ -975,10 +997,7 @@ fn decode_participant_context(source: &str) -> Result<ParticipantMarketContextV1
     if reencoded != binary {
         return Err("participant context binary payload is not canonical".to_owned());
     }
-    value.canonical_payload = format!("{PREFIX}{}", encode_base64(&binary));
-    if value.canonical_payload != source {
-        return Err("participant context payload is not canonical Base64".to_owned());
-    }
+    value.canonical_payload = format!("{PREFIX}{}", encode_base64(binary));
     Ok(value)
 }
 

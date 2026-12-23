@@ -48,7 +48,9 @@ pub use contracts::{
     OrderCommandStatus, OrderFillPolicy, OrderReasonCode, OrderRiskPriority, OrderStatus,
     OrderType, ReservationKind, ReservationState, TimeInForce,
 };
-pub use decode::decode_order_snapshot;
+pub use decode::{
+    decode_order_snapshot, decode_order_snapshot_binary, encode_order_snapshot_binary,
+};
 pub use error::{OrderError, OrderErrorCode};
 pub use event::OrderEventV1;
 pub use execution::{

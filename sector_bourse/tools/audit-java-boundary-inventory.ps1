@@ -81,6 +81,12 @@ function Get-JavaBoundaryDecision {
     $isAdapter = $RelativePath.StartsWith('src/starsectorAdapter/java/')
 
     if ($isMain) {
+        if ($Package -eq 'org.sectorbourse.protocol') {
+            if ($ClassName -eq 'ProtocolWireFrameCodecV1') {
+                return New-Decision 'host-required' 'WP1/WP3' 'Java-side framing codec over generated FlatBuffers types only; it validates wire headers, fragments, and digests for JNI transport without interpreting domain fields or computing business results.'
+            }
+            return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten protocol logic outside the generated types belongs in Rust.'
+        }
         if ($Package -match '^org\.sectorbourse\.adapters\.persistence(\.|$)') {
             return New-Decision 'delete-legacy' 'WP2' 'Six-domain StateStore, projection, codec, or save-attempt path scheduled for deletion under transparent persistence.'
         }
@@ -230,6 +236,26 @@ function Get-JavaBoundaryDecision {
             return New-Decision 'host-required' 'WP1/CLK-01' 'Starsector clock hook, catch-up script, or day-open wrapper observes host campaign time and must stay thin.'
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
+            $typedProtocolHostBridge = @(
+                'LiveProtocolFrameTransportV1',
+                'LiveRuntimeDomainAdapterV1',
+                'LiveRuntimeTypedCallV1',
+                'LiveRuntimeTypedClientV1',
+                'LiveRuntimeTypedInvocationV1',
+                'LiveRuntimeTypedOperationV1'
+            )
+            if ($typedProtocolHostBridge -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1/WP3' 'Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust.'
+            }
+            $handwrittenBinarySnapshotCodec = @(
+                'BinarySnapshotReaderV1',
+                'CompanyCatalogBinarySnapshotV1',
+                'CompanyLifecycleWireCodecV1',
+                'TerminationBinarySnapshotsV1'
+            )
+            if ($handwrittenBinarySnapshotCodec -contains $ClassName) {
+                return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten Java binary snapshot codec must be replaced by generated protocol types or Rust-side encoding; it is transitional debt, not the generated live protocol.'
+            }
             $operationContextHostBridge = @(
                 'LiveOperationProtocolV1',
                 'LiveOperationTransportV1',

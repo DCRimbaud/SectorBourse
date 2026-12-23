@@ -42,6 +42,30 @@ impl SellableResult {
     }
 }
 
+fn sellable_typed(request: SellableRequest) -> SellableResult {
+    let serialize = |value: SellableResult| value;
+    let positions = request
+        .positions
+        .iter()
+        .map(|lot| (lot.instrument_id.as_str(), lot.signed_quantity));
+    match cash_sellable_long_units(&request.instrument_id, positions) {
+        Ok(Some(units)) => serialize(SellableResult {
+            schema_version: SCHEMA_VERSION,
+            status: "AVAILABLE",
+            sellable_long_units: Some(units),
+            diagnostic_code: None,
+        }),
+        Ok(None) => serialize(SellableResult {
+            schema_version: SCHEMA_VERSION,
+            status: "EMPTY",
+            sellable_long_units: None,
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(SellableResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn sellable_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(SellableResult::invalid("SXB-CASH-SELLABLE-CAPACITY"));
@@ -71,11 +95,19 @@ pub(crate) fn sellable_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: SellableResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"sellableLongUnits\":null,\"diagnosticCode\":\"SXB-CASH-SELLABLE-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_cash_sellable_quantity.rs
+#[path = "wire_generated/live_runtime_cash_sellable_quantity.rs"]
+mod _sxb_wire_generated_live_runtime_cash_sellable_quantity;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_cash_sellable_quantity::*;
+// @sxb-wire-bindings-end live_runtime_cash_sellable_quantity.rs
 
 #[cfg(test)]
 mod tests {

@@ -54,6 +54,40 @@ impl EligibilityResult {
     }
 }
 
+fn project_typed(request: EligibilityRequest) -> EligibilityResult {
+    let serialize = |value: EligibilityResult| value;
+    let catalog = request
+        .catalog_entries
+        .into_iter()
+        .map(|entry| CompanyCatalogEligibilityEntryV1 {
+            faction_id: entry.faction_id,
+            category_id: entry.category_id,
+            company_id: entry.company_id,
+        })
+        .collect::<Vec<_>>();
+    let identity = CompanyCatalogEligibilityIdentityV1 {
+        company_id: request.identity.company_id,
+        faction_id: request.identity.faction_id,
+        normalized_sector: request.identity.normalized_sector,
+    };
+    match company_catalog_public_group_key(&catalog, &identity) {
+        Ok(Some(group_key)) => serialize(EligibilityResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PUBLIC",
+            group_key: Some(group_key),
+            diagnostic_code: None,
+        }),
+        Ok(None) => serialize(EligibilityResult {
+            schema_version: SCHEMA_VERSION,
+            status: "ABSENT",
+            group_key: None,
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(EligibilityResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(EligibilityResult::invalid(
@@ -99,11 +133,19 @@ pub(crate) fn project_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: EligibilityResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"groupKey\":null,\"diagnosticCode\":\"SXB-CATALOG-ELIGIBILITY-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_company_catalog_instrument_eligibility.rs
+#[path = "wire_generated/live_runtime_company_catalog_instrument_eligibility.rs"]
+mod _sxb_wire_generated_live_runtime_company_catalog_instrument_eligibility;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_catalog_instrument_eligibility::*;
+// @sxb-wire-bindings-end live_runtime_company_catalog_instrument_eligibility.rs
 
 #[cfg(test)]
 mod tests {

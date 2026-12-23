@@ -14,6 +14,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::Money;
 
 const EVENT_HASH_DOMAIN: &str = "NPC_TERMINATION_EVENT_V1";
@@ -52,24 +56,28 @@ pub use termination_execution_batch::{
     TerminationBatchQuoteRefV1, TerminationExecutionBatchStatusV1, TerminationExecutionBatchV1,
 };
 pub use termination_execution_batch_codec::{
-    decode_termination_execution_batch, encode_termination_execution_batch,
+    decode_termination_execution_batch, decode_termination_execution_batch_binary,
+    encode_termination_execution_batch, encode_termination_execution_batch_binary,
 };
 pub use termination_execution_plan::{
     TerminationExecutionPlanRefV1, TerminationExecutionPlanStatusV1, TerminationExecutionPlanV1,
     TerminationFeePolicyV1, TerminationPlanScopeKindV1, TerminationSettlementModeV1,
 };
 pub use termination_execution_plan_codec::{
-    decode_termination_execution_plan, encode_termination_execution_plan,
+    decode_termination_execution_plan, decode_termination_execution_plan_binary,
+    encode_termination_execution_plan, encode_termination_execution_plan_binary,
 };
 pub use termination_execution_queue::{TerminationExecutionQueueV1, TerminationQueueStatusV1};
 pub use termination_execution_queue_codec::{
-    decode_termination_execution_queue, encode_termination_execution_queue,
+    decode_termination_execution_queue, decode_termination_execution_queue_binary,
+    encode_termination_execution_queue, encode_termination_execution_queue_binary,
 };
 pub use termination_liquidity_quote::{
     TerminationLiquidityQuoteStatusV1, TerminationLiquidityQuoteV1,
 };
 pub use termination_liquidity_quote_codec::{
-    decode_termination_liquidity_quote, encode_termination_liquidity_quote,
+    decode_termination_liquidity_quote, decode_termination_liquidity_quote_binary,
+    encode_termination_liquidity_quote, encode_termination_liquidity_quote_binary,
     validate_termination_liquidity_quote_references,
 };
 pub use termination_price_record::{
@@ -78,7 +86,8 @@ pub use termination_price_record::{
     TerminationReferenceBasisV1, TerminationValueKindV1, TERMINATION_PRICE_RECORD_ENCODING_VERSION,
 };
 pub use termination_price_record_codec::{
-    decode_termination_price_record, encode_termination_price_record,
+    decode_termination_price_record, decode_termination_price_record_binary,
+    encode_termination_price_record, encode_termination_price_record_binary,
 };
 pub use termination_pricing::{
     derived_id, TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
@@ -90,23 +99,27 @@ pub use termination_settlement_cashflow::{
     TerminationSettlementCashflowV1,
 };
 pub use termination_settlement_cashflow_codec::{
-    decode_termination_settlement_cashflow, encode_termination_settlement_cashflow,
+    decode_termination_settlement_cashflow, decode_termination_settlement_cashflow_binary,
+    encode_termination_settlement_cashflow, encode_termination_settlement_cashflow_binary,
 };
 pub use termination_settlement_command::TerminationSettlementCommandV1;
 pub use termination_settlement_command_codec::{
-    decode_termination_settlement_command, encode_termination_settlement_command,
+    decode_termination_settlement_command, decode_termination_settlement_command_binary,
+    encode_termination_settlement_command, encode_termination_settlement_command_binary,
 };
 pub use termination_settlement_result::{
     TerminationSettlementReasonCodeV1, TerminationSettlementResultV1, TerminationSettlementStatusV1,
 };
 pub use termination_settlement_result_codec::{
-    decode_termination_settlement_result, encode_termination_settlement_result,
+    decode_termination_settlement_result, decode_termination_settlement_result_binary,
+    encode_termination_settlement_result, encode_termination_settlement_result_binary,
 };
 pub use termination_store_snapshot::{
     TerminationStoreSettlementEntryV1, TerminationStoreSnapshotV1,
 };
 pub use termination_store_snapshot_codec::{
-    decode_termination_store_snapshot, encode_termination_store_snapshot,
+    decode_termination_store_snapshot, decode_termination_store_snapshot_binary,
+    encode_termination_store_snapshot, encode_termination_store_snapshot_binary,
 };
 pub use termination_workflow::{
     termination_market_evidence_hash, termination_position_payload_hash, NpcTerminationWorkflowV1,
@@ -345,6 +358,45 @@ pub fn decode_termination_event_snapshot(
     let dto: SnapshotDto = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("event snapshot decoding failed: {failure}"))
     })?;
+    let snapshot = decode_termination_event_snapshot_dto(dto)?;
+    if encode_termination_event_snapshot(&snapshot)? != source {
+        return Err(SettlementError::new("event snapshot is not canonical JSON"));
+    }
+    Ok(snapshot)
+}
+
+/// 把已提交终止事件快照编码为版本化二进制快照。
+pub fn encode_termination_event_snapshot_binary(
+    snapshot: &TerminationEventSnapshotV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationEvents,
+        &SnapshotDto::from(snapshot),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("event snapshot binary encoding failed: {failure}"))
+    })
+}
+
+/// 严格解码版本化二进制已提交终止事件快照并重算事件与根哈希。
+pub fn decode_termination_event_snapshot_binary(
+    source: &[u8],
+) -> Result<TerminationEventSnapshotV1, SettlementError> {
+    let dto: SnapshotDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationEvents,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("event snapshot binary decoding failed: {failure}"))
+    })?;
+    decode_termination_event_snapshot_dto(dto)
+}
+
+fn decode_termination_event_snapshot_dto(
+    dto: SnapshotDto,
+) -> Result<TerminationEventSnapshotV1, SettlementError> {
     if dto.schema_version != SCHEMA_VERSION
         || dto.canonical_encoding_version != CANONICAL_ENCODING_VERSION
     {
@@ -358,12 +410,8 @@ pub fn decode_termination_event_snapshot(
         .map(EventDto::into_value)
         .collect::<Result<Vec<_>, _>>()?;
     let snapshot = TerminationEventSnapshotV1::new(events)?;
-    if dto.state_hash != snapshot.state_hash
-        || encode_termination_event_snapshot(&snapshot)? != source
-    {
-        return Err(SettlementError::new(
-            "event snapshot hash or canonical JSON mismatch",
-        ));
+    if dto.state_hash != snapshot.state_hash {
+        return Err(SettlementError::new("event snapshot hash mismatch"));
     }
     Ok(snapshot)
 }

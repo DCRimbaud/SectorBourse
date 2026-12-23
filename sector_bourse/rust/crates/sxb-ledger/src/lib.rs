@@ -45,7 +45,8 @@ mod text;
 
 pub use book::{AccountBalance, AccountProjection, CommitResult, InMemoryLedger};
 pub use codec::{
-    decode_snapshot, decode_transaction_json, encode_snapshot, encode_transaction_json,
+    decode_snapshot, decode_snapshot_binary, decode_transaction_binary, decode_transaction_json,
+    encode_snapshot, encode_snapshot_binary, encode_transaction_binary, encode_transaction_json,
 };
 pub use contracts::{
     AccountCode, LedgerError, LedgerErrorCode, LedgerStatus, LedgerTransactionKind,

@@ -35,7 +35,9 @@ use sxb_application::{
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-PRICE-CHART-PROJECTION-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PRICE-CHART-PROJECTION-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-PRICE-CHART-PROJECTION-SERIALIZE";
 const SAMPLES_NULL_DIAGNOSTIC: &str = "SXB-PRICE-CHART-PROJECTION-SAMPLES-NULL";
 const EXTREMES_NULL_DIAGNOSTIC: &str = "SXB-PRICE-CHART-PROJECTION-EXTREMES-NULL";
@@ -366,7 +368,219 @@ struct KdjView {
     j: Vec<Option<i64>>,
 }
 
-/// 执行一次无状态图表投影请求并返回严格 JSON。
+/// 执行一次无状态图表投影请求并返回 typed 结果。
+fn calculate_typed(request: Request) -> Response {
+    let finish = |operation: &'static str, result: Result<ResultView, &'static str>| match result {
+        Ok(result) => Response::calculated(operation, result),
+        Err(diagnostic) => Response::invalid(Some(operation), diagnostic),
+    };
+    match request {
+        Request::ProjectedSeries {
+            samples,
+            extremes,
+            period,
+            maximum_points,
+        } => finish(
+            "PROJECTED_SERIES",
+            projected_series_response(samples, extremes, period, maximum_points),
+        ),
+        Request::ViewportInitial { total_points } => finish(
+            "VIEWPORT_INITIAL",
+            price_chart_viewport_initial(total_points)
+                .map(viewport_view)
+                .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportCreate {
+            total_points,
+            preferred_visible_points,
+        } => finish(
+            "VIEWPORT_CREATE",
+            price_chart_viewport_create(total_points, preferred_visible_points)
+                .map(viewport_view)
+                .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportWithTotalPoints {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+            next_total_points,
+        } => finish(
+            "VIEWPORT_WITH_TOTAL_POINTS",
+            price_chart_viewport_with_total_points(
+                total_points,
+                configured_visible_points,
+                end_exclusive,
+                next_total_points,
+            )
+            .map(viewport_view)
+            .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportPanOlder {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+            points,
+        } => finish(
+            "VIEWPORT_PAN_OLDER",
+            price_chart_viewport_pan_older(
+                total_points,
+                configured_visible_points,
+                end_exclusive,
+                points,
+            )
+            .map(viewport_view)
+            .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportPanNewer {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+            points,
+        } => finish(
+            "VIEWPORT_PAN_NEWER",
+            price_chart_viewport_pan_newer(
+                total_points,
+                configured_visible_points,
+                end_exclusive,
+                points,
+            )
+            .map(viewport_view)
+            .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportZoomIn {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+        } => finish(
+            "VIEWPORT_ZOOM_IN",
+            price_chart_viewport_zoom_in(total_points, configured_visible_points, end_exclusive)
+                .map(viewport_view)
+                .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportZoomOut {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+        } => finish(
+            "VIEWPORT_ZOOM_OUT",
+            price_chart_viewport_zoom_out(total_points, configured_visible_points, end_exclusive)
+                .map(viewport_view)
+                .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportZoomAt {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+            anchor_ratio_bits,
+            zoom_in,
+        } => finish(
+            "VIEWPORT_ZOOM_AT",
+            price_chart_viewport_zoom_at(
+                total_points,
+                configured_visible_points,
+                end_exclusive,
+                f32::from_bits(anchor_ratio_bits as u32),
+                zoom_in,
+            )
+            .map(viewport_view)
+            .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportFollowLatest {
+            total_points,
+            configured_visible_points,
+            end_exclusive,
+        } => finish(
+            "VIEWPORT_FOLLOW_LATEST",
+            price_chart_viewport_follow_latest(
+                total_points,
+                configured_visible_points,
+                end_exclusive,
+            )
+            .map(viewport_view)
+            .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportReset { total_points } => finish(
+            "VIEWPORT_RESET",
+            price_chart_viewport_reset(total_points)
+                .map(viewport_view)
+                .map_err(|error| error.diagnostic_code()),
+        ),
+        Request::ViewportPreset {
+            candle_end_days,
+            range,
+        } => finish(
+            "VIEWPORT_PRESET",
+            viewport_preset_response(candle_end_days, range),
+        ),
+        Request::PriceViewportInitial => finish(
+            "PRICE_VIEWPORT_INITIAL",
+            Ok(price_viewport_view(price_chart_price_viewport_initial())),
+        ),
+        Request::PriceViewportZoomAt {
+            zoom_bits,
+            center_offset_bits,
+            anchor_ratio_bits,
+            zoom_in,
+            base_minimum,
+            base_maximum,
+        } => {
+            let viewport = price_viewport_from_bits(zoom_bits, center_offset_bits);
+            let result = price_chart_price_viewport_zoom_at(
+                viewport,
+                f32::from_bits(anchor_ratio_bits as u32),
+                zoom_in,
+                base_minimum,
+                base_maximum,
+            );
+            finish("PRICE_VIEWPORT_ZOOM_AT", Ok(price_viewport_view(result)))
+        }
+        Request::PriceViewportApply {
+            zoom_bits,
+            center_offset_bits,
+            base_minimum,
+            base_maximum,
+        } => {
+            let viewport = price_viewport_from_bits(zoom_bits, center_offset_bits);
+            let range = price_chart_price_viewport_apply(viewport, base_minimum, base_maximum);
+            finish(
+                "PRICE_VIEWPORT_APPLY",
+                Ok(ResultView::PriceRange {
+                    minimum: range.minimum,
+                    maximum: range.maximum,
+                    span: range.span,
+                }),
+            )
+        }
+        Request::OverlayProjection {
+            instrument_id,
+            current_day_id,
+            current_tick,
+            inputs,
+        } => finish(
+            "OVERLAY_PROJECTION",
+            overlay_projection_response(instrument_id, current_day_id, current_tick, inputs),
+        ),
+        Request::EventMarkerProjection { candles, inputs } => finish(
+            "EVENT_MARKER_PROJECTION",
+            event_marker_response(candles, inputs),
+        ),
+        Request::RenderSeriesBuild { candles, indicator } => finish(
+            "RENDER_SERIES_BUILD",
+            render_series_build_response(candles, indicator),
+        ),
+        Request::RenderSeriesBuildVisible {
+            candles,
+            start_inclusive,
+            end_exclusive,
+            indicator,
+        } => finish(
+            "RENDER_SERIES_BUILD_VISIBLE",
+            render_series_visible_response(candles, start_inclusive, end_exclusive, indicator),
+        ),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn calculate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(None, CAPACITY_DIAGNOSTIC));
@@ -581,6 +795,7 @@ pub(crate) fn calculate_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn finish(operation: &'static str, result: Result<ResultView, &'static str>) -> String {
     serialize(match result {
         Ok(result) => Response::calculated(operation, result),
@@ -883,6 +1098,7 @@ fn kdj_view(series: PriceChartKdjSeriesV1) -> KdjView {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -890,6 +1106,13 @@ fn serialize(response: Response) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_price_chart_projections.rs
+#[path = "wire_generated/live_runtime_price_chart_projections.rs"]
+mod _sxb_wire_generated_live_runtime_price_chart_projections;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_price_chart_projections::*;
+// @sxb-wire-bindings-end live_runtime_price_chart_projections.rs
 
 #[cfg(test)]
 mod tests {

@@ -14,7 +14,9 @@
 //!
 //! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
+#[cfg(test)]
 use std::sync::{Mutex, OnceLock};
+#[cfg(test)]
 use std::thread::ThreadId;
 
 pub(crate) const STATUS_INVALID_BUFFER: i32 = -1;
@@ -25,6 +27,7 @@ pub(crate) const STATUS_RESPONSE_TOO_LARGE: i32 = -5;
 
 const REQUIRED_LENGTH_PREFIX_BYTES: usize = 4;
 
+#[cfg(test)]
 struct PendingResponse {
     owner: ThreadId,
     handle_id: u64,
@@ -33,13 +36,16 @@ struct PendingResponse {
     output: String,
 }
 
+#[cfg(test)]
 static PENDING_RESPONSE: OnceLock<Mutex<Option<PendingResponse>>> = OnceLock::new();
 
+#[cfg(test)]
 fn pending_response() -> &'static Mutex<Option<PendingResponse>> {
     PENDING_RESPONSE.get_or_init(|| Mutex::new(None))
 }
 
 /// 取出并删除为精确重试缓存的响应。
+#[cfg(test)]
 pub(crate) fn take_pending_live_response(
     owner: ThreadId,
     handle_id: u64,
@@ -64,6 +70,7 @@ pub(crate) fn take_pending_live_response(
 }
 
 /// 缓存缓冲区确定过小前已经提交的 live runtime 响应。
+#[cfg(test)]
 pub(crate) fn store_pending_live_response(
     owner: ThreadId,
     handle_id: u64,
@@ -85,6 +92,7 @@ pub(crate) fn store_pending_live_response(
 }
 
 /// 丢弃当前请求线程尚未消费的旧响应；其他线程的失败绑定请求不得清掉 owner 的重试槽。
+#[cfg(test)]
 pub(crate) fn clear_pending_live_response(owner: ThreadId) {
     let mut pending = match pending_response().lock() {
         Ok(guard) => guard,

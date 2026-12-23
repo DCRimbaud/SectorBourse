@@ -29,7 +29,9 @@ use sxb_application::{
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-SERIALIZE";
 
 /// 区分“显式 null”与“字段缺失”的请求包装值。
@@ -151,11 +153,11 @@ struct PriceUpdateRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Response {
-    schema_version: u32,
-    status: &'static str,
-    diagnostic_code: Option<&'static str>,
-    batches: Option<Vec<BatchView>>,
+pub(crate) struct Response {
+    pub(super) schema_version: u32,
+    pub(super) status: &'static str,
+    pub(super) diagnostic_code: Option<&'static str>,
+    pub(super) batches: Option<Vec<BatchView>>,
 }
 
 impl Response {
@@ -171,10 +173,10 @@ impl Response {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct BatchView {
-    instrument_id: String,
-    batch_hash: String,
-    signals: Vec<SignalView>,
+pub(crate) struct BatchView {
+    pub(super) instrument_id: String,
+    pub(super) batch_hash: String,
+    pub(super) signals: Vec<SignalView>,
 }
 
 impl BatchView {
@@ -189,7 +191,7 @@ impl BatchView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct SignalView {
+pub(crate) struct SignalView {
     schema_version: u32,
     canonical_encoding_version: u32,
     kind: &'static str,
@@ -242,6 +244,25 @@ impl SignalView {
 }
 
 /// 执行一次无状态公开市场信号来源投影并返回严格 JSON。
+fn adapt_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    let request = match into_application_request(request) {
+        Ok(request) => request,
+        Err(diagnostic) => return serialize(Response::invalid(diagnostic)),
+    };
+    let batches = match adapt_public_market_signal_sources(&request) {
+        Ok(batches) => batches,
+        Err(error) => return serialize(Response::invalid(error.diagnostic_code())),
+    };
+    serialize(Response {
+        schema_version: SCHEMA_VERSION,
+        status: "ADAPTED",
+        diagnostic_code: None,
+        batches: Some(batches.iter().map(BatchView::from_batch).collect()),
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn adapt_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -421,6 +442,7 @@ fn into_application_event(event: EventRequest) -> Result<PublicMarketEventInputV
     })
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -429,22 +451,34 @@ fn serialize(response: Response) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn serialize_invalid(diagnostic_code: &'static str) -> String {
     serialize(Response::invalid(diagnostic_code))
 }
 
-pub(crate) fn serialize_batch_response(
+pub(crate) fn invalid_response(diagnostic_code: &'static str) -> Response {
+    Response::invalid(diagnostic_code)
+}
+
+pub(crate) fn batch_response(
     status: &'static str,
     diagnostic_code: Option<&'static str>,
     batches: &[PublicMarketSignalBatchOutputV1],
-) -> String {
-    serialize(Response {
+) -> Response {
+    Response {
         schema_version: SCHEMA_VERSION,
         status,
         diagnostic_code,
         batches: Some(batches.iter().map(BatchView::from_batch).collect()),
-    })
+    }
 }
+
+// @sxb-wire-bindings-begin live_runtime_public_market_signal_sources.rs
+#[path = "wire_generated/live_runtime_public_market_signal_sources.rs"]
+mod _sxb_wire_generated_live_runtime_public_market_signal_sources;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_public_market_signal_sources::*;
+// @sxb-wire-bindings-end live_runtime_public_market_signal_sources.rs
 
 #[cfg(test)]
 mod tests {

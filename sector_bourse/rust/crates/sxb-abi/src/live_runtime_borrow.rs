@@ -6,10 +6,9 @@
 //!
 //! 最近修改：2026-12-08 05:40:28 +08:00
 
-use super::{
-    attach_observation, fence, guarded, parse_request, run_handle, LiveFailure, LiveHandleResponse,
-    Observation,
-};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{fence, run_handle, LiveFailure, Observation};
 use serde::{Deserialize, Serialize};
 use sxb_application::LiveCashStockRuntimeV1;
 use sxb_risk::{
@@ -146,6 +145,132 @@ struct AccrueBorrowFeeResultView {
     total_accrued_fee_minor_units: i64,
 }
 
+fn read_borrow_pools_live_typed(
+    handle_id: u64,
+    request: BorrowPoolReadRequest,
+) -> Result<(Observation, &'static str, BorrowPoolReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let result = build_result(&entry.committed.runtime, request, &observation)?;
+        Ok((observation, "BORROW_POOLS", result))
+    })
+}
+
+fn recall_borrow_live_typed(
+    handle_id: u64,
+    request: BorrowRecallRequest,
+) -> Result<(Observation, &'static str, RecallResultView), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .recall_borrow(
+                &request.account_id,
+                &request.borrow_id,
+                request.recall_tick,
+                request.buy_in_window_ticks,
+                entry.committed.market.view(),
+            )
+            .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
+        let view = RecallResultView {
+            recall_tick: result.recall_tick(),
+            buy_in_deadline_tick: result.buy_in_deadline_tick(),
+        };
+        match result.status() {
+            StockBorrowRecallStatusV1::Applied => {
+                super::commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", view)
+            }
+            StockBorrowRecallStatusV1::Replayed => Ok((before, "REPLAYED", view)),
+        }
+    })
+}
+
+fn execute_buy_in_live_typed(
+    handle_id: u64,
+    request: BuyInRequest,
+) -> Result<(Observation, &'static str, BuyInResultView), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let mut candidate = entry.committed.runtime.clone();
+        let transaction_id = candidate
+            .execute_buy_in(
+                &request.account_id,
+                &request.borrow_id,
+                request.evidence_hash,
+                request.execution_tick,
+                entry.committed.market.view(),
+            )
+            .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
+        super::commit_candidate_typed(
+            handle_id,
+            entry,
+            candidate,
+            before,
+            "APPLIED",
+            BuyInResultView { transaction_id },
+        )
+    })
+}
+
+fn accrue_borrow_fee_live_typed(
+    handle_id: u64,
+    request: AccrueBorrowFeeRequest,
+) -> Result<(Observation, &'static str, AccrueBorrowFeeResultView), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .accrue_borrow_fee(
+                &request.account_id,
+                &request.borrow_id,
+                request.game_day,
+                entry.committed.market.view(),
+            )
+            .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
+        let view = AccrueBorrowFeeResultView {
+            account_id: result.accrual().account_id().to_owned(),
+            borrow_id: result.accrual().borrow_id().to_owned(),
+            game_day: borrow_long(result.accrual().game_day(), "gameDay", &before)?,
+            quantity_units: result.accrual().quantity().units(),
+            risk_mark_raw: result.accrual().risk_mark().raw(),
+            daily_fee_rate_bps: result.accrual().daily_fee_rate().minor_units(),
+            fee_minor_units: result.accrual().fee().minor_units(),
+            total_accrued_fee_minor_units: result.total_accrued_fee().minor_units(),
+        };
+        match result.status() {
+            StockBorrowAccrualStatusV1::Applied => {
+                super::commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", view)
+            }
+            StockBorrowAccrualStatusV1::Replayed => Ok((before, "REPLAYED", view)),
+        }
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn read_borrow_pools(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -175,6 +300,7 @@ pub(crate) fn read_borrow_pools(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn recall_borrow(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -229,6 +355,7 @@ pub(crate) fn recall_borrow(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn execute_buy_in(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -263,6 +390,7 @@ pub(crate) fn execute_buy_in(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn accrue_borrow_fee(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -578,6 +706,13 @@ fn borrow_failure(
     failure.observation = Some(observation.clone());
     failure
 }
+
+// @sxb-wire-bindings-begin live_runtime_borrow.rs
+#[path = "wire_generated/live_runtime_borrow.rs"]
+mod _sxb_wire_generated_live_runtime_borrow;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_borrow::*;
+// @sxb-wire-bindings-end live_runtime_borrow.rs
 
 #[cfg(test)]
 mod tests {

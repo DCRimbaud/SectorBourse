@@ -19,6 +19,17 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.preview.PriceChartProjectionPreviewTransportV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.OperationResultHigh;
+import sxb.protocol.OperationResultHighUnion;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp136CalculatePriceChartProjectionRequestV1T;
+import sxb.protocol.SxbOp136CalculatePriceChartProjectionResultV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsOverlayInputRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsRequestV1KindV1;
+import sxb.protocol.SxbPriceChartProjectionsResultViewV1KindV1;
+import sxb.protocol.SxbPriceChartProjectionsResultViewV1T;
 
 class PriceChartProjectionNativeAdapterV1Test {
   @BeforeAll
@@ -28,7 +39,8 @@ class PriceChartProjectionNativeAdapterV1Test {
 
   @Test
   void projectedSeriesSerializesCanonicalRequestAndRebuildsExtremes() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T> captured =
+        new AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T>();
     List<PriceChartProjectedSeriesV1.CandleV1> candles =
         PriceChartProjectionNativeAdapterV1.projectedSeries(
             Arrays.asList(
@@ -40,17 +52,16 @@ class PriceChartProjectionNativeAdapterV1Test {
             10,
             request -> {
               captured.set(request);
-              return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+              return PriceChartProjectionPreviewTransportV1.calculate(request);
             });
 
-    assertEquals(
-        "{\"operation\":\"PROJECTED_SERIES\",\"samples\":["
-            + "{\"dayId\":1,\"tick\":0,\"priceRaw\":10,\"marketActivityVolumeUnits\":100},"
-            + "{\"dayId\":1,\"tick\":1,\"priceRaw\":12,\"marketActivityVolumeUnits\":200},"
-            + "{\"dayId\":2,\"tick\":0,\"priceRaw\":13,\"marketActivityVolumeUnits\":0}],"
-            + "\"extremes\":[{\"dayId\":2,\"tick\":0,\"priceRaw\":15}],"
-            + "\"period\":\"DAY\",\"maximumPoints\":10}",
-        captured.get());
+    assertEquals(SxbPriceChartProjectionsRequestV1KindV1.ProjectedSeries, captured.get().getTag());
+    assertEquals(3, captured.get().getSamples().length);
+    assertEquals(1L, captured.get().getSamples()[0].getValue().getDayId());
+    assertEquals(200L, captured.get().getSamples()[1].getValue().getMarketActivityVolumeUnits());
+    assertEquals(1, captured.get().getExtremes().length);
+    assertEquals("DAY", captured.get().getPeriod());
+    assertEquals(10, captured.get().getMaximumPoints());
     assertEquals(2, candles.size());
     assertEquals(300L, candles.get(0).volumeUnits());
     assertEquals(15L, candles.get(1).high());
@@ -66,8 +77,9 @@ class PriceChartProjectionNativeAdapterV1Test {
                 PriceChartPeriodV1.DAY,
                 1,
                 request -> {
-                  assertTrue(request.contains("\"samples\":null"));
-                  return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+                  assertTrue(request.getHasSamples());
+                  assertTrue(request.getSamplesIsNull());
+                  return PriceChartProjectionPreviewTransportV1.calculate(request);
                 }));
   }
 
@@ -80,7 +92,8 @@ class PriceChartProjectionNativeAdapterV1Test {
     assertEquals(12, initial.endExclusive());
 
     PriceChartViewportV1 created = PriceChartViewportV1.create(120, 40);
-    AtomicReference<String> zoomRequest = new AtomicReference<String>();
+    AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T> zoomRequest =
+        new AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T>();
     PriceChartViewportV1 zoomed =
         PriceChartProjectionNativeAdapterV1.viewportZoomAt(
             created,
@@ -88,14 +101,16 @@ class PriceChartProjectionNativeAdapterV1Test {
             true,
             request -> {
               zoomRequest.set(request);
-              return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+              return PriceChartProjectionPreviewTransportV1.calculate(request);
             });
     assertEquals(36, zoomed.visiblePointCount());
     assertEquals(81, zoomed.startIndex());
     assertEquals(117, zoomed.endExclusive());
     assertFalse(zoomed.isAtLatest());
-    assertTrue(zoomRequest.get().contains("\"anchorRatioBits\":1048576000"));
-    assertTrue(zoomRequest.get().contains("\"zoomIn\":true"));
+    assertEquals(
+        SxbPriceChartProjectionsRequestV1KindV1.ViewportZoomAt, zoomRequest.get().getTag());
+    assertEquals(1048576000, zoomRequest.get().getAnchorRatioBits());
+    assertTrue(zoomRequest.get().getZoomIn());
 
     PriceChartViewportV1 older = created.panOlder(500);
     assertEquals(0, older.startIndex());
@@ -126,7 +141,8 @@ class PriceChartProjectionNativeAdapterV1Test {
     assertEquals(19_022L, range.maximum());
     assertEquals(8_696L, range.span());
 
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T> captured =
+        new AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T>();
     PriceChartPriceViewportV1.RangeV1 applied =
         PriceChartProjectionNativeAdapterV1.priceViewportApply(
             zoomed,
@@ -134,16 +150,17 @@ class PriceChartProjectionNativeAdapterV1Test {
             20_000L,
             request -> {
               captured.set(request);
-              return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+              return PriceChartProjectionPreviewTransportV1.calculate(request);
             });
     assertEquals(8_696L, applied.span());
-    assertTrue(captured.get().contains("\"zoomBits\":4607857958744122982"));
-    assertTrue(captured.get().contains("\"centerOffsetBits\":-4638511807512159977"));
+    assertEquals(4607857958744122982L, captured.get().getZoomBits());
+    assertEquals(-4638511807512159977L, captured.get().getCenterOffsetBits());
   }
 
   @Test
   void overlayAndEventRequestsKeepNullableFieldsAndStableOrdering() {
-    AtomicReference<String> overlayRequest = new AtomicReference<String>();
+    AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T> overlayRequest =
+        new AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T>();
     List<PriceChartOverlayProjectionV1.OverlayV1> overlays =
         PriceChartProjectionNativeAdapterV1.overlayProject(
             "eq.current",
@@ -168,15 +185,19 @@ class PriceChartProjectionNativeAdapterV1Test {
                     "other")),
             request -> {
               overlayRequest.set(request);
-              return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+              return PriceChartProjectionPreviewTransportV1.calculate(request);
             });
     assertEquals(2, overlays.size());
     assertEquals("buy", overlays.get(0).sourceId());
     assertEquals("b", overlays.get(1).sourceId());
     assertFalse(overlays.get(0).ageTicks().isPresent());
     assertEquals(0L, overlays.get(1).ageTicks().getAsLong());
-    assertTrue(overlayRequest.get().contains("\"instrumentId\":\"eq.current\""));
-    assertTrue(overlayRequest.get().contains("\"dayId\":-1,\"tick\":-1"));
+    assertEquals("eq.current", overlayRequest.get().getInstrumentId());
+    SxbOptionalPriceChartProjectionsOverlayInputRequestV1T encodedOverlay =
+        overlayRequest.get().getOverlayProjectionInputs()[1];
+    assertTrue(encodedOverlay.getHasValue());
+    assertEquals(-1L, encodedOverlay.getValue().getDayId());
+    assertEquals(-1L, encodedOverlay.getValue().getTick());
 
     assertThrows(
         NullPointerException.class,
@@ -187,8 +208,9 @@ class PriceChartProjectionNativeAdapterV1Test {
                 0L,
                 Collections.<PriceChartOverlayProjectionV1.InputV1>emptyList(),
                 request -> {
-                  assertTrue(request.contains("\"instrumentId\":null"));
-                  return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+                  assertTrue(request.getHasInstrumentId());
+                  assertTrue(request.getInstrumentIdIsNull());
+                  return PriceChartProjectionPreviewTransportV1.calculate(request);
                 }));
 
     List<PriceChartEventMarkerProjectionV1.MarkerV1> markers =
@@ -231,7 +253,8 @@ class PriceChartProjectionNativeAdapterV1Test {
     assertTrue(visible.movingAverage20().get(0).isPresent());
     assertEquals(10, visible.macd().histogram().size());
 
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T> captured =
+        new AtomicReference<SxbOp136CalculatePriceChartProjectionRequestV1T>();
     PriceChartProjectionNativeAdapterV1.renderSeriesBuildVisible(
         forty,
         20,
@@ -239,10 +262,13 @@ class PriceChartProjectionNativeAdapterV1Test {
         PriceChartIndicatorV1.KDJ,
         request -> {
           captured.set(request);
-          return PriceChartProjectionPreviewTransportV1.calculateJson(request);
+          return PriceChartProjectionPreviewTransportV1.calculate(request);
         });
-    assertTrue(captured.get().contains("\"startInclusive\":20,\"endExclusive\":30"));
-    assertTrue(captured.get().contains("\"indicator\":\"KDJ\""));
+    assertEquals(
+        SxbPriceChartProjectionsRequestV1KindV1.RenderSeriesBuildVisible, captured.get().getTag());
+    assertEquals(20, captured.get().getStartInclusive());
+    assertEquals(30, captured.get().getEndExclusive());
+    assertEquals("KDJ", captured.get().getIndicator());
   }
 
   @Test
@@ -284,31 +310,40 @@ class PriceChartProjectionNativeAdapterV1Test {
   void rejectsMalformedOrSemanticallyInconsistentNativeResponses() {
     List<PriceChartProjectedSeriesV1.SampleV1> samples =
         Collections.singletonList(new PriceChartProjectedSeriesV1.SampleV1(1L, 0L, 10L));
-    List<String> malformed =
-        Arrays.asList(
-            "null",
-            "{}",
-            "{\"schemaVersion\":1,\"schemaVersion\":1,\"status\":\"CALCULATED\","
-                + "\"operation\":\"PROJECTED_SERIES\",\"diagnosticCode\":null,"
-                + "\"result\":{\"kind\":\"PROJECTED_SERIES\",\"candles\":[]}}",
-            "{\"schemaVersion\":2,\"status\":\"CALCULATED\","
-                + "\"operation\":\"PROJECTED_SERIES\",\"diagnosticCode\":null,"
-                + "\"result\":{\"kind\":\"PROJECTED_SERIES\",\"candles\":[]}}",
-            "{\"schemaVersion\":1,\"status\":\"CALCULATED\","
-                + "\"operation\":\"VIEWPORT_INITIAL\",\"diagnosticCode\":null,"
-                + "\"result\":{\"kind\":\"PROJECTED_SERIES\",\"candles\":[]}}",
-            "{\"schemaVersion\":1,\"status\":\"CALCULATED\","
-                + "\"operation\":\"PROJECTED_SERIES\",\"diagnosticCode\":null,"
-                + "\"result\":{\"kind\":\"PROJECTED_SERIES\",\"candles\":[],\"extra\":1}}",
-            "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                + "\"operation\":\"PROJECTED_SERIES\","
-                + "\"diagnosticCode\":\"SXB-PRICE-CHART-PROJECTION-ORDER\","
-                + "\"result\":{}}",
-            "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                + "\"operation\":\"PROJECTED_SERIES\","
-                + "\"diagnosticCode\":\"SXB-UNKNOWN\",\"result\":null}",
-            "{");
-    for (String response : malformed) {
+    SxbPriceChartProjectionsResultViewV1T projected = new SxbPriceChartProjectionsResultViewV1T();
+    projected.setKind(SxbPriceChartProjectionsResultViewV1KindV1.ProjectedSeries);
+    projected.setCandles(new sxb.protocol.SxbPriceChartProjectionsCandleViewV1T[0]);
+    ResponseEnvelopeV1T schemaMismatch =
+        projectionEnvelope("PROJECTED_SERIES", LiveStatus.CALCULATED, null, projected);
+    schemaMismatch.setSchemaVersion(2L);
+    ResponseEnvelopeV1T wrongOperation =
+        projectionEnvelope("VIEWPORT_INITIAL", LiveStatus.CALCULATED, null, projected);
+    ResponseEnvelopeV1T wrongKind =
+        projectionEnvelope("PROJECTED_SERIES", LiveStatus.CALCULATED, null, projected);
+    projectionPayload(wrongKind)
+        .getResult()
+        .setKind(SxbPriceChartProjectionsResultViewV1KindV1.Viewport);
+    ResponseEnvelopeV1T missingCandles =
+        projectionEnvelope("PROJECTED_SERIES", LiveStatus.CALCULATED, null, projected);
+    projectionPayload(missingCandles).getResult().setCandles(null);
+    ResponseEnvelopeV1T wrongStatus =
+        projectionEnvelope("PROJECTED_SERIES", LiveStatus.ERROR, null, projected);
+    ResponseEnvelopeV1T unknownDiagnostic =
+        projectionEnvelope("PROJECTED_SERIES", LiveStatus.INVALID_INPUT, "SXB-UNKNOWN", null);
+    ResponseEnvelopeV1T missingDiagnostic =
+        projectionEnvelope("PROJECTED_SERIES", LiveStatus.INVALID_INPUT, null, null);
+    ResponseEnvelopeV1T[] malformed = {
+      null,
+      new ResponseEnvelopeV1T(),
+      schemaMismatch,
+      wrongOperation,
+      wrongKind,
+      missingCandles,
+      wrongStatus,
+      unknownDiagnostic,
+      missingDiagnostic
+    };
+    for (ResponseEnvelopeV1T response : malformed) {
       assertThrows(
           IllegalStateException.class,
           () ->
@@ -317,24 +352,45 @@ class PriceChartProjectionNativeAdapterV1Test {
                   Collections.<PriceChartProjectedSeriesV1.ExtremumV1>emptyList(),
                   PriceChartPeriodV1.DAY,
                   1,
-                  request -> response),
-          response);
+                  request -> response));
     }
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            PriceChartProjectionNativeAdapterV1.projectedSeries(
+                samples,
+                Collections.<PriceChartProjectedSeriesV1.ExtremumV1>emptyList(),
+                PriceChartPeriodV1.DAY,
+                1,
+                request ->
+                    projectionEnvelope(
+                        "PROJECTED_SERIES",
+                        LiveStatus.INVALID_INPUT,
+                        "SXB-PRICE-CHART-PROJECTION-ORDER",
+                        null)));
 
+    SxbPriceChartProjectionsResultViewV1T viewport = new SxbPriceChartProjectionsResultViewV1T();
+    viewport.setKind(SxbPriceChartProjectionsResultViewV1KindV1.Viewport);
+    viewport.setTotalPoints(10);
+    viewport.setConfiguredVisiblePoints(10);
+    viewport.setVisiblePointCount(10);
+    viewport.setStartIndex(1);
+    viewport.setEndExclusive(10);
+    viewport.setAtLatest(true);
+    viewport.setCanPanOlder(true);
     assertThrows(
         IllegalStateException.class,
         () ->
             PriceChartProjectionNativeAdapterV1.viewportInitial(
                 10,
                 request ->
-                    success(
-                        "VIEWPORT_INITIAL",
-                        "VIEWPORT",
-                        "{\"kind\":\"VIEWPORT\",\"totalPoints\":10,"
-                            + "\"configuredVisiblePoints\":10,\"visiblePointCount\":10,"
-                            + "\"startIndex\":1,\"endExclusive\":10,\"atLatest\":true,"
-                            + "\"canPanOlder\":true,\"canPanNewer\":false,"
-                            + "\"canZoomIn\":false,\"canZoomOut\":false}")));
+                    projectionEnvelope("VIEWPORT_INITIAL", LiveStatus.CALCULATED, null, viewport)));
+
+    SxbPriceChartProjectionsResultViewV1T priceRange = new SxbPriceChartProjectionsResultViewV1T();
+    priceRange.setKind(SxbPriceChartProjectionsResultViewV1KindV1.PriceRange);
+    priceRange.setMinimum(10L);
+    priceRange.setMaximum(20L);
+    priceRange.setSpan(11L);
     assertThrows(
         IllegalStateException.class,
         () ->
@@ -343,11 +399,17 @@ class PriceChartProjectionNativeAdapterV1Test {
                 10L,
                 20L,
                 request ->
-                    success(
-                        "PRICE_VIEWPORT_APPLY",
-                        "PRICE_RANGE",
-                        "{\"kind\":\"PRICE_RANGE\",\"minimum\":10,"
-                            + "\"maximum\":20,\"span\":11}")));
+                    projectionEnvelope(
+                        "PRICE_VIEWPORT_APPLY", LiveStatus.CALCULATED, null, priceRange)));
+
+    SxbPriceChartProjectionsResultViewV1T render = new SxbPriceChartProjectionsResultViewV1T();
+    render.setKind(SxbPriceChartProjectionsResultViewV1KindV1.RenderSeries);
+    render.setCloses(new long[] {100L, 101L});
+    render.setMinimumRaw(100L);
+    render.setMaximumRaw(101L);
+    render.setRenderMinimumRaw(50L);
+    render.setRenderMaximumRaw(151L);
+    render.setPriceSpanRaw(101L);
     assertThrows(
         IllegalStateException.class,
         () ->
@@ -355,17 +417,8 @@ class PriceChartProjectionNativeAdapterV1Test {
                 sequentialCandles(2),
                 PriceChartIndicatorV1.MACD,
                 request ->
-                    success(
-                        "RENDER_SERIES_BUILD",
-                        "RENDER_SERIES",
-                        "{\"kind\":\"RENDER_SERIES\",\"closes\":[100,101],"
-                            + "\"movingAverage5\":[null,null],"
-                            + "\"movingAverage10\":[null,null],"
-                            + "\"movingAverage20\":[null,null],"
-                            + "\"macd\":null,\"kdj\":null,"
-                            + "\"minimumRaw\":100,\"maximumRaw\":101,"
-                            + "\"renderMinimumRaw\":50,\"renderMaximumRaw\":151,"
-                            + "\"priceSpanRaw\":101}")));
+                    projectionEnvelope(
+                        "RENDER_SERIES_BUILD", LiveStatus.CALCULATED, null, render)));
   }
 
   @Test
@@ -382,26 +435,34 @@ class PriceChartProjectionNativeAdapterV1Test {
         IllegalStateException.class,
         () -> PriceChartProjectionNativeAdapterV1.viewportInitial(10, request -> null));
     assertThrows(NullPointerException.class, () -> PriceChartProjectionTransportV1.bind(null));
-
-    PriceChartProjectionStrictJsonParserV1.parseObject("{\"value\":null}");
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> PriceChartProjectionStrictJsonParserV1.parseObject("{\"a\":1,\"a\":1}"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> PriceChartProjectionStrictJsonParserV1.parseObject("{\"a\":1.0}"));
-    assertThrows(
-        IllegalArgumentException.class,
-        () -> PriceChartProjectionStrictJsonParserV1.parseObject("{\"a\":1} trailing"));
   }
 
-  private static String success(String operation, String kind, String resultBody) {
-    assertTrue(resultBody.contains("\"kind\":\"" + kind + "\""));
-    return "{\"schemaVersion\":1,\"status\":\"CALCULATED\",\"operation\":\""
-        + operation
-        + "\",\"diagnosticCode\":null,\"result\":"
-        + resultBody
-        + "}";
+  private static ResponseEnvelopeV1T projectionEnvelope(
+      String operation,
+      int status,
+      String diagnosticCode,
+      SxbPriceChartProjectionsResultViewV1T view) {
+    ResponseEnvelopeV1T response = new ResponseEnvelopeV1T();
+    response.setSchemaVersion(1L);
+    response.setOperation(LiveOperation.CALCULATE_PRICE_CHART_PROJECTION);
+    response.setStatus(status);
+    response.setDiagnosticCode(diagnosticCode);
+    if (view != null) {
+      SxbOp136CalculatePriceChartProjectionResultV1T payload =
+          new SxbOp136CalculatePriceChartProjectionResultV1T();
+      payload.setOperation(operation);
+      payload.setResult(view);
+      OperationResultHighUnion union = new OperationResultHighUnion();
+      union.setType(OperationResultHigh.SxbOp136CalculatePriceChartProjectionResultV1);
+      union.setValue(payload);
+      response.setHighResult(union);
+    }
+    return response;
+  }
+
+  private static SxbOp136CalculatePriceChartProjectionResultV1T projectionPayload(
+      ResponseEnvelopeV1T response) {
+    return (SxbOp136CalculatePriceChartProjectionResultV1T) response.getHighResult().getValue();
   }
 
   private static List<PriceChartProjectedSeriesV1.CandleV1> dailyCandles(int count) {

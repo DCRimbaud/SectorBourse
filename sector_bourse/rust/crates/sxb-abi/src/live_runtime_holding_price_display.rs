@@ -25,6 +25,7 @@ struct HoldingPriceResult {
 }
 
 impl HoldingPriceResult {
+    #[cfg(test)]
     fn invalid(diagnostic_code: &'static str) -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
@@ -35,6 +36,20 @@ impl HoldingPriceResult {
     }
 }
 
+fn format_typed(request: HoldingPriceRequest) -> HoldingPriceResult {
+    let serialize = |value: HoldingPriceResult| value;
+    serialize(HoldingPriceResult {
+        schema_version: SCHEMA_VERSION,
+        status: "FORMATTED",
+        text: Some(holding_average_cost_price_text(
+            request.signed_cost_minor,
+            request.signed_units,
+        )),
+        diagnostic_code: None,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn format_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(HoldingPriceResult::invalid("SXB-HOLDING-PRICE-CAPACITY"));
@@ -54,11 +69,19 @@ pub(crate) fn format_json(source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 fn serialize(result: HoldingPriceResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"text\":null,\"diagnosticCode\":\"SXB-HOLDING-PRICE-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_holding_price_display.rs
+#[path = "wire_generated/live_runtime_holding_price_display.rs"]
+mod _sxb_wire_generated_live_runtime_holding_price_display;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_holding_price_display::*;
+// @sxb-wire-bindings-end live_runtime_holding_price_display.rs
 
 #[cfg(test)]
 mod tests {

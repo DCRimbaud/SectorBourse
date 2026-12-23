@@ -20,33 +20,88 @@
 //! SXB-RUST-FILE-HEADER:END
 
 use super::{
-    create_restored_committed_handle, guarded, restore_committed_state_parts, run_handle,
-    runtime_failure, CommittedStateRestoreParts, LiveCommittedStateV1, LiveFailure,
-    LiveHandleResponse, Observation,
+    create_restored_committed_handle, restore_committed_state_binary_parts, run_handle,
+    runtime_failure, CommittedStateBinaryRestoreParts, LiveCommittedStateV1, LiveFailure,
+    Observation,
 };
+#[cfg(test)]
+use super::{guarded, LiveHandleResponse};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, value::RawValue};
-use sxb_application::{encode_live_market_state, pending_public_events::PublicEventStoreV1};
+#[cfg(test)]
+use serde_json::json;
+use sxb_application::{
+    encode_live_cash_stock_snapshot_binary, encode_live_market_state_binary,
+    pending_public_events::PublicEventStoreV1, CampaignStartConfigurationV1,
+};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_corporate::{
-    encode_company_catalog, encode_company_day_snapshot, encode_dividend_runtime_snapshot,
+    encode_company_catalog_binary, encode_company_day_snapshot_binary,
+    encode_dividend_runtime_snapshot_binary,
 };
-use sxb_funds::encode_fund_runtime_snapshot;
-use sxb_products::{encode_commodity_quotes, encode_product_catalog};
-use sxb_settlement::{encode_termination_event_snapshot, encode_termination_store_snapshot};
+use sxb_funds::encode_fund_runtime_snapshot_binary;
+use sxb_products::{encode_commodity_quotes_binary, encode_product_catalog_binary};
+use sxb_settlement::{
+    encode_termination_event_snapshot_binary, encode_termination_store_snapshot_binary,
+};
 use sxb_snapshot_vnext::{
-    decode_single_key_snapshot_text, encode_single_key_snapshot, SingleKeySnapshotMetadata,
-    SINGLE_KEY_SCHEMA_VERSION, SINGLE_KEY_SNAPSHOT_KEY, SINGLE_KEY_TEXT_PREFIX,
+    decode_single_key_snapshot, encode_single_key_snapshot, DecodedSingleKeySnapshot,
+    SingleKeySnapshotMetadata, SINGLE_KEY_SCHEMA_VERSION, SINGLE_KEY_SNAPSHOT_KEY,
 };
+#[cfg(test)]
+use sxb_snapshot_vnext::{decode_single_key_snapshot_text, SINGLE_KEY_TEXT_PREFIX};
 
 /// 外层单 key envelope 之后的状态文档 schema 版本。
-pub(crate) const COMMITTED_SNAPSHOT_SCHEMA_VERSION: u32 = 1;
+pub(crate) const COMMITTED_SNAPSHOT_SCHEMA_VERSION: u32 = 2;
 /// 当前构建可接受的单 key 状态文档 build 标识。
 pub(crate) const LIVE_COMMITTED_SNAPSHOT_BUILD_ID: &str = concat!(
     "sector-bourse-core-",
     env!("CARGO_PKG_VERSION"),
-    "-committed-snapshot-v1"
+    "-committed-snapshot-v2"
 );
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct RestoreCommittedSnapshotRequest {
+    pub(super) snapshot_envelope: Vec<u8>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CommittedSnapshotExportResult {
+    pub(super) snapshot_envelope: Vec<u8>,
+    pub(super) snapshot_key: String,
+    pub(super) build_id: String,
+    pub(super) state_schema_version: u32,
+    pub(super) envelope_schema_version: u32,
+    pub(super) committed_state_hash: String,
+    pub(super) sequence: u64,
+    pub(super) state_len: u64,
+    pub(super) compressed_len: u64,
+    pub(super) envelope_len: u64,
+    pub(super) state_sha256: String,
+    pub(super) compressed_sha256: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RestoreCommittedSnapshotResult {
+    pub(super) snapshot_key: String,
+    pub(super) build_id: String,
+    pub(super) state_schema_version: u32,
+    pub(super) envelope_schema_version: u32,
+    pub(super) committed_state_hash: String,
+    pub(super) sequence: u64,
+    pub(super) state_len: u64,
+    pub(super) compressed_len: u64,
+    pub(super) envelope_len: u64,
+    pub(super) state_sha256: String,
+    pub(super) compressed_sha256: String,
+}
+
+#[cfg(any())]
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CommittedSnapshotDocument {
@@ -68,6 +123,27 @@ struct CommittedSnapshotDocument {
     campaign_start_configuration: Option<Box<RawValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     public_events: Option<Box<RawValue>>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CommittedSnapshotBinaryDocument {
+    schema_version: u32,
+    observation: CommittedSnapshotObservation,
+    primary_instrument_id: Option<String>,
+    bootstrap_hash: Option<String>,
+    runtime_snapshot: Vec<u8>,
+    market_state_snapshot: Vec<u8>,
+    product_catalog_snapshot: Option<Vec<u8>>,
+    product_quote_snapshot: Option<Vec<u8>>,
+    fund_runtime_snapshot: Option<Vec<u8>>,
+    dividend_runtime_snapshot: Option<Vec<u8>>,
+    company_day_snapshot: Option<Vec<u8>>,
+    company_catalog_snapshot: Option<Vec<u8>>,
+    termination_events_snapshot: Option<Vec<u8>>,
+    termination_store_snapshot: Option<Vec<u8>>,
+    campaign_start_configuration_snapshot: Option<Vec<u8>>,
+    pub(super) public_events_snapshot: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -95,6 +171,7 @@ fn canonical_failure(label: &str, error: impl std::fmt::Display) -> LiveFailure 
     LiveFailure::diagnostic("SXB-LIVE-CANONICAL", format!("{label}: {error}"))
 }
 
+#[cfg(any())]
 fn parse_raw(
     source: String,
     code: &'static str,
@@ -105,6 +182,7 @@ fn parse_raw(
     })
 }
 
+#[cfg(any())]
 fn encode_committed_document(
     committed: &LiveCommittedStateV1,
     observation: &Observation,
@@ -221,9 +299,19 @@ fn encode_committed_document(
     let campaign_start_configuration = committed
         .campaign_start_configuration
         .as_ref()
-        .map(|configuration| {
+        .map(CampaignStartConfigurationV1::encode_binary)
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-CANONICAL",
+                format!("campaign start configuration encoding: {error}"),
+            )
+        })?
+        .map(|bytes| {
             parse_raw(
-                configuration.canonical_json().to_owned(),
+                String::from_utf8(bytes).map_err(|error| {
+                    LiveFailure::diagnostic("SXB-LIVE-CANONICAL", error.to_string())
+                })?,
                 "SXB-LIVE-SNAPSHOT",
                 "campaign start configuration",
             )
@@ -287,6 +375,178 @@ fn encode_committed_document(
         .map_err(|error| canonical_failure("committed snapshot document", error))
 }
 
+fn encode_committed_binary_document(
+    committed: &LiveCommittedStateV1,
+    observation: &Observation,
+) -> Result<Vec<u8>, LiveFailure> {
+    if i64::try_from(observation.sequence).is_err() {
+        return Err(canonical_failure(
+            "committed snapshot sequence",
+            "sequence exceeds signed long range",
+        ));
+    }
+    let local_tick = u32::try_from(observation.tick)
+        .map_err(|error| canonical_failure("committed snapshot observation", error))?;
+    let runtime = committed
+        .runtime
+        .capture_snapshot()
+        .map_err(|error| runtime_failure(error, None))?;
+    let runtime_snapshot = encode_live_cash_stock_snapshot_binary(&runtime)
+        .map_err(|error| canonical_failure("runtime snapshot", error))?;
+    let market_state_snapshot =
+        encode_live_market_state_binary(&committed.market).map_err(|error| {
+            LiveFailure::diagnostic("SXB-LIVE-MARKET", format!("snapshot market state: {error}"))
+        })?;
+    let product_catalog_snapshot = committed
+        .product_catalog
+        .as_deref()
+        .map(|value| encode_product_catalog_binary(value.snapshot.catalog()))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-PRODUCT-CATALOG",
+                format!("snapshot catalog: {error}"),
+            )
+        })?;
+    let product_quote_snapshot = committed
+        .product_quotes
+        .as_deref()
+        .map(|value| encode_commodity_quotes_binary(&value.snapshot))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-PRODUCT-QUOTE",
+                format!("snapshot product quotes: {error}"),
+            )
+        })?;
+    let fund_runtime_snapshot = committed
+        .fund_runtime
+        .as_deref()
+        .map(|value| encode_fund_runtime_snapshot_binary(&value.owner))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic("SXB-LIVE-FUND", format!("snapshot fund runtime: {error}"))
+        })?;
+    let dividend_runtime_snapshot = committed
+        .dividend_runtime
+        .as_deref()
+        .map(|value| encode_dividend_runtime_snapshot_binary(&value.owner))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-DIVIDEND",
+                format!("snapshot dividend runtime: {error}"),
+            )
+        })?;
+    let company_day_snapshot = committed
+        .company_day
+        .as_deref()
+        .map(|value| {
+            value.domain.capture_snapshot().map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("snapshot company day: {error}"),
+                )
+            })
+        })
+        .transpose()?
+        .map(|snapshot| encode_company_day_snapshot_binary(&snapshot))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-COMPANY-DAY",
+                format!("snapshot company day encoding: {error}"),
+            )
+        })?;
+    let company_catalog_snapshot = committed
+        .company_day
+        .as_deref()
+        .map(|value| encode_company_catalog_binary(value.domain.lifecycle().catalog()))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-COMPANY-LIFECYCLE",
+                format!("snapshot company catalog: {error}"),
+            )
+        })?;
+    let termination_events_snapshot = committed
+        .termination_events
+        .as_deref()
+        .map(|value| encode_termination_event_snapshot_binary(&value.snapshot))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-TERMINATION",
+                format!("snapshot termination events: {error}"),
+            )
+        })?;
+    let termination_store_snapshot = committed
+        .termination_store
+        .as_deref()
+        .map(|value| encode_termination_store_snapshot_binary(value.workflow.store_snapshot()))
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-TERMINATION",
+                format!("snapshot termination store: {error}"),
+            )
+        })?;
+    let campaign_start_configuration_snapshot = committed
+        .campaign_start_configuration
+        .as_ref()
+        .map(CampaignStartConfigurationV1::encode_binary)
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-CANONICAL",
+                format!("snapshot campaign start configuration: {error}"),
+            )
+        })?;
+    let public_events_snapshot = committed
+        .public_events
+        .as_deref()
+        .map(PublicEventStoreV1::encode_binary)
+        .transpose()
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-PUBLIC-EVENT",
+                format!("snapshot public events: {error}"),
+            )
+        })?;
+    let document = CommittedSnapshotBinaryDocument {
+        schema_version: COMMITTED_SNAPSHOT_SCHEMA_VERSION,
+        observation: CommittedSnapshotObservation {
+            sequence: observation.sequence,
+            generation: observation.generation.clone(),
+            day_id: observation.day_id,
+            local_tick,
+            ledger_tick: observation.ledger_tick,
+            committed_state_hash: observation.state_hash.clone(),
+        },
+        primary_instrument_id: committed.primary_instrument_id.clone(),
+        bootstrap_hash: committed.bootstrap_hash.clone(),
+        runtime_snapshot,
+        market_state_snapshot,
+        product_catalog_snapshot,
+        product_quote_snapshot,
+        fund_runtime_snapshot,
+        dividend_runtime_snapshot,
+        company_day_snapshot,
+        company_catalog_snapshot,
+        termination_events_snapshot,
+        termination_store_snapshot,
+        campaign_start_configuration_snapshot,
+        public_events_snapshot,
+    };
+    encode_binary_snapshot(
+        BinarySnapshotKind::CommittedState,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| canonical_failure("committed snapshot state document", error))
+}
+
+#[cfg(test)]
 fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, LiveFailure> {
     if !source.starts_with(SINGLE_KEY_TEXT_PREFIX) {
         return Err(snapshot_failure(
@@ -296,6 +556,20 @@ fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, L
     }
     let decoded = decode_single_key_snapshot_text(source)
         .map_err(|error| snapshot_failure("single-key snapshot envelope", error))?;
+    decode_committed_snapshot_decoded(decoded)
+}
+
+fn decode_committed_snapshot_envelope(
+    source: &[u8],
+) -> Result<DecodedCommittedSnapshot, LiveFailure> {
+    let decoded = decode_single_key_snapshot(source)
+        .map_err(|error| snapshot_failure("single-key snapshot envelope", error))?;
+    decode_committed_snapshot_decoded(decoded)
+}
+
+fn decode_committed_snapshot_decoded(
+    decoded: DecodedSingleKeySnapshot,
+) -> Result<DecodedCommittedSnapshot, LiveFailure> {
     if decoded.metadata().schema_version() != SINGLE_KEY_SCHEMA_VERSION {
         return Err(snapshot_failure(
             "single-key snapshot envelope",
@@ -312,10 +586,12 @@ fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, L
             ),
         ));
     }
-    let state_text = std::str::from_utf8(decoded.state())
-        .map_err(|error| canonical_failure("committed snapshot state encoding", error))?;
-    let document: CommittedSnapshotDocument = serde_json::from_str(state_text)
-        .map_err(|error| canonical_failure("committed snapshot state document", error))?;
+    let document: CommittedSnapshotBinaryDocument = decode_binary_snapshot(
+        BinarySnapshotKind::CommittedState,
+        decoded.state(),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| canonical_failure("committed snapshot state document", error))?;
     if document.schema_version != COMMITTED_SNAPSHOT_SCHEMA_VERSION {
         return Err(canonical_failure(
             "committed snapshot state document",
@@ -325,37 +601,27 @@ fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, L
             ),
         ));
     }
-    let canonical_document = serde_json::to_vec(&document)
-        .map_err(|error| canonical_failure("committed snapshot state document", error))?;
-    if canonical_document.as_slice() != decoded.state() {
-        return Err(canonical_failure(
-            "committed snapshot state document",
-            "state document is not canonical JSON",
-        ));
-    }
 
-    let parts = CommittedStateRestoreParts {
-        runtime_snapshot_json: document.runtime.get(),
-        market_state_json: Some(document.market.get()),
+    let parts = CommittedStateBinaryRestoreParts {
+        runtime_snapshot: &document.runtime_snapshot,
+        market_state_snapshot: &document.market_state_snapshot,
         primary_instrument_id: document.primary_instrument_id.as_deref(),
         bootstrap_hash: document.bootstrap_hash.as_deref(),
         committed_state_hash: Some(document.observation.committed_state_hash.as_str()),
-        product_catalog_json: document.product_catalog.as_deref().map(RawValue::get),
-        product_quote_json: document.product_quotes.as_deref().map(RawValue::get),
-        fund_runtime_json: document.fund_runtime.as_deref().map(RawValue::get),
-        dividend_runtime_json: document.dividend_runtime.as_deref().map(RawValue::get),
-        company_day_json: document.company_day.as_deref().map(RawValue::get),
-        company_lifecycle_json: None,
-        company_catalog_json: document.company_catalog.as_deref().map(RawValue::get),
-        termination_events_json: document.termination_events.as_deref().map(RawValue::get),
-        termination_store_json: document.termination_store.as_deref().map(RawValue::get),
-        campaign_start_configuration_json: document
-            .campaign_start_configuration
-            .as_deref()
-            .map(RawValue::get),
-        public_events_json: document.public_events.as_deref().map(RawValue::get),
+        product_catalog_snapshot: document.product_catalog_snapshot.as_deref(),
+        product_quote_snapshot: document.product_quote_snapshot.as_deref(),
+        fund_runtime_snapshot: document.fund_runtime_snapshot.as_deref(),
+        dividend_runtime_snapshot: document.dividend_runtime_snapshot.as_deref(),
+        company_day_snapshot: document.company_day_snapshot.as_deref(),
+        company_catalog_snapshot: document.company_catalog_snapshot.as_deref(),
+        termination_events_snapshot: document.termination_events_snapshot.as_deref(),
+        termination_store_snapshot: document.termination_store_snapshot.as_deref(),
+        campaign_start_configuration_snapshot: document
+            .campaign_start_configuration_snapshot
+            .as_deref(),
+        public_events_snapshot: document.public_events_snapshot.as_deref(),
     };
-    let committed = restore_committed_state_parts(&parts)?;
+    let committed = restore_committed_state_binary_parts(&parts)?;
     let actual_observation =
         super::committed_observation(&committed, document.observation.sequence)?;
     if actual_observation.generation != document.observation.generation
@@ -375,8 +641,8 @@ fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, L
             "sequence exceeds signed long range",
         ));
     }
-    let rebuilt = encode_committed_document(&committed, &actual_observation)?;
-    if rebuilt.as_bytes() != decoded.state() {
+    let rebuilt = encode_committed_binary_document(&committed, &actual_observation)?;
+    if rebuilt.as_slice() != decoded.state() {
         return Err(canonical_failure(
             "committed snapshot state document",
             "re-encoded committed state differs from the decoded state",
@@ -389,17 +655,98 @@ fn decode_committed_snapshot(source: &str) -> Result<DecodedCommittedSnapshot, L
     })
 }
 
+fn export_result(
+    envelope: Vec<u8>,
+    metadata: &SingleKeySnapshotMetadata,
+    observation: &Observation,
+) -> CommittedSnapshotExportResult {
+    CommittedSnapshotExportResult {
+        snapshot_envelope: envelope,
+        snapshot_key: SINGLE_KEY_SNAPSHOT_KEY.to_owned(),
+        build_id: LIVE_COMMITTED_SNAPSHOT_BUILD_ID.to_owned(),
+        state_schema_version: COMMITTED_SNAPSHOT_SCHEMA_VERSION,
+        envelope_schema_version: SINGLE_KEY_SCHEMA_VERSION,
+        committed_state_hash: observation.state_hash.clone(),
+        sequence: observation.sequence,
+        state_len: metadata.state_len(),
+        compressed_len: metadata.compressed_len(),
+        envelope_len: metadata.envelope_len(),
+        state_sha256: metadata.state_sha256_hex().to_owned(),
+        compressed_sha256: metadata.compressed_sha256_hex().to_owned(),
+    }
+}
+
+fn restore_result(
+    metadata: &SingleKeySnapshotMetadata,
+    observation: &Observation,
+) -> RestoreCommittedSnapshotResult {
+    RestoreCommittedSnapshotResult {
+        snapshot_key: SINGLE_KEY_SNAPSHOT_KEY.to_owned(),
+        build_id: LIVE_COMMITTED_SNAPSHOT_BUILD_ID.to_owned(),
+        state_schema_version: COMMITTED_SNAPSHOT_SCHEMA_VERSION,
+        envelope_schema_version: SINGLE_KEY_SCHEMA_VERSION,
+        committed_state_hash: observation.state_hash.clone(),
+        sequence: observation.sequence,
+        state_len: metadata.state_len(),
+        compressed_len: metadata.compressed_len(),
+        envelope_len: metadata.envelope_len(),
+        state_sha256: metadata.state_sha256_hex().to_owned(),
+        compressed_sha256: metadata.compressed_sha256_hex().to_owned(),
+    }
+}
+
+pub(crate) fn op_120_export_committed_snapshot_live_typed(
+    handle_id: u64,
+    _request: super::EmptyTypedRequest,
+) -> Result<(Observation, &'static str, CommittedSnapshotExportResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        let state_document = encode_committed_binary_document(&entry.committed, &observation)?;
+        let encoded = encode_single_key_snapshot(LIVE_COMMITTED_SNAPSHOT_BUILD_ID, &state_document)
+            .map_err(|error| snapshot_failure("single-key snapshot encoding", error))?;
+        let result = export_result(
+            encoded.envelope().to_vec(),
+            encoded.metadata(),
+            &observation,
+        );
+        Ok((observation, "COMMITTED_SNAPSHOT", result))
+    })
+}
+
+pub(crate) fn op_121_restore_committed_snapshot_live_typed(
+    _handle_id: u64,
+    request: RestoreCommittedSnapshotRequest,
+) -> Result<
+    (
+        u64,
+        Observation,
+        &'static str,
+        RestoreCommittedSnapshotResult,
+    ),
+    LiveFailure,
+> {
+    let decoded = decode_committed_snapshot_envelope(&request.snapshot_envelope)?;
+    let DecodedCommittedSnapshot {
+        committed,
+        observation: expected_observation,
+        metadata,
+    } = decoded;
+    let (handle_id, observation) =
+        create_restored_committed_handle(committed, expected_observation)?;
+    let result = restore_result(&metadata, &observation);
+    Ok((handle_id, observation, "RESTORED", result))
+}
+
 /// 导出完整已提交状态的单个 `sector_bourse.save` 不透明文本。
+#[cfg(test)]
 pub(crate) fn export_committed_snapshot(handle_id: u64) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
             let observation = entry.observation()?;
-            let state_document = encode_committed_document(&entry.committed, &observation)?;
-            let encoded = encode_single_key_snapshot(
-                LIVE_COMMITTED_SNAPSHOT_BUILD_ID,
-                state_document.as_bytes(),
-            )
-            .map_err(|error| snapshot_failure("single-key snapshot encoding", error))?;
+            let state_document = encode_committed_binary_document(&entry.committed, &observation)?;
+            let encoded =
+                encode_single_key_snapshot(LIVE_COMMITTED_SNAPSHOT_BUILD_ID, &state_document)
+                    .map_err(|error| snapshot_failure("single-key snapshot encoding", error))?;
             let text = encoded
                 .to_storage_string()
                 .map_err(|error| snapshot_failure("single-key snapshot text", error))?;
@@ -434,6 +781,7 @@ pub(crate) fn export_committed_snapshot(handle_id: u64) -> String {
 }
 
 /// 从 ABI120 导出的不透明文本原子恢复一个新的 committed handle。
+#[cfg(test)]
 pub(crate) fn restore_committed_snapshot(source: &str) -> String {
     guarded(None, || {
         let decoded = match decode_committed_snapshot(source) {
@@ -467,14 +815,21 @@ pub(crate) fn restore_committed_snapshot(source: &str) -> String {
     })
 }
 
+// @sxb-wire-bindings-begin live_committed_snapshot.rs
+#[path = "wire_generated/live_committed_snapshot.rs"]
+mod _sxb_wire_generated_live_committed_snapshot;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_committed_snapshot::*;
+// @sxb-wire-bindings-end live_committed_snapshot.rs
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::Value;
     use sxb_products::{
-        encode_product_catalog, CommodityKeyV1, CommodityListingPolicyV1, CommodityObservationV1,
-        CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
+        encode_product_catalog_binary, CommodityKeyV1, CommodityListingPolicyV1,
+        CommodityObservationV1, CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
     };
     use sxb_snapshot_vnext::{
         decode_single_key_snapshot_text, encode_single_key_snapshot_string, SINGLE_KEY_TEXT_PREFIX,
@@ -596,9 +951,13 @@ mod tests {
     }
 
     fn encode_document(
-        document: &CommittedSnapshotDocument,
+        document: &CommittedSnapshotBinaryDocument,
     ) -> Result<String, Box<dyn std::error::Error>> {
-        let bytes = serde_json::to_vec(document)?;
+        let bytes = encode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
         Ok(encode_single_key_snapshot_string(
             LIVE_COMMITTED_SNAPSHOT_BUILD_ID,
             &bytes,
@@ -907,8 +1266,11 @@ mod tests {
         let (_, valid_text) = export(handle)?;
         let decoded = decode_single_key_snapshot_text(&valid_text)?;
         let state_bytes = decoded.state().to_vec();
-        let state_text = std::str::from_utf8(decoded.state())?;
-        let document: CommittedSnapshotDocument = serde_json::from_slice(decoded.state())?;
+        let document: CommittedSnapshotBinaryDocument = decode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            decoded.state(),
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
         let valid_envelope = storage_decode(&valid_text)?;
 
         let mut candidates = Vec::new();
@@ -978,14 +1340,12 @@ mod tests {
         primary_drift.primary_instrument_id = Some("equity:missing".to_owned());
         candidates.push(("primary instrument drift", encode_document(&primary_drift)?));
 
-        let noncanonical = state_text.replacen("{\"schemaVersion\":", "{ \"schemaVersion\":", 1);
-        assert_ne!(noncanonical, state_text);
+        let mut tampered_state = decoded.state().to_vec();
+        let last = tampered_state.last_mut().ok_or("state document is empty")?;
+        *last ^= 0xff;
         candidates.push((
-            "noncanonical state document",
-            encode_single_key_snapshot_string(
-                LIVE_COMMITTED_SNAPSHOT_BUILD_ID,
-                noncanonical.as_bytes(),
-            )?,
+            "tampered state document",
+            encode_single_key_snapshot_string(LIVE_COMMITTED_SNAPSHOT_BUILD_ID, &tampered_state)?,
         ));
 
         for (label, candidate) in candidates {
@@ -1021,7 +1381,7 @@ mod tests {
         let venue =
             ExchangeVenuePolicyV1::new("sector-bourse".to_owned(), "core".to_owned(), Vec::new())?;
         let mut registry = CommodityRegistryV1::new(policy, venue);
-        for index in 0..24_000_u32 {
+        for index in 0..48_000_u32 {
             registry.observe(CommodityObservationV1::new(
                 CommodityKeyV1::new("vanilla".to_owned(), format!("item-{index:05}"))?,
                 0,
@@ -1040,14 +1400,14 @@ mod tests {
             )?)?;
         }
         let catalog = ProductCatalogV1::new(registry, Vec::new())?;
-        let catalog_json = encode_product_catalog(&catalog)?;
+        let catalog_snapshot = encode_product_catalog_binary(&catalog)?;
         let installed = dispatch(
             handle,
             crate::LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG,
             &json!({
                 "expectedGeneration": "0000000001",
                 "expectedSequence": 0,
-                "catalogJson": catalog_json
+                "catalogSnapshot": catalog_snapshot
             })
             .to_string(),
         )?;

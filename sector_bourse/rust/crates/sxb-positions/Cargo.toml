@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 sha2.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sxb-canonical.workspace = true
 sxb-orders.workspace = true

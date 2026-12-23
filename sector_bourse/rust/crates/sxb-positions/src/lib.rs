@@ -4,11 +4,14 @@
 
 #![deny(missing_docs)]
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_orders::PositionLotV1;
 
 const STATE_HASH_DOMAIN: &str = "SECTOR_BOURSE_RUNTIME_POSITION_SNAPSHOT_V1";
@@ -665,6 +668,126 @@ pub fn decode_position_snapshot(source: &str) -> Result<RuntimePositionSnapshotV
         ));
     }
     Ok(snapshot)
+}
+
+/// 把完整持仓快照编码为版本化强类型二进制载荷。
+pub fn encode_position_snapshot_binary(
+    snapshot: &RuntimePositionSnapshotV1,
+) -> Result<Vec<u8>, PositionError> {
+    let document = PositionBinaryDocument {
+        schema_version: 1,
+        canonical_encoding_version: 1,
+        accounts: snapshot
+            .accounts()
+            .values()
+            .map(|account| PositionAccountBinaryDocument {
+                account_id: account.account_id().to_owned(),
+                version: account.version(),
+                payload_hash: account.payload_hash().to_owned(),
+                lots: account
+                    .lots()
+                    .iter()
+                    .map(|lot| PositionLotBinaryDocument {
+                        lot_id: lot.lot_id().to_owned(),
+                        instrument_id: lot.instrument_id().to_owned(),
+                        signed_quantity: lot.signed_quantity(),
+                        opened_tick: lot.opened_tick(),
+                        cost_per_unit_minor_units: lot.cost_per_unit().minor_units(),
+                        source_fill_id: lot.source_fill_id().to_owned(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        state_hash: snapshot.state_hash().to_owned(),
+    };
+    encode_binary_snapshot(BinarySnapshotKind::Positions, &document, 64 * 1024 * 1024)
+        .map_err(|failure| error(PositionErrorCode::InvalidField, failure.to_string()))
+}
+
+/// 严格解码版本化二进制持仓快照并重建全部账户与状态哈希。
+pub fn decode_position_snapshot_binary(
+    source: &[u8],
+) -> Result<RuntimePositionSnapshotV1, PositionError> {
+    let document: PositionBinaryDocument =
+        decode_binary_snapshot(BinarySnapshotKind::Positions, source, 64 * 1024 * 1024)
+            .map_err(|failure| error(PositionErrorCode::InvalidField, failure.to_string()))?;
+    if document.schema_version != 1 || document.canonical_encoding_version != 1 {
+        return Err(error(
+            PositionErrorCode::InvalidVersion,
+            "position binary snapshot version mismatch",
+        ));
+    }
+    let mut accounts = BTreeMap::new();
+    for account in document.accounts {
+        let lots = account
+            .lots
+            .into_iter()
+            .map(|lot| {
+                PositionLotV1::new(
+                    lot.lot_id,
+                    lot.instrument_id,
+                    lot.signed_quantity,
+                    lot.opened_tick,
+                    sxb_types::Money::from_minor_units(lot.cost_per_unit_minor_units),
+                    lot.source_fill_id,
+                )
+                .map_err(|failure| error(PositionErrorCode::InvalidField, failure.to_string()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let account = AccountPositionSnapshotV1::new(
+            account.account_id,
+            account.version,
+            account.payload_hash,
+            lots,
+        )?;
+        if accounts
+            .insert(account.account_id().to_owned(), account)
+            .is_some()
+        {
+            return Err(error(
+                PositionErrorCode::DuplicateLot,
+                "duplicate position account in binary snapshot",
+            ));
+        }
+    }
+    let snapshot = RuntimePositionSnapshotV1::new(accounts)?;
+    if snapshot.state_hash() != document.state_hash {
+        return Err(error(
+            PositionErrorCode::InvalidHash,
+            "position binary snapshot hash mismatch",
+        ));
+    }
+    InMemoryPositionLotStore::restore_snapshot(&snapshot)?;
+    Ok(snapshot)
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PositionBinaryDocument {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    accounts: Vec<PositionAccountBinaryDocument>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PositionAccountBinaryDocument {
+    account_id: String,
+    version: u64,
+    payload_hash: String,
+    lots: Vec<PositionLotBinaryDocument>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PositionLotBinaryDocument {
+    lot_id: String,
+    instrument_id: String,
+    signed_quantity: u64,
+    opened_tick: u64,
+    cost_per_unit_minor_units: i64,
+    source_fill_id: String,
 }
 
 /// Opaque position-lot 发布 capability。

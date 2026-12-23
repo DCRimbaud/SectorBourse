@@ -99,33 +99,35 @@ class SessionStateCutoverContractTest {
               relative.startsWith("../")
                   ? "src/main/java/org/sectorbourse/" + relative.substring(3)
                   : "src/main/java/org/sectorbourse/" + relative);
-      assertTrue(source.contains("private static volatile UnaryOperator<String> nativeCall;"));
+      assertTrue(
+          source.contains("private static volatile Call nativeCall;")
+              || source.contains("private static volatile NativeTransport nativeTransport;"));
       assertFalse(source.contains("StarsectorCampaignSession"));
     }
   }
 
   @Test
-  void rustPendingResponseSlotClearsOnNewRequest() throws Exception {
-    String bridge = read("rust/crates/sxb-abi/src/buffer_bridge.rs");
-    assertTrue(bridge.contains("pub(crate) fn clear_pending_live_response(owner: ThreadId)"));
-    String dispatch = read("rust/crates/sxb-abi/src/lib.rs");
-    assertTrue(dispatch.contains("buffer_bridge::clear_pending_live_response(owner);"));
+  void rustTypedFramePendingAndInboundStateFailClosedOnNewRequest() throws Exception {
+    String jni = read("rust/crates/sxb-abi/src/live_protocol_jni.rs");
+    assertTrue(jni.contains("if PENDING_FRAMES.with(|pending| pending.borrow().is_some())"));
+    assertTrue(jni.contains("clear_any_inbound_fragments();"));
+    assertTrue(jni.contains("pub(crate) fn clear_pending(handle_id: u64)"));
   }
 
   @Test
   void productionDiagnosticsUseSessionScopedAbiAndRemoveLatestFileBypass() throws Exception {
     String bridge = read(ADAPTER + "nativebridge/SectorBourseNativeBridge.java");
-    assertTrue(bridge.contains("LIVE_OPERATION_OPEN_DIAGNOSTIC_SESSION = 144"));
-    assertTrue(bridge.contains("LIVE_OPERATION_CAPTURE_DIAGNOSTIC_INCIDENT = 145"));
-    assertTrue(bridge.contains("LIVE_OPERATION_FLUSH_DIAGNOSTIC_SESSION = 146"));
-    assertTrue(bridge.contains("LIVE_OPERATION_CLOSE_DIAGNOSTIC_SESSION = 147"));
-    assertTrue(bridge.contains("openDiagnosticSession(String requestJson)"));
-    assertTrue(bridge.contains("captureDiagnosticIncident("));
-
-    String protocol = read(ADAPTER + "nativebridge/LiveOperationProtocolV1.java");
-    assertTrue(protocol.contains("diagnosticSessionHandleId"));
-    String transport = read(ADAPTER + "nativebridge/LiveOperationTransportV1.java");
-    assertTrue(transport.contains("coordinator.diagnosticSessionHandleId()"));
+    assertTrue(bridge.contains("invokeLiveProtocolFrameNative("));
+    String diagnosticsSession =
+        read(ADAPTER + "diagnostics/StarsectorDiagnosticIncidentSessionV1.java");
+    assertTrue(diagnosticsSession.contains("LiveOperation.OPEN_DIAGNOSTIC_SESSION"));
+    assertTrue(diagnosticsSession.contains("LiveOperation.CAPTURE_DIAGNOSTIC_INCIDENT"));
+    assertTrue(diagnosticsSession.contains("LiveOperation.FLUSH_DIAGNOSTIC_SESSION"));
+    assertTrue(diagnosticsSession.contains("LiveOperation.CLOSE_DIAGNOSTIC_SESSION"));
+    String client = read(ADAPTER + "nativebridge/LiveRuntimeTypedClientV1.java");
+    assertTrue(client.contains("diagnosticSessionHandleId"));
+    String transport = read(ADAPTER + "nativebridge/LiveProtocolFrameTransportV1.java");
+    assertTrue(transport.contains("toWireContext(LiveRuntimeOperationContextV1 source)"));
     String bundle = read(ADAPTER + "ui/TerminalUiDiagnosticBundle.java");
     assertFalse(bundle.contains("latest-issue.json"));
     assertFalse(bundle.contains("writeTextFileToCommon"));

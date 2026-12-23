@@ -6,18 +6,14 @@
 package org.sectorbourse.adapters.starsector.settings;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.economy.EconomyIndustryKindV1;
 import org.sectorbourse.contracts.economy.EconomySectorRoleV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
@@ -31,6 +27,39 @@ import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCommodityContractPolicyResultV1T;
+import sxb.protocol.SxbCommodityContractSettingsInputV1T;
+import sxb.protocol.SxbCompanyCatalogOverridesPolicyResultV1T;
+import sxb.protocol.SxbCompanyDisplayNamesPolicyResultV1T;
+import sxb.protocol.SxbCompanyNamesSettingsInputV1T;
+import sxb.protocol.SxbCompanyPolicyResultV1T;
+import sxb.protocol.SxbCompanyProjectionPolicyResultV1T;
+import sxb.protocol.SxbCompanySettingsInputV1T;
+import sxb.protocol.SxbCompanyValuationPolicyResultV1T;
+import sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T;
+import sxb.protocol.SxbMarketRuntimePolicyResultV1T;
+import sxb.protocol.SxbMarketSettingsInputV1T;
+import sxb.protocol.SxbMergedPlayerSettingsInputV1T;
+import sxb.protocol.SxbOp129ResolvePlayerSettingsPolicyRequestV1T;
+import sxb.protocol.SxbOrderCapacityPolicyResultV1T;
+import sxb.protocol.SxbOrderPolicyResultV1T;
+import sxb.protocol.SxbOrderReservationPolicyResultV1T;
+import sxb.protocol.SxbOrderSettingsInputV1T;
+import sxb.protocol.SxbPlayerSettingsEnvelopeResultV1T;
+import sxb.protocol.SxbPlayerSettingsOperationV1;
+import sxb.protocol.SxbPlayerSettingsResultUnion;
+import sxb.protocol.SxbPlayerSettingsResultUnionUnion;
+import sxb.protocol.SxbProductIndexPolicyResultV1T;
+import sxb.protocol.SxbProductIndexSettingsInputV1T;
+import sxb.protocol.SxbProductsSettingsInputV1T;
+import sxb.protocol.SxbStockOnlyPolicyResultV1T;
+import sxb.protocol.SxbStringMapEntryV1T;
+import sxb.protocol.SxbTerminalTradingPolicyResultV1T;
+import sxb.protocol.SxbTerminalTradingSettingsInputV1T;
 
 /** 玩家运行时设置策略的 Rust ABI129 投影器。 */
 public final class StarsectorPlayerSettingsPolicyProjectionV1 {
@@ -44,165 +73,91 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   static final String OPERATION_COMPANY_CATALOG_OVERRIDES = "COMPANY_CATALOG_OVERRIDES";
   static final String OPERATION_STOCK_ONLY_PRODUCT_SCOPE = "STOCK_ONLY_PRODUCT_SCOPE";
 
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> ROOT_FIELDS =
-      fields("schemaVersion", "status", "operation", "result", "warnings", "diagnosticCode");
-  private static final Set<String> MARKET_RUNTIME_FIELDS =
-      fields(
-          "multiInstrumentEnabled",
-          "maximumInstrumentCount",
-          "synchronizedClockRequired",
-          "dynamicInstrumentRegistrationEnabled",
-          "ticksPerDay",
-          "maximumCatchUpTicksPerFrame",
-          "boardLotSize");
-  private static final Set<String> COMPANY_FIELDS =
-      fields(
-          "projectionPolicy",
-          "bootstrapSharesOutstandingUnits",
-          "valuationPolicy",
-          "bootstrapFallbackPriceRaw");
-  private static final Set<String> PROJECTION_POLICY_FIELDS =
-      fields(
-          "policyVersion",
-          "eligibleRoles",
-          "eligibleKinds",
-          "allowPlayerOwned",
-          "allowNonFunctional",
-          "allowBuilding",
-          "allowUpgrading",
-          "policyHash");
-  private static final Set<String> VALUATION_POLICY_FIELDS =
-      fields("policyVersion", "minimumMarketCapCredits", "maximumMarketCapCredits", "policyHash");
-  private static final Set<String> ORDER_FIELDS = fields("reservationPolicy", "capacityPolicy");
-  private static final Set<String> RESERVATION_POLICY_FIELDS =
-      fields(
-          "policyId",
-          "priceBufferBpsMinorUnits",
-          "impactBufferBpsMinorUnits",
-          "feeRateBpsMinorUnits",
-          "minimumFeeMinorUnits",
-          "policyHash");
-  private static final Set<String> CAPACITY_POLICY_FIELDS =
-      fields("policyId", "maximumActiveOrdersPerAccount");
-  private static final Set<String> PRODUCT_INDEX_FIELDS =
-      fields(
-          "compositeEnabled",
-          "industryEnabled",
-          "factionReadOnlyEnabled",
-          "minimumGroupComponents",
-          "maximumIndustryIndices",
-          "maximumFactionIndices");
-  private static final Set<String> TERMINAL_TRADING_FIELDS =
-      fields(
-          "walletDepositCredits",
-          "walletWithdrawalCredits",
-          "primaryOrderQuantity",
-          "secondaryOrderQuantity",
-          "marginLongEnabled",
-          "shortSellingEnabled",
-          "maximumMarginLeverageHalfUnits",
-          "defaultTimeInForce",
-          "stopTriggerDiscountMinorUnits",
-          "stopProtectionMinorUnits");
-  private static final Set<String> COMMODITY_CONTRACT_FIELDS = fields("enabled", "policyJson");
-  private static final Set<String> COMMODITY_POLICY_JSON_FIELDS =
-      fields(
-          "policyId",
-          "cycleGameDays",
-          "settlementWindowGameDays",
-          "multiplierUnits",
-          "marginPolicyId");
-  private static final Set<String> DISPLAY_NAME_FIELDS = fields("chinese", "english");
-  private static final Set<String> CATALOG_OVERRIDE_FIELDS = fields("overrides");
-  private static final Set<String> STOCK_ONLY_PRODUCT_SCOPE_FIELDS = fields("stockOnlyMode");
+  @FunctionalInterface
+  interface Delivery {
+    ResponseEnvelopeV1T invoke(SxbOp129ResolvePlayerSettingsPolicyRequestV1T request);
+  }
 
   public static final StarsectorPlayerSettingsPolicyProjectionV1 INSTANCE =
       new StarsectorPlayerSettingsPolicyProjectionV1(
-          SectorBourseNativeBridge::resolvePlayerSettingsPolicy);
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.RESOLVE_PLAYER_SETTINGS_POLICY,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.LOAD,
+                  "player-settings:" + request.getOperation()));
 
-  private final UnaryOperator<String> nativeCall;
+  private final Delivery delivery;
 
-  /** 使用显式原生调用端口创建投影器，供生产桥接和离线协议测试复用。 */
-  public StarsectorPlayerSettingsPolicyProjectionV1(UnaryOperator<String> nativeCall) {
-    this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
+  /** 使用显式 typed 调用端口创建投影器，供生产桥接和离线协议测试复用。 */
+  public StarsectorPlayerSettingsPolicyProjectionV1(Delivery delivery) {
+    this.delivery = Objects.requireNonNull(delivery, "delivery");
   }
 
   /** 归一市场运行时设置。 */
   public MarketRuntimePolicyV1 resolveMarketRuntime(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_MARKET_RUNTIME, mergedSettingsJson);
-    Map<String, Object> result = response.requireResult(MARKET_RUNTIME_FIELDS, "market runtime");
+    SxbMarketRuntimePolicyResultV1T result = response.requireMarketRuntime();
     return new MarketRuntimePolicyV1(
-        requireBoolean(result.get("multiInstrumentEnabled"), "multiInstrumentEnabled"),
-        requireInt(result.get("maximumInstrumentCount"), "maximumInstrumentCount", 1, 256),
-        requireBoolean(result.get("synchronizedClockRequired"), "synchronizedClockRequired"),
-        requireBoolean(
-            result.get("dynamicInstrumentRegistrationEnabled"),
-            "dynamicInstrumentRegistrationEnabled"),
-        requireInt(result.get("ticksPerDay"), "ticksPerDay", 1, 4096),
-        requireInt(result.get("maximumCatchUpTicksPerFrame"), "maximumCatchUpTicksPerFrame", 1, 32),
-        requireLong(result.get("boardLotSize"), "boardLotSize", 1L, 1_000_000L),
+        result.getMultiInstrumentEnabled(),
+        checkedInt(result.getMaximumInstrumentCount(), "maximumInstrumentCount", 1, 256),
+        result.getSynchronizedClockRequired(),
+        result.getDynamicInstrumentRegistrationEnabled(),
+        checkedInt(result.getTicksPerDay(), "ticksPerDay", 1, 4096),
+        checkedInt(result.getMaximumCatchUpTicksPerFrame(), "maximumCatchUpTicksPerFrame", 1, 32),
+        checkedLong(result.getBoardLotSize(), "boardLotSize", 1L, 1_000_000L),
         response.warnings);
   }
 
   /** 归一公司投影、bootstrap 股本、估值政策和回退价格设置。 */
   public CompanyPolicyV1 resolveCompany(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_COMPANY, mergedSettingsJson);
-    Map<String, Object> result = response.requireResult(COMPANY_FIELDS, "company");
-    Map<String, Object> projection = requireMap(result.get("projectionPolicy"), "projectionPolicy");
-    requireExactFields(projection, PROJECTION_POLICY_FIELDS, "projectionPolicy");
+    SxbCompanyPolicyResultV1T result = response.requireCompany();
+    SxbCompanyProjectionPolicyResultV1T projection = result.getProjectionPolicy();
+    SxbCompanyValuationPolicyResultV1T valuation = result.getValuationPolicy();
+    if (projection == null || valuation == null) {
+      throw new IllegalStateException("player settings company payload is incomplete");
+    }
     EnumSet<EconomySectorRoleV1> roles =
-        requireEnumSet(projection.get("eligibleRoles"), EconomySectorRoleV1.class, "eligibleRoles");
+        requireEnumSet(projection.getEligibleRoles(), EconomySectorRoleV1.class, "eligibleRoles");
     EnumSet<EconomyIndustryKindV1> kinds =
-        requireEnumSet(
-            projection.get("eligibleKinds"), EconomyIndustryKindV1.class, "eligibleKinds");
+        requireEnumSet(projection.getEligibleKinds(), EconomyIndustryKindV1.class, "eligibleKinds");
     EconomyCompanyProjectionPolicyV1 projectionPolicy =
         construct(
             "projectionPolicy",
             () ->
                 new EconomyCompanyProjectionPolicyV1(
-                    requireText(projection.get("policyVersion"), "policyVersion"),
+                    requireText(projection.getPolicyVersion(), "policyVersion"),
                     roles,
                     kinds,
-                    requireBoolean(projection.get("allowPlayerOwned"), "allowPlayerOwned"),
-                    requireBoolean(projection.get("allowNonFunctional"), "allowNonFunctional"),
-                    requireBoolean(projection.get("allowBuilding"), "allowBuilding"),
-                    requireBoolean(projection.get("allowUpgrading"), "allowUpgrading"),
-                    requireSha256(projection.get("policyHash"), "policyHash")));
-
-    Map<String, Object> valuation = requireMap(result.get("valuationPolicy"), "valuationPolicy");
-    requireExactFields(valuation, VALUATION_POLICY_FIELDS, "valuationPolicy");
+                    projection.getAllowPlayerOwned(),
+                    projection.getAllowNonFunctional(),
+                    projection.getAllowBuilding(),
+                    projection.getAllowUpgrading(),
+                    requireSha256(projection.getPolicyHash(), "policyHash")));
     NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
         construct(
             "valuationPolicy",
             () ->
                 new NpcEquityBootstrapValuationPolicyV1(
-                    requireText(valuation.get("policyVersion"), "policyVersion"),
-                    requireLong(
-                        valuation.get("minimumMarketCapCredits"),
-                        "minimumMarketCapCredits",
-                        Long.MIN_VALUE,
-                        Long.MAX_VALUE),
-                    requireLong(
-                        valuation.get("maximumMarketCapCredits"),
-                        "maximumMarketCapCredits",
-                        Long.MIN_VALUE,
-                        Long.MAX_VALUE),
-                    requireSha256(valuation.get("policyHash"), "policyHash")));
+                    requireText(valuation.getPolicyVersion(), "policyVersion"),
+                    valuation.getMinimumMarketCapCredits(),
+                    valuation.getMaximumMarketCapCredits(),
+                    requireSha256(valuation.getPolicyHash(), "policyHash")));
     Price fallbackPrice =
         construct(
             "bootstrapFallbackPriceRaw",
             () ->
                 Price.ofRaw(
-                    requireLong(
-                        result.get("bootstrapFallbackPriceRaw"),
+                    checkedLong(
+                        result.getBootstrapFallbackPriceRaw(),
                         "bootstrapFallbackPriceRaw",
                         1L,
                         Long.MAX_VALUE)));
     return new CompanyPolicyV1(
         projectionPolicy,
-        requireLong(
-            result.get("bootstrapSharesOutstandingUnits"),
+        checkedLong(
+            result.getBootstrapSharesOutstandingUnits(),
             "bootstrapSharesOutstandingUnits",
             1L,
             Long.MAX_VALUE),
@@ -214,56 +169,55 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   /** 归一现金订单预占和活跃订单容量设置。 */
   public OrderPolicyV1 resolveOrder(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_ORDER, mergedSettingsJson);
-    Map<String, Object> result = response.requireResult(ORDER_FIELDS, "order");
-    Map<String, Object> reservation =
-        requireMap(result.get("reservationPolicy"), "reservationPolicy");
-    requireExactFields(reservation, RESERVATION_POLICY_FIELDS, "reservationPolicy");
+    SxbOrderPolicyResultV1T result = response.requireOrder();
+    SxbOrderReservationPolicyResultV1T reservation = result.getReservationPolicy();
+    SxbOrderCapacityPolicyResultV1T capacity = result.getCapacityPolicy();
+    if (reservation == null || capacity == null) {
+      throw new IllegalStateException("player settings order payload is incomplete");
+    }
     OrderReservationPolicyV1 reservationPolicy =
         construct(
             "reservationPolicy",
             () ->
                 new OrderReservationPolicyV1(
-                    requireText(reservation.get("policyId"), "policyId"),
+                    requireText(reservation.getPolicyId(), "policyId"),
                     RateBps.ofMinorUnits(
-                        requireLong(
-                            reservation.get("priceBufferBpsMinorUnits"),
+                        checkedLong(
+                            reservation.getPriceBufferBpsMinorUnits(),
                             "priceBufferBpsMinorUnits",
                             RateBps.MIN_MINOR_UNITS,
                             RateBps.MAX_MINOR_UNITS)),
                     RateBps.ofMinorUnits(
-                        requireLong(
-                            reservation.get("impactBufferBpsMinorUnits"),
+                        checkedLong(
+                            reservation.getImpactBufferBpsMinorUnits(),
                             "impactBufferBpsMinorUnits",
                             RateBps.MIN_MINOR_UNITS,
                             RateBps.MAX_MINOR_UNITS)),
                     RateBps.ofMinorUnits(
-                        requireLong(
-                            reservation.get("feeRateBpsMinorUnits"),
+                        checkedLong(
+                            reservation.getFeeRateBpsMinorUnits(),
                             "feeRateBpsMinorUnits",
                             RateBps.MIN_MINOR_UNITS,
                             RateBps.MAX_MINOR_UNITS)),
                     Money.ofMinorUnits(
-                        requireLong(
-                            reservation.get("minimumFeeMinorUnits"),
+                        checkedLong(
+                            reservation.getMinimumFeeMinorUnits(),
                             "minimumFeeMinorUnits",
                             0L,
                             Long.MAX_VALUE))));
     if (!reservationPolicy
         .policyHash()
-        .equals(requireSha256(reservation.get("policyHash"), "policyHash"))) {
+        .equals(requireSha256(reservation.getPolicyHash(), "policyHash"))) {
       throw new IllegalStateException("reservation policy hash does not match Java projection");
     }
-
-    Map<String, Object> capacity = requireMap(result.get("capacityPolicy"), "capacityPolicy");
-    requireExactFields(capacity, CAPACITY_POLICY_FIELDS, "capacityPolicy");
     OrderCapacityPolicyV1 capacityPolicy =
         construct(
             "capacityPolicy",
             () ->
                 new OrderCapacityPolicyV1(
-                    requireText(capacity.get("policyId"), "policyId"),
-                    requireInt(
-                        capacity.get("maximumActiveOrdersPerAccount"),
+                    requireText(capacity.getPolicyId(), "policyId"),
+                    checkedInt(
+                        capacity.getMaximumActiveOrdersPerAccount(),
                         "maximumActiveOrdersPerAccount",
                         1,
                         OrderCapacityPolicyV1.MAX_SUPPORTED_ACTIVE_ORDERS)));
@@ -273,72 +227,68 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   /** 归一产品指数功能开关和软预算设置。 */
   public ProductIndexPolicyV1 resolveProductIndex(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_PRODUCT_INDEX, mergedSettingsJson);
-    Map<String, Object> result = response.requireResult(PRODUCT_INDEX_FIELDS, "product index");
+    SxbProductIndexPolicyResultV1T result = response.requireProductIndex();
     ProductIndexDefinitionPolicyV1 policy =
         construct(
             "productIndex",
             () ->
                 new ProductIndexDefinitionPolicyV1(
-                    requireBoolean(result.get("compositeEnabled"), "compositeEnabled"),
-                    requireBoolean(result.get("industryEnabled"), "industryEnabled"),
-                    requireBoolean(result.get("factionReadOnlyEnabled"), "factionReadOnlyEnabled"),
-                    requireInt(
-                        result.get("minimumGroupComponents"), "minimumGroupComponents", 1, 32),
-                    requireInt(
-                        result.get("maximumIndustryIndices"), "maximumIndustryIndices", 0, 32),
-                    requireInt(
-                        result.get("maximumFactionIndices"), "maximumFactionIndices", 0, 32)));
+                    result.getCompositeEnabled(),
+                    result.getIndustryEnabled(),
+                    result.getFactionReadOnlyEnabled(),
+                    checkedInt(result.getMinimumGroupComponents(), "minimumGroupComponents", 1, 32),
+                    checkedInt(result.getMaximumIndustryIndices(), "maximumIndustryIndices", 0, 32),
+                    checkedInt(result.getMaximumFactionIndices(), "maximumFactionIndices", 0, 32)));
     return new ProductIndexPolicyV1(policy, response.warnings);
   }
 
   /** 归一终端默认交易设置。 */
   public TerminalTradingPolicyV1 resolveTerminalTrading(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_TERMINAL_TRADING, mergedSettingsJson);
-    Map<String, Object> result =
-        response.requireResult(TERMINAL_TRADING_FIELDS, "terminal trading");
+    SxbTerminalTradingPolicyResultV1T result = response.requireTerminalTrading();
     TerminalTradingSettingsV1 settings =
         construct(
             "terminalTrading",
             () ->
                 new TerminalTradingSettingsV1(
-                    requireLong(
-                        result.get("walletDepositCredits"),
+                    checkedLong(
+                        result.getWalletDepositCredits(),
                         "walletDepositCredits",
                         1L,
                         Money.MAX_WHOLE_CREDITS),
-                    requireLong(
-                        result.get("walletWithdrawalCredits"),
+                    checkedLong(
+                        result.getWalletWithdrawalCredits(),
                         "walletWithdrawalCredits",
                         1L,
                         Money.MAX_WHOLE_CREDITS),
-                    requireLong(
-                        result.get("primaryOrderQuantity"),
+                    checkedLong(
+                        result.getPrimaryOrderQuantity(),
                         "primaryOrderQuantity",
                         1L,
                         TerminalTradingSettingsV1.MAX_ORDER_QUANTITY),
-                    requireLong(
-                        result.get("secondaryOrderQuantity"),
+                    checkedLong(
+                        result.getSecondaryOrderQuantity(),
                         "secondaryOrderQuantity",
                         1L,
                         TerminalTradingSettingsV1.MAX_ORDER_QUANTITY),
-                    requireBoolean(result.get("marginLongEnabled"), "marginLongEnabled"),
-                    requireBoolean(result.get("shortSellingEnabled"), "shortSellingEnabled"),
-                    requireInt(
-                        result.get("maximumMarginLeverageHalfUnits"),
+                    result.getMarginLongEnabled(),
+                    result.getShortSellingEnabled(),
+                    checkedInt(
+                        result.getMaximumMarginLeverageHalfUnits(),
                         "maximumMarginLeverageHalfUnits",
                         MarginLeverageV1.MIN_HALF_UNITS,
                         MarginLeverageV1.MAX_HALF_UNITS),
                     parseTimeInForce(
-                        requireText(result.get("defaultTimeInForce"), "defaultTimeInForce")),
+                        requireText(result.getDefaultTimeInForce(), "defaultTimeInForce")),
                     RateBps.ofMinorUnits(
-                        requireLong(
-                            result.get("stopTriggerDiscountMinorUnits"),
+                        checkedLong(
+                            result.getStopTriggerDiscountMinorUnits(),
                             "stopTriggerDiscountMinorUnits",
                             RateBps.MIN_MINOR_UNITS,
                             RateBps.MAX_MINOR_UNITS)),
                     RateBps.ofMinorUnits(
-                        requireLong(
-                            result.get("stopProtectionMinorUnits"),
+                        checkedLong(
+                            result.getStopProtectionMinorUnits(),
                             "stopProtectionMinorUnits",
                             RateBps.MIN_MINOR_UNITS,
                             RateBps.MAX_MINOR_UNITS))));
@@ -348,160 +298,443 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   /** 归一商品合约开关和策略 JSON。 */
   public CommodityContractPolicyV1 resolveCommodityContract(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_COMMODITY_CONTRACT, mergedSettingsJson);
-    Map<String, Object> result =
-        response.requireResult(COMMODITY_CONTRACT_FIELDS, "commodity contract");
-    boolean enabled = requireBoolean(result.get("enabled"), "enabled");
-    String policyJson = requireText(result.get("policyJson"), "policyJson");
-    Map<String, Object> policy = parseObject(policyJson, "commodity policy");
-    requireExactFields(policy, COMMODITY_POLICY_JSON_FIELDS, "commodity policy");
-    requireText(policy.get("policyId"), "policyId");
-    requireLong(policy.get("cycleGameDays"), "cycleGameDays", 1L, Long.MAX_VALUE);
-    requireLong(
-        policy.get("settlementWindowGameDays"), "settlementWindowGameDays", 1L, Long.MAX_VALUE);
-    requireLong(policy.get("multiplierUnits"), "multiplierUnits", 1L, Long.MAX_VALUE);
-    requireText(policy.get("marginPolicyId"), "marginPolicyId");
-    return new CommodityContractPolicyV1(enabled, policyJson, response.warnings);
+    SxbCommodityContractPolicyResultV1T result = response.requireCommodityContract();
+    SxbHandleCommodityContractPolicyDtoV1T policy = new SxbHandleCommodityContractPolicyDtoV1T();
+    policy.setPolicyId(requireText(result.getPolicyId(), "policyId"));
+    policy.setCycleGameDays(
+        checkedLong(result.getCycleGameDays(), "cycleGameDays", 1L, Long.MAX_VALUE));
+    policy.setSettlementWindowGameDays(
+        checkedLong(
+            result.getSettlementWindowGameDays(), "settlementWindowGameDays", 1L, Long.MAX_VALUE));
+    policy.setMultiplierUnits(
+        checkedLong(result.getMultiplierUnits(), "multiplierUnits", 1L, Long.MAX_VALUE));
+    policy.setMarginPolicyId(requireText(result.getMarginPolicyId(), "marginPolicyId"));
+    return new CommodityContractPolicyV1(result.getEnabled(), policy, response.warnings);
   }
 
   /** 解析中英文公司显示名覆盖表。 */
   public CompanyDisplayNamePolicyV1 resolveCompanyDisplayNames(String mergedSettingsJson) {
     ResolvedResponseV1 response =
         resolve(OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES, mergedSettingsJson);
-    Map<String, Object> result =
-        response.requireResult(DISPLAY_NAME_FIELDS, "company display names");
+    SxbCompanyDisplayNamesPolicyResultV1T result = response.requireCompanyDisplayNames();
     return new CompanyDisplayNamePolicyV1(
-        requireStringMap(result.get("chinese"), "chinese"),
-        requireStringMap(result.get("english"), "english"));
+        requireStringMap(result.getChinese(), "chinese"),
+        requireStringMap(result.getEnglish(), "english"));
   }
 
   /** 解析五个内置玩家公司目录名称覆盖。 */
   public CompanyCatalogOverridesPolicyV1 resolveCompanyCatalogOverrides(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_COMPANY_CATALOG_OVERRIDES, mergedSettingsJson);
-    Map<String, Object> result =
-        response.requireResult(CATALOG_OVERRIDE_FIELDS, "company catalog overrides");
+    SxbCompanyCatalogOverridesPolicyResultV1T result = response.requireCompanyCatalogOverrides();
     return new CompanyCatalogOverridesPolicyV1(
-        requireStringMap(result.get("overrides"), "overrides"), response.warnings);
+        requireStringMap(result.getOverrides(), "overrides"), response.warnings);
   }
 
   /** 解析股票优先产品范围开关。 */
   public boolean resolveStockOnlyProductScope(String mergedSettingsJson) {
     ResolvedResponseV1 response = resolve(OPERATION_STOCK_ONLY_PRODUCT_SCOPE, mergedSettingsJson);
-    Map<String, Object> result =
-        response.requireResult(STOCK_ONLY_PRODUCT_SCOPE_FIELDS, "stock-only product scope");
-    return requireBoolean(result.get("stockOnlyMode"), "stockOnlyMode");
+    return response.requireStockOnly().getStockOnlyMode();
   }
 
   private ResolvedResponseV1 resolve(String operation, String mergedSettingsJson) {
     Objects.requireNonNull(mergedSettingsJson, "mergedSettingsJson");
-    String request =
-        "{\"operation\":\"" + operation + "\",\"settings\":" + mergedSettingsJson + "}";
-    String response;
+    Map<String, Object> root;
     try {
-      response = nativeCall.apply(request);
+      root = StarsectorMergedSettingsJsonV1.parseObject(mergedSettingsJson);
+    } catch (RuntimeException | LinkageError failure) {
+      throw new IllegalStateException("player settings are not strict JSON", failure);
+    }
+    SxbOp129ResolvePlayerSettingsPolicyRequestV1T request =
+        new SxbOp129ResolvePlayerSettingsPolicyRequestV1T();
+    request.setOperation(operationCode(operation));
+    request.setSettings(encodeSettings(root));
+    final ResponseEnvelopeV1T response;
+    try {
+      response = Objects.requireNonNull(delivery.invoke(request), "player settings response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("player settings native call failed", failure);
     }
-    Map<String, Object> root = parseObject(response, "player settings response");
-    requireExactFields(root, ROOT_FIELDS, "response");
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("player settings schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object operationValue = root.get("operation");
-    Object resultValue = root.get("result");
-    Object warningsValue = root.get("warnings");
-    Object diagnosticValue = root.get("diagnosticCode");
-    if (!(warningsValue instanceof List)) {
-      throw new IllegalStateException("player settings warnings are invalid");
-    }
-    List<String> warnings = requireStringList(warningsValue, "warnings");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnosticValue instanceof String)
-          || ((String) diagnosticValue).trim().isEmpty()
-          || operationValue != null
-          || resultValue != null
-          || !warnings.isEmpty()) {
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
+        diagnostic = response.getDiagnostic();
+      }
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
         throw new IllegalStateException("player settings failure payload is inconsistent");
       }
-      throw new IllegalArgumentException((String) diagnosticValue);
+      throw new IllegalArgumentException(diagnostic);
     }
-    if (!"RESOLVED".equals(status)
-        || diagnosticValue != null
-        || !operation.equals(operationValue)
-        || !(resultValue instanceof Map)) {
+    if (response.getStatus() != LiveStatus.RESOLVED || response.getDiagnosticCode() != null) {
       throw new IllegalStateException("player settings success payload is inconsistent");
     }
-    return new ResolvedResponseV1(requireMap(resultValue, "result"), warnings);
+    SxbPlayerSettingsEnvelopeResultV1T envelope =
+        GeneratedLiveOperationBindingsV1.requireResultOp129(response).getEnvelope();
+    if (envelope == null
+        || envelope.getResult() == null
+        || envelope.getResult().getType() == SxbPlayerSettingsResultUnion.NONE
+        || envelope.getResult().getValue() == null
+        || envelope.getWarnings() == null) {
+      throw new IllegalStateException("player settings envelope is incomplete");
+    }
+    return new ResolvedResponseV1(
+        envelope.getResult(), requireStringList(envelope.getWarnings(), "warnings"));
   }
 
-  private static Map<String, Object> parseObject(String source, String label) {
-    if (source == null) {
-      throw new IllegalStateException(label + " is null");
-    }
-    try {
-      return StrictJson.parseObject(source);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(label + " is not strict JSON", failure);
+  private static int operationCode(String operation) {
+    switch (operation) {
+      case OPERATION_MARKET_RUNTIME:
+        return SxbPlayerSettingsOperationV1.MarketRuntime;
+      case OPERATION_COMPANY:
+        return SxbPlayerSettingsOperationV1.Company;
+      case OPERATION_ORDER:
+        return SxbPlayerSettingsOperationV1.Order;
+      case OPERATION_PRODUCT_INDEX:
+        return SxbPlayerSettingsOperationV1.ProductIndex;
+      case OPERATION_TERMINAL_TRADING:
+        return SxbPlayerSettingsOperationV1.TerminalTrading;
+      case OPERATION_COMMODITY_CONTRACT:
+        return SxbPlayerSettingsOperationV1.CommodityContract;
+      case OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES:
+        return SxbPlayerSettingsOperationV1.CompanyDisplayNameOverrides;
+      case OPERATION_COMPANY_CATALOG_OVERRIDES:
+        return SxbPlayerSettingsOperationV1.CompanyCatalogOverrides;
+      case OPERATION_STOCK_ONLY_PRODUCT_SCOPE:
+        return SxbPlayerSettingsOperationV1.StockOnlyProductScope;
+      default:
+        throw new IllegalArgumentException("unsupported player settings operation");
     }
   }
 
-  private static Set<String> fields(String... names) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
+  private static SxbMergedPlayerSettingsInputV1T encodeSettings(Map<String, Object> root) {
+    SxbMergedPlayerSettingsInputV1T settings = new SxbMergedPlayerSettingsInputV1T();
+
+    Map<String, Object> market = section(root, "market");
+    SxbMarketSettingsInputV1T marketWire = new SxbMarketSettingsInputV1T();
+    setBoolean(
+        booleanValue(market, "multiInstrumentEnabled"),
+        marketWire::setHasMultiInstrumentEnabled,
+        marketWire::setMultiInstrumentEnabled);
+    setLong(
+        integerValue(market, "maximumInstrumentCount"),
+        marketWire::setHasMaximumInstrumentCount,
+        marketWire::setMaximumInstrumentCount);
+    setLong(
+        integerValue(market, "ticksPerDay"),
+        marketWire::setHasTicksPerDay,
+        marketWire::setTicksPerDay);
+    setLong(
+        integerValue(market, "maximumCatchUpTicksPerFrame"),
+        marketWire::setHasMaximumCatchUpTicksPerFrame,
+        marketWire::setMaximumCatchUpTicksPerFrame);
+    setLong(
+        integerValue(market, "boardLotSize"),
+        marketWire::setHasBoardLotSize,
+        marketWire::setBoardLotSize);
+    settings.setMarket(marketWire);
+
+    Map<String, Object> company = section(root, "company");
+    SxbCompanySettingsInputV1T companyWire = new SxbCompanySettingsInputV1T();
+    setBoolean(
+        booleanValue(company, "includePlayerOwned"),
+        companyWire::setHasIncludePlayerOwned,
+        companyWire::setIncludePlayerOwned);
+    setBoolean(
+        booleanValue(company, "includeNonFunctional"),
+        companyWire::setHasIncludeNonFunctional,
+        companyWire::setIncludeNonFunctional);
+    setBoolean(
+        booleanValue(company, "includeBuilding"),
+        companyWire::setHasIncludeBuilding,
+        companyWire::setIncludeBuilding);
+    setBoolean(
+        booleanValue(company, "includeUpgrading"),
+        companyWire::setHasIncludeUpgrading,
+        companyWire::setIncludeUpgrading);
+    setDouble(
+        doubleValue(company, "bootstrapSharesOutstandingBillions"),
+        companyWire::setHasBootstrapSharesOutstandingBillions,
+        companyWire::setBootstrapSharesOutstandingBillions);
+    setLong(
+        integerValue(company, "bootstrapSharesOutstanding"),
+        companyWire::setHasBootstrapSharesOutstandingUnits,
+        companyWire::setBootstrapSharesOutstandingUnits);
+    setDouble(
+        doubleValue(company, "bootstrapMinimumMarketCapBillions"),
+        companyWire::setHasBootstrapMinimumMarketCapBillions,
+        companyWire::setBootstrapMinimumMarketCapBillions);
+    setDouble(
+        doubleValue(company, "bootstrapMaximumMarketCapBillions"),
+        companyWire::setHasBootstrapMaximumMarketCapBillions,
+        companyWire::setBootstrapMaximumMarketCapBillions);
+    setDouble(
+        doubleValue(company, "bootstrapFallbackPriceCredits"),
+        companyWire::setHasBootstrapFallbackPriceCredits,
+        companyWire::setBootstrapFallbackPriceCredits);
+    setText(
+        textValue(company, "displayNameOverridesZh"),
+        companyWire::setHasDisplayNameOverridesZh,
+        companyWire::setDisplayNameOverridesZh);
+    setText(
+        textValue(company, "displayNameOverridesEn"),
+        companyWire::setHasDisplayNameOverridesEn,
+        companyWire::setDisplayNameOverridesEn);
+    settings.setCompany(companyWire);
+
+    Map<String, Object> orders = section(root, "orders");
+    SxbOrderSettingsInputV1T orderWire = new SxbOrderSettingsInputV1T();
+    setLong(
+        integerValue(orders, "maximumActiveOrdersPerAccount"),
+        orderWire::setHasMaximumActiveOrdersPerAccount,
+        orderWire::setMaximumActiveOrdersPerAccount);
+    settings.setOrders(orderWire);
+
+    Map<String, Object> index = section(root, "index");
+    SxbProductIndexSettingsInputV1T indexWire = new SxbProductIndexSettingsInputV1T();
+    setBoolean(
+        booleanValue(index, "compositeEnabled"),
+        indexWire::setHasCompositeEnabled,
+        indexWire::setCompositeEnabled);
+    setBoolean(
+        booleanValue(index, "industryEnabled"),
+        indexWire::setHasIndustryEnabled,
+        indexWire::setIndustryEnabled);
+    setBoolean(
+        booleanValue(index, "factionReadOnlyEnabled"),
+        indexWire::setHasFactionReadOnlyEnabled,
+        indexWire::setFactionReadOnlyEnabled);
+    setLong(
+        integerValue(index, "minimumGroupComponents"),
+        indexWire::setHasMinimumGroupComponents,
+        indexWire::setMinimumGroupComponents);
+    setLong(
+        integerValue(index, "maximumIndustryIndices"),
+        indexWire::setHasMaximumIndustryIndices,
+        indexWire::setMaximumIndustryIndices);
+    setLong(
+        integerValue(index, "maximumFactionIndices"),
+        indexWire::setHasMaximumFactionIndices,
+        indexWire::setMaximumFactionIndices);
+    settings.setIndex(indexWire);
+
+    Map<String, Object> trading = section(root, "trading");
+    SxbTerminalTradingSettingsInputV1T tradingWire = new SxbTerminalTradingSettingsInputV1T();
+    setLong(
+        integerValue(trading, "walletDepositCredits"),
+        tradingWire::setHasWalletDepositCredits,
+        tradingWire::setWalletDepositCredits);
+    setLong(
+        integerValue(trading, "walletWithdrawalCredits"),
+        tradingWire::setHasWalletWithdrawalCredits,
+        tradingWire::setWalletWithdrawalCredits);
+    setLong(
+        integerValue(trading, "primaryOrderQuantity"),
+        tradingWire::setHasPrimaryOrderQuantity,
+        tradingWire::setPrimaryOrderQuantity);
+    setLong(
+        integerValue(trading, "secondaryOrderQuantity"),
+        tradingWire::setHasSecondaryOrderQuantity,
+        tradingWire::setSecondaryOrderQuantity);
+    setBoolean(
+        booleanValue(trading, "marginLongEnabled"),
+        tradingWire::setHasMarginLongEnabled,
+        tradingWire::setMarginLongEnabled);
+    setBoolean(
+        booleanValue(trading, "shortSellingEnabled"),
+        tradingWire::setHasShortSellingEnabled,
+        tradingWire::setShortSellingEnabled);
+    setDouble(
+        doubleValue(trading, "maximumLeverage"),
+        tradingWire::setHasMaximumLeverage,
+        tradingWire::setMaximumLeverage);
+    String timeInForce = textValue(trading, "defaultTimeInForce");
+    if (timeInForce != null) {
+      tradingWire.setDefaultTimeInForce(timeInForce);
+    }
+    setDouble(
+        doubleValue(trading, "stopLossPercent"),
+        tradingWire::setHasStopLossPercent,
+        tradingWire::setStopLossPercent);
+    setDouble(
+        doubleValue(trading, "stopProtectionPercent"),
+        tradingWire::setHasStopProtectionPercent,
+        tradingWire::setStopProtectionPercent);
+    settings.setTrading(tradingWire);
+
+    Map<String, Object> contracts = section(root, "contracts");
+    SxbCommodityContractSettingsInputV1T contractWire = new SxbCommodityContractSettingsInputV1T();
+    setBoolean(
+        booleanValue(contracts, "commodityContractsEnabled"),
+        contractWire::setHasEnabled,
+        contractWire::setEnabled);
+    setLong(
+        integerValue(contracts, "commodityContractCycleGameDays"),
+        contractWire::setHasCycleGameDays,
+        contractWire::setCycleGameDays);
+    setLong(
+        integerValue(contracts, "commodityContractSettlementWindowGameDays"),
+        contractWire::setHasSettlementWindowGameDays,
+        contractWire::setSettlementWindowGameDays);
+    setLong(
+        integerValue(contracts, "commodityContractMultiplierUnits"),
+        contractWire::setHasMultiplierUnits,
+        contractWire::setMultiplierUnits);
+    settings.setContracts(contractWire);
+
+    Map<String, Object> companyNames = objectSection(root, "companyNames");
+    SxbCompanyNamesSettingsInputV1T namesWire = new SxbCompanyNamesSettingsInputV1T();
+    setText(
+        textValue(companyNames, "playerCivil"),
+        namesWire::setHasPlayerCivil,
+        namesWire::setPlayerCivil);
+    setText(
+        textValue(companyNames, "playerResources"),
+        namesWire::setHasPlayerResources,
+        namesWire::setPlayerResources);
+    setText(
+        textValue(companyNames, "playerIndustry"),
+        namesWire::setHasPlayerIndustry,
+        namesWire::setPlayerIndustry);
+    setText(
+        textValue(companyNames, "playerMedicalResearch"),
+        namesWire::setHasPlayerMedicalResearch,
+        namesWire::setPlayerMedicalResearch);
+    setText(
+        textValue(companyNames, "playerFrontier"),
+        namesWire::setHasPlayerFrontier,
+        namesWire::setPlayerFrontier);
+    settings.setCompanyNames(namesWire);
+
+    Map<String, Object> products = section(root, "products");
+    SxbProductsSettingsInputV1T productWire = new SxbProductsSettingsInputV1T();
+    setBoolean(
+        booleanValue(products, "stockOnlyMode"),
+        productWire::setHasStockOnlyMode,
+        productWire::setStockOnlyMode);
+    settings.setProducts(productWire);
+    return settings;
   }
 
-  private static void requireExactFields(
-      Map<String, Object> value, Set<String> expected, String label) {
-    if (!value.keySet().equals(expected)) {
-      throw new IllegalStateException(label + " fields are not canonical");
-    }
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> section(Map<String, Object> root, String name) {
+    Object value = root.get(name);
+    return value instanceof Map ? (Map<String, Object>) value : root;
   }
 
-  private static Map<String, Object> requireMap(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException(label + " is not an object");
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> objectSection(Map<String, Object> root, String name) {
+    Object value = root.get(name);
+    return value instanceof Map ? (Map<String, Object>) value : Collections.emptyMap();
+  }
+
+  private static Boolean booleanValue(Map<String, Object> source, String key) {
+    Object value = source.get(key);
+    if (value instanceof Boolean) {
+      return (Boolean) value;
     }
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
-      if (!(entry.getKey() instanceof String)) {
-        throw new IllegalStateException(label + " has a non-string field");
+    if (value instanceof String) {
+      String text = (String) value;
+      if ("true".equalsIgnoreCase(text)) {
+        return Boolean.TRUE;
       }
-      result.put((String) entry.getKey(), entry.getValue());
+      if ("false".equalsIgnoreCase(text)) {
+        return Boolean.FALSE;
+      }
     }
-    return result;
+    return null;
   }
 
-  private static boolean requireBoolean(Object value, String label) {
-    if (!(value instanceof Boolean)) {
-      throw new IllegalStateException(label + " must be a boolean");
+  private static Long integerValue(Map<String, Object> source, String key) {
+    Object value = source.get(key);
+    if (!(value instanceof Number)) {
+      return null;
     }
-    return ((Boolean) value).booleanValue();
+    Number number = (Number) value;
+    if (number instanceof Byte
+        || number instanceof Short
+        || number instanceof Integer
+        || number instanceof Long) {
+      return Long.valueOf(number.longValue());
+    }
+    double doubleValue = number.doubleValue();
+    return Double.isFinite(doubleValue) ? Long.valueOf((long) doubleValue) : null;
   }
 
-  private static long requireLong(Object value, String label, long minimum, long maximum) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException(label + " must be an integer");
+  private static Double doubleValue(Map<String, Object> source, String key) {
+    Object value = source.get(key);
+    if (!(value instanceof Number)) {
+      return null;
     }
-    long parsed = ((Long) value).longValue();
+    double result = ((Number) value).doubleValue();
+    return Double.isFinite(result) ? Double.valueOf(result) : null;
+  }
+
+  private static String textValue(Map<String, Object> source, String key) {
+    Object value = source.get(key);
+    if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+      return String.valueOf(value);
+    }
+    return null;
+  }
+
+  private static void setBoolean(
+      Boolean value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.Consumer<Boolean> setValue) {
+    setHas.accept(Boolean.valueOf(value != null));
+    if (value != null) {
+      setValue.accept(value);
+    }
+  }
+
+  private static void setLong(
+      Long value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.LongConsumer setValue) {
+    setHas.accept(Boolean.valueOf(value != null));
+    if (value != null) {
+      setValue.accept(value.longValue());
+    }
+  }
+
+  private static void setDouble(
+      Double value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.DoubleConsumer setValue) {
+    setHas.accept(Boolean.valueOf(value != null));
+    if (value != null) {
+      setValue.accept(value.doubleValue());
+    }
+  }
+
+  private static void setText(
+      String value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.Consumer<String> setValue) {
+    setHas.accept(Boolean.valueOf(value != null));
+    if (value != null) {
+      setValue.accept(value);
+    }
+  }
+
+  private static long checkedLong(long parsed, String label, long minimum, long maximum) {
     if (parsed < minimum || parsed > maximum) {
       throw new IllegalStateException(label + " is out of range");
     }
     return parsed;
   }
 
-  private static int requireInt(Object value, String label, int minimum, int maximum) {
-    long parsed = requireLong(value, label, minimum, maximum);
-    return Math.toIntExact(parsed);
+  private static int checkedInt(long value, String label, int minimum, int maximum) {
+    return Math.toIntExact(checkedLong(value, label, minimum, maximum));
   }
 
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException(label + " must be a non-empty string");
     }
-    return (String) value;
+    return value;
   }
 
-  private static String requireSha256(Object value, String label) {
+  private static String requireSha256(String value, String label) {
     String text = requireText(value, label);
     if (!text.matches("[0-9a-f]{64}")) {
       throw new IllegalStateException(label + " must be a lower-case SHA-256 hash");
@@ -509,23 +742,27 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
     return text;
   }
 
-  private static List<String> requireStringList(Object value, String label) {
-    if (!(value instanceof List)) {
+  private static List<String> requireStringList(String[] values, String label) {
+    if (values == null) {
       throw new IllegalStateException(label + " must be an array");
     }
-    List<String> result = new ArrayList<String>();
-    for (Object item : (List<?>) value) {
+    List<String> result = new ArrayList<String>(values.length);
+    for (String item : values) {
       result.add(requireText(item, label + " item"));
     }
     return Collections.unmodifiableList(result);
   }
 
-  private static Map<String, String> requireStringMap(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException(label + " must be an object");
+  private static Map<String, String> requireStringMap(
+      SxbStringMapEntryV1T[] entries, String label) {
+    if (entries == null) {
+      throw new IllegalStateException(label + " must be an array");
     }
     Map<String, String> result = new LinkedHashMap<String, String>();
-    for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
+    for (SxbStringMapEntryV1T entry : entries) {
+      if (entry == null) {
+        throw new IllegalStateException(label + " contains a null entry");
+      }
       String key = requireText(entry.getKey(), label + " key");
       String text = requireText(entry.getValue(), label + " value");
       if (result.put(key, text) != null) {
@@ -536,8 +773,8 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   }
 
   private static <E extends Enum<E>> EnumSet<E> requireEnumSet(
-      Object value, Class<E> type, String label) {
-    List<String> items = requireStringList(value, label);
+      String[] values, Class<E> type, String label) {
+    List<String> items = requireStringList(values, label);
     if (items.isEmpty()) {
       throw new IllegalStateException(label + " must not be empty");
     }
@@ -575,16 +812,63 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
   }
 
   private static final class ResolvedResponseV1 {
-    private final Map<String, Object> result;
+    private final SxbPlayerSettingsResultUnionUnion result;
     private final List<String> warnings;
 
-    private ResolvedResponseV1(Map<String, Object> result, List<String> warnings) {
+    private ResolvedResponseV1(SxbPlayerSettingsResultUnionUnion result, List<String> warnings) {
       this.result = result;
       this.warnings = warnings;
     }
 
-    private Map<String, Object> requireResult(Set<String> expected, String label) {
-      requireExactFields(result, expected, label);
+    private SxbMarketRuntimePolicyResultV1T requireMarketRuntime() {
+      return require(SxbPlayerSettingsResultUnion.SxbMarketRuntimePolicyResultV1)
+          .asSxbMarketRuntimePolicyResultV1();
+    }
+
+    private SxbCompanyPolicyResultV1T requireCompany() {
+      return require(SxbPlayerSettingsResultUnion.SxbCompanyPolicyResultV1)
+          .asSxbCompanyPolicyResultV1();
+    }
+
+    private SxbOrderPolicyResultV1T requireOrder() {
+      return require(SxbPlayerSettingsResultUnion.SxbOrderPolicyResultV1)
+          .asSxbOrderPolicyResultV1();
+    }
+
+    private SxbProductIndexPolicyResultV1T requireProductIndex() {
+      return require(SxbPlayerSettingsResultUnion.SxbProductIndexPolicyResultV1)
+          .asSxbProductIndexPolicyResultV1();
+    }
+
+    private SxbTerminalTradingPolicyResultV1T requireTerminalTrading() {
+      return require(SxbPlayerSettingsResultUnion.SxbTerminalTradingPolicyResultV1)
+          .asSxbTerminalTradingPolicyResultV1();
+    }
+
+    private SxbCommodityContractPolicyResultV1T requireCommodityContract() {
+      return require(SxbPlayerSettingsResultUnion.SxbCommodityContractPolicyResultV1)
+          .asSxbCommodityContractPolicyResultV1();
+    }
+
+    private SxbCompanyDisplayNamesPolicyResultV1T requireCompanyDisplayNames() {
+      return require(SxbPlayerSettingsResultUnion.SxbCompanyDisplayNamesPolicyResultV1)
+          .asSxbCompanyDisplayNamesPolicyResultV1();
+    }
+
+    private SxbCompanyCatalogOverridesPolicyResultV1T requireCompanyCatalogOverrides() {
+      return require(SxbPlayerSettingsResultUnion.SxbCompanyCatalogOverridesPolicyResultV1)
+          .asSxbCompanyCatalogOverridesPolicyResultV1();
+    }
+
+    private SxbStockOnlyPolicyResultV1T requireStockOnly() {
+      return require(SxbPlayerSettingsResultUnion.SxbStockOnlyPolicyResultV1)
+          .asSxbStockOnlyPolicyResultV1();
+    }
+
+    private SxbPlayerSettingsResultUnionUnion require(byte expectedType) {
+      if (result == null || result.getType() != expectedType || result.getValue() == null) {
+        throw new IllegalStateException("player settings result union does not match operation");
+      }
       return result;
     }
   }
@@ -760,15 +1044,16 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
     }
   }
 
-  /** 商品合约开关与规范策略 JSON。 */
+  /** 商品合约开关与 Rust 生成的 typed 策略。 */
   public static final class CommodityContractPolicyV1 {
     private final boolean enabled;
-    private final String policyJson;
+    private final SxbHandleCommodityContractPolicyDtoV1T policy;
     private final List<String> warnings;
 
-    private CommodityContractPolicyV1(boolean enabled, String policyJson, List<String> warnings) {
+    private CommodityContractPolicyV1(
+        boolean enabled, SxbHandleCommodityContractPolicyDtoV1T policy, List<String> warnings) {
       this.enabled = enabled;
-      this.policyJson = policyJson;
+      this.policy = Objects.requireNonNull(policy, "policy");
       this.warnings = warnings;
     }
 
@@ -776,8 +1061,8 @@ public final class StarsectorPlayerSettingsPolicyProjectionV1 {
       return enabled;
     }
 
-    public String policyJson() {
-      return policyJson;
+    public SxbHandleCommodityContractPolicyDtoV1T policy() {
+      return policy;
     }
 
     public List<String> warnings() {

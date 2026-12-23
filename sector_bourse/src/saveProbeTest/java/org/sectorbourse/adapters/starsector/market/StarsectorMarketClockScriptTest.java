@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T;
 
 class StarsectorMarketClockScriptTest {
   @Test
@@ -41,7 +42,7 @@ class StarsectorMarketClockScriptTest {
               return Optional.empty();
             },
             1,
-            (authority, closedDay) -> "{}",
+            (authority, closedDay) -> new SxbMarketAdvanceCompanyDayObservationDtoV1T(),
             () -> {},
             () -> false);
 

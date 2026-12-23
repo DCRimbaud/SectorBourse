@@ -7,17 +7,18 @@
 
 use std::sync::Arc;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::{json, Value};
 use sxb_application::pending_public_events::{
     PublicEventFactV1, PublicEventRecordOutcomeV1, PublicEventStoreErrorV1, PublicEventStoreV1,
     PublicPriceUpdateFactV1, PublicPriceUpdateStateV1,
 };
 
-use super::{
-    attach_observation, commit_committed_candidate, guarded, parse_request, run_handle,
-    HandleEntry, LiveFailure, LiveHandleResponse,
-};
+use super::attach_observation;
+#[cfg(test)]
+use super::{commit_committed_candidate, guarded, parse_request, LiveHandleResponse};
+use super::{commit_committed_candidate_typed, run_handle, HandleEntry, LiveFailure, Observation};
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -56,6 +57,56 @@ struct ReadPublicEventsRequest {
     current_day: i64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PublicEventRecordResult {
+    pub(super) schema_version: u32,
+    pub(super) outcome: String,
+    pub(super) source_hash: String,
+    pub(super) event_count: u32,
+    pub(super) public_events_state_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PublicPriceUpdateFactView {
+    pub(super) source_hash: String,
+    pub(super) market_id: String,
+    pub(super) commodity_id: String,
+    pub(super) state: String,
+    pub(super) supply_price_raw: Option<i64>,
+    pub(super) demand_price_raw: Option<i64>,
+    pub(super) demand_raw: Option<i64>,
+    pub(super) available_raw: Option<i64>,
+    pub(super) timestamp: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PublicEventFactView {
+    pub(super) source_hash: String,
+    pub(super) game_day: i64,
+    pub(super) signal_eligible: bool,
+    pub(super) event_type: String,
+    pub(super) event_id: String,
+    pub(super) stage: String,
+    pub(super) market_id: String,
+    pub(super) faction_id: String,
+    pub(super) related_commodity_ids: Vec<String>,
+    pub(super) price_updates: Vec<PublicPriceUpdateFactView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PublicEventsReadResult {
+    pub(super) schema_version: u32,
+    pub(super) current_day: i64,
+    pub(super) events: Vec<PublicEventFactView>,
+    pub(super) event_count: u32,
+    pub(super) public_events_state_hash: String,
+}
+
+#[cfg(test)]
 pub(crate) fn record_public_event(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -67,6 +118,7 @@ pub(crate) fn record_public_event(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn read_pending_public_events(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -78,6 +130,100 @@ pub(crate) fn read_pending_public_events(handle_id: u64, source: &str) -> String
     })
 }
 
+fn op_132_record_public_event_live_typed(
+    handle_id: u64,
+    request: RecordPublicEventRequest,
+) -> Result<(Observation, &'static str, PublicEventRecordResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        if request.schema_version != SCHEMA_VERSION {
+            return Err(LiveFailure::with_observation("SXB-LIVE-REQUEST", before)
+                .diagnostic_with("public event schemaVersion must be 1"));
+        }
+        let fact = build_fact(request).map_err(|error| {
+            attach_observation(public_event_failure("public event input", error), &before)
+        })?;
+        let mut store = current_store(entry).map_err(|error| {
+            attach_observation(public_event_failure("public event restore", error), &before)
+        })?;
+        let source_hash = fact.source_hash().to_owned();
+        let outcome = store.record_fact(fact).map_err(|error| {
+            attach_observation(public_event_failure("public event record", error), &before)
+        })?;
+        let event_count = u32::try_from(store.len()).map_err(|_| {
+            LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
+                .diagnostic_with("public event count exceeds canonical range")
+        })?;
+        let result = PublicEventRecordResult {
+            schema_version: SCHEMA_VERSION,
+            outcome: outcome_name(outcome).to_owned(),
+            source_hash,
+            event_count,
+            public_events_state_hash: store.state_hash().to_owned(),
+        };
+        if matches!(
+            outcome,
+            PublicEventRecordOutcomeV1::Added | PublicEventRecordOutcomeV1::UpdatedFirstObservedDay
+        ) {
+            let mut candidate = entry.committed.clone();
+            candidate.public_events = Some(Arc::new(store));
+            return commit_committed_candidate_typed(
+                entry,
+                candidate,
+                before,
+                "PUBLIC_EVENT_RECORDED",
+                result,
+            );
+        }
+        Ok((before, "PUBLIC_EVENT_OBSERVED", result))
+    })
+}
+
+fn op_133_read_pending_public_events_live_typed(
+    handle_id: u64,
+    request: ReadPublicEventsRequest,
+) -> Result<(Observation, &'static str, PublicEventsReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        if request.schema_version != SCHEMA_VERSION {
+            return Err(LiveFailure::with_observation("SXB-LIVE-REQUEST", before)
+                .diagnostic_with("public event read schemaVersion must be 1"));
+        }
+        let empty_store = PublicEventStoreV1::empty().map_err(|error| {
+            attach_observation(
+                public_event_failure("public event empty store", error),
+                &before,
+            )
+        })?;
+        let store = entry
+            .committed
+            .public_events
+            .as_deref()
+            .unwrap_or(&empty_store);
+        let events = store
+            .observations_for_signal(request.current_day)
+            .map_err(|error| {
+                attach_observation(
+                    public_event_failure("public event signal window", error),
+                    &before,
+                )
+            })?;
+        let event_count = u32::try_from(store.len()).map_err(|_| {
+            LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
+                .diagnostic_with("public event count exceeds canonical range")
+        })?;
+        let result = PublicEventsReadResult {
+            schema_version: SCHEMA_VERSION,
+            current_day: request.current_day,
+            events: events.iter().map(event_model).collect(),
+            event_count,
+            public_events_state_hash: store.state_hash().to_owned(),
+        };
+        Ok((before, "PUBLIC_EVENTS_READ", result))
+    })
+}
+
+#[cfg(test)]
 fn record_public_event_inner(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -138,6 +284,7 @@ fn record_public_event_inner(
     ))
 }
 
+#[cfg(test)]
 fn read_pending_public_events_inner(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -226,6 +373,7 @@ fn current_store(entry: &HandleEntry) -> Result<PublicEventStoreV1, PublicEventS
     }
 }
 
+#[cfg(test)]
 fn event_view(fact: &PublicEventFactV1) -> Value {
     json!({
         "sourceHash": fact.source_hash(),
@@ -257,6 +405,35 @@ fn event_view(fact: &PublicEventFactV1) -> Value {
     })
 }
 
+fn event_model(fact: &PublicEventFactV1) -> PublicEventFactView {
+    PublicEventFactView {
+        source_hash: fact.source_hash().to_owned(),
+        game_day: fact.game_day(),
+        signal_eligible: fact.signal_eligible(),
+        event_type: fact.event_type().to_owned(),
+        event_id: fact.event_id().to_owned(),
+        stage: fact.stage().to_owned(),
+        market_id: fact.market_id().to_owned(),
+        faction_id: fact.faction_id().to_owned(),
+        related_commodity_ids: fact.related_commodity_ids().to_vec(),
+        price_updates: fact
+            .price_updates()
+            .iter()
+            .map(|update| PublicPriceUpdateFactView {
+                source_hash: update.source_hash().to_owned(),
+                market_id: update.market_id().to_owned(),
+                commodity_id: update.commodity_id().to_owned(),
+                state: update.state().as_str().to_owned(),
+                supply_price_raw: update.supply_price_raw(),
+                demand_price_raw: update.demand_price_raw(),
+                demand_raw: update.demand_raw(),
+                available_raw: update.available_raw(),
+                timestamp: update.timestamp(),
+            })
+            .collect(),
+    }
+}
+
 fn outcome_name(outcome: PublicEventRecordOutcomeV1) -> &'static str {
     match outcome {
         PublicEventRecordOutcomeV1::IgnoredDiagnostic => "IGNORED_DIAGNOSTIC",
@@ -273,6 +450,13 @@ fn public_event_failure(context: &str, error: PublicEventStoreErrorV1) -> LiveFa
     )
 }
 
+// @sxb-wire-bindings-begin live_runtime_public_events.rs
+#[path = "wire_generated/live_runtime_public_events.rs"]
+mod _sxb_wire_generated_live_runtime_public_events;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_public_events::*;
+// @sxb-wire-bindings-end live_runtime_public_events.rs
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
@@ -280,9 +464,14 @@ mod tests {
     use std::time::Instant;
 
     use serde_json::{json, Value};
+    use sxb_canonical::{
+        decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    };
     use sxb_snapshot_vnext::{decode_single_key_snapshot_text, encode_single_key_snapshot_string};
 
-    use super::{read_pending_public_events, record_public_event};
+    use super::{read_pending_public_events, record_public_event, PublicEventStoreV1};
+    use crate::live_runtime_handle::committed_snapshot::CommittedSnapshotBinaryDocument;
     use crate::live_runtime_handle::{
         advance_market_request, close, export_committed_snapshot, initialize_test_fixture,
         market_day_open_facts_json, restore_committed_snapshot, LIVE_RUNTIME_TEST_LOCK,
@@ -462,60 +651,40 @@ mod tests {
 
     fn inspect_public_events_snapshot(
         snapshot: &str,
+        current_day: i64,
     ) -> Result<SnapshotPublicEvents, Box<dyn std::error::Error>> {
         let decoded = decode_single_key_snapshot_text(snapshot)?;
-        let document: Value = serde_json::from_slice(decoded.state())?;
-        let public_events = document
-            .get("publicEvents")
+        let document: CommittedSnapshotBinaryDocument = decode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            decoded.state(),
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let public_events_bytes = document
+            .public_events_snapshot
+            .as_deref()
             .ok_or("committed snapshot publicEvents section is missing")?;
-        let events = public_events
-            .get("events")
-            .and_then(Value::as_array)
-            .ok_or("committed snapshot publicEvents.events is missing")?;
-        let state_hash = public_events
-            .get("stateHash")
-            .and_then(Value::as_str)
-            .ok_or("committed snapshot publicEvents.stateHash is missing")?
-            .to_owned();
+        let store = PublicEventStoreV1::decode_binary(public_events_bytes)?;
+        let events = store.observations_for_signal(current_day)?;
+        let state_hash = store.state_hash().to_owned();
         let mut source_hashes = Vec::with_capacity(events.len());
         let mut game_days = Vec::with_capacity(events.len());
         let mut price_update_count = 0_usize;
-        let mut previous_hash: Option<&str> = None;
-        for event in events {
-            let source_hash = event
-                .get("sourceHash")
-                .and_then(Value::as_str)
-                .ok_or("public event sourceHash is missing")?;
-            if let Some(previous) = previous_hash {
-                assert!(
-                    previous < source_hash,
-                    "public event snapshot order is not strictly ascending"
-                );
-            }
-            previous_hash = Some(source_hash);
-            assert_eq!(
-                event.get("signalEligible").and_then(Value::as_bool),
-                Some(true)
+        let mut unique_hashes = BTreeSet::new();
+        for event in &events {
+            let source_hash = event.source_hash();
+            assert!(
+                unique_hashes.insert(source_hash),
+                "public event snapshot contains a duplicate sourceHash"
             );
+            assert!(event.signal_eligible());
             source_hashes.push(source_hash.to_owned());
-            game_days.push(
-                event
-                    .get("gameDay")
-                    .and_then(Value::as_i64)
-                    .ok_or("public event gameDay is missing")?,
-            );
+            game_days.push(event.game_day());
             price_update_count = price_update_count
-                .checked_add(
-                    event
-                        .get("priceUpdates")
-                        .and_then(Value::as_array)
-                        .ok_or("public event priceUpdates is missing")?
-                        .len(),
-                )
+                .checked_add(event.price_updates().len())
                 .ok_or("public event price update count overflow")?;
         }
         Ok(SnapshotPublicEvents {
-            section_len: serde_json::to_string(public_events)?.len(),
+            section_len: public_events_bytes.len(),
             event_count: events.len(),
             source_hashes,
             state_hash,
@@ -529,29 +698,27 @@ mod tests {
         build_id: &str,
     ) -> Result<String, Box<dyn std::error::Error>> {
         let decoded = decode_single_key_snapshot_text(snapshot)?;
-        let state = std::str::from_utf8(decoded.state())?;
-        let public_start = state
-            .find("\"publicEvents\":{")
-            .ok_or("publicEvents section marker is missing")?;
-        let marker = "\"stateHash\":\"";
-        let hash_offset = public_start.saturating_add(
-            state[public_start..]
-                .find(marker)
-                .ok_or("publicEvents stateHash marker is missing")?
-                .saturating_add(marker.len()),
-        );
-        let original = state[hash_offset..]
-            .chars()
-            .next()
-            .ok_or("publicEvents stateHash has no value")?;
-        let replacement = if original == '0' { '1' } else { '0' };
-        let mut tampered = String::with_capacity(state.len());
-        tampered.push_str(&state[..hash_offset]);
-        tampered.push(replacement);
-        tampered.push_str(&state[hash_offset.saturating_add(original.len_utf8())..]);
+        let mut document: CommittedSnapshotBinaryDocument = decode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            decoded.state(),
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
+        let public_events = document
+            .public_events_snapshot
+            .as_mut()
+            .ok_or("publicEvents snapshot is missing")?;
+        let last = public_events
+            .last_mut()
+            .ok_or("publicEvents snapshot is empty")?;
+        *last ^= 0x01;
+        let tampered_state = encode_binary_snapshot(
+            BinarySnapshotKind::CommittedState,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )?;
         Ok(encode_single_key_snapshot_string(
             build_id,
-            tampered.as_bytes(),
+            &tampered_state,
         )?)
     }
 
@@ -979,7 +1146,7 @@ mod tests {
                 let build_id = exported["result"]["buildId"]
                     .as_str()
                     .ok_or("buildId is missing")?;
-                let metrics = inspect_public_events_snapshot(snapshot)?;
+                let metrics = inspect_public_events_snapshot(snapshot, day)?;
                 assert_eq!(metrics.event_count, 11);
                 assert_eq!(metrics.state_hash, read["result"]["publicEventsStateHash"]);
                 assert_eq!(
@@ -1058,12 +1225,12 @@ mod tests {
         assert_eq!(checkpoint_section_sizes.len(), 9);
         let min_section = checkpoint_section_sizes.iter().copied().min().unwrap_or(0);
         let max_section = checkpoint_section_sizes.iter().copied().max().unwrap_or(0);
-        assert_eq!(min_section, 7_121);
-        assert_eq!(max_section, 7_131);
+        assert_eq!(min_section, 5_098);
+        assert_eq!(max_section, 5_098);
         assert_eq!(
             max_section.saturating_sub(min_section),
-            10,
-            "publicEvents section must add only the one-digit game-day width at day 1000"
+            0,
+            "fixed-width binary publicEvents snapshot must not grow with decimal game-day width"
         );
         assert_eq!(response(&close(handle))?["status"], "CLOSED");
         println!(

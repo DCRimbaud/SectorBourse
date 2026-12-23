@@ -79,8 +79,8 @@ fn applied_once_replayed_and_reloaded_without_second_host_write(
     assert!(replay.candidates().is_empty());
     assert_eq!(owner.state_hash(), frozen_hash);
 
-    let encoded = owner.encode()?;
-    let mut reloaded = AutomaticMonthlyReportEffectOwnerV1::decode(&encoded)?;
+    let encoded = owner.encode_binary()?;
+    let mut reloaded = AutomaticMonthlyReportEffectOwnerV1::decode_binary(&encoded)?;
     assert_eq!(reloaded.state_hash(), frozen_hash);
     let after_reload =
         reloaded.claim_and_freeze("acct-alpha", 60, true, &positions(), &marks(), 1)?;
@@ -109,8 +109,8 @@ fn late_month_boundary_claim_keeps_previous_period_and_is_reloadable(
     assert_eq!(claim.pay_day(), 61);
     assert_eq!(claim.period(), 1);
 
-    let encoded = owner.encode()?;
-    let decoded = AutomaticMonthlyReportEffectOwnerV1::decode(&encoded)?;
+    let encoded = owner.encode_binary()?;
+    let decoded = AutomaticMonthlyReportEffectOwnerV1::decode_binary(&encoded)?;
     let claim_after_reload = decoded
         .monthly_claim("acct-late", "equity:alpha", 1)
         .ok_or("reloaded late monthly report claim is missing")?;

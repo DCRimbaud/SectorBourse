@@ -1,6 +1,6 @@
 /*
- * 职责：验证 ABI93 请求字段、下一日状态还原、溢出诊断和畸形响应拒绝。
- * 边界：只使用确定性纯值请求与假原生响应，不加载 DLL、不读取游戏或正式存档。
+ * 职责：验证 ABI93 生成 typed 请求、下一日状态还原、溢出诊断和畸形结果拒绝。
+ * 边界：只使用确定性纯值请求与假 typed 响应，不加载 DLL、不读取游戏或正式存档。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -28,6 +28,13 @@ import org.sectorbourse.contracts.participant.ParticipantFlowProjectionV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowRequestV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
 import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp093AccumulateParticipantDayRequestV1T;
+import sxb.protocol.SxbOp093AccumulateParticipantDayResultV1T;
+import sxb.protocol.SxbParticipantDayAccumulatorStateViewV1T;
 
 class StarsectorParticipantDayAccumulatorV1Test {
   private static final TestParticipantFlowCalculatorV1 ENGINE =
@@ -35,7 +42,8 @@ class StarsectorParticipantDayAccumulatorV1Test {
 
   @Test
   void serializesRawDayAndRestoresAccumulatedState() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp093AccumulateParticipantDayRequestV1T> captured =
+        new AtomicReference<SxbOp093AccumulateParticipantDayRequestV1T>();
     StarsectorParticipantDayAccumulatorV1 port =
         new StarsectorParticipantDayAccumulatorV1(
             request -> {
@@ -45,10 +53,12 @@ class StarsectorParticipantDayAccumulatorV1Test {
 
     ParticipantFlowStateV1 result = port.accumulate(request());
 
-    assertTrue(captured.get().contains("\"instrumentId\":\"stock-001\""));
-    assertTrue(captured.get().contains("\"participantModelVersion\":\"participant-flow-v1\""));
-    assertTrue(captured.get().contains("\"eventPressureDeltaBps\":10000"));
-    assertTrue(captured.get().contains("\"eventPressureDeltaBps\":-30000"));
+    assertEquals("stock-001", captured.get().getOpening().getInstrumentId());
+    assertEquals("participant-flow-v1", captured.get().getPolicy().getParticipantModelVersion());
+    assertEquals(2, captured.get().getEntries().length);
+    assertTrue(captured.get().getEntries()[0].getHasEventPressureDeltaBps());
+    assertEquals(10_000L, captured.get().getEntries()[0].getEventPressureDeltaBps());
+    assertEquals(-30_000L, captured.get().getEntries()[1].getEventPressureDeltaBps());
     assertEquals(1L, result.dayId());
     assertEquals(1L, result.stateVersion());
     assertEquals(600_261L, result.retailAttentionPpm().ppm());
@@ -59,30 +69,43 @@ class StarsectorParticipantDayAccumulatorV1Test {
     assertEquals(
         "fb5fdf4424dcfec7bfab90902f0ef245d4cfac3b85a84dd9663b6c246d670b0a",
         result.lastPolicyHash());
-    assertEquals(93, SectorBourseNativeBridge.LIVE_OPERATION_ACCUMULATE_PARTICIPANT_DAY);
+    assertEquals(93, LiveOperation.ACCUMULATE_PARTICIPANT_DAY);
   }
 
   @Test
-  void propagatesOverflowAndRejectsMalformedResponses() {
+  void propagatesOverflowAndRejectsBrokenTypedResults() {
+    ResponseEnvelopeV1T overflowResponse =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.ACCUMULATE_PARTICIPANT_DAY,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp093AccumulateParticipantDayResultV1T());
+    overflowResponse.setDiagnosticCode("SXB-PARTICIPANT-DAY-OVERFLOW");
     ArithmeticException overflow =
         assertThrows(
             ArithmeticException.class,
-            () ->
-                StarsectorParticipantDayAccumulatorV1.parseResponse(
-                    "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                        + "\"diagnosticCode\":\"SXB-PARTICIPANT-DAY-OVERFLOW\","
-                        + "\"state\":null}"));
+            () -> StarsectorParticipantDayAccumulatorV1.mapResponse(overflowResponse));
     assertEquals("SXB-PARTICIPANT-DAY-OVERFLOW", overflow.getMessage());
+
+    ResponseEnvelopeV1T missingState =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.ACCUMULATE_PARTICIPANT_DAY,
+            LiveStatus.ACCUMULATED,
+            null,
+            new SxbOp093AccumulateParticipantDayResultV1T());
     assertThrows(
         IllegalStateException.class,
-        () ->
-            StarsectorParticipantDayAccumulatorV1.parseResponse(
-                projectedResponse().replace("\"state\":", "\"extra\":true,\"state\":")));
+        () -> StarsectorParticipantDayAccumulatorV1.mapResponse(missingState));
+
+    ResponseEnvelopeV1T invalidRange = projectedResponse();
+    invalidRange
+        .getResult()
+        .asSxbOp093AccumulateParticipantDayResultV1()
+        .getState()
+        .setRetailAttentionPpm(1_000_001L);
     assertThrows(
         IllegalStateException.class,
-        () ->
-            StarsectorParticipantDayAccumulatorV1.parseResponse(
-                projectedResponse().replace("\"dayId\":1", "\"dayId\":\"1\"")));
+        () -> StarsectorParticipantDayAccumulatorV1.mapResponse(invalidRange));
   }
 
   private static ParticipantDayAccumulationRequestV1 request() {
@@ -217,18 +240,29 @@ class StarsectorParticipantDayAccumulatorV1Test {
         RatePpm.ofUnitInterval(500_000L));
   }
 
-  private static String projectedResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"ACCUMULATED\",\"diagnosticCode\":null,"
-        + "\"state\":{\"instrumentId\":\"stock-001\",\"dayId\":1,\"stateVersion\":1,"
-        + "\"participantModelVersion\":\"participant-flow-v1\","
-        + "\"sourceGeneration\":\"0000000001\",\"retailAttentionPpm\":600261,"
-        + "\"retailSentimentPpm\":475000,\"institutionValuationGapPpm\":-200000,"
-        + "\"institutionTargetExposurePpm\":801025,"
-        + "\"institutionRebalanceRatePpm\":100000,\"factionBudgetUnits\":10000,"
-        + "\"factionStrategicTargetPpm\":750043,"
-        + "\"factionStrategicPressureBps\":15000,\"externalSavingsRatePpm\":200000,"
-        + "\"externalWithdrawalRatePpm\":50000,"
-        + "\"policyHash\":\"fb5fdf4424dcfec7bfab90902f0ef245d4cfac3b85a84dd9663b6c246d670b0a\"}}";
+  private static ResponseEnvelopeV1T projectedResponse() {
+    SxbParticipantDayAccumulatorStateViewV1T state = new SxbParticipantDayAccumulatorStateViewV1T();
+    state.setInstrumentId("stock-001");
+    state.setDayId(1L);
+    state.setStateVersion(1L);
+    state.setParticipantModelVersion("participant-flow-v1");
+    state.setSourceGeneration("0000000001");
+    state.setRetailAttentionPpm(600_261L);
+    state.setRetailSentimentPpm(475_000L);
+    state.setInstitutionValuationGapPpm(-200_000L);
+    state.setInstitutionTargetExposurePpm(801_025L);
+    state.setInstitutionRebalanceRatePpm(100_000L);
+    state.setFactionBudgetUnits(10_000L);
+    state.setFactionStrategicTargetPpm(750_043L);
+    state.setFactionStrategicPressureBps(15_000L);
+    state.setExternalSavingsRatePpm(200_000L);
+    state.setExternalWithdrawalRatePpm(50_000L);
+    state.setPolicyHash("fb5fdf4424dcfec7bfab90902f0ef245d4cfac3b85a84dd9663b6c246d670b0a");
+    SxbOp093AccumulateParticipantDayResultV1T result =
+        new SxbOp093AccumulateParticipantDayResultV1T();
+    result.setState(state);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.ACCUMULATE_PARTICIPANT_DAY, LiveStatus.ACCUMULATED, null, result);
   }
 
   private static String repeat(char value) {

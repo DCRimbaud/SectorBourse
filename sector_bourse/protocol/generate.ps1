@@ -76,7 +76,7 @@ function Normalize-LineEndings {
     throw "generated file is missing: $Path"
   }
   $text = [IO.File]::ReadAllText($Path)
-  $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n")
+  $normalized = $text.Replace("`r`n", "`n").Replace("`r", "`n").TrimEnd("`r", "`n") + "`n"
   $encoding = New-Object System.Text.UTF8Encoding($false)
   [IO.File]::WriteAllText($Path, $normalized, $encoding)
 }
@@ -87,16 +87,10 @@ if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch [regex]::Escape($flatcVersi
   throw "flatc version mismatch: expected $flatcVersion, actual '$versionOutput'"
 }
 
-if ($Check) {
-  $stagingRoot = Join-Path $CacheDirectory "generated-check-v$flatcVersion"
-  $stagingRust = Join-Path $stagingRoot 'rust'
-  $stagingJava = Join-Path $stagingRoot 'java'
-  New-Item -ItemType Directory -Force -Path $stagingRust, $stagingJava | Out-Null
-} else {
-  New-Item -ItemType Directory -Force -Path $rustOutputDirectory, $javaOutputDirectory | Out-Null
-  $stagingRust = $rustOutputDirectory
-  $stagingJava = $javaOutputDirectory
-}
+$stagingRoot = Join-Path $CacheDirectory ("generated-run-v$flatcVersion-" + [guid]::NewGuid().ToString('N'))
+$stagingRust = Join-Path $stagingRoot 'rust'
+$stagingJava = Join-Path $stagingRoot 'java'
+New-Item -ItemType Directory -Force -Path $stagingRust, $stagingJava | Out-Null
 
 Invoke-Flatc -Executable $flatc -Arguments @(
   '-o', $stagingRust,
@@ -113,10 +107,33 @@ Invoke-Flatc -Executable $flatc -Arguments @(
   $schemaPath
 )
 
+$python = Get-Command python -ErrorAction Stop
+$normalizeScript = Join-Path $protocolDirectory 'normalize_generated.py'
+& $python.Source $normalizeScript $stagingJava
+if ($LASTEXITCODE -ne 0) {
+  throw "generated Java normalization failed with exit code $LASTEXITCODE"
+}
+
+$operationBindingScript = Join-Path $protocolDirectory 'generate_java_operation_bindings.py'
+& $python.Source $operationBindingScript $stagingJava
+if ($LASTEXITCODE -ne 0) {
+  throw "generated Java operation binding creation failed with exit code $LASTEXITCODE"
+}
+
 $generatedRust = Join-Path $stagingRust 'sxb_protocol_generated.rs'
 Normalize-LineEndings -Path $generatedRust
 Get-ChildItem -LiteralPath $stagingJava -Filter '*.java' -File -Recurse | ForEach-Object {
   Normalize-LineEndings -Path $_.FullName
+}
+
+$wireBindingScript = Join-Path $protocolDirectory 'generate_wire_bindings.py'
+$wireBindingArguments = @($generatedRust)
+if ($Check) {
+  $wireBindingArguments += '--check'
+}
+& $python.Source $wireBindingScript @wireBindingArguments
+if ($LASTEXITCODE -ne 0) {
+  throw "typed wire binding generation failed with exit code $LASTEXITCODE"
 }
 
 if ($Check) {
@@ -152,6 +169,24 @@ if ($Check) {
   }
   Write-Output "Generated files are current: flatc $flatcVersion"
 } else {
+  New-Item -ItemType Directory -Force -Path $rustOutputDirectory, $javaOutputDirectory | Out-Null
+  Copy-Item -LiteralPath $generatedRust -Destination $rustOutputPath -Force
+  $protocolRootFull = [IO.Path]::GetFullPath($protocolDirectory)
+  $javaOutputFull = [IO.Path]::GetFullPath($javaOutputDirectory)
+  if (-not $javaOutputFull.StartsWith($protocolRootFull, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "refusing to clean Java output outside protocol directory: $javaOutputFull"
+  }
+  Get-ChildItem -LiteralPath $javaOutputDirectory -Filter '*.java' -File -Recurse | ForEach-Object {
+    Remove-Item -LiteralPath $_.FullName -Force
+  }
+  $stagingJavaPrefix = $stagingJava.TrimEnd('\') + '\'
+  Get-ChildItem -LiteralPath $stagingJava -Filter '*.java' -File -Recurse | ForEach-Object {
+    $relative = $_.FullName.Substring($stagingJavaPrefix.Length)
+    $destination = Join-Path $javaOutputDirectory $relative
+    $destinationDirectory = Split-Path -Parent $destination
+    New-Item -ItemType Directory -Force -Path $destinationDirectory | Out-Null
+    Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
+  }
   Write-Output "Generated Rust: $rustOutputPath"
   Write-Output "Generated Java: $javaOutputDirectory"
 }

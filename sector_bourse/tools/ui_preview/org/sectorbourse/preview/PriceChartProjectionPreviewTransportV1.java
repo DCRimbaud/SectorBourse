@@ -18,8 +18,35 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.ui.PriceChartProjectionTransportV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.OperationResultHigh;
+import sxb.protocol.OperationResultHighUnion;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp136CalculatePriceChartProjectionRequestV1T;
+import sxb.protocol.SxbOp136CalculatePriceChartProjectionResultV1T;
+import sxb.protocol.SxbOptionalLongV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsExtremumRequestV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsMarkerCandleRequestV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsMarkerInputRequestV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsOverlayInputRequestV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsRenderCandleRequestV1T;
+import sxb.protocol.SxbOptionalPriceChartProjectionsSampleRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsCandleViewV1T;
+import sxb.protocol.SxbPriceChartProjectionsExtremumRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsKdjViewV1T;
+import sxb.protocol.SxbPriceChartProjectionsMacdViewV1T;
+import sxb.protocol.SxbPriceChartProjectionsMarkerCandleRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsMarkerInputRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsMarkerViewV1T;
+import sxb.protocol.SxbPriceChartProjectionsOverlayInputRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsOverlayViewV1T;
+import sxb.protocol.SxbPriceChartProjectionsRenderCandleRequestV1T;
+import sxb.protocol.SxbPriceChartProjectionsRequestV1KindV1;
+import sxb.protocol.SxbPriceChartProjectionsResultViewV1KindV1;
+import sxb.protocol.SxbPriceChartProjectionsResultViewV1T;
+import sxb.protocol.SxbPriceChartProjectionsSampleRequestV1T;
 
 /**
  * 离线预览专用 ABI136 投影夹具。
@@ -93,7 +120,643 @@ public final class PriceChartProjectionPreviewTransportV1 {
 
   /** 把离线夹具注入 ABI136 的进程级传输端口。 */
   public static void bind() {
-    PriceChartProjectionTransportV1.bind(PriceChartProjectionPreviewTransportV1::calculateJson);
+    PriceChartProjectionTransportV1.bind(PriceChartProjectionPreviewTransportV1::calculate);
+  }
+
+  public static ResponseEnvelopeV1T calculate(
+      SxbOp136CalculatePriceChartProjectionRequestV1T request) {
+    Objects.requireNonNull(request, "request");
+    return toEnvelope(calculateJson(toJson(request)));
+  }
+
+  private static String toJson(SxbOp136CalculatePriceChartProjectionRequestV1T request) {
+    int tag = request.getTag();
+    StringBuilder output = new StringBuilder();
+    output.append("{\"operation\":");
+    appendJsonString(output, operationName(tag));
+    switch (tag) {
+      case SxbPriceChartProjectionsRequestV1KindV1.ProjectedSeries:
+        output.append(",\"samples\":");
+        appendSamplesRequest(output, request);
+        output.append(",\"extremes\":");
+        appendExtremesRequest(output, request);
+        output.append(",\"period\":");
+        appendNullableString(
+            output,
+            request.getHasPeriod() && !request.getPeriodIsNull() ? request.getPeriod() : null);
+        output.append(",\"maximumPoints\":").append(request.getMaximumPoints());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportInitial:
+        output.append(",\"totalPoints\":").append(request.getTotalPoints());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportCreate:
+        output
+            .append(",\"totalPoints\":")
+            .append(request.getTotalPoints())
+            .append(",\"preferredVisiblePoints\":")
+            .append(request.getPreferredVisiblePoints());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportWithTotalPoints:
+        appendViewportStateRequest(output, request);
+        output.append(",\"nextTotalPoints\":").append(request.getNextTotalPoints());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportPanOlder:
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportPanNewer:
+        appendViewportStateRequest(output, request);
+        output.append(",\"points\":").append(request.getPoints());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportZoomIn:
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportZoomOut:
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportFollowLatest:
+        appendViewportStateRequest(output, request);
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportZoomAt:
+        appendViewportStateRequest(output, request);
+        output
+            .append(",\"anchorRatioBits\":")
+            .append(request.getAnchorRatioBits())
+            .append(",\"zoomIn\":")
+            .append(request.getZoomIn());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportReset:
+        output.append(",\"totalPoints\":").append(request.getTotalPoints());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.ViewportPreset:
+        output.append(",\"candleEndDays\":");
+        appendOptionalLongs(
+            output,
+            request.getHasCandleEndDays() && !request.getCandleEndDaysIsNull()
+                ? request.getCandleEndDays()
+                : null);
+        output.append(",\"range\":");
+        appendNullableString(
+            output, request.getHasRange() && !request.getRangeIsNull() ? request.getRange() : null);
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.PriceViewportInitial:
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.PriceViewportZoomAt:
+        output
+            .append(",\"zoomBits\":")
+            .append(request.getZoomBits())
+            .append(",\"centerOffsetBits\":")
+            .append(request.getCenterOffsetBits())
+            .append(",\"anchorRatioBits\":")
+            .append(request.getAnchorRatioBits())
+            .append(",\"zoomIn\":")
+            .append(request.getZoomIn())
+            .append(",\"baseMinimum\":")
+            .append(request.getBaseMinimum())
+            .append(",\"baseMaximum\":")
+            .append(request.getBaseMaximum());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.PriceViewportApply:
+        output
+            .append(",\"zoomBits\":")
+            .append(request.getZoomBits())
+            .append(",\"centerOffsetBits\":")
+            .append(request.getCenterOffsetBits())
+            .append(",\"baseMinimum\":")
+            .append(request.getBaseMinimum())
+            .append(",\"baseMaximum\":")
+            .append(request.getBaseMaximum());
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.OverlayProjection:
+        output.append(",\"instrumentId\":");
+        appendNullableString(
+            output,
+            request.getHasInstrumentId() && !request.getInstrumentIdIsNull()
+                ? request.getInstrumentId()
+                : null);
+        output
+            .append(",\"currentDayId\":")
+            .append(request.getCurrentDayId())
+            .append(",\"currentTick\":")
+            .append(request.getCurrentTick())
+            .append(",\"inputs\":");
+        appendOverlayInputsRequest(
+            output,
+            request.getHasOverlayProjectionInputs() && !request.getOverlayProjectionInputsIsNull()
+                ? request.getOverlayProjectionInputs()
+                : null);
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.EventMarkerProjection:
+        output.append(",\"candles\":");
+        appendMarkerCandlesRequest(
+            output,
+            request.getHasEventMarkerProjectionCandles()
+                    && !request.getEventMarkerProjectionCandlesIsNull()
+                ? request.getEventMarkerProjectionCandles()
+                : null);
+        output.append(",\"inputs\":");
+        appendMarkerInputsRequest(
+            output,
+            request.getHasEventMarkerProjectionInputs()
+                    && !request.getEventMarkerProjectionInputsIsNull()
+                ? request.getEventMarkerProjectionInputs()
+                : null);
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.RenderSeriesBuild:
+        output.append(",\"candles\":");
+        appendRenderCandlesRequest(
+            output,
+            request.getHasRenderSeriesBuildCandles() && !request.getRenderSeriesBuildCandlesIsNull()
+                ? request.getRenderSeriesBuildCandles()
+                : null);
+        output.append(",\"indicator\":");
+        appendNullableString(
+            output,
+            request.getHasIndicator() && !request.getIndicatorIsNull()
+                ? request.getIndicator()
+                : null);
+        break;
+      case SxbPriceChartProjectionsRequestV1KindV1.RenderSeriesBuildVisible:
+        output.append(",\"candles\":");
+        appendRenderCandlesRequest(
+            output,
+            request.getHasRenderSeriesBuildVisibleCandles()
+                    && !request.getRenderSeriesBuildVisibleCandlesIsNull()
+                ? request.getRenderSeriesBuildVisibleCandles()
+                : null);
+        output
+            .append(",\"startInclusive\":")
+            .append(request.getStartInclusive())
+            .append(",\"endExclusive\":")
+            .append(request.getEndExclusive())
+            .append(",\"indicator\":");
+        appendNullableString(
+            output,
+            request.getHasIndicator() && !request.getIndicatorIsNull()
+                ? request.getIndicator()
+                : null);
+        break;
+      default:
+        throw new IllegalArgumentException("unsupported chart projection tag: " + tag);
+    }
+    output.append('}');
+    return output.toString();
+  }
+
+  private static String operationName(int tag) {
+    String name = SxbPriceChartProjectionsRequestV1KindV1.name(tag);
+    StringBuilder output = new StringBuilder();
+    for (int index = 0; index < name.length(); index++) {
+      char current = name.charAt(index);
+      if (index > 0 && Character.isUpperCase(current)) {
+        output.append('_');
+      }
+      output.append(Character.toUpperCase(current));
+    }
+    return output.toString();
+  }
+
+  private static void appendViewportStateRequest(
+      StringBuilder output, SxbOp136CalculatePriceChartProjectionRequestV1T request) {
+    output
+        .append(",\"totalPoints\":")
+        .append(request.getTotalPoints())
+        .append(",\"configuredVisiblePoints\":")
+        .append(request.getConfiguredVisiblePoints())
+        .append(",\"endExclusive\":")
+        .append(request.getEndExclusive());
+  }
+
+  private static void appendSamplesRequest(
+      StringBuilder output, SxbOp136CalculatePriceChartProjectionRequestV1T request) {
+    if (!request.getHasSamples() || request.getSamplesIsNull()) {
+      output.append("null");
+      return;
+    }
+    SxbOptionalPriceChartProjectionsSampleRequestV1T[] samples = request.getSamples();
+    if (samples == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < samples.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalPriceChartProjectionsSampleRequestV1T wrapper = samples[index];
+      if (wrapper == null || !wrapper.getHasValue()) {
+        output.append("null");
+        continue;
+      }
+      SxbPriceChartProjectionsSampleRequestV1T sample = wrapper.getValue();
+      if (sample == null) {
+        throw new IllegalArgumentException("sample wrapper is missing its value");
+      }
+      output
+          .append("{\"dayId\":")
+          .append(sample.getDayId())
+          .append(",\"tick\":")
+          .append(sample.getTick())
+          .append(",\"priceRaw\":")
+          .append(sample.getPriceRaw())
+          .append(",\"marketActivityVolumeUnits\":")
+          .append(sample.getMarketActivityVolumeUnits())
+          .append('}');
+    }
+    output.append(']');
+  }
+
+  private static void appendExtremesRequest(
+      StringBuilder output, SxbOp136CalculatePriceChartProjectionRequestV1T request) {
+    if (!request.getHasExtremes() || request.getExtremesIsNull()) {
+      output.append("null");
+      return;
+    }
+    SxbOptionalPriceChartProjectionsExtremumRequestV1T[] extremes = request.getExtremes();
+    if (extremes == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < extremes.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalPriceChartProjectionsExtremumRequestV1T wrapper = extremes[index];
+      if (wrapper == null || !wrapper.getHasValue()) {
+        output.append("null");
+        continue;
+      }
+      SxbPriceChartProjectionsExtremumRequestV1T extreme = wrapper.getValue();
+      if (extreme == null) {
+        throw new IllegalArgumentException("extremum wrapper is missing its value");
+      }
+      output
+          .append("{\"dayId\":")
+          .append(extreme.getDayId())
+          .append(",\"tick\":")
+          .append(extreme.getTick())
+          .append(",\"priceRaw\":")
+          .append(extreme.getPriceRaw())
+          .append('}');
+    }
+    output.append(']');
+  }
+
+  private static void appendOptionalLongs(StringBuilder output, SxbOptionalLongV1T[] values) {
+    if (values == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < values.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalLongV1T value = values[index];
+      if (value == null || !value.getHasValue()) {
+        output.append("null");
+      } else {
+        output.append(value.getValue());
+      }
+    }
+    output.append(']');
+  }
+
+  private static void appendOverlayInputsRequest(
+      StringBuilder output, SxbOptionalPriceChartProjectionsOverlayInputRequestV1T[] inputs) {
+    if (inputs == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < inputs.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalPriceChartProjectionsOverlayInputRequestV1T wrapper = inputs[index];
+      if (wrapper == null || !wrapper.getHasValue()) {
+        output.append("null");
+        continue;
+      }
+      SxbPriceChartProjectionsOverlayInputRequestV1T input = wrapper.getValue();
+      if (input == null) {
+        throw new IllegalArgumentException("overlay input wrapper is missing its value");
+      }
+      output.append("{\"instrumentId\":");
+      appendNullableString(
+          output,
+          input.getHasInstrumentId() && !input.getInstrumentIdIsNull()
+              ? input.getInstrumentId()
+              : null);
+      output.append(",\"kind\":");
+      appendNullableString(
+          output, input.getHasKind() && !input.getKindIsNull() ? input.getKind() : null);
+      output
+          .append(",\"priceRaw\":")
+          .append(input.getPriceRaw())
+          .append(",\"dayId\":")
+          .append(input.getDayId())
+          .append(",\"tick\":")
+          .append(input.getTick())
+          .append(",\"sourceId\":");
+      appendNullableString(
+          output,
+          input.getHasSourceId() && !input.getSourceIdIsNull() ? input.getSourceId() : null);
+      output.append('}');
+    }
+    output.append(']');
+  }
+
+  private static void appendMarkerCandlesRequest(
+      StringBuilder output, SxbOptionalPriceChartProjectionsMarkerCandleRequestV1T[] candles) {
+    if (candles == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < candles.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalPriceChartProjectionsMarkerCandleRequestV1T wrapper = candles[index];
+      if (wrapper == null || !wrapper.getHasValue()) {
+        output.append("null");
+        continue;
+      }
+      SxbPriceChartProjectionsMarkerCandleRequestV1T candle = wrapper.getValue();
+      if (candle == null) {
+        throw new IllegalArgumentException("marker candle wrapper is missing its value");
+      }
+      output
+          .append("{\"startDayId\":")
+          .append(candle.getStartDayId())
+          .append(",\"endDayId\":")
+          .append(candle.getEndDayId())
+          .append('}');
+    }
+    output.append(']');
+  }
+
+  private static void appendMarkerInputsRequest(
+      StringBuilder output, SxbOptionalPriceChartProjectionsMarkerInputRequestV1T[] inputs) {
+    if (inputs == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < inputs.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalPriceChartProjectionsMarkerInputRequestV1T wrapper = inputs[index];
+      if (wrapper == null || !wrapper.getHasValue()) {
+        output.append("null");
+        continue;
+      }
+      SxbPriceChartProjectionsMarkerInputRequestV1T input = wrapper.getValue();
+      if (input == null) {
+        throw new IllegalArgumentException("marker input wrapper is missing its value");
+      }
+      output
+          .append("{\"sourceDay\":")
+          .append(input.getSourceDay())
+          .append(",\"pressureDeltaBps\":")
+          .append(input.getPressureDeltaBps())
+          .append(",\"sourceId\":");
+      appendNullableString(
+          output,
+          input.getHasSourceId() && !input.getSourceIdIsNull() ? input.getSourceId() : null);
+      output.append('}');
+    }
+    output.append(']');
+  }
+
+  private static void appendRenderCandlesRequest(
+      StringBuilder output, SxbOptionalPriceChartProjectionsRenderCandleRequestV1T[] candles) {
+    if (candles == null) {
+      output.append("null");
+      return;
+    }
+    output.append('[');
+    for (int index = 0; index < candles.length; index++) {
+      if (index > 0) {
+        output.append(',');
+      }
+      SxbOptionalPriceChartProjectionsRenderCandleRequestV1T wrapper = candles[index];
+      if (wrapper == null || !wrapper.getHasValue()) {
+        output.append("null");
+        continue;
+      }
+      SxbPriceChartProjectionsRenderCandleRequestV1T candle = wrapper.getValue();
+      if (candle == null) {
+        throw new IllegalArgumentException("render candle wrapper is missing its value");
+      }
+      output
+          .append("{\"low\":")
+          .append(candle.getLow())
+          .append(",\"high\":")
+          .append(candle.getHigh())
+          .append(",\"close\":")
+          .append(candle.getClose())
+          .append('}');
+    }
+    output.append(']');
+  }
+
+  private static void appendNullableString(StringBuilder output, String value) {
+    if (value == null) {
+      output.append("null");
+    } else {
+      appendJsonString(output, value);
+    }
+  }
+
+  private static ResponseEnvelopeV1T toEnvelope(String responseJson) {
+    Map<String, Object> root = StrictJson.parseObject(responseJson);
+    ResponseEnvelopeV1T response = new ResponseEnvelopeV1T();
+    response.setSchemaVersion(1L);
+    response.setOperation(LiveOperation.CALCULATE_PRICE_CHART_PROJECTION);
+    String status = nullableString(root.get("status"));
+    if ("INVALID_INPUT".equals(status)) {
+      response.setStatus(LiveStatus.INVALID_INPUT);
+      response.setDiagnosticCode(nullableString(root.get("diagnosticCode")));
+      return response;
+    }
+    if (!"CALCULATED".equals(status)) {
+      throw new IllegalArgumentException("unexpected preview chart status: " + status);
+    }
+    response.setStatus(LiveStatus.CALCULATED);
+    SxbOp136CalculatePriceChartProjectionResultV1T payload =
+        new SxbOp136CalculatePriceChartProjectionResultV1T();
+    payload.setOperation(nullableString(root.get("operation")));
+    payload.setResult(resultView(requireMap(root.get("result"))));
+    OperationResultHighUnion union = new OperationResultHighUnion();
+    union.setType(OperationResultHigh.SxbOp136CalculatePriceChartProjectionResultV1);
+    union.setValue(payload);
+    response.setHighResult(union);
+    return response;
+  }
+
+  private static SxbPriceChartProjectionsResultViewV1T resultView(Map<String, Object> result) {
+    String kind = nullableString(result.get("kind"));
+    if (kind == null) {
+      throw new IllegalArgumentException("preview chart result kind is missing");
+    }
+    SxbPriceChartProjectionsResultViewV1T output = new SxbPriceChartProjectionsResultViewV1T();
+    switch (kind) {
+      case "PROJECTED_SERIES":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.ProjectedSeries);
+        output.setCandles(projectedCandles(requireList(result.get("candles"))));
+        return output;
+      case "VIEWPORT":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.Viewport);
+        output.setTotalPoints(requireInt(result.get("totalPoints")));
+        output.setConfiguredVisiblePoints(requireInt(result.get("configuredVisiblePoints")));
+        output.setVisiblePointCount(requireInt(result.get("visiblePointCount")));
+        output.setStartIndex(requireInt(result.get("startIndex")));
+        output.setEndExclusive(requireInt(result.get("endExclusive")));
+        output.setAtLatest(requireBoolean(result.get("atLatest")));
+        output.setCanPanOlder(requireBoolean(result.get("canPanOlder")));
+        output.setCanPanNewer(requireBoolean(result.get("canPanNewer")));
+        output.setCanZoomIn(requireBoolean(result.get("canZoomIn")));
+        output.setCanZoomOut(requireBoolean(result.get("canZoomOut")));
+        return output;
+      case "PRICE_VIEWPORT":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.PriceViewport);
+        output.setZoomBits(requireLong(result.get("zoomBits")));
+        output.setCenterOffsetBits(requireLong(result.get("centerOffsetBits")));
+        output.setAutomatic(requireBoolean(result.get("automatic")));
+        return output;
+      case "PRICE_RANGE":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.PriceRange);
+        output.setMinimum(requireLong(result.get("minimum")));
+        output.setMaximum(requireLong(result.get("maximum")));
+        output.setSpan(requireLong(result.get("span")));
+        return output;
+      case "OVERLAY_PROJECTION":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.OverlayProjection);
+        output.setOverlays(projectedOverlays(requireList(result.get("overlays"))));
+        return output;
+      case "EVENT_MARKERS":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.EventMarkers);
+        output.setMarkers(projectedMarkers(requireList(result.get("markers"))));
+        return output;
+      case "RENDER_SERIES":
+        output.setKind(SxbPriceChartProjectionsResultViewV1KindV1.RenderSeries);
+        output.setCloses(numberArray(result.get("closes")));
+        output.setMovingAverage5(optionalNumberArray(result.get("movingAverage5")));
+        output.setMovingAverage10(optionalNumberArray(result.get("movingAverage10")));
+        output.setMovingAverage20(optionalNumberArray(result.get("movingAverage20")));
+        Object rawMacd = result.get("macd");
+        if (rawMacd != null) {
+          Map<String, Object> macd = requireMap(rawMacd);
+          SxbPriceChartProjectionsMacdViewV1T view = new SxbPriceChartProjectionsMacdViewV1T();
+          view.setDif(optionalNumberArray(macd.get("dif")));
+          view.setDea(optionalNumberArray(macd.get("dea")));
+          view.setHistogram(optionalNumberArray(macd.get("histogram")));
+          output.setMacd(view);
+        }
+        Object rawKdj = result.get("kdj");
+        if (rawKdj != null) {
+          Map<String, Object> kdj = requireMap(rawKdj);
+          SxbPriceChartProjectionsKdjViewV1T view = new SxbPriceChartProjectionsKdjViewV1T();
+          view.setK(optionalNumberArray(kdj.get("k")));
+          view.setD(optionalNumberArray(kdj.get("d")));
+          view.setJ(optionalNumberArray(kdj.get("j")));
+          output.setKdj(view);
+        }
+        output.setMinimumRaw(requireLong(result.get("minimumRaw")));
+        output.setMaximumRaw(requireLong(result.get("maximumRaw")));
+        output.setRenderMinimumRaw(requireLong(result.get("renderMinimumRaw")));
+        output.setRenderMaximumRaw(requireLong(result.get("renderMaximumRaw")));
+        output.setPriceSpanRaw(requireLong(result.get("priceSpanRaw")));
+        return output;
+      default:
+        throw new IllegalArgumentException("unsupported preview chart result kind: " + kind);
+    }
+  }
+
+  private static SxbPriceChartProjectionsCandleViewV1T[] projectedCandles(List<Object> rawCandles) {
+    SxbPriceChartProjectionsCandleViewV1T[] output =
+        new SxbPriceChartProjectionsCandleViewV1T[rawCandles.size()];
+    for (int index = 0; index < output.length; index++) {
+      Map<String, Object> candle = requireMap(rawCandles.get(index));
+      SxbPriceChartProjectionsCandleViewV1T view = new SxbPriceChartProjectionsCandleViewV1T();
+      view.setStartDayId(requireLong(candle.get("startDayId")));
+      view.setStartTick(requireLong(candle.get("startTick")));
+      view.setEndDayId(requireLong(candle.get("endDayId")));
+      view.setEndTick(requireLong(candle.get("endTick")));
+      view.setOpen(requireLong(candle.get("open")));
+      view.setHigh(requireLong(candle.get("high")));
+      view.setLow(requireLong(candle.get("low")));
+      view.setClose(requireLong(candle.get("close")));
+      view.setVolumeUnits(requireLong(candle.get("volumeUnits")));
+      output[index] = view;
+    }
+    return output;
+  }
+
+  private static SxbPriceChartProjectionsOverlayViewV1T[] projectedOverlays(
+      List<Object> rawOverlays) {
+    SxbPriceChartProjectionsOverlayViewV1T[] output =
+        new SxbPriceChartProjectionsOverlayViewV1T[rawOverlays.size()];
+    for (int index = 0; index < output.length; index++) {
+      Map<String, Object> overlay = requireMap(rawOverlays.get(index));
+      SxbPriceChartProjectionsOverlayViewV1T view = new SxbPriceChartProjectionsOverlayViewV1T();
+      view.setKind(requireString(overlay.get("kind")));
+      view.setPriceRaw(requireLong(overlay.get("priceRaw")));
+      view.setDayId(requireLong(overlay.get("dayId")));
+      view.setTick(requireLong(overlay.get("tick")));
+      view.setSourceId(requireString(overlay.get("sourceId")));
+      Object age = overlay.get("ageTicks");
+      if (age != null) {
+        view.setHasAgeTicks(true);
+        view.setAgeTicks(requireLong(age));
+      }
+      output[index] = view;
+    }
+    return output;
+  }
+
+  private static SxbPriceChartProjectionsMarkerViewV1T[] projectedMarkers(List<Object> rawMarkers) {
+    SxbPriceChartProjectionsMarkerViewV1T[] output =
+        new SxbPriceChartProjectionsMarkerViewV1T[rawMarkers.size()];
+    for (int index = 0; index < output.length; index++) {
+      Map<String, Object> marker = requireMap(rawMarkers.get(index));
+      SxbPriceChartProjectionsMarkerViewV1T view = new SxbPriceChartProjectionsMarkerViewV1T();
+      view.setCandleIndex(requireInt(marker.get("candleIndex")));
+      view.setSourceDay(requireLong(marker.get("sourceDay")));
+      view.setCount(requireInt(marker.get("count")));
+      view.setNetPressureBps(requireLong(marker.get("netPressureBps")));
+      view.setSourceId(requireString(marker.get("sourceId")));
+      output[index] = view;
+    }
+    return output;
+  }
+
+  private static long[] numberArray(Object raw) {
+    List<Object> values = requireList(raw);
+    long[] output = new long[values.size()];
+    for (int index = 0; index < output.length; index++) {
+      output[index] = requireLong(values.get(index));
+    }
+    return output;
+  }
+
+  private static SxbOptionalLongV1T[] optionalNumberArray(Object raw) {
+    List<Object> values = requireList(raw);
+    SxbOptionalLongV1T[] output = new SxbOptionalLongV1T[values.size()];
+    for (int index = 0; index < output.length; index++) {
+      SxbOptionalLongV1T encoded = new SxbOptionalLongV1T();
+      Object value = values.get(index);
+      if (value != null) {
+        encoded.setHasValue(true);
+        encoded.setValue(requireLong(value));
+      }
+      output[index] = encoded;
+    }
+    return output;
+  }
+
+  private static String requireString(Object raw) {
+    if (!(raw instanceof String)) {
+      throw new IllegalArgumentException("expected string");
+    }
+    return (String) raw;
   }
 
   /** 按 ABI136 严格请求协议计算一次离线响应。 */

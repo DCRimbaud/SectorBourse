@@ -35,6 +35,24 @@ impl AllocationResult {
     }
 }
 
+fn allocate_typed(request: AllocationRequest) -> AllocationResult {
+    let serialize = |value: AllocationResult| value;
+    match allocate_economy_metric(request.market_total, &request.industry_values) {
+        Ok(values) => serialize(AllocationResult {
+            schema_version: SCHEMA_VERSION,
+            status: "ALLOCATED",
+            industry_values: values,
+            diagnostic_code: None,
+        }),
+        Err(EconomyMetricAllocationErrorV1::ArithmeticOverflow) => {
+            serialize(AllocationResult::invalid(
+                EconomyMetricAllocationErrorV1::ArithmeticOverflow.diagnostic_code(),
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn allocate_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(AllocationResult::invalid("SXB-ECONOMY-ALLOCATION-CAPACITY"));
@@ -58,11 +76,19 @@ pub(crate) fn allocate_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: AllocationResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"industryValues\":[],\"diagnosticCode\":\"SXB-ECONOMY-ALLOCATION-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_economy_metric_allocation.rs
+#[path = "wire_generated/live_runtime_economy_metric_allocation.rs"]
+mod _sxb_wire_generated_live_runtime_economy_metric_allocation;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_economy_metric_allocation::*;
+// @sxb-wire-bindings-end live_runtime_economy_metric_allocation.rs
 
 #[cfg(test)]
 mod tests {

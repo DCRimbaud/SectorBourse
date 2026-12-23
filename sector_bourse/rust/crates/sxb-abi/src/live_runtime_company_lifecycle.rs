@@ -17,18 +17,20 @@
 //! 最近修改：2026-12-21
 //! SXB-RUST-FILE-HEADER:END
 
+#[cfg(test)]
 use super::{
-    attach_observation, commit_committed_candidate, fence, fence_generation, guarded,
-    parse_request, run_handle, share_company_day_domain, HandleEntry, LiveCommittedStateV1,
-    LiveFailure, LiveHandleResponse, Observation,
+    attach_observation, commit_committed_candidate, guarded, parse_request, LiveHandleResponse,
 };
-use crate::live_runtime_company_lifecycle_wire::{
-    to_json_value as company_lifecycle_wire, CompanyLifecycleSnapshotWireV1,
+use super::{
+    commit_committed_candidate_typed, fence, fence_generation, run_handle,
+    share_company_day_domain, HandleEntry, LiveCommittedStateV1, LiveFailure, Observation,
 };
-use serde::Deserialize;
+use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::{json, Value};
 use sxb_corporate::{
-    decode_company_catalog, CompanyDayDomainV1, CompanyDayError, CompanyDaySnapshotV1,
+    decode_company_catalog_binary, CompanyDayDomainV1, CompanyDayError, CompanyDaySnapshotV1,
     CompanyError, CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1,
     CompanyLifecyclePolicyV1, CompanyLifecycleReasonCodeV1, CompanyMarketObservationV1,
     CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
@@ -42,7 +44,7 @@ struct FencedCompanyLifecycleCommandRequest {
     expected_generation: String,
     expected_sequence: u64,
     kind: String,
-    catalog_json: Option<String>,
+    catalog_snapshot: Option<Vec<u8>>,
     snapshot: Option<CompanyLifecycleSnapshotWireV1>,
     batch: Option<CompanyObservationBatchRequest>,
     policy: Option<CompanyLifecyclePolicyRequest>,
@@ -63,7 +65,7 @@ struct FencedCompanyLifecycleReadRequest {
     expected_sequence: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct CompanyObservationBatchRequest {
     scan_id: String,
@@ -79,7 +81,7 @@ pub(super) struct CompanyObservationBatchRequest {
     deletion_evidence_market_ids: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CompanyMarketObservationRequest {
     market_id: String,
@@ -99,7 +101,7 @@ struct CompanyMarketObservationRequest {
     replacement_evidence: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct CompanyLifecyclePolicyRequest {
     schema_version: u32,
@@ -123,6 +125,24 @@ pub(super) struct CompanyLifecyclePolicyRequest {
     suspension_coverage_threshold_ppm: i64,
     delist_review_coverage_threshold_ppm: i64,
     delist_review_consecutive_complete_scans: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CompanyLifecycleCommandResult {
+    pub(super) status: String,
+    pub(super) reason_code: Option<String>,
+    pub(super) event_keys: Vec<String>,
+    pub(super) snapshot: CompanyLifecycleSnapshotWireV1,
+    pub(super) snapshot_state_hash: String,
+    pub(super) candidate_id: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CompanyLifecycleSnapshotReadResult {
+    pub(super) snapshot: Option<CompanyLifecycleSnapshotWireV1>,
+    pub(super) state_hash: Option<String>,
 }
 
 impl CompanyObservationBatchRequest {
@@ -220,12 +240,13 @@ impl CompanyLifecyclePolicyRequest {
 }
 
 struct CommandOutcome {
-    result: Value,
+    result: CompanyLifecycleCommandResult,
     candidate: Option<LiveCommittedStateV1>,
     settlement_update: Option<(u64, CompanySettlementCandidateV1)>,
 }
 
 /// 执行一条公司生命周期命令。
+#[cfg(test)]
 pub(crate) fn company_lifecycle_command(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -241,13 +262,17 @@ pub(crate) fn company_lifecycle_command(handle_id: u64, source: &str) -> String 
             }
             let outcome = execute_command(entry, &request, &before)?;
             if let Some(candidate) = outcome.candidate {
+                let result = serde_json::to_value(&outcome.result).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-COMPANY-LIFECYCLE", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
                 let response = commit_committed_candidate(
                     handle_id,
                     entry,
                     candidate,
                     before,
                     "COMPANY_LIFECYCLE_RESULT",
-                    outcome.result,
+                    result,
                     None,
                 )?;
                 if let Some((candidate_id, settlement)) = outcome.settlement_update {
@@ -258,11 +283,15 @@ pub(crate) fn company_lifecycle_command(handle_id: u64, source: &str) -> String 
                 if let Some((candidate_id, settlement)) = outcome.settlement_update {
                     entry.company_settlements.insert(candidate_id, settlement);
                 }
+                let result = serde_json::to_value(&outcome.result).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-COMPANY-LIFECYCLE", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
                 Ok(LiveHandleResponse::success(
                     "COMPANY_LIFECYCLE_RESULT",
                     handle_id,
                     before,
-                    Some(outcome.result),
+                    Some(result),
                     None,
                 ))
             }
@@ -273,7 +302,43 @@ pub(crate) fn company_lifecycle_command(handle_id: u64, source: &str) -> String 
     })
 }
 
+fn company_lifecycle_command_live_typed(
+    handle_id: u64,
+    request: FencedCompanyLifecycleCommandRequest,
+) -> Result<(Observation, &'static str, CompanyLifecycleCommandResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        if request.expected_sequence != entry.sequence {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        let outcome = execute_command(entry, &request, &before)?;
+        if let Some(candidate) = outcome.candidate {
+            let response = commit_committed_candidate_typed(
+                entry,
+                candidate,
+                before,
+                "COMPANY_LIFECYCLE_RESULT",
+                outcome.result,
+            )?;
+            if let Some((candidate_id, settlement)) = outcome.settlement_update {
+                entry.company_settlements.insert(candidate_id, settlement);
+            }
+            Ok(response)
+        } else {
+            if let Some((candidate_id, settlement)) = outcome.settlement_update {
+                entry.company_settlements.insert(candidate_id, settlement);
+            }
+            Ok((before, "COMPANY_LIFECYCLE_RESULT", outcome.result))
+        }
+    })
+}
+
 /// 读取当前公司生命周期规范快照。
+#[cfg(test)]
 pub(crate) fn read_company_lifecycle_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -314,6 +379,43 @@ pub(crate) fn read_company_lifecycle_snapshot(handle_id: u64, source: &str) -> S
     })
 }
 
+fn read_company_lifecycle_snapshot_live_typed(
+    handle_id: u64,
+    request: FencedCompanyLifecycleReadRequest,
+) -> Result<
+    (
+        Observation,
+        &'static str,
+        CompanyLifecycleSnapshotReadResult,
+    ),
+    LiveFailure,
+> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let result = match entry.committed.company_day.as_deref() {
+            Some(shared) => {
+                let (snapshot, state_hash) =
+                    encode_engine_snapshot(shared.domain.lifecycle(), &before)?;
+                CompanyLifecycleSnapshotReadResult {
+                    snapshot: Some(snapshot),
+                    state_hash: Some(state_hash),
+                }
+            }
+            None => CompanyLifecycleSnapshotReadResult {
+                snapshot: None,
+                state_hash: None,
+            },
+        };
+        Ok((before, "COMPANY_LIFECYCLE_SNAPSHOT", result))
+    })
+}
+
 fn execute_command(
     entry: &mut HandleEntry,
     request: &FencedCompanyLifecycleCommandRequest,
@@ -343,12 +445,15 @@ fn install_snapshot(
         .snapshot
         .as_ref()
         .ok_or_else(|| invalid_request("snapshot is required", before))?;
-    let catalog_json = required_string(request.catalog_json.as_deref(), "catalogJson", before)?;
+    let catalog_snapshot = request
+        .catalog_snapshot
+        .as_deref()
+        .ok_or_else(|| invalid_request("catalogSnapshot is required", before))?;
     let snapshot = snapshot_wire
         .try_into_domain()
         .map_err(|message| invalid_request(message, before))?;
-    let catalog =
-        decode_company_catalog(catalog_json).map_err(|error| company_failure(error, before))?;
+    let catalog = decode_company_catalog_binary(catalog_snapshot)
+        .map_err(|error| company_failure(error, before))?;
     let day_snapshot = CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(snapshot.clone())
         .map_err(|error| company_day_failure(error, before))?;
     let domain = CompanyDayDomainV1::restore(day_snapshot, catalog.clone())
@@ -413,7 +518,7 @@ fn observe(
         .ok_or_else(|| invalid_request("policy is required", before))?;
     let batch = batch_request.to_domain(before)?;
     let policy = policy_request.to_domain(before)?;
-    let (mut domain, _) = candidate_domain(entry, request.catalog_json.as_deref(), before)?;
+    let (mut domain, _) = candidate_domain(entry, request.catalog_snapshot.as_deref(), before)?;
     let mutation = domain.lifecycle_mut().observe(&batch, &policy);
     if mutation.status().persisted_name() == "APPLIED" {
         let (snapshot, state_hash) = encode_engine_snapshot(domain.lifecycle(), before)?;
@@ -667,13 +772,13 @@ fn finish_domain_mutation(
 
 fn candidate_domain(
     entry: &HandleEntry,
-    catalog_json: Option<&str>,
+    catalog_snapshot: Option<&[u8]>,
     before: &Observation,
 ) -> Result<(CompanyDayDomainV1, bool), LiveFailure> {
     match entry.committed.company_day.as_deref() {
         Some(shared) => {
-            if let Some(source) = catalog_json {
-                let catalog = decode_company_catalog(source)
+            if let Some(source) = catalog_snapshot {
+                let catalog = decode_company_catalog_binary(source)
                     .map_err(|error| company_failure(error, before))?;
                 if shared.domain.lifecycle().catalog() != &catalog {
                     return Err(invalid_request(
@@ -685,9 +790,10 @@ fn candidate_domain(
             Ok((shared.domain.clone(), true))
         }
         None => {
-            let source = required_string(catalog_json, "catalogJson", before)?;
-            let catalog =
-                decode_company_catalog(source).map_err(|error| company_failure(error, before))?;
+            let source = catalog_snapshot
+                .ok_or_else(|| invalid_request("catalogSnapshot is required", before))?;
+            let catalog = decode_company_catalog_binary(source)
+                .map_err(|error| company_failure(error, before))?;
             let domain = CompanyDayDomainV1::new(catalog)
                 .map_err(|error| company_day_failure(error, before))?;
             Ok((domain, false))
@@ -710,56 +816,54 @@ fn require_domain<'a>(
 fn encode_engine_snapshot(
     engine: &CompanyLifecycleEngineV1,
     before: &Observation,
-) -> Result<(Value, String), LiveFailure> {
+) -> Result<(CompanyLifecycleSnapshotWireV1, String), LiveFailure> {
     let snapshot = engine
         .capture_snapshot()
         .map_err(|error| company_failure(error, before))?;
-    let value = company_lifecycle_wire(&snapshot).map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-COMPANY-LIFECYCLE", before.clone())
-            .diagnostic_with(format!("company lifecycle wire projection failed: {error}"))
-    })?;
+    let value = CompanyLifecycleSnapshotWireV1::from(&snapshot);
     Ok((value, snapshot.state_hash().to_owned()))
 }
 
 fn mutation_result_json(
     mutation: &CompanyLifecycleMutationResultV1,
-    snapshot: Value,
+    snapshot: CompanyLifecycleSnapshotWireV1,
     state_hash: &str,
     candidate_id: Option<u64>,
-) -> Value {
+) -> CompanyLifecycleCommandResult {
     let event_keys = mutation
         .events()
         .iter()
         .map(|event| event.idempotency_key().to_owned())
         .collect::<Vec<_>>();
-    json!({
-        "status": mutation.status().persisted_name(),
-        "reasonCode": mutation
+    CompanyLifecycleCommandResult {
+        status: mutation.status().persisted_name().to_owned(),
+        reason_code: mutation
             .reason_code()
-            .map(CompanyLifecycleReasonCodeV1::persisted_name),
-        "eventKeys": event_keys,
-        "snapshot": snapshot,
-        "snapshotStateHash": state_hash,
-        "candidateId": candidate_id,
-    })
+            .map(CompanyLifecycleReasonCodeV1::persisted_name)
+            .map(str::to_owned),
+        event_keys,
+        snapshot,
+        snapshot_state_hash: state_hash.to_owned(),
+        candidate_id,
+    }
 }
 
 fn command_result(
     status: &str,
     reason_code: Option<&str>,
     event_keys: &[String],
-    snapshot: Value,
+    snapshot: CompanyLifecycleSnapshotWireV1,
     state_hash: &str,
     candidate_id: Option<u64>,
-) -> Value {
-    json!({
-        "status": status,
-        "reasonCode": reason_code,
-        "eventKeys": event_keys,
-        "snapshot": snapshot,
-        "snapshotStateHash": state_hash,
-        "candidateId": candidate_id,
-    })
+) -> CompanyLifecycleCommandResult {
+    CompanyLifecycleCommandResult {
+        status: status.to_owned(),
+        reason_code: reason_code.map(str::to_owned),
+        event_keys: event_keys.to_vec(),
+        snapshot,
+        snapshot_state_hash: state_hash.to_owned(),
+        candidate_id,
+    }
 }
 
 fn rate_ppm(value: i64, label: &str, before: &Observation) -> Result<RatePpm, LiveFailure> {
@@ -794,13 +898,20 @@ fn invalid_request(message: impl Into<String>, before: &Observation) -> LiveFail
         .diagnostic_with(message)
 }
 
+// @sxb-wire-bindings-begin live_runtime_company_lifecycle.rs
+#[path = "wire_generated/live_runtime_company_lifecycle.rs"]
+mod _sxb_wire_generated_live_runtime_company_lifecycle;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_lifecycle::*;
+// @sxb-wire-bindings-end live_runtime_company_lifecycle.rs
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dispatch_live_runtime_buffer_operation;
     use serde_json::json;
     use sxb_corporate::{
-        decode_company_lifecycle_snapshot, encode_company_catalog, CompanyCatalogEntryV1,
+        decode_company_lifecycle_snapshot, encode_company_catalog_binary, CompanyCatalogEntryV1,
         CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1, CompanyLifecycleSnapshotV1,
         InstrumentLifecycle,
     };
@@ -823,7 +934,7 @@ mod tests {
             .map_err(|message| std::io::Error::new(std::io::ErrorKind::InvalidData, message).into())
     }
 
-    fn catalog_json() -> Result<String, Box<dyn std::error::Error>> {
+    fn catalog_snapshot() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         let identity = CompanyIdentityV1::from_catalog(
             CompanyCatalogOriginV1::new(
                 "source".to_owned(),
@@ -847,7 +958,7 @@ mod tests {
             "builtin".to_owned(),
             "active".to_owned(),
         )?])?;
-        Ok(encode_company_catalog(&catalog)?)
+        Ok(encode_company_catalog_binary(&catalog)?)
     }
 
     fn policy_json() -> Value {
@@ -943,13 +1054,13 @@ mod tests {
         let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = "0000000001";
-        let catalog = catalog_json()?;
+        let catalog = catalog_snapshot()?;
         let first = request(
             generation,
             0,
             "OBSERVE",
             json!({
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
                 "batch": batch_json(1, false),
                 "policy": policy_json()
             }),
@@ -963,7 +1074,7 @@ mod tests {
             1,
             "OBSERVE",
             json!({
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
                 "batch": batch_json(2, false),
                 "policy": policy_json()
             }),
@@ -1012,7 +1123,7 @@ mod tests {
         let initialized = response(&super::super::initialize_test_fixture())?;
         let handle_id = handle(&initialized)?;
         let generation = "0000000001";
-        let catalog = catalog_json()?;
+        let catalog = catalog_snapshot()?;
         let first = dispatch(
             handle_id,
             100,
@@ -1021,7 +1132,7 @@ mod tests {
                 0,
                 "OBSERVE",
                 json!({
-                    "catalogJson": catalog,
+                    "catalogSnapshot": catalog,
                     "batch": batch_json(1, false),
                     "policy": policy_json()
                 }),
@@ -1035,7 +1146,7 @@ mod tests {
                 1,
                 "OBSERVE",
                 json!({
-                    "catalogJson": catalog,
+                    "catalogSnapshot": catalog,
                     "batch": batch_json(2, false),
                     "policy": policy_json()
                 }),
@@ -1049,7 +1160,7 @@ mod tests {
                 2,
                 "OBSERVE",
                 json!({
-                    "catalogJson": catalog,
+                    "catalogSnapshot": catalog,
                     "batch": batch_json(3, true),
                     "policy": policy_json()
                 }),
@@ -1133,7 +1244,7 @@ mod tests {
                 5,
                 "OBSERVE",
                 json!({
-                    "catalogJson": catalog,
+                    "catalogSnapshot": catalog,
                     "batch": batch_json(3, true),
                     "policy": policy_json()
                 }),
@@ -1149,7 +1260,7 @@ mod tests {
                 5,
                 "OBSERVE",
                 json!({
-                    "catalogJson": catalog,
+                    "catalogSnapshot": catalog,
                     "batch": batch_json(4, false),
                     "policy": policy_json()
                 }),
@@ -1166,7 +1277,7 @@ mod tests {
                 6,
                 "OBSERVE",
                 json!({
-                    "catalogJson": catalog,
+                    "catalogSnapshot": catalog,
                     "batch": conflicting_batch,
                     "policy": policy_json()
                 }),

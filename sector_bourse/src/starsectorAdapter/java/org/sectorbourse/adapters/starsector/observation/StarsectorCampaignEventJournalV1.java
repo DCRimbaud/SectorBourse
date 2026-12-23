@@ -9,15 +9,14 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.function.Supplier;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingAuthorityV1;
+import sxb.protocol.SxbOp132RecordPublicEventRequestV1T;
+import sxb.protocol.SxbPublicEventsPriceUpdateRequestV1T;
 
 /** 无本地状态、由 Rust committed 事实存储支撑的 Campaign listener 事件端口。 */
 public final class StarsectorCampaignEventJournalV1 {
@@ -25,7 +24,7 @@ public final class StarsectorCampaignEventJournalV1 {
   private static final PortV1 EMPTY_PORT =
       new PortV1() {
         @Override
-        public RecordOutcomeV1 record(String requestJson) {
+        public RecordOutcomeV1 record(SxbOp132RecordPublicEventRequestV1T request) {
           return null;
         }
 
@@ -76,7 +75,7 @@ public final class StarsectorCampaignEventJournalV1 {
     if (!signalEligible) {
       return false;
     }
-    RecordOutcomeV1 result = port.record(requestJson(gameDay, signalEligible, observation));
+    RecordOutcomeV1 result = port.record(request(gameDay, signalEligible, observation));
     if (result == null) {
       return false;
     }
@@ -122,10 +121,10 @@ public final class StarsectorCampaignEventJournalV1 {
   }
 
   private static GamePublicEventObservation toObservation(
-      LiveRuntimeClientV1.PublicEventFactV1 fact) {
+      LiveRuntimeDomainAdapterV1.PublicEventFactV1 fact) {
     List<GamePriceUpdateObservation> priceUpdates =
         new ArrayList<GamePriceUpdateObservation>(fact.priceUpdates().size());
-    for (LiveRuntimeClientV1.PublicPriceUpdateFactV1 update : fact.priceUpdates()) {
+    for (LiveRuntimeDomainAdapterV1.PublicPriceUpdateFactV1 update : fact.priceUpdates()) {
       GamePriceUpdateObservation.StateV1 state;
       try {
         state = GamePriceUpdateObservation.StateV1.valueOf(update.state());
@@ -160,43 +159,52 @@ public final class StarsectorCampaignEventJournalV1 {
     return observation;
   }
 
-  private static String requestJson(
+  private static SxbOp132RecordPublicEventRequestV1T request(
       long gameDay, boolean signalEligible, GamePublicEventObservation observation) {
-    List<Object> priceUpdates = new ArrayList<Object>(observation.priceUpdates().size());
+    SxbPublicEventsPriceUpdateRequestV1T[] priceUpdates =
+        new SxbPublicEventsPriceUpdateRequestV1T[observation.priceUpdates().size()];
+    int index = 0;
     for (GamePriceUpdateObservation update : observation.priceUpdates()) {
-      Map<String, Object> encoded = new LinkedHashMap<String, Object>();
-      encoded.put("marketId", update.marketId());
-      encoded.put("commodityId", update.commodityId());
-      encoded.put("state", update.state().name());
-      encoded.put("supplyPriceRaw", nullableLong(update.supplyPriceRaw()));
-      encoded.put("demandPriceRaw", nullableLong(update.demandPriceRaw()));
-      encoded.put("demandRaw", nullableLong(update.demandRaw()));
-      encoded.put("availableRaw", nullableLong(update.availableRaw()));
-      encoded.put("timestamp", Long.valueOf(update.timestamp()));
-      priceUpdates.add(encoded);
+      SxbPublicEventsPriceUpdateRequestV1T encoded = new SxbPublicEventsPriceUpdateRequestV1T();
+      encoded.setMarketId(update.marketId());
+      encoded.setCommodityId(update.commodityId());
+      encoded.setState(update.state().name());
+      setOptionalLong(
+          update.supplyPriceRaw(), encoded::setHasSupplyPriceRaw, encoded::setSupplyPriceRaw);
+      setOptionalLong(
+          update.demandPriceRaw(), encoded::setHasDemandPriceRaw, encoded::setDemandPriceRaw);
+      setOptionalLong(update.demandRaw(), encoded::setHasDemandRaw, encoded::setDemandRaw);
+      setOptionalLong(update.availableRaw(), encoded::setHasAvailableRaw, encoded::setAvailableRaw);
+      encoded.setTimestamp(update.timestamp());
+      priceUpdates[index++] = encoded;
     }
-
-    Map<String, Object> request = new LinkedHashMap<String, Object>();
-    request.put("schemaVersion", Long.valueOf(1L));
-    request.put("gameDay", Long.valueOf(gameDay));
-    request.put("signalEligible", Boolean.valueOf(signalEligible));
-    request.put("eventType", observation.eventType());
-    request.put("eventId", observation.eventId());
-    request.put("stage", observation.stage());
-    request.put("marketId", observation.marketId());
-    request.put("factionId", observation.factionId());
-    request.put("relatedCommodityIds", observation.relatedCommodityIds());
-    request.put("priceUpdates", priceUpdates);
-    return LiveRuntimeJsonWriteV1.write(request);
+    SxbOp132RecordPublicEventRequestV1T request = new SxbOp132RecordPublicEventRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setGameDay(gameDay);
+    request.setSignalEligible(signalEligible);
+    request.setEventType(observation.eventType());
+    request.setEventId(observation.eventId());
+    request.setStage(observation.stage());
+    request.setMarketId(observation.marketId());
+    request.setFactionId(observation.factionId());
+    request.setRelatedCommodityIds(observation.relatedCommodityIds().toArray(new String[0]));
+    request.setPriceUpdates(priceUpdates);
+    return request;
   }
 
-  private static Long nullableLong(OptionalLong value) {
-    return value.isPresent() ? Long.valueOf(value.getAsLong()) : null;
+  private static void setOptionalLong(
+      OptionalLong value,
+      java.util.function.Consumer<Boolean> setHas,
+      java.util.function.LongConsumer setValue) {
+    if (value.isPresent()) {
+      setHas.accept(Boolean.TRUE);
+      setValue.accept(value.getAsLong());
+    }
   }
 
   /** nativebridge DTO 与观察层之间的最小测试替身接口。 */
   interface PortV1 {
-    RecordOutcomeV1 record(String requestJson);
+    RecordOutcomeV1 record(SxbOp132RecordPublicEventRequestV1T request);
 
     ReadWindowV1 readPending(long currentDay);
   }
@@ -253,13 +261,13 @@ public final class StarsectorCampaignEventJournalV1 {
     }
 
     @Override
-    public RecordOutcomeV1 record(String requestJson) {
+    public RecordOutcomeV1 record(SxbOp132RecordPublicEventRequestV1T request) {
       RustTradingAuthorityV1 authority = authoritySupplier.get();
       if (authority == null) {
         return null;
       }
-      LiveRuntimeClientV1.PublicEventRecordResultV1 result =
-          authority.recordPublicEvent(requestJson);
+      LiveRuntimeDomainAdapterV1.PublicEventRecordResultV1 result =
+          authority.recordPublicEvent(request);
       return new RecordOutcomeV1(result.outcome(), result.sourceHash());
     }
 
@@ -269,11 +277,11 @@ public final class StarsectorCampaignEventJournalV1 {
       if (authority == null) {
         return null;
       }
-      LiveRuntimeClientV1.PublicEventsReadResultV1 result =
+      LiveRuntimeDomainAdapterV1.PublicEventsReadResultV1 result =
           authority.readPendingPublicEvents(currentDay);
       List<GamePublicEventObservation> observations =
           new ArrayList<GamePublicEventObservation>(result.events().size());
-      for (LiveRuntimeClientV1.PublicEventFactV1 fact : result.events()) {
+      for (LiveRuntimeDomainAdapterV1.PublicEventFactV1 fact : result.events()) {
         observations.add(toObservation(fact));
       }
       return new ReadWindowV1(result.currentDay(), observations);

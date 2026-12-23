@@ -324,8 +324,8 @@ pub use generation_assembly::{
 };
 pub use holding_price_display::holding_average_cost_price_text;
 pub use host_runtime_bootstrap::{
-    decode_host_runtime_bootstrap_json, HostRuntimeBootstrapErrorCodeV1,
-    HostRuntimeBootstrapErrorV1, HostRuntimeBootstrapResultV1,
+    decode_host_runtime_bootstrap_json, decode_host_runtime_bootstrap_protocol,
+    HostRuntimeBootstrapErrorCodeV1, HostRuntimeBootstrapErrorV1, HostRuntimeBootstrapResultV1,
 };
 pub use industry_disruption_valuation::{
     lost_income_minor_units_v1, project_industry_disruption_for_companies_v1,
@@ -346,8 +346,10 @@ pub use live_committed_transaction::{
 };
 pub use live_market_advance::{
     advance_live_market_session, validate_live_market_side_domain_clock_state,
-    LiveCompanyDayObservationV1, LiveMarketAdvanceOutcomeV1, LiveMarketAdvancePlanV1,
-    LiveMarketSideDomainStateV1,
+    LiveCompanyDayObservationV1, LiveMarketAdvanceCompanyDayV1, LiveMarketAdvanceDividendServiceV1,
+    LiveMarketAdvanceFundServiceV1, LiveMarketAdvanceOpenDayV1, LiveMarketAdvanceOutcomeV1,
+    LiveMarketAdvancePlanV1, LiveMarketAdvancePositionV1, LiveMarketAdvanceResultV1,
+    LiveMarketAdvanceTickV1, LiveMarketSideDomainStateV1,
 };
 pub use live_market_price_history::{
     LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, MAX_PRICE_HISTORY_READ_SAMPLES,
@@ -363,8 +365,9 @@ pub use live_runtime::{
 };
 pub use live_runtime_codec::{
     decode_live_cash_stock_initialize_json, decode_live_cash_stock_snapshot,
-    decode_live_external_quotes_array_json, decode_live_quotes_array_json,
-    encode_live_cash_stock_snapshot,
+    decode_live_cash_stock_snapshot_binary, decode_live_external_quotes_array_json,
+    decode_live_quotes_array_json, encode_live_cash_stock_snapshot,
+    encode_live_cash_stock_snapshot_binary,
 };
 pub use live_termination::{
     LiveTerminationSettlementCommandV1, LiveTerminationSettlementReceiptV1,
@@ -379,9 +382,11 @@ pub use market_return_presentation::{
     project_market_return_presentation, MarketReturnPresentationV1, MarketReturnStatusV1,
 };
 pub use market_session_codec::{
-    decode_live_market_state, decode_market_impact_policy, decode_market_session_clock,
-    encode_live_market_state, encode_market_impact_policy, encode_market_session_clock,
-    market_advance_request_hash,
+    decode_live_market_state, decode_live_market_state_binary, decode_market_impact_policy,
+    decode_market_impact_policy_binary, decode_market_session_clock,
+    decode_market_session_clock_binary, encode_live_market_state, encode_live_market_state_binary,
+    encode_market_impact_policy, encode_market_impact_policy_binary, encode_market_session_clock,
+    encode_market_session_clock_binary, market_advance_request_hash,
 };
 pub use monthly_dividend_income_projection::{
     default_monthly_dividend_income_projection, project_monthly_dividend_income,

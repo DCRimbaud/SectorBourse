@@ -14,10 +14,15 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use serde::{Deserialize, Serialize};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_math::mul_div_ceiling;
 use sxb_types::{DomainError, Money, Price, Quantity, RateBps, RatePpm, RATE_PPM_UNIT_DENOMINATOR};
 
+use crate::stock_borrow::{
+    contract_from_snapshot_document, contract_snapshot_document, ContractSnapshotDto,
+};
 use crate::{
     StockBorrowAccrualResultV1, StockBorrowCloseResultV1, StockBorrowContractSnapshotV1,
     StockBorrowContractV1, StockBorrowRecallResultV1,
@@ -1022,6 +1027,271 @@ impl StockBorrowPoolSnapshotV1 {
     pub fn state_hash(&self) -> &str {
         &self.state_hash
     }
+
+    /// 将借券池快照编码为版本化强类型二进制载荷。
+    pub fn encode_binary(&self) -> Result<Vec<u8>, StockBorrowPoolError> {
+        let document = StockBorrowPoolBinarySnapshotDto {
+            schema_version: STOCK_BORROW_POOL_SCHEMA_VERSION,
+            pool: pool_to_binary_dto(&self.pool)?,
+            state_hash: self.state_hash.clone(),
+        };
+        encode_binary_snapshot(
+            BinarySnapshotKind::StockBorrowPool,
+            &document,
+            64 * 1024 * 1024,
+        )
+        .map_err(|_| {
+            StockBorrowPoolError::new(StockBorrowPoolErrorCode::InvalidInput, "snapshot.binary")
+        })
+    }
+
+    /// 从版本化强类型二进制载荷恢复借券池快照并复核供应恒等式与哈希。
+    pub fn decode_binary(source: &[u8]) -> Result<Self, StockBorrowPoolError> {
+        let document: StockBorrowPoolBinarySnapshotDto = decode_binary_snapshot(
+            BinarySnapshotKind::StockBorrowPool,
+            source,
+            64 * 1024 * 1024,
+        )
+        .map_err(|_| {
+            StockBorrowPoolError::new(StockBorrowPoolErrorCode::InvalidInput, "snapshot.binary")
+        })?;
+        if document.schema_version != STOCK_BORROW_POOL_SCHEMA_VERSION {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::InvalidInput,
+                "snapshot.schemaVersion",
+            ));
+        }
+        let pool = pool_from_binary_dto(document.pool)?;
+        let snapshot = Self::new(pool)?;
+        if snapshot.state_hash != document.state_hash {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::ContractMismatch,
+                "snapshot.stateHash",
+            ));
+        }
+        Ok(snapshot)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct StockBorrowPoolBinarySnapshotDto {
+    schema_version: u32,
+    pool: StockBorrowPoolBinaryDto,
+    state_hash: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct StockBorrowPoolBinaryDto {
+    schema_version: u32,
+    pool_id: String,
+    instrument_id: String,
+    daily_fee_rate_bps: i64,
+    total_supply_units: i64,
+    unencumbered_quantity_units: i64,
+    reserved_quantity_units: i64,
+    borrowed_quantity_units: i64,
+    reservations: Vec<ReservationDto>,
+    released_requests: Vec<ReservationDto>,
+    committed_requests: Vec<CommittedRequestDto>,
+    release_records: Vec<ReleaseRecordDto>,
+    contract_snapshots: Vec<ContractSnapshotDto>,
+}
+
+fn pool_to_binary_dto(
+    pool: &StockBorrowPoolV1,
+) -> Result<StockBorrowPoolBinaryDto, StockBorrowPoolError> {
+    Ok(StockBorrowPoolBinaryDto {
+        schema_version: pool.schema_version,
+        pool_id: pool.pool_id.clone(),
+        instrument_id: pool.instrument_id.clone(),
+        daily_fee_rate_bps: pool.daily_fee_rate.minor_units(),
+        total_supply_units: pool.total_supply_quantity.units(),
+        unencumbered_quantity_units: pool.unencumbered_quantity.units(),
+        reserved_quantity_units: pool.reserved_quantity.units(),
+        borrowed_quantity_units: pool.borrowed_quantity.units(),
+        reservations: pool
+            .reservations
+            .values()
+            .map(|reservation| ReservationDto {
+                request_id: reservation.request_id.clone(),
+                quantity_units: reservation.quantity.units(),
+                reserved_tick: reservation.reserved_tick,
+            })
+            .collect(),
+        released_requests: pool
+            .released_requests
+            .values()
+            .map(|reservation| ReservationDto {
+                request_id: reservation.request_id.clone(),
+                quantity_units: reservation.quantity.units(),
+                reserved_tick: reservation.reserved_tick,
+            })
+            .collect(),
+        committed_requests: pool
+            .committed_requests
+            .iter()
+            .map(|(request_id, request)| CommittedRequestDto {
+                request_id: request_id.clone(),
+                borrow_id: request.borrow_id.clone(),
+                quantity_units: request.quantity.units(),
+                account_id: request.account_id.clone(),
+                opened_tick: request.opened_tick,
+                recall_eligible_tick: request.recall_eligible_tick,
+            })
+            .collect(),
+        release_records: pool
+            .release_records
+            .iter()
+            .map(|(release_id, record)| ReleaseRecordDto {
+                release_id: release_id.clone(),
+                request_id: record.request_id.clone(),
+                status: match record.result.status {
+                    StockBorrowPoolReleaseStatusV1::Applied => "APPLIED",
+                    StockBorrowPoolReleaseStatusV1::Replayed => "REPLAYED",
+                }
+                .to_owned(),
+                released_quantity_units: record.result.released_quantity.units(),
+                unencumbered_quantity_units: record.result.unencumbered_quantity.units(),
+                reserved_quantity_units: record.result.reserved_quantity.units(),
+            })
+            .collect(),
+        contract_snapshots: pool
+            .contracts
+            .values()
+            .map(contract_snapshot_document)
+            .collect::<Result<Vec<_>, _>>()?,
+    })
+}
+
+fn pool_from_binary_dto(
+    dto: StockBorrowPoolBinaryDto,
+) -> Result<StockBorrowPoolV1, StockBorrowPoolError> {
+    if dto.schema_version != STOCK_BORROW_POOL_SCHEMA_VERSION {
+        return Err(StockBorrowPoolError::new(
+            StockBorrowPoolErrorCode::InvalidInput,
+            "snapshot.schemaVersion",
+        ));
+    }
+    let total_supply_quantity = Quantity::from_units(dto.total_supply_units)?;
+    let unencumbered_quantity = Quantity::from_units(dto.unencumbered_quantity_units)?;
+    let reserved_quantity = Quantity::from_units(dto.reserved_quantity_units)?;
+    let borrowed_quantity = Quantity::from_units(dto.borrowed_quantity_units)?;
+    if total_supply_quantity.units() <= 0 || dto.daily_fee_rate_bps < 0 {
+        return Err(StockBorrowPoolError::new(
+            StockBorrowPoolErrorCode::InvalidInput,
+            "snapshot.pool",
+        ));
+    }
+    let mut reservations = BTreeMap::new();
+    for value in dto.reservations {
+        let reservation = reservation_from_dto(value)?;
+        if reservations
+            .insert(reservation.request_id.clone(), reservation)
+            .is_some()
+        {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::ContractMismatch,
+                "snapshot.reservationId",
+            ));
+        }
+    }
+    let mut released_requests = BTreeMap::new();
+    for value in dto.released_requests {
+        let reservation = reservation_from_dto(value)?;
+        if reservations.contains_key(&reservation.request_id)
+            || released_requests
+                .insert(reservation.request_id.clone(), reservation)
+                .is_some()
+        {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::ContractMismatch,
+                "snapshot.releasedRequest",
+            ));
+        }
+    }
+    let mut committed_requests = BTreeMap::new();
+    for value in dto.committed_requests {
+        let request = StockBorrowCommittedRequestV1 {
+            borrow_id: require_identifier(value.borrow_id, "borrowId", 128)?,
+            quantity: Quantity::from_units(value.quantity_units)?,
+            account_id: require_identifier(value.account_id, "accountId", 64)?,
+            opened_tick: value.opened_tick,
+            recall_eligible_tick: value.recall_eligible_tick,
+        };
+        if request.quantity.units() <= 0
+            || request.opened_tick < 0
+            || request.recall_eligible_tick < request.opened_tick
+            || committed_requests
+                .insert(value.request_id, request)
+                .is_some()
+        {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::ContractMismatch,
+                "snapshot.committedRequest",
+            ));
+        }
+    }
+    let mut release_records = BTreeMap::new();
+    for value in dto.release_records {
+        let status = release_status(&value.status)?;
+        let result = StockBorrowPoolReleaseResultV1 {
+            status,
+            request_id: value.request_id.clone(),
+            released_quantity: Quantity::from_units(value.released_quantity_units)?,
+            unencumbered_quantity: Quantity::from_units(value.unencumbered_quantity_units)?,
+            reserved_quantity: Quantity::from_units(value.reserved_quantity_units)?,
+        };
+        if !released_requests.contains_key(&value.request_id)
+            || release_records
+                .insert(
+                    value.release_id,
+                    StockBorrowReleaseRecordV1 {
+                        request_id: value.request_id,
+                        result,
+                    },
+                )
+                .is_some()
+        {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::ContractMismatch,
+                "snapshot.releaseRecord",
+            ));
+        }
+    }
+    let mut contracts = BTreeMap::new();
+    for source in dto.contract_snapshots {
+        let contract = contract_from_snapshot_document(source)?;
+        if contract.lender_pool_id() != dto.pool_id
+            || contract.instrument_id() != dto.instrument_id
+            || contracts
+                .insert(contract.borrow_id().to_owned(), contract)
+                .is_some()
+        {
+            return Err(StockBorrowPoolError::new(
+                StockBorrowPoolErrorCode::ContractMismatch,
+                "snapshot.contract",
+            ));
+        }
+    }
+    let pool = StockBorrowPoolV1 {
+        schema_version: dto.schema_version,
+        pool_id: require_identifier(dto.pool_id, "poolId", 128)?,
+        instrument_id: require_identifier(dto.instrument_id, "instrumentId", 128)?,
+        daily_fee_rate: RateBps::from_minor_units(dto.daily_fee_rate_bps)?,
+        total_supply_quantity,
+        unencumbered_quantity,
+        reserved_quantity,
+        borrowed_quantity,
+        reservations,
+        released_requests,
+        committed_requests,
+        release_records,
+        contracts,
+    };
+    validate_pool_snapshot(&pool)?;
+    Ok(pool)
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

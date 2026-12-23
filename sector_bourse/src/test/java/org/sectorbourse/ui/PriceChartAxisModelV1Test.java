@@ -1,10 +1,11 @@
 /*
- * 测试职责：验证轴模型 ABI135 的 null 蜡烛序列化、不可变锚点重建、失败映射和响应严格性。
+ * 测试职责：验证轴模型 ABI135 typed 请求、null 蜡烛编码、不可变锚点重建、失败映射和响应拒绝。
  * 边界：锚点舍入与重复索引跳过算法由 Rust 冻结向量验证。
  */
 package org.sectorbourse.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,6 +15,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.Price;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp135CalculatePriceChartRequestV1T;
+import sxb.protocol.SxbOp135CalculatePriceChartResultV1T;
+import sxb.protocol.SxbPriceChartCalculationsRequestV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1KindV1;
 
 class PriceChartAxisModelV1Test {
   @BeforeAll
@@ -28,7 +36,8 @@ class PriceChartAxisModelV1Test {
         new ArrayList<PriceChartProjectedSeriesV1.CandleV1>();
     withNull.add(null);
     withNull.add(candles.get(0));
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp135CalculatePriceChartRequestV1T> captured =
+        new AtomicReference<SxbOp135CalculatePriceChartRequestV1T>();
 
     List<PriceChartAxisModelV1.AxisTickV1> ticks =
         PriceChartCalculationNativeAdapterV1.projectAxisModel(
@@ -38,16 +47,20 @@ class PriceChartAxisModelV1Test {
             1,
             request -> {
               captured.set(request);
-              return PriceChartTestSupportV1.success(
-                  "AXIS_MODEL",
-                  "{\"kind\":\"AXIS_MODEL\",\"ticks\":["
-                      + "{\"candleIndex\":1,\"dayId\":10,\"tick\":0}]}");
+              return PriceChartTestSupportV1.axisModel(
+                  new int[] {1}, new long[] {10L}, new long[] {0L});
             });
 
-    assertEquals(
-        "{\"operation\":\"AXIS_MODEL\",\"candles\":[null,{\"dayId\":10,\"tick\":0}],"
-            + "\"startIndex\":1,\"endExclusive\":2,\"maximumTicks\":1}",
-        captured.get());
+    SxbOp135CalculatePriceChartRequestV1T request = captured.get();
+    assertEquals(SxbPriceChartCalculationsRequestV1KindV1.AxisModel, request.getTag());
+    assertEquals(2, request.getCandles().length);
+    assertFalse(request.getCandles()[0].getHasValue());
+    assertTrue(request.getCandles()[1].getHasValue());
+    assertEquals(10L, request.getCandles()[1].getValue().getDayId());
+    assertEquals(0L, request.getCandles()[1].getValue().getTick());
+    assertEquals(1, request.getStartIndex());
+    assertEquals(2, request.getEndExclusive());
+    assertEquals(1, request.getMaximumTicks());
     assertEquals(1, ticks.size());
     assertEquals(1, ticks.get(0).candleIndex());
     assertEquals(10L, ticks.get(0).dayId());
@@ -94,35 +107,67 @@ class PriceChartAxisModelV1Test {
                             "AXIS_MODEL", "SXB-PRICE-CHART-AXIS-MODEL-CANDLE")));
     assertEquals("candle", missingCandle.getMessage());
 
-    String valid =
-        PriceChartTestSupportV1.success(
-            "AXIS_MODEL",
-            "{\"kind\":\"AXIS_MODEL\",\"ticks\":["
-                + "{\"candleIndex\":0,\"dayId\":10,\"tick\":0}]}");
-    String[] malformed = {
-      valid.replace("\"tick\":0", "\"tick\":0,\"tick\":1"),
-      valid.replace("\"dayId\":10", "\"dayId\":10,\"extra\":0"),
-      valid.replace("\"candleIndex\":0", "\"candleIndex\":1.5"),
-      valid.replace("\"ticks\":[", "\"ticks\":[null,"),
-      valid.replace("\"kind\":\"AXIS_MODEL\"", "\"kind\":\"AXIS_TICKS\""),
-      valid.replace("\"operation\":\"AXIS_MODEL\"", "\"operation\":\"MACD\""),
-      valid.replace("\"diagnosticCode\":null", "\"diagnosticCode\":\"SXB-X\""),
+    ResponseEnvelopeV1T missingTicks =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
+    resultView(missingTicks).setAxisModelTicks(null);
+    ResponseEnvelopeV1T nullTick =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
+    resultView(nullTick).getAxisModelTicks()[0] = null;
+    ResponseEnvelopeV1T wrongKind =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
+    resultView(wrongKind).setKind(SxbPriceChartCalculationsResultViewV1KindV1.AxisTicks);
+    ResponseEnvelopeV1T wrongOperation =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
+    payload(wrongOperation).setOperation("MACD");
+    ResponseEnvelopeV1T wrongStatus =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
+    wrongStatus.setStatus(LiveStatus.ERROR);
+    ResponseEnvelopeV1T missingDiagnostic = PriceChartTestSupportV1.invalid("AXIS_MODEL", "");
+    ResponseEnvelopeV1T unknownDiagnostic =
+        PriceChartTestSupportV1.invalid("AXIS_MODEL", "SXB-UNKNOWN");
+    ResponseEnvelopeV1T[] malformed = {
+      missingTicks,
+      nullTick,
+      wrongKind,
+      wrongOperation,
+      wrongStatus,
+      missingDiagnostic,
+      unknownDiagnostic
     };
-    for (String response : malformed) {
+    for (ResponseEnvelopeV1T response : malformed) {
       assertThrows(
           IllegalStateException.class,
           () ->
               PriceChartCalculationNativeAdapterV1.projectAxisModel(
-                  candles, 0, 3, 1, request -> response),
-          response);
+                  candles, 0, 3, 1, request -> response));
     }
-    assertTrue(
-        PriceChartCalculationNativeAdapterV1.axisModelRequest(candles, 0, 3, 3)
-            .contains("\"dayId\":10"));
+    ResponseEnvelopeV1T wrongEnvelopeOperation =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
+    wrongEnvelopeOperation.setOperation(LiveOperation.CALCULATE_PRICE_CHART_PROJECTION);
+    assertThrows(
+        IllegalStateException.class,
+        () ->
+            PriceChartCalculationNativeAdapterV1.projectAxisModel(
+                candles, 0, 3, 1, request -> wrongEnvelopeOperation));
+
+    SxbOp135CalculatePriceChartRequestV1T encoded =
+        PriceChartCalculationNativeAdapterV1.axisModelRequest(candles, 0, 3, 3);
+    assertEquals(10L, encoded.getCandles()[0].getValue().getDayId());
+    ResponseEnvelopeV1T valid =
+        PriceChartTestSupportV1.axisModel(new int[] {0}, new long[] {10L}, new long[] {0L});
     assertThrows(
         NullPointerException.class,
         () ->
             PriceChartCalculationNativeAdapterV1.projectAxisModel(null, 0, 1, 1, request -> valid));
+  }
+
+  private static SxbOp135CalculatePriceChartResultV1T payload(ResponseEnvelopeV1T response) {
+    return (SxbOp135CalculatePriceChartResultV1T) response.getHighResult().getValue();
+  }
+
+  private static sxb.protocol.SxbPriceChartCalculationsResultViewV1T resultView(
+      ResponseEnvelopeV1T response) {
+    return payload(response).getResult();
   }
 
   private static List<PriceChartProjectedSeriesV1.CandleV1> candles(int count) {

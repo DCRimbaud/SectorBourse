@@ -30,37 +30,45 @@ public final class SmallFrameV1 extends com.google.flatbuffers.Table {
   public long correlationId() { int o = __offset(6); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public int kind() { int o = __offset(8); return o != 0 ? bb.getShort(o + bb_pos) & 0xFFFF : 0; }
   public int flags() { int o = __offset(10); return o != 0 ? bb.getShort(o + bb_pos) & 0xFFFF : 0; }
-  public int payload(int j) { int o = __offset(12); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int payloadLength() { int o = __offset(12); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector payloadVector() { return payloadVector(new ByteVector()); }
-  public ByteVector payloadVector(ByteVector obj) { int o = __offset(12); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer payloadAsByteBuffer() { return __vector_as_bytebuffer(12, 1); }
-  public ByteBuffer payloadInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 12, 1); }
+  public int operation() { int o = __offset(12); return o != 0 ? bb.getShort(o + bb_pos) & 0xFFFF : 0; }
+  public int direction() { int o = __offset(14); return o != 0 ? bb.get(o + bb_pos) & 0xFF : 0; }
+  public long schemaVersion() { int o = __offset(16); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 1L; }
+  public byte bodyType() { int o = __offset(18); return o != 0 ? bb.get(o + bb_pos) : 0; }
+  public com.google.flatbuffers.Table body(com.google.flatbuffers.Table obj) { int o = __offset(20); return o != 0 ? __union(obj, o + bb_pos) : null; }
 
   public static int createSmallFrameV1(FlatBufferBuilder builder,
       long messageId,
       long correlationId,
       int kind,
       int flags,
-      int payloadOffset) {
-    builder.startTable(5);
+      int operation,
+      int direction,
+      long schemaVersion,
+      byte bodyType,
+      int bodyOffset) {
+    builder.startTable(9);
     SmallFrameV1.addCorrelationId(builder, correlationId);
     SmallFrameV1.addMessageId(builder, messageId);
-    SmallFrameV1.addPayload(builder, payloadOffset);
+    SmallFrameV1.addBody(builder, bodyOffset);
+    SmallFrameV1.addSchemaVersion(builder, schemaVersion);
+    SmallFrameV1.addOperation(builder, operation);
     SmallFrameV1.addFlags(builder, flags);
     SmallFrameV1.addKind(builder, kind);
+    SmallFrameV1.addBodyType(builder, bodyType);
+    SmallFrameV1.addDirection(builder, direction);
     return SmallFrameV1.endSmallFrameV1(builder);
   }
 
-  public static void startSmallFrameV1(FlatBufferBuilder builder) { builder.startTable(5); }
+  public static void startSmallFrameV1(FlatBufferBuilder builder) { builder.startTable(9); }
   public static void addMessageId(FlatBufferBuilder builder, long messageId) { builder.addLong(0, messageId, 0L); }
   public static void addCorrelationId(FlatBufferBuilder builder, long correlationId) { builder.addLong(1, correlationId, 0L); }
   public static void addKind(FlatBufferBuilder builder, int kind) { builder.addShort(2, (short) kind, (short) 0); }
   public static void addFlags(FlatBufferBuilder builder, int flags) { builder.addShort(3, (short) flags, (short) 0); }
-  public static void addPayload(FlatBufferBuilder builder, int payloadOffset) { builder.addOffset(4, payloadOffset, 0); }
-  public static int createPayloadVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createPayloadVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startPayloadVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
+  public static void addOperation(FlatBufferBuilder builder, int operation) { builder.addShort(4, (short) operation, (short) 0); }
+  public static void addDirection(FlatBufferBuilder builder, int direction) { builder.addByte(5, (byte) direction, (byte) 0); }
+  public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(6, (int) schemaVersion, (int) 1L); }
+  public static void addBodyType(FlatBufferBuilder builder, byte bodyType) { builder.addByte(7, bodyType, 0); }
+  public static void addBody(FlatBufferBuilder builder, int bodyOffset) { builder.addOffset(8, bodyOffset, 0); }
   public static int endSmallFrameV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -86,26 +94,43 @@ public final class SmallFrameV1 extends com.google.flatbuffers.Table {
     _o.setKind(_oKind);
     int _oFlags = flags();
     _o.setFlags(_oFlags);
-    int[] _oPayload = new int[payloadLength()];
-    for (int _j = 0; _j < payloadLength(); ++_j) {_oPayload[_j] = payload(_j);}
-    _o.setPayload(_oPayload);
+    int _oOperation = operation();
+    _o.setOperation(_oOperation);
+    int _oDirection = direction();
+    _o.setDirection(_oDirection);
+    long _oSchemaVersion = schemaVersion();
+    _o.setSchemaVersion(_oSchemaVersion);
+    sxb.protocol.SmallFrameBodyUnion _oBody = new sxb.protocol.SmallFrameBodyUnion();
+    byte _oBodyType = bodyType();
+    _oBody.setType(_oBodyType);
+    com.google.flatbuffers.Table _oBodyValue;
+    switch (_oBodyType) {
+      case sxb.protocol.SmallFrameBody.RequestEnvelopeV1:
+        _oBodyValue = body(new sxb.protocol.RequestEnvelopeV1());
+        _oBody.setValue(_oBodyValue != null ? ((sxb.protocol.RequestEnvelopeV1) _oBodyValue).unpack() : null);
+        break;
+      case sxb.protocol.SmallFrameBody.ResponseEnvelopeV1:
+        _oBodyValue = body(new sxb.protocol.ResponseEnvelopeV1());
+        _oBody.setValue(_oBodyValue != null ? ((sxb.protocol.ResponseEnvelopeV1) _oBodyValue).unpack() : null);
+        break;
+      default: break;
+    }
+    _o.setBody(_oBody);
   }
   public static int pack(FlatBufferBuilder builder, SmallFrameV1T _o) {
     if (_o == null) return 0;
-    int _payload = 0;
-    if (_o.getPayload() != null) {
-      byte[] __payload = new byte[_o.getPayload().length];
-      int _j = 0;
-      for (int _e : _o.getPayload()) { __payload[_j] = (byte) _e; _j++;}
-      _payload = createPayloadVector(builder, __payload);
-    }
+    byte _bodyType = _o.getBody() == null ? sxb.protocol.SmallFrameBody.NONE : _o.getBody().getType();
+    int _body = _o.getBody() == null ? 0 : sxb.protocol.SmallFrameBodyUnion.pack(builder, _o.getBody());
     return createSmallFrameV1(
       builder,
       _o.getMessageId(),
       _o.getCorrelationId(),
       _o.getKind(),
       _o.getFlags(),
-      _payload);
+      _o.getOperation(),
+      _o.getDirection(),
+      _o.getSchemaVersion(),
+      _bodyType,
+      _body);
   }
 }
-

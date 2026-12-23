@@ -13,7 +13,9 @@ use super::live_runtime_market_lane_transition::{ImpactStateRequest, MarketState
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-FILL-STATE-REQUEST";
 const INPUT_DIAGNOSTIC: &str = "SXB-FILL-STATE-INPUT";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-FILL-STATE-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-FILL-STATE-SERIALIZE";
 
 type Diagnostic = &'static str;
@@ -82,6 +84,15 @@ impl Response {
     }
 }
 
+fn evaluate_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    match evaluate(request) {
+        Ok(next) => serialize(Response::transitioned(&next)),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -120,6 +131,7 @@ fn evaluate(request: Request) -> ApiResult<FillStagedCommitMarketStateV1> {
     .map_err(|error| error.diagnostic_code())
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -127,6 +139,13 @@ fn serialize(response: Response) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_fill_market_state_transition.rs
+#[path = "wire_generated/live_runtime_fill_market_state_transition.rs"]
+mod _sxb_wire_generated_live_runtime_fill_market_state_transition;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_fill_market_state_transition::*;
+// @sxb-wire-bindings-end live_runtime_fill_market_state_transition.rs
 
 #[cfg(test)]
 mod tests {

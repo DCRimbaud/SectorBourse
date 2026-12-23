@@ -3,8 +3,8 @@
 //! Crate：sxb-protocol
 //!
 //! 职责：
-//!   以单一 FlatBuffers schema 为源，提供 WP3 独立协议切片的握手、小帧、只读行情模型、显式
-//!   大载荷分片、严格解码、4 字节大端长度前缀的增量字节流分帧与分配/耗时采样接口。
+//!   以单一 FlatBuffers schema 为源，提供生产握手、小帧、只读行情模型、显式大载荷分片、
+//!   严格解码、4 字节大端长度前缀的增量字节流分帧与分配/耗时采样接口。
 //!
 //! 边界与不变量：
 //!   不接入生产 ABI、JNI、存档或游戏生命周期；所有 wire 输入必须通过版本、长度、结构和指纹
@@ -15,7 +15,7 @@
 //!   当前只验证生成物与 golden vector 的跨语言运行期互操作；未在真实 JRE 8 进程运行，且 JNI
 //!   分配/GC 指标与生产接线尚未验证。
 //!
-//! 最近修改：2026-12-20 15:52:00 +08:00
+//! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 #![deny(missing_docs)]
 
@@ -39,19 +39,23 @@ mod stream;
 )]
 #[rustfmt::skip]
 #[path = "generated/sxb_protocol_generated.rs"]
-mod generated;
+pub mod generated;
 
 use sha2::{Digest, Sha256};
 
 pub use codec::{
-    decode_envelope, decode_handshake, decode_payload_fragment, decode_read_only_market_quote,
-    decode_small_frame, encode_envelope, encode_handshake, encode_payload_fragment,
-    encode_read_only_market_quote, encode_small_frame, validate_handshake,
-    validate_payload_fragment, validate_read_only_market_quote, validate_small_frame, Envelope,
-    Handshake, PayloadFragment, ReadOnlyMarketQuote, SmallFrame,
+    decode_envelope, decode_fragmented_small_frame, decode_handshake, decode_payload_fragment,
+    decode_read_only_market_quote, decode_small_frame, encode_envelope, encode_handshake,
+    encode_operation_frames, encode_payload_fragment, encode_read_only_market_quote,
+    encode_small_frame, validate_handshake, validate_payload_fragment,
+    validate_read_only_market_quote, validate_small_frame, Envelope, Handshake, PayloadFragment,
+    ReadOnlyMarketQuote, SmallFrame, MAX_ENCODED_FRAME_BYTES,
 };
 pub use error::ProtocolError;
-pub use fragment::{fragment_payload, reassemble_payload, FragmentAssembler, ReassemblyLimits};
+pub use fragment::{
+    fragment_frame_payload, fragment_payload, reassemble_payload, FragmentAssembler,
+    ReassemblyLimits,
+};
 pub use sampling::{
     AllocationMeter, LatencySummary, ProtocolOperation, ProtocolSample, ProtocolSampler,
 };
@@ -60,17 +64,25 @@ pub use stream::{
     StreamDecoder, STREAM_LENGTH_PREFIX_BYTES,
 };
 
-/// FlatBuffers schema 生成的 `MessageKind`。
-pub use generated::sxb::protocol::MessageKind;
+/// FlatBuffers schema 生成的协议类型。
+pub use generated::sxb::protocol::{
+    FrameDirection, LiveOperation, MessageKind, OperationContextV1T, OperationRequestHighT,
+    OperationRequestLowT, OperationResultHighT, OperationResultLowT, RequestEnvelopeV1T,
+    ResponseEnvelopeV1T,
+};
 
 /// 当前固定握手的 ABI 版本。
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 40;
 
 /// 当前固定握手的 core version。
 pub const CORE_VERSION: u32 = 1;
 
-/// 当前最小 spike 的固定 build ID。
-pub const BUILD_ID: &str = "wp3-protocol-spike-v1";
+/// 当前生产协议的固定 build ID。
+pub const BUILD_ID: &str = concat!(
+    "sector-bourse-core-",
+    env!("CARGO_PKG_VERSION"),
+    "-protocol-v1"
+);
 
 /// 当前 schema 版本。
 pub const SCHEMA_VERSION: u16 = 1;
@@ -86,6 +98,9 @@ pub const MAX_SMALL_FRAME_PAYLOAD_BYTES: usize = 64 * 1024;
 
 /// 单个大载荷分片允许携带的最大 chunk 字节数。
 pub const MAX_FRAGMENT_CHUNK_BYTES: usize = 64 * 1024;
+
+/// 单个逻辑帧允许承载的最大 payload 字节数；超过小帧阈值时必须显式分片。
+pub const MAX_LOGICAL_FRAME_BYTES: usize = 512 * 1024 * 1024;
 
 /// 分片 transfer ID 的最大 UTF-8 字节数。
 pub const MAX_TRANSFER_ID_BYTES: usize = 128;

@@ -10,6 +10,7 @@ package org.sectorbourse.adapters.starsector.ui;
 
 import com.fs.starfarer.api.Global;
 import java.io.IOException;
+import java.math.BigDecimal;
 import org.apache.log4j.Logger;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -17,6 +18,7 @@ import org.sectorbourse.adapters.starsector.settings.LunaSettingsBridge;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
+import sxb.protocol.SxbTerminalDisplaySettingsInputV1T;
 
 /** 从共享 Mod 设置文件加载可编辑交易终端显示策略。 */
 public final class StarsectorCreditAmountDisplaySettings {
@@ -128,7 +130,7 @@ public final class StarsectorCreditAmountDisplaySettings {
     try {
       JSONObject merged = LunaSettingsBridge.load(SETTINGS_PATH);
       StarsectorTerminalDisplaySettingsResolverV1.ResolutionV1 resolution =
-          StarsectorTerminalDisplaySettingsResolverV1.INSTANCE.resolve(merged.toString());
+          StarsectorTerminalDisplaySettingsResolverV1.INSTANCE.resolve(toTyped(merged));
       for (String warning : resolution.warnings()) {
         LOG.warn("[SXB][UI] Display setting fallback: " + warning);
       }
@@ -137,6 +139,127 @@ public final class StarsectorCreditAmountDisplaySettings {
       LOG.warn("[SXB][UI] Display settings could not be read; using player defaults.", failure);
       return defaults;
     }
+  }
+
+  private static SxbTerminalDisplaySettingsInputV1T toTyped(JSONObject source)
+      throws JSONException {
+    SxbTerminalDisplaySettingsInputV1T target = new SxbTerminalDisplaySettingsInputV1T();
+    copyBoolean(
+        source,
+        ABBREVIATE_LARGE_CREDIT_AMOUNTS_KEY,
+        target::setHasAbbreviateLargeCreditAmounts,
+        target::setAbbreviateLargeCreditAmounts);
+    if (source.has(DIRECTION_COLOR_CONVENTION_KEY)
+        && !source.isNull(DIRECTION_COLOR_CONVENTION_KEY)) {
+      target.setDirectionColorConvention(requireString(source, DIRECTION_COLOR_CONVENTION_KEY));
+    }
+    copyLong(
+        source,
+        VISIBLE_ORDER_LIMIT_KEY,
+        target::setHasVisibleOrderLimit,
+        target::setVisibleOrderLimit);
+    copyLong(
+        source,
+        VISIBLE_FILL_LIMIT_KEY,
+        target::setHasVisibleFillLimit,
+        target::setVisibleFillLimit);
+    copyLong(
+        source,
+        VISIBLE_MARKET_LIMIT_KEY,
+        target::setHasVisibleMarketLimit,
+        target::setVisibleMarketLimit);
+    copyLong(
+        source,
+        VISIBLE_INDUSTRY_LIMIT_KEY,
+        target::setHasVisibleIndustryLimit,
+        target::setVisibleIndustryLimit);
+    copyLong(
+        source,
+        INDUSTRY_NAMES_PER_MARKET_LIMIT_KEY,
+        target::setHasIndustryNamesPerMarketLimit,
+        target::setIndustryNamesPerMarketLimit);
+    copyBoolean(
+        source,
+        SHOW_ECONOMY_PREVIEW_KEY,
+        target::setHasShowEconomyPreview,
+        target::setShowEconomyPreview);
+    copyBoolean(
+        source,
+        SHOW_PARTICIPANT_ATTRIBUTION_KEY,
+        target::setHasShowParticipantAttribution,
+        target::setShowParticipantAttribution);
+    copyBoolean(
+        source,
+        SHOW_DIAGNOSTICS_WORKSPACE_KEY,
+        target::setHasShowDiagnosticsWorkspace,
+        target::setShowDiagnosticsWorkspace);
+    if (source.has(INITIAL_WORKSPACE_KEY) && !source.isNull(INITIAL_WORKSPACE_KEY)) {
+      target.setInitialWorkspace(requireString(source, INITIAL_WORKSPACE_KEY));
+    }
+    copyBoolean(
+        source,
+        UI_LOGGING_ENABLED_KEY,
+        target::setHasUiLoggingEnabled,
+        target::setUiLoggingEnabled);
+    copyBoolean(
+        source,
+        UI_LOGGING_DETAILED_KEY,
+        target::setHasUiLoggingDetailed,
+        target::setUiLoggingDetailed);
+    copyBoolean(source, DEVELOPER_MODE_KEY, target::setHasDeveloperMode, target::setDeveloperMode);
+    copyBoolean(source, REDUCE_MOTION_KEY, target::setHasReduceMotion, target::setReduceMotion);
+    return target;
+  }
+
+  private static void copyBoolean(
+      JSONObject source,
+      String key,
+      java.util.function.Consumer<Boolean> hasSetter,
+      java.util.function.Consumer<Boolean> valueSetter)
+      throws JSONException {
+    if (!source.has(key) || source.isNull(key)) {
+      return;
+    }
+    Object value = source.get(key);
+    if (!(value instanceof Boolean)) {
+      throw new IllegalArgumentException(key + " must be a boolean");
+    }
+    boolean checked = ((Boolean) value).booleanValue();
+    hasSetter.accept(Boolean.TRUE);
+    valueSetter.accept(Boolean.valueOf(checked));
+  }
+
+  private static void copyLong(
+      JSONObject source,
+      String key,
+      java.util.function.Consumer<Boolean> hasSetter,
+      java.util.function.LongConsumer valueSetter)
+      throws JSONException {
+    if (!source.has(key) || source.isNull(key)) {
+      return;
+    }
+    Object value = source.get(key);
+    long checked;
+    if (value instanceof Byte
+        || value instanceof Short
+        || value instanceof Integer
+        || value instanceof Long) {
+      checked = ((Number) value).longValue();
+    } else if (value instanceof BigDecimal) {
+      checked = ((BigDecimal) value).longValueExact();
+    } else {
+      throw new IllegalArgumentException(key + " must be an integer");
+    }
+    hasSetter.accept(Boolean.TRUE);
+    valueSetter.accept(checked);
+  }
+
+  private static String requireString(JSONObject source, String key) throws JSONException {
+    Object value = source.get(key);
+    if (!(value instanceof String)) {
+      throw new IllegalArgumentException(key + " must be a string");
+    }
+    return (String) value;
   }
 
   /** 读取大额信用点是否使用紧凑数量级后缀；缺失或非法时回退默认值。 */

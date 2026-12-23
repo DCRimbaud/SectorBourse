@@ -18,7 +18,9 @@ use sxb_application::{
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-SERIALIZE";
 const PREVIOUS_CONTEXT_DIAGNOSTIC: &str = "SXB-PARTICIPANT-BOOTSTRAP-PREVIOUS-CONTEXT";
 
@@ -308,6 +310,19 @@ struct SignalView {
     source_hash: String,
 }
 
+fn bootstrap_typed(request: BootstrapRequest) -> BootstrapResponse {
+    let serialize = |value: BootstrapResponse| value;
+    let fact = match into_fact(request) {
+        Ok(fact) => fact,
+        Err(diagnostic) => return serialize(BootstrapResponse::invalid(diagnostic)),
+    };
+    match bootstrap_participant_market_day(&fact) {
+        Ok(projection) => serialize(BootstrapResponse::calculated(result_view(projection))),
+        Err(error) => serialize(BootstrapResponse::invalid(error_diagnostic(error))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn bootstrap_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(BootstrapResponse::invalid(CAPACITY_DIAGNOSTIC));
@@ -675,6 +690,7 @@ fn signal_view(value: ParticipantPublicSignalFactV1) -> SignalView {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: BootstrapResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -682,6 +698,13 @@ fn serialize(response: BootstrapResponse) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_market_bootstrap.rs
+#[path = "wire_generated/live_runtime_participant_market_bootstrap.rs"]
+mod _sxb_wire_generated_live_runtime_participant_market_bootstrap;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_market_bootstrap::*;
+// @sxb-wire-bindings-end live_runtime_participant_market_bootstrap.rs
 
 #[cfg(test)]
 mod tests {

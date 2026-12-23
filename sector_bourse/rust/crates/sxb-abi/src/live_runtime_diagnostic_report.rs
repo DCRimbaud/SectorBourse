@@ -30,6 +30,7 @@ const VERSION_DIAGNOSTIC: &str = "SXB-DIAGNOSTIC-VERSION";
 const COMMAND_DIAGNOSTIC: &str = "SXB-DIAGNOSTIC-COMMAND";
 const PERSISTENCE_EVENT_DIAGNOSTIC: &str = "SXB-DIAGNOSTIC-PERSISTENCE-EVENT";
 const FAILURE_DIAGNOSTIC: &str = "SXB-DIAGNOSTIC-FAILURE";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-DIAGNOSTIC-SERIALIZE";
 
 #[derive(Deserialize)]
@@ -178,6 +179,12 @@ impl Response {
     }
 }
 
+fn resolve_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    serialize(resolve_request(request))
+}
+
+#[cfg(test)]
 pub(crate) fn resolve_json(source: &str) -> String {
     let request: Request = match serde_json::from_str(source) {
         Ok(request) => request,
@@ -285,6 +292,7 @@ fn resolve_request(request: Request) -> Response {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     match serde_json::to_string(&response) {
         Ok(output) => output,
@@ -293,6 +301,13 @@ fn serialize(response: Response) -> String {
         ),
     }
 }
+
+// @sxb-wire-bindings-begin live_runtime_diagnostic_report.rs
+#[path = "wire_generated/live_runtime_diagnostic_report.rs"]
+mod _sxb_wire_generated_live_runtime_diagnostic_report;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_diagnostic_report::*;
+// @sxb-wire-bindings-end live_runtime_diagnostic_report.rs
 
 #[cfg(test)]
 mod tests {

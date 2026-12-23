@@ -7,7 +7,12 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_market::{
+    decode_participant_market_context_v1_binary, encode_participant_market_context_v1_binary,
     FillImpactTransitionPolicyV1, FillStagedCommitMarketStateV1, ImpactState,
     InstrumentAvailability, InstrumentStatus, LiquidityDayState, LiquiditySnapshot,
     MarketLaneSetV1, MarketSessionClockV1, MARKET_CANONICAL_ENCODING_VERSION,
@@ -157,6 +162,46 @@ struct MarketStateDocument {
     official_close_history_json: String,
     #[serde(default)]
     price_history_json: Option<String>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClockBinaryDocument {
+    codec_version: u32,
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    generation_id: String,
+    day_id: u64,
+    local_tick: u32,
+    ticks_per_day: u32,
+    closed: bool,
+    lanes: Vec<LaneBinaryDocument>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LaneBinaryDocument {
+    instrument_status: String,
+    availability: String,
+    executable_price_raw: i64,
+    snapshot: SnapshotDocument,
+    day_state: DayStateDocument,
+    impact_state: ImpactStateDocument,
+    participant_context_binary: Option<Vec<u8>>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MarketStateBinaryDocument {
+    codec_version: u32,
+    clock_binary: Vec<u8>,
+    impact_policy_binary: Vec<u8>,
+    ledger_tick: u64,
+    receipts: Vec<LiveMarketAdvanceReceiptV1>,
+    official_close_history_binary: Vec<u8>,
+    price_history_binary: Vec<u8>,
     state_hash: String,
 }
 
@@ -514,6 +559,146 @@ pub fn decode_market_session_clock(source: &str) -> Result<MarketSessionClockV1,
     Ok(clock)
 }
 
+/// 将完整市场会话时钟编码为版本化强类型二进制快照。
+pub fn encode_market_session_clock_binary(
+    clock: &MarketSessionClockV1,
+) -> Result<Vec<u8>, ApplicationError> {
+    let document = clock_binary_document(clock)?;
+    encode_binary_snapshot(
+        BinarySnapshotKind::MarketSessionClock,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))
+}
+
+/// 解码并复核版本化强类型二进制市场会话时钟。
+pub fn decode_market_session_clock_binary(
+    source: &[u8],
+) -> Result<MarketSessionClockV1, ApplicationError> {
+    let document: ClockBinaryDocument = decode_binary_snapshot(
+        BinarySnapshotKind::MarketSessionClock,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))?;
+    decode_clock_binary_document(document, source)
+}
+
+fn clock_binary_document(
+    clock: &MarketSessionClockV1,
+) -> Result<ClockBinaryDocument, ApplicationError> {
+    if clock.recompute_hash().map_err(|e| failure(e.to_string()))? != clock.state_hash() {
+        return Err(failure(
+            "market session clock state hash does not re-derive",
+        ));
+    }
+    let mut lanes = Vec::new();
+    for (instrument_id, state) in clock.lanes().markets() {
+        sxb_market::validate_market_lane_state_v1(state).map_err(|e| failure(e.to_string()))?;
+        if instrument_id != state.snapshot().instrument_id() {
+            return Err(failure(
+                "market lane key differs from snapshot instrumentId",
+            ));
+        }
+        lanes.push(LaneBinaryDocument {
+            instrument_status: state.instrument_status().persisted_name().to_owned(),
+            availability: state.availability().persisted_name().to_owned(),
+            executable_price_raw: state.executable_price().raw(),
+            snapshot: state.snapshot().into(),
+            day_state: state.day_state().into(),
+            impact_state: state.impact_state().into(),
+            participant_context_binary: state
+                .participant_context()
+                .map(encode_participant_market_context_v1_binary)
+                .transpose()
+                .map_err(|error| failure(error.to_string()))?,
+        });
+    }
+    Ok(ClockBinaryDocument {
+        codec_version: CLOCK_CODEC_VERSION,
+        schema_version: MARKET_SCHEMA_VERSION,
+        canonical_encoding_version: MARKET_CANONICAL_ENCODING_VERSION,
+        generation_id: clock.generation_id().to_string(),
+        day_id: clock.day_id(),
+        local_tick: clock.local_tick(),
+        ticks_per_day: clock.ticks_per_day(),
+        closed: clock.is_closed(),
+        lanes,
+        state_hash: clock.state_hash().to_owned(),
+    })
+}
+
+fn decode_clock_binary_document(
+    document: ClockBinaryDocument,
+    source: &[u8],
+) -> Result<MarketSessionClockV1, ApplicationError> {
+    if document.codec_version != CLOCK_CODEC_VERSION
+        || document.schema_version != MARKET_SCHEMA_VERSION
+        || document.canonical_encoding_version != MARKET_CANONICAL_ENCODING_VERSION
+    {
+        return Err(failure(
+            "market session clock binary codec or domain version mismatch",
+        ));
+    }
+    let mut lanes = BTreeMap::new();
+    for lane in document.lanes {
+        let snapshot = lane.snapshot.into_domain()?;
+        let instrument_id = snapshot.instrument_id().to_owned();
+        if lanes.contains_key(&instrument_id) {
+            return Err(failure(
+                "market session clock lanes contain duplicate instrumentId",
+            ));
+        }
+        let status = InstrumentStatus::from_persisted_name(&lane.instrument_status)
+            .ok_or_else(|| failure("unknown persisted instrument status"))?;
+        let availability = InstrumentAvailability::from_persisted_name(&lane.availability)
+            .ok_or_else(|| failure("unknown persisted instrument availability"))?;
+        let executable =
+            Price::from_raw(lane.executable_price_raw).map_err(|e| failure(e.to_string()))?;
+        let state = FillStagedCommitMarketStateV1::with_execution(
+            snapshot,
+            lane.day_state.into_domain()?,
+            lane.impact_state.into_domain()?,
+            status,
+            availability,
+            executable,
+        )
+        .map_err(|e| failure(e.to_string()))?;
+        let state = match lane.participant_context_binary {
+            Some(payload) => {
+                let context =
+                    decode_participant_market_context_v1_binary(&payload).map_err(|error| {
+                        failure(format!("participant context payload invalid: {error}"))
+                    })?;
+                state
+                    .with_participant_context(Some(context))
+                    .map_err(|e| failure(e.to_string()))?
+            }
+            None => state,
+        };
+        sxb_market::validate_market_lane_state_v1(&state).map_err(|e| failure(e.to_string()))?;
+        lanes.insert(instrument_id, state);
+    }
+    let lane_set = MarketLaneSetV1::new(lanes).map_err(|e| failure(e.to_string()))?;
+    let clock = MarketSessionClockV1::from_lanes(lane_set).map_err(|e| failure(e.to_string()))?;
+    if clock.generation_id().to_string() != document.generation_id
+        || clock.day_id() != document.day_id
+        || clock.local_tick() != document.local_tick
+        || clock.ticks_per_day() != document.ticks_per_day
+        || document.closed != clock.is_closed()
+        || clock.state_hash() != document.state_hash
+    {
+        return Err(failure(
+            "market session clock binary projection or state hash mismatch",
+        ));
+    }
+    if encode_market_session_clock_binary(&clock)? != source {
+        return Err(failure("market session clock binary is not canonical"));
+    }
+    Ok(clock)
+}
+
 /// 编码成交冲击策略。
 pub fn encode_market_impact_policy(
     policy: &FillImpactTransitionPolicyV1,
@@ -563,6 +748,71 @@ pub fn decode_market_impact_policy(
         return Err(failure("market impact policy JSON is not canonical"));
     }
     Ok(policy)
+}
+
+/// 将成交冲击策略编码为版本化强类型二进制快照。
+pub fn encode_market_impact_policy_binary(
+    policy: &FillImpactTransitionPolicyV1,
+) -> Result<Vec<u8>, ApplicationError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::MarketImpactPolicy,
+        &policy_document(policy),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))
+}
+
+/// 解码并复核版本化强类型二进制成交冲击策略。
+pub fn decode_market_impact_policy_binary(
+    source: &[u8],
+) -> Result<FillImpactTransitionPolicyV1, ApplicationError> {
+    let document: PolicyDocument = decode_binary_snapshot(
+        BinarySnapshotKind::MarketImpactPolicy,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))?;
+    decode_impact_policy_document(document)
+}
+
+fn policy_document(policy: &FillImpactTransitionPolicyV1) -> PolicyDocument {
+    PolicyDocument {
+        codec_version: POLICY_CODEC_VERSION,
+        schema_version: policy.schema_version(),
+        canonical_encoding_version: policy.canonical_encoding_version(),
+        pressure_retention_ppm: policy.pressure_retention_ppm().ppm(),
+        pressure_per_turnover_bps: policy.pressure_per_turnover_bps().minor_units(),
+        player_pressure_cap_bps: policy.player_pressure_cap_bps().minor_units(),
+        regime_pressure_target_bps: policy.regime_pressure_target_bps().minor_units(),
+        math_algorithm_version: policy.math_algorithm_version().to_owned(),
+        policy_hash: policy.policy_hash().to_owned(),
+    }
+}
+
+fn decode_impact_policy_document(
+    document: PolicyDocument,
+) -> Result<FillImpactTransitionPolicyV1, ApplicationError> {
+    if document.codec_version != POLICY_CODEC_VERSION
+        || document.schema_version != MARKET_SCHEMA_VERSION
+        || document.canonical_encoding_version != MARKET_CANONICAL_ENCODING_VERSION
+    {
+        return Err(failure(
+            "market impact policy codec or domain version mismatch",
+        ));
+    }
+    FillImpactTransitionPolicyV1::with_declared_hash(
+        RatePpm::from_unit_interval(document.pressure_retention_ppm)
+            .map_err(|e| failure(e.to_string()))?,
+        RateBps::from_minor_units(document.pressure_per_turnover_bps)
+            .map_err(|e| failure(e.to_string()))?,
+        RateBps::from_minor_units(document.player_pressure_cap_bps)
+            .map_err(|e| failure(e.to_string()))?,
+        RateBps::from_minor_units(document.regime_pressure_target_bps)
+            .map_err(|e| failure(e.to_string()))?,
+        document.math_algorithm_version,
+        document.policy_hash,
+    )
+    .map_err(|e| failure(e.to_string()))
 }
 
 /// 编码完整 committed 市场 owner。
@@ -681,6 +931,85 @@ pub fn decode_live_market_state(source: &str) -> Result<LiveMarketStateV1, Appli
     Ok(state)
 }
 
+/// 将完整 committed 市场 owner 编码为版本化强类型二进制快照。
+pub fn encode_live_market_state_binary(
+    state: &LiveMarketStateV1,
+) -> Result<Vec<u8>, ApplicationError> {
+    state
+        .validate()
+        .map_err(|error| failure(error.to_string()))?;
+    let document = MarketStateBinaryDocument {
+        codec_version: 3,
+        clock_binary: encode_market_session_clock_binary(state.clock())?,
+        impact_policy_binary: encode_market_impact_policy_binary(state.impact_policy())?,
+        ledger_tick: state.ledger_tick(),
+        receipts: state.receipts().values().cloned().collect(),
+        official_close_history_binary: state
+            .official_close_history()
+            .encode_binary()
+            .map_err(|error| failure(error.to_string()))?,
+        price_history_binary: state
+            .price_history()
+            .encode_binary()
+            .map_err(|error| failure(error.to_string()))?,
+        state_hash: state.state_hash().to_owned(),
+    };
+    encode_binary_snapshot(
+        BinarySnapshotKind::LiveMarketState,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))
+}
+
+/// 解码版本化强类型二进制 committed 市场 owner 并复核状态哈希。
+pub fn decode_live_market_state_binary(
+    source: &[u8],
+) -> Result<LiveMarketStateV1, ApplicationError> {
+    let document: MarketStateBinaryDocument = decode_binary_snapshot(
+        BinarySnapshotKind::LiveMarketState,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))?;
+    if document.codec_version != 3 {
+        return Err(failure("live market binary state codec version mismatch"));
+    }
+    let clock = decode_market_session_clock_binary(&document.clock_binary)?;
+    let impact_policy = decode_market_impact_policy_binary(&document.impact_policy_binary)?;
+    let history =
+        crate::OfficialCloseHistoryV1::decode_binary(&document.official_close_history_binary)
+            .map_err(|error| failure(error.to_string()))?;
+    let price_history = LiveMarketPriceHistoryV1::decode_binary(&document.price_history_binary)?;
+    let mut receipts = BTreeMap::new();
+    for receipt in document.receipts {
+        if receipts
+            .insert(receipt.request_id().to_owned(), receipt)
+            .is_some()
+        {
+            return Err(failure(
+                "live market binary state contains duplicate requestId receipts",
+            ));
+        }
+    }
+    let state = LiveMarketStateV1::new_with_price_history(
+        clock,
+        impact_policy,
+        document.ledger_tick,
+        receipts,
+        history,
+        price_history,
+    )
+    .map_err(|error| failure(error.to_string()))?;
+    if state.state_hash() != document.state_hash {
+        return Err(failure("live market binary state hash does not re-derive"));
+    }
+    if encode_live_market_state_binary(&state)? != source {
+        return Err(failure("live market binary state is not canonical"));
+    }
+    Ok(state)
+}
+
 fn sxb_application_official_close_decode(
     source: &str,
 ) -> Result<crate::OfficialCloseHistoryV1, ApplicationError> {
@@ -690,7 +1019,12 @@ fn sxb_application_official_close_decode(
 
 /// 对严格市场推进请求 DTO 的规范序列化计算 SHA-256 幂等哈希。
 pub fn market_advance_request_hash<T: Serialize>(request: &T) -> Result<String, ApplicationError> {
-    let bytes = serde_json::to_vec(request).map_err(|error| failure(error.to_string()))?;
+    let bytes = encode_binary_snapshot(
+        BinarySnapshotKind::MarketAdvanceRequest,
+        request,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|error| failure(error.to_string()))?;
     let digest = Sha256::digest(&bytes);
     let mut output = String::with_capacity(64);
     for byte in digest {

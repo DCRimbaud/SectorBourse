@@ -14,8 +14,11 @@ use sxb_market::{
 };
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const REQUEST_DIAGNOSTIC: &str = "SXB-MARKET-LANE-SET-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-MARKET-LANE-SET-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-MARKET-LANE-SET-SERIALIZE";
 
 type Diagnostic = &'static str;
@@ -127,6 +130,15 @@ impl Response {
     }
 }
 
+fn evaluate_typed(request: RequestJson) -> Response {
+    let serialize = |value: Response| value;
+    match evaluate(request) {
+        Ok(response) => serialize(response),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -186,6 +198,7 @@ fn decode_markets(
     Ok(decoded)
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -193,6 +206,13 @@ fn serialize(response: Response) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_lane_set_transition.rs
+#[path = "wire_generated/live_runtime_market_lane_set_transition.rs"]
+mod _sxb_wire_generated_live_runtime_market_lane_set_transition;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_lane_set_transition::*;
+// @sxb-wire-bindings-end live_runtime_market_lane_set_transition.rs
 
 #[cfg(test)]
 mod tests {

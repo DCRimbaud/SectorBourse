@@ -31,9 +31,9 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use sxb_corporate::{
-    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot, DividendIncomeDomainKindV1,
-    DividendMonthlyReportClaimLineV1, DividendRuntimeError, DividendRuntimeOutcomeV1,
-    DividendRuntimeOwnerV1,
+    decode_dividend_runtime_snapshot_binary, encode_dividend_runtime_snapshot_binary,
+    DividendIncomeDomainKindV1, DividendMonthlyReportClaimLineV1, DividendRuntimeError,
+    DividendRuntimeOutcomeV1, DividendRuntimeOwnerV1,
 };
 
 use crate::{
@@ -440,9 +440,9 @@ impl AutomaticMonthlyReportEffectOwnerV1 {
         })
     }
 
-    /// 通过生产分红运行时严格编解码器导出规范快照。
-    pub fn encode(&self) -> Result<String, AutomaticMonthlyReportEffectErrorV1> {
-        encode_dividend_runtime_snapshot(&self.dividend_runtime).map_err(|error| {
+    /// 导出带版本与摘要的生产分红运行时二进制快照。
+    pub fn encode_binary(&self) -> Result<Vec<u8>, AutomaticMonthlyReportEffectErrorV1> {
+        encode_dividend_runtime_snapshot_binary(&self.dividend_runtime).map_err(|error| {
             AutomaticMonthlyReportEffectErrorV1::new(
                 AutomaticMonthlyReportEffectErrorCodeV1::StateEncoding,
                 error.to_string(),
@@ -450,14 +450,15 @@ impl AutomaticMonthlyReportEffectOwnerV1 {
         })
     }
 
-    /// 严格解码生产分红运行时快照并重新校验全部 claim 与哈希闭包。
-    pub fn decode(source: &str) -> Result<Self, AutomaticMonthlyReportEffectErrorV1> {
-        let dividend_runtime = decode_dividend_runtime_snapshot(source).map_err(|error| {
-            AutomaticMonthlyReportEffectErrorV1::new(
-                AutomaticMonthlyReportEffectErrorCodeV1::StateDecoding,
-                error.to_string(),
-            )
-        })?;
+    /// 严格解码生产分红运行时二进制快照并重新校验全部 claim 与哈希闭包。
+    pub fn decode_binary(source: &[u8]) -> Result<Self, AutomaticMonthlyReportEffectErrorV1> {
+        let dividend_runtime =
+            decode_dividend_runtime_snapshot_binary(source).map_err(|error| {
+                AutomaticMonthlyReportEffectErrorV1::new(
+                    AutomaticMonthlyReportEffectErrorCodeV1::StateDecoding,
+                    error.to_string(),
+                )
+            })?;
         Ok(Self { dividend_runtime })
     }
 }

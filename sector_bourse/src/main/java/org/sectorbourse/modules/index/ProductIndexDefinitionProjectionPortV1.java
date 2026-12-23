@@ -7,6 +7,7 @@ package org.sectorbourse.modules.index;
 
 import java.util.List;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
+import sxb.protocol.SxbProductIndexDefinitionPlannerReplacementBodyV1T;
 
 /** 产品指数定义规划的窄只读端口。 */
 @FunctionalInterface
@@ -16,8 +17,8 @@ public interface ProductIndexDefinitionProjectionPortV1 {
    *
    * @param companies 已提交公司生命周期状态
    * @param policy 玩家可调软预算策略
-   * @return 规范 JSON 替换体
+   * @return 由 Rust 生成的 typed 指数定义替换体
    */
-  String replacementBody(
+  SxbProductIndexDefinitionPlannerReplacementBodyV1T replacementBody(
       List<CompanyLifecycleStateV1> companies, ProductIndexDefinitionPolicyV1 policy);
 }

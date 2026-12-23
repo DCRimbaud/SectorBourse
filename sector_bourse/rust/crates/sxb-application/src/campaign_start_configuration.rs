@@ -6,11 +6,11 @@
 //!   校验、构造并规范编码随战役冻结的开局配置，使市场节奏、每手股数、公司纳入范围和估值政策在保存恢复后保持不变。
 //!
 //! 边界与不变量：
-//!   从当前已解析设置构造时使用既有市场与公司策略；恢复时只接受 schemaVersion=1 的完整对象。
-//!   所有字段必须通过范围、枚举、哈希格式和规范配置摘要校验，不接受未知字段或缺失字段。
+//!   从当前已解析设置构造时使用既有市场与公司策略；恢复时只接受 schemaVersion=1 的完整版本化二进制快照。
+//!   所有字段必须通过范围、枚举、哈希格式和规范配置摘要校验，不接受损坏、尾随或非规范载荷。
 //!
 //! 失败语义：
-//!   非法 JSON、缺失/未知字段、越界值、重复或未知枚举、摘要不一致全部 fail closed。
+//!   非法二进制载荷、越界值、重复或未知枚举、摘要不一致全部 fail closed。
 //!
 //! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
@@ -18,7 +18,9 @@
 use crate::player_settings_policy::{CompanySettingsPolicyV1, MarketRuntimeSettingsPolicyV1};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_types::Price;
 
 const CAMPAIGN_START_CONFIGURATION_SCHEMA_VERSION: u32 = 1;
@@ -29,7 +31,7 @@ const MAXIMUM_BOARD_LOT_SIZE: i64 = 1_000_000;
 const MAXIMUM_BOOTSTRAP_SHARES_OUTSTANDING: i64 = 1_000_000_000_000;
 const MAXIMUM_SUPPORTED_INSTRUMENTS: u32 = 256;
 const TEXT_LIMIT: usize = 96;
-const ERROR_JSON: &str = "SXB-CAMPAIGN-START-JSON";
+const ERROR_BINARY: &str = "SXB-CAMPAIGN-START-BINARY";
 const ERROR_SCHEMA: &str = "SXB-CAMPAIGN-START-SCHEMA";
 const ERROR_RANGE: &str = "SXB-CAMPAIGN-START-RANGE";
 const ERROR_IDENTIFIER: &str = "SXB-CAMPAIGN-START-IDENTIFIER";
@@ -94,12 +96,11 @@ impl std::error::Error for CampaignStartConfigurationErrorV1 {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CampaignStartConfigurationV1 {
     document: CampaignStartConfigurationDocument,
-    canonical_json: String,
+    binary_snapshot: Vec<u8>,
     state_hash: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CampaignStartConfigurationDocument {
     schema_version: u32,
     ticks_per_day: u32,
@@ -117,7 +118,6 @@ struct CampaignStartConfigurationDocument {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EconomyCompanyProjectionPolicyDocument {
     policy_version: String,
     eligible_roles: Vec<String>,
@@ -186,15 +186,21 @@ impl CampaignStartConfigurationV1 {
         Self::from_document(document, false)
     }
 
-    /// 从严格 JSON 解码、规范化并校验开局配置。
-    pub fn decode_json(source: &str) -> Result<Self, CampaignStartConfigurationErrorV1> {
-        let document: CampaignStartConfigurationDocument =
-            serde_json::from_str(source).map_err(|failure| {
-                CampaignStartConfigurationErrorV1::new(
-                    ERROR_JSON,
-                    format!("campaign start configuration JSON: {failure}"),
-                )
-            })?;
+    /// 将冻结配置编码为版本化强类型二进制快照。
+    pub fn encode_binary(&self) -> Result<Vec<u8>, CampaignStartConfigurationErrorV1> {
+        Ok(self.binary_snapshot.clone())
+    }
+
+    /// 从版本化强类型二进制快照恢复并重新校验冻结配置。
+    pub fn decode_binary(source: &[u8]) -> Result<Self, CampaignStartConfigurationErrorV1> {
+        let document: CampaignStartConfigurationDocument = decode_binary_snapshot(
+            BinarySnapshotKind::CampaignStartConfiguration,
+            source,
+            1024 * 1024,
+        )
+        .map_err(|failure| {
+            CampaignStartConfigurationErrorV1::new(ERROR_BINARY, failure.to_string())
+        })?;
         Self::from_document(document, true)
     }
 
@@ -220,33 +226,23 @@ impl CampaignStartConfigurationV1 {
     fn finish(
         document: CampaignStartConfigurationDocument,
     ) -> Result<Self, CampaignStartConfigurationErrorV1> {
-        let canonical_json = serde_json::to_string(&document).map_err(|failure| {
-            CampaignStartConfigurationErrorV1::new(
-                ERROR_JSON,
-                format!("campaign start configuration canonical JSON: {failure}"),
-            )
+        let binary_snapshot = encode_binary_snapshot(
+            BinarySnapshotKind::CampaignStartConfiguration,
+            &document,
+            1024 * 1024,
+        )
+        .map_err(|failure| {
+            CampaignStartConfigurationErrorV1::new(ERROR_BINARY, failure.to_string())
         })?;
-        let state_hash = sha256_hex(canonical_json.as_bytes());
+        let state_hash = sha256_hex(&binary_snapshot);
         Ok(Self {
             document,
-            canonical_json,
+            binary_snapshot,
             state_hash,
         })
     }
 
-    /// 返回当前已校验配置的规范 JSON 编码。
-    #[must_use]
-    pub fn encode_canonical_json(&self) -> &str {
-        &self.canonical_json
-    }
-
-    /// 返回规范 JSON 文本，用于 committed 快照与宿主视图。
-    #[must_use]
-    pub fn canonical_json(&self) -> &str {
-        &self.canonical_json
-    }
-
-    /// 返回规范 JSON 字节的 SHA-256，用于 committed state hash。
+    /// 返回版本化二进制快照字节的 SHA-256，用于 committed state hash。
     #[must_use]
     pub fn state_hash(&self) -> &str {
         &self.state_hash
@@ -628,21 +624,20 @@ mod tests {
         document
     }
 
-    fn valid_json() -> String {
-        serde_json::to_string(&valid_document()).expect("configuration JSON")
+    fn encode_document(document: &CampaignStartConfigurationDocument) -> Vec<u8> {
+        encode_binary_snapshot(
+            BinarySnapshotKind::CampaignStartConfiguration,
+            document,
+            1024 * 1024,
+        )
+        .expect("configuration binary snapshot")
     }
 
     #[test]
     fn decodes_normalizes_and_hashes_configuration() {
-        let json = valid_json();
+        let encoded = encode_document(&valid_document());
         let configuration =
-            CampaignStartConfigurationV1::decode_json(&json).expect("valid configuration");
-        let parsed: CampaignStartConfigurationDocument =
-            serde_json::from_str(configuration.canonical_json()).expect("canonical JSON");
-        assert_eq!(
-            parsed.company_projection_policy.eligible_roles,
-            vec!["PRODUCTIVE", "PROCESSING", "SERVICES"]
-        );
+            CampaignStartConfigurationV1::decode_binary(&encoded).expect("valid configuration");
         assert_eq!(configuration.ticks_per_day(), 1);
         assert_eq!(configuration.board_lot_size(), 100);
         assert_eq!(configuration.state_hash().len(), 64);
@@ -650,32 +645,12 @@ mod tests {
             configuration.configuration_hash(),
             "50aa2ac9c48b1f76b0d8dcfc605710a0981d18a026bb22b553aac03a50eb4325"
         );
-        assert_eq!(
-            configuration.encode_canonical_json(),
-            format!(
-                concat!(
-                    "{{\"schemaVersion\":1,\"ticksPerDay\":1,\"boardLotSize\":100,",
-                    "\"bootstrapSharesOutstandingUnits\":1000000,",
-                    "\"bootstrapFallbackPriceRaw\":10000,",
-                    "\"multiInstrumentEnabled\":true,\"maximumInstrumentCount\":16,",
-                    "\"companyProjectionPolicy\":{{\"policyVersion\":",
-                    "\"npc-equity-operating-company-v2\",\"eligibleRoles\":",
-                    "[\"PRODUCTIVE\",\"PROCESSING\",\"SERVICES\"],",
-                    "\"eligibleKinds\":[\"INDUSTRY\"],\"allowPlayerOwned\":true,",
-                    "\"allowNonFunctional\":false,\"allowBuilding\":false,",
-                    "\"allowUpgrading\":false,\"policyHash\":\"{}\"}},",
-                    "\"valuationPolicyVersion\":\"valuation-v1\",",
-                    "\"minimumMarketCapCredits\":100,\"maximumMarketCapCredits\":1000000,",
-                    "\"valuationPolicyHash\":\"{}\",\"configurationHash\":\"{}\"}}"
-                ),
-                "1".repeat(64),
-                "2".repeat(64),
-                "50aa2ac9c48b1f76b0d8dcfc605710a0981d18a026bb22b553aac03a50eb4325"
-            )
-        );
-        let round_trip =
-            CampaignStartConfigurationV1::decode_json(configuration.encode_canonical_json())
-                .expect("canonical round trip");
+        assert_eq!(configuration.encode_binary().expect("binary"), encoded);
+        assert_eq!(configuration.state_hash(), sha256_hex(&encoded));
+        let round_trip = CampaignStartConfigurationV1::decode_binary(
+            &configuration.encode_binary().expect("binary"),
+        )
+        .expect("canonical round trip");
         assert_eq!(
             round_trip.configuration_hash(),
             configuration.configuration_hash()
@@ -693,10 +668,8 @@ mod tests {
         ];
         unordered.configuration_hash =
             "50aa2ac9c48b1f76b0d8dcfc605710a0981d18a026bb22b553aac03a50eb4325".to_owned();
-        let decoded = CampaignStartConfigurationV1::decode_json(
-            &serde_json::to_string(&unordered).expect("unordered JSON"),
-        )
-        .expect("unordered enum set is normalized");
+        let decoded = CampaignStartConfigurationV1::decode_binary(&encode_document(&unordered))
+            .expect("unordered enum set is normalized");
         assert_eq!(
             decoded.eligible_roles(),
             ["PRODUCTIVE", "PROCESSING", "SERVICES"]
@@ -717,9 +690,12 @@ mod tests {
         let configuration =
             CampaignStartConfigurationV1::from_resolved_settings(&market.policy, &company)
                 .expect("frozen configuration");
-        let restored =
-            CampaignStartConfigurationV1::decode_json(configuration.encode_canonical_json())
-                .expect("encoded configuration decodes");
+        let restored = CampaignStartConfigurationV1::decode_binary(
+            &configuration
+                .encode_binary()
+                .expect("encoded configuration"),
+        )
+        .expect("encoded configuration decodes");
         assert_eq!(configuration, restored);
         assert_eq!(configuration.ticks_per_day(), 1);
         assert_eq!(configuration.board_lot_size(), 100);
@@ -763,45 +739,56 @@ mod tests {
     }
 
     #[test]
-    fn rejects_mismatched_configuration_hash_and_unknown_fields() {
+    fn rejects_mismatched_hash_and_malformed_binary_snapshots() {
         let mut document = valid_document();
         document.configuration_hash = "0".repeat(64);
-        let invalid = serde_json::to_string(&document).expect("invalid JSON");
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(&invalid)
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&document))
                 .expect_err("mismatched hash")
                 .diagnostic_code(),
             ERROR_HASH
         );
 
-        let mut unknown = serde_json::to_value(valid_document()).expect("value");
-        unknown["unknown"] = serde_json::json!(true);
+        let valid = encode_document(&valid_document());
+        let mut truncated = valid.clone();
+        truncated.pop();
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(&unknown.to_string())
-                .expect_err("unknown field")
+            CampaignStartConfigurationV1::decode_binary(&truncated)
+                .expect_err("truncated snapshot")
                 .diagnostic_code(),
-            ERROR_JSON
+            ERROR_BINARY
         );
 
-        let mut missing = serde_json::to_value(valid_document()).expect("value");
-        missing
-            .as_object_mut()
-            .expect("object")
-            .remove("boardLotSize");
+        let mut trailing = valid.clone();
+        trailing.push(0);
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(&missing.to_string())
-                .expect_err("missing field")
+            CampaignStartConfigurationV1::decode_binary(&trailing)
+                .expect_err("trailing bytes")
                 .diagnostic_code(),
-            ERROR_JSON
+            ERROR_BINARY
         );
 
-        let duplicate_field =
-            valid_json().replace("\"ticksPerDay\":1", "\"ticksPerDay\":1,\"ticksPerDay\":1");
+        let mut tampered = valid.clone();
+        let last = tampered.last_mut().expect("payload byte");
+        *last ^= 0xff;
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(&duplicate_field)
-                .expect_err("duplicate field")
+            CampaignStartConfigurationV1::decode_binary(&tampered)
+                .expect_err("digest mismatch")
                 .diagnostic_code(),
-            ERROR_JSON
+            ERROR_BINARY
+        );
+
+        let wrong_kind = encode_binary_snapshot(
+            BinarySnapshotKind::ProductCatalog,
+            &valid_document(),
+            1024 * 1024,
+        )
+        .expect("wrong kind");
+        assert_eq!(
+            CampaignStartConfigurationV1::decode_binary(&wrong_kind)
+                .expect_err("wrong snapshot kind")
+                .diagnostic_code(),
+            ERROR_BINARY
         );
     }
 
@@ -815,11 +802,9 @@ mod tests {
         duplicate.configuration_hash =
             canonical_configuration_hash(&duplicate).expect("hash before validation");
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&duplicate).expect("JSON")
-            )
-            .expect_err("duplicate role")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&duplicate))
+                .expect_err("duplicate role")
+                .diagnostic_code(),
             ERROR_ENUM
         );
 
@@ -831,11 +816,9 @@ mod tests {
         unknown.configuration_hash =
             canonical_configuration_hash(&unknown).expect("hash before validation");
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&unknown).expect("JSON")
-            )
-            .expect_err("unknown kind")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&unknown))
+                .expect_err("unknown kind")
+                .diagnostic_code(),
             ERROR_ENUM
         );
 
@@ -847,11 +830,9 @@ mod tests {
         unknown_role.configuration_hash =
             canonical_configuration_hash(&unknown_role).expect("hash before validation");
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&unknown_role).expect("JSON")
-            )
-            .expect_err("unknown role")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&unknown_role))
+                .expect_err("unknown role")
+                .diagnostic_code(),
             ERROR_ENUM
         );
 
@@ -860,11 +841,9 @@ mod tests {
         empty.configuration_hash =
             canonical_configuration_hash(&empty).expect("hash before validation");
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&empty).expect("JSON")
-            )
-            .expect_err("empty roles")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&empty))
+                .expect_err("empty roles")
+                .diagnostic_code(),
             ERROR_ENUM
         );
     }
@@ -874,11 +853,9 @@ mod tests {
         let mut wrong_schema = valid_document();
         wrong_schema.schema_version = 2;
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&wrong_schema).expect("JSON")
-            )
-            .expect_err("wrong schema")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&wrong_schema))
+                .expect_err("wrong schema")
+                .diagnostic_code(),
             ERROR_SCHEMA
         );
 
@@ -906,11 +883,9 @@ mod tests {
             let mut document = valid_document();
             mutate(&mut document);
             assert_eq!(
-                CampaignStartConfigurationV1::decode_json(
-                    &serde_json::to_string(&document).expect("JSON")
-                )
-                .expect_err("out of range")
-                .diagnostic_code(),
+                CampaignStartConfigurationV1::decode_binary(&encode_document(&document))
+                    .expect_err("out of range")
+                    .diagnostic_code(),
                 ERROR_RANGE
             );
         }
@@ -918,17 +893,16 @@ mod tests {
         let mut bad_valuation_hash = valid_document();
         bad_valuation_hash.valuation_policy_hash = "A".repeat(64);
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&bad_valuation_hash).expect("JSON")
-            )
-            .expect_err("malformed valuation hash")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&bad_valuation_hash))
+                .expect_err("malformed valuation hash")
+                .diagnostic_code(),
             ERROR_HASH
         );
 
-        let malformed = valid_json().replace(&valid_document().configuration_hash, &"A".repeat(64));
+        let mut malformed = valid_document();
+        malformed.configuration_hash = "A".repeat(64);
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(&malformed)
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&malformed))
                 .expect_err("malformed configuration hash")
                 .diagnostic_code(),
             ERROR_HASH
@@ -939,11 +913,9 @@ mod tests {
         bad_policy_identifier.configuration_hash =
             canonical_configuration_hash(&bad_policy_identifier).expect("hash before validation");
         assert_eq!(
-            CampaignStartConfigurationV1::decode_json(
-                &serde_json::to_string(&bad_policy_identifier).expect("JSON")
-            )
-            .expect_err("invalid identifier")
-            .diagnostic_code(),
+            CampaignStartConfigurationV1::decode_binary(&encode_document(&bad_policy_identifier))
+                .expect_err("invalid identifier")
+                .diagnostic_code(),
             ERROR_IDENTIFIER
         );
     }

@@ -38,6 +38,21 @@ impl QuoteResponse {
     }
 }
 
+fn evaluate_typed(request: QuoteRequest) -> QuoteResponse {
+    let serialize = |value: QuoteResponse| value;
+    match calculate_market_day_open_quote_v1(request.reference_price_raw, request.spread_bps) {
+        Ok(result) => serialize(QuoteResponse {
+            schema_version: SCHEMA_VERSION,
+            status: "CALCULATED",
+            bid_price_raw: Some(result.bid().raw()),
+            ask_price_raw: Some(result.ask().raw()),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(QuoteResponse::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(QuoteResponse::invalid("SXB-DAY-OPEN-QUOTE-CAPACITY"));
@@ -58,11 +73,19 @@ pub(crate) fn evaluate_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: QuoteResponse) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"bidPriceRaw\":null,\"askPriceRaw\":null,\"diagnosticCode\":\"SXB-DAY-OPEN-QUOTE-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_day_open_quote.rs
+#[path = "wire_generated/live_runtime_market_day_open_quote.rs"]
+mod _sxb_wire_generated_live_runtime_market_day_open_quote;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_day_open_quote::*;
+// @sxb-wire-bindings-end live_runtime_market_day_open_quote.rs
 
 #[cfg(test)]
 mod tests {

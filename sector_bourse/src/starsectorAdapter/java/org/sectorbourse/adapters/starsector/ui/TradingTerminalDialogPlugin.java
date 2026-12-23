@@ -55,7 +55,7 @@ import org.lwjgl.opengl.GL11;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
 import org.sectorbourse.adapters.starsector.observation.GameRuntimeIdentity;
@@ -11998,10 +11998,10 @@ public final class TradingTerminalDialogPlugin
             + session.productLabel("sxb.ui.commodity.cash_settled", "CASH-SETTLED", "现金结算"),
         WORKSTATION_MUTED,
         4f);
-    Optional<LiveRuntimeClientV1.CommodityBookPositionV1> position =
+    Optional<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> position =
         session.selectedCommodityPosition();
     if (position.isPresent()) {
-      LiveRuntimeClientV1.CommodityCashContractViewV1 contract = position.get().contract();
+      LiveRuntimeDomainAdapterV1.CommodityCashContractViewV1 contract = position.get().contract();
       ticket.addPara(
           session.productLabel("sxb.ui.commodity.position", "LONG POSITION", "多头持仓")
               + "  "
@@ -12024,7 +12024,7 @@ public final class TradingTerminalDialogPlugin
       ticket.addPara(session.commodityBookReadError, WORKSTATION_MUTED, 5f);
     }
     if (session.commodityPreview.isPresent()) {
-      LiveRuntimeClientV1.CommodityTradePreviewV1 preview = session.commodityPreview.get();
+      LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 preview = session.commodityPreview.get();
       ticket.addPara(
           (session.commodityPreviewClose
                   ? session.productLabel(
@@ -16608,7 +16608,7 @@ public final class TradingTerminalDialogPlugin
             + " | "
             + session.productLabel("sxb.ui.commodity.cash_settled", "CASH-SETTLED", "现金结算"),
         Color.CYAN);
-    Optional<LiveRuntimeClientV1.CommodityBookPositionV1> position =
+    Optional<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> position =
         session.selectedCommodityPosition();
     if (position.isPresent()) {
       text.addPara(
@@ -16628,7 +16628,7 @@ public final class TradingTerminalDialogPlugin
       text.addPara(session.commodityBookReadError, Color.GRAY);
     }
     if (session.commodityPreview.isPresent()) {
-      LiveRuntimeClientV1.CommodityTradePreviewV1 preview = session.commodityPreview.get();
+      LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 preview = session.commodityPreview.get();
       text.addPara(
           (session.commodityPreviewClose
                   ? session.productLabel(

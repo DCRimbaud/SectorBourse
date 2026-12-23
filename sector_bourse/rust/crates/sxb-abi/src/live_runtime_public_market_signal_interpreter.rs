@@ -88,6 +88,49 @@ impl From<PublicMarketSignalEventV1> for EventResult {
     }
 }
 
+fn interpret_typed(request: InterpreterRequest) -> InterpreterResult {
+    let serialize = |value: InterpreterResult| value;
+    let batch = PublicMarketSignalBatchInputV1 {
+        instrument_id: request.batch.instrument_id,
+        batch_hash: request.batch.batch_hash,
+        signals: request
+            .batch
+            .signals
+            .into_iter()
+            .map(|signal| PublicMarketSignalInputV1 {
+                source_day: signal.source_day,
+                expires_after_days: signal.expires_after_days,
+                attention_delta_ppm: signal.attention_delta_ppm,
+                pressure_delta_bps: signal.pressure_delta_bps,
+                faction_activation_ppm: signal.faction_activation_ppm,
+                liquidity_reduction_ppm: signal.liquidity_reduction_ppm,
+                source_weight_ppm: signal.source_weight_ppm,
+            })
+            .collect(),
+    };
+    match interpret_public_market_signal(
+        &request.instrument_id,
+        request.day_id,
+        request.tick,
+        &batch,
+    ) {
+        Ok(Some(event)) => serialize(InterpreterResult {
+            schema_version: SCHEMA_VERSION,
+            status: "INTERPRETED",
+            event: Some(event.into()),
+            diagnostic_code: None,
+        }),
+        Ok(None) => serialize(InterpreterResult {
+            schema_version: SCHEMA_VERSION,
+            status: "EMPTY",
+            event: None,
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(InterpreterResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn interpret_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(InterpreterResult::invalid("SXB-PUBLIC-SIGNAL-CAPACITY"));
@@ -136,11 +179,19 @@ pub(crate) fn interpret_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: InterpreterResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"event\":null,\"diagnosticCode\":\"SXB-PUBLIC-SIGNAL-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_public_market_signal_interpreter.rs
+#[path = "wire_generated/live_runtime_public_market_signal_interpreter.rs"]
+mod _sxb_wire_generated_live_runtime_public_market_signal_interpreter;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_public_market_signal_interpreter::*;
+// @sxb-wire-bindings-end live_runtime_public_market_signal_interpreter.rs
 
 #[cfg(test)]
 mod tests {

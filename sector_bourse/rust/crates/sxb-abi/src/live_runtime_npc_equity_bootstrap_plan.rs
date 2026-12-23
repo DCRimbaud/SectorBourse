@@ -36,8 +36,11 @@ use super::live_runtime_handle::economy_company_projection::{
 };
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const REQUEST_DIAGNOSTIC: &str = "SXB-NPC-EQUITY-BOOTSTRAP-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-NPC-EQUITY-BOOTSTRAP-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-NPC-EQUITY-BOOTSTRAP-SERIALIZE";
 const PRICE_DIAGNOSTIC: &str = "SXB-NPC-BOOTSTRAP-PRICE";
 
@@ -276,6 +279,15 @@ struct LiquidityPolicyView {
 }
 
 /// 执行一个 ABI126 无状态操作并返回严格 JSON。
+fn evaluate_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    match evaluate(request) {
+        Ok(response) => serialize(response),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -473,6 +485,7 @@ fn evaluate(request: Request) -> Result<Response, &'static str> {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -480,6 +493,13 @@ fn serialize(response: Response) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_npc_equity_bootstrap_plan.rs
+#[path = "wire_generated/live_runtime_npc_equity_bootstrap_plan.rs"]
+mod _sxb_wire_generated_live_runtime_npc_equity_bootstrap_plan;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_npc_equity_bootstrap_plan::*;
+// @sxb-wire-bindings-end live_runtime_npc_equity_bootstrap_plan.rs
 
 #[cfg(test)]
 mod tests {

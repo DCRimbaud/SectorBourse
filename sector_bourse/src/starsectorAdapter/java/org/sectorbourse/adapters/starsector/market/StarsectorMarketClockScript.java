@@ -32,7 +32,9 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
 
   private final Supplier<Optional<RustTradingAuthorityV1>> authorityProvider;
   private final int maximumCatchUpTicksPerFrame;
-  private final BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource;
+  private final BiFunction<
+          RustTradingAuthorityV1, Long, sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
+      companyDaySource;
   private final Runnable afterAdvance;
   private final BooleanSupplier active;
   private long lastPollNanos;
@@ -45,7 +47,11 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   public StarsectorMarketClockScript(
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
-      BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource) {
+      BiFunction<
+              RustTradingAuthorityV1,
+              Long,
+              sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
+          companyDaySource) {
     this(authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, () -> {}, () -> true);
   }
 
@@ -53,7 +59,11 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   public StarsectorMarketClockScript(
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
-      BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource,
+      BiFunction<
+              RustTradingAuthorityV1,
+              Long,
+              sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
+          companyDaySource,
       Runnable afterAdvance) {
     this(
         authorityProvider, maximumCatchUpTicksPerFrame, companyDaySource, afterAdvance, () -> true);
@@ -63,7 +73,11 @@ public final class StarsectorMarketClockScript implements EveryFrameScript {
   public StarsectorMarketClockScript(
       Supplier<Optional<RustTradingAuthorityV1>> authorityProvider,
       int maximumCatchUpTicksPerFrame,
-      BiFunction<RustTradingAuthorityV1, Long, String> companyDaySource,
+      BiFunction<
+              RustTradingAuthorityV1,
+              Long,
+              sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>
+          companyDaySource,
       Runnable afterAdvance,
       BooleanSupplier active) {
     this.authorityProvider = Objects.requireNonNull(authorityProvider, "authorityProvider");

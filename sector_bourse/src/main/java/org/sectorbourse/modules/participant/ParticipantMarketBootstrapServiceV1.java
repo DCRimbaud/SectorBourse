@@ -9,7 +9,6 @@ package org.sectorbourse.modules.participant;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import org.sectorbourse.contracts.market.ParticipantLiquidityInput;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
 import org.sectorbourse.contracts.participant.ParticipantEventInputV1;
@@ -18,10 +17,12 @@ import org.sectorbourse.contracts.participant.ParticipantFlowProjectionV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalBatchV1;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp137BootstrapParticipantMarketDayRequestV1T;
 
 /** 将公开信号确定性地绑定为市场 tick 零参与者输入。 */
 public final class ParticipantMarketBootstrapServiceV1 {
-  private final UnaryOperator<String> nativeCall;
+  private final ParticipantMarketBootstrapTransportV1.Call nativeCall;
 
   /** 使用进程级 ABI137 原生传输创建服务，首次调用时再解析当前绑定。 */
   public ParticipantMarketBootstrapServiceV1() {
@@ -29,7 +30,8 @@ public final class ParticipantMarketBootstrapServiceV1 {
   }
 
   /** 使用显式无状态原生调用函数创建协议测试服务。 */
-  public ParticipantMarketBootstrapServiceV1(UnaryOperator<String> nativeCall) {
+  public ParticipantMarketBootstrapServiceV1(
+      ParticipantMarketBootstrapTransportV1.Call nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
@@ -111,8 +113,8 @@ public final class ParticipantMarketBootstrapServiceV1 {
             previousLiquiditySnapshotHash,
             signalBatch,
             previousContext);
-    String request =
-        ParticipantMarketBootstrapProtocolV1.requestJson(
+    SxbOp137BootstrapParticipantMarketDayRequestV1T request =
+        ParticipantMarketBootstrapProtocolV1.request(
             generationId,
             instrumentId,
             dayId,
@@ -125,9 +127,9 @@ public final class ParticipantMarketBootstrapServiceV1 {
             previousLiquiditySnapshotHash,
             signalBatch,
             previousContext);
-    String response;
+    ResponseEnvelopeV1T response;
     try {
-      response = nativeCall.apply(request);
+      response = nativeCall.invoke(request);
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("participant bootstrap native call failed", failure);
     }

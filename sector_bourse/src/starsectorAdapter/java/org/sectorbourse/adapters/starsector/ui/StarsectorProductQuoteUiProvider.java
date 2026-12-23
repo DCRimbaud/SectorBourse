@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustCashTradingReadPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingRuntimeSessionV1;
@@ -51,13 +51,13 @@ final class StarsectorProductQuoteUiProvider implements ProductQuoteUiProvider {
         return Optional.empty();
       }
       RustAuthoritativeCashSessionV1 cash = (RustAuthoritativeCashSessionV1) readPort;
-      Optional<LiveRuntimeClientV1.ProductQuotesViewV1> allQuotes = cash.productQuotes();
+      Optional<LiveRuntimeDomainAdapterV1.ProductQuotesViewV1> allQuotes = cash.productQuotes();
       if (!allQuotes.isPresent()) {
         return Optional.empty();
       }
-      List<LiveRuntimeClientV1.CommodityDailyBarViewV1> history = Collections.emptyList();
+      List<LiveRuntimeDomainAdapterV1.CommodityDailyBarViewV1> history = Collections.emptyList();
       if (selected != null && historyDays > 0) {
-        Optional<LiveRuntimeClientV1.ProductQuotesViewV1> selectedHistory =
+        Optional<LiveRuntimeDomainAdapterV1.ProductQuotesViewV1> selectedHistory =
             cash.productQuoteHistory(selected.sourceModId(), selected.commodityId(), historyDays);
         if (!selectedHistory.isPresent()
             || selectedHistory.get().observation().sequence()
@@ -83,10 +83,10 @@ final class StarsectorProductQuoteUiProvider implements ProductQuoteUiProvider {
   }
 
   private static ProductQuoteUiViewV1 map(
-      LiveRuntimeClientV1.ProductQuotesViewV1 source,
-      List<LiveRuntimeClientV1.CommodityDailyBarViewV1> historySource) {
+      LiveRuntimeDomainAdapterV1.ProductQuotesViewV1 source,
+      List<LiveRuntimeDomainAdapterV1.CommodityDailyBarViewV1> historySource) {
     List<ProductQuoteV1> quotes = new ArrayList<ProductQuoteV1>(source.quotes().size());
-    for (LiveRuntimeClientV1.CommodityQuoteViewV1 quote : source.quotes()) {
+    for (LiveRuntimeDomainAdapterV1.CommodityQuoteViewV1 quote : source.quotes()) {
       quotes.add(
           new ProductQuoteV1(
               quote.sourceModId(),
@@ -101,7 +101,7 @@ final class StarsectorProductQuoteUiProvider implements ProductQuoteUiProvider {
               quote.marketCount()));
     }
     List<ProductDailyBarV1> history = new ArrayList<ProductDailyBarV1>(historySource.size());
-    for (LiveRuntimeClientV1.CommodityDailyBarViewV1 bar : historySource) {
+    for (LiveRuntimeDomainAdapterV1.CommodityDailyBarViewV1 bar : historySource) {
       history.add(
           new ProductDailyBarV1(
               bar.gameDay(),

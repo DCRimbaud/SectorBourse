@@ -32,7 +32,9 @@ pub use book::{
     FundRecordV1, FundRuntimeMutationV1, FundSettlementPreparationV1, FundTerminationMutationV1,
     FundWindowConfirmationV1,
 };
-pub use codec::{decode_fund_book, encode_fund_book};
+pub use codec::{
+    decode_fund_book, decode_fund_book_binary, encode_fund_book, encode_fund_book_binary,
+};
 pub use error::{FundError, FundErrorCodeV1};
 pub use model::{
     FundCalendarPolicyV1, FundDefinitionV1, FundFeePolicyV1, FundKindV1, FundNavSourceV1,
@@ -47,4 +49,7 @@ pub use order::{
 pub use runtime::{
     FundNavCursorV1, FundRuntimeOwnerV1, FundServiceAdvanceV1, FUND_RUNTIME_SCHEMA_VERSION,
 };
-pub use runtime_codec::{decode_fund_runtime_snapshot, encode_fund_runtime_snapshot};
+pub use runtime_codec::{
+    decode_fund_runtime_snapshot, decode_fund_runtime_snapshot_binary,
+    encode_fund_runtime_snapshot, encode_fund_runtime_snapshot_binary,
+};

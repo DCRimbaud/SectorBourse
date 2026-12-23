@@ -19,7 +19,9 @@ use sxb_application::{
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-COMPANY-MIGRATION-REQUEST";
 const SNAPSHOT_DIAGNOSTIC: &str = "SXB-COMPANY-MIGRATION-SNAPSHOT";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-COMPANY-MIGRATION-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-COMPANY-MIGRATION-SERIALIZE";
 
 type Diagnostic = &'static str;
@@ -121,6 +123,18 @@ impl Response {
     }
 }
 
+fn evaluate_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    if request.schema_version != SCHEMA_VERSION {
+        return serialize(Response::invalid(REQUEST_DIAGNOSTIC));
+    }
+    match evaluate(&request) {
+        Ok(response) => serialize(response),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -199,6 +213,7 @@ const fn map_status(status: StatusRequest) -> CompanyCatalogLifecycleMigrationSt
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         serde_json::to_string(&Response::invalid(SERIALIZE_DIAGNOSTIC)).unwrap_or_else(|_| {
@@ -206,6 +221,13 @@ fn serialize(response: Response) -> String {
         })
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_company_catalog_lifecycle_migration.rs
+#[path = "wire_generated/live_runtime_company_catalog_lifecycle_migration.rs"]
+mod _sxb_wire_generated_live_runtime_company_catalog_lifecycle_migration;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_catalog_lifecycle_migration::*;
+// @sxb-wire-bindings-end live_runtime_company_catalog_lifecycle_migration.rs
 
 #[cfg(test)]
 mod tests {

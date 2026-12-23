@@ -5,13 +5,13 @@
 //! 结果、补偿请求、补偿完成和状态读取都保持 observation 不变；未知或最终提交拒绝
 //! 保留 fail-closed 恢复锁，且最多允许一次显式反向补偿。
 
-use super::{
-    attach_observation, fence, fence_generation, guarded, parse_request, run_handle,
-    LiveCommittedStateV1, LiveFailure, LiveHandleResponse, Observation,
-};
-use serde::Deserialize;
+use super::attach_observation;
+use super::{fence, fence_generation, run_handle, LiveCommittedStateV1, LiveFailure, Observation};
+#[cfg(test)]
+use super::{guarded, parse_request, LiveHandleResponse};
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::value::RawValue;
-use serde_json::{json, Value};
 use sxb_application::{
     WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1, WalletShortTransactionCommitErrorV1,
     WalletShortTransactionCompensationOutcomeV1, WalletShortTransactionCompleteOutcomeV1,
@@ -23,6 +23,7 @@ use sxb_ledger::CommitResult;
 use sxb_types::Money;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[cfg(test)]
 enum WalletAbiAction {
     Prepare,
     CompleteEffect,
@@ -31,6 +32,7 @@ enum WalletAbiAction {
     Status,
 }
 
+#[cfg(test)]
 impl<'de> Deserialize<'de> for WalletAbiAction {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -52,6 +54,7 @@ impl<'de> Deserialize<'de> for WalletAbiAction {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg(test)]
 struct WalletAbiRequestEnvelope {
     action: WalletAbiAction,
     #[serde(default)]
@@ -183,311 +186,187 @@ struct CompleteCompensationPayload {
     host_diagnostic_code: Option<String>,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct WalletShortTransactionRequest {
+    pub(super) action: String,
+    pub(super) payload: Option<WalletShortTransactionPayload>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct WalletShortTransactionPayload {
+    pub(super) expected_generation: Option<String>,
+    pub(super) expected_sequence: Option<u64>,
+    pub(super) request_id: Option<String>,
+    pub(super) account_id: Option<String>,
+    pub(super) mode: Option<String>,
+    pub(super) requested_minor_units: Option<i64>,
+    pub(super) observed_wallet_balance_minor_units: Option<i64>,
+    pub(super) operation_id: Option<String>,
+    pub(super) attempt_id: Option<String>,
+    pub(super) idempotency_token: Option<String>,
+    pub(super) request_fingerprint: Option<String>,
+    pub(super) outcome: Option<String>,
+    pub(super) host_diagnostic_code: Option<String>,
+    pub(super) compensation_id: Option<String>,
+    pub(super) compensation_token: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WalletShortTransactionPlanView {
+    pub(super) base_generation: String,
+    pub(super) base_sequence: u64,
+    pub(super) base_day_id: u64,
+    pub(super) base_tick: u64,
+    pub(super) base_ledger_tick: u64,
+    pub(super) base_state_hash: String,
+    pub(super) request_id: String,
+    pub(super) account_id: String,
+    pub(super) mode: String,
+    pub(super) requested_amount_minor_units: i64,
+    pub(super) planned_transfer_minor_units: i64,
+    pub(super) wallet_delta_minor_units: i64,
+    pub(super) observed_wallet_balance_minor_units: i64,
+    pub(super) expected_wallet_balance_after_minor_units: i64,
+    pub(super) mandatory_obligation_minor_units: i64,
+    pub(super) debt_repaid_minor_units: i64,
+    pub(super) margin_loan_repaid_minor_units: i64,
+    pub(super) operation_id: String,
+    pub(super) attempt_id: String,
+    pub(super) idempotency_token: String,
+    pub(super) request_fingerprint: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WalletShortTransactionResultView {
+    pub(super) outcome: String,
+    pub(super) request_id: String,
+    pub(super) account_id: String,
+    pub(super) mode: String,
+    pub(super) requested_amount_minor_units: i64,
+    pub(super) planned_transfer_minor_units: i64,
+    pub(super) wallet_delta_minor_units: i64,
+    pub(super) observed_wallet_balance_minor_units: i64,
+    pub(super) expected_wallet_balance_after_minor_units: i64,
+    pub(super) ledger_applied_amount_minor_units: i64,
+    pub(super) mandatory_obligation_minor_units: i64,
+    pub(super) debt_repaid_minor_units: i64,
+    pub(super) margin_loan_repaid_minor_units: i64,
+    pub(super) cash_free_after_minor_units: i64,
+    pub(super) debt_after_minor_units: i64,
+    pub(super) margin_loan_after_minor_units: i64,
+    pub(super) operation_id: Option<String>,
+    pub(super) attempt_id: Option<String>,
+    pub(super) idempotency_token: Option<String>,
+    pub(super) request_fingerprint: Option<String>,
+    pub(super) replayed: bool,
+    pub(super) recovery_required: bool,
+    pub(super) compensation_allowed: bool,
+    pub(super) compensation_applied: bool,
+    pub(super) diagnostic_code: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WalletShortTransactionCompensationDispatchView {
+    pub(super) account_id: String,
+    pub(super) reverse_wallet_delta_minor_units: i64,
+    pub(super) operation_id: String,
+    pub(super) attempt_id: String,
+    pub(super) idempotency_token: String,
+    pub(super) request_fingerprint: String,
+    pub(super) compensation_id: String,
+    pub(super) compensation_token: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WalletShortTransactionStatusView {
+    pub(super) kind: String,
+    pub(super) request_id: String,
+    pub(super) account_id: String,
+    pub(super) mode: String,
+    pub(super) requested_amount_minor_units: i64,
+    pub(super) planned_transfer_minor_units: i64,
+    pub(super) operation_id: String,
+    pub(super) attempt_id: String,
+    pub(super) idempotency_token: String,
+    pub(super) request_fingerprint: String,
+    pub(super) diagnostic_code: String,
+    pub(super) compensation_allowed: bool,
+    pub(super) compensation_applied: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WalletShortTransactionResult {
+    pub(super) phase: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) plan: Option<WalletShortTransactionPlanView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) result: Option<WalletShortTransactionResultView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) compensation: Option<WalletShortTransactionCompensationDispatchView>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) statuses: Vec<WalletShortTransactionStatusView>,
+}
+
+enum WalletActionRequest {
+    Prepare(PreparePayload),
+    CompleteEffect(CompleteEffectPayload),
+    RequestCompensation(RequestCompensationPayload),
+    CompleteCompensation(CompleteCompensationPayload),
+    Status,
+}
+
 struct PreparedWalletCommitV1 {
     committed: LiveCommittedStateV1,
     observation: Observation,
     result: WalletShortTransactionResultV1,
 }
 
+#[cfg(test)]
 pub(crate) fn wallet_short_transaction(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
             let before = entry.observation()?;
             let envelope: WalletAbiRequestEnvelope =
                 parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            match envelope.action {
+            let action = match envelope.action {
                 WalletAbiAction::Prepare => {
-                    let payload = parse_payload::<PreparePayload>(
+                    WalletActionRequest::Prepare(parse_payload::<PreparePayload>(
                         envelope.request.as_deref(),
                         "prepare",
                         &before,
-                    )?;
-                    fence(
-                        entry,
-                        &payload.expected_generation,
-                        payload.expected_sequence,
-                        &before,
-                    )?;
-                    let request = wallet_request(
-                        &payload.request_id,
-                        &payload.account_id,
-                        payload.mode,
-                        payload.requested_minor_units,
-                        payload.observed_wallet_balance_minor_units,
-                        &before,
-                    )?;
-                    let base_fence = fence_from_observation(&before)?;
-                    let outcome = entry
-                        .wallet_short_transactions
-                        .prepare(
-                            &entry.committed.runtime,
-                            entry.committed.market.view(),
-                            request,
-                            base_fence,
-                        )
-                        .map_err(|error| wallet_failure(error, &before))?;
-                    match outcome {
-                        WalletShortTransactionPreparationV1::Plan(plan) => {
-                            Ok(("PREVIEWED", before, plan_json(&plan)))
-                        }
-                        WalletShortTransactionPreparationV1::Result(result) => {
-                            let status = if result.replayed() {
-                                "REPLAYED"
-                            } else {
-                                "DEFERRED"
-                            };
-                            Ok((status, before, result_phase(&result)))
-                        }
-                    }
+                    )?)
                 }
                 WalletAbiAction::CompleteEffect => {
-                    let payload = parse_payload::<CompleteEffectPayload>(
+                    WalletActionRequest::CompleteEffect(parse_payload::<CompleteEffectPayload>(
                         envelope.request.as_deref(),
                         "complete effect",
                         &before,
-                    )?;
-                    fence_generation(entry, &payload.expected_generation, &before)?;
-                    let request = wallet_request(
-                        &payload.request_id,
-                        &payload.account_id,
-                        payload.mode,
-                        payload.requested_minor_units,
-                        payload.observed_wallet_balance_minor_units,
-                        &before,
-                    )?;
-                    let callback_outcome = match payload.outcome {
-                        WalletAbiOutcome::Confirmed
-                        | WalletAbiOutcome::Failed
-                        | WalletAbiOutcome::Unknown => payload.outcome,
-                        WalletAbiOutcome::Compensated => {
-                            return Err(wallet_protocol_failure(
-                                "SXB-WALLET-INVALID-TRANSITION",
-                                "compensated is not valid for complete effect",
-                                &before,
-                            ));
-                        }
-                    };
-                    let callback = WalletEffectCallbackV1::new(
-                        payload.operation_id,
-                        payload.attempt_id,
-                        payload.idempotency_token,
-                        payload.request_fingerprint,
-                        callback_outcome.into(),
-                    )
-                    .map_err(|error| {
-                        wallet_protocol_failure(
-                            "SXB-WALLET-INVALID-CALLBACK",
-                            error.diagnostic(),
-                            &before,
-                        )
-                    })?;
-                    let current_fence = fence_from_observation(&before)?;
-                    let committed_before = entry.committed.clone();
-                    let expected_sequence = payload.expected_sequence;
-                    let expected_generation = payload.expected_generation;
-                    let host_diagnostic = payload.host_diagnostic_code.as_deref();
-                    let outcome = entry
-                        .wallet_short_transactions
-                        .complete_effect(
-                            &entry.committed.runtime,
-                            &request,
-                            &current_fence,
-                            &callback,
-                            host_diagnostic,
-                            |effect, candidate| {
-                                if candidate.base_fence().generation() != expected_generation
-                                    || candidate.base_fence().sequence() != expected_sequence
-                                {
-                                    return Err(WalletShortTransactionCommitErrorV1::new(
-                                        "SXB-WALLET-PLAN-FENCE-MISMATCH",
-                                        "completion fence differs from the frozen wallet plan",
-                                    ));
-                                }
-                                if candidate.base_fence() != &current_fence {
-                                    return Err(WalletShortTransactionCommitErrorV1::new(
-                                        "SXB-WALLET-STALE-PLAN",
-                                        "wallet plan is stale against the current committed observation",
-                                    ));
-                                }
-                                let mut candidate_runtime = committed_before.runtime.clone();
-                                let ledger_result = candidate_runtime
-                                    .commit_wallet_short_transactions(
-                                        candidate.transactions(),
-                                        committed_before.market.view(),
-                                    )
-                                    .map_err(|error| {
-                                        WalletShortTransactionCommitErrorV1::new(
-                                            commit_code(error.code()),
-                                            error
-                                                .diagnostic()
-                                                .unwrap_or("wallet ledger commit failed"),
-                                        )
-                                    })?;
-                                if ledger_result != CommitResult::Committed {
-                                    return Err(WalletShortTransactionCommitErrorV1::new(
-                                        "SXB-WALLET-COMMIT-REPLAY",
-                                        "fresh wallet candidate was already committed",
-                                    ));
-                                }
-                                let result = candidate
-                                    .applied_result(effect, &candidate_runtime)
-                                    .map_err(|error| {
-                                        WalletShortTransactionCommitErrorV1::new(
-                                            error.code(),
-                                            error.diagnostic(),
-                                        )
-                                    })?;
-                                let next_sequence = before.sequence.checked_add(1).ok_or_else(|| {
-                                    WalletShortTransactionCommitErrorV1::new(
-                                        "SXB-WALLET-SEQUENCE",
-                                        "live sequence overflow",
-                                    )
-                                })?;
-                                if i64::try_from(next_sequence).is_err() {
-                                    return Err(WalletShortTransactionCommitErrorV1::new(
-                                        "SXB-WALLET-SEQUENCE",
-                                        "live sequence exceeds signed Java long range",
-                                    ));
-                                }
-                                let runtime_snapshot =
-                                    candidate_runtime.capture_snapshot().map_err(|error| {
-                                        WalletShortTransactionCommitErrorV1::new(
-                                            "SXB-WALLET-STATE",
-                                            error.to_string(),
-                                        )
-                                    })?;
-                                let mut committed = committed_before.clone();
-                                committed.runtime = candidate_runtime;
-                                let state_hash = committed
-                                    .state_hash_for_runtime_hash(runtime_snapshot.state_hash())
-                                    .map_err(|failure| {
-                                        WalletShortTransactionCommitErrorV1::new(
-                                            "SXB-WALLET-STATE",
-                                            failure.code,
-                                        )
-                                    })?;
-                                let observation = Observation {
-                                    sequence: next_sequence,
-                                    generation: runtime_snapshot.generation_id().to_string(),
-                                    day_id: committed.market.clock().day_id(),
-                                    tick: u64::from(committed.market.clock().local_tick()),
-                                    ledger_tick: committed.market.ledger_tick(),
-                                    state_hash,
-                                };
-                                Ok(PreparedWalletCommitV1 {
-                                    committed,
-                                    observation,
-                                    result,
-                                })
-                            },
-                        )
-                        .map_err(|error| wallet_failure(error, &before))?;
-                    match outcome {
-                        WalletShortTransactionCompleteOutcomeV1::Applied(prepared) => {
-                            entry.sequence = prepared.observation.sequence;
-                            entry.state_hash = prepared.observation.state_hash.clone();
-                            entry.committed = prepared.committed;
-                            Ok((
-                                "APPLIED",
-                                prepared.observation,
-                                result_phase(&prepared.result),
-                            ))
-                        }
-                        WalletShortTransactionCompleteOutcomeV1::Replayed(result) => {
-                            Ok(("REPLAYED", before, result_phase(&result)))
-                        }
-                        WalletShortTransactionCompleteOutcomeV1::FailedNoSideEffect(result) => {
-                            Ok(("DEFERRED", before, result_phase(&result)))
-                        }
-                        WalletShortTransactionCompleteOutcomeV1::RecoveryRequired(result) => {
-                            Ok(("DEFERRED", before, result_phase(&result)))
-                        }
-                    }
+                    )?)
                 }
                 WalletAbiAction::RequestCompensation => {
-                    let payload = parse_payload::<RequestCompensationPayload>(
+                    WalletActionRequest::RequestCompensation(parse_payload::<
+                        RequestCompensationPayload,
+                    >(
                         envelope.request.as_deref(),
                         "request compensation",
                         &before,
-                    )?;
-                    fence_generation(entry, &payload.expected_generation, &before)?;
-                    let outcome = entry
-                        .wallet_short_transactions
-                        .request_compensation(
-                            &entry.committed.runtime,
-                            &payload.operation_id,
-                            &payload.attempt_id,
-                            &payload.idempotency_token,
-                            &payload.request_fingerprint,
-                        )
-                        .map_err(|error| wallet_failure(error, &before))?;
-                    match outcome {
-                        WalletShortTransactionCompensationOutcomeV1::Dispatch(dispatch) => Ok((
-                            "PREVIEWED",
-                            before,
-                            json!({
-                                "phase": "COMPENSATION",
-                                "compensation": {
-                                    "accountId": dispatch.account_id(),
-                                    "reverseWalletDeltaMinorUnits":
-                                        dispatch.reverse_wallet_delta().minor_units(),
-                                    "operationId": dispatch.operation_id(),
-                                    "attemptId": dispatch.attempt_id(),
-                                    "idempotencyToken": dispatch.idempotency_token(),
-                                    "requestFingerprint": dispatch.request_fingerprint(),
-                                    "compensationId": dispatch.compensation_id(),
-                                    "compensationToken": dispatch.compensation_token(),
-                                }
-                            }),
-                        )),
-                        WalletShortTransactionCompensationOutcomeV1::RecoveryRequired(result) => {
-                            Ok(("DEFERRED", before, result_phase(&result)))
-                        }
-                    }
+                    )?)
                 }
                 WalletAbiAction::CompleteCompensation => {
-                    let payload = parse_payload::<CompleteCompensationPayload>(
+                    WalletActionRequest::CompleteCompensation(parse_payload::<
+                        CompleteCompensationPayload,
+                    >(
                         envelope.request.as_deref(),
                         "complete compensation",
                         &before,
-                    )?;
-                    fence_generation(entry, &payload.expected_generation, &before)?;
-                    if payload.outcome == WalletAbiOutcome::Confirmed {
-                        return Err(wallet_protocol_failure(
-                            "SXB-WALLET-INVALID-TRANSITION",
-                            "confirmed is not valid for compensation completion",
-                            &before,
-                        ));
-                    }
-                    let callback = WalletEffectCallbackV1::new(
-                        payload.operation_id.clone(),
-                        payload.attempt_id.clone(),
-                        payload.idempotency_token.clone(),
-                        payload.request_fingerprint.clone(),
-                        payload.outcome.into(),
-                    )
-                    .map_err(|error| {
-                        wallet_protocol_failure(
-                            "SXB-WALLET-INVALID-CALLBACK",
-                            error.diagnostic(),
-                            &before,
-                        )
-                    })?;
-                    let result = entry
-                        .wallet_short_transactions
-                        .complete_compensation(
-                            &entry.committed.runtime,
-                            &payload.operation_id,
-                            &payload.attempt_id,
-                            &payload.idempotency_token,
-                            &payload.request_fingerprint,
-                            &payload.compensation_id,
-                            &payload.compensation_token,
-                            &callback,
-                            payload.host_diagnostic_code.as_deref(),
-                        )
-                        .map_err(|error| wallet_failure(error, &before))?;
-                    Ok(("DEFERRED", before, result_phase(&result)))
+                    )?)
                 }
                 WalletAbiAction::Status => {
                     if envelope.request.is_some() {
@@ -497,30 +376,338 @@ pub(crate) fn wallet_short_transaction(handle_id: u64, source: &str) -> String {
                             &before,
                         ));
                     }
-                    let statuses = entry
-                        .wallet_short_transactions
-                        .status()
-                        .map(|status| vec![status_json(&status)])
-                        .unwrap_or_default();
-                    Ok((
-                        "PREVIEWED",
-                        before,
-                        json!({
-                            "phase": "STATUS",
-                            "statuses": statuses,
-                        }),
-                    ))
+                    WalletActionRequest::Status
                 }
-            }
+            };
+            wallet_short_transaction_entry(entry, action)
         }) {
-            Ok((status, observation, result)) => {
-                LiveHandleResponse::success(status, handle_id, observation, Some(result), None)
-            }
+            Ok((observation, status, result)) => match serde_json::to_value(&result) {
+                Ok(value) => {
+                    LiveHandleResponse::success(status, handle_id, observation, Some(value), None)
+                }
+                Err(error) => LiveHandleResponse::failure(
+                    Some(handle_id),
+                    LiveFailure::with_observation("SXB-WALLET-SERIALIZE", observation)
+                        .diagnostic_with(error.to_string()),
+                ),
+            },
             Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
         }
     })
 }
 
+pub(crate) fn op_125_wallet_short_transaction_wire_typed(
+    handle_id: u64,
+    request: &sxb_protocol::generated::sxb::protocol::SxbOp125WalletShortTransactionRequestV1T,
+) -> Result<
+    super::live_protocol_dispatch::TypedSuccess,
+    super::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    let request = decode_op_125_request(request)
+        .map_err(super::live_protocol_dispatch::LiveDispatchFailure::request)?;
+    let (observation, status, result) = run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let action = parse_wire_action(request, &before)?;
+        wallet_short_transaction_entry(entry, action)
+    })
+    .map_err(|failure| {
+        super::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(handle_id, failure)
+    })?;
+    let result = encode_op_125_result(result)
+        .map_err(super::live_protocol_dispatch::LiveDispatchFailure::request)?;
+    let status = super::live_protocol_dispatch::status_from_name(status)
+        .map_err(super::live_protocol_dispatch::LiveDispatchFailure::request)?;
+    Ok(super::live_protocol_dispatch::TypedSuccess {
+        status,
+        diagnostic_code: None,
+        diagnostic: None,
+        handle_id: Some(handle_id),
+        observation: Some(super::live_protocol_dispatch::wire_observation(
+            &observation,
+        )),
+        result: sxb_protocol::OperationResultLowT::NONE,
+        high_result: sxb_protocol::OperationResultHighT::SxbOp125WalletShortTransactionResultV1(
+            Box::new(result),
+        ),
+    })
+}
+
+fn wallet_short_transaction_entry(
+    entry: &mut super::HandleEntry,
+    action: WalletActionRequest,
+) -> Result<(Observation, &'static str, WalletShortTransactionResult), LiveFailure> {
+    let before = entry.observation()?;
+    match action {
+        WalletActionRequest::Prepare(payload) => {
+            fence(
+                entry,
+                &payload.expected_generation,
+                payload.expected_sequence,
+                &before,
+            )?;
+            let request = wallet_request(
+                &payload.request_id,
+                &payload.account_id,
+                payload.mode,
+                payload.requested_minor_units,
+                payload.observed_wallet_balance_minor_units,
+                &before,
+            )?;
+            let base_fence = fence_from_observation(&before)?;
+            let outcome = entry
+                .wallet_short_transactions
+                .prepare(
+                    &entry.committed.runtime,
+                    entry.committed.market.view(),
+                    request,
+                    base_fence,
+                )
+                .map_err(|error| wallet_failure(error, &before))?;
+            match outcome {
+                WalletShortTransactionPreparationV1::Plan(plan) => {
+                    Ok((before, "PREVIEWED", plan_model(&plan)))
+                }
+                WalletShortTransactionPreparationV1::Result(result) => {
+                    let status = if result.replayed() {
+                        "REPLAYED"
+                    } else {
+                        "DEFERRED"
+                    };
+                    Ok((before, status, result_phase(&result)))
+                }
+            }
+        }
+        WalletActionRequest::CompleteEffect(payload) => {
+            fence_generation(entry, &payload.expected_generation, &before)?;
+            let request = wallet_request(
+                &payload.request_id,
+                &payload.account_id,
+                payload.mode,
+                payload.requested_minor_units,
+                payload.observed_wallet_balance_minor_units,
+                &before,
+            )?;
+            let callback_outcome = match payload.outcome {
+                WalletAbiOutcome::Confirmed
+                | WalletAbiOutcome::Failed
+                | WalletAbiOutcome::Unknown => payload.outcome,
+                WalletAbiOutcome::Compensated => {
+                    return Err(wallet_protocol_failure(
+                        "SXB-WALLET-INVALID-TRANSITION",
+                        "compensated is not valid for complete effect",
+                        &before,
+                    ));
+                }
+            };
+            let callback = WalletEffectCallbackV1::new(
+                payload.operation_id,
+                payload.attempt_id,
+                payload.idempotency_token,
+                payload.request_fingerprint,
+                callback_outcome.into(),
+            )
+            .map_err(|error| {
+                wallet_protocol_failure("SXB-WALLET-INVALID-CALLBACK", error.diagnostic(), &before)
+            })?;
+            let current_fence = fence_from_observation(&before)?;
+            let committed_before = entry.committed.clone();
+            let expected_sequence = payload.expected_sequence;
+            let expected_generation = payload.expected_generation;
+            let host_diagnostic = payload.host_diagnostic_code.as_deref();
+            let outcome = entry
+                .wallet_short_transactions
+                .complete_effect(
+                    &entry.committed.runtime,
+                    &request,
+                    &current_fence,
+                    &callback,
+                    host_diagnostic,
+                    |effect, candidate| {
+                        if candidate.base_fence().generation() != expected_generation
+                            || candidate.base_fence().sequence() != expected_sequence
+                        {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-PLAN-FENCE-MISMATCH",
+                                "completion fence differs from the frozen wallet plan",
+                            ));
+                        }
+                        if candidate.base_fence() != &current_fence {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-STALE-PLAN",
+                                "wallet plan is stale against the current committed observation",
+                            ));
+                        }
+                        let mut candidate_runtime = committed_before.runtime.clone();
+                        let ledger_result = candidate_runtime
+                            .commit_wallet_short_transactions(
+                                candidate.transactions(),
+                                committed_before.market.view(),
+                            )
+                            .map_err(|error| {
+                                WalletShortTransactionCommitErrorV1::new(
+                                    commit_code(error.code()),
+                                    error.diagnostic().unwrap_or("wallet ledger commit failed"),
+                                )
+                            })?;
+                        if ledger_result != CommitResult::Committed {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-COMMIT-REPLAY",
+                                "fresh wallet candidate was already committed",
+                            ));
+                        }
+                        let result = candidate
+                            .applied_result(effect, &candidate_runtime)
+                            .map_err(|error| {
+                                WalletShortTransactionCommitErrorV1::new(
+                                    error.code(),
+                                    error.diagnostic(),
+                                )
+                            })?;
+                        let next_sequence = before.sequence.checked_add(1).ok_or_else(|| {
+                            WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-SEQUENCE",
+                                "live sequence overflow",
+                            )
+                        })?;
+                        if i64::try_from(next_sequence).is_err() {
+                            return Err(WalletShortTransactionCommitErrorV1::new(
+                                "SXB-WALLET-SEQUENCE",
+                                "live sequence exceeds signed Java long range",
+                            ));
+                        }
+                        let runtime_snapshot =
+                            candidate_runtime.capture_snapshot().map_err(|error| {
+                                WalletShortTransactionCommitErrorV1::new(
+                                    "SXB-WALLET-STATE",
+                                    error.to_string(),
+                                )
+                            })?;
+                        let mut committed = committed_before.clone();
+                        committed.runtime = candidate_runtime;
+                        let state_hash = committed
+                            .state_hash_for_runtime_hash(runtime_snapshot.state_hash())
+                            .map_err(|failure| {
+                                WalletShortTransactionCommitErrorV1::new(
+                                    "SXB-WALLET-STATE",
+                                    failure.code,
+                                )
+                            })?;
+                        let observation = Observation {
+                            sequence: next_sequence,
+                            generation: runtime_snapshot.generation_id().to_string(),
+                            day_id: committed.market.clock().day_id(),
+                            tick: u64::from(committed.market.clock().local_tick()),
+                            ledger_tick: committed.market.ledger_tick(),
+                            state_hash,
+                        };
+                        Ok(PreparedWalletCommitV1 {
+                            committed,
+                            observation,
+                            result,
+                        })
+                    },
+                )
+                .map_err(|error| wallet_failure(error, &before))?;
+            match outcome {
+                WalletShortTransactionCompleteOutcomeV1::Applied(prepared) => {
+                    entry.sequence = prepared.observation.sequence;
+                    entry.state_hash = prepared.observation.state_hash.clone();
+                    entry.committed = prepared.committed;
+                    Ok((
+                        prepared.observation,
+                        "APPLIED",
+                        result_phase(&prepared.result),
+                    ))
+                }
+                WalletShortTransactionCompleteOutcomeV1::Replayed(result) => {
+                    Ok((before, "REPLAYED", result_phase(&result)))
+                }
+                WalletShortTransactionCompleteOutcomeV1::FailedNoSideEffect(result) => {
+                    Ok((before, "DEFERRED", result_phase(&result)))
+                }
+                WalletShortTransactionCompleteOutcomeV1::RecoveryRequired(result) => {
+                    Ok((before, "DEFERRED", result_phase(&result)))
+                }
+            }
+        }
+        WalletActionRequest::RequestCompensation(payload) => {
+            fence_generation(entry, &payload.expected_generation, &before)?;
+            let outcome = entry
+                .wallet_short_transactions
+                .request_compensation(
+                    &entry.committed.runtime,
+                    &payload.operation_id,
+                    &payload.attempt_id,
+                    &payload.idempotency_token,
+                    &payload.request_fingerprint,
+                )
+                .map_err(|error| wallet_failure(error, &before))?;
+            match outcome {
+                WalletShortTransactionCompensationOutcomeV1::Dispatch(dispatch) => {
+                    Ok((before, "PREVIEWED", compensation_model(&dispatch)))
+                }
+                WalletShortTransactionCompensationOutcomeV1::RecoveryRequired(result) => {
+                    Ok((before, "DEFERRED", result_phase(&result)))
+                }
+            }
+        }
+        WalletActionRequest::CompleteCompensation(payload) => {
+            fence_generation(entry, &payload.expected_generation, &before)?;
+            if payload.outcome == WalletAbiOutcome::Confirmed {
+                return Err(wallet_protocol_failure(
+                    "SXB-WALLET-INVALID-TRANSITION",
+                    "confirmed is not valid for compensation completion",
+                    &before,
+                ));
+            }
+            let callback = WalletEffectCallbackV1::new(
+                payload.operation_id.clone(),
+                payload.attempt_id.clone(),
+                payload.idempotency_token.clone(),
+                payload.request_fingerprint.clone(),
+                payload.outcome.into(),
+            )
+            .map_err(|error| {
+                wallet_protocol_failure("SXB-WALLET-INVALID-CALLBACK", error.diagnostic(), &before)
+            })?;
+            let result = entry
+                .wallet_short_transactions
+                .complete_compensation(
+                    &entry.committed.runtime,
+                    &payload.operation_id,
+                    &payload.attempt_id,
+                    &payload.idempotency_token,
+                    &payload.request_fingerprint,
+                    &payload.compensation_id,
+                    &payload.compensation_token,
+                    &callback,
+                    payload.host_diagnostic_code.as_deref(),
+                )
+                .map_err(|error| wallet_failure(error, &before))?;
+            Ok((before, "DEFERRED", result_phase(&result)))
+        }
+        WalletActionRequest::Status => {
+            let statuses = entry
+                .wallet_short_transactions
+                .status()
+                .map(|status| vec![status_model(&status)])
+                .unwrap_or_default();
+            Ok((
+                before,
+                "PREVIEWED",
+                WalletShortTransactionResult {
+                    phase: "STATUS".to_owned(),
+                    plan: None,
+                    result: None,
+                    compensation: None,
+                    statuses,
+                },
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
 fn parse_payload<T: for<'de> Deserialize<'de>>(
     payload: Option<&RawValue>,
     label: &str,
@@ -540,6 +727,169 @@ fn parse_payload<T: for<'de> Deserialize<'de>>(
             observation,
         )
     })
+}
+
+fn parse_wire_action(
+    request: WalletShortTransactionRequest,
+    before: &Observation,
+) -> Result<WalletActionRequest, LiveFailure> {
+    let WalletShortTransactionRequest { action, payload } = request;
+    if action == "STATUS" {
+        if payload.is_some() {
+            return Err(wallet_protocol_failure(
+                "SXB-WALLET-REQUEST",
+                "STATUS does not accept a request payload",
+                before,
+            ));
+        }
+        return Ok(WalletActionRequest::Status);
+    }
+    let payload = payload.ok_or_else(|| {
+        wallet_protocol_failure(
+            "SXB-WALLET-REQUEST",
+            &format!("{} requires a request payload", action.to_ascii_lowercase()),
+            before,
+        )
+    })?;
+    let WalletShortTransactionPayload {
+        expected_generation,
+        expected_sequence,
+        request_id,
+        account_id,
+        mode,
+        requested_minor_units,
+        observed_wallet_balance_minor_units,
+        operation_id,
+        attempt_id,
+        idempotency_token,
+        request_fingerprint,
+        outcome,
+        host_diagnostic_code,
+        compensation_id,
+        compensation_token,
+    } = payload;
+    match action.as_str() {
+        "PREPARE" => Ok(WalletActionRequest::Prepare(PreparePayload {
+            expected_generation: wire_required(expected_generation, "expectedGeneration", before)?,
+            expected_sequence: wire_required(expected_sequence, "expectedSequence", before)?,
+            request_id: wire_required(request_id, "requestId", before)?,
+            account_id: wire_required(account_id, "accountId", before)?,
+            mode: wire_mode(wire_required(mode, "mode", before)?, before)?,
+            requested_minor_units: wire_required(
+                requested_minor_units,
+                "requestedMinorUnits",
+                before,
+            )?,
+            observed_wallet_balance_minor_units: wire_required(
+                observed_wallet_balance_minor_units,
+                "observedWalletBalanceMinorUnits",
+                before,
+            )?,
+        })),
+        "COMPLETE_EFFECT" => Ok(WalletActionRequest::CompleteEffect(CompleteEffectPayload {
+            expected_generation: wire_required(expected_generation, "expectedGeneration", before)?,
+            expected_sequence: wire_required(expected_sequence, "expectedSequence", before)?,
+            request_id: wire_required(request_id, "requestId", before)?,
+            account_id: wire_required(account_id, "accountId", before)?,
+            mode: wire_mode(wire_required(mode, "mode", before)?, before)?,
+            requested_minor_units: wire_required(
+                requested_minor_units,
+                "requestedMinorUnits",
+                before,
+            )?,
+            observed_wallet_balance_minor_units: wire_required(
+                observed_wallet_balance_minor_units,
+                "observedWalletBalanceMinorUnits",
+                before,
+            )?,
+            operation_id: wire_required(operation_id, "operationId", before)?,
+            attempt_id: wire_required(attempt_id, "attemptId", before)?,
+            idempotency_token: wire_required(idempotency_token, "idempotencyToken", before)?,
+            request_fingerprint: wire_required(request_fingerprint, "requestFingerprint", before)?,
+            outcome: wire_outcome(wire_required(outcome, "outcome", before)?, before)?,
+            host_diagnostic_code,
+        })),
+        "REQUEST_COMPENSATION" => Ok(WalletActionRequest::RequestCompensation(
+            RequestCompensationPayload {
+                expected_generation: wire_required(
+                    expected_generation,
+                    "expectedGeneration",
+                    before,
+                )?,
+                operation_id: wire_required(operation_id, "operationId", before)?,
+                attempt_id: wire_required(attempt_id, "attemptId", before)?,
+                idempotency_token: wire_required(idempotency_token, "idempotencyToken", before)?,
+                request_fingerprint: wire_required(
+                    request_fingerprint,
+                    "requestFingerprint",
+                    before,
+                )?,
+            },
+        )),
+        "COMPLETE_COMPENSATION" => Ok(WalletActionRequest::CompleteCompensation(
+            CompleteCompensationPayload {
+                expected_generation: wire_required(
+                    expected_generation,
+                    "expectedGeneration",
+                    before,
+                )?,
+                operation_id: wire_required(operation_id, "operationId", before)?,
+                attempt_id: wire_required(attempt_id, "attemptId", before)?,
+                idempotency_token: wire_required(idempotency_token, "idempotencyToken", before)?,
+                request_fingerprint: wire_required(
+                    request_fingerprint,
+                    "requestFingerprint",
+                    before,
+                )?,
+                compensation_id: wire_required(compensation_id, "compensationId", before)?,
+                compensation_token: wire_required(compensation_token, "compensationToken", before)?,
+                outcome: wire_outcome(wire_required(outcome, "outcome", before)?, before)?,
+                host_diagnostic_code,
+            },
+        )),
+        _ => Err(wallet_protocol_failure(
+            "SXB-WALLET-REQUEST",
+            &format!("unknown wallet short transaction action: {action}"),
+            before,
+        )),
+    }
+}
+
+fn wire_required<T>(value: Option<T>, field: &str, before: &Observation) -> Result<T, LiveFailure> {
+    value.ok_or_else(|| {
+        wallet_protocol_failure(
+            "SXB-WALLET-REQUEST",
+            &format!("wallet request payload field {field} is required"),
+            before,
+        )
+    })
+}
+
+fn wire_mode(value: String, before: &Observation) -> Result<WalletAbiMode, LiveFailure> {
+    match value.as_str() {
+        "DEPOSIT" => Ok(WalletAbiMode::Deposit),
+        "WITHDRAWAL" => Ok(WalletAbiMode::Withdrawal),
+        "REPAYMENT" => Ok(WalletAbiMode::Repayment),
+        _ => Err(wallet_protocol_failure(
+            "SXB-WALLET-REQUEST",
+            "unknown wallet short transaction mode",
+            before,
+        )),
+    }
+}
+
+fn wire_outcome(value: String, before: &Observation) -> Result<WalletAbiOutcome, LiveFailure> {
+    match value.as_str() {
+        "CONFIRMED" => Ok(WalletAbiOutcome::Confirmed),
+        "FAILED" => Ok(WalletAbiOutcome::Failed),
+        "UNKNOWN" => Ok(WalletAbiOutcome::Unknown),
+        "COMPENSATED" => Ok(WalletAbiOutcome::Compensated),
+        _ => Err(wallet_protocol_failure(
+            "SXB-WALLET-REQUEST",
+            "unknown wallet callback outcome",
+            before,
+        )),
+    }
 }
 
 fn wallet_request(
@@ -576,92 +926,120 @@ fn fence_from_observation(
     })
 }
 
-fn plan_json(plan: &WalletShortTransactionPlanViewV1) -> Value {
+fn plan_model(plan: &WalletShortTransactionPlanViewV1) -> WalletShortTransactionResult {
     let base = plan.base_fence();
-    json!({
-        "phase": "PLAN",
-        "plan": {
-            "baseGeneration": base.generation(),
-            "baseSequence": base.sequence(),
-            "baseDayId": base.day_id(),
-            "baseTick": base.tick(),
-            "baseLedgerTick": base.ledger_tick(),
-            "baseStateHash": base.state_hash(),
-            "requestId": plan.request_id(),
-            "accountId": plan.account_id(),
-            "mode": plan.mode().persisted_name(),
-            "requestedAmountMinorUnits": plan.requested_amount().minor_units(),
-            "plannedTransferMinorUnits": plan.planned_transfer().minor_units(),
-            "walletDeltaMinorUnits": plan.wallet_delta().minor_units(),
-            "observedWalletBalanceMinorUnits":
-                plan.observed_wallet_balance().minor_units(),
-            "expectedWalletBalanceAfterMinorUnits":
-                plan.expected_wallet_balance_after().minor_units(),
-            "mandatoryObligationMinorUnits": plan.mandatory_obligation().minor_units(),
-            "debtRepaidMinorUnits": plan.debt_repaid().minor_units(),
-            "marginLoanRepaidMinorUnits": plan.margin_loan_repaid().minor_units(),
-            "operationId": plan.operation_id(),
-            "attemptId": plan.attempt_id(),
-            "idempotencyToken": plan.idempotency_token(),
-            "requestFingerprint": plan.request_fingerprint(),
-        }
-    })
+    WalletShortTransactionResult {
+        phase: "PLAN".to_owned(),
+        plan: Some(WalletShortTransactionPlanView {
+            base_generation: base.generation().to_owned(),
+            base_sequence: base.sequence(),
+            base_day_id: base.day_id(),
+            base_tick: base.tick(),
+            base_ledger_tick: base.ledger_tick(),
+            base_state_hash: base.state_hash().to_owned(),
+            request_id: plan.request_id().to_owned(),
+            account_id: plan.account_id().to_owned(),
+            mode: plan.mode().persisted_name().to_owned(),
+            requested_amount_minor_units: plan.requested_amount().minor_units(),
+            planned_transfer_minor_units: plan.planned_transfer().minor_units(),
+            wallet_delta_minor_units: plan.wallet_delta().minor_units(),
+            observed_wallet_balance_minor_units: plan.observed_wallet_balance().minor_units(),
+            expected_wallet_balance_after_minor_units: plan
+                .expected_wallet_balance_after()
+                .minor_units(),
+            mandatory_obligation_minor_units: plan.mandatory_obligation().minor_units(),
+            debt_repaid_minor_units: plan.debt_repaid().minor_units(),
+            margin_loan_repaid_minor_units: plan.margin_loan_repaid().minor_units(),
+            operation_id: plan.operation_id().to_owned(),
+            attempt_id: plan.attempt_id().to_owned(),
+            idempotency_token: plan.idempotency_token().to_owned(),
+            request_fingerprint: plan.request_fingerprint().to_owned(),
+        }),
+        result: None,
+        compensation: None,
+        statuses: Vec::new(),
+    }
 }
 
-fn result_phase(result: &WalletShortTransactionResultV1) -> Value {
-    json!({
-        "phase": "RESULT",
-        "result": result_json(result),
-    })
+fn result_phase(result: &WalletShortTransactionResultV1) -> WalletShortTransactionResult {
+    WalletShortTransactionResult {
+        phase: "RESULT".to_owned(),
+        plan: None,
+        result: Some(result_model(result)),
+        compensation: None,
+        statuses: Vec::new(),
+    }
 }
 
-fn result_json(result: &WalletShortTransactionResultV1) -> Value {
-    json!({
-        "outcome": result.outcome().persisted_name(),
-        "requestId": result.request_id(),
-        "accountId": result.account_id(),
-        "mode": result.mode().persisted_name(),
-        "requestedAmountMinorUnits": result.requested_amount().minor_units(),
-        "plannedTransferMinorUnits": result.planned_transfer().minor_units(),
-        "walletDeltaMinorUnits": result.wallet_delta().minor_units(),
-        "observedWalletBalanceMinorUnits": result.observed_wallet_balance().minor_units(),
-        "expectedWalletBalanceAfterMinorUnits":
-            result.expected_wallet_balance_after().minor_units(),
-        "ledgerAppliedAmountMinorUnits": result.ledger_applied_amount().minor_units(),
-        "mandatoryObligationMinorUnits": result.mandatory_obligation().minor_units(),
-        "debtRepaidMinorUnits": result.debt_repaid().minor_units(),
-        "marginLoanRepaidMinorUnits": result.margin_loan_repaid().minor_units(),
-        "cashFreeAfterMinorUnits": result.cash_free_after().minor_units(),
-        "debtAfterMinorUnits": result.debt_after().minor_units(),
-        "marginLoanAfterMinorUnits": result.margin_loan_after().minor_units(),
-        "operationId": result.operation_id(),
-        "attemptId": result.attempt_id(),
-        "idempotencyToken": result.idempotency_token(),
-        "requestFingerprint": result.request_fingerprint(),
-        "replayed": result.replayed(),
-        "recoveryRequired": result.recovery_required(),
-        "compensationAllowed": result.compensation_allowed(),
-        "compensationApplied": result.compensation_applied(),
-        "diagnosticCode": result.diagnostic_code(),
-    })
+fn result_model(result: &WalletShortTransactionResultV1) -> WalletShortTransactionResultView {
+    WalletShortTransactionResultView {
+        outcome: result.outcome().persisted_name().to_owned(),
+        request_id: result.request_id().to_owned(),
+        account_id: result.account_id().to_owned(),
+        mode: result.mode().persisted_name().to_owned(),
+        requested_amount_minor_units: result.requested_amount().minor_units(),
+        planned_transfer_minor_units: result.planned_transfer().minor_units(),
+        wallet_delta_minor_units: result.wallet_delta().minor_units(),
+        observed_wallet_balance_minor_units: result.observed_wallet_balance().minor_units(),
+        expected_wallet_balance_after_minor_units: result
+            .expected_wallet_balance_after()
+            .minor_units(),
+        ledger_applied_amount_minor_units: result.ledger_applied_amount().minor_units(),
+        mandatory_obligation_minor_units: result.mandatory_obligation().minor_units(),
+        debt_repaid_minor_units: result.debt_repaid().minor_units(),
+        margin_loan_repaid_minor_units: result.margin_loan_repaid().minor_units(),
+        cash_free_after_minor_units: result.cash_free_after().minor_units(),
+        debt_after_minor_units: result.debt_after().minor_units(),
+        margin_loan_after_minor_units: result.margin_loan_after().minor_units(),
+        operation_id: result.operation_id().map(str::to_owned),
+        attempt_id: result.attempt_id().map(str::to_owned),
+        idempotency_token: result.idempotency_token().map(str::to_owned),
+        request_fingerprint: result.request_fingerprint().map(str::to_owned),
+        replayed: result.replayed(),
+        recovery_required: result.recovery_required(),
+        compensation_allowed: result.compensation_allowed(),
+        compensation_applied: result.compensation_applied(),
+        diagnostic_code: result.diagnostic_code().map(str::to_owned),
+    }
 }
 
-fn status_json(status: &WalletShortTransactionStatusV1) -> Value {
-    json!({
-        "kind": status.kind().persisted_name(),
-        "requestId": status.request_id(),
-        "accountId": status.account_id(),
-        "mode": status.mode().persisted_name(),
-        "requestedAmountMinorUnits": status.requested_amount().minor_units(),
-        "plannedTransferMinorUnits": status.planned_transfer().minor_units(),
-        "operationId": status.operation_id(),
-        "attemptId": status.attempt_id(),
-        "idempotencyToken": status.idempotency_token(),
-        "requestFingerprint": status.request_fingerprint(),
-        "diagnosticCode": status.diagnostic_code(),
-        "compensationAllowed": status.compensation_allowed(),
-        "compensationApplied": status.compensation_applied(),
-    })
+fn compensation_model(
+    dispatch: &sxb_application::WalletShortTransactionCompensationV1,
+) -> WalletShortTransactionResult {
+    WalletShortTransactionResult {
+        phase: "COMPENSATION".to_owned(),
+        plan: None,
+        result: None,
+        compensation: Some(WalletShortTransactionCompensationDispatchView {
+            account_id: dispatch.account_id().to_owned(),
+            reverse_wallet_delta_minor_units: dispatch.reverse_wallet_delta().minor_units(),
+            operation_id: dispatch.operation_id().to_owned(),
+            attempt_id: dispatch.attempt_id().to_owned(),
+            idempotency_token: dispatch.idempotency_token().to_owned(),
+            request_fingerprint: dispatch.request_fingerprint().to_owned(),
+            compensation_id: dispatch.compensation_id().to_owned(),
+            compensation_token: dispatch.compensation_token().to_owned(),
+        }),
+        statuses: Vec::new(),
+    }
+}
+
+fn status_model(status: &WalletShortTransactionStatusV1) -> WalletShortTransactionStatusView {
+    WalletShortTransactionStatusView {
+        kind: status.kind().persisted_name().to_owned(),
+        request_id: status.request_id().to_owned(),
+        account_id: status.account_id().to_owned(),
+        mode: status.mode().persisted_name().to_owned(),
+        requested_amount_minor_units: status.requested_amount().minor_units(),
+        planned_transfer_minor_units: status.planned_transfer().minor_units(),
+        operation_id: status.operation_id().to_owned(),
+        attempt_id: status.attempt_id().to_owned(),
+        idempotency_token: status.idempotency_token().to_owned(),
+        request_fingerprint: status.request_fingerprint().to_owned(),
+        diagnostic_code: status.diagnostic_code().to_owned(),
+        compensation_allowed: status.compensation_allowed(),
+        compensation_applied: status.compensation_applied(),
+    }
 }
 
 fn wallet_failure(
@@ -695,6 +1073,13 @@ fn commit_code(code: sxb_application::LiveRuntimeErrorCode) -> &'static str {
         _ => "SXB-WALLET-LEDGER-REJECTED",
     }
 }
+
+// @sxb-wire-bindings-begin live_runtime_wallet_short_transaction.rs
+#[path = "wire_generated/live_runtime_wallet_short_transaction.rs"]
+mod _sxb_wire_generated_live_runtime_wallet_short_transaction;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_wallet_short_transaction::*;
+// @sxb-wire-bindings-end live_runtime_wallet_short_transaction.rs
 
 #[cfg(test)]
 mod tests {
