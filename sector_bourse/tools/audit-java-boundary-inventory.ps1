@@ -252,6 +252,7 @@ function Get-JavaBoundaryDecision {
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
             $typedProtocolHostBridge = @(
+                'CompanyLifecycleWireCodecV1',
                 'LiveRuntimeDomainCorporateV1',
                 'LiveRuntimeDomainMarketV1',
                 'LiveRuntimeDomainOrdersV1',
@@ -263,16 +264,11 @@ function Get-JavaBoundaryDecision {
                 'LiveRuntimeTypedCallV1',
                 'LiveRuntimeTypedClientV1',
                 'LiveRuntimeTypedInvocationV1',
-                'LiveRuntimeTypedOperationV1'
+                'LiveRuntimeTypedOperationV1',
+                'StarsectorCompanyLifecycleAuthorityV1'
             )
             if ($typedProtocolHostBridge -contains $ClassName) {
                 return New-Decision 'host-required' 'WP1/WP3' 'Owner-thread typed FlatBuffers transport, handle lifecycle, and generated DTO mapping only; framing, dispatch, business rules, and error semantics remain authoritative in Rust.'
-            }
-            $handwrittenBinarySnapshotCodec = @(
-                'CompanyLifecycleWireCodecV1'
-            )
-            if ($handwrittenBinarySnapshotCodec -contains $ClassName) {
-                return New-Decision 'migrate-rust' 'WP1/WP3' 'Handwritten Java binary snapshot codec must be replaced by generated protocol types or Rust-side encoding; it is transitional debt, not the generated live protocol.'
             }
             $operationContextHostBridge = @(
                 'LiveOperationProtocolV1',
