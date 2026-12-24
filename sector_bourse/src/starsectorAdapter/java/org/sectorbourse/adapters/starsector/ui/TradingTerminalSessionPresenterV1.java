@@ -48,7 +48,6 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
-import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
@@ -779,10 +778,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         committedRuntimeRevision = null;
         return runtimeSnapshot.isPresent();
       }
-      if (runtime.get() instanceof TradingRuntimeRevisionPortV1) {
-        String latest =
-            ((TradingRuntimeRevisionPortV1) runtime.get())
-                .committedRevisionKey(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
+      Optional<String> latestRevision =
+          runtime.get().committedRevisionKey(StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
+      if (latestRevision.isPresent()) {
+        String latest = latestRevision.get();
         boolean changed =
             !runtimeSnapshot.isPresent() || !Objects.equals(committedRuntimeRevision, latest);
         committedRuntimeRevision = latest;
@@ -3530,11 +3529,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       displayRuntime = Optional.of(runtime);
       lastRuntimeFailureCode = null;
       committedRuntimeRevision =
-          runtime instanceof TradingRuntimeRevisionPortV1
-              ? ((TradingRuntimeRevisionPortV1) runtime)
-                  .committedRevisionKeyFor(
-                      snapshot, StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID)
-              : null;
+          runtime.committedRevisionKeyFor(
+              snapshot, StarsectorFreshSessionBootstrap.PLAYER_ACCOUNT_ID);
       ensureSelectedMarket(snapshot);
       return RUNTIME_READ_AVAILABLE;
     } catch (RuntimeException | LinkageError failure) {
