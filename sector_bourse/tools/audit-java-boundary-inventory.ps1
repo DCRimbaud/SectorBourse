@@ -301,7 +301,7 @@ function Get-JavaBoundaryDecision {
             if ($ClassName -eq 'StarsectorPublicMarketSignalAdapter') {
                 return New-Decision 'host-required' 'WP1' 'Captures managed and persisted public event facts, isolates persisted-journal read failure, serializes ABI131/ABI139 requests, and strictly maps Rust signal batches; source merge, override, ordering, selection, hashes, and formulas live in Rust.'
             }
-            $generatedDto = @(
+            $hostObservationContainers = @(
                 'GameCommodityObservation',
                 'GameEconomySnapshot',
                 'GameIndustryObservation',
@@ -313,8 +313,8 @@ function Get-JavaBoundaryDecision {
                 'ObservationFixedPointV1',
                 'StarsectorIndustryDisruptionEvidenceV1'
             )
-            if ($generatedDto -contains $ClassName) {
-                return New-Decision 'generated-dto-required' 'WP3' 'Immutable host observation data must become generated IDL/binary boundary data or be constructed directly for Rust.'
+            if ($hostObservationContainers -contains $ClassName) {
+                return New-Decision 'host-required' 'WP1' 'Starsector host observation capture container or encoding helper only; canonical source hashes, event identity, aggregation, classification, and business rules live in Rust.'
             }
             return New-Decision 'host-required' 'WP1' 'Campaign/Economy/Market/Industry API observation or event listener is host-forced Java; signal, valuation, and aggregation logic must stay out of it.'
         }
