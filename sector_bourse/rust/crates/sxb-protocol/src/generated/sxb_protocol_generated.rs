@@ -338774,6 +338774,894 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbSessionPresenterSupplyCommodityV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyCommodityV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionPresenterSupplyCommodityV1<'a> {
+            type Inner = SxbSessionPresenterSupplyCommodityV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionPresenterSupplyCommodityV1<'a> {
+            pub const VT_COMMODITY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_DISPLAY_NAME: ::flatbuffers::VOffsetT = 6;
+            pub const VT_AVAILABLE_UNITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_MAX_SUPPLY_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_ILLEGAL: ::flatbuffers::VOffsetT = 12;
+            pub const VT_SUPPLY_LEGAL: ::flatbuffers::VOffsetT = 14;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionPresenterSupplyCommodityV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionPresenterSupplyCommodityV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyCommodityV1<'bldr>> {
+                let mut builder = SxbSessionPresenterSupplyCommodityV1Builder::new(_fbb);
+                builder.add_max_supply_units(args.max_supply_units);
+                builder.add_available_units(args.available_units);
+                if let Some(x) = args.display_name { builder.add_display_name(x); }
+                if let Some(x) = args.commodity_id { builder.add_commodity_id(x); }
+                builder.add_supply_legal(args.supply_legal);
+                builder.add_illegal(args.illegal);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionPresenterSupplyCommodityV1T {
+                let commodity_id = self.commodity_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_name = self.display_name().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let available_units = self.available_units();
+                let max_supply_units = self.max_supply_units();
+                let illegal = self.illegal();
+                let supply_legal = self.supply_legal();
+                SxbSessionPresenterSupplyCommodityV1T {
+                    commodity_id,
+                    display_name,
+                    available_units,
+                    max_supply_units,
+                    illegal,
+                    supply_legal,
+                }
+            }
+
+            #[inline]
+            pub fn commodity_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyCommodityV1::VT_COMMODITY_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_name(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyCommodityV1::VT_DISPLAY_NAME, None)}
+            }
+
+            #[inline]
+            pub fn available_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterSupplyCommodityV1::VT_AVAILABLE_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn max_supply_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterSupplyCommodityV1::VT_MAX_SUPPLY_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn illegal(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterSupplyCommodityV1::VT_ILLEGAL, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn supply_legal(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterSupplyCommodityV1::VT_SUPPLY_LEGAL, Some(false)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionPresenterSupplyCommodityV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("commodity_id", Self::VT_COMMODITY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_name", Self::VT_DISPLAY_NAME, false)?
+                    .visit_field::<i64>("available_units", Self::VT_AVAILABLE_UNITS, false)?
+                    .visit_field::<i64>("max_supply_units", Self::VT_MAX_SUPPLY_UNITS, false)?
+                    .visit_field::<bool>("illegal", Self::VT_ILLEGAL, false)?
+                    .visit_field::<bool>("supply_legal", Self::VT_SUPPLY_LEGAL, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyCommodityV1Args<'a> {
+            pub commodity_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_name: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub available_units: i64,
+            pub max_supply_units: i64,
+            pub illegal: bool,
+            pub supply_legal: bool,
+        }
+
+        impl<'a> Default for SxbSessionPresenterSupplyCommodityV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionPresenterSupplyCommodityV1Args {
+                    commodity_id: None,
+                    display_name: None,
+                    available_units: 0,
+                    max_supply_units: 0,
+                    illegal: false,
+                    supply_legal: false,
+                }
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyCommodityV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionPresenterSupplyCommodityV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_commodity_id(&mut self, commodity_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyCommodityV1::VT_COMMODITY_ID, commodity_id);
+            }
+
+            #[inline]
+            pub fn add_display_name(&mut self, display_name: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyCommodityV1::VT_DISPLAY_NAME, display_name);
+            }
+
+            #[inline]
+            pub fn add_available_units(&mut self, available_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterSupplyCommodityV1::VT_AVAILABLE_UNITS, available_units, 0);
+            }
+
+            #[inline]
+            pub fn add_max_supply_units(&mut self, max_supply_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterSupplyCommodityV1::VT_MAX_SUPPLY_UNITS, max_supply_units, 0);
+            }
+
+            #[inline]
+            pub fn add_illegal(&mut self, illegal: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterSupplyCommodityV1::VT_ILLEGAL, illegal, false);
+            }
+
+            #[inline]
+            pub fn add_supply_legal(&mut self, supply_legal: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterSupplyCommodityV1::VT_SUPPLY_LEGAL, supply_legal, false);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionPresenterSupplyCommodityV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionPresenterSupplyCommodityV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyCommodityV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionPresenterSupplyCommodityV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionPresenterSupplyCommodityV1");
+                ds.field("commodity_id", &self.commodity_id());
+                ds.field("display_name", &self.display_name());
+                ds.field("available_units", &self.available_units());
+                ds.field("max_supply_units", &self.max_supply_units());
+                ds.field("illegal", &self.illegal());
+                ds.field("supply_legal", &self.supply_legal());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyCommodityV1T {
+            pub commodity_id: Option<alloc::string::String>,
+            pub display_name: Option<alloc::string::String>,
+            pub available_units: i64,
+            pub max_supply_units: i64,
+            pub illegal: bool,
+            pub supply_legal: bool,
+        }
+
+        impl Default for SxbSessionPresenterSupplyCommodityV1T {
+            fn default() -> Self {
+                Self {
+                    commodity_id: None,
+                    display_name: None,
+                    available_units: 0,
+                    max_supply_units: 0,
+                    illegal: false,
+                    supply_legal: false,
+                }
+            }
+        }
+
+        impl SxbSessionPresenterSupplyCommodityV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyCommodityV1<'b>> {
+                let commodity_id = self.commodity_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_name = self.display_name.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let available_units = self.available_units;
+                let max_supply_units = self.max_supply_units;
+                let illegal = self.illegal;
+                let supply_legal = self.supply_legal;
+                SxbSessionPresenterSupplyCommodityV1::create(_fbb, &SxbSessionPresenterSupplyCommodityV1Args{
+                    commodity_id,
+                    display_name,
+                    available_units,
+                    max_supply_units,
+                    illegal,
+                    supply_legal,
+                })
+            }
+        }
+
+        pub enum SxbSessionPresenterSupplyIndustryV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyIndustryV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionPresenterSupplyIndustryV1<'a> {
+            type Inner = SxbSessionPresenterSupplyIndustryV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionPresenterSupplyIndustryV1<'a> {
+            pub const VT_INDUSTRY_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_SUPPLY_COMMODITY_IDS: ::flatbuffers::VOffsetT = 6;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionPresenterSupplyIndustryV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionPresenterSupplyIndustryV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyIndustryV1<'bldr>> {
+                let mut builder = SxbSessionPresenterSupplyIndustryV1Builder::new(_fbb);
+                if let Some(x) = args.supply_commodity_ids { builder.add_supply_commodity_ids(x); }
+                if let Some(x) = args.industry_id { builder.add_industry_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionPresenterSupplyIndustryV1T {
+                let industry_id = self.industry_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let supply_commodity_ids = self.supply_commodity_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                SxbSessionPresenterSupplyIndustryV1T {
+                    industry_id,
+                    supply_commodity_ids,
+                }
+            }
+
+            #[inline]
+            pub fn industry_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyIndustryV1::VT_INDUSTRY_ID, None)}
+            }
+
+            #[inline]
+            pub fn supply_commodity_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbSessionPresenterSupplyIndustryV1::VT_SUPPLY_COMMODITY_IDS, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionPresenterSupplyIndustryV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("industry_id", Self::VT_INDUSTRY_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("supply_commodity_ids", Self::VT_SUPPLY_COMMODITY_IDS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyIndustryV1Args<'a> {
+            pub industry_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub supply_commodity_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+        }
+
+        impl<'a> Default for SxbSessionPresenterSupplyIndustryV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionPresenterSupplyIndustryV1Args {
+                    industry_id: None,
+                    supply_commodity_ids: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyIndustryV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionPresenterSupplyIndustryV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_industry_id(&mut self, industry_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyIndustryV1::VT_INDUSTRY_ID, industry_id);
+            }
+
+            #[inline]
+            pub fn add_supply_commodity_ids(&mut self, supply_commodity_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyIndustryV1::VT_SUPPLY_COMMODITY_IDS, supply_commodity_ids);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionPresenterSupplyIndustryV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionPresenterSupplyIndustryV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyIndustryV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionPresenterSupplyIndustryV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionPresenterSupplyIndustryV1");
+                ds.field("industry_id", &self.industry_id());
+                ds.field("supply_commodity_ids", &self.supply_commodity_ids());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyIndustryV1T {
+            pub industry_id: Option<alloc::string::String>,
+            pub supply_commodity_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+        }
+
+        impl Default for SxbSessionPresenterSupplyIndustryV1T {
+            fn default() -> Self {
+                Self {
+                    industry_id: None,
+                    supply_commodity_ids: None,
+                }
+            }
+        }
+
+        impl SxbSessionPresenterSupplyIndustryV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyIndustryV1<'b>> {
+                let industry_id = self.industry_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let supply_commodity_ids = self.supply_commodity_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                SxbSessionPresenterSupplyIndustryV1::create(_fbb, &SxbSessionPresenterSupplyIndustryV1Args{
+                    industry_id,
+                    supply_commodity_ids,
+                })
+            }
+        }
+
+        pub enum SxbSessionPresenterSupplyMarketV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyMarketV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionPresenterSupplyMarketV1<'a> {
+            type Inner = SxbSessionPresenterSupplyMarketV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionPresenterSupplyMarketV1<'a> {
+            pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_INDUSTRIES: ::flatbuffers::VOffsetT = 6;
+            pub const VT_COMMODITIES: ::flatbuffers::VOffsetT = 8;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionPresenterSupplyMarketV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionPresenterSupplyMarketV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyMarketV1<'bldr>> {
+                let mut builder = SxbSessionPresenterSupplyMarketV1Builder::new(_fbb);
+                if let Some(x) = args.commodities { builder.add_commodities(x); }
+                if let Some(x) = args.industries { builder.add_industries(x); }
+                if let Some(x) = args.market_id { builder.add_market_id(x); }
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionPresenterSupplyMarketV1T {
+                let market_id = self.market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let industries = self.industries().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let commodities = self.commodities().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                SxbSessionPresenterSupplyMarketV1T {
+                    market_id,
+                    industries,
+                    commodities,
+                }
+            }
+
+            #[inline]
+            pub fn market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyMarketV1::VT_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn industries(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyIndustryV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyIndustryV1>>>>(SxbSessionPresenterSupplyMarketV1::VT_INDUSTRIES, None)}
+            }
+
+            #[inline]
+            pub fn commodities(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyCommodityV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyCommodityV1>>>>(SxbSessionPresenterSupplyMarketV1::VT_COMMODITIES, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionPresenterSupplyMarketV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyIndustryV1>>>>("industries", Self::VT_INDUSTRIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyCommodityV1>>>>("commodities", Self::VT_COMMODITIES, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyMarketV1Args<'a> {
+            pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub industries: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyIndustryV1<'a>>>>>,
+            pub commodities: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyCommodityV1<'a>>>>>,
+        }
+
+        impl<'a> Default for SxbSessionPresenterSupplyMarketV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionPresenterSupplyMarketV1Args {
+                    market_id: None,
+                    industries: None,
+                    commodities: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyMarketV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionPresenterSupplyMarketV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_market_id(&mut self, market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyMarketV1::VT_MARKET_ID, market_id);
+            }
+
+            #[inline]
+            pub fn add_industries(&mut self, industries: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyIndustryV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyMarketV1::VT_INDUSTRIES, industries);
+            }
+
+            #[inline]
+            pub fn add_commodities(&mut self, commodities: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyCommodityV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyMarketV1::VT_COMMODITIES, commodities);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionPresenterSupplyMarketV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionPresenterSupplyMarketV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyMarketV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionPresenterSupplyMarketV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionPresenterSupplyMarketV1");
+                ds.field("market_id", &self.market_id());
+                ds.field("industries", &self.industries());
+                ds.field("commodities", &self.commodities());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyMarketV1T {
+            pub market_id: Option<alloc::string::String>,
+            pub industries: Option<alloc::vec::Vec<SxbSessionPresenterSupplyIndustryV1T>>,
+            pub commodities: Option<alloc::vec::Vec<SxbSessionPresenterSupplyCommodityV1T>>,
+        }
+
+        impl Default for SxbSessionPresenterSupplyMarketV1T {
+            fn default() -> Self {
+                Self {
+                    market_id: None,
+                    industries: None,
+                    commodities: None,
+                }
+            }
+        }
+
+        impl SxbSessionPresenterSupplyMarketV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyMarketV1<'b>> {
+                let market_id = self.market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let industries = self.industries.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let commodities = self.commodities.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                SxbSessionPresenterSupplyMarketV1::create(_fbb, &SxbSessionPresenterSupplyMarketV1Args{
+                    market_id,
+                    industries,
+                    commodities,
+                })
+            }
+        }
+
+        pub enum SxbSessionPresenterSupplyClassificationV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyClassificationV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionPresenterSupplyClassificationV1<'a> {
+            type Inner = SxbSessionPresenterSupplyClassificationV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionPresenterSupplyClassificationV1<'a> {
+            pub const VT_CLASSIFIED: ::flatbuffers::VOffsetT = 4;
+            pub const VT_SECTOR_ID: ::flatbuffers::VOffsetT = 6;
+            pub const VT_MARKET_ID: ::flatbuffers::VOffsetT = 8;
+            pub const VT_NORMALIZED_FACTION_ID: ::flatbuffers::VOffsetT = 10;
+            pub const VT_INDUSTRY_ID: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionPresenterSupplyClassificationV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionPresenterSupplyClassificationV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyClassificationV1<'bldr>> {
+                let mut builder = SxbSessionPresenterSupplyClassificationV1Builder::new(_fbb);
+                if let Some(x) = args.industry_id { builder.add_industry_id(x); }
+                if let Some(x) = args.normalized_faction_id { builder.add_normalized_faction_id(x); }
+                if let Some(x) = args.market_id { builder.add_market_id(x); }
+                if let Some(x) = args.sector_id { builder.add_sector_id(x); }
+                builder.add_classified(args.classified);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionPresenterSupplyClassificationV1T {
+                let classified = self.classified();
+                let sector_id = self.sector_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let market_id = self.market_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let normalized_faction_id = self.normalized_faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let industry_id = self.industry_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbSessionPresenterSupplyClassificationV1T {
+                    classified,
+                    sector_id,
+                    market_id,
+                    normalized_faction_id,
+                    industry_id,
+                }
+            }
+
+            #[inline]
+            pub fn classified(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterSupplyClassificationV1::VT_CLASSIFIED, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn sector_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyClassificationV1::VT_SECTOR_ID, None)}
+            }
+
+            #[inline]
+            pub fn market_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyClassificationV1::VT_MARKET_ID, None)}
+            }
+
+            #[inline]
+            pub fn normalized_faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyClassificationV1::VT_NORMALIZED_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn industry_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterSupplyClassificationV1::VT_INDUSTRY_ID, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionPresenterSupplyClassificationV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<bool>("classified", Self::VT_CLASSIFIED, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("sector_id", Self::VT_SECTOR_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("market_id", Self::VT_MARKET_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("normalized_faction_id", Self::VT_NORMALIZED_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("industry_id", Self::VT_INDUSTRY_ID, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyClassificationV1Args<'a> {
+            pub classified: bool,
+            pub sector_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub market_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub normalized_faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub industry_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbSessionPresenterSupplyClassificationV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionPresenterSupplyClassificationV1Args {
+                    classified: false,
+                    sector_id: None,
+                    market_id: None,
+                    normalized_faction_id: None,
+                    industry_id: None,
+                }
+            }
+        }
+
+        pub struct SxbSessionPresenterSupplyClassificationV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionPresenterSupplyClassificationV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_classified(&mut self, classified: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterSupplyClassificationV1::VT_CLASSIFIED, classified, false);
+            }
+
+            #[inline]
+            pub fn add_sector_id(&mut self, sector_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyClassificationV1::VT_SECTOR_ID, sector_id);
+            }
+
+            #[inline]
+            pub fn add_market_id(&mut self, market_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyClassificationV1::VT_MARKET_ID, market_id);
+            }
+
+            #[inline]
+            pub fn add_normalized_faction_id(&mut self, normalized_faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyClassificationV1::VT_NORMALIZED_FACTION_ID, normalized_faction_id);
+            }
+
+            #[inline]
+            pub fn add_industry_id(&mut self, industry_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterSupplyClassificationV1::VT_INDUSTRY_ID, industry_id);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionPresenterSupplyClassificationV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionPresenterSupplyClassificationV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyClassificationV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionPresenterSupplyClassificationV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionPresenterSupplyClassificationV1");
+                ds.field("classified", &self.classified());
+                ds.field("sector_id", &self.sector_id());
+                ds.field("market_id", &self.market_id());
+                ds.field("normalized_faction_id", &self.normalized_faction_id());
+                ds.field("industry_id", &self.industry_id());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionPresenterSupplyClassificationV1T {
+            pub classified: bool,
+            pub sector_id: Option<alloc::string::String>,
+            pub market_id: Option<alloc::string::String>,
+            pub normalized_faction_id: Option<alloc::string::String>,
+            pub industry_id: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbSessionPresenterSupplyClassificationV1T {
+            fn default() -> Self {
+                Self {
+                    classified: false,
+                    sector_id: None,
+                    market_id: None,
+                    normalized_faction_id: None,
+                    industry_id: None,
+                }
+            }
+        }
+
+        impl SxbSessionPresenterSupplyClassificationV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterSupplyClassificationV1<'b>> {
+                let classified = self.classified;
+                let sector_id = self.sector_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let market_id = self.market_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let normalized_faction_id = self.normalized_faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let industry_id = self.industry_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbSessionPresenterSupplyClassificationV1::create(_fbb, &SxbSessionPresenterSupplyClassificationV1Args{
+                    classified,
+                    sector_id,
+                    market_id,
+                    normalized_faction_id,
+                    industry_id,
+                })
+            }
+        }
+
         pub enum SxbOp150ProjectSessionPresenterRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -338818,6 +339706,22 @@ pub mod sxb {
             pub const VT_CLOSE_PERCENTAGE: ::flatbuffers::VOffsetT = 52;
             pub const VT_CLOSE_STEP: ::flatbuffers::VOffsetT = 54;
             pub const VT_SELECTED_ORDER_ID: ::flatbuffers::VOffsetT = 56;
+            pub const VT_HAS_DISPLAY_PRICE_CHANGE: ::flatbuffers::VOffsetT = 58;
+            pub const VT_DISPLAY_PRICE_REFERENCE_RAW: ::flatbuffers::VOffsetT = 60;
+            pub const VT_DISPLAY_PRICE_CURRENT_RAW: ::flatbuffers::VOffsetT = 62;
+            pub const VT_HAS_DISPLAY_RETURN: ::flatbuffers::VOffsetT = 64;
+            pub const VT_DISPLAY_RETURN_PNL_MINOR_UNITS: ::flatbuffers::VOffsetT = 66;
+            pub const VT_DISPLAY_RETURN_COST_MINOR_UNITS: ::flatbuffers::VOffsetT = 68;
+            pub const VT_HAS_DISPLAY_ORDER_QUANTITY: ::flatbuffers::VOffsetT = 70;
+            pub const VT_DISPLAY_ORDER_REQUESTED_UNITS: ::flatbuffers::VOffsetT = 72;
+            pub const VT_DISPLAY_ORDER_REMAINING_UNITS: ::flatbuffers::VOffsetT = 74;
+            pub const VT_HAS_DISPLAY_COMPANY_SUPPLY: ::flatbuffers::VOffsetT = 76;
+            pub const VT_DISPLAY_COMPANY_SECTOR_ID: ::flatbuffers::VOffsetT = 78;
+            pub const VT_DISPLAY_COMPANY_FACTION_ID: ::flatbuffers::VOffsetT = 80;
+            pub const VT_DISPLAY_COMPANY_COVERED_MARKET_IDS: ::flatbuffers::VOffsetT = 82;
+            pub const VT_DISPLAY_COMPANY_MAXIMUM_COMMODITIES: ::flatbuffers::VOffsetT = 84;
+            pub const VT_DISPLAY_COMPANY_MARKETS: ::flatbuffers::VOffsetT = 86;
+            pub const VT_DISPLAY_COMPANY_CLASSIFICATIONS: ::flatbuffers::VOffsetT = 88;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -338830,6 +339734,12 @@ pub mod sxb {
                 args: &'args SxbOp150ProjectSessionPresenterRequestV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterRequestV1<'bldr>> {
                 let mut builder = SxbOp150ProjectSessionPresenterRequestV1Builder::new(_fbb);
+                builder.add_display_order_remaining_units(args.display_order_remaining_units);
+                builder.add_display_order_requested_units(args.display_order_requested_units);
+                builder.add_display_return_cost_minor_units(args.display_return_cost_minor_units);
+                builder.add_display_return_pnl_minor_units(args.display_return_pnl_minor_units);
+                builder.add_display_price_current_raw(args.display_price_current_raw);
+                builder.add_display_price_reference_raw(args.display_price_reference_raw);
                 builder.add_close_step(args.close_step);
                 builder.add_close_total_units(args.close_total_units);
                 builder.add_stop_trigger_discount_bps(args.stop_trigger_discount_bps);
@@ -338838,6 +339748,12 @@ pub mod sxb {
                 builder.add_maximum_margin_leverage_half_units(args.maximum_margin_leverage_half_units);
                 builder.add_ticket_margin_leverage_half_units(args.ticket_margin_leverage_half_units);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.display_company_classifications { builder.add_display_company_classifications(x); }
+                if let Some(x) = args.display_company_markets { builder.add_display_company_markets(x); }
+                builder.add_display_company_maximum_commodities(args.display_company_maximum_commodities);
+                if let Some(x) = args.display_company_covered_market_ids { builder.add_display_company_covered_market_ids(x); }
+                if let Some(x) = args.display_company_faction_id { builder.add_display_company_faction_id(x); }
+                if let Some(x) = args.display_company_sector_id { builder.add_display_company_sector_id(x); }
                 if let Some(x) = args.selected_order_id { builder.add_selected_order_id(x); }
                 builder.add_close_percentage(args.close_percentage);
                 builder.add_exit_plan_quantity_percentage(args.exit_plan_quantity_percentage);
@@ -338855,6 +339771,10 @@ pub mod sxb {
                 if let Some(x) = args.account_id { builder.add_account_id(x); }
                 if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
                 builder.add_schema_version(args.schema_version);
+                builder.add_has_display_company_supply(args.has_display_company_supply);
+                builder.add_has_display_order_quantity(args.has_display_order_quantity);
+                builder.add_has_display_return(args.has_display_return);
+                builder.add_has_display_price_change(args.has_display_price_change);
                 builder.add_has_conditional_price(args.has_conditional_price);
                 builder.add_has_ticket_quantity(args.has_ticket_quantity);
                 builder.finish()
@@ -338908,6 +339828,32 @@ pub mod sxb {
                 let selected_order_id = self.selected_order_id().map(|x| {
                     alloc::string::ToString::to_string(x)
                 });
+                let has_display_price_change = self.has_display_price_change();
+                let display_price_reference_raw = self.display_price_reference_raw();
+                let display_price_current_raw = self.display_price_current_raw();
+                let has_display_return = self.has_display_return();
+                let display_return_pnl_minor_units = self.display_return_pnl_minor_units();
+                let display_return_cost_minor_units = self.display_return_cost_minor_units();
+                let has_display_order_quantity = self.has_display_order_quantity();
+                let display_order_requested_units = self.display_order_requested_units();
+                let display_order_remaining_units = self.display_order_remaining_units();
+                let has_display_company_supply = self.has_display_company_supply();
+                let display_company_sector_id = self.display_company_sector_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_company_faction_id = self.display_company_faction_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let display_company_covered_market_ids = self.display_company_covered_market_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let display_company_maximum_commodities = self.display_company_maximum_commodities();
+                let display_company_markets = self.display_company_markets().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let display_company_classifications = self.display_company_classifications().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
                 SxbOp150ProjectSessionPresenterRequestV1T {
                     schema_version,
                     expected_generation,
@@ -338936,6 +339882,22 @@ pub mod sxb {
                     close_percentage,
                     close_step,
                     selected_order_id,
+                    has_display_price_change,
+                    display_price_reference_raw,
+                    display_price_current_raw,
+                    has_display_return,
+                    display_return_pnl_minor_units,
+                    display_return_cost_minor_units,
+                    has_display_order_quantity,
+                    display_order_requested_units,
+                    display_order_remaining_units,
+                    has_display_company_supply,
+                    display_company_sector_id,
+                    display_company_faction_id,
+                    display_company_covered_market_ids,
+                    display_company_maximum_commodities,
+                    display_company_markets,
+                    display_company_classifications,
                 }
             }
 
@@ -339154,6 +340116,134 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_SELECTED_ORDER_ID, None)}
             }
+
+            #[inline]
+            pub fn has_display_price_change(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_PRICE_CHANGE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_price_reference_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_PRICE_REFERENCE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_price_current_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_PRICE_CURRENT_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_display_return(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_RETURN, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_return_pnl_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_RETURN_PNL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_return_cost_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_RETURN_COST_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_display_order_quantity(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_ORDER_QUANTITY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_order_requested_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_ORDER_REQUESTED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_order_remaining_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_ORDER_REMAINING_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_display_company_supply(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_COMPANY_SUPPLY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_company_sector_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_SECTOR_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_company_faction_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_FACTION_ID, None)}
+            }
+
+            #[inline]
+            pub fn display_company_covered_market_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_COVERED_MARKET_IDS, None)}
+            }
+
+            #[inline]
+            pub fn display_company_maximum_commodities(&self) -> i32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_MAXIMUM_COMMODITIES, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_company_markets(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyMarketV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyMarketV1>>>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_MARKETS, None)}
+            }
+
+            #[inline]
+            pub fn display_company_classifications(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyClassificationV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyClassificationV1>>>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_CLASSIFICATIONS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp150ProjectSessionPresenterRequestV1<'_> {
@@ -339189,6 +340279,22 @@ pub mod sxb {
                     .visit_field::<i32>("close_percentage", Self::VT_CLOSE_PERCENTAGE, false)?
                     .visit_field::<i64>("close_step", Self::VT_CLOSE_STEP, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("selected_order_id", Self::VT_SELECTED_ORDER_ID, false)?
+                    .visit_field::<bool>("has_display_price_change", Self::VT_HAS_DISPLAY_PRICE_CHANGE, false)?
+                    .visit_field::<i64>("display_price_reference_raw", Self::VT_DISPLAY_PRICE_REFERENCE_RAW, false)?
+                    .visit_field::<i64>("display_price_current_raw", Self::VT_DISPLAY_PRICE_CURRENT_RAW, false)?
+                    .visit_field::<bool>("has_display_return", Self::VT_HAS_DISPLAY_RETURN, false)?
+                    .visit_field::<i64>("display_return_pnl_minor_units", Self::VT_DISPLAY_RETURN_PNL_MINOR_UNITS, false)?
+                    .visit_field::<i64>("display_return_cost_minor_units", Self::VT_DISPLAY_RETURN_COST_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_display_order_quantity", Self::VT_HAS_DISPLAY_ORDER_QUANTITY, false)?
+                    .visit_field::<i64>("display_order_requested_units", Self::VT_DISPLAY_ORDER_REQUESTED_UNITS, false)?
+                    .visit_field::<i64>("display_order_remaining_units", Self::VT_DISPLAY_ORDER_REMAINING_UNITS, false)?
+                    .visit_field::<bool>("has_display_company_supply", Self::VT_HAS_DISPLAY_COMPANY_SUPPLY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_company_sector_id", Self::VT_DISPLAY_COMPANY_SECTOR_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("display_company_faction_id", Self::VT_DISPLAY_COMPANY_FACTION_ID, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("display_company_covered_market_ids", Self::VT_DISPLAY_COMPANY_COVERED_MARKET_IDS, false)?
+                    .visit_field::<i32>("display_company_maximum_commodities", Self::VT_DISPLAY_COMPANY_MAXIMUM_COMMODITIES, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyMarketV1>>>>("display_company_markets", Self::VT_DISPLAY_COMPANY_MARKETS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyClassificationV1>>>>("display_company_classifications", Self::VT_DISPLAY_COMPANY_CLASSIFICATIONS, false)?
                     .finish();
                 Ok(())
             }
@@ -339222,6 +340328,22 @@ pub mod sxb {
             pub close_percentage: i32,
             pub close_step: i64,
             pub selected_order_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_display_price_change: bool,
+            pub display_price_reference_raw: i64,
+            pub display_price_current_raw: i64,
+            pub has_display_return: bool,
+            pub display_return_pnl_minor_units: i64,
+            pub display_return_cost_minor_units: i64,
+            pub has_display_order_quantity: bool,
+            pub display_order_requested_units: i64,
+            pub display_order_remaining_units: i64,
+            pub has_display_company_supply: bool,
+            pub display_company_sector_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_company_faction_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub display_company_covered_market_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub display_company_maximum_commodities: i32,
+            pub display_company_markets: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyMarketV1<'a>>>>>,
+            pub display_company_classifications: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyClassificationV1<'a>>>>>,
         }
 
         impl<'a> Default for SxbOp150ProjectSessionPresenterRequestV1Args<'a> {
@@ -339255,6 +340377,22 @@ pub mod sxb {
                     close_percentage: 0,
                     close_step: 0,
                     selected_order_id: None,
+                    has_display_price_change: false,
+                    display_price_reference_raw: 0,
+                    display_price_current_raw: 0,
+                    has_display_return: false,
+                    display_return_pnl_minor_units: 0,
+                    display_return_cost_minor_units: 0,
+                    has_display_order_quantity: false,
+                    display_order_requested_units: 0,
+                    display_order_remaining_units: 0,
+                    has_display_company_supply: false,
+                    display_company_sector_id: None,
+                    display_company_faction_id: None,
+                    display_company_covered_market_ids: None,
+                    display_company_maximum_commodities: 0,
+                    display_company_markets: None,
+                    display_company_classifications: None,
                 }
             }
         }
@@ -339401,6 +340539,86 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_has_display_price_change(&mut self, has_display_price_change: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_PRICE_CHANGE, has_display_price_change, false);
+            }
+
+            #[inline]
+            pub fn add_display_price_reference_raw(&mut self, display_price_reference_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_PRICE_REFERENCE_RAW, display_price_reference_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_display_price_current_raw(&mut self, display_price_current_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_PRICE_CURRENT_RAW, display_price_current_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_display_return(&mut self, has_display_return: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_RETURN, has_display_return, false);
+            }
+
+            #[inline]
+            pub fn add_display_return_pnl_minor_units(&mut self, display_return_pnl_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_RETURN_PNL_MINOR_UNITS, display_return_pnl_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_display_return_cost_minor_units(&mut self, display_return_cost_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_RETURN_COST_MINOR_UNITS, display_return_cost_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_display_order_quantity(&mut self, has_display_order_quantity: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_ORDER_QUANTITY, has_display_order_quantity, false);
+            }
+
+            #[inline]
+            pub fn add_display_order_requested_units(&mut self, display_order_requested_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_ORDER_REQUESTED_UNITS, display_order_requested_units, 0);
+            }
+
+            #[inline]
+            pub fn add_display_order_remaining_units(&mut self, display_order_remaining_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_ORDER_REMAINING_UNITS, display_order_remaining_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_display_company_supply(&mut self, has_display_company_supply: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterRequestV1::VT_HAS_DISPLAY_COMPANY_SUPPLY, has_display_company_supply, false);
+            }
+
+            #[inline]
+            pub fn add_display_company_sector_id(&mut self, display_company_sector_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_SECTOR_ID, display_company_sector_id);
+            }
+
+            #[inline]
+            pub fn add_display_company_faction_id(&mut self, display_company_faction_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_FACTION_ID, display_company_faction_id);
+            }
+
+            #[inline]
+            pub fn add_display_company_covered_market_ids(&mut self, display_company_covered_market_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_COVERED_MARKET_IDS, display_company_covered_market_ids);
+            }
+
+            #[inline]
+            pub fn add_display_company_maximum_commodities(&mut self, display_company_maximum_commodities: i32) {
+                self.fbb_.push_slot::<i32>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_MAXIMUM_COMMODITIES, display_company_maximum_commodities, 0);
+            }
+
+            #[inline]
+            pub fn add_display_company_markets(&mut self, display_company_markets: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyMarketV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_MARKETS, display_company_markets);
+            }
+
+            #[inline]
+            pub fn add_display_company_classifications(&mut self, display_company_classifications: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionPresenterSupplyClassificationV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_DISPLAY_COMPANY_CLASSIFICATIONS, display_company_classifications);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp150ProjectSessionPresenterRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp150ProjectSessionPresenterRequestV1Builder {
@@ -339446,6 +340664,22 @@ pub mod sxb {
                 ds.field("close_percentage", &self.close_percentage());
                 ds.field("close_step", &self.close_step());
                 ds.field("selected_order_id", &self.selected_order_id());
+                ds.field("has_display_price_change", &self.has_display_price_change());
+                ds.field("display_price_reference_raw", &self.display_price_reference_raw());
+                ds.field("display_price_current_raw", &self.display_price_current_raw());
+                ds.field("has_display_return", &self.has_display_return());
+                ds.field("display_return_pnl_minor_units", &self.display_return_pnl_minor_units());
+                ds.field("display_return_cost_minor_units", &self.display_return_cost_minor_units());
+                ds.field("has_display_order_quantity", &self.has_display_order_quantity());
+                ds.field("display_order_requested_units", &self.display_order_requested_units());
+                ds.field("display_order_remaining_units", &self.display_order_remaining_units());
+                ds.field("has_display_company_supply", &self.has_display_company_supply());
+                ds.field("display_company_sector_id", &self.display_company_sector_id());
+                ds.field("display_company_faction_id", &self.display_company_faction_id());
+                ds.field("display_company_covered_market_ids", &self.display_company_covered_market_ids());
+                ds.field("display_company_maximum_commodities", &self.display_company_maximum_commodities());
+                ds.field("display_company_markets", &self.display_company_markets());
+                ds.field("display_company_classifications", &self.display_company_classifications());
                 ds.finish()
             }
         }
@@ -339480,6 +340714,22 @@ pub mod sxb {
             pub close_percentage: i32,
             pub close_step: i64,
             pub selected_order_id: Option<alloc::string::String>,
+            pub has_display_price_change: bool,
+            pub display_price_reference_raw: i64,
+            pub display_price_current_raw: i64,
+            pub has_display_return: bool,
+            pub display_return_pnl_minor_units: i64,
+            pub display_return_cost_minor_units: i64,
+            pub has_display_order_quantity: bool,
+            pub display_order_requested_units: i64,
+            pub display_order_remaining_units: i64,
+            pub has_display_company_supply: bool,
+            pub display_company_sector_id: Option<alloc::string::String>,
+            pub display_company_faction_id: Option<alloc::string::String>,
+            pub display_company_covered_market_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub display_company_maximum_commodities: i32,
+            pub display_company_markets: Option<alloc::vec::Vec<SxbSessionPresenterSupplyMarketV1T>>,
+            pub display_company_classifications: Option<alloc::vec::Vec<SxbSessionPresenterSupplyClassificationV1T>>,
         }
 
         impl Default for SxbOp150ProjectSessionPresenterRequestV1T {
@@ -339512,6 +340762,22 @@ pub mod sxb {
                     close_percentage: 0,
                     close_step: 0,
                     selected_order_id: None,
+                    has_display_price_change: false,
+                    display_price_reference_raw: 0,
+                    display_price_current_raw: 0,
+                    has_display_return: false,
+                    display_return_pnl_minor_units: 0,
+                    display_return_cost_minor_units: 0,
+                    has_display_order_quantity: false,
+                    display_order_requested_units: 0,
+                    display_order_remaining_units: 0,
+                    has_display_company_supply: false,
+                    display_company_sector_id: None,
+                    display_company_faction_id: None,
+                    display_company_covered_market_ids: None,
+                    display_company_maximum_commodities: 0,
+                    display_company_markets: None,
+                    display_company_classifications: None,
                 }
             }
         }
@@ -339568,6 +340834,32 @@ pub mod sxb {
                 let selected_order_id = self.selected_order_id.as_ref().map(|x|{
                     _fbb.create_string(x)
                 });
+                let has_display_price_change = self.has_display_price_change;
+                let display_price_reference_raw = self.display_price_reference_raw;
+                let display_price_current_raw = self.display_price_current_raw;
+                let has_display_return = self.has_display_return;
+                let display_return_pnl_minor_units = self.display_return_pnl_minor_units;
+                let display_return_cost_minor_units = self.display_return_cost_minor_units;
+                let has_display_order_quantity = self.has_display_order_quantity;
+                let display_order_requested_units = self.display_order_requested_units;
+                let display_order_remaining_units = self.display_order_remaining_units;
+                let has_display_company_supply = self.has_display_company_supply;
+                let display_company_sector_id = self.display_company_sector_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_company_faction_id = self.display_company_faction_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let display_company_covered_market_ids = self.display_company_covered_market_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let display_company_maximum_commodities = self.display_company_maximum_commodities;
+                let display_company_markets = self.display_company_markets.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let display_company_classifications = self.display_company_classifications.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
                 SxbOp150ProjectSessionPresenterRequestV1::create(_fbb, &SxbOp150ProjectSessionPresenterRequestV1Args{
                     schema_version,
                     expected_generation,
@@ -339596,6 +340888,22 @@ pub mod sxb {
                     close_percentage,
                     close_step,
                     selected_order_id,
+                    has_display_price_change,
+                    display_price_reference_raw,
+                    display_price_current_raw,
+                    has_display_return,
+                    display_return_pnl_minor_units,
+                    display_return_cost_minor_units,
+                    has_display_order_quantity,
+                    display_order_requested_units,
+                    display_order_remaining_units,
+                    has_display_company_supply,
+                    display_company_sector_id,
+                    display_company_faction_id,
+                    display_company_covered_market_ids,
+                    display_company_maximum_commodities,
+                    display_company_markets,
+                    display_company_classifications,
                 })
             }
         }
@@ -339708,6 +341016,15 @@ pub mod sxb {
             pub const VT_TICKET_CASH_RESERVATION_SHORTFALL_MINOR_UNITS: ::flatbuffers::VOffsetT = 180;
             pub const VT_ORDER_FACTS: ::flatbuffers::VOffsetT = 182;
             pub const VT_SELECTED_ACTIVE_ORDER_IDS: ::flatbuffers::VOffsetT = 184;
+            pub const VT_HAS_DISPLAY_PRICE_CHANGE_PERCENT: ::flatbuffers::VOffsetT = 186;
+            pub const VT_DISPLAY_PRICE_CHANGE_PERCENT_HUNDREDTHS: ::flatbuffers::VOffsetT = 188;
+            pub const VT_HAS_DISPLAY_RETURN_PERCENT: ::flatbuffers::VOffsetT = 190;
+            pub const VT_DISPLAY_RETURN_PERCENT_HUNDREDTHS: ::flatbuffers::VOffsetT = 192;
+            pub const VT_HAS_DISPLAY_ORDER_FILLED_UNITS: ::flatbuffers::VOffsetT = 194;
+            pub const VT_DISPLAY_ORDER_FILLED_UNITS: ::flatbuffers::VOffsetT = 196;
+            pub const VT_HAS_DISPLAY_COMPANY_SUPPLY: ::flatbuffers::VOffsetT = 198;
+            pub const VT_DISPLAY_COMPANY_SUPPLY_LABELS: ::flatbuffers::VOffsetT = 200;
+            pub const VT_DISPLAY_COMPANY_SUPPLY_OMITTED_COUNT: ::flatbuffers::VOffsetT = 202;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -339720,6 +341037,9 @@ pub mod sxb {
                 args: &'args SxbOp150ProjectSessionPresenterResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterResultV1<'bldr>> {
                 let mut builder = SxbOp150ProjectSessionPresenterResultV1Builder::new(_fbb);
+                builder.add_display_order_filled_units(args.display_order_filled_units);
+                builder.add_display_return_percent_hundredths(args.display_return_percent_hundredths);
+                builder.add_display_price_change_percent_hundredths(args.display_price_change_percent_hundredths);
                 builder.add_ticket_cash_reservation_shortfall_minor_units(args.ticket_cash_reservation_shortfall_minor_units);
                 builder.add_active_auto_batch_filled_units(args.active_auto_batch_filled_units);
                 builder.add_selected_trailing_stop_margin_return_percent_hundredths(args.selected_trailing_stop_margin_return_percent_hundredths);
@@ -339768,6 +341088,8 @@ pub mod sxb {
                 builder.add_exit_plan_price_from_percent_raw(args.exit_plan_price_from_percent_raw);
                 builder.add_selected_effective_leverage_scaled_8(args.selected_effective_leverage_scaled_8);
                 builder.add_selected_clean_mark_raw(args.selected_clean_mark_raw);
+                builder.add_display_company_supply_omitted_count(args.display_company_supply_omitted_count);
+                if let Some(x) = args.display_company_supply_labels { builder.add_display_company_supply_labels(x); }
                 if let Some(x) = args.selected_active_order_ids { builder.add_selected_active_order_ids(x); }
                 if let Some(x) = args.order_facts { builder.add_order_facts(x); }
                 if let Some(x) = args.active_auto_batch_order_ids { builder.add_active_auto_batch_order_ids(x); }
@@ -339780,6 +341102,10 @@ pub mod sxb {
                 builder.add_active_auto_batch_count(args.active_auto_batch_count);
                 builder.add_selected_active_order_count(args.selected_active_order_count);
                 if let Some(x) = args.position_aggregates { builder.add_position_aggregates(x); }
+                builder.add_has_display_company_supply(args.has_display_company_supply);
+                builder.add_has_display_order_filled_units(args.has_display_order_filled_units);
+                builder.add_has_display_return_percent(args.has_display_return_percent);
+                builder.add_has_display_price_change_percent(args.has_display_price_change_percent);
                 builder.add_has_selected_trailing_stop(args.has_selected_trailing_stop);
                 builder.add_has_selected_stop_loss(args.has_selected_stop_loss);
                 builder.add_has_selected_take_profit(args.has_selected_take_profit);
@@ -339916,6 +341242,17 @@ pub mod sxb {
                 let selected_active_order_ids = self.selected_active_order_ids().map(|x| {
                     x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
                 });
+                let has_display_price_change_percent = self.has_display_price_change_percent();
+                let display_price_change_percent_hundredths = self.display_price_change_percent_hundredths();
+                let has_display_return_percent = self.has_display_return_percent();
+                let display_return_percent_hundredths = self.display_return_percent_hundredths();
+                let has_display_order_filled_units = self.has_display_order_filled_units();
+                let display_order_filled_units = self.display_order_filled_units();
+                let has_display_company_supply = self.has_display_company_supply();
+                let display_company_supply_labels = self.display_company_supply_labels().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let display_company_supply_omitted_count = self.display_company_supply_omitted_count();
                 SxbOp150ProjectSessionPresenterResultV1T {
                     position_aggregates,
                     has_selected_clean_mark,
@@ -340008,6 +341345,15 @@ pub mod sxb {
                     ticket_cash_reservation_shortfall_minor_units,
                     order_facts,
                     selected_active_order_ids,
+                    has_display_price_change_percent,
+                    display_price_change_percent_hundredths,
+                    has_display_return_percent,
+                    display_return_percent_hundredths,
+                    has_display_order_filled_units,
+                    display_order_filled_units,
+                    has_display_company_supply,
+                    display_company_supply_labels,
+                    display_company_supply_omitted_count,
                 }
             }
 
@@ -340738,6 +342084,78 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ACTIVE_ORDER_IDS, None)}
             }
+
+            #[inline]
+            pub fn has_display_price_change_percent(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_PRICE_CHANGE_PERCENT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_price_change_percent_hundredths(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_PRICE_CHANGE_PERCENT_HUNDREDTHS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_display_return_percent(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_RETURN_PERCENT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_return_percent_hundredths(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_RETURN_PERCENT_HUNDREDTHS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_display_order_filled_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_ORDER_FILLED_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_order_filled_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_ORDER_FILLED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_display_company_supply(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_COMPANY_SUPPLY, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn display_company_supply_labels(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_COMPANY_SUPPLY_LABELS, None)}
+            }
+
+            #[inline]
+            pub fn display_company_supply_omitted_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_COMPANY_SUPPLY_OMITTED_COUNT, Some(0)).unwrap()}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp150ProjectSessionPresenterResultV1<'_> {
@@ -340837,6 +342255,15 @@ pub mod sxb {
                     .visit_field::<i64>("ticket_cash_reservation_shortfall_minor_units", Self::VT_TICKET_CASH_RESERVATION_SHORTFALL_MINOR_UNITS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1>>>>("order_facts", Self::VT_ORDER_FACTS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("selected_active_order_ids", Self::VT_SELECTED_ACTIVE_ORDER_IDS, false)?
+                    .visit_field::<bool>("has_display_price_change_percent", Self::VT_HAS_DISPLAY_PRICE_CHANGE_PERCENT, false)?
+                    .visit_field::<i64>("display_price_change_percent_hundredths", Self::VT_DISPLAY_PRICE_CHANGE_PERCENT_HUNDREDTHS, false)?
+                    .visit_field::<bool>("has_display_return_percent", Self::VT_HAS_DISPLAY_RETURN_PERCENT, false)?
+                    .visit_field::<i64>("display_return_percent_hundredths", Self::VT_DISPLAY_RETURN_PERCENT_HUNDREDTHS, false)?
+                    .visit_field::<bool>("has_display_order_filled_units", Self::VT_HAS_DISPLAY_ORDER_FILLED_UNITS, false)?
+                    .visit_field::<i64>("display_order_filled_units", Self::VT_DISPLAY_ORDER_FILLED_UNITS, false)?
+                    .visit_field::<bool>("has_display_company_supply", Self::VT_HAS_DISPLAY_COMPANY_SUPPLY, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("display_company_supply_labels", Self::VT_DISPLAY_COMPANY_SUPPLY_LABELS, false)?
+                    .visit_field::<u32>("display_company_supply_omitted_count", Self::VT_DISPLAY_COMPANY_SUPPLY_OMITTED_COUNT, false)?
                     .finish();
                 Ok(())
             }
@@ -340934,6 +342361,15 @@ pub mod sxb {
             pub ticket_cash_reservation_shortfall_minor_units: i64,
             pub order_facts: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1<'a>>>>>,
             pub selected_active_order_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub has_display_price_change_percent: bool,
+            pub display_price_change_percent_hundredths: i64,
+            pub has_display_return_percent: bool,
+            pub display_return_percent_hundredths: i64,
+            pub has_display_order_filled_units: bool,
+            pub display_order_filled_units: i64,
+            pub has_display_company_supply: bool,
+            pub display_company_supply_labels: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub display_company_supply_omitted_count: u32,
         }
 
         impl<'a> Default for SxbOp150ProjectSessionPresenterResultV1Args<'a> {
@@ -341031,6 +342467,15 @@ pub mod sxb {
                     ticket_cash_reservation_shortfall_minor_units: 0,
                     order_facts: None,
                     selected_active_order_ids: None,
+                    has_display_price_change_percent: false,
+                    display_price_change_percent_hundredths: 0,
+                    has_display_return_percent: false,
+                    display_return_percent_hundredths: 0,
+                    has_display_order_filled_units: false,
+                    display_order_filled_units: 0,
+                    has_display_company_supply: false,
+                    display_company_supply_labels: None,
+                    display_company_supply_omitted_count: 0,
                 }
             }
         }
@@ -341497,6 +342942,51 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_has_display_price_change_percent(&mut self, has_display_price_change_percent: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_PRICE_CHANGE_PERCENT, has_display_price_change_percent, false);
+            }
+
+            #[inline]
+            pub fn add_display_price_change_percent_hundredths(&mut self, display_price_change_percent_hundredths: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_PRICE_CHANGE_PERCENT_HUNDREDTHS, display_price_change_percent_hundredths, 0);
+            }
+
+            #[inline]
+            pub fn add_has_display_return_percent(&mut self, has_display_return_percent: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_RETURN_PERCENT, has_display_return_percent, false);
+            }
+
+            #[inline]
+            pub fn add_display_return_percent_hundredths(&mut self, display_return_percent_hundredths: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_RETURN_PERCENT_HUNDREDTHS, display_return_percent_hundredths, 0);
+            }
+
+            #[inline]
+            pub fn add_has_display_order_filled_units(&mut self, has_display_order_filled_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_ORDER_FILLED_UNITS, has_display_order_filled_units, false);
+            }
+
+            #[inline]
+            pub fn add_display_order_filled_units(&mut self, display_order_filled_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_ORDER_FILLED_UNITS, display_order_filled_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_display_company_supply(&mut self, has_display_company_supply: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_DISPLAY_COMPANY_SUPPLY, has_display_company_supply, false);
+            }
+
+            #[inline]
+            pub fn add_display_company_supply_labels(&mut self, display_company_supply_labels: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_COMPANY_SUPPLY_LABELS, display_company_supply_labels);
+            }
+
+            #[inline]
+            pub fn add_display_company_supply_omitted_count(&mut self, display_company_supply_omitted_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DISPLAY_COMPANY_SUPPLY_OMITTED_COUNT, display_company_supply_omitted_count, 0);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp150ProjectSessionPresenterResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp150ProjectSessionPresenterResultV1Builder {
@@ -341606,6 +343096,15 @@ pub mod sxb {
                 ds.field("ticket_cash_reservation_shortfall_minor_units", &self.ticket_cash_reservation_shortfall_minor_units());
                 ds.field("order_facts", &self.order_facts());
                 ds.field("selected_active_order_ids", &self.selected_active_order_ids());
+                ds.field("has_display_price_change_percent", &self.has_display_price_change_percent());
+                ds.field("display_price_change_percent_hundredths", &self.display_price_change_percent_hundredths());
+                ds.field("has_display_return_percent", &self.has_display_return_percent());
+                ds.field("display_return_percent_hundredths", &self.display_return_percent_hundredths());
+                ds.field("has_display_order_filled_units", &self.has_display_order_filled_units());
+                ds.field("display_order_filled_units", &self.display_order_filled_units());
+                ds.field("has_display_company_supply", &self.has_display_company_supply());
+                ds.field("display_company_supply_labels", &self.display_company_supply_labels());
+                ds.field("display_company_supply_omitted_count", &self.display_company_supply_omitted_count());
                 ds.finish()
             }
         }
@@ -341704,6 +343203,15 @@ pub mod sxb {
             pub ticket_cash_reservation_shortfall_minor_units: i64,
             pub order_facts: Option<alloc::vec::Vec<SxbSessionPresenterOrderFactV1T>>,
             pub selected_active_order_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub has_display_price_change_percent: bool,
+            pub display_price_change_percent_hundredths: i64,
+            pub has_display_return_percent: bool,
+            pub display_return_percent_hundredths: i64,
+            pub has_display_order_filled_units: bool,
+            pub display_order_filled_units: i64,
+            pub has_display_company_supply: bool,
+            pub display_company_supply_labels: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub display_company_supply_omitted_count: u32,
         }
 
         impl Default for SxbOp150ProjectSessionPresenterResultV1T {
@@ -341800,6 +343308,15 @@ pub mod sxb {
                     ticket_cash_reservation_shortfall_minor_units: 0,
                     order_facts: None,
                     selected_active_order_ids: None,
+                    has_display_price_change_percent: false,
+                    display_price_change_percent_hundredths: 0,
+                    has_display_return_percent: false,
+                    display_return_percent_hundredths: 0,
+                    has_display_order_filled_units: false,
+                    display_order_filled_units: 0,
+                    has_display_company_supply: false,
+                    display_company_supply_labels: None,
+                    display_company_supply_omitted_count: 0,
                 }
             }
         }
@@ -341910,6 +343427,17 @@ pub mod sxb {
                 let selected_active_order_ids = self.selected_active_order_ids.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
                 });
+                let has_display_price_change_percent = self.has_display_price_change_percent;
+                let display_price_change_percent_hundredths = self.display_price_change_percent_hundredths;
+                let has_display_return_percent = self.has_display_return_percent;
+                let display_return_percent_hundredths = self.display_return_percent_hundredths;
+                let has_display_order_filled_units = self.has_display_order_filled_units;
+                let display_order_filled_units = self.display_order_filled_units;
+                let has_display_company_supply = self.has_display_company_supply;
+                let display_company_supply_labels = self.display_company_supply_labels.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let display_company_supply_omitted_count = self.display_company_supply_omitted_count;
                 SxbOp150ProjectSessionPresenterResultV1::create(_fbb, &SxbOp150ProjectSessionPresenterResultV1Args{
                     position_aggregates,
                     has_selected_clean_mark,
@@ -342002,6 +343530,15 @@ pub mod sxb {
                     ticket_cash_reservation_shortfall_minor_units,
                     order_facts,
                     selected_active_order_ids,
+                    has_display_price_change_percent,
+                    display_price_change_percent_hundredths,
+                    has_display_return_percent,
+                    display_return_percent_hundredths,
+                    has_display_order_filled_units,
+                    display_order_filled_units,
+                    has_display_company_supply,
+                    display_company_supply_labels,
+                    display_company_supply_omitted_count,
                 })
             }
         }

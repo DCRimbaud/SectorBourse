@@ -1359,10 +1359,7 @@ public final class TradingWorkstationProductionSceneV1 {
 
   private static TradingFormContentV1 companySideContent(ActionPortV1 actions) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
-    blocks.add(formText("公司行动与分红"));
-    blocks.add(formText("分红公告 科尔文材料集团 每股 0.12 cr"));
-    blocks.add(formText("权益记录 应收 100 股 12.00 cr"));
-    blocks.add(formText("当前支付 待支付 12.00 cr"));
+    blocks.add(formText("公司行动"));
     blocks.add(
         TradingFormContentV1.row(
             30,
@@ -1374,22 +1371,6 @@ public final class TradingWorkstationProductionSceneV1 {
                 true,
                 "sxb.company.migration.review",
                 actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction(
-                "sxb.dividend.pay:claim-1",
-                "支付 12.00 cr",
-                true,
-                "sxb.dividend.pay:claim-1",
-                actions)));
-    blocks.add(
-        TradingFormContentV1.row(
-            30,
-            4,
-            formAction("sxb.dividend.confirm", "确认支付", true, "sxb.dividend.confirm", actions),
-            formAction("sxb.dividend.cancel", "取消", true, "sxb.dividend.cancel", actions)));
     return new TradingFormContentV1(blocks).withDataChainSurface("company");
   }
 

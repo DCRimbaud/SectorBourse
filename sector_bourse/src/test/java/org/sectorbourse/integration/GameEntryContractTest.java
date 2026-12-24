@@ -289,7 +289,6 @@ class GameEntryContractTest {
             dialog,
             "private void openCustomPriceDialog(CashOrderTicketFactoryV1.TicketType ticketType)");
     String route = methodBody(dialog, "private boolean routeLegacyStockDialogToNativeTicket(");
-    String commodityDialog = methodBody(dialog, "private void openCommodityQuantityEditor()");
 
     assertTrue(quantityDialog.contains("routeLegacyStockDialogToNativeTicket(ticketType, false)"));
     assertTrue(priceDialog.contains("routeLegacyStockDialogToNativeTicket(ticketType, true)"));
@@ -302,7 +301,9 @@ class GameEntryContractTest {
     assertTrue(route.contains("openNumericInput(NumericInputTarget.QUANTITY)"));
     assertTrue(route.contains("openNumericInput(NumericInputTarget.PRICE)"));
     assertTrue(route.contains("workstationInspectorOpen = true"));
-    assertTrue(commodityDialog.contains("if (session.stockOnlyProductScope)"));
+    assertFalse(dialog.contains("openCommodityQuantityEditor"));
+    assertFalse(dialog.contains("OPTION_COMMODITY_PREVIEW_OPEN"));
+    assertFalse(dialog.contains("OPTION_COMMODITY_PREVIEW_CLOSE"));
   }
 
   @Test
@@ -356,7 +357,7 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("drawCandleChart("));
     assertTrue(dialog.contains("CANDLE_BATCH_DIRECTIONS"));
     assertTrue(dialog.contains("for (int direction : CANDLE_BATCH_DIRECTIONS)"));
-    assertTrue(dialog.contains("PriceChartProjectedSeriesV1.project("));
+    assertTrue(dialog.contains("PriceChartProjectedSeriesV1.projectWithExtremes("));
     assertTrue(dialog.contains("visibleCandles.size() == 1"));
     assertTrue(
         dialog.contains(
@@ -370,8 +371,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("event.isCtrlDown()"));
     assertTrue(dialog.contains("event.isShiftDown()"));
     assertTrue(dialog.contains("Mouse.getDX()"));
-    assertTrue(dialog.contains("zoomAt(xAnchor, wheel > 0)"));
-    assertTrue(dialog.contains("chartPriceRange(renderSeries)"));
+    assertTrue(dialog.contains("priceChartUiRoot.dispatchInput(wheel)"));
+    assertTrue(dialog.contains("chartPriceRange(series)"));
     assertTrue(dialog.contains("PriceChartBarGeometryV1.spacing(chartWidth, candles.size())"));
     assertTrue(dialog.contains("PriceChartBarGeometryV1.candleBodyWidth(spacing)"));
     assertTrue(dialog.contains("PriceChartBarGeometryV1.centerX("));
@@ -431,7 +432,7 @@ class GameEntryContractTest {
     assertTrue(
         dialog.contains(
             "fitWorkstationTextLines(label, text, Math.max(1f, width - 2f), maximumLines)"));
-    assertTrue(dialog.contains("PriceChartProjectedSeriesV1.project("));
+    assertTrue(dialog.contains("PriceChartProjectedSeriesV1.projectWithExtremes("));
     assertTrue(dialog.contains("PriceChartRenderSeriesV1.buildVisible("));
     assertTrue(dialog.contains("renderMinimumRaw()"));
     assertTrue(dialog.contains("refreshChartPriceAxisLabels()"));
@@ -1267,7 +1268,7 @@ class GameEntryContractTest {
   }
 
   @Test
-  void terminalWiresCommodityPreviewAndCashSettlementCommands() throws IOException {
+  void terminalRemovesCommodityPreviewAndCashSettlementCommands() throws IOException {
     String launcher =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
@@ -1279,18 +1280,20 @@ class GameEntryContractTest {
     String english = read("src/main/resources/data/config/sector_bourse/i18n/en-US/ui.json");
     String chinese = read("src/main/resources/data/config/sector_bourse/i18n/zh-Hans/ui.json");
 
-    assertTrue(launcher.contains("SectorBourseModPlugin.previewCommodityOpen("));
-    assertTrue(launcher.contains("SectorBourseModPlugin.previewCommodityClose("));
-    assertTrue(launcher.contains("SectorBourseModPlugin.openCommodityPosition("));
-    assertTrue(launcher.contains("SectorBourseModPlugin.closeCommodityPosition("));
-    assertTrue(launcher.contains("SectorBourseModPlugin.readCommodityBook("));
-    assertTrue(dialog.contains("OPTION_COMMODITY_PREVIEW_OPEN"));
-    assertTrue(dialog.contains("OPTION_COMMODITY_PREVIEW_CLOSE"));
-    assertTrue(dialog.contains("commandProvider.previewCommodityOpen("));
-    assertTrue(dialog.contains("commandProvider.previewCommodityClose("));
-    assertTrue(dialog.contains("commandProvider.openCommodityPosition("));
-    assertTrue(dialog.contains("commandProvider.closeCommodityPosition("));
-    assertTrue(dialog.contains("commandProvider.readCommodityBook("));
+    assertFalse(launcher.contains("previewCommodityOpen("));
+    assertFalse(launcher.contains("previewCommodityClose("));
+    assertFalse(launcher.contains("openCommodityPosition("));
+    assertFalse(launcher.contains("closeCommodityPosition("));
+    assertFalse(launcher.contains("readCommodityBook("));
+    assertFalse(dialog.contains("OPTION_COMMODITY_PREVIEW_OPEN"));
+    assertFalse(dialog.contains("OPTION_COMMODITY_PREVIEW_CLOSE"));
+    assertFalse(dialog.contains("previewCommodityOpen("));
+    assertFalse(dialog.contains("previewCommodityClose("));
+    assertFalse(dialog.contains("openCommodityPosition("));
+    assertFalse(dialog.contains("closeCommodityPosition("));
+    assertFalse(dialog.contains("readCommodityBook("));
+    assertFalse(dialog.contains("ProductQuoteUiProvider"));
+    assertFalse(dialog.contains("DividendUiProvider"));
     assertTrue(english.contains("\"sxb.ui.commodity.preview_open\""));
     assertTrue(chinese.contains("\"sxb.ui.commodity.preview_close\""));
   }
@@ -2691,10 +2694,13 @@ class GameEntryContractTest {
                 + "TradingTerminalDialogPlugin.java");
 
     assertTrue(dialog.contains("instrumentBusinessTitle(instrumentId)"));
-    assertTrue(dialog.contains("snapshot.get().classification().results()"));
-    assertTrue(dialog.contains("EconomyClassificationStatusV1.CLASSIFIED"));
-    assertTrue(dialog.contains("sourceIndustry.supplyCommodityIds()"));
-    assertTrue(dialog.contains("commodity.displayName()"));
+    assertTrue(dialog.contains("request.hasDisplayCompanySupply = true"));
+    assertTrue(dialog.contains("request.displayCompanySectorId"));
+    assertTrue(dialog.contains("request.displayCompanyMarkets"));
+    assertTrue(dialog.contains("request.displayCompanyClassifications"));
+    assertTrue(dialog.contains("projected.displayCompanySupplyLabels"));
+    assertFalse(dialog.contains("commodity.illegal() || !commodity.supplyLegal()"));
+    assertFalse(dialog.contains("saturatedAdd("));
     assertTrue(dialog.contains("name + \" - \" + sector"));
     assertFalse(dialog.contains("综合商品、服务"));
   }
@@ -2724,12 +2730,14 @@ class GameEntryContractTest {
     assertTrue(supply.contains("sxb.ui.company.supply_unavailable"));
     assertTrue(supply.contains("sxb.ui.company.supply_none"));
     assertTrue(supply.contains("sxb.ui.company.supply_commodities"));
-    assertTrue(summary.contains("snapshot.get().classification().results()"));
-    assertTrue(summary.contains("sourceIndustry.supplyCommodityIds()"));
-    assertTrue(summary.contains("commodity.illegal() || !commodity.supplyLegal()"));
-    assertTrue(summary.contains("commodity.displayName() == null"));
-    assertFalse(summary.contains("? commodity.id()"));
-    assertTrue(summary.contains("ordered.size() - shown"));
+    assertTrue(summary.contains("hasDisplayCompanySupply = true"));
+    assertTrue(summary.contains("displayCompanyMarkets"));
+    assertTrue(summary.contains("displayCompanyClassifications"));
+    assertTrue(summary.contains("displayCompanySupplyLabels"));
+    assertTrue(summary.contains("displayCompanySupplyOmittedCount"));
+    assertFalse(summary.contains("commodity.illegal() || !commodity.supplyLegal()"));
+    assertFalse(summary.contains("Collections.sort("));
+    assertFalse(summary.contains("saturatedAdd("));
     assertTrue(summary.contains("sxb.ui.company.supply_more"));
     assertTrue(preview.contains("\"行业与主要供给商品\""));
     assertTrue(preview.contains("主要供给商品 铁矿石"));
@@ -2827,23 +2835,42 @@ class GameEntryContractTest {
   }
 
   @Test
-  void chartHeaderFollowsTheVisibleWindowAndUsesAxisSpecificWheelAndDrag() throws IOException {
+  void stockChartUsesRetainedVisibleWindowAndAxisSpecificWheelDispatch() throws IOException {
     String dialog =
         read(
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
+    String framework =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/framework/"
+                + "PriceChartCanvasV1.java");
+    String inputMapper =
+        read(
+            "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
+                + "StarsectorUiInputMapperV1.java");
     String chart = methodBody(dialog, "private void buildWorkstationPriceChart(");
+    String stockChart = methodBody(dialog, "private void buildStockPriceChart(");
     String axis = methodBody(dialog, "private List<LabelAPI> buildChartAxisLabels(");
-    String scroll = methodBody(dialog, "private boolean handleChartScroll(");
+    String wheel = methodBody(dialog, "private boolean dispatchStockPriceChartWheel(");
 
-    assertTrue(chart.contains("visibleCandles.get(visibleCandles.size() - 1)"));
+    assertTrue(chart.contains("buildStockPriceChart(x, y, width, height)"));
+    assertTrue(
+        stockChart.contains("stockPriceChartBuilder(instrumentId, actions, watchlistAction)"));
+    assertTrue(stockChart.contains(".candles(candles)"));
+    assertTrue(stockChart.contains("PriceChartOverlayProjectionV1.project("));
+    assertTrue(
+        framework.contains(
+            "PriceChartProjectedSeriesV1.CandleV1 headerCandle = visible.get(selected);"));
     assertTrue(axis.contains("float tickCenter = plotLeft + plotWidth * progress;"));
-    assertTrue(scroll.contains("boolean control = chartControlDown(event)"));
-    assertTrue(scroll.contains("boolean shift = chartShiftDown(event)"));
-    assertTrue(scroll.contains("if (control)"));
-    assertTrue(scroll.contains("} else if (shift) {"));
-    assertTrue(scroll.replaceAll("\\s+", "").contains("chartPriceViewport.zoomAt("));
-    assertFalse(scroll.contains("!event.isCtrlDown()"));
+    assertTrue(wheel.contains("StarsectorUiInputMapperV1.wheel(event, position)"));
+    assertTrue(wheel.contains("priceChartUiRoot.dispatchInput(wheel)"));
+    assertTrue(inputMapper.contains("event.isShiftDown()"));
+    assertTrue(inputMapper.contains("event.isCtrlDown()"));
+    assertTrue(
+        framework.contains(
+            "boolean control = event.hasModifier(UiInputEventV1.MODIFIER_CONTROL);"));
+    assertTrue(
+        framework.contains("boolean shift = event.hasModifier(UiInputEventV1.MODIFIER_SHIFT);"));
     assertFalse(dialog.contains("handleChartNavigationKey("));
     assertTrue(dialog.contains("Ctrl+wheel"));
   }
@@ -3146,7 +3173,6 @@ class GameEntryContractTest {
     String companyRender = methodBody(dialog, "private void renderCompanySidePanel(");
     String companyContent =
         methodBody(dialog, "private TradingFormContentV1 companySidePanelContent(");
-    String dividends = methodBody(dialog, "private void appendDividendSideBlocks(");
     String diagnosticsRender = methodBody(dialog, "private void renderDiagnosticsSidePanel(");
     String diagnosticsContent =
         methodBody(dialog, "private TradingFormContentV1 diagnosticsSidePanelContent(");
@@ -3157,18 +3183,13 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("new TradingPanelViewV1("));
     assertFalse(companyRender.contains("TooltipMakerAPI"));
     assertTrue(companyContent.contains("appendSelectedCompanySideSummary("));
-    assertTrue(companyContent.contains("appendDividendSideBlocks("));
+    assertTrue(companyContent.contains("sxb.ui.dividend.auto.note"));
     assertTrue(companyContent.contains("sxb.ui.company.catalog_trade_unavailable"));
-    assertTrue(dividends.contains("limited(projection.actions(), 4)"));
-    assertTrue(dividends.contains("limited(projection.claims(), 4)"));
-    assertTrue(dividends.contains("limited(projection.paymentItems(), 4)"));
-    assertTrue(dividends.contains("sxb.ui.risk.more"));
-    assertTrue(dividends.contains("OPTION_DIVIDEND_CONFIRM"));
-    assertTrue(dividends.contains("OPTION_DIVIDEND_CANCEL"));
-    assertTrue(dividends.contains("OPTION_DIVIDEND_PAY_PREFIX"));
-    assertTrue(dividends.contains("TradingFormContentV1.row("));
-    assertFalse(dividends.contains("hasWorkstationRoom("));
-    assertFalse(dividends.contains("addWorkstationButton("));
+    assertFalse(dialog.contains("appendDividendSideBlocks("));
+    assertFalse(dialog.contains("OPTION_DIVIDEND_CONFIRM"));
+    assertFalse(dialog.contains("OPTION_DIVIDEND_CANCEL"));
+    assertFalse(dialog.contains("OPTION_DIVIDEND_PAY_PREFIX"));
+    assertFalse(dialog.contains("dividendCommandPort"));
     assertTrue(
         diagnosticsRender.contains(
             "buildTradingPanelView(width, height, diagnosticsSidePanelContent(), 8, 5)"));

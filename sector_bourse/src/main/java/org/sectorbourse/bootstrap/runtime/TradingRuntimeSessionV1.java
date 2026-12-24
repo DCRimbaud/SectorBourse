@@ -297,6 +297,54 @@ public interface TradingRuntimeSessionV1
     public int exitPlanQuantityPercentage;
     public long stopTriggerDiscountBps;
     public String selectedOrderId;
+    public boolean hasDisplayPriceChange;
+    public long displayPriceReferenceRaw;
+    public long displayPriceCurrentRaw;
+    public boolean hasDisplayReturn;
+    public long displayReturnPnlMinorUnits;
+    public long displayReturnCostMinorUnits;
+    public boolean hasDisplayOrderQuantity;
+    public long displayOrderRequestedUnits;
+    public long displayOrderRemainingUnits;
+    public boolean hasDisplayCompanySupply;
+    public String displayCompanySectorId = "";
+    public String displayCompanyFactionId = "";
+    public List<String> displayCompanyCoveredMarketIds = Collections.emptyList();
+    public int displayCompanyMaximumCommodities;
+    public List<SupplyMarketV1> displayCompanyMarkets = Collections.emptyList();
+    public List<SupplyClassificationV1> displayCompanyClassifications = Collections.emptyList();
+  }
+
+  /** 公司行业供给投影使用的市场商品原始观察行。 */
+  final class SupplyCommodityV1 {
+    public String commodityId = "";
+    public String displayName = "";
+    public long availableUnits;
+    public long maxSupplyUnits;
+    public boolean illegal;
+    public boolean supplyLegal;
+  }
+
+  /** 公司行业供给投影使用的市场工业供给引用。 */
+  final class SupplyIndustryV1 {
+    public String industryId = "";
+    public List<String> supplyCommodityIds = Collections.emptyList();
+  }
+
+  /** 公司行业供给投影使用的市场原始观察。 */
+  final class SupplyMarketV1 {
+    public String marketId = "";
+    public List<SupplyIndustryV1> industries = Collections.emptyList();
+    public List<SupplyCommodityV1> commodities = Collections.emptyList();
+  }
+
+  /** 公司行业供给投影使用的语义分类结果。 */
+  final class SupplyClassificationV1 {
+    public boolean classified;
+    public String sectorId = "";
+    public String marketId = "";
+    public String normalizedFactionId = "";
+    public String industryId = "";
   }
 
   /** 单个标的的已提交持仓聚合与平均成本投影。 */
@@ -417,6 +465,15 @@ public interface TradingRuntimeSessionV1
     public int diagnosticDelistingMarketCount;
     public int diagnosticSettledMarketCount;
     public int diagnosticOtherMarketCount;
+    public boolean hasDisplayPriceChangePercent;
+    public long displayPriceChangePercentHundredths;
+    public boolean hasDisplayReturnPercent;
+    public long displayReturnPercentHundredths;
+    public boolean hasDisplayOrderFilledUnits;
+    public long displayOrderFilledUnits;
+    public boolean hasDisplayCompanySupply;
+    public List<String> displayCompanySupplyLabels = Collections.emptyList();
+    public int displayCompanySupplyOmittedCount;
   }
 
   /** 单个市场的周期与当日收益、语义色及市值投影。 */

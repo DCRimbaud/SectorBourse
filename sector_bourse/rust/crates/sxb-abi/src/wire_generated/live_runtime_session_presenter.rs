@@ -17,6 +17,89 @@ mod _wire_generated_bindings {
     use std::collections::{BTreeMap, BTreeSet};
     use sxb_protocol::generated::sxb::protocol as wire;
 
+    pub(crate) fn decode_sxb_session_presenter_supply_commodity(
+        source: &wire::SxbSessionPresenterSupplyCommodityV1T,
+    ) -> Result<SupplyCommodity, String> {
+        let field_commodity_id_wire = source.commodity_id.as_ref().ok_or_else(|| "missing required field commodity_id".to_owned())?;
+        let field_commodity_id = field_commodity_id_wire.clone();
+        let field_display_name_wire = source.display_name.as_ref().ok_or_else(|| "missing required field display_name".to_owned())?;
+        let field_display_name = field_display_name_wire.clone();
+        let field_available_units = source.available_units;
+        let field_max_supply_units = source.max_supply_units;
+        let field_illegal = source.illegal;
+        let field_supply_legal = source.supply_legal;
+        Ok(SupplyCommodity {
+            commodity_id: field_commodity_id,
+            display_name: field_display_name,
+            available_units: field_available_units,
+            max_supply_units: field_max_supply_units,
+            illegal: field_illegal,
+            supply_legal: field_supply_legal,
+        })
+    }
+
+    pub(crate) fn decode_sxb_session_presenter_supply_industry(
+        source: &wire::SxbSessionPresenterSupplyIndustryV1T,
+    ) -> Result<SupplyIndustry, String> {
+        let field_industry_id_wire = source.industry_id.as_ref().ok_or_else(|| "missing required field industry_id".to_owned())?;
+        let field_industry_id = field_industry_id_wire.clone();
+        let field_supply_commodity_ids_wire = source.supply_commodity_ids.as_ref().ok_or_else(|| "missing required field supply_commodity_ids".to_owned())?;
+        let mut field_supply_commodity_ids = Vec::with_capacity(field_supply_commodity_ids_wire.len());
+        for field_supply_commodity_ids_item in field_supply_commodity_ids_wire {
+            let field_supply_commodity_ids_value = field_supply_commodity_ids_item.clone();
+            field_supply_commodity_ids.push(field_supply_commodity_ids_value);
+        }
+        Ok(SupplyIndustry {
+            industry_id: field_industry_id,
+            supply_commodity_ids: field_supply_commodity_ids,
+        })
+    }
+
+    pub(crate) fn decode_sxb_session_presenter_supply_market(
+        source: &wire::SxbSessionPresenterSupplyMarketV1T,
+    ) -> Result<SupplyMarket, String> {
+        let field_market_id_wire = source.market_id.as_ref().ok_or_else(|| "missing required field market_id".to_owned())?;
+        let field_market_id = field_market_id_wire.clone();
+        let field_industries_wire = source.industries.as_ref().ok_or_else(|| "missing required field industries".to_owned())?;
+        let mut field_industries = Vec::with_capacity(field_industries_wire.len());
+        for field_industries_item in field_industries_wire {
+            let field_industries_value = decode_sxb_session_presenter_supply_industry(field_industries_item)?;
+            field_industries.push(field_industries_value);
+        }
+        let field_commodities_wire = source.commodities.as_ref().ok_or_else(|| "missing required field commodities".to_owned())?;
+        let mut field_commodities = Vec::with_capacity(field_commodities_wire.len());
+        for field_commodities_item in field_commodities_wire {
+            let field_commodities_value = decode_sxb_session_presenter_supply_commodity(field_commodities_item)?;
+            field_commodities.push(field_commodities_value);
+        }
+        Ok(SupplyMarket {
+            market_id: field_market_id,
+            industries: field_industries,
+            commodities: field_commodities,
+        })
+    }
+
+    pub(crate) fn decode_sxb_session_presenter_supply_classification(
+        source: &wire::SxbSessionPresenterSupplyClassificationV1T,
+    ) -> Result<SupplyClassification, String> {
+        let field_classified = source.classified;
+        let field_sector_id_wire = source.sector_id.as_ref().ok_or_else(|| "missing required field sector_id".to_owned())?;
+        let field_sector_id = field_sector_id_wire.clone();
+        let field_market_id_wire = source.market_id.as_ref().ok_or_else(|| "missing required field market_id".to_owned())?;
+        let field_market_id = field_market_id_wire.clone();
+        let field_normalized_faction_id_wire = source.normalized_faction_id.as_ref().ok_or_else(|| "missing required field normalized_faction_id".to_owned())?;
+        let field_normalized_faction_id = field_normalized_faction_id_wire.clone();
+        let field_industry_id_wire = source.industry_id.as_ref().ok_or_else(|| "missing required field industry_id".to_owned())?;
+        let field_industry_id = field_industry_id_wire.clone();
+        Ok(SupplyClassification {
+            classified: field_classified,
+            sector_id: field_sector_id,
+            market_id: field_market_id,
+            normalized_faction_id: field_normalized_faction_id,
+            industry_id: field_industry_id,
+        })
+    }
+
     pub(crate) fn encode_sxb_session_presenter_position_aggregate(
         source: PositionAggregate,
     ) -> Result<wire::SxbSessionPresenterPositionAggregateV1T, String> {
@@ -121,6 +204,39 @@ mod _wire_generated_bindings {
             let field_selected_order_id_value = field_selected_order_id_wire.clone();
             Some(field_selected_order_id_value)
         } else { None };
+        let field_has_display_price_change = source.has_display_price_change;
+        let field_display_price_reference_raw = source.display_price_reference_raw;
+        let field_display_price_current_raw = source.display_price_current_raw;
+        let field_has_display_return = source.has_display_return;
+        let field_display_return_pnl_minor_units = source.display_return_pnl_minor_units;
+        let field_display_return_cost_minor_units = source.display_return_cost_minor_units;
+        let field_has_display_order_quantity = source.has_display_order_quantity;
+        let field_display_order_requested_units = source.display_order_requested_units;
+        let field_display_order_remaining_units = source.display_order_remaining_units;
+        let field_has_display_company_supply = source.has_display_company_supply;
+        let field_display_company_sector_id_wire = source.display_company_sector_id.as_ref().ok_or_else(|| "missing required field display_company_sector_id".to_owned())?;
+        let field_display_company_sector_id = field_display_company_sector_id_wire.clone();
+        let field_display_company_faction_id_wire = source.display_company_faction_id.as_ref().ok_or_else(|| "missing required field display_company_faction_id".to_owned())?;
+        let field_display_company_faction_id = field_display_company_faction_id_wire.clone();
+        let field_display_company_covered_market_ids_wire = source.display_company_covered_market_ids.as_ref().ok_or_else(|| "missing required field display_company_covered_market_ids".to_owned())?;
+        let mut field_display_company_covered_market_ids = Vec::with_capacity(field_display_company_covered_market_ids_wire.len());
+        for field_display_company_covered_market_ids_item in field_display_company_covered_market_ids_wire {
+            let field_display_company_covered_market_ids_value = field_display_company_covered_market_ids_item.clone();
+            field_display_company_covered_market_ids.push(field_display_company_covered_market_ids_value);
+        }
+        let field_display_company_maximum_commodities = source.display_company_maximum_commodities;
+        let field_display_company_markets_wire = source.display_company_markets.as_ref().ok_or_else(|| "missing required field display_company_markets".to_owned())?;
+        let mut field_display_company_markets = Vec::with_capacity(field_display_company_markets_wire.len());
+        for field_display_company_markets_item in field_display_company_markets_wire {
+            let field_display_company_markets_value = decode_sxb_session_presenter_supply_market(field_display_company_markets_item)?;
+            field_display_company_markets.push(field_display_company_markets_value);
+        }
+        let field_display_company_classifications_wire = source.display_company_classifications.as_ref().ok_or_else(|| "missing required field display_company_classifications".to_owned())?;
+        let mut field_display_company_classifications = Vec::with_capacity(field_display_company_classifications_wire.len());
+        for field_display_company_classifications_item in field_display_company_classifications_wire {
+            let field_display_company_classifications_value = decode_sxb_session_presenter_supply_classification(field_display_company_classifications_item)?;
+            field_display_company_classifications.push(field_display_company_classifications_value);
+        }
         Ok(PresenterRequest {
             schema_version: field_schema_version,
             expected_generation: field_expected_generation,
@@ -149,6 +265,22 @@ mod _wire_generated_bindings {
             close_percentage: field_close_percentage,
             close_step: field_close_step,
             selected_order_id: field_selected_order_id,
+            has_display_price_change: field_has_display_price_change,
+            display_price_reference_raw: field_display_price_reference_raw,
+            display_price_current_raw: field_display_price_current_raw,
+            has_display_return: field_has_display_return,
+            display_return_pnl_minor_units: field_display_return_pnl_minor_units,
+            display_return_cost_minor_units: field_display_return_cost_minor_units,
+            has_display_order_quantity: field_has_display_order_quantity,
+            display_order_requested_units: field_display_order_requested_units,
+            display_order_remaining_units: field_display_order_remaining_units,
+            has_display_company_supply: field_has_display_company_supply,
+            display_company_sector_id: field_display_company_sector_id,
+            display_company_faction_id: field_display_company_faction_id,
+            display_company_covered_market_ids: field_display_company_covered_market_ids,
+            display_company_maximum_commodities: field_display_company_maximum_commodities,
+            display_company_markets: field_display_company_markets,
+            display_company_classifications: field_display_company_classifications,
         })
     }
 
@@ -358,6 +490,29 @@ mod _wire_generated_bindings {
         output.diagnostic_settled_market_count = value_diagnostic_settled_market_count;
         let value_diagnostic_other_market_count = source.diagnostic_other_market_count;
         output.diagnostic_other_market_count = value_diagnostic_other_market_count;
+        let value_has_display_price_change_percent = source.has_display_price_change_percent;
+        output.has_display_price_change_percent = value_has_display_price_change_percent;
+        let value_display_price_change_percent_hundredths = source.display_price_change_percent_hundredths;
+        output.display_price_change_percent_hundredths = value_display_price_change_percent_hundredths;
+        let value_has_display_return_percent = source.has_display_return_percent;
+        output.has_display_return_percent = value_has_display_return_percent;
+        let value_display_return_percent_hundredths = source.display_return_percent_hundredths;
+        output.display_return_percent_hundredths = value_display_return_percent_hundredths;
+        let value_has_display_order_filled_units = source.has_display_order_filled_units;
+        output.has_display_order_filled_units = value_has_display_order_filled_units;
+        let value_display_order_filled_units = source.display_order_filled_units;
+        output.display_order_filled_units = value_display_order_filled_units;
+        let value_has_display_company_supply = source.has_display_company_supply;
+        output.has_display_company_supply = value_has_display_company_supply;
+        let mut value_display_company_supply_labels_wire = Vec::with_capacity(source.display_company_supply_labels.len());
+        for value_display_company_supply_labels_item in source.display_company_supply_labels {
+            let value_display_company_supply_labels_value = value_display_company_supply_labels_item.to_owned();
+            value_display_company_supply_labels_wire.push(value_display_company_supply_labels_value);
+        }
+        let value_display_company_supply_labels = value_display_company_supply_labels_wire;
+        output.display_company_supply_labels = Some(value_display_company_supply_labels);
+        let value_display_company_supply_omitted_count = source.display_company_supply_omitted_count;
+        output.display_company_supply_omitted_count = value_display_company_supply_omitted_count;
         Ok(output)
     }
 

@@ -133,6 +133,18 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
   public int selectedActiveOrderIdsLength() { int o = __offset(184); return o != 0 ? __vector_len(o) : 0; }
   public StringVector selectedActiveOrderIdsVector() { return selectedActiveOrderIdsVector(new StringVector()); }
   public StringVector selectedActiveOrderIdsVector(StringVector obj) { int o = __offset(184); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public boolean hasDisplayPriceChangePercent() { int o = __offset(186); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long displayPriceChangePercentHundredths() { int o = __offset(188); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasDisplayReturnPercent() { int o = __offset(190); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long displayReturnPercentHundredths() { int o = __offset(192); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasDisplayOrderFilledUnits() { int o = __offset(194); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long displayOrderFilledUnits() { int o = __offset(196); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasDisplayCompanySupply() { int o = __offset(198); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String displayCompanySupplyLabels(int j) { int o = __offset(200); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int displayCompanySupplyLabelsLength() { int o = __offset(200); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector displayCompanySupplyLabelsVector() { return displayCompanySupplyLabelsVector(new StringVector()); }
+  public StringVector displayCompanySupplyLabelsVector(StringVector obj) { int o = __offset(200); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public long displayCompanySupplyOmittedCount() { int o = __offset(202); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
 
   public static int createSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder,
       int positionAggregatesOffset,
@@ -225,8 +237,20 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
       int activeAutoBatchOrderIdsOffset,
       long ticketCashReservationShortfallMinorUnits,
       int orderFactsOffset,
-      int selectedActiveOrderIdsOffset) {
-    builder.startTable(91);
+      int selectedActiveOrderIdsOffset,
+      boolean hasDisplayPriceChangePercent,
+      long displayPriceChangePercentHundredths,
+      boolean hasDisplayReturnPercent,
+      long displayReturnPercentHundredths,
+      boolean hasDisplayOrderFilledUnits,
+      long displayOrderFilledUnits,
+      boolean hasDisplayCompanySupply,
+      int displayCompanySupplyLabelsOffset,
+      long displayCompanySupplyOmittedCount) {
+    builder.startTable(100);
+    SxbOp150ProjectSessionPresenterResultV1.addDisplayOrderFilledUnits(builder, displayOrderFilledUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addDisplayReturnPercentHundredths(builder, displayReturnPercentHundredths);
+    SxbOp150ProjectSessionPresenterResultV1.addDisplayPriceChangePercentHundredths(builder, displayPriceChangePercentHundredths);
     SxbOp150ProjectSessionPresenterResultV1.addTicketCashReservationShortfallMinorUnits(builder, ticketCashReservationShortfallMinorUnits);
     SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchFilledUnits(builder, activeAutoBatchFilledUnits);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedTrailingStopMarginReturnPercentHundredths(builder, selectedTrailingStopMarginReturnPercentHundredths);
@@ -275,6 +299,8 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     SxbOp150ProjectSessionPresenterResultV1.addExitPlanPriceFromPercentRaw(builder, exitPlanPriceFromPercentRaw);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedEffectiveLeverageScaled8(builder, selectedEffectiveLeverageScaled8);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedCleanMarkRaw(builder, selectedCleanMarkRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addDisplayCompanySupplyOmittedCount(builder, displayCompanySupplyOmittedCount);
+    SxbOp150ProjectSessionPresenterResultV1.addDisplayCompanySupplyLabels(builder, displayCompanySupplyLabelsOffset);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedActiveOrderIds(builder, selectedActiveOrderIdsOffset);
     SxbOp150ProjectSessionPresenterResultV1.addOrderFacts(builder, orderFactsOffset);
     SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchOrderIds(builder, activeAutoBatchOrderIdsOffset);
@@ -287,6 +313,10 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchCount(builder, activeAutoBatchCount);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedActiveOrderCount(builder, selectedActiveOrderCount);
     SxbOp150ProjectSessionPresenterResultV1.addPositionAggregates(builder, positionAggregatesOffset);
+    SxbOp150ProjectSessionPresenterResultV1.addHasDisplayCompanySupply(builder, hasDisplayCompanySupply);
+    SxbOp150ProjectSessionPresenterResultV1.addHasDisplayOrderFilledUnits(builder, hasDisplayOrderFilledUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addHasDisplayReturnPercent(builder, hasDisplayReturnPercent);
+    SxbOp150ProjectSessionPresenterResultV1.addHasDisplayPriceChangePercent(builder, hasDisplayPriceChangePercent);
     SxbOp150ProjectSessionPresenterResultV1.addHasSelectedTrailingStop(builder, hasSelectedTrailingStop);
     SxbOp150ProjectSessionPresenterResultV1.addHasSelectedStopLoss(builder, hasSelectedStopLoss);
     SxbOp150ProjectSessionPresenterResultV1.addHasSelectedTakeProfit(builder, hasSelectedTakeProfit);
@@ -321,7 +351,7 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     return SxbOp150ProjectSessionPresenterResultV1.endSxbOp150ProjectSessionPresenterResultV1(builder);
   }
 
-  public static void startSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder) { builder.startTable(91); }
+  public static void startSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder) { builder.startTable(100); }
   public static void addPositionAggregates(FlatBufferBuilder builder, int positionAggregatesOffset) { builder.addOffset(0, positionAggregatesOffset, 0); }
   public static int createPositionAggregatesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startPositionAggregatesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
@@ -421,6 +451,17 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
   public static void addSelectedActiveOrderIds(FlatBufferBuilder builder, int selectedActiveOrderIdsOffset) { builder.addOffset(90, selectedActiveOrderIdsOffset, 0); }
   public static int createSelectedActiveOrderIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startSelectedActiveOrderIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addHasDisplayPriceChangePercent(FlatBufferBuilder builder, boolean hasDisplayPriceChangePercent) { builder.addBoolean(91, hasDisplayPriceChangePercent, false); }
+  public static void addDisplayPriceChangePercentHundredths(FlatBufferBuilder builder, long displayPriceChangePercentHundredths) { builder.addLong(92, displayPriceChangePercentHundredths, 0L); }
+  public static void addHasDisplayReturnPercent(FlatBufferBuilder builder, boolean hasDisplayReturnPercent) { builder.addBoolean(93, hasDisplayReturnPercent, false); }
+  public static void addDisplayReturnPercentHundredths(FlatBufferBuilder builder, long displayReturnPercentHundredths) { builder.addLong(94, displayReturnPercentHundredths, 0L); }
+  public static void addHasDisplayOrderFilledUnits(FlatBufferBuilder builder, boolean hasDisplayOrderFilledUnits) { builder.addBoolean(95, hasDisplayOrderFilledUnits, false); }
+  public static void addDisplayOrderFilledUnits(FlatBufferBuilder builder, long displayOrderFilledUnits) { builder.addLong(96, displayOrderFilledUnits, 0L); }
+  public static void addHasDisplayCompanySupply(FlatBufferBuilder builder, boolean hasDisplayCompanySupply) { builder.addBoolean(97, hasDisplayCompanySupply, false); }
+  public static void addDisplayCompanySupplyLabels(FlatBufferBuilder builder, int displayCompanySupplyLabelsOffset) { builder.addOffset(98, displayCompanySupplyLabelsOffset, 0); }
+  public static int createDisplayCompanySupplyLabelsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startDisplayCompanySupplyLabelsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addDisplayCompanySupplyOmittedCount(FlatBufferBuilder builder, long displayCompanySupplyOmittedCount) { builder.addInt(99, (int) displayCompanySupplyOmittedCount, (int) 0L); }
   public static int endSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -624,6 +665,25 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     String[] _oSelectedActiveOrderIds = new String[selectedActiveOrderIdsLength()];
     for (int _j = 0; _j < selectedActiveOrderIdsLength(); ++_j) {_oSelectedActiveOrderIds[_j] = selectedActiveOrderIds(_j);}
     _o.setSelectedActiveOrderIds(_oSelectedActiveOrderIds);
+    boolean _oHasDisplayPriceChangePercent = hasDisplayPriceChangePercent();
+    _o.setHasDisplayPriceChangePercent(_oHasDisplayPriceChangePercent);
+    long _oDisplayPriceChangePercentHundredths = displayPriceChangePercentHundredths();
+    _o.setDisplayPriceChangePercentHundredths(_oDisplayPriceChangePercentHundredths);
+    boolean _oHasDisplayReturnPercent = hasDisplayReturnPercent();
+    _o.setHasDisplayReturnPercent(_oHasDisplayReturnPercent);
+    long _oDisplayReturnPercentHundredths = displayReturnPercentHundredths();
+    _o.setDisplayReturnPercentHundredths(_oDisplayReturnPercentHundredths);
+    boolean _oHasDisplayOrderFilledUnits = hasDisplayOrderFilledUnits();
+    _o.setHasDisplayOrderFilledUnits(_oHasDisplayOrderFilledUnits);
+    long _oDisplayOrderFilledUnits = displayOrderFilledUnits();
+    _o.setDisplayOrderFilledUnits(_oDisplayOrderFilledUnits);
+    boolean _oHasDisplayCompanySupply = hasDisplayCompanySupply();
+    _o.setHasDisplayCompanySupply(_oHasDisplayCompanySupply);
+    String[] _oDisplayCompanySupplyLabels = new String[displayCompanySupplyLabelsLength()];
+    for (int _j = 0; _j < displayCompanySupplyLabelsLength(); ++_j) {_oDisplayCompanySupplyLabels[_j] = displayCompanySupplyLabels(_j);}
+    _o.setDisplayCompanySupplyLabels(_oDisplayCompanySupplyLabels);
+    long _oDisplayCompanySupplyOmittedCount = displayCompanySupplyOmittedCount();
+    _o.setDisplayCompanySupplyOmittedCount(_oDisplayCompanySupplyOmittedCount);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp150ProjectSessionPresenterResultV1T _o) {
     if (_o == null) return 0;
@@ -655,6 +715,13 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
       int _j_loop4 = 0;
       for (String _e : _o.getSelectedActiveOrderIds()) { __selectedActiveOrderIds[_j_loop4] = builder.createString(_e); _j_loop4++;}
       _selectedActiveOrderIds = createSelectedActiveOrderIdsVector(builder, __selectedActiveOrderIds);
+    }
+    int _displayCompanySupplyLabels = 0;
+    if (_o.getDisplayCompanySupplyLabels() != null) {
+      int[] __displayCompanySupplyLabels = new int[_o.getDisplayCompanySupplyLabels().length];
+      int _j_loop5 = 0;
+      for (String _e : _o.getDisplayCompanySupplyLabels()) { __displayCompanySupplyLabels[_j_loop5] = builder.createString(_e); _j_loop5++;}
+      _displayCompanySupplyLabels = createDisplayCompanySupplyLabelsVector(builder, __displayCompanySupplyLabels);
     }
     return createSxbOp150ProjectSessionPresenterResultV1(
       builder,
@@ -748,6 +815,15 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
       _activeAutoBatchOrderIds,
       _o.getTicketCashReservationShortfallMinorUnits(),
       _orderFacts,
-      _selectedActiveOrderIds);
+      _selectedActiveOrderIds,
+      _o.getHasDisplayPriceChangePercent(),
+      _o.getDisplayPriceChangePercentHundredths(),
+      _o.getHasDisplayReturnPercent(),
+      _o.getDisplayReturnPercentHundredths(),
+      _o.getHasDisplayOrderFilledUnits(),
+      _o.getDisplayOrderFilledUnits(),
+      _o.getHasDisplayCompanySupply(),
+      _displayCompanySupplyLabels,
+      _o.getDisplayCompanySupplyOmittedCount());
   }
 }

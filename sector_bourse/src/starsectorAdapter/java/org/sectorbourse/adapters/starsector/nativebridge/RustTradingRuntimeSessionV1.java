@@ -53,6 +53,10 @@ import sxb.protocol.SxbSessionMarketSectorAggregateViewV1T;
 import sxb.protocol.SxbSessionMarketSectorBreadthRowV1T;
 import sxb.protocol.SxbSessionPresenterOrderFactV1T;
 import sxb.protocol.SxbSessionPresenterPositionAggregateV1T;
+import sxb.protocol.SxbSessionPresenterSupplyClassificationV1T;
+import sxb.protocol.SxbSessionPresenterSupplyCommodityV1T;
+import sxb.protocol.SxbSessionPresenterSupplyIndustryV1T;
+import sxb.protocol.SxbSessionPresenterSupplyMarketV1T;
 
 /** Rust ABI122/124 驱动的终端只读会话。 */
 public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV1, AutoCloseable {
@@ -282,6 +286,89 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
     wire.setStopTriggerDiscountBps(request.stopTriggerDiscountBps);
     if (request.selectedOrderId != null) {
       wire.setSelectedOrderId(request.selectedOrderId);
+    }
+    wire.setHasDisplayPriceChange(request.hasDisplayPriceChange);
+    wire.setDisplayPriceReferenceRaw(request.displayPriceReferenceRaw);
+    wire.setDisplayPriceCurrentRaw(request.displayPriceCurrentRaw);
+    wire.setHasDisplayReturn(request.hasDisplayReturn);
+    wire.setDisplayReturnPnlMinorUnits(request.displayReturnPnlMinorUnits);
+    wire.setDisplayReturnCostMinorUnits(request.displayReturnCostMinorUnits);
+    wire.setHasDisplayOrderQuantity(request.hasDisplayOrderQuantity);
+    wire.setDisplayOrderRequestedUnits(request.displayOrderRequestedUnits);
+    wire.setDisplayOrderRemainingUnits(request.displayOrderRemainingUnits);
+    wire.setHasDisplayCompanySupply(request.hasDisplayCompanySupply);
+    wire.setDisplayCompanySectorId(
+        request.displayCompanySectorId == null ? "" : request.displayCompanySectorId);
+    wire.setDisplayCompanyFactionId(
+        request.displayCompanyFactionId == null ? "" : request.displayCompanyFactionId);
+    wire.setDisplayCompanyCoveredMarketIds(
+        stringArray(request.displayCompanyCoveredMarketIds, "displayCompanyCoveredMarketIds"));
+    wire.setDisplayCompanyMaximumCommodities(request.displayCompanyMaximumCommodities);
+    if (request.hasDisplayCompanySupply) {
+      List<SxbSessionPresenterSupplyMarketV1T> markets =
+          new ArrayList<SxbSessionPresenterSupplyMarketV1T>(request.displayCompanyMarkets.size());
+      for (TradingRuntimeSessionV1.SupplyMarketV1 value : request.displayCompanyMarkets) {
+        if (value == null) {
+          throw new IllegalArgumentException("displayCompanyMarkets contains null");
+        }
+        SxbSessionPresenterSupplyMarketV1T market = new SxbSessionPresenterSupplyMarketV1T();
+        market.setMarketId(requireText(value.marketId, "supplyMarket.marketId"));
+        List<SxbSessionPresenterSupplyIndustryV1T> industries =
+            new ArrayList<SxbSessionPresenterSupplyIndustryV1T>(value.industries.size());
+        for (TradingRuntimeSessionV1.SupplyIndustryV1 industry : value.industries) {
+          if (industry == null) {
+            throw new IllegalArgumentException("supplyMarket.industries contains null");
+          }
+          SxbSessionPresenterSupplyIndustryV1T target = new SxbSessionPresenterSupplyIndustryV1T();
+          target.setIndustryId(requireText(industry.industryId, "supplyIndustry.industryId"));
+          target.setSupplyCommodityIds(
+              stringArray(industry.supplyCommodityIds, "supplyIndustry.supplyCommodityIds"));
+          industries.add(target);
+        }
+        market.setIndustries(industries.toArray(new SxbSessionPresenterSupplyIndustryV1T[0]));
+        List<SxbSessionPresenterSupplyCommodityV1T> commodities =
+            new ArrayList<SxbSessionPresenterSupplyCommodityV1T>(value.commodities.size());
+        for (TradingRuntimeSessionV1.SupplyCommodityV1 commodity : value.commodities) {
+          if (commodity == null) {
+            throw new IllegalArgumentException("supplyMarket.commodities contains null");
+          }
+          SxbSessionPresenterSupplyCommodityV1T target =
+              new SxbSessionPresenterSupplyCommodityV1T();
+          target.setCommodityId(requireText(commodity.commodityId, "supplyCommodity.commodityId"));
+          target.setDisplayName(commodity.displayName == null ? "" : commodity.displayName);
+          target.setAvailableUnits(commodity.availableUnits);
+          target.setMaxSupplyUnits(commodity.maxSupplyUnits);
+          target.setIllegal(commodity.illegal);
+          target.setSupplyLegal(commodity.supplyLegal);
+          commodities.add(target);
+        }
+        market.setCommodities(commodities.toArray(new SxbSessionPresenterSupplyCommodityV1T[0]));
+        markets.add(market);
+      }
+      wire.setDisplayCompanyMarkets(markets.toArray(new SxbSessionPresenterSupplyMarketV1T[0]));
+      List<SxbSessionPresenterSupplyClassificationV1T> classifications =
+          new ArrayList<SxbSessionPresenterSupplyClassificationV1T>(
+              request.displayCompanyClassifications.size());
+      for (TradingRuntimeSessionV1.SupplyClassificationV1 value :
+          request.displayCompanyClassifications) {
+        if (value == null) {
+          throw new IllegalArgumentException("displayCompanyClassifications contains null");
+        }
+        SxbSessionPresenterSupplyClassificationV1T target =
+            new SxbSessionPresenterSupplyClassificationV1T();
+        target.setClassified(value.classified);
+        target.setSectorId(value.sectorId == null ? "" : value.sectorId);
+        target.setMarketId(requireText(value.marketId, "supplyClassification.marketId"));
+        target.setNormalizedFactionId(
+            requireText(value.normalizedFactionId, "supplyClassification.normalizedFactionId"));
+        target.setIndustryId(requireText(value.industryId, "supplyClassification.industryId"));
+        classifications.add(target);
+      }
+      wire.setDisplayCompanyClassifications(
+          classifications.toArray(new SxbSessionPresenterSupplyClassificationV1T[0]));
+    } else {
+      wire.setDisplayCompanyMarkets(new SxbSessionPresenterSupplyMarketV1T[0]);
+      wire.setDisplayCompanyClassifications(new SxbSessionPresenterSupplyClassificationV1T[0]);
     }
     ResponseEnvelopeV1T response =
         readStage(
@@ -670,6 +757,20 @@ public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV
         nonNegativeInt(source.getDiagnosticSettledMarketCount(), "diagnosticSettledMarketCount");
     result.diagnosticOtherMarketCount =
         nonNegativeInt(source.getDiagnosticOtherMarketCount(), "diagnosticOtherMarketCount");
+    result.hasDisplayPriceChangePercent = source.getHasDisplayPriceChangePercent();
+    result.displayPriceChangePercentHundredths = source.getDisplayPriceChangePercentHundredths();
+    result.hasDisplayReturnPercent = source.getHasDisplayReturnPercent();
+    result.displayReturnPercentHundredths = source.getDisplayReturnPercentHundredths();
+    result.hasDisplayOrderFilledUnits = source.getHasDisplayOrderFilledUnits();
+    result.displayOrderFilledUnits = source.getDisplayOrderFilledUnits();
+    result.hasDisplayCompanySupply = source.getHasDisplayCompanySupply();
+    result.displayCompanySupplyLabels =
+        stringList(
+            requireArray(source.getDisplayCompanySupplyLabels(), "displayCompanySupplyLabels"),
+            "displayCompanySupplyLabels");
+    result.displayCompanySupplyOmittedCount =
+        nonNegativeInt(
+            source.getDisplayCompanySupplyOmittedCount(), "displayCompanySupplyOmittedCount");
     return result;
   }
 

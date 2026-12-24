@@ -5,7 +5,8 @@
 //! 边界：只读取 committed runtime、market 与 risk，不执行写入，不把业务算术留给 Java。
 
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
 use sxb_application::{
     cash_sellable_long_units, create_cash_order_ticket, estimate_cash_buy_reservation,
     holding_average_cost_price_text,
@@ -60,6 +61,58 @@ pub(super) struct PresenterRequest {
     pub(super) close_percentage: i32,
     pub(super) close_step: i64,
     pub(super) selected_order_id: Option<String>,
+    pub(super) has_display_price_change: bool,
+    pub(super) display_price_reference_raw: i64,
+    pub(super) display_price_current_raw: i64,
+    pub(super) has_display_return: bool,
+    pub(super) display_return_pnl_minor_units: i64,
+    pub(super) display_return_cost_minor_units: i64,
+    pub(super) has_display_order_quantity: bool,
+    pub(super) display_order_requested_units: i64,
+    pub(super) display_order_remaining_units: i64,
+    pub(super) has_display_company_supply: bool,
+    pub(super) display_company_sector_id: String,
+    pub(super) display_company_faction_id: String,
+    pub(super) display_company_covered_market_ids: Vec<String>,
+    pub(super) display_company_maximum_commodities: i32,
+    pub(super) display_company_markets: Vec<SupplyMarket>,
+    pub(super) display_company_classifications: Vec<SupplyClassification>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct SupplyCommodity {
+    pub(super) commodity_id: String,
+    pub(super) display_name: String,
+    pub(super) available_units: i64,
+    pub(super) max_supply_units: i64,
+    pub(super) illegal: bool,
+    pub(super) supply_legal: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct SupplyIndustry {
+    pub(super) industry_id: String,
+    pub(super) supply_commodity_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct SupplyMarket {
+    pub(super) market_id: String,
+    pub(super) industries: Vec<SupplyIndustry>,
+    pub(super) commodities: Vec<SupplyCommodity>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct SupplyClassification {
+    pub(super) classified: bool,
+    pub(super) sector_id: String,
+    pub(super) market_id: String,
+    pub(super) normalized_faction_id: String,
+    pub(super) industry_id: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -181,6 +234,15 @@ pub(super) struct ProjectionResult {
     pub(super) diagnostic_delisting_market_count: u32,
     pub(super) diagnostic_settled_market_count: u32,
     pub(super) diagnostic_other_market_count: u32,
+    pub(super) has_display_price_change_percent: bool,
+    pub(super) display_price_change_percent_hundredths: i64,
+    pub(super) has_display_return_percent: bool,
+    pub(super) display_return_percent_hundredths: i64,
+    pub(super) has_display_order_filled_units: bool,
+    pub(super) display_order_filled_units: i64,
+    pub(super) has_display_company_supply: bool,
+    pub(super) display_company_supply_labels: Vec<String>,
+    pub(super) display_company_supply_omitted_count: u32,
 }
 
 impl ProjectionResult {
@@ -277,6 +339,15 @@ impl ProjectionResult {
             diagnostic_delisting_market_count: 0,
             diagnostic_settled_market_count: 0,
             diagnostic_other_market_count: 0,
+            has_display_price_change_percent: false,
+            display_price_change_percent_hundredths: 0,
+            has_display_return_percent: false,
+            display_return_percent_hundredths: 0,
+            has_display_order_filled_units: false,
+            display_order_filled_units: 0,
+            has_display_company_supply: false,
+            display_company_supply_labels: Vec::new(),
+            display_company_supply_omitted_count: 0,
         }
     }
 }
@@ -343,12 +414,58 @@ pub(crate) fn op_150_project_session_presenter_live_typed(
         ));
     }
     if handle_id == 0 {
+        let ticket_effective_margin_leverage_half_units = effective_margin_leverage_half_units(
+            request.ticket_margin_leverage_half_units,
+            request.maximum_margin_leverage_half_units,
+        );
+        let (has_display_price_change_percent, display_price_change_percent_hundredths) =
+            if request.has_display_price_change {
+                display_price_change_percent_hundredths(
+                    request.display_price_reference_raw,
+                    request.display_price_current_raw,
+                )
+            } else {
+                (false, 0)
+            };
+        let (has_display_return_percent, display_return_percent_hundredths) =
+            if request.has_display_return {
+                display_return_percent_hundredths(
+                    request.display_return_pnl_minor_units,
+                    request.display_return_cost_minor_units,
+                )
+            } else {
+                (false, 0)
+            };
+        let (has_display_order_filled_units, display_order_filled_units) =
+            if request.has_display_order_quantity {
+                display_order_filled_units(
+                    request.display_order_requested_units,
+                    request.display_order_remaining_units,
+                )
+            } else {
+                (false, 0)
+            };
+        let (
+            has_display_company_supply,
+            display_company_supply_labels,
+            display_company_supply_omitted_count,
+        ) = company_supply_summary(&request);
         let result = ProjectionResult {
             close_quantity_units: close_quantity(
                 request.close_total_units,
                 request.close_percentage,
                 request.close_step,
             ),
+            ticket_effective_margin_leverage_half_units,
+            has_display_price_change_percent,
+            display_price_change_percent_hundredths,
+            has_display_return_percent,
+            display_return_percent_hundredths,
+            has_display_order_filled_units,
+            display_order_filled_units,
+            has_display_company_supply,
+            display_company_supply_labels,
+            display_company_supply_omitted_count,
             ..ProjectionResult::empty()
         };
         return Ok((stateless_observation(), STATUS_PROJECTED, result));
@@ -677,6 +794,38 @@ fn project(
         })
         .filter(|value| *value > 0)
         .map_or(0, |value| i64::try_from(value).unwrap_or(i64::MAX));
+    let (has_display_price_change_percent, display_price_change_percent_hundredths) =
+        if request.has_display_price_change {
+            display_price_change_percent_hundredths(
+                request.display_price_reference_raw,
+                request.display_price_current_raw,
+            )
+        } else {
+            (false, 0)
+        };
+    let (has_display_return_percent, display_return_percent_hundredths) =
+        if request.has_display_return {
+            display_return_percent_hundredths(
+                request.display_return_pnl_minor_units,
+                request.display_return_cost_minor_units,
+            )
+        } else {
+            (false, 0)
+        };
+    let (has_display_order_filled_units, display_order_filled_units) =
+        if request.has_display_order_quantity {
+            display_order_filled_units(
+                request.display_order_requested_units,
+                request.display_order_remaining_units,
+            )
+        } else {
+            (false, 0)
+        };
+    let (
+        has_display_company_supply,
+        display_company_supply_labels,
+        display_company_supply_omitted_count,
+    ) = company_supply_summary(request);
 
     Ok(ProjectionResult {
         position_aggregates,
@@ -770,6 +919,15 @@ fn project(
         diagnostic_delisting_market_count: diagnostic_counts.delisting,
         diagnostic_settled_market_count: diagnostic_counts.settled,
         diagnostic_other_market_count: diagnostic_counts.other,
+        has_display_price_change_percent,
+        display_price_change_percent_hundredths,
+        has_display_return_percent,
+        display_return_percent_hundredths,
+        has_display_order_filled_units,
+        display_order_filled_units,
+        has_display_company_supply,
+        display_company_supply_labels,
+        display_company_supply_omitted_count,
     })
 }
 
@@ -1321,6 +1479,144 @@ fn close_quantity(total_units: i64, percentage: i32, step: i64) -> i64 {
         .unwrap_or(0)
 }
 
+fn display_price_change_percent_hundredths(reference_raw: i64, current_raw: i64) -> (bool, i64) {
+    if reference_raw <= 0 {
+        return (false, 0);
+    }
+    let Some(delta) = current_raw.checked_sub(reference_raw) else {
+        return (false, 0);
+    };
+    let Some(value) = i128::from(delta)
+        .checked_mul(10_000)
+        .and_then(|numerator| round_half_up_div(numerator, i128::from(reference_raw)))
+        .and_then(|value| i64::try_from(value).ok())
+    else {
+        return (false, 0);
+    };
+    (true, value)
+}
+
+fn display_return_percent_hundredths(pnl_minor_units: i64, cost_minor_units: i64) -> (bool, i64) {
+    if cost_minor_units <= 0 {
+        return (false, 0);
+    }
+    let Some(value) = i128::from(pnl_minor_units)
+        .checked_mul(10_000)
+        .and_then(|numerator| round_half_up_div(numerator, i128::from(cost_minor_units)))
+        .and_then(|value| i64::try_from(value).ok())
+    else {
+        return (false, 0);
+    };
+    (true, value)
+}
+
+fn display_order_filled_units(requested_units: i64, remaining_units: i64) -> (bool, i64) {
+    let Some(value) = i128::from(requested_units).checked_sub(i128::from(remaining_units)) else {
+        return (false, 0);
+    };
+    (true, i64::try_from(value.max(0)).unwrap_or(i64::MAX))
+}
+
+#[derive(Clone, Debug)]
+struct SupplyCandidate {
+    label: String,
+    quantity: i64,
+}
+
+fn compare_supply_label_ignore_case(left: &str, right: &str) -> Ordering {
+    left.to_lowercase().cmp(&right.to_lowercase())
+}
+
+/// 按公司行业分类与覆盖市场汇总合法供给商品，返回排序后的有界标签与省略数量。
+fn company_supply_summary(request: &PresenterRequest) -> (bool, Vec<String>, u32) {
+    if !request.has_display_company_supply {
+        return (false, Vec::new(), 0);
+    }
+    let maximum = usize::try_from(request.display_company_maximum_commodities).unwrap_or(0);
+    if maximum == 0
+        || request.display_company_sector_id.is_empty()
+        || request.display_company_faction_id.is_empty()
+    {
+        return (true, Vec::new(), 0);
+    }
+    let covered_markets = request
+        .display_company_covered_market_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<BTreeSet<_>>();
+    let markets_by_id = request
+        .display_company_markets
+        .iter()
+        .map(|market| (market.market_id.as_str(), market))
+        .collect::<BTreeMap<_, _>>();
+    let mut candidate_index_by_id = BTreeMap::<&str, usize>::new();
+    let mut candidates = Vec::<SupplyCandidate>::new();
+    for classification in &request.display_company_classifications {
+        if !classification.classified
+            || classification.sector_id.is_empty()
+            || classification.sector_id != request.display_company_sector_id
+            || !covered_markets.contains(classification.market_id.as_str())
+            || !classification
+                .normalized_faction_id
+                .eq_ignore_ascii_case(&request.display_company_faction_id)
+        {
+            continue;
+        }
+        let Some(market) = markets_by_id.get(classification.market_id.as_str()) else {
+            continue;
+        };
+        let commodities_by_id = market
+            .commodities
+            .iter()
+            .map(|commodity| (commodity.commodity_id.as_str(), commodity))
+            .collect::<BTreeMap<_, _>>();
+        for industry in &market.industries {
+            if industry.industry_id != classification.industry_id {
+                continue;
+            }
+            for commodity_id in &industry.supply_commodity_ids {
+                let Some(commodity) = commodities_by_id.get(commodity_id.as_str()) else {
+                    continue;
+                };
+                if commodity.illegal || !commodity.supply_legal {
+                    continue;
+                }
+                let label = commodity.display_name.trim();
+                if label.is_empty() {
+                    continue;
+                }
+                let quantity = commodity.max_supply_units.max(commodity.available_units);
+                if let Some(index) = candidate_index_by_id.get(commodity_id.as_str()).copied() {
+                    candidates[index].label = label.to_owned();
+                    candidates[index].quantity =
+                        candidates[index].quantity.saturating_add(quantity);
+                } else {
+                    let index = candidates.len();
+                    candidate_index_by_id.insert(commodity_id.as_str(), index);
+                    candidates.push(SupplyCandidate {
+                        label: label.to_owned(),
+                        quantity,
+                    });
+                }
+            }
+        }
+    }
+    candidates.sort_by(|left, right| {
+        right
+            .quantity
+            .cmp(&left.quantity)
+            .then_with(|| compare_supply_label_ignore_case(&left.label, &right.label))
+    });
+    let shown = maximum.min(candidates.len());
+    let labels = candidates
+        .iter()
+        .take(shown)
+        .map(|candidate| candidate.label.clone())
+        .collect::<Vec<_>>();
+    let omitted = u32::try_from(candidates.len().saturating_sub(shown)).unwrap_or(u32::MAX);
+    (true, labels, omitted)
+}
+
 fn estimated_ticket_value(
     request: &PresenterRequest,
     quote: Option<&sxb_market::LiquiditySnapshot>,
@@ -1636,9 +1932,11 @@ pub(crate) use _sxb_wire_generated_live_runtime_session_presenter::*;
 #[cfg(test)]
 mod tests {
     use super::{
-        close_quantity, effective_margin_leverage_half_units, exit_plan_price_from_distance,
-        exit_plan_price_from_percent, margin_return_percent_hundredths,
-        op_150_project_session_presenter_live_typed, round_half_up_div, PresenterRequest,
+        close_quantity, company_supply_summary, effective_margin_leverage_half_units,
+        exit_plan_price_from_distance, exit_plan_price_from_percent,
+        margin_return_percent_hundredths, op_150_project_session_presenter_live_typed,
+        round_half_up_div, PresenterRequest, SupplyClassification, SupplyCommodity, SupplyIndustry,
+        SupplyMarket,
     };
 
     #[test]
@@ -1713,6 +2011,140 @@ mod tests {
     }
 
     #[test]
+    fn company_supply_summary_filters_aggregates_sorts_and_truncates() {
+        let request = PresenterRequest {
+            schema_version: 1,
+            expected_generation: None,
+            expected_sequence: 0,
+            account_id: None,
+            selected_instrument_id: None,
+            ticket_side: None,
+            ticket_mode: None,
+            ticket_financing: None,
+            ticket_margin_leverage_half_units: 0,
+            maximum_margin_leverage_half_units: 0,
+            has_ticket_quantity: false,
+            ticket_quantity_units: 0,
+            has_conditional_price: false,
+            conditional_price_raw: 0,
+            order_time_in_force: None,
+            position_close_percentage: 0,
+            exit_plan_mode: None,
+            exit_plan_trigger_basis: None,
+            exit_plan_percent_bps: 0,
+            exit_plan_trailing_distance_bps: 0,
+            exit_plan_distance_bps: 0,
+            exit_plan_quantity_percentage: 0,
+            stop_trigger_discount_bps: 0,
+            close_total_units: 0,
+            close_percentage: 0,
+            close_step: 0,
+            selected_order_id: None,
+            has_display_price_change: false,
+            display_price_reference_raw: 0,
+            display_price_current_raw: 0,
+            has_display_return: false,
+            display_return_pnl_minor_units: 0,
+            display_return_cost_minor_units: 0,
+            has_display_order_quantity: false,
+            display_order_requested_units: 0,
+            display_order_remaining_units: 0,
+            has_display_company_supply: true,
+            display_company_sector_id: "resources".to_owned(),
+            display_company_faction_id: "Hegemony".to_owned(),
+            display_company_covered_market_ids: vec!["m1".to_owned(), "m2".to_owned()],
+            display_company_maximum_commodities: 1,
+            display_company_markets: vec![
+                SupplyMarket {
+                    market_id: "m1".to_owned(),
+                    industries: vec![SupplyIndustry {
+                        industry_id: "ind-1".to_owned(),
+                        supply_commodity_ids: vec!["c1".to_owned(), "c2".to_owned()],
+                    }],
+                    commodities: vec![
+                        SupplyCommodity {
+                            commodity_id: "c1".to_owned(),
+                            display_name: " Iron Ore ".to_owned(),
+                            available_units: 120,
+                            max_supply_units: 100,
+                            illegal: false,
+                            supply_legal: true,
+                        },
+                        SupplyCommodity {
+                            commodity_id: "c2".to_owned(),
+                            display_name: "Contraband".to_owned(),
+                            available_units: 500,
+                            max_supply_units: 500,
+                            illegal: true,
+                            supply_legal: true,
+                        },
+                        SupplyCommodity {
+                            commodity_id: "c3".to_owned(),
+                            display_name: "Unrelated".to_owned(),
+                            available_units: 400,
+                            max_supply_units: 400,
+                            illegal: false,
+                            supply_legal: true,
+                        },
+                    ],
+                },
+                SupplyMarket {
+                    market_id: "m2".to_owned(),
+                    industries: vec![SupplyIndustry {
+                        industry_id: "ind-2".to_owned(),
+                        supply_commodity_ids: vec!["c1".to_owned(), "c4".to_owned()],
+                    }],
+                    commodities: vec![
+                        SupplyCommodity {
+                            commodity_id: "c1".to_owned(),
+                            display_name: "Iron Ore".to_owned(),
+                            available_units: 20,
+                            max_supply_units: 30,
+                            illegal: false,
+                            supply_legal: true,
+                        },
+                        SupplyCommodity {
+                            commodity_id: "c4".to_owned(),
+                            display_name: "Copper".to_owned(),
+                            available_units: 90,
+                            max_supply_units: 80,
+                            illegal: false,
+                            supply_legal: true,
+                        },
+                    ],
+                },
+            ],
+            display_company_classifications: vec![
+                SupplyClassification {
+                    classified: true,
+                    sector_id: "resources".to_owned(),
+                    market_id: "m1".to_owned(),
+                    normalized_faction_id: "hegemony".to_owned(),
+                    industry_id: "ind-1".to_owned(),
+                },
+                SupplyClassification {
+                    classified: true,
+                    sector_id: "resources".to_owned(),
+                    market_id: "m2".to_owned(),
+                    normalized_faction_id: "hegemony".to_owned(),
+                    industry_id: "ind-2".to_owned(),
+                },
+                SupplyClassification {
+                    classified: false,
+                    sector_id: "resources".to_owned(),
+                    market_id: "m1".to_owned(),
+                    normalized_faction_id: "hegemony".to_owned(),
+                    industry_id: "ind-1".to_owned(),
+                },
+            ],
+        };
+        let (has_supply, labels, omitted) = company_supply_summary(&request);
+        assert!(has_supply);
+        assert_eq!(labels, vec!["Iron Ore".to_owned()]);
+        assert_eq!(omitted, 1);
+    }
+
+    #[test]
     fn stateless_close_quantity_uses_abi150_without_handle() {
         let request = PresenterRequest {
             schema_version: 1,
@@ -1742,6 +2174,22 @@ mod tests {
             close_percentage: 50,
             close_step: 100,
             selected_order_id: None,
+            has_display_price_change: true,
+            display_price_reference_raw: 1_000_000,
+            display_price_current_raw: 1_012_345,
+            has_display_return: true,
+            display_return_pnl_minor_units: 12_345,
+            display_return_cost_minor_units: 100_000,
+            has_display_order_quantity: true,
+            display_order_requested_units: 100,
+            display_order_remaining_units: 35,
+            has_display_company_supply: false,
+            display_company_sector_id: String::new(),
+            display_company_faction_id: String::new(),
+            display_company_covered_market_ids: Vec::new(),
+            display_company_maximum_commodities: 0,
+            display_company_markets: Vec::new(),
+            display_company_classifications: Vec::new(),
         };
         let (_, status, result) = match op_150_project_session_presenter_live_typed(0, request) {
             Ok(value) => value,
@@ -1749,6 +2197,12 @@ mod tests {
         };
         assert_eq!(status, "PROJECTED");
         assert_eq!(result.close_quantity_units, 100);
+        assert!(result.has_display_price_change_percent);
+        assert_eq!(result.display_price_change_percent_hundredths, 123);
+        assert!(result.has_display_return_percent);
+        assert_eq!(result.display_return_percent_hundredths, 1_235);
+        assert!(result.has_display_order_filled_units);
+        assert_eq!(result.display_order_filled_units, 65);
     }
 
     #[test]
@@ -1784,6 +2238,22 @@ mod tests {
             close_percentage: 0,
             close_step: 0,
             selected_order_id: None,
+            has_display_price_change: false,
+            display_price_reference_raw: 0,
+            display_price_current_raw: 0,
+            has_display_return: false,
+            display_return_pnl_minor_units: 0,
+            display_return_cost_minor_units: 0,
+            has_display_order_quantity: false,
+            display_order_requested_units: 0,
+            display_order_remaining_units: 0,
+            has_display_company_supply: false,
+            display_company_sector_id: String::new(),
+            display_company_faction_id: String::new(),
+            display_company_covered_market_ids: Vec::new(),
+            display_company_maximum_commodities: 0,
+            display_company_markets: Vec::new(),
+            display_company_classifications: Vec::new(),
         };
         let (_, status, result) =
             match op_150_project_session_presenter_live_typed(handle_id, request.clone()) {

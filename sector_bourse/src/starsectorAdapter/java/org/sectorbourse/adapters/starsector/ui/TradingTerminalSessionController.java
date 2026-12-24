@@ -36,9 +36,6 @@ final class TradingTerminalSessionController extends TradingTerminalSessionInput
       CreditAmountFormatterPortV1 creditAmountFormatter,
       TerminalDisplaySettingsV1 displaySettings,
       TerminalTradingSettingsV1 tradingSettings,
-      ProductQuoteUiProvider productQuoteProvider,
-      DividendUiProvider dividendUiProvider,
-      DividendPaymentUiCommandPort dividendCommandPort,
       TerminalTestToolHost testTools) {
     this.snapshotProvider = snapshotProvider;
     this.snapshot = initialSnapshot;
@@ -60,12 +57,11 @@ final class TradingTerminalSessionController extends TradingTerminalSessionInput
     this.tradingSettings = Objects.requireNonNull(tradingSettings, "tradingSettings");
     this.stockOnlyProductScope = StockOnlyProductScopeV1.enabled();
     this.ticketMarginLeverage =
-        MarginLeverageV1.clampToMaximum(
-            MarginLeverageV1.DEFAULT_HALF_UNITS, tradingSettings.maximumMarginLeverageHalfUnits());
-    this.productQuoteProvider =
-        stockOnlyProductScope ? Optional.empty() : Optional.ofNullable(productQuoteProvider);
-    this.dividendUiProvider = Optional.ofNullable(dividendUiProvider);
-    this.dividendCommandPort = Optional.ofNullable(dividendCommandPort);
+        MarginLeverageV1.ofHalfUnits(
+            (int)
+                TradingTerminalSessionPresenterV1.clampMarginLeverageHalfUnits(
+                    MarginLeverageV1.DEFAULT_HALF_UNITS,
+                    tradingSettings.maximumMarginLeverageHalfUnits()));
     this.testTools = Objects.requireNonNull(testTools, "testTools");
     this.orderTimeInForce = tradingSettings.defaultTimeInForce();
     this.ticketAutoBatch = true;

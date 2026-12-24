@@ -7,7 +7,6 @@
 package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.Optional;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.order.OrderCancelCommandV1;
 import org.sectorbourse.contracts.order.OrderPreviewV1;
@@ -67,48 +66,6 @@ public interface TradingCommandProvider {
   /** 提交股票空头买入回补订单；默认不支持，生产组合根必须显式覆盖。 */
   default Optional<OrderResultV1> submitCloseShort(
       OrderSubmissionCommandV1 command, String executionId) {
-    return Optional.empty();
-  }
-
-  /** 预览玩家账户商品 LONG 开仓；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> previewCommodityOpen(
-      String sourceModId, String commodityId, long quantityUnits) {
-    return Optional.empty();
-  }
-
-  /** 预览玩家账户商品 LONG 平仓；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> previewCommodityClose(
-      String contractInstrumentId, long quantityUnits) {
-    return Optional.empty();
-  }
-
-  /** 开立玩家账户商品 LONG 仓位；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityTradeResultV1> openCommodityPosition(
-      String requestId, String sourceModId, String commodityId, long quantityUnits) {
-    return Optional.empty();
-  }
-
-  /** 平掉玩家账户商品 LONG 仓位；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityTradeResultV1> closeCommodityPosition(
-      String requestId, String contractInstrumentId, long quantityUnits) {
-    return Optional.empty();
-  }
-
-  /** 标记玩家持有商品合约；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityMarkResultV1> markCommodityContracts(
-      java.util.List<String> contractInstrumentIds) {
-    return Optional.empty();
-  }
-
-  /** 结算商品到期合约；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityExpiryResultV1> settleCommodityExpiry(
-      String requestId, String contractInstrumentId) {
-    return Optional.empty();
-  }
-
-  /** 读取玩家账户商品 book；默认不支持。 */
-  default Optional<LiveRuntimeDomainAdapterV1.CommodityBookViewV1> readCommodityBook(
-      String accountId, String contractInstrumentId) {
     return Optional.empty();
   }
 

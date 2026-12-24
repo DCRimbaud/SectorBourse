@@ -21,6 +21,10 @@ class SessionPresenterProjectionContractTest {
         new TradingRuntimeSessionV1.SessionPresenterRequestV1();
     assertFalse(request.hasTicketQuantity);
     assertFalse(request.hasConditionalPrice);
+    assertFalse(request.hasDisplayCompanySupply);
+    assertTrue(request.displayCompanySectorId.isEmpty());
+    assertTrue(request.displayCompanyMarkets.isEmpty());
+    assertTrue(request.displayCompanyClassifications.isEmpty());
     assertTrue(request.ticketSide.isEmpty());
 
     TradingRuntimeSessionV1.SessionPresenterProjectionV1 projection =
@@ -36,6 +40,9 @@ class SessionPresenterProjectionContractTest {
     assertTrue(projection.activeAutoBatchOrderIds.isEmpty());
     assertEquals(0L, projection.ticketCashReservationShortfallMinorUnits);
     assertEquals(0L, projection.activeAutoBatchFilledUnits);
+    assertFalse(projection.hasDisplayCompanySupply);
+    assertTrue(projection.displayCompanySupplyLabels.isEmpty());
+    assertEquals(0, projection.displayCompanySupplyOmittedCount);
   }
 
   @Test
@@ -62,6 +69,11 @@ class SessionPresenterProjectionContractTest {
     assertFalse(presenter.contains("priceMoveBps"));
     assertFalse(presenter.contains("ticketMarginPreview.maxBuyQuantity"));
     assertFalse(presenter.contains("Math.multiplyExact(price.raw(), quantity)"));
+    assertFalse(presenter.contains("commodity.illegal() || !commodity.supplyLegal()"));
+    assertFalse(presenter.contains("saturatedAdd("));
+    assertFalse(presenter.contains("Collections.sort("));
+    assertTrue(presenter.contains("request.hasDisplayCompanySupply = true"));
+    assertTrue(presenter.contains("projected.displayCompanySupplyLabels"));
 
     String workstation =
         read(

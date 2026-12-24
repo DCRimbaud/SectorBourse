@@ -19,7 +19,6 @@ import java.util.Set;
 import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.trading.OrderTicketQuantityProjectionV1;
@@ -309,24 +308,6 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_SELECT_MARKET_PREFIX = "sxb.select-market:";
 
-  static final String OPTION_SELECT_COMMODITY_PREFIX = "sxb.select-commodity:";
-
-  static final String OPTION_COMMODITY_QUANTITY_EDIT = "sxb.commodity.quantity.edit";
-
-  static final String OPTION_COMMODITY_PREVIEW_OPEN = "sxb.commodity.preview.open";
-
-  static final String OPTION_COMMODITY_PREVIEW_CLOSE = "sxb.commodity.preview.close";
-
-  static final String OPTION_COMMODITY_CONFIRM = "sxb.commodity.confirm";
-
-  static final String OPTION_COMMODITY_CANCEL_DRAFT = "sxb.commodity.draft.cancel";
-
-  static final String OPTION_DIVIDEND_PAY_PREFIX = "sxb.dividend.pay:";
-
-  static final String OPTION_DIVIDEND_CONFIRM = "sxb.dividend.confirm";
-
-  static final String OPTION_DIVIDEND_CANCEL = "sxb.dividend.cancel";
-
   static final String OPTION_WORKSPACE_PREFIX = "sxb.workspace:";
 
   static final String OPTION_WORKSPACE_BACK = "sxb.workspace.back";
@@ -377,90 +358,9 @@ abstract class TradingTerminalSessionStateV1 {
 
   TerminalTestToolHost testTools;
 
-  Optional<ProductQuoteUiProvider> productQuoteProvider;
-
-  Optional<DividendUiProvider> dividendUiProvider;
-
-  Optional<DividendPaymentUiCommandPort> dividendCommandPort;
-
   Optional<GameEconomySnapshot> snapshot;
 
   long lastEconomySnapshotRefreshNanos = System.nanoTime();
-
-  /** 最近一次刷新周期读取的商品报价；只由 provider 替换，不按点击重建。 */
-  Optional<ProductQuoteUiProvider.ProductQuoteUiViewV1> productQuoteView = Optional.empty();
-
-  /** 当前报价视图的历史样本归属；选择变化而新视图未到时禁止复用上一商品日线。 */
-  ProductQuoteUiProvider.ProductQuoteKeyV1 productQuoteViewHistoryKey;
-
-  /** 当前选中商品；只在商品筛选页有意义。 */
-  ProductQuoteUiProvider.ProductQuoteKeyV1 selectedCommodityKey;
-
-  /** 当前报价视图与所选商品共用的一份查找结果，避免稳态逐帧扫描报价表并分配键对象。 */
-  ProductQuoteUiProvider.ProductQuoteUiViewV1 selectedCommodityQuoteView;
-
-  ProductQuoteUiProvider.ProductQuoteKeyV1 selectedCommodityQuoteKey;
-
-  ProductQuoteUiProvider.ProductQuoteV1 selectedCommodityQuoteValue;
-
-  boolean selectedCommodityQuoteResolved;
-
-  /** 请求下一个刷新节拍重新读取商品报价，不在按钮事件内调用 native。 */
-  boolean productQuoteRefreshRequested;
-
-  /** 商品报价读取失败或为空时使用的明确状态；null 表示正常。 */
-  String productQuoteReadError;
-
-  /** 商品名称来源快照，避免每次刷新重复扫描同一经济快照。 */
-  GameEconomySnapshot productNameSnapshot;
-
-  Map<String, String> productDisplayNames = Collections.emptyMap();
-
-  /** 商品 typed trade 的当前数量草稿；不保存价格或合约正文。 */
-  String commodityQuantityDraft = "1";
-
-  /** 已通过 Rust preview 的商品动作；确认前不提交账本或持仓。 */
-  Optional<LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1> commodityPreview = Optional.empty();
-
-  /** 当前 preview 是否为 FIFO 平仓。 */
-  boolean commodityPreviewClose;
-
-  /** 正在等待 Rust 回执时禁止重复提交。 */
-  boolean commodityCommandInFlight;
-
-  /** 最近一次商品动作的已提交回执或明确失败。 */
-  String commodityActionMessage;
-
-  boolean commodityActionMessageError;
-
-  /** 商品 book 只读投影及其读取 fence，避免每个 UI 事件重复访问 native。 */
-  Optional<LiveRuntimeDomainAdapterV1.CommodityBookViewV1> commodityBook = Optional.empty();
-
-  String commodityBookIdentity;
-
-  long commodityBookAuthoritySequence = -1L;
-
-  String commodityBookReadError;
-
-  boolean commodityBookRefreshRequested;
-
-  /** 最近一次已提交分红视图的展示投影。 */
-  Optional<DividendUiPresenterV1.ProjectionV1> dividendProjection = Optional.empty();
-
-  /** 请求下一个刷新节拍重新读取分红视图。 */
-  boolean dividendRefreshRequested;
-
-  /** 分红读取为空时的明确状态。 */
-  String dividendReadError;
-
-  /** 已选择但尚未确认的支付 claim；只存在于 UI 内存。 */
-  String pendingDividendClaimId;
-
-  /** 最近一次分红支付动作反馈。 */
-  String dividendActionMessage;
-
-  /** 最近一次分红支付反馈是否为错误。 */
-  boolean dividendActionMessageError;
 
   // SXB-DESIGN: 命令只从最后一次连贯的已提交运行时快照构造。刷新失败会用空值替换该快照并禁用
   // 交易选项，而不是继续允许基于过期代际、订单版本或市场 tick 写入。
@@ -751,16 +651,6 @@ abstract class TradingTerminalSessionStateV1 {
 
   List<PriceChartProjectedSeriesV1.CandleV1> chartProjectionCache = Collections.emptyList();
 
-  /** 商品日线投影只依赖同一不可变报价视图、所选商品键和周期。 */
-  ProductQuoteUiProvider.ProductQuoteUiViewV1 commodityChartProjectionView;
-
-  ProductQuoteUiProvider.ProductQuoteKeyV1 commodityChartProjectionKey;
-
-  PriceChartPeriodV1 commodityChartProjectionPeriod;
-
-  List<PriceChartProjectedSeriesV1.CandleV1> commodityChartProjectionCache =
-      Collections.emptyList();
-
   /** 同一可见蜡烛列表、窗口和副图指标复用的 MA/指标投影。 */
   List<PriceChartProjectedSeriesV1.CandleV1> chartRenderSource;
 
@@ -806,11 +696,6 @@ abstract class TradingTerminalSessionStateV1 {
   ChartAxisTickMemoV1 chartAxisTickMemo = new ChartAxisTickMemoV1();
 
   ChartTextMemoV1 chartReadoutTextMemo = new ChartTextMemoV1();
-
-  /** 商品图表图例文本随报价视图替换，不随悬停或绘制帧重新拼接。 */
-  ProductQuoteUiProvider.ProductQuoteUiViewV1 commodityLegendView;
-
-  String commodityLegendTextCache;
 
   /** 重建原生票据时保留的数量草稿。 */
   String orderQuantityDraft;
@@ -1033,19 +918,6 @@ abstract class TradingTerminalSessionStateV1 {
 
     int buildCountForTests() {
       return buildCount;
-    }
-  }
-
-  /** 详情标题中按真实商品数量排序的显示候选。 */
-  static final class CommodityDisplayCandidate {
-
-    final String label;
-
-    final long quantity;
-
-    CommodityDisplayCandidate(String label, long quantity) {
-      this.label = label;
-      this.quantity = quantity;
     }
   }
 
@@ -1417,8 +1289,6 @@ abstract class TradingTerminalSessionStateV1 {
     default void openCustomPriceDialog(CashOrderTicketFactoryV1.TicketType ticketType) {}
 
     default void openCustomCreditsDialog(boolean deposit) {}
-
-    default void openCommodityQuantityEditor() {}
 
     default void closeWorkstation() {}
 

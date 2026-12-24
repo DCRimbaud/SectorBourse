@@ -46,6 +46,22 @@ public class SxbOp150ProjectSessionPresenterRequestV1T {
   private int closePercentage;
   private long closeStep;
   private String selectedOrderId;
+  private boolean hasDisplayPriceChange;
+  private long displayPriceReferenceRaw;
+  private long displayPriceCurrentRaw;
+  private boolean hasDisplayReturn;
+  private long displayReturnPnlMinorUnits;
+  private long displayReturnCostMinorUnits;
+  private boolean hasDisplayOrderQuantity;
+  private long displayOrderRequestedUnits;
+  private long displayOrderRemainingUnits;
+  private boolean hasDisplayCompanySupply;
+  private String displayCompanySectorId;
+  private String displayCompanyFactionId;
+  private String[] displayCompanyCoveredMarketIds;
+  private int displayCompanyMaximumCommodities;
+  private sxb.protocol.SxbSessionPresenterSupplyMarketV1T[] displayCompanyMarkets;
+  private sxb.protocol.SxbSessionPresenterSupplyClassificationV1T[] displayCompanyClassifications;
 
   public long getSchemaVersion() { return schemaVersion; }
 
@@ -155,6 +171,70 @@ public class SxbOp150ProjectSessionPresenterRequestV1T {
 
   public void setSelectedOrderId(String selectedOrderId) { this.selectedOrderId = selectedOrderId; }
 
+  public boolean getHasDisplayPriceChange() { return hasDisplayPriceChange; }
+
+  public void setHasDisplayPriceChange(boolean hasDisplayPriceChange) { this.hasDisplayPriceChange = hasDisplayPriceChange; }
+
+  public long getDisplayPriceReferenceRaw() { return displayPriceReferenceRaw; }
+
+  public void setDisplayPriceReferenceRaw(long displayPriceReferenceRaw) { this.displayPriceReferenceRaw = displayPriceReferenceRaw; }
+
+  public long getDisplayPriceCurrentRaw() { return displayPriceCurrentRaw; }
+
+  public void setDisplayPriceCurrentRaw(long displayPriceCurrentRaw) { this.displayPriceCurrentRaw = displayPriceCurrentRaw; }
+
+  public boolean getHasDisplayReturn() { return hasDisplayReturn; }
+
+  public void setHasDisplayReturn(boolean hasDisplayReturn) { this.hasDisplayReturn = hasDisplayReturn; }
+
+  public long getDisplayReturnPnlMinorUnits() { return displayReturnPnlMinorUnits; }
+
+  public void setDisplayReturnPnlMinorUnits(long displayReturnPnlMinorUnits) { this.displayReturnPnlMinorUnits = displayReturnPnlMinorUnits; }
+
+  public long getDisplayReturnCostMinorUnits() { return displayReturnCostMinorUnits; }
+
+  public void setDisplayReturnCostMinorUnits(long displayReturnCostMinorUnits) { this.displayReturnCostMinorUnits = displayReturnCostMinorUnits; }
+
+  public boolean getHasDisplayOrderQuantity() { return hasDisplayOrderQuantity; }
+
+  public void setHasDisplayOrderQuantity(boolean hasDisplayOrderQuantity) { this.hasDisplayOrderQuantity = hasDisplayOrderQuantity; }
+
+  public long getDisplayOrderRequestedUnits() { return displayOrderRequestedUnits; }
+
+  public void setDisplayOrderRequestedUnits(long displayOrderRequestedUnits) { this.displayOrderRequestedUnits = displayOrderRequestedUnits; }
+
+  public long getDisplayOrderRemainingUnits() { return displayOrderRemainingUnits; }
+
+  public void setDisplayOrderRemainingUnits(long displayOrderRemainingUnits) { this.displayOrderRemainingUnits = displayOrderRemainingUnits; }
+
+  public boolean getHasDisplayCompanySupply() { return hasDisplayCompanySupply; }
+
+  public void setHasDisplayCompanySupply(boolean hasDisplayCompanySupply) { this.hasDisplayCompanySupply = hasDisplayCompanySupply; }
+
+  public String getDisplayCompanySectorId() { return displayCompanySectorId; }
+
+  public void setDisplayCompanySectorId(String displayCompanySectorId) { this.displayCompanySectorId = displayCompanySectorId; }
+
+  public String getDisplayCompanyFactionId() { return displayCompanyFactionId; }
+
+  public void setDisplayCompanyFactionId(String displayCompanyFactionId) { this.displayCompanyFactionId = displayCompanyFactionId; }
+
+  public String[] getDisplayCompanyCoveredMarketIds() { return displayCompanyCoveredMarketIds; }
+
+  public void setDisplayCompanyCoveredMarketIds(String[] displayCompanyCoveredMarketIds) { this.displayCompanyCoveredMarketIds = displayCompanyCoveredMarketIds; }
+
+  public int getDisplayCompanyMaximumCommodities() { return displayCompanyMaximumCommodities; }
+
+  public void setDisplayCompanyMaximumCommodities(int displayCompanyMaximumCommodities) { this.displayCompanyMaximumCommodities = displayCompanyMaximumCommodities; }
+
+  public sxb.protocol.SxbSessionPresenterSupplyMarketV1T[] getDisplayCompanyMarkets() { return displayCompanyMarkets; }
+
+  public void setDisplayCompanyMarkets(sxb.protocol.SxbSessionPresenterSupplyMarketV1T[] displayCompanyMarkets) { this.displayCompanyMarkets = displayCompanyMarkets; }
+
+  public sxb.protocol.SxbSessionPresenterSupplyClassificationV1T[] getDisplayCompanyClassifications() { return displayCompanyClassifications; }
+
+  public void setDisplayCompanyClassifications(sxb.protocol.SxbSessionPresenterSupplyClassificationV1T[] displayCompanyClassifications) { this.displayCompanyClassifications = displayCompanyClassifications; }
+
 
   public SxbOp150ProjectSessionPresenterRequestV1T() {
     this.schemaVersion = 0L;
@@ -184,5 +264,21 @@ public class SxbOp150ProjectSessionPresenterRequestV1T {
     this.closePercentage = 0;
     this.closeStep = 0L;
     this.selectedOrderId = null;
+    this.hasDisplayPriceChange = false;
+    this.displayPriceReferenceRaw = 0L;
+    this.displayPriceCurrentRaw = 0L;
+    this.hasDisplayReturn = false;
+    this.displayReturnPnlMinorUnits = 0L;
+    this.displayReturnCostMinorUnits = 0L;
+    this.hasDisplayOrderQuantity = false;
+    this.displayOrderRequestedUnits = 0L;
+    this.displayOrderRemainingUnits = 0L;
+    this.hasDisplayCompanySupply = false;
+    this.displayCompanySectorId = null;
+    this.displayCompanyFactionId = null;
+    this.displayCompanyCoveredMarketIds = null;
+    this.displayCompanyMaximumCommodities = 0;
+    this.displayCompanyMarkets = null;
+    this.displayCompanyClassifications = null;
   }
 }

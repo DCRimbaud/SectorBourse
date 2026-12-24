@@ -60,8 +60,6 @@ import org.sectorbourse.contracts.wallet.WalletRecoverySnapshotV1;
 import org.sectorbourse.ui.CompanyResearchSectionV1;
 import org.sectorbourse.ui.CompanySearchStateV1;
 import org.sectorbourse.ui.PriceChartPriceViewportV1;
-import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
-import org.sectorbourse.ui.PriceChartRenderSeriesV1;
 import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.TradingWorkstationHeaderLayoutV1;
 import org.sectorbourse.ui.TradingWorkstationLayoutV1;
@@ -186,32 +184,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session().chartEventMarkerCache = Collections.emptyList();
     session().riskTimelineSnapshot = null;
     session().riskTimelineCache = null;
-    session().selectedCommodityKey = null;
-    session().commodityQuantityDraft = "1";
-    session().commodityPreview = Optional.empty();
-    session().commodityPreviewClose = false;
-    session().commodityCommandInFlight = false;
-    session().commodityActionMessage = null;
-    session().commodityActionMessageError = false;
-    session().commodityBook = Optional.empty();
-    session().commodityBookIdentity = null;
-    session().commodityBookAuthoritySequence = -1L;
-    session().commodityBookReadError = null;
-    session().commodityBookRefreshRequested = false;
-    session().productQuoteView = Optional.empty();
-    session().productQuoteViewHistoryKey = null;
-    session().productQuoteRefreshRequested = session().productQuoteProvider.isPresent();
-    session().productQuoteReadError = null;
-    session().dividendProjection = Optional.empty();
-    session().dividendRefreshRequested = session().dividendUiProvider.isPresent();
-    session().dividendReadError = null;
-    session().pendingDividendClaimId = null;
-    session().dividendActionMessage = null;
-    session().dividendActionMessageError = false;
-    session().commodityChartProjectionView = null;
-    session().commodityChartProjectionKey = null;
-    session().commodityChartProjectionPeriod = null;
-    session().commodityChartProjectionCache = Collections.emptyList();
     this.lastWorkstationRefreshNanos = System.nanoTime();
     this.nativeWorkstationReported = false;
     session().workstationRebuildPending = false;
@@ -262,8 +234,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
       session().logUiWarning("native workstation creation failed; using text fallback", failure);
       deactivateWorkstationToTextFallback();
     }
-    session().refreshProductQuotes(true);
-    session().refreshDividendView(true);
     render();
   }
 
@@ -396,9 +366,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     entryTitleCompletionLogged = !entryTitleMotion.isActive();
     lastEntryTitleAdvanceNanos = System.nanoTime();
     session().escapeWasDown = Keyboard.isKeyDown(Keyboard.KEY_ESCAPE);
-    if (!session().productQuoteView.isPresent()) {
-      session().refreshProductQuotes(true);
-    }
     render();
   }
 
@@ -629,59 +596,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
    * 状态。滚轮缩放和平移因此必须走事件路径， 不能再依赖“指针仍在图表上”这一单独猜测。
    */
   boolean handleChartScroll(InputEventAPI event) {
-    if (event == null
-        || event.isConsumed()
-        || !event.isMouseScrollEvent()
-        || !session().isCommodityWorkspaceActive()
-        || session().numericInputTarget != null
-        || session().exitPlanModalOpen
-        || !session().workstationChartVisible
-        || session().navigation.current() != WorkspaceId.INSTRUMENT
-        || !chartPointerWithinPlot(event.getX(), event.getY())) {
-      return false;
-    }
-    int wheel = event.getEventValue();
-    if (wheel == 0) {
-      return false;
-    }
-    List<PriceChartProjectedSeriesV1.CandleV1> candles = session().currentChartCandles();
-    if (candles.isEmpty()) {
-      return false;
-    }
-    session().ensureChartViewport(session().workstationChartInstrumentId, candles.size());
-    boolean control = chartControlDown(event);
-    boolean shift = chartShiftDown(event);
-    float xAnchor =
-        Math.max(
-            0f, Math.min(1f, (event.getX() - lastChartDrawX) / Math.max(1f, lastChartDrawWidth)));
-    float yAnchor =
-        Math.max(
-            0f,
-            Math.min(1f, (event.getY() - lastChartDrawBottom) / Math.max(1f, lastChartDrawHeight)));
-    if (control) {
-      session()
-          .updateChartViewportWithoutRebuild(session().chartViewport.zoomAt(xAnchor, wheel > 0));
-      PriceChartRenderSeriesV1 series = session().chartRenderSeries(candles);
-      session().chartPriceViewport =
-          session()
-              .chartPriceViewport
-              .zoomAt(yAnchor, wheel > 0, series.renderMinimumRaw(), series.renderMaximumRaw());
-    } else if (shift) {
-      session()
-          .updateChartViewportWithoutRebuild(session().chartViewport.zoomAt(xAnchor, wheel > 0));
-    } else {
-      PriceChartRenderSeriesV1 series = session().chartRenderSeries(candles);
-      session().chartPriceViewport =
-          session()
-              .chartPriceViewport
-              .zoomAt(yAnchor, wheel > 0, series.renderMinimumRaw(), series.renderMaximumRaw());
-    }
-    session().clearChartHover();
-    refreshChartReadoutLabel();
-    refreshChartIndicatorLegendLabel();
-    refreshChartAxisLabels();
-    refreshChartPriceAxisLabels();
-    return true;
+    return false;
   }
 
   /**
@@ -920,22 +835,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
           .advanceMarketClock(StarsectorCampaignTime.normalizeTimestamp(timestamp));
     }
     boolean runtimeChanged = marketClockChanged && session().committedRuntimeChanged();
-    boolean productQuotesRefreshed =
-        (session().productQuoteRefreshRequested
-                || (runtimeChanged && session().isProductQuoteVisible()))
-            && session().refreshProductQuotes(false);
-    boolean commodityBookRefreshed =
-        (session().commodityBookRefreshRequested
-                || (productQuotesRefreshed && session().isCommodityDetailActive()))
-            && session().refreshCommodityBook(false);
-    boolean dividendViewRefreshed =
-        (session().dividendRefreshRequested
-                || (runtimeChanged && session().isDividendWorkspaceActive()))
-            && session().refreshDividendView(false);
     if (!refreshPulse) {
-      if (productQuotesRefreshed || commodityBookRefreshed || dividendViewRefreshed) {
-        refreshWorkstationDataRegions();
-      }
       return;
     }
     if (runtimeChanged) {
@@ -945,10 +845,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
           renderRuntimeSession(session().nativeWorkstation ? null : dialog.getTextPanel());
       session().logRuntimeDataChange(previousRuntime, session().runtimeSnapshot.orElse(null));
     }
-    if (runtimeChanged
-        || productQuotesRefreshed
-        || commodityBookRefreshed
-        || dividendViewRefreshed) {
+    if (runtimeChanged) {
       refreshWorkstationDataRegions();
     }
   }
@@ -1073,36 +970,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     session()
         .logUiDetailed(
             "regionRefresh elapsedMs=" + ((System.nanoTime() - startedNanos) / 1_000_000L));
-  }
-
-  void openCommodityQuantityEditor() {
-    if (session().stockOnlyProductScope) {
-      return;
-    }
-    PlayerNumericInputDialog input =
-        new PlayerNumericInputDialog(
-            420f,
-            240f,
-            session().productLabel("sxb.ui.input.quantity_title", "Commodity quantity", "商品数量"),
-            session()
-                .productLabel(
-                    "sxb.ui.input.quantity_prompt", "Enter a whole number of units.", "输入整数单位数量。"),
-            session().commodityQuantityDraft,
-            session().label("sxb.ui.command.submit", "Confirm"),
-            session().label("sxb.ui.command.cancel", "Cancel"),
-            session()
-                .label(
-                    "sxb.ui.input.invalid",
-                    "The value is invalid. Check the amount, quantity, and decimal places."),
-            value -> {
-              long quantity =
-                  TradingTerminalSessionController.PLAYER_NUMERIC_INPUT.parseQuantity(value);
-              session().commodityQuantityDraft = Long.toString(quantity);
-              session().commodityPreview = Optional.empty();
-              session().commodityActionMessage = null;
-            });
-    input.setOnDismissed(this::restoreWorkstationAfterInput);
-    dialog.showCustomVisualDialog(460f, 280f, input);
   }
 
   /**
@@ -1401,14 +1268,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
           && snapshot.markets().size() > 1) {
         renderMarketDirectory(text, snapshot);
       }
-      if (session().assetFilter == AssetFilter.FUTURES) {
-        renderCommodityDirectoryText(text);
-      }
-      if (session().isCommodityDetailActive()) {
-        renderCommodityQuoteText(text);
-      } else if (!session().isCommodityWorkspaceActive()
-          && market.isPresent()
-          && session().showsQuote()) {
+      if (market.isPresent() && session().showsQuote()) {
         FillStagedCommitMarketStateV1 state = market.get();
         text.addPara(
             session().label("sxb.ui.runtime.instrument", "Instrument")
@@ -1662,21 +1522,13 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
     }
     addWorkspaceOptions(options);
     addTestToolOptions(options);
-    if (session().assetFilter == AssetFilter.FUTURES
-        && (session().navigation.current() == WorkspaceId.MARKETS
-            || session().navigation.current() == WorkspaceId.INSTRUMENT)) {
-      addCommoditySelectionOptions(options);
-      addCommodityActionOptions(options);
-    }
-    if (!session().isCommodityWorkspaceActive()
-        && session().allowsEquityOrderActions()
+    if (session().allowsEquityOrderActions()
         && current.isPresent()
         && (session().navigation.current() == WorkspaceId.MARKETS
             || session().navigation.current() == WorkspaceId.INSTRUMENT)) {
       addMarketSelectionOptions(options, current.get());
     }
-    if (!session().isCommodityWorkspaceActive()
-        && session().allowsEquityOrderActions()
+    if (session().allowsEquityOrderActions()
         && current.isPresent()
         && session().navigation.current() == WorkspaceId.INSTRUMENT
         && session().selectedMarket(current.get()).isPresent()) {
@@ -1795,58 +1647,6 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
               session().label("sxb.ui.market.select", "Market: %s"),
               session().instrumentDisplayName(instrumentId)),
           TradingTerminalSessionController.OPTION_SELECT_MARKET_PREFIX + instrumentId);
-    }
-  }
-
-  void addCommoditySelectionOptions(OptionPanelAPI options) {
-    if (!session().productQuoteView.isPresent()) {
-      return;
-    }
-    for (ProductQuoteUiProvider.ProductQuoteV1 quote : session().productQuoteView.get().quotes()) {
-      String selected =
-          session().selectedCommodityKey != null
-                  && session().selectedCommodityKey.equals(quote.key())
-              ? "> "
-              : "";
-      options.addOption(
-          String.format(
-              Locale.ROOT,
-              selected
-                  + session().productLabel("sxb.ui.commodity.select", "Commodity: %s", "商品：%s"),
-              session().commodityDisplayName(quote.key())),
-          TradingTerminalSessionController.OPTION_SELECT_COMMODITY_PREFIX
-              + quote.key().optionToken());
-    }
-  }
-
-  void addCommodityActionOptions(OptionPanelAPI options) {
-    if (!session().isCommodityDetailActive() || session().commodityCommandInFlight) {
-      return;
-    }
-    if (session().commodityPreview.isPresent()) {
-      options.addOption(
-          session()
-              .productLabel(
-                  "sxb.ui.commodity.confirm_action", "Confirm commodity action", "确认商品操作"),
-          TradingTerminalSessionController.OPTION_COMMODITY_CONFIRM);
-      options.addOption(
-          session()
-              .productLabel("sxb.ui.commodity.cancel_action", "Cancel commodity review", "取消商品复核"),
-          TradingTerminalSessionController.OPTION_COMMODITY_CANCEL_DRAFT);
-      return;
-    }
-    options.addOption(
-        session()
-            .productLabel("sxb.ui.commodity.edit_quantity", "Edit commodity quantity", "编辑商品数量"),
-        TradingTerminalSessionController.OPTION_COMMODITY_QUANTITY_EDIT);
-    options.addOption(
-        session().productLabel("sxb.ui.commodity.preview_open", "Preview LONG open", "预览商品多头开仓"),
-        TradingTerminalSessionController.OPTION_COMMODITY_PREVIEW_OPEN);
-    if (session().selectedCommodityPosition().isPresent()) {
-      options.addOption(
-          session()
-              .productLabel("sxb.ui.commodity.preview_close", "Preview FIFO close", "预览 FIFO 平仓"),
-          TradingTerminalSessionController.OPTION_COMMODITY_PREVIEW_CLOSE);
     }
   }
 

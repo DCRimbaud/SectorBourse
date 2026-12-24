@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,7 +31,6 @@ import org.sectorbourse.adapters.starsector.StarsectorCompanySettings;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
 import org.sectorbourse.adapters.starsector.market.StarsectorIndustryDisruptionValuationPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientException;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
@@ -59,6 +57,10 @@ import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketR
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionPresenterProjectionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionPresenterRequestV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionWorkstationContextV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SupplyClassificationV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SupplyCommodityV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SupplyIndustryV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SupplyMarketV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
@@ -131,8 +133,17 @@ import sxb.protocol.LiveStatus;
 import sxb.protocol.ResponseEnvelopeV1T;
 import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 import sxb.protocol.SxbOp150ProjectSessionPresenterRequestV1T;
+import sxb.protocol.SxbOp150ProjectSessionPresenterResultV1T;
 
 abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionStateV1 {
+  private final Map<String, String> displayPercentTextCache =
+      new LinkedHashMap<String, String>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+          return size() > 512;
+        }
+      };
+
   static boolean isExitPlanAction(Object optionData) {
     if (!(optionData instanceof String)) {
       return false;
@@ -160,9 +171,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (value.startsWith(OPTION_SELECT_CATALOG_COMPANY_PREFIX)) {
       return "select-company-catalog";
     }
-    if (value.startsWith(OPTION_SELECT_COMMODITY_PREFIX)) {
-      return "select-commodity";
-    }
     if (value.startsWith(OPTION_CANCEL_PREFIX)) {
       return "cancel-order";
     }
@@ -189,274 +197,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
-  static boolean containsCommodity(
-      ProductQuoteUiProvider.ProductQuoteUiViewV1 view,
-      ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
-    for (ProductQuoteUiProvider.ProductQuoteV1 quote : view.quotes()) {
-      if (commodityQuoteMatchesKey(quote, key)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  static boolean commodityQuoteMatchesKey(
-      ProductQuoteUiProvider.ProductQuoteV1 quote, ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
-    return quote.sourceModId().equals(key.sourceModId())
-        && quote.commodityId().equals(key.commodityId());
-  }
-
   /** 股票订单动作只允许在股票相关筛选下进入。 */
   boolean allowsEquityOrderActions() {
     return assetFilter != AssetFilter.FUTURES;
-  }
-
-  boolean isProductQuoteVisible() {
-    return isCommodityWorkspaceActive();
-  }
-
-  boolean isCommodityDetailActive() {
-    return selectedCommodityKey != null;
-  }
-
-  boolean isCommodityWorkspaceActive() {
-    return isCommodityDetailActive()
-        || (assetFilter == AssetFilter.FUTURES
-            && (navigation.current() == WorkspaceId.MARKETS
-                || navigation.current() == WorkspaceId.INSTRUMENT));
-  }
-
-  Optional<ProductQuoteUiProvider.ProductQuoteV1> selectedCommodityQuote() {
-    return Optional.ofNullable(selectedCommodityQuoteOrNull());
-  }
-
-  /** 返回缓存命中或按当前报价视图查到的所选商品；稳态不构造 Optional 或临时键。 */
-  ProductQuoteUiProvider.ProductQuoteV1 selectedCommodityQuoteOrNull() {
-    if (!productQuoteView.isPresent() || selectedCommodityKey == null) {
-      return null;
-    }
-    ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.get();
-    if (selectedCommodityQuoteResolved
-        && selectedCommodityQuoteView == view
-        && Objects.equals(selectedCommodityQuoteKey, selectedCommodityKey)) {
-      return selectedCommodityQuoteValue;
-    }
-    ProductQuoteUiProvider.ProductQuoteV1 found = null;
-    for (ProductQuoteUiProvider.ProductQuoteV1 quote : view.quotes()) {
-      if (commodityQuoteMatchesKey(quote, selectedCommodityKey)) {
-        found = quote;
-        break;
-      }
-    }
-    selectedCommodityQuoteView = view;
-    selectedCommodityQuoteKey = selectedCommodityKey;
-    selectedCommodityQuoteValue = found;
-    selectedCommodityQuoteResolved = true;
-    return found;
-  }
-
-  /** 返回当前选中商品的 LONG 持仓；不把其他商品或其他账户的持仓混入票据。 */
-  Optional<LiveRuntimeDomainAdapterV1.CommodityBookPositionV1> selectedCommodityPosition() {
-    if (!commodityBook.isPresent() || selectedCommodityKey == null) {
-      return Optional.empty();
-    }
-    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position :
-        commodityBook.get().positions()) {
-      if (position.side() == LiveRuntimeDomainAdapterV1.CommodityPositionSideV1.LONG
-          && position.quantity().units() > 0L
-          && selectedCommodityKey.sourceModId().equals(position.contract().sourceModId())
-          && selectedCommodityKey.commodityId().equals(position.contract().commodityId())) {
-        return Optional.of(position);
-      }
-    }
-    return Optional.empty();
-  }
-
-  long commodityQuantityOrZero() {
-    try {
-      return PLAYER_NUMERIC_INPUT.parseQuantity(commodityQuantityDraft);
-    } catch (IllegalArgumentException failure) {
-      return 0L;
-    }
-  }
-
-  boolean isDividendWorkspaceActive() {
-    return navigation.current() == WorkspaceId.COMPANY_RESEARCH && dividendUiProvider.isPresent();
-  }
-
-  String dividendUiFingerprint() {
-    if (!dividendProjection.isPresent()) {
-      return "empty/"
-          + (dividendReadError == null ? "" : dividendReadError)
-          + "/"
-          + (pendingDividendClaimId == null ? "" : pendingDividendClaimId);
-    }
-    DividendUiPresenterV1.ProjectionV1 projection = dividendProjection.get();
-    StringBuilder fingerprint = new StringBuilder(512);
-    fingerprint
-        .append(projection.state().name())
-        .append('/')
-        .append(dividendReadError == null ? "" : dividendReadError)
-        .append('/')
-        .append(pendingDividendClaimId == null ? "" : pendingDividendClaimId)
-        .append('/')
-        .append(dividendActionMessage == null ? "" : dividendActionMessage)
-        .append('/')
-        .append(dividendActionMessageError);
-    for (DividendUiProvider.DividendActionUiV1 action : projection.actions()) {
-      fingerprint
-          .append("|a:")
-          .append(action.actionId())
-          .append('=')
-          .append(action.status())
-          .append(',')
-          .append(action.payDay())
-          .append(',')
-          .append(action.quoteAvailable());
-    }
-    for (DividendUiProvider.DividendClaimUiV1 claim : projection.claims()) {
-      fingerprint
-          .append("|c:")
-          .append(claim.claimId())
-          .append('=')
-          .append(claim.amountMinorUnits())
-          .append(',')
-          .append(claim.direction());
-    }
-    for (DividendUiProvider.DividendReceiptUiV1 receipt : projection.receipts()) {
-      fingerprint
-          .append("|r:")
-          .append(receipt.claimId())
-          .append('=')
-          .append(receipt.status())
-          .append(',')
-          .append(receipt.remainingAmountMinorUnits());
-    }
-    for (DividendUiPresenterV1.PaymentViewV1 item : projection.paymentItems()) {
-      fingerprint
-          .append("|p:")
-          .append(item.item().claimId())
-          .append('=')
-          .append(item.item().remainingAmountMinorUnits())
-          .append(',')
-          .append(item.canPay());
-    }
-    return fingerprint.toString();
-  }
-
-  Optional<DividendUiPresenterV1.PaymentViewV1> dividendPaymentView(String claimId) {
-    if (claimId == null || !dividendProjection.isPresent()) {
-      return Optional.empty();
-    }
-    for (DividendUiPresenterV1.PaymentViewV1 item : dividendProjection.get().paymentItems()) {
-      if (claimId.equals(item.item().claimId()) && item.canPay()) {
-        return Optional.of(item);
-      }
-    }
-    return Optional.empty();
-  }
-
-  String dividendRejectedText(String reasonCode) {
-    if ("NO_ACTIVE_RUNTIME".equals(reasonCode)) {
-      return productLabel(
-          "sxb.ui.dividend.empty.no_runtime", "No dividend runtime is active.", "当前没有运行中的分红系统。");
-    }
-    if ("DIVIDEND_SETTLE_FAILED".equals(reasonCode)) {
-      return productLabel(
-          "sxb.ui.dividend.reason.payment_failed",
-          "The ledger reported a failed payment.",
-          "账本返回支付失败。");
-    }
-    return productLabel(
-        "sxb.ui.dividend.reason.not_pay_day", "Waiting for the payment day.", "等待支付日。");
-  }
-
-  String productQuoteFingerprint() {
-    if (!productQuoteView.isPresent()) {
-      return "empty/"
-          + (selectedCommodityKey == null ? "" : selectedCommodityKey.identity())
-          + "/"
-          + (productQuoteReadError == null ? "" : productQuoteReadError);
-    }
-    ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.get();
-    StringBuilder fingerprint = new StringBuilder(512);
-    fingerprint
-        .append(view.authoritySequence())
-        .append('/')
-        .append(selectedCommodityKey == null ? "" : selectedCommodityKey.identity());
-    for (ProductQuoteUiProvider.ProductQuoteV1 quote : view.quotes()) {
-      fingerprint
-          .append('|')
-          .append(quote.sourceModId())
-          .append('\u0000')
-          .append(quote.commodityId())
-          .append(':')
-          .append(quote.gameDay())
-          .append(',')
-          .append(quote.tick())
-          .append(',')
-          .append(quote.bidRaw().isPresent() ? quote.bidRaw().getAsLong() : -1L)
-          .append(',')
-          .append(quote.askRaw().isPresent() ? quote.askRaw().getAsLong() : -1L)
-          .append(',')
-          .append(quote.midRaw())
-          .append(',')
-          .append(quote.marketCount());
-    }
-    for (ProductQuoteUiProvider.ProductDailyBarV1 bar : view.history()) {
-      fingerprint
-          .append("|h:")
-          .append(bar.gameDay())
-          .append(',')
-          .append(bar.openRaw())
-          .append(',')
-          .append(bar.highRaw())
-          .append(',')
-          .append(bar.lowRaw())
-          .append(',')
-          .append(bar.closeRaw());
-    }
-    return fingerprint.toString();
-  }
-
-  String commodityBookFingerprint() {
-    if (!commodityBook.isPresent()) {
-      return "empty/"
-          + (commodityBookIdentity == null ? "" : commodityBookIdentity)
-          + "/"
-          + (commodityBookReadError == null ? "" : commodityBookReadError);
-    }
-    LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book = commodityBook.get();
-    StringBuilder fingerprint = new StringBuilder(256);
-    fingerprint
-        .append(book.observation().sequence())
-        .append('/')
-        .append(commodityBookIdentity == null ? "" : commodityBookIdentity);
-    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position : book.positions()) {
-      fingerprint
-          .append('|')
-          .append(position.contract().contractInstrumentId())
-          .append(',')
-          .append(position.side().name())
-          .append(',')
-          .append(position.quantity().units())
-          .append(',')
-          .append(position.entryPrice().raw())
-          .append(',')
-          .append(position.initialMargin().minorUnits())
-          .append(',')
-          .append(position.maintenanceMargin().minorUnits());
-      if (position.lastMark().isPresent()) {
-        fingerprint
-            .append(',')
-            .append(position.lastMark().get().gameDay())
-            .append(',')
-            .append(position.lastMark().get().price().raw())
-            .append(',')
-            .append(position.lastMark().get().unrealizedPnl().minorUnits());
-      }
-    }
-    return fingerprint.toString();
   }
 
   String productLabel(String key, String englishFallback, String chineseFallback) {
@@ -465,33 +208,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             ? chineseFallback
             : englishFallback;
     return label(key, fallback);
-  }
-
-  static boolean isCommodityChartPeriod(PriceChartPeriodV1 period) {
-    return period == PriceChartPeriodV1.DAY
-        || period == PriceChartPeriodV1.WEEK
-        || period == PriceChartPeriodV1.MONTH
-        || period == PriceChartPeriodV1.QUARTER
-        || period == PriceChartPeriodV1.HALF_YEAR
-        || period == PriceChartPeriodV1.YEAR;
-  }
-
-  static PriceChartPeriodV1 nextCommodityChartPeriod(PriceChartPeriodV1 current) {
-    switch (current) {
-      case DAY:
-        return PriceChartPeriodV1.WEEK;
-      case WEEK:
-        return PriceChartPeriodV1.MONTH;
-      case MONTH:
-        return PriceChartPeriodV1.QUARTER;
-      case QUARTER:
-        return PriceChartPeriodV1.HALF_YEAR;
-      case HALF_YEAR:
-        return PriceChartPeriodV1.YEAR;
-      case YEAR:
-      default:
-        return PriceChartPeriodV1.DAY;
-    }
   }
 
   /** 从同一已提交快照经 Rust ABI77 派生或复用最多 20 条风险/市场/订单事件。 */
@@ -563,17 +279,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             .append(accountActivityMode.name())
             .append('/')
             .append(accountActivityPage)
-            .append('/')
-            .append(selectedCommodityKey == null ? "" : selectedCommodityKey.identity())
-            .append('/')
-            .append(productQuoteFingerprint())
-            .append('/')
-            .append(commodityBookFingerprint())
-            .append('/')
-            .append(
-                navigation.current() == WorkspaceId.COMPANY_RESEARCH
-                    ? dividendUiFingerprint()
-                    : "inactive")
             .append('/')
             .append(ticketSide.name())
             .append('/')
@@ -1167,8 +872,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   boolean economySnapshotVisible() {
-    return !stockOnlyProductScope
-        || navigation.current() == WorkspaceId.COMPANY_RESEARCH
+    return navigation.current() == WorkspaceId.COMPANY_RESEARCH
         || navigation.current() == WorkspaceId.DIAGNOSTICS;
   }
 
@@ -1553,61 +1257,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return ReadOnlyDataContentV1.ToneV1.MUTED;
   }
 
-  /** 商品列表中只显示名称、真实报价时点和参与市场数。 */
-  String commodityMarketRowText(ProductQuoteUiProvider.ProductQuoteV1 quote) {
-    return String.format(
-        Locale.ROOT,
-        "%-14s %9s %8s %8s %8s %5d",
-        shortenedProductName(quote.key(), 14),
-        commodityTickText(quote.gameDay(), quote.tick()),
-        optionalPriceText(quote.bidRaw()),
-        optionalPriceText(quote.askRaw()),
-        priceText(Price.ofRaw(quote.midRaw())),
-        quote.marketCount());
-  }
-
-  String shortenedProductName(ProductQuoteUiProvider.ProductQuoteKeyV1 key, int maximum) {
-    return compactInstrumentName(commodityDisplayName(key), maximum);
-  }
-
-  String commodityDisplayName(ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
-    rebuildProductDisplayNames();
-    String name = productDisplayNames.get(key.identity());
-    return name == null || name.trim().isEmpty() ? key.commodityId() : name;
-  }
-
-  /** 商品名称来自同一公开 EconomyAPI 快照；缺失时允许完整本地化 key 覆盖并回退到商品 ID。 */
-  void rebuildProductDisplayNames() {
-    GameEconomySnapshot current = snapshot.orElse(null);
-    if (current == productNameSnapshot && !productDisplayNames.isEmpty()) {
-      return;
-    }
-    Map<String, String> names = new LinkedHashMap<String, String>();
-    if (current != null) {
-      for (GameMarketObservation market : current.markets()) {
-        for (GameCommodityObservation commodity : market.commodities()) {
-          ProductQuoteUiProvider.ProductQuoteKeyV1 key =
-              new ProductQuoteUiProvider.ProductQuoteKeyV1(commodity.sourceModId(), commodity.id());
-          if (!names.containsKey(key.identity())) {
-            String localizedKey =
-                "sxb.ui.commodity.name." + key.sourceModId() + "." + key.commodityId();
-            names.put(key.identity(), localization.text(localizedKey, commodity.displayName()));
-          }
-        }
-      }
-    }
-    productNameSnapshot = current;
-    productDisplayNames = Collections.unmodifiableMap(names);
-  }
-
-  String optionalPriceText(OptionalLong raw) {
-    return raw.isPresent() ? priceText(Price.ofRaw(raw.getAsLong())) : "-";
-  }
-
-  static String commodityTickText(long gameDay, long tick) {
-    return StarsectorCampaignTime.gameDate(gameDay) + "/" + tick;
-  }
-
   List<String> marketIdsForWatchlist(CommittedSnapshotV1 snapshot) {
     // 自选集合必须保持完整；行数和翻页由 retained 视口组件决定，不能在这里截断数据。
     return sortedMarketIdsForActiveFilter(snapshot);
@@ -1652,8 +1301,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         return label("sxb.ui.asset.watchlist", "自选");
       case STOCKS:
         return label("sxb.ui.asset.stocks", "股票");
-      case FUTURES:
-        return productLabel("sxb.ui.asset.commodities", "Commodities", "商品");
       case POSITIONS:
         return label("sxb.ui.asset.positions", "持仓");
       default:
@@ -1662,10 +1309,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   boolean isAssetFilterVisible(AssetFilter filter) {
-    return !stockOnlyProductScope
-        || filter == AssetFilter.WATCHLIST
-        || filter == AssetFilter.STOCKS
-        || filter == AssetFilter.POSITIONS;
+    return filter != AssetFilter.FUTURES;
   }
 
   AssetFilter stockOnlyAssetFilter(AssetFilter requested) {
@@ -1718,11 +1362,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     switch (assetFilter) {
       case WATCHLIST:
         return label("sxb.ui.asset.empty.watchlist", "自选列表为空。");
-      case FUTURES:
-        return productLabel(
-            "sxb.ui.commodity.empty",
-            "No committed commodity quotes are available.",
-            "当前没有已提交商品报价。");
       case POSITIONS:
         return label("sxb.ui.asset.empty.positions", "当前没有持仓。");
       case STOCKS:
@@ -2035,93 +1674,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
-  String dividendStateText(DividendUiPresenterV1.StateV1 state) {
-    switch (state) {
-      case NO_RUNTIME:
-        return productLabel(
-            "sxb.ui.dividend.empty.no_runtime", "No dividend runtime is active.", "当前没有运行中的分红系统。");
-      case NO_ANNOUNCEMENTS:
-        return productLabel(
-            "sxb.ui.dividend.empty.no_announcements", "No dividend announcements.", "暂无分红公告。");
-      case NO_QUOTES:
-        return productLabel(
-            "sxb.ui.dividend.empty.no_quotes",
-            "No current quotes are available for dividend instruments.",
-            "当前没有可用于分红标的的报价。");
-      case NO_CLAIMS:
-        return productLabel(
-            "sxb.ui.dividend.empty.no_claims",
-            "No record-day claims for this account.",
-            "当前账户没有记录日权益。");
-      case NOT_PAY_DAY:
-        return productLabel(
-            "sxb.ui.dividend.empty.not_pay_day",
-            "The dividend payment day has not arrived.",
-            "尚未到分红支付日。");
-      case NO_PAYABLE_ITEMS:
-        return productLabel(
-            "sxb.ui.dividend.empty.no_payable_items",
-            "No receivable or payable payment item is ready.",
-            "当前没有可支付的应收或应付项目。");
-      case READY:
-        return productLabel("sxb.ui.dividend.status.payable", "Payment is ready.", "可支付。");
-      default:
-        throw new AssertionError("unreachable dividend state");
-    }
-  }
-
-  String dividendActionStatusText(DividendUiProvider.DividendActionStatusUiV1 status) {
-    switch (status) {
-      case ANNOUNCED:
-        return productLabel("sxb.ui.dividend.status.announced", "ANNOUNCED", "已公告");
-      case RECORDED:
-        return productLabel("sxb.ui.dividend.status.recorded", "RECORDED", "已记录");
-      case PAYABLE:
-        return productLabel("sxb.ui.dividend.status.payable", "PAYABLE", "可支付");
-      case PAID:
-        return productLabel("sxb.ui.dividend.status.paid", "PAID", "已支付");
-      case CANCELLED:
-        return productLabel("sxb.ui.dividend.status.cancelled", "CANCELLED", "已取消");
-      default:
-        throw new AssertionError("unreachable dividend action status");
-    }
-  }
-
-  String dividendDirectionText(DividendUiProvider.DividendDirectionUiV1 direction) {
-    if (direction == DividendUiProvider.DividendDirectionUiV1.RECEIVABLE) {
-      return productLabel("sxb.ui.dividend.direction.receivable", "RECEIVABLE", "应收");
-    }
-    return productLabel("sxb.ui.dividend.direction.payable", "PAYABLE", "应付");
-  }
-
-  String dividendReasonText(String reasonCode) {
-    if ("PAYMENT_FAILED".equals(reasonCode)) {
-      return productLabel(
-          "sxb.ui.dividend.reason.payment_failed",
-          "The ledger reported a failed payment.",
-          "账本返回支付失败。");
-    }
-    if ("PARTIAL_PAYMENT_REMAINS".equals(reasonCode)) {
-      return productLabel(
-          "sxb.ui.dividend.reason.partial_remaining",
-          "Only part of the claim was paid; the remainder can be retried.",
-          "分红仅部分支付，剩余金额可以重试。");
-    }
-    if ("NO_CURRENT_QUOTE".equals(reasonCode)) {
-      return productLabel(
-          "sxb.ui.dividend.reason.no_quote",
-          "The dividend instrument has no current quote.",
-          "当前分红标的没有报价。");
-    }
-    if ("READY_TO_PAY".equals(reasonCode)) {
-      return productLabel("sxb.ui.dividend.status.payable", "Ready to pay.", "可支付。");
-    }
-    return productLabel(
-        "sxb.ui.dividend.empty.no_payable_items",
-        "No receivable or payable payment item is ready.",
-        "当前没有可支付的应收或应付项目。");
-  }
-
   String diagnosticMarketStatusSummary(CommittedSnapshotV1 snapshot) {
     SessionPresenterProjectionV1 projected = sessionPresenterProjection(snapshot);
     return label("sxb.ui.company.lifecycle.active_short", "LISTED")
@@ -2283,7 +1835,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       String instrumentId,
       int maximumCommodities,
       boolean includeRemaining) {
-    if (!snapshot.isPresent() || maximumCommodities <= 0) {
+    if (!snapshot.isPresent() || !runtimeSnapshot.isPresent() || maximumCommodities <= 0) {
       return "";
     }
     if (businessTitleSnapshot != snapshot.get()) {
@@ -2304,80 +1856,78 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (cached != null) {
       return cached;
     }
-    String normalizedSector = company.identity().normalizedSector();
-    String factionId = company.identity().factionId();
-    Set<String> coveredMarkets = new HashSet<String>(company.coveredMarketIds());
-    Map<String, GameMarketObservation> marketsById =
-        new LinkedHashMap<String, GameMarketObservation>();
-    for (GameMarketObservation market : snapshot.get().markets()) {
-      marketsById.put(market.marketId(), market);
-    }
-    Map<String, CommodityDisplayCandidate> byId =
-        new LinkedHashMap<String, CommodityDisplayCandidate>();
-    for (EconomySectorClassificationV1 result : snapshot.get().classification().results()) {
-      if (result.status() != EconomyClassificationStatusV1.CLASSIFIED
-          || !result.sectorId().isPresent()
-          || !normalizedSector.equals(result.sectorId().get())) {
-        continue;
+    GameEconomySnapshot economy = snapshot.get();
+    SessionPresenterRequestV1 request = sessionPresenterRequest(runtimeSnapshot.get());
+    request.hasDisplayCompanySupply = true;
+    request.displayCompanySectorId = company.identity().normalizedSector();
+    request.displayCompanyFactionId = company.identity().factionId();
+    request.displayCompanyCoveredMarketIds =
+        Collections.unmodifiableList(new ArrayList<String>(company.coveredMarketIds()));
+    request.displayCompanyMaximumCommodities = maximumCommodities;
+    List<SupplyMarketV1> markets = new ArrayList<SupplyMarketV1>(economy.markets().size());
+    for (GameMarketObservation market : economy.markets()) {
+      SupplyMarketV1 projectedMarket = new SupplyMarketV1();
+      projectedMarket.marketId = market.marketId();
+      List<SupplyIndustryV1> industries =
+          new ArrayList<SupplyIndustryV1>(market.industries().size());
+      for (GameIndustryObservation industry : market.industries()) {
+        SupplyIndustryV1 projectedIndustry = new SupplyIndustryV1();
+        projectedIndustry.industryId = industry.id();
+        projectedIndustry.supplyCommodityIds =
+            Collections.unmodifiableList(new ArrayList<String>(industry.supplyCommodityIds()));
+        industries.add(projectedIndustry);
       }
-      EconomyIndustryObservationV1 industry = result.observation();
-      if (!coveredMarkets.contains(industry.marketId())
-          || !factionId.equalsIgnoreCase(industry.normalizedFactionId())) {
-        continue;
-      }
-      GameMarketObservation market = marketsById.get(industry.marketId());
-      if (market == null) {
-        continue;
-      }
-      Map<String, GameCommodityObservation> commoditiesById =
-          new LinkedHashMap<String, GameCommodityObservation>();
+      projectedMarket.industries = Collections.unmodifiableList(industries);
+      List<SupplyCommodityV1> commodities =
+          new ArrayList<SupplyCommodityV1>(market.commodities().size());
       for (GameCommodityObservation commodity : market.commodities()) {
-        commoditiesById.put(commodity.id(), commodity);
+        SupplyCommodityV1 projectedCommodity = new SupplyCommodityV1();
+        projectedCommodity.commodityId = commodity.id();
+        projectedCommodity.displayName = commodity.displayName();
+        projectedCommodity.availableUnits = commodity.availableUnits();
+        projectedCommodity.maxSupplyUnits = commodity.maxSupplyUnits();
+        projectedCommodity.illegal = commodity.illegal();
+        projectedCommodity.supplyLegal = commodity.supplyLegal();
+        commodities.add(projectedCommodity);
       }
-      for (GameIndustryObservation sourceIndustry : market.industries()) {
-        if (!sourceIndustry.id().equals(industry.industryId())) {
-          continue;
-        }
-        for (String commodityId : sourceIndustry.supplyCommodityIds()) {
-          GameCommodityObservation commodity = commoditiesById.get(commodityId);
-          if (commodity == null || commodity.illegal() || !commodity.supplyLegal()) {
-            continue;
-          }
-          String label = commodity.displayName() == null ? "" : commodity.displayName().trim();
-          if (label.isEmpty()) {
-            continue;
-          }
-          long quantity =
-              Math.max((long) commodity.maxSupplyUnits(), (long) commodity.availableUnits());
-          CommodityDisplayCandidate existing = byId.get(commodity.id());
-          long combined = existing == null ? quantity : saturatedAdd(existing.quantity, quantity);
-          byId.put(commodity.id(), new CommodityDisplayCandidate(label, combined));
-        }
-      }
+      projectedMarket.commodities = Collections.unmodifiableList(commodities);
+      markets.add(projectedMarket);
     }
-    List<CommodityDisplayCandidate> ordered =
-        new ArrayList<CommodityDisplayCandidate>(byId.values());
-    Collections.sort(
-        ordered,
-        (left, right) -> {
-          int byQuantity = Long.compare(right.quantity, left.quantity);
-          return byQuantity != 0 ? byQuantity : left.label.compareToIgnoreCase(right.label);
-        });
+    request.displayCompanyMarkets = Collections.unmodifiableList(markets);
+    List<SupplyClassificationV1> classifications =
+        new ArrayList<SupplyClassificationV1>(economy.classification().results().size());
+    for (EconomySectorClassificationV1 result : economy.classification().results()) {
+      SupplyClassificationV1 projectedClassification = new SupplyClassificationV1();
+      projectedClassification.classified =
+          result.status() == EconomyClassificationStatusV1.CLASSIFIED;
+      projectedClassification.sectorId = result.sectorId().orElse("");
+      EconomyIndustryObservationV1 observation = result.observation();
+      projectedClassification.marketId = observation.marketId();
+      projectedClassification.normalizedFactionId = observation.normalizedFactionId();
+      projectedClassification.industryId = observation.industryId();
+      classifications.add(projectedClassification);
+    }
+    request.displayCompanyClassifications = Collections.unmodifiableList(classifications);
+    SessionPresenterProjectionV1 projected = invokeSessionPresenter(runtimeSnapshot.get(), request);
+    if (projected == null || !projected.hasDisplayCompanySupply) {
+      return "";
+    }
     StringBuilder text = new StringBuilder();
-    int shown = Math.min(maximumCommodities, ordered.size());
-    for (int index = 0; index < shown; index++) {
+    for (String label : projected.displayCompanySupplyLabels) {
       if (text.length() > 0) {
         text.append("、");
       }
-      text.append(ordered.get(index).label);
+      text.append(label);
     }
-    if (includeRemaining && ordered.size() > shown) {
+    if (includeRemaining && projected.displayCompanySupplyOmittedCount > 0) {
       if (text.length() > 0) {
         text.append("  ");
       }
       text.append(
           String.format(
-              Locale.ROOT, label("sxb.ui.company.supply_more", "%s more"), ordered.size() - shown));
+              Locale.ROOT,
+              label("sxb.ui.company.supply_more", "%s more"),
+              projected.displayCompanySupplyOmittedCount));
     }
     String result = text.toString();
     businessTitleCache.put(cacheKey, result);
@@ -2768,75 +2318,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return source;
   }
 
-  /** 返回当前图表上下文对应的真实蜡烛源；商品上下文不读取股票采样。 */
+  /** 返回当前股票图表上下文对应的真实蜡烛源。 */
   List<PriceChartProjectedSeriesV1.CandleV1> currentChartCandles() {
-    if (isCommodityWorkspaceActive()) {
-      return selectedCommodityKey == null
-          ? Collections.<PriceChartProjectedSeriesV1.CandleV1>emptyList()
-          : projectedCommodityCandles(selectedCommodityKey);
-    }
     if (!displaySnapshot().isPresent() || workstationChartInstrumentId == null) {
       return Collections.emptyList();
     }
     return projectedChartCandles(displaySnapshot().get(), workstationChartInstrumentId);
-  }
-
-  /**
-   * 把 Rust 已提交的单日 OHLC 投影为图表蜡烛。
-   *
-   * <p>每个真实日线只映射其已报告的 open/high/low/close 和首尾 tick，不生成随机点或价格插值。
-   */
-  List<PriceChartProjectedSeriesV1.CandleV1> projectedCommodityCandles(
-      ProductQuoteUiProvider.ProductQuoteKeyV1 key) {
-    if (!productQuoteView.isPresent()) {
-      return Collections.emptyList();
-    }
-    if (!Objects.equals(productQuoteViewHistoryKey, key)) {
-      return Collections.emptyList();
-    }
-    ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.get();
-    if (commodityProjectionCacheMatches(
-        view,
-        key,
-        chartPeriod,
-        commodityChartProjectionView,
-        commodityChartProjectionKey,
-        commodityChartProjectionPeriod)) {
-      return commodityChartProjectionCache;
-    }
-    if (!containsCommodity(view, key)) {
-      return Collections.emptyList();
-    }
-    List<PriceChartProjectedSeriesV1.SampleV1> samples =
-        new ArrayList<PriceChartProjectedSeriesV1.SampleV1>();
-    for (ProductQuoteUiProvider.ProductDailyBarV1 bar : view.history()) {
-      long tick = bar.lastTick();
-      samples.add(
-          new PriceChartProjectedSeriesV1.SampleV1(bar.gameDay(), bar.firstTick(), bar.openRaw()));
-      samples.add(
-          new PriceChartProjectedSeriesV1.SampleV1(bar.gameDay(), bar.firstTick(), bar.highRaw()));
-      samples.add(
-          new PriceChartProjectedSeriesV1.SampleV1(bar.gameDay(), bar.firstTick(), bar.lowRaw()));
-      samples.add(new PriceChartProjectedSeriesV1.SampleV1(bar.gameDay(), tick, bar.closeRaw()));
-    }
-    commodityChartProjectionView = view;
-    commodityChartProjectionKey = key;
-    commodityChartProjectionPeriod = chartPeriod;
-    commodityChartProjectionCache =
-        PriceChartProjectedSeriesV1.project(
-            samples, chartPeriod, ProductQuoteUiProvider.MAX_HISTORY_DAYS);
-    return commodityChartProjectionCache;
-  }
-
-  /** 只有视图实例、商品键和周期同时一致时才复用商品日线投影。 */
-  static boolean commodityProjectionCacheMatches(
-      ProductQuoteUiProvider.ProductQuoteUiViewV1 view,
-      ProductQuoteUiProvider.ProductQuoteKeyV1 key,
-      PriceChartPeriodV1 period,
-      ProductQuoteUiProvider.ProductQuoteUiViewV1 cachedView,
-      ProductQuoteUiProvider.ProductQuoteKeyV1 cachedKey,
-      PriceChartPeriodV1 cachedPeriod) {
-    return view == cachedView && Objects.equals(key, cachedKey) && period == cachedPeriod;
   }
 
   /**
@@ -3033,18 +2520,11 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   /** 关闭工作站时释放当前图表派生对象与商品报价查找结果，禁止跨会话保留。 */
   void clearChartHotpathCaches() {
+    displayPercentTextCache.clear();
     chartWindowMemo.clear();
     chartPriceRangeMemo.clear();
     chartAxisTickMemo.clear();
     chartReadoutTextMemo.clear();
-    productQuoteViewHistoryKey = null;
-    commodityChartProjectionKey = null;
-    commodityLegendView = null;
-    commodityLegendTextCache = null;
-    selectedCommodityQuoteView = null;
-    selectedCommodityQuoteKey = null;
-    selectedCommodityQuoteValue = null;
-    selectedCommodityQuoteResolved = false;
   }
 
   String chartReadoutText() {
@@ -3053,23 +2533,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String chartIndicatorLegendText() {
-    if (isCommodityWorkspaceActive()) {
-      ProductQuoteUiProvider.ProductQuoteUiViewV1 view = productQuoteView.orElse(null);
-      if (view != commodityLegendView || commodityLegendTextCache == null) {
-        commodityLegendView = view;
-        commodityLegendTextCache =
-            productLabel("sxb.ui.commodity.chart.real_daily", "REAL DAILY OHLC", "真实日线 OHLC")
-                + "   "
-                + productLabel("sxb.ui.commodity.daily_bars", "DAILY BARS", "日线")
-                + " "
-                + (view == null ? 0 : view.history().size())
-                + "   "
-                + productLabel("sxb.ui.commodity.no_volume_short", "NO VOLUME", "无成交量");
-      }
-      return commodityLegendTextCache;
-    }
-    if ((!displaySnapshot().isPresent() && !isCommodityWorkspaceActive())
-        || workstationChartInstrumentId == null) {
+    if (!displaySnapshot().isPresent() || workstationChartInstrumentId == null) {
       return "";
     }
     List<PriceChartProjectedSeriesV1.CandleV1> candles = currentChartCandles();
@@ -3184,9 +2648,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   /** 股票最低周期为日 K；旧分时/五日动作只能收敛到日 K，不能恢复不存在的盘中语义。 */
   PriceChartPeriodV1 normalizeRequestedChartPeriod(PriceChartPeriodV1 requested) {
-    if (isCommodityWorkspaceActive()) {
-      return isCommodityChartPeriod(requested) ? requested : PriceChartPeriodV1.DAY;
-    }
     return requested == PriceChartPeriodV1.TICK || requested == PriceChartPeriodV1.FIVE_DAY
         ? PriceChartPeriodV1.DAY
         : requested;
@@ -3219,8 +2680,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String chartMovingAverageText() {
-    if ((!displaySnapshot().isPresent() && !isCommodityWorkspaceActive())
-        || workstationChartInstrumentId == null) {
+    if (!displaySnapshot().isPresent() || workstationChartInstrumentId == null) {
       return "";
     }
     List<PriceChartProjectedSeriesV1.CandleV1> candles = currentChartCandles();
@@ -3265,10 +2725,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         calendar.get(Calendar.YEAR),
         calendar.get(Calendar.MONTH) + 1,
         calendar.get(Calendar.DAY_OF_MONTH));
-  }
-
-  static long saturatedAdd(long left, long right) {
-    return left >= Long.MAX_VALUE - right ? Long.MAX_VALUE : left + right;
   }
 
   /** 把运行时异常压成检查器可显示的稳定短码，不把完整消息带进绘制层。 */
@@ -3661,34 +3117,10 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return (value.scale() < 2 ? value.setScale(2) : value).toPlainString();
   }
 
-  static String priceChangePercent(Price previous, Price current) {
-    if (previous.raw() == 0L) {
-      return "-";
-    }
-    BigDecimal change =
-        BigDecimal.valueOf(current.raw() - previous.raw())
-            .multiply(BigDecimal.valueOf(100L))
-            .divide(BigDecimal.valueOf(previous.raw()), 2, RoundingMode.HALF_UP);
-    String sign = change.signum() > 0 ? "+" : "";
-    return sign + change.stripTrailingZeros().toPlainString() + "%";
-  }
-
   static String optionalVolumeValue(OptionalLong value) {
     return value != null && value.isPresent()
         ? String.format(Locale.ROOT, "%,d", value.getAsLong())
         : "-";
-  }
-
-  static String signedReturnPercent(long realizedPnlMinorUnits, long costMinorUnits) {
-    if (costMinorUnits <= 0L) {
-      return "-";
-    }
-    BigDecimal change =
-        BigDecimal.valueOf(realizedPnlMinorUnits)
-            .multiply(BigDecimal.valueOf(100L))
-            .divide(BigDecimal.valueOf(costMinorUnits), 2, RoundingMode.HALF_UP);
-    String sign = change.signum() > 0 ? "+" : "";
-    return sign + change.stripTrailingZeros().toPlainString() + "%";
   }
 
   CashOrderTicketFactoryV1.TicketType currentTicketType() {
@@ -3861,6 +3293,110 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     } catch (RuntimeException | LinkageError failure) {
       return 0L;
     }
+  }
+
+  static long clampMarginLeverageHalfUnits(int selectedHalfUnits, int maximumHalfUnits) {
+    SxbOp150ProjectSessionPresenterRequestV1T request =
+        new SxbOp150ProjectSessionPresenterRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setTicketMarginLeverageHalfUnits(selectedHalfUnits);
+    request.setMaximumMarginLeverageHalfUnits(maximumHalfUnits);
+    SxbOp150ProjectSessionPresenterResultV1T result =
+        invokeStatelessPresenter(request, "session-presenter-leverage");
+    return result == null
+        ? MarginLeverageV1.MIN_HALF_UNITS
+        : result.getTicketEffectiveMarginLeverageHalfUnits();
+  }
+
+  long clampTicketMarginLeverageHalfUnits(int selectedHalfUnits) {
+    return clampMarginLeverageHalfUnits(
+        selectedHalfUnits, tradingSettings.maximumMarginLeverageHalfUnits());
+  }
+
+  String priceChangePercent(Price previous, Price current) {
+    if (previous.raw() <= 0L) {
+      return "-";
+    }
+    String key = "p:" + previous.raw() + ":" + current.raw();
+    String cached = displayPercentTextCache.get(key);
+    if (cached != null) {
+      return cached;
+    }
+    SxbOp150ProjectSessionPresenterRequestV1T request =
+        new SxbOp150ProjectSessionPresenterRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setHasDisplayPriceChange(true);
+    request.setDisplayPriceReferenceRaw(previous.raw());
+    request.setDisplayPriceCurrentRaw(current.raw());
+    SxbOp150ProjectSessionPresenterResultV1T result =
+        invokeStatelessPresenter(request, "session-presenter-price-change");
+    String text =
+        result != null && result.getHasDisplayPriceChangePercent()
+            ? formatPercentHundredths(result.getDisplayPriceChangePercentHundredths())
+            : "-";
+    displayPercentTextCache.put(key, text);
+    return text;
+  }
+
+  String signedReturnPercent(long realizedPnlMinorUnits, long costMinorUnits) {
+    if (costMinorUnits <= 0L) {
+      return "-";
+    }
+    String key = "r:" + realizedPnlMinorUnits + ":" + costMinorUnits;
+    String cached = displayPercentTextCache.get(key);
+    if (cached != null) {
+      return cached;
+    }
+    SxbOp150ProjectSessionPresenterRequestV1T request =
+        new SxbOp150ProjectSessionPresenterRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setHasDisplayReturn(true);
+    request.setDisplayReturnPnlMinorUnits(realizedPnlMinorUnits);
+    request.setDisplayReturnCostMinorUnits(costMinorUnits);
+    SxbOp150ProjectSessionPresenterResultV1T result =
+        invokeStatelessPresenter(request, "session-presenter-return");
+    String text =
+        result != null && result.getHasDisplayReturnPercent()
+            ? formatPercentHundredths(result.getDisplayReturnPercentHundredths())
+            : "-";
+    displayPercentTextCache.put(key, text);
+    return text;
+  }
+
+  static long orderFilledUnits(long requestedUnits, long remainingUnits) {
+    SxbOp150ProjectSessionPresenterRequestV1T request =
+        new SxbOp150ProjectSessionPresenterRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setHasDisplayOrderQuantity(true);
+    request.setDisplayOrderRequestedUnits(requestedUnits);
+    request.setDisplayOrderRemainingUnits(remainingUnits);
+    SxbOp150ProjectSessionPresenterResultV1T result =
+        invokeStatelessPresenter(request, "session-presenter-order-filled");
+    return result != null && result.getHasDisplayOrderFilledUnits()
+        ? result.getDisplayOrderFilledUnits()
+        : -1L;
+  }
+
+  private static SxbOp150ProjectSessionPresenterResultV1T invokeStatelessPresenter(
+      SxbOp150ProjectSessionPresenterRequestV1T request, String context) {
+    try {
+      ResponseEnvelopeV1T response =
+          LiveRuntimeTypedInvocationV1.invoke(
+              LiveOperation.PROJECT_SESSION_PRESENTER,
+              request,
+              LiveRuntimeOperationContextV1.Origin.OBSERVER,
+              context);
+      LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+      return GeneratedLiveOperationBindingsV1.requireResultOp150(response);
+    } catch (RuntimeException | LinkageError failure) {
+      return null;
+    }
+  }
+
+  private static String formatPercentHundredths(long hundredths) {
+    BigDecimal change = BigDecimal.valueOf(hundredths, 2).stripTrailingZeros();
+    String sign = change.signum() > 0 ? "+" : "";
+    return sign + change.toPlainString() + "%";
   }
 
   /** 使用后端同一预占公式反推包含费用、冲击和价格缓冲后的最大可买整手数量。 */
@@ -4103,12 +3639,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
             view -> {
               OrderV2 order = view.order();
               long filled =
-                  Math.max(
-                      0L, order.requestedQuantity().units() - order.remainingQuantity().units());
+                  orderFilledUnits(
+                      order.requestedQuantity().units(), order.remainingQuantity().units());
               text.append(" | ")
                   .append(label("sxb.ui.order.filled_quantity", "已成交"))
                   .append(" ")
-                  .append(filled)
+                  .append(filled < 0L ? "-" : Long.toString(filled))
                   .append("/")
                   .append(order.requestedQuantity().units());
               if (order.fillPolicy() == OrderFillPolicy.REMAINING_ACTIVE
