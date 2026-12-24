@@ -979,6 +979,7 @@ table SxbCompanyLifecycleFencedCompanyLifecycleCommandRequestV1 {
   expected_sequence: ulong;
   kind: string;
   catalog_snapshot: [ubyte];
+  catalog_entries: [SxbCompanyLifecycleCompanyCatalogEntryRequestV1];
   snapshot: SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1;
   batch: SxbCompanyLifecycleCompanyObservationBatchRequestV1;
   policy: SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1;
@@ -8676,11 +8677,26 @@ table SxbOp099ResolveDefaultParticipantFlowPolicyResultV1 {
   policy: SxbParticipantFlowPolicyPolicyViewV1;
 }
 
+table SxbCompanyLifecycleCompanyCatalogEntryRequestV1 {
+  company_id: string;
+  profile_id: string;
+  source_mod_id: string;
+  faction_id: string;
+  category_id: string;
+  chinese_name: string;
+  english_name: string;
+  ticker: string;
+  catalog_source: string;
+  runtime_state: string;
+  display_name_override: string;
+}
+
 table SxbOp100CompanyLifecycleCommandRequestV1 {
   expected_generation: string;
   expected_sequence: ulong;
   kind: string;
   catalog_snapshot: [ubyte];
+  catalog_entries: [SxbCompanyLifecycleCompanyCatalogEntryRequestV1];
   snapshot: SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1;
   batch: SxbCompanyLifecycleCompanyObservationBatchRequestV1;
   policy: SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1;

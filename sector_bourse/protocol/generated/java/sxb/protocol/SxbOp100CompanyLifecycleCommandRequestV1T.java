@@ -23,6 +23,7 @@ public class SxbOp100CompanyLifecycleCommandRequestV1T {
   private long expectedSequence;
   private String kind;
   private int[] catalogSnapshot;
+  private sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[] catalogEntries;
   private sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1T snapshot;
   private sxb.protocol.SxbCompanyLifecycleCompanyObservationBatchRequestV1T batch;
   private sxb.protocol.SxbCompanyLifecycleCompanyLifecyclePolicyRequestV1T policy;
@@ -52,6 +53,10 @@ public class SxbOp100CompanyLifecycleCommandRequestV1T {
   public int[] getCatalogSnapshot() { return catalogSnapshot; }
 
   public void setCatalogSnapshot(int[] catalogSnapshot) { this.catalogSnapshot = catalogSnapshot; }
+
+  public sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[] getCatalogEntries() { return catalogEntries; }
+
+  public void setCatalogEntries(sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[] catalogEntries) { this.catalogEntries = catalogEntries; }
 
   public sxb.protocol.SxbCompanyLifecycleWireCompanyLifecycleSnapshotWireV1T getSnapshot() { return snapshot; }
 
@@ -111,6 +116,7 @@ public class SxbOp100CompanyLifecycleCommandRequestV1T {
     this.expectedSequence = 0L;
     this.kind = null;
     this.catalogSnapshot = null;
+    this.catalogEntries = null;
     this.snapshot = null;
     this.batch = null;
     this.policy = null;

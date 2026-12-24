@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleAuthorityPortV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleEventV1;
@@ -23,6 +24,7 @@ import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleSettlementPort;
 import org.sectorbourse.contracts.company.CompanyLifecycleSnapshotV1;
 import org.sectorbourse.contracts.company.CompanyObservationBatchV1;
+import sxb.protocol.SxbCompanyLifecycleCompanyCatalogEntryRequestV1T;
 
 /** 公司生命周期端口在 live handle 上的强类型适配器。 */
 public final class StarsectorCompanyLifecycleAuthorityV1
@@ -40,7 +42,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     sxb.protocol.SxbOp100CompanyLifecycleCommandRequestV1T request =
         new sxb.protocol.SxbOp100CompanyLifecycleCommandRequestV1T();
     request.setKind("OBSERVE");
-    request.setCatalogSnapshot(toUnsignedInts(CompanyCatalogBinarySnapshotV1.encode(catalog)));
+    request.setCatalogEntries(encodeCatalogEntries(catalog));
     request.setBatch(CompanyLifecycleWireCodecV1.encodeObservationBatchRequest(batch));
     request.setPolicy(CompanyLifecycleWireCodecV1.encodePolicy(policy));
     CommandSnapshot parsed = execute(request);
@@ -53,7 +55,7 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     sxb.protocol.SxbOp100CompanyLifecycleCommandRequestV1T request =
         new sxb.protocol.SxbOp100CompanyLifecycleCommandRequestV1T();
     request.setKind("INSTALL_SNAPSHOT");
-    request.setCatalogSnapshot(toUnsignedInts(CompanyCatalogBinarySnapshotV1.encode(catalog)));
+    request.setCatalogEntries(encodeCatalogEntries(catalog));
     request.setSnapshot(CompanyLifecycleWireCodecV1.encodeSnapshot(snapshot));
     CommandSnapshot parsed = execute(request);
     if (!(parsed.clientResult.status().equals("APPLIED")
@@ -182,12 +184,32 @@ public final class StarsectorCompanyLifecycleAuthorityV1
     return new CommandSnapshot(result, snapshot);
   }
 
-  private static int[] toUnsignedInts(byte[] source) {
-    int[] output = new int[source.length];
-    for (int index = 0; index < source.length; index++) {
-      output[index] = source[index] & 0xff;
+  static SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[] encodeCatalogEntries(
+      CompanyCatalogV1 catalog) {
+    Objects.requireNonNull(catalog, "catalog");
+    List<CompanyCatalogEntryV1> entries = catalog.entries();
+    SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[] encoded =
+        new SxbCompanyLifecycleCompanyCatalogEntryRequestV1T[entries.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      CompanyCatalogEntryV1 entry = Objects.requireNonNull(entries.get(index), "catalog entry");
+      SxbCompanyLifecycleCompanyCatalogEntryRequestV1T target =
+          new SxbCompanyLifecycleCompanyCatalogEntryRequestV1T();
+      target.setCompanyId(entry.companyId());
+      target.setProfileId(entry.profileId());
+      target.setSourceModId(entry.sourceModId());
+      target.setFactionId(entry.factionId());
+      target.setCategoryId(entry.categoryId());
+      target.setChineseName(entry.chineseName());
+      target.setEnglishName(entry.englishName());
+      target.setTicker(entry.ticker());
+      target.setCatalogSource(entry.catalogSource());
+      target.setRuntimeState(entry.runtimeState());
+      if (entry.displayNameOverride().isPresent()) {
+        target.setDisplayNameOverride(entry.displayNameOverride().get());
+      }
+      encoded[index] = target;
     }
-    return output;
+    return encoded;
   }
 
   private static CompanyLifecycleMutationResultV1 parseMutationResult(
