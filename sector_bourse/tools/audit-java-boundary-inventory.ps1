@@ -10,29 +10,7 @@ $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $legacyDebtCategories = @('migrate-rust', 'delete-legacy', 'generated-dto-required')
-$approvedLegacyDebtSplits = @{
-    'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalSessionController.java' = [ordered]@{
-        source = 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java'
-        category = 'migrate-rust'
-        owner = 'WP1/WP6'
-        maxScaffoldingLines = 1280
-        reason = 'Physical extraction of the existing terminal session state from the same owner; the source must shrink and the combined size may exceed the pre-split source only by the reviewed import/class/hook scaffolding allowance.'
-    }
-    'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalSessionPresenterV1.java' = [ordered]@{
-        source = 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java'
-        category = 'migrate-rust'
-        owner = 'WP1/WP6'
-        maxScaffoldingLines = 1280
-        reason = 'Physical extraction of the existing terminal presenter/view computation from the same owner for B09; it remains tracked as migrate-rust debt and the combined split must not exceed the pre-split source except reviewed scaffolding.'
-    }
-    'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationPresenterV1.java' = [ordered]@{
-        source = 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java'
-        category = 'migrate-rust'
-        owner = 'WP1/WP6'
-        maxScaffoldingLines = 1280
-        reason = 'Physical extraction of the existing workstation presenter/view computation from the same owner for B09; it remains tracked as migrate-rust debt and the combined split must not exceed the pre-split source except reviewed scaffolding.'
-    }
-}
+$approvedLegacyDebtSplits = @{}
 $outputPathExplicit = -not [string]::IsNullOrWhiteSpace($OutputPath)
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $repoRoot 'docs\verification\java-boundary-inventory.json'
@@ -408,19 +386,25 @@ function Get-JavaBoundaryDecision {
             if ($ClassName -eq 'StarsectorCreditAmountDisplaySettings') {
                 return New-Decision 'host-required' 'WP1/WP6' 'Reads merged host settings and delegates display policy resolution to Rust ABI84; normal defaults, bounds, aliases, and sanitized warnings remain authoritative there, with only a read-only compiled fallback on unavailable input.'
             }
-            if ($ClassName -in @('StarsectorDividendUiProvider', 'StarsectorProductQuoteUiProvider')) {
-                return New-Decision 'host-required' 'WP1/WP6' 'Resolves the active Rust trading session, delegates read or claim-scoped command calls, and maps immutable DTOs; no local quote, dividend, settlement, or ledger computation is performed.'
+            if ($ClassName -in @(
+                    'ParticipantAttributionPanelV1',
+                    'TradingTerminalDialogPlugin',
+                    'TradingTerminalSessionController',
+                    'TradingTerminalSessionPresenterV1',
+                    'TradingTerminalWorkstationPresenterV1'
+                )) {
+                return New-Decision 'ui-host-required' 'WP1/WP6' 'Thin UI composition, retained view assembly, protocol calls, caches, and localized display formatting only; all trading, risk, dividend, ranking, aggregation, and projection rules live in Rust.'
+            }
+            if ($ClassName -eq 'RiskEventTimelineViewV1') {
+                return New-Decision 'host-required' 'WP1/WP6' 'Immutable read-only DTO container populated from Rust ABI77; no local sorting, severity mapping, windowing, or business calculation.'
             }
             if ($ClassName -eq 'StarsectorCreditAmountFormatterPortV1') {
                 return New-Decision 'host-required' 'WP1/WP6' 'Strict Rust protocol request serialization, native call binding, response validation, and adapter-local memoization of immutable Rust-produced display or identity strings; no local formula, ranking, hash, persistence, or business capacity policy.'
             }
             $thinRustUiProjection = @(
                 'CompanyConditionNewsRowsV1',
-                'DividendUiPresenterV1',
                 'StarsectorCashSellableQuantityProjectionV1',
                 'StarsectorCompanyNewsProjectionV1',
-                'StarsectorDividendUiProjectionV1',
-                'StarsectorDividendUiViewProjectionV1',
                 'StarsectorHoldingPriceDisplayProjectionV1',
                 'StarsectorParticipantAttributionProjectionV1',
                 'StarsectorParticipantDerivedTickProjectionV1',
