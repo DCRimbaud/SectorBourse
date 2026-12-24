@@ -30,11 +30,13 @@ public final class UiInvalidation {
   private boolean measureDirty;
   private boolean layoutDirty;
   private boolean treeDirty;
+  private long sequence;
 
   /** 添加脏区，并把重复工作合并到更强一级的失效类别。 */
   public synchronized void invalidate(Kind kind, UiRect region) {
     Objects.requireNonNull(kind, "kind");
     Objects.requireNonNull(region, "region");
+    sequence++;
     if (treeDirty) {
       return;
     }
@@ -67,6 +69,11 @@ public final class UiInvalidation {
   /** 判断当前是否还有待处理失效。 */
   public synchronized boolean isEmpty() {
     return !paintDirty && !measureDirty && !layoutDirty && !treeDirty;
+  }
+
+  /** 单调递增的失效序号，用于区分真实 ViewModel 内容刷新与仅重绘同一旧帧。 */
+  public synchronized long sequence() {
+    return sequence;
   }
 
   /** 原子排空一帧失效，裁剪并合并重叠脏区。 */

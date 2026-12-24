@@ -178,6 +178,35 @@ public final class PriceChartProjectedSeriesV1 {
       this.volumeUnits = volumeUnits;
     }
 
+    /** 构造预览与框架夹具使用的合法不可变 OHLC 周期。 */
+    public static CandleV1 of(
+        long startDayId,
+        long startTick,
+        long endDayId,
+        long endTick,
+        long open,
+        long high,
+        long low,
+        long close,
+        long volumeUnits) {
+      if (startDayId < 0L
+          || startTick < 0L
+          || endDayId < startDayId
+          || endDayId == startDayId && endTick < startTick
+          || open <= 0L
+          || high < open
+          || high < close
+          || low <= 0L
+          || low > open
+          || low > close
+          || close <= 0L
+          || volumeUnits < 0L) {
+        throw new IllegalArgumentException("invalid projected candle");
+      }
+      return new CandleV1(
+          startDayId, startTick, endDayId, endTick, open, high, low, close, volumeUnits);
+    }
+
     public long startDayId() {
       return startDayId;
     }

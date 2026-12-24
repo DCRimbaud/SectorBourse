@@ -1,0 +1,1544 @@
+/*
+ * 职责：用真实生产 Content/View 构造完整工作台场景，同时作为自动 inventory 与三视口证据的唯一内容来源。
+ * 边界：只提供确定性展示 ViewModel 与真实控件路由，不读取游戏/存档，不实现业务规则或第二套布局。
+ * 失败语义：任一构造出的交互控件未登记、事件处理器不存在或清单结构不闭合时由门禁直接失败。
+ */
+package org.sectorbourse.adapters.starsector.ui.framework;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import org.sectorbourse.ui.PriceChartIndicatorV1;
+import org.sectorbourse.ui.PriceChartProjectedSeriesV1;
+import org.sectorbourse.ui.PriceChartViewportV1;
+import org.sectorbourse.ui.TextInputStateV1;
+import org.sectorbourse.ui.TradingWorkstationLayoutV1;
+import org.sectorbourse.ui.UiDataChainCollectorV1;
+import org.sectorbourse.ui.UiDataChainInventoryV1;
+
+/** 生产工作台共享场景：Presenter 与离屏预览消费同一 Content/View 声明。 */
+public final class TradingWorkstationProductionSceneV1 {
+  /** 真实控件动作出口；运行时注入 buttonPressed，预览注入无副作用记录器。 */
+  @FunctionalInterface
+  public interface ActionPortV1 {
+    void press(String actionId);
+  }
+
+  /** 一个工作台区域的 retained 根及其 shell 坐标。 */
+  public static final class SurfaceV1 {
+    public final String id;
+    public final String group;
+    public final UiRect shellBounds;
+    public final UiRoot root;
+
+    SurfaceV1(String id, String group, UiRect shellBounds, UiRoot root) {
+      this.id = id;
+      this.group = group;
+      this.shellBounds = shellBounds;
+      this.root = root;
+    }
+  }
+
+  /** 完整生产场景；所有区域均由生产 retained 类型与共享布局解析得到。 */
+  public static final class SceneV1 {
+    public final int width;
+    public final int height;
+    public final List<SurfaceV1> surfaces;
+
+    SceneV1(int width, int height, List<SurfaceV1> surfaces) {
+      this.width = width;
+      this.height = height;
+      this.surfaces = Collections.unmodifiableList(new ArrayList<SurfaceV1>(surfaces));
+    }
+
+    public SurfaceV1 surface(String id) {
+      for (SurfaceV1 surface : surfaces) {
+        if (surface.id.equals(id)) {
+          return surface;
+        }
+      }
+      throw new IllegalArgumentException("unknown production UI surface: " + id);
+    }
+  }
+
+  private static final ActionPortV1 NO_OP_ACTIONS = actionId -> {};
+
+  private TradingWorkstationProductionSceneV1() {}
+
+  /**
+   * 从真实生产 View 构造过程中自动汇总完整清单。
+   *
+   * <p>这里不维护第二份 ID 摘要：每个条目都来自 View 构造函数绑定到 Button/Tabs/Input/Slider/Table 的真实节点。
+   */
+  public static UiDataChainInventoryV1 productionInventory() {
+    UiDataChainCollectorV1 collector = new UiDataChainCollectorV1();
+    UiProductionDataChainV1.Scope scope = UiProductionDataChainV1.collect(collector);
+    try {
+      buildAllSurfaces(1920, 1080, NO_OP_ACTIONS);
+    } finally {
+      scope.close();
+    }
+    return collector.inventory();
+  }
+
+  /** 用生产布局与共享内容构建完整场景；预览和自动化测试直接布局这些 UiRoot。 */
+  public static SceneV1 scene(int width, int height, ActionPortV1 actions) {
+    return buildAllSurfaces(width, height, actions == null ? NO_OP_ACTIONS : actions);
+  }
+
+  /** 市场轨道共享不可变 Content 构建器；生产 Presenter 与证据场景共同调用。 */
+  public static MarketRailContentV1 buildMarketRail(
+      String title,
+      String countText,
+      String nameHeader,
+      String priceHeader,
+      String changeHeader,
+      List<MarketRailContentV1.ActionV1> tabs,
+      List<MarketRailContentV1.ActionV1> controls,
+      MarketRailContentV1.PagerV1 pager,
+      List<MarketRailContentV1.RowV1> rows,
+      String emptyMessage) {
+    return MarketRailContentV1.builder()
+        .title(title)
+        .countText(countText)
+        .columns(nameHeader, priceHeader, changeHeader)
+        .tabs(tabs)
+        .controls(controls)
+        .pager(pager)
+        .rows(rows)
+        .emptyMessage(emptyMessage)
+        .build();
+  }
+
+  /** 公司轨道共享不可变 Content 构建器；保留生产 Presenter 的搜索、筛选和分页语义。 */
+  public static CompanyRailContentV1 buildCompanyRail(
+      String title,
+      String countText,
+      String nameHeader,
+      String statusHeader,
+      CompanyRailContentV1.SearchV1 search,
+      List<CompanyRailContentV1.ActionV1> filters,
+      CompanyRailContentV1.ActionV1 clearAction,
+      CompanyRailContentV1.PagerV1 pager,
+      List<CompanyRailContentV1.RowV1> rows,
+      String emptyMessage) {
+    return CompanyRailContentV1.builder()
+        .title(title)
+        .countText(countText)
+        .columns(nameHeader, statusHeader)
+        .search(search)
+        .filters(filters)
+        .clearAction(clearAction)
+        .pager(pager)
+        .rows(rows)
+        .emptyMessage(emptyMessage)
+        .build();
+  }
+
+  /** 票据容器共享构建器；运行时与证据使用相同表单/仓位卡组合。 */
+  public static TradingTicketViewV1.Content ticketContent(
+      TradingFormContentV1 form, TradingFormContentV1 positionCard, int positionCardHeight) {
+    return new TradingTicketViewV1.Content(form, positionCard, positionCardHeight);
+  }
+
+  private static SceneV1 buildAllSurfaces(int width, int height, ActionPortV1 actions) {
+    List<SurfaceV1> surfaces = new ArrayList<SurfaceV1>();
+    TradingWorkstationLayoutV1 shell =
+        TradingWorkstationLayoutV1.resolve(width, height, false, true, true, true);
+
+    addSurface(
+        surfaces, "shell.header", "shell", shell.header(), headerView(shell.header(), actions));
+    addSurface(
+        surfaces,
+        "market.rail",
+        "trading",
+        shell.marketWatch(),
+        new MarketRailViewV1(
+            sizeWidth(shell.marketWatch()),
+            sizeHeight(shell.marketWatch()),
+            marketRailContent(actions)));
+    addSurface(
+        surfaces,
+        "context.header",
+        "trading",
+        shell.quote(),
+        new ContextHeaderViewV1(
+            sizeWidth(shell.quote()), sizeHeight(shell.quote()), contextHeaderContent(actions)));
+    addSurface(
+        surfaces,
+        "context.company",
+        "company",
+        shell.quote(),
+        new ContextHeaderViewV1(
+            sizeWidth(shell.quote()),
+            sizeHeight(shell.quote()),
+            companyContextHeaderContent(actions)));
+    addSurface(
+        surfaces,
+        "price.chart",
+        "trading",
+        shell.chart(),
+        new PriceChartViewV1(
+            sizeWidth(shell.chart()), sizeHeight(shell.chart()), priceChartContent(actions)));
+    addSurface(
+        surfaces,
+        "trading.ticket",
+        "trading",
+        shell.ticket(),
+        new TradingTicketViewV1(
+            sizeWidth(shell.ticket()), sizeHeight(shell.ticket()), tradingTicketContent(actions)));
+    addSurface(
+        surfaces,
+        "market.screener.list",
+        "markets",
+        shell.chart(),
+        new MarketScreenerViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            marketScreenerContent(actions, false)));
+    addSurface(
+        surfaces,
+        "market.screener.heatmap",
+        "markets",
+        shell.chart(),
+        new MarketScreenerViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            marketScreenerContent(actions, true)));
+    addSurface(
+        surfaces,
+        "market.inspector",
+        "markets",
+        shell.ticket(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            marketInspectorContent(actions)));
+    addSurface(
+        surfaces,
+        "orders.page",
+        "orders",
+        shell.chart(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.chart()), sizeHeight(shell.chart()), ordersPageContent(actions)));
+    addSurface(
+        surfaces,
+        "orders.side",
+        "orders",
+        shell.ticket(),
+        new TradingPanelViewV1(
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            ordersSideContent(actions),
+            10,
+            6));
+    addSurface(
+        surfaces,
+        "account.page",
+        "account",
+        shell.chart(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.chart()), sizeHeight(shell.chart()), accountPageContent(actions)));
+    addSurface(
+        surfaces,
+        "account.ticket",
+        "account",
+        shell.ticket(),
+        new TradingPanelViewV1(
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            accountTicketContent(actions),
+            10,
+            6));
+    addSurface(
+        surfaces,
+        "company.rail",
+        "company",
+        shell.marketWatch(),
+        new CompanyRailViewV1(
+            sizeWidth(shell.marketWatch()),
+            sizeHeight(shell.marketWatch()),
+            companyRailContent(actions)));
+    addSurface(
+        surfaces,
+        "company.research",
+        "company",
+        shell.chart(),
+        new CompanyResearchViewV1(
+            sizeWidth(shell.chart()),
+            sizeHeight(shell.chart()),
+            companyResearchContent(),
+            index -> actions.press("company.research.tab")));
+    addSurface(
+        surfaces,
+        "company.side",
+        "company",
+        shell.ticket(),
+        new TradingPanelViewV1(
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            companySideContent(actions),
+            10,
+            6));
+    addSurface(
+        surfaces,
+        "diagnostics.page",
+        "diagnostics",
+        shell.chart(),
+        new ReadOnlyDataViewV1(
+            sizeWidth(shell.chart()), sizeHeight(shell.chart()), diagnosticsPageContent()));
+    addSurface(
+        surfaces,
+        "diagnostics.side",
+        "diagnostics",
+        shell.ticket(),
+        new TradingPanelViewV1(
+            sizeWidth(shell.ticket()),
+            sizeHeight(shell.ticket()),
+            diagnosticsSideContent(actions),
+            10,
+            6));
+    addSurface(
+        surfaces,
+        "watchlist.toggles",
+        "overlay",
+        shell.marketWatch(),
+        watchlistToggleView(shell.marketWatch(), actions));
+    addSurface(
+        surfaces,
+        "overlay.exit-plan.trailing",
+        "overlay",
+        UiRect.viewport(width, height),
+        overlayRoot(
+            width,
+            height,
+            new TradingOverlayPanelV1(
+                TradingOverlayPanelV1.exitPlanWidthFor(width),
+                TradingOverlayPanelV1.exitPlanHeightFor(height),
+                exitPlanContent(actions, true),
+                10,
+                6)));
+    addSurface(
+        surfaces,
+        "overlay.exit-plan.fixed",
+        "overlay",
+        UiRect.viewport(width, height),
+        overlayRoot(
+            width,
+            height,
+            new TradingOverlayPanelV1(
+                TradingOverlayPanelV1.exitPlanWidthFor(width),
+                TradingOverlayPanelV1.exitPlanHeightFor(height),
+                exitPlanContent(actions, false),
+                10,
+                6)));
+    addSurface(
+        surfaces,
+        "overlay.numeric-input",
+        "overlay",
+        UiRect.viewport(width, height),
+        overlayRoot(
+            width,
+            height,
+            new NumericInputModalV1(
+                NumericInputModalV1.panelWidthFor(width),
+                NumericInputModalV1.panelHeightFor(height),
+                numericInputContent(actions))));
+    addSurface(
+        surfaces,
+        "overlay.company-migration",
+        "overlay",
+        UiRect.viewport(width, height),
+        overlayRoot(
+            width,
+            height,
+            new TradingOverlayPanelV1(
+                TradingOverlayPanelV1.modalWidthFor(width),
+                TradingOverlayPanelV1.compactModalHeightFor(height),
+                companyMigrationContent(actions),
+                10,
+                6)));
+    return new SceneV1(width, height, surfaces);
+  }
+
+  private static void addSurface(
+      List<SurfaceV1> output,
+      String id,
+      String group,
+      TradingWorkstationLayoutV1.Bounds bounds,
+      UiNode view) {
+    addSurface(
+        output,
+        id,
+        group,
+        UiRect.of(
+            Math.max(0, bounds.x()),
+            Math.max(0, bounds.y()),
+            Math.max(1, bounds.width()),
+            Math.max(1, bounds.height())),
+        new UiRoot(view));
+  }
+
+  private static void addSurface(
+      List<SurfaceV1> output, String id, String group, UiRect bounds, UiRoot root) {
+    output.add(new SurfaceV1(id, group, Objects.requireNonNull(bounds, "bounds"), root));
+  }
+
+  private static UiRoot overlayRoot(int width, int height, UiNode overlay) {
+    UiRoot root = new UiRoot(new TradingModalScrimV1());
+    UiRect viewport = UiRect.viewport(width, height);
+    root.layout(viewport);
+    float overlayWidth =
+        Math.max(
+            1,
+            Math.round(
+                overlay.measure(MeasureSpec.unspecified(), MeasureSpec.unspecified()).width()));
+    float overlayHeight =
+        Math.max(
+            1,
+            Math.round(
+                overlay.measure(MeasureSpec.unspecified(), MeasureSpec.unspecified()).height()));
+    float x = (width - overlayWidth) * 0.5f;
+    float y = (height - overlayHeight) * 0.5f;
+    root.openLayer(
+        UiLayerKindV1.MODAL, overlay, UiRect.hostBounds(x, y, overlayWidth, overlayHeight), null);
+    return root;
+  }
+
+  private static TradingWorkstationHeaderViewV1 headerView(
+      TradingWorkstationLayoutV1.Bounds bounds, ActionPortV1 actions) {
+    List<TradingNavigationViewV1.Item> primary =
+        Arrays.asList(
+            navItem("instrument", "交易", true, actions),
+            navItem("markets", "行情", false, actions),
+            navItem("orders", "订单", false, actions),
+            navItem("account", "账户", false, actions),
+            navItem("company-research", "公司研究", false, actions));
+    TradingNavigationViewV1.Item diagnostics = navItem("diagnostics", "诊断", false, actions);
+    TradingNavigationViewV1.Item inspector = navItem("inspector", "详情", true, actions);
+    TradingNavigationViewV1.Item pause = navItem("campaign_pause", "暂停", false, actions);
+    TradingWorkstationHeaderViewV1.Navigation navigation =
+        new TradingWorkstationHeaderViewV1.Navigation(
+            primary, diagnostics, inspector, pause, "市场 51 上涨 · 27 下跌 · 风险健康");
+    return new TradingWorkstationHeaderViewV1(
+        sizeWidth(bounds),
+        sizeHeight(bounds),
+        new TradingWorkstationHeaderViewV1.Content(
+            "206-03-14",
+            "10:30",
+            "净资产 1.24M cr",
+            "现金 824.20K cr · 风险健康",
+            "关闭",
+            () -> actions.press("sxb.close"),
+            navigation));
+  }
+
+  private static TradingNavigationViewV1.Item navItem(
+      String id, String label, boolean selected, ActionPortV1 actions) {
+    return new TradingNavigationViewV1.Item(
+        id, label, true, selected, () -> actions.press("sxb.workspace:" + id));
+  }
+
+  private static MarketRailContentV1 marketRailContent(ActionPortV1 actions) {
+    List<MarketRailContentV1.ActionV1> tabs =
+        Arrays.asList(
+            railAction("sxb.asset.filter.WATCHLIST", "自选", true, actions),
+            railAction("sxb.asset.filter.STOCKS", "股票", false, actions),
+            railAction("sxb.asset.filter.POSITIONS", "持仓", false, actions));
+    List<MarketRailContentV1.ActionV1> controls =
+        Arrays.asList(
+            railAction("sxb.market.sort.change", "涨跌", true, actions),
+            railAction("sxb.market.sort.market_cap", "市值", false, actions),
+            railAction("sxb.market.group.faction", "势力", true, actions),
+            railAction("sxb.market.period.cycle", "周涨跌 >", false, actions));
+    MarketRailContentV1.PagerV1 pager =
+        new MarketRailContentV1.PagerV1(
+            "1/3",
+            false,
+            true,
+            () -> actions.press("sxb.market.page.previous"),
+            () -> actions.press("sxb.market.page.next"));
+    List<MarketRailContentV1.RowV1> rows = new ArrayList<MarketRailContentV1.RowV1>();
+    String[] names = {"科尔文材料集团", "晶格材料集团", "哈尔登民生集团", "三相基因集团"};
+    String[] tickers = {"CMG", "LAT", "HAL", "TRI"};
+    for (int index = 0; index < names.length; index++) {
+      String instrumentId = "instrument-" + index;
+      rows.add(
+          new MarketRailContentV1.RowV1(
+              instrumentId,
+              names[index],
+              "1367.70",
+              "势力 " + (index + 1) + " · " + tickers[index],
+              index % 2 == 0 ? "+1.20%" : "-0.48%",
+              index % 2 == 0
+                  ? MarketRailContentV1.ToneV1.POSITIVE
+                  : MarketRailContentV1.ToneV1.NEGATIVE,
+              "股票",
+              MarketRailContentV1.ToneV1.ACCENT,
+              index == 0,
+              index < 2,
+              () -> actions.press("sxb.select-market:" + instrumentId),
+              () -> actions.press("sxb.watchlist.toggle:" + instrumentId)));
+    }
+    return buildMarketRail("自选行情", "82", "公司", "最新", "周期", tabs, controls, pager, rows, "自选列表为空。");
+  }
+
+  private static MarketRailContentV1.ActionV1 railAction(
+      String id, String label, boolean selected, ActionPortV1 actions) {
+    return new MarketRailContentV1.ActionV1(
+        id,
+        label,
+        true,
+        selected,
+        selected ? MarketRailContentV1.ToneV1.ACCENT : MarketRailContentV1.ToneV1.MUTED,
+        () -> actions.press(id));
+  }
+
+  private static CompanyRailContentV1 companyRailContent(ActionPortV1 actions) {
+    CompanyRailContentV1.SearchV1 search =
+        new CompanyRailContentV1.SearchV1(
+            "company-rail-search",
+            "",
+            "搜索公司、行业或势力",
+            "查找",
+            true,
+            () -> actions.press("sxb.company.search.apply"),
+            value -> actions.press("sxb.company.search.change"),
+            value -> actions.press("sxb.company.search.apply"),
+            () -> actions.press("sxb.company.search.cancel"));
+    List<CompanyRailContentV1.ActionV1> filters =
+        Arrays.asList(
+            companyFilter("sxb.company.faction.cycle", "势力", false, actions),
+            companyFilter("sxb.company.industry.cycle", "行业", false, actions),
+            companyFilter("sxb.company.status.cycle", "状态", true, actions));
+    List<CompanyRailContentV1.RowV1> rows =
+        Arrays.asList(
+            new CompanyRailContentV1.RowV1(
+                "instrument:0",
+                "科尔文材料集团",
+                "上市",
+                CompanyRailContentV1.ToneV1.POSITIVE,
+                true,
+                () -> actions.press("sxb.select-market:instrument:0")),
+            new CompanyRailContentV1.RowV1(
+                "catalog:1",
+                "晶格材料集团",
+                "已暂停",
+                CompanyRailContentV1.ToneV1.WARNING,
+                false,
+                () -> actions.press("sxb.select-company-catalog:catalog:1")));
+    return buildCompanyRail(
+        "公司",
+        "82",
+        "公司",
+        "状态",
+        search,
+        filters,
+        companyFilter("company-clear-filters", "清除", false, actions),
+        new CompanyRailContentV1.PagerV1(
+            "1/4",
+            false,
+            true,
+            () -> actions.press("sxb.market.page.previous"),
+            () -> actions.press("sxb.market.page.next")),
+        rows,
+        "没有匹配公司。");
+  }
+
+  private static CompanyRailContentV1.ActionV1 companyFilter(
+      String id, String label, boolean selected, ActionPortV1 actions) {
+    return new CompanyRailContentV1.ActionV1(
+        id,
+        label,
+        true,
+        selected,
+        selected ? CompanyRailContentV1.ToneV1.ACCENT : CompanyRailContentV1.ToneV1.MUTED,
+        () -> actions.press(id));
+  }
+
+  private static ContextHeaderContentV1 contextHeaderContent(ActionPortV1 actions) {
+    return ContextHeaderContentV1.builder()
+        .leading("科尔文材料集团 · 材料", ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing("1367.70", "+24.10 +1.80%", ContextHeaderContentV1.ToneV1.POSITIVE)
+        .detail(
+            "买价 1367.10  卖价 1368.30  价差 1.20  现金 824.20K cr", ContextHeaderContentV1.ToneV1.MUTED)
+        .detailRight("持仓 100  均价 1326.00  风险健康", ContextHeaderContentV1.ToneV1.SUCCESS)
+        .action(
+            new ContextHeaderContentV1.ActionV1(
+                "context-watchlist-toggle",
+                "移除自选",
+                true,
+                false,
+                ContextHeaderContentV1.ToneV1.INFO,
+                () -> actions.press("sxb.watchlist.toggle")))
+        .build();
+  }
+
+  private static ContextHeaderContentV1 companyContextHeaderContent(ActionPortV1 actions) {
+    return ContextHeaderContentV1.builder()
+        .leading("公司研究 · 科尔文材料集团", ContextHeaderContentV1.ToneV1.ACCENT)
+        .trailing("目录已绑定", "可复核迁移", ContextHeaderContentV1.ToneV1.INFO)
+        .detail("所属势力 英仙座  行业 材料  生命周期 正常  覆盖市场 6", ContextHeaderContentV1.ToneV1.MUTED)
+        .action(
+            new ContextHeaderContentV1.ActionV1(
+                "sxb.company.migration.review",
+                "复核迁移",
+                true,
+                false,
+                ContextHeaderContentV1.ToneV1.WARNING,
+                () -> actions.press("sxb.company.migration.review")))
+        .build();
+  }
+
+  private static MarketScreenerContentV1 marketScreenerContent(
+      ActionPortV1 actions, boolean heatmap) {
+    List<MarketScreenerContentV1.ActionV1> toolbar =
+        Arrays.asList(
+            screenerAction("market-sort-change", "涨跌", true, actions),
+            screenerAction("market-sort-cap", "市值", false, actions),
+            screenerAction("market-group-faction", "势力", true, actions),
+            screenerAction("market-period", "周涨跌 >", false, actions),
+            screenerAction("market-clear-sector", "清除行业", false, actions));
+    MarketScreenerContentV1.PagerV1 pager =
+        new MarketScreenerContentV1.PagerV1(
+            "页 1/4",
+            "<",
+            ">",
+            false,
+            true,
+            () -> actions.press("sxb.market.screener.page.previous"),
+            () -> actions.press("sxb.market.screener.page.next"));
+    List<MarketScreenerContentV1.ColumnV1> columns =
+        Arrays.asList(
+            new MarketScreenerContentV1.ColumnV1("公司", 0.35f, 120, UiTextAlignment.LEFT),
+            new MarketScreenerContentV1.ColumnV1("行业", 0.2f, 80, UiTextAlignment.LEFT),
+            new MarketScreenerContentV1.ColumnV1("涨跌", 0.2f, 80, UiTextAlignment.RIGHT),
+            new MarketScreenerContentV1.ColumnV1("状态", 0.25f, 90, UiTextAlignment.LEFT));
+    List<MarketScreenerContentV1.RowV1> rows =
+        Arrays.asList(
+            new MarketScreenerContentV1.RowV1(
+                "instrument:0",
+                Arrays.asList("科尔文材料集团", "材料", "+1.80%", "上市"),
+                MarketScreenerContentV1.ToneV1.POSITIVE),
+            new MarketScreenerContentV1.RowV1(
+                "sector:mining",
+                Arrays.asList("采矿", "采矿", "+0.70%", "18 家"),
+                MarketScreenerContentV1.ToneV1.POSITIVE));
+    List<MarketScreenerContentV1.HeatmapTileV1> tiles =
+        Arrays.asList(
+            new MarketScreenerContentV1.HeatmapTileV1(
+                "sector:mining",
+                "采矿",
+                "+0.70%",
+                "上涨 18 下跌 9 平盘 2",
+                "领涨 晶格材料集团 +4.80%",
+                MarketScreenerContentV1.ToneV1.POSITIVE,
+                0.62f,
+                true),
+            new MarketScreenerContentV1.HeatmapTileV1(
+                "sector:consumer",
+                "消费品",
+                "-2.10%",
+                "上涨 3 下跌 3 平盘 0",
+                "领涨 天工集团 -2.10%",
+                MarketScreenerContentV1.ToneV1.NEGATIVE,
+                0.44f,
+                false));
+    return MarketScreenerContentV1.builder("列表", "板块热度")
+        .selectedView(
+            heatmap ? MarketScreenerContentV1.ViewV1.HEATMAP : MarketScreenerContentV1.ViewV1.LIST,
+            index -> actions.press("sxb.market.screener.view:" + index))
+        .toolbar(toolbar)
+        .summary("82 家上市公司  上涨 51  下跌 27  平盘 4", "观察周期 周涨跌  板块表现")
+        .list(
+            heatmap ? "板块排行" : "行情列表",
+            columns,
+            rows,
+            heatmap ? "sector:mining" : "instrument:0",
+            (row, index) ->
+                actions.press(
+                    (row.rowId().startsWith("sector:")
+                            ? "sxb.market.screener.sector:"
+                            : "sxb.market.screener.select:")
+                        + row.rowId()))
+        .heatmap(
+            "板块热度 · 周涨跌",
+            heatmap ? tiles : Collections.<MarketScreenerContentV1.HeatmapTileV1>emptyList(),
+            sectorId -> actions.press("sxb.market.screener.sector:" + sectorId))
+        .pager(pager)
+        .emptyMessage("当前筛选没有可比较公司。")
+        .footnote("选择公司只更新右侧详情；进入交易后打开票据。")
+        .build();
+  }
+
+  private static MarketScreenerContentV1.ActionV1 screenerAction(
+      String id, String label, boolean selected, ActionPortV1 actions) {
+    String route =
+        "market-sort-change".equals(id)
+            ? "sxb.market.sort.change"
+            : "market-sort-cap".equals(id)
+                ? "sxb.market.sort.market_cap"
+                : "market-group-faction".equals(id)
+                    ? "sxb.market.group.faction"
+                    : "market-period".equals(id)
+                        ? "sxb.market.period.cycle"
+                        : "sxb.market.screener.clear_sector";
+    return new MarketScreenerContentV1.ActionV1(
+        id, label, true, selected, () -> actions.press(route));
+  }
+
+  private static PriceChartContentV1 priceChartContent(ActionPortV1 actions) {
+    List<PriceChartContentV1.ActionV1> controls = new ArrayList<PriceChartContentV1.ActionV1>();
+    for (String period : Arrays.asList("DAY", "WEEK", "MONTH", "YEAR")) {
+      controls.add(
+          chartAction(
+              "sxb.chart.period." + period,
+              period,
+              PriceChartContentV1.ToneV1.MUTED,
+              PriceChartContentV1.AlignmentV1.LEFT,
+              actions));
+    }
+    addChartAction(
+        controls, "sxb.chart.mode.cycle", "K线", PriceChartContentV1.AlignmentV1.RIGHT, actions);
+    addChartAction(
+        controls, "sxb.chart.follow", "最新", PriceChartContentV1.AlignmentV1.RIGHT, actions);
+    for (String range : Arrays.asList("1m", "3m", "1y", "all")) {
+      addChartAction(
+          controls,
+          "sxb.chart.range." + range,
+          range.toUpperCase(),
+          PriceChartContentV1.AlignmentV1.RIGHT,
+          actions);
+    }
+    addChartAction(
+        controls, "sxb.chart.reset", "复位", PriceChartContentV1.AlignmentV1.RIGHT, actions);
+    addChartAction(
+        controls,
+        "sxb.chart.indicator.cycle",
+        "指标",
+        PriceChartContentV1.AlignmentV1.RIGHT,
+        actions);
+    addChartAction(
+        controls, "sxb.chart.indicator.kdj", "KDJ", PriceChartContentV1.AlignmentV1.RIGHT, actions);
+    addChartAction(
+        controls,
+        "sxb.chart.indicator.macd",
+        "MACD",
+        PriceChartContentV1.AlignmentV1.RIGHT,
+        actions);
+    addChartAction(
+        controls,
+        "sxb.chart.indicator.volume",
+        "量",
+        PriceChartContentV1.AlignmentV1.RIGHT,
+        actions);
+    addChartAction(
+        controls, "sxb.chart.period.cycle", "周期", PriceChartContentV1.AlignmentV1.RIGHT, actions);
+    PriceChartContentV1.CopyV1 copy =
+        new PriceChartContentV1.CopyV1() {
+          @Override
+          public String instrumentName() {
+            return "科尔文材料集团";
+          }
+
+          @Override
+          public String periodLabel() {
+            return "日";
+          }
+
+          @Override
+          public String ohlcHeader(PriceChartContentV1.FrameV1 frame) {
+            return "开 1326.00 高 1368.30 低 1320.10 收 1367.70";
+          }
+
+          @Override
+          public String readout(PriceChartContentV1.FrameV1 frame) {
+            return "MA5 1340.00  MA10 1328.00  MA20 1302.00";
+          }
+
+          @Override
+          public String indicatorLegend(PriceChartContentV1.FrameV1 frame) {
+            return "";
+          }
+
+          @Override
+          public String priceLabel(long raw) {
+            return "1367.70";
+          }
+
+          @Override
+          public String dateLabel(long dayId, long tick) {
+            return "206-03-14";
+          }
+
+          @Override
+          public String overlayLabel(
+              org.sectorbourse.ui.PriceChartOverlayProjectionV1.Kind kind, long priceRaw) {
+            return "最新 1367.70";
+          }
+        };
+    PriceChartProjectedSeriesV1.CandleV1 candle =
+        PriceChartProjectedSeriesV1.CandleV1.of(
+            2060314L,
+            0L,
+            2060314L,
+            52L,
+            1326L * 10_000L,
+            1368L * 10_000L,
+            1320L * 10_000L,
+            1367L * 10_000L,
+            12_500L);
+    return PriceChartContentV1.builder(copy)
+        .mode(PriceChartContentV1.ModeV1.CANDLE)
+        .indicator(PriceChartIndicatorV1.MACD)
+        .volumeVisible(true)
+        .candles(Collections.singletonList(candle))
+        .actions(controls)
+        .watchlistAction(
+            chartAction(
+                "sxb.watchlist.toggle",
+                "移除自选",
+                PriceChartContentV1.ToneV1.INFO,
+                PriceChartContentV1.AlignmentV1.RIGHT,
+                actions))
+        .initialViewport(PriceChartViewportV1.initial(1))
+        .leftToolbarCaption("周期")
+        .rightToolbarCaption("工具")
+        .helpText("Ctrl+滚轮 双轴 · Shift+滚轮 X轴 · 滚轮 Y轴 · 拖动")
+        .build();
+  }
+
+  private static void addChartAction(
+      List<PriceChartContentV1.ActionV1> output,
+      String id,
+      String label,
+      PriceChartContentV1.AlignmentV1 alignment,
+      ActionPortV1 actions) {
+    output.add(chartAction(id, label, PriceChartContentV1.ToneV1.INFO, alignment, actions));
+  }
+
+  private static PriceChartContentV1.ActionV1 chartAction(
+      String id,
+      String label,
+      PriceChartContentV1.ToneV1 tone,
+      PriceChartContentV1.AlignmentV1 alignment,
+      ActionPortV1 actions) {
+    return new PriceChartContentV1.ActionV1(
+        id, label, true, false, tone, alignment, () -> actions.press(id));
+  }
+
+  private static TradingTicketViewV1.Content tradingTicketContent(ActionPortV1 actions) {
+    return ticketContent(ticketFormContent(actions), positionCardContent(actions), 188);
+  }
+
+  private static TradingFormContentV1 ticketFormContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("下单票据"));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            5,
+            formAction("ticket-buy", "做多", true, "sxb.ticket.side.buy", actions),
+            formAction("ticket-sell", "做空", false, "sxb.ticket.side.sell", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            5,
+            formAction(
+                "ticket-financing", "融资保证金 2.0x", true, "sxb.ticket.financing.toggle", actions),
+            TradingFormContentV1.sliderCell(
+                new TradingFormContentV1.SliderSpecV1(
+                    "ticket-leverage-slider",
+                    10,
+                    40,
+                    1,
+                    20,
+                    TradingSliderV1.evenMarkers(10, 40, 6),
+                    TradingFormContentV1.ToneV1.ACCENT,
+                    true,
+                    (value, committed) -> actions.press("sxb.ticket.financing.leverage")),
+                1.7f,
+                80)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            5,
+            formAction("ticket-mode-market", "市价", true, "sxb.ticket.mode.market", actions),
+            formAction("ticket-mode-limit", "限价", false, "sxb.ticket.mode.limit", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            5,
+            formAction("ticket-quantity-minus", "-", false, "sxb.ticket.quantity.minus", actions),
+            TradingFormContentV1.textFieldCell(
+                new TradingFormContentV1.TextInputSpecV1(
+                    "ticket-quantity-input",
+                    "100",
+                    "0",
+                    TextInputStateV1.ModeV1.POSITIVE_INTEGER,
+                    true,
+                    inputListener("sxb.ticket.quantity.input", actions),
+                    null),
+                2.4f,
+                70),
+            formAction("ticket-quantity-plus", "+", false, "sxb.ticket.quantity.plus", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            0,
+            formAction("ticket-quantity-max", "最大", false, "sxb.ticket.quantity.fill", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            5,
+            TradingFormContentV1.textFieldCell(
+                new TradingFormContentV1.TextInputSpecV1(
+                    "ticket-price-input",
+                    "1367.70",
+                    "0.00",
+                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL,
+                    true,
+                    inputListener("sxb.ticket.price.input", actions),
+                    null),
+                2.4f,
+                80),
+            formAction("ticket-price-minus", "-", false, "sxb.ticket.price.minus", actions),
+            formAction("ticket-price-plus", "+", false, "sxb.ticket.price.plus", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            0,
+            formAction("ticket-price-last", "最新价", false, "sxb.ticket.price.last", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            4,
+            formAction("ticket-execution-auto", "智能执行", true, "sxb.ticket.auto_batch", actions),
+            formAction("ticket-execution-day", "DAY", false, "sxb.ticket.tif.day", actions),
+            formAction("ticket-execution-gtc", "GTC", false, "sxb.ticket.tif.gtc", actions)));
+    blocks.add(formText("预计成交额 136.77K cr · 可用现金 824.20K cr"));
+    blocks.add(
+        TradingFormContentV1.row(
+            34, 0, formAction("ticket-submit", "预览订单", true, "sxb.ticket.preview", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28, 0, formAction("ticket-sell-all", "平掉全部仓位", true, "sxb.sell_all.market", actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static TradingFormContentV1 positionCardContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("当前持仓 100 股 · 浮盈 +4.17K cr"));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            0,
+            TradingFormContentV1.sliderCell(
+                new TradingFormContentV1.SliderSpecV1(
+                    "position-close-slider",
+                    1,
+                    100,
+                    1,
+                    50,
+                    TradingSliderV1.evenMarkers(1, 100, 4),
+                    TradingFormContentV1.ToneV1.INFO,
+                    true,
+                    (value, committed) -> actions.press("sxb.position.close.ratio." + value)),
+                1f,
+                80)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            4,
+            formAction(
+                "position-card-left-action", "止盈/止损", true, "sxb.position.exit_plan", actions),
+            formAction("position-card-close", "平仓", true, "sxb.position.close", actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static TradingFormContentV1 exitPlanContent(ActionPortV1 actions, boolean trailing) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("仓位止盈 / 止损计划"));
+    blocks.add(
+        TradingFormContentV1.row(
+            32,
+            4,
+            formAction(
+                "exit-plan-mode-TAKE_PROFIT",
+                "固定止盈",
+                false,
+                "sxb.exit.plan.mode.TAKE_PROFIT",
+                actions),
+            formAction(
+                "exit-plan-mode-STOP_LOSS", "固定止损", false, "sxb.exit.plan.mode.STOP_LOSS", actions),
+            formAction(
+                "exit-plan-mode-TRAILING_STOP",
+                "移动止损",
+                trailing,
+                "sxb.exit.plan.mode.TRAILING_STOP",
+                actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction(
+                "exit-plan-basis-percent",
+                "盈亏 %",
+                true,
+                "sxb.exit.plan.basis.RETURN_PERCENT",
+                actions),
+            formAction(
+                "exit-plan-basis-price",
+                "绝对价格",
+                false,
+                "sxb.exit.plan.basis.ABSOLUTE_PRICE",
+                actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            TradingFormContentV1.textFieldCell(
+                new TradingFormContentV1.TextInputSpecV1(
+                    "exit-plan-percent-input",
+                    "10",
+                    "10",
+                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL,
+                    true,
+                    inputListener("sxb.exit.plan.percent.input", actions),
+                    null),
+                1f,
+                90),
+            TradingFormContentV1.textFieldCell(
+                new TradingFormContentV1.TextInputSpecV1(
+                    "exit-plan-price-input",
+                    "0.00",
+                    "0.00",
+                    TextInputStateV1.ModeV1.POSITIVE_DECIMAL,
+                    true,
+                    inputListener("sxb.exit.plan.price.input", actions),
+                    null),
+                1f,
+                90)));
+    if (trailing) {
+      blocks.add(
+          TradingFormContentV1.row(
+              28,
+              5,
+              formAction(
+                  "exit-plan-distance-200", "2%", false, "sxb.exit.plan.distance.200", actions),
+              formAction(
+                  "exit-plan-distance-500", "5%", true, "sxb.exit.plan.distance.500", actions),
+              formAction(
+                  "exit-plan-distance-1000",
+                  "10%",
+                  false,
+                  "sxb.exit.plan.distance.1000",
+                  actions)));
+    } else {
+      blocks.add(
+          TradingFormContentV1.row(
+              28,
+              5,
+              TradingFormContentV1.sliderCell(
+                  new TradingFormContentV1.SliderSpecV1(
+                      "exit-plan-percent-slider",
+                      100,
+                      20_000,
+                      100,
+                      1_000,
+                      TradingSliderV1.evenMarkers(100, 20_000, 8),
+                      TradingFormContentV1.ToneV1.ACCENT,
+                      true,
+                      (value, committed) -> actions.press("sxb.exit.plan.percent.slider")),
+                  1f,
+                  100)));
+    }
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            5,
+            TradingFormContentV1.sliderCell(
+                new TradingFormContentV1.SliderSpecV1(
+                    "exit-plan-ratio-slider",
+                    1,
+                    100,
+                    1,
+                    50,
+                    TradingSliderV1.evenMarkers(1, 100, 4),
+                    TradingFormContentV1.ToneV1.ACCENT,
+                    true,
+                    (value, committed) -> actions.press("sxb.exit.plan.ratio.slider")),
+                1f,
+                100)));
+    blocks.add(
+        TradingFormContentV1.row(
+            28,
+            4,
+            formAction("exit-plan-tif-day", "DAY", false, "sxb.exit.plan.tif.day", actions),
+            formAction("exit-plan-tif-gtc", "GTC", true, "sxb.exit.plan.tif.gtc", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            0,
+            TradingFormContentV1.buttonCell(
+                new TradingFormContentV1.ActionV1(
+                    "exit-plan-oco-disabled",
+                    "止盈 + 止损 OCO：等待原子双订单接口",
+                    false,
+                    false,
+                    TradingFormContentV1.ToneV1.MUTED,
+                    () -> actions.press("sxb.exit.plan.oco.disabled")),
+                1f,
+                120)));
+    blocks.add(
+        TradingFormContentV1.row(
+            32,
+            5,
+            formAction("exit-plan-cancel", "取消", false, "sxb.exit.plan.cancel", actions),
+            formAction("exit-plan-apply", "创建自动退出计划", true, "sxb.exit.plan.apply", actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static NumericInputModalV1.Content numericInputContent(ActionPortV1 actions) {
+    return new NumericInputModalV1.Content(
+        "输入订单数量",
+        "100",
+        TextInputStateV1.ModeV1.POSITIVE_INTEGER,
+        "请输入正整数数量。",
+        "Enter 确认 · Esc 取消",
+        "清零",
+        "取消",
+        "确认",
+        value -> actions.press("numeric.input.change"),
+        value -> actions.press("numeric.input.confirm"),
+        () -> actions.press("numeric.input.cancel"));
+  }
+
+  private static TradingFormContentV1 companyMigrationContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("公司身份迁移"));
+    blocks.add(formText("核对后写入新存档代次；现金、持仓、订单和历史保持同一映射。"));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction(
+                "company-migration-confirm",
+                "确认迁移",
+                true,
+                "sxb.company.migration.confirm",
+                actions),
+            formAction(
+                "company-migration-refresh",
+                "重新检查",
+                true,
+                "sxb.company.migration.refresh",
+                actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction(
+                "company-migration-cancel", "稍后处理", true, "sxb.company.migration.close", actions),
+            formAction(
+                "company-migration-close", "关闭", true, "sxb.company.migration.close", actions),
+            formAction(
+                "company-migration-continue",
+                "继续",
+                false,
+                "sxb.company.migration.close",
+                actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static ReadOnlyDataContentV1 ordersPageContent(ActionPortV1 actions) {
+    List<ReadOnlyDataContentV1.ActionV1> toolbar =
+        Arrays.asList(
+            readOnlyAction(
+                "order-view", "视图：活动 >", true, false, "sxb.orders.history.toggle", actions),
+            readOnlyAction(
+                "order-filter", "筛选：全部 >", true, false, "sxb.orders.filter.cycle", actions));
+    List<ReadOnlyDataContentV1.ColumnV1> columns =
+        Arrays.asList(
+            new ReadOnlyDataContentV1.ColumnV1("方向", 0.1f, 50, UiTextAlignment.LEFT),
+            new ReadOnlyDataContentV1.ColumnV1("类型", 0.14f, 64, UiTextAlignment.LEFT),
+            new ReadOnlyDataContentV1.ColumnV1("公司", 0.32f, 140, UiTextAlignment.LEFT),
+            new ReadOnlyDataContentV1.ColumnV1("数量", 0.16f, 74, UiTextAlignment.RIGHT),
+            new ReadOnlyDataContentV1.ColumnV1("价格", 0.13f, 72, UiTextAlignment.RIGHT),
+            new ReadOnlyDataContentV1.ColumnV1("状态", 0.15f, 80, UiTextAlignment.LEFT));
+    List<ReadOnlyDataContentV1.RowV1> rows =
+        Arrays.asList(
+            new ReadOnlyDataContentV1.RowV1(
+                "order-1",
+                Arrays.asList("买入", "限价", "科尔文材料集团", "40/100", "1360.00", "活动中"),
+                ReadOnlyDataContentV1.ToneV1.POSITIVE));
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "活动委托"));
+    blocks.add(
+        ReadOnlyDataContentV1.table(
+            "",
+            columns,
+            rows,
+            "order-1",
+            (row, index) -> actions.press("sxb.order.select." + row.rowId())));
+    return new ReadOnlyDataContentV1(
+        Collections.<String>emptyList(), 0, null, toolbar, blocks, null);
+  }
+
+  private static ReadOnlyDataContentV1 marketInspectorContent(ActionPortV1 actions) {
+    List<ReadOnlyDataContentV1.ActionV1> list =
+        Arrays.asList(
+            readOnlyAction(
+                "market-enter-trade",
+                "进入交易",
+                true,
+                false,
+                "sxb.select-market:instrument-0",
+                actions),
+            readOnlyAction(
+                "market-watchlist", "加入自选", true, false, "sxb.watchlist.toggle", actions));
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "市场信息"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.FOCUS,
+            "科尔文材料集团 1367.70 +1.80%"));
+    blocks.add(ReadOnlyDataContentV1.actionList("", list));
+    return new ReadOnlyDataContentV1(
+        Collections.<String>emptyList(),
+        0,
+        null,
+        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+        blocks,
+        null);
+  }
+
+  private static ReadOnlyDataContentV1 accountPageContent(ActionPortV1 actions) {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "持仓"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.POSITIVE,
+            "浮动盈亏 +15.75K cr (+3.93%)"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "风险与保证金"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.SUCCESS,
+            "健康 保证金比例 184.2% 保证金权益 1.24M cr 可用保证金 612.40K cr"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.INFO,
+            "账本流水 206-03-14 成交 +3.65K cr 科尔文材料集团 x40"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "风险事件 当前风险 健康 市场恢复 订单活动"));
+    return new ReadOnlyDataContentV1(
+        Arrays.asList("账本流水", "成交", "风险事件"),
+        0,
+        index -> actions.press("sxb.account.activity:" + index),
+        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+        blocks,
+        new ReadOnlyDataContentV1.PagerV1(
+            "页 1/2",
+            "<",
+            ">",
+            false,
+            true,
+            () -> actions.press("sxb.account.activity.page.previous"),
+            () -> actions.press("sxb.account.activity.page.next")));
+  }
+
+  private static TradingFormContentV1 ordersSideContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("订单控制 · 已选委托"));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction("cancel-selected-order", "取消订单", true, "sxb.cancel:order-1", actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static TradingFormContentV1 accountTicketContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("账户 · 现金 824.20K cr"));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            TradingFormContentV1.textFieldCell(
+                new TradingFormContentV1.TextInputSpecV1(
+                    "wallet-deposit-input",
+                    "1000",
+                    "0",
+                    TextInputStateV1.ModeV1.POSITIVE_INTEGER,
+                    true,
+                    inputListener("sxb.wallet.deposit.input", actions),
+                    null),
+                2.2f,
+                72),
+            formAction("wallet-deposit-submit", "存入", true, "sxb.wallet.deposit.inline", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            TradingFormContentV1.textFieldCell(
+                new TradingFormContentV1.TextInputSpecV1(
+                    "wallet-withdraw-input",
+                    "1000",
+                    "0",
+                    TextInputStateV1.ModeV1.POSITIVE_INTEGER,
+                    true,
+                    inputListener("sxb.wallet.withdraw.input", actions),
+                    null),
+                2.2f,
+                72),
+            formAction(
+                "wallet-withdraw-submit", "取出", true, "sxb.wallet.withdraw.inline", actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction(
+                "wallet-deposit-preset", "存入 1,000", true, "sxb.wallet.deposit.1000", actions),
+            formAction(
+                "wallet-withdraw-preset", "取出 1,000", true, "sxb.wallet.withdraw.1000", actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static CompanyResearchContentV1 companyResearchContent() {
+    List<CompanyResearchContentV1.ColumnV1> columns =
+        Arrays.asList(
+            new CompanyResearchContentV1.ColumnV1("日期", 0.25f, 80, UiTextAlignment.LEFT),
+            new CompanyResearchContentV1.ColumnV1("事件", 0.45f, 140, UiTextAlignment.LEFT),
+            new CompanyResearchContentV1.ColumnV1("方向", 0.30f, 80, UiTextAlignment.RIGHT));
+    List<CompanyResearchContentV1.RowV1> rows =
+        Collections.singletonList(
+            new CompanyResearchContentV1.RowV1(
+                "news-1",
+                Arrays.asList("206-03-14", "公司完成扩产", "+1.20%"),
+                CompanyResearchContentV1.ToneV1.POSITIVE));
+    List<CompanyResearchContentV1.BlockV1> blocks =
+        new ArrayList<CompanyResearchContentV1.BlockV1>();
+    blocks.add(
+        CompanyResearchContentV1.text(
+            CompanyResearchContentV1.TextRoleV1.SECTION,
+            CompanyResearchContentV1.ToneV1.MUTED,
+            "公司概览"));
+    blocks.add(
+        CompanyResearchContentV1.text(
+            CompanyResearchContentV1.TextRoleV1.BODY,
+            CompanyResearchContentV1.ToneV1.TEXT,
+            "科尔文材料集团专注材料加工，覆盖六个市场，当前上市且风险健康。"));
+    blocks.add(CompanyResearchContentV1.signalBalance(533_500L, 43_200L));
+    blocks.add(CompanyResearchContentV1.table("近期事件", columns, rows));
+    return new CompanyResearchContentV1(
+        Arrays.asList("概览", "经营资产", "财务", "股东股本", "资讯"),
+        4,
+        blocks,
+        new CompanyResearchContentV1.PagerV1("页 1/2", "<", ">", false, true, () -> {}, () -> {}));
+  }
+
+  private static TradingFormContentV1 companySideContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("公司行动与分红"));
+    blocks.add(formText("分红公告 科尔文材料集团 每股 0.12 cr"));
+    blocks.add(formText("权益记录 应收 100 股 12.00 cr"));
+    blocks.add(formText("当前支付 待支付 12.00 cr"));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction("sxb.diagnostic.export", "导出诊断", true, "sxb.diagnostic.export", actions),
+            formAction(
+                "sxb.company.migration.review",
+                "复核迁移",
+                true,
+                "sxb.company.migration.review",
+                actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction(
+                "sxb.dividend.pay:claim-1",
+                "支付 12.00 cr",
+                true,
+                "sxb.dividend.pay:claim-1",
+                actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction("sxb.dividend.confirm", "确认支付", true, "sxb.dividend.confirm", actions),
+            formAction("sxb.dividend.cancel", "取消", true, "sxb.dividend.cancel", actions)));
+    return new TradingFormContentV1(blocks).withDataChainSurface("company");
+  }
+
+  private static ReadOnlyDataContentV1 diagnosticsPageContent() {
+    List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION, ReadOnlyDataContentV1.ToneV1.MUTED, "运行状态"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.INFO,
+            "会话 00000041 日 240 市场点 0 数据 已提交"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "持久化与市场健康"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.BODY,
+            ReadOnlyDataContentV1.ToneV1.SUCCESS,
+            "允许写入 可写 映射稳定 上市 51 停牌 27 退市 4"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.SECTION,
+            ReadOnlyDataContentV1.ToneV1.MUTED,
+            "风险与订单事件"));
+    blocks.add(
+        ReadOnlyDataContentV1.text(
+            ReadOnlyDataContentV1.TextRoleV1.CAPTION,
+            ReadOnlyDataContentV1.ToneV1.WARNING,
+            "市场点 240 风险 警告 风险预警"));
+    return new ReadOnlyDataContentV1(
+        Collections.<String>emptyList(),
+        0,
+        null,
+        Collections.<ReadOnlyDataContentV1.ActionV1>emptyList(),
+        blocks,
+        null);
+  }
+
+  private static TradingFormContentV1 diagnosticsSideContent(ActionPortV1 actions) {
+    List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
+    blocks.add(formText("诊断操作"));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction("sxb.diagnostic.export", "导出诊断", true, "sxb.diagnostic.export", actions),
+            formAction(
+                "sxb.company.migration.review",
+                "迁移复核",
+                true,
+                "sxb.company.migration.review",
+                actions)));
+    blocks.add(
+        TradingFormContentV1.row(
+            30,
+            4,
+            formAction("sxb.test:scenario-1", "铺量场景 1", true, "sxb.test:scenario-1", actions)));
+    return new TradingFormContentV1(blocks);
+  }
+
+  private static UiNode watchlistToggleView(
+      TradingWorkstationLayoutV1.Bounds bounds, ActionPortV1 actions) {
+    int width = sizeWidth(bounds);
+    int height = sizeHeight(bounds);
+    return new WatchlistToggleViewV1(
+        width,
+        height,
+        Arrays.asList(
+            new WatchlistToggleViewV1.Item(
+                "instrument-0",
+                6,
+                100,
+                20,
+                28,
+                GlyphButton.Kind.MINUS,
+                UiTheme.defaults().colors().info(),
+                true,
+                () -> actions.press("sxb.watchlist.toggle:instrument-0")),
+            new WatchlistToggleViewV1.Item(
+                "instrument-1",
+                6,
+                144,
+                20,
+                28,
+                GlyphButton.Kind.PLUS,
+                UiTheme.defaults().colors().mutedText(),
+                true,
+                () -> actions.press("sxb.watchlist.toggle:instrument-1"))));
+  }
+
+  private static TradingFormContentV1.CellV1 formAction(
+      String id, String label, boolean selected, String route, ActionPortV1 actions) {
+    return TradingFormContentV1.buttonCell(
+        new TradingFormContentV1.ActionV1(
+            id,
+            label,
+            true,
+            selected,
+            selected ? TradingFormContentV1.ToneV1.ACCENT : TradingFormContentV1.ToneV1.TEXT,
+            () -> actions.press(route)),
+        1f,
+        72);
+  }
+
+  private static TradingFormContentV1.TextInputListenerV1 inputListener(
+      String actionId, ActionPortV1 actions) {
+    return new TradingFormContentV1.TextInputListenerV1() {
+      @Override
+      public void changed(String value) {
+        actions.press(actionId);
+      }
+
+      @Override
+      public void submitted(String value) {
+        actions.press(actionId);
+      }
+
+      @Override
+      public void cancelled() {
+        actions.press(actionId);
+      }
+    };
+  }
+
+  private static TradingFormContentV1.TextBlockV1 formText(String text) {
+    return TradingFormContentV1.text(
+        TradingFormContentV1.TextRoleV1.BODY, TradingFormContentV1.ToneV1.TEXT, text);
+  }
+
+  private static ReadOnlyDataContentV1.ActionV1 readOnlyAction(
+      String id,
+      String label,
+      boolean enabled,
+      boolean selected,
+      String route,
+      ActionPortV1 actions) {
+    return new ReadOnlyDataContentV1.ActionV1(
+        id, label, enabled, selected, () -> actions.press(route));
+  }
+
+  private static int sizeWidth(TradingWorkstationLayoutV1.Bounds bounds) {
+    return Math.max(1, Math.round(bounds.width()));
+  }
+
+  private static int sizeHeight(TradingWorkstationLayoutV1.Bounds bounds) {
+    return Math.max(1, Math.round(bounds.height()));
+  }
+}

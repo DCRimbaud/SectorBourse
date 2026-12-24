@@ -99,10 +99,15 @@ public final class MarketRailViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.content = Objects.requireNonNull(content, "content");
+    UiProductionDataChainV1.bindField(this, "market.watchlist.rows");
+    UiProductionDataChainV1.bindField(this, "market.watchlist.total_count");
+    UiProductionDataChainV1.bindField(this, "market.watchlist.visible_count");
+    UiProductionDataChainV1.bindField(this, "market.rail.view");
     List<Button> createdTabs = new ArrayList<Button>();
     Map<String, Button> createdTabsById = new LinkedHashMap<String, Button>();
     for (MarketRailContentV1.ActionV1 tab : content.tabs()) {
       Button button = createActionButton(tab, TABS_HEIGHT, true);
+      UiProductionDataChainV1.bindControl(button, tab.id());
       createdTabs.add(button);
       createdTabsById.put(tab.id(), button);
       addChild(button);
@@ -113,6 +118,7 @@ public final class MarketRailViewV1 extends UiContainer {
     Map<String, Button> createdControlsById = new LinkedHashMap<String, Button>();
     for (MarketRailContentV1.ActionV1 control : content.controls()) {
       Button button = createActionButton(control, CONTROLS_HEIGHT, false);
+      UiProductionDataChainV1.bindControl(button, control.id());
       createdControls.add(button);
       createdControlsById.put(control.id(), button);
       addChild(button);
@@ -123,10 +129,12 @@ public final class MarketRailViewV1 extends UiContainer {
     previousButton = pager == null ? null : createPagerButton("<", pager.previousActivation());
     nextButton = pager == null ? null : createPagerButton(">", pager.nextActivation());
     if (previousButton != null) {
+      UiProductionDataChainV1.bindControl(previousButton, "@market-page-previous");
       previousButton.setEnabled(pager.previousEnabled());
       addChild(previousButton);
     }
     if (nextButton != null) {
+      UiProductionDataChainV1.bindControl(nextButton, "@market-page-next");
       nextButton.setEnabled(pager.nextEnabled());
       addChild(nextButton);
     }
@@ -147,6 +155,7 @@ public final class MarketRailViewV1 extends UiContainer {
               },
               false);
       rowButton.setSelected(row.selected());
+      UiProductionDataChainV1.bindControl(rowButton, "@market-row-select");
       createdRows.add(rowButton);
       createdRowsById.put(row.id(), rowButton);
       addChild(rowButton);
@@ -164,6 +173,7 @@ public final class MarketRailViewV1 extends UiContainer {
               1f,
               1.8f,
               row.toggleWatchlistActivation()::run);
+      UiProductionDataChainV1.bindControl(toggle, "@market-row-watchlist");
       createdToggles.add(toggle);
       createdTogglesById.put(row.id(), toggle);
       addChild(toggle);

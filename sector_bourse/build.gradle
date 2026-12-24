@@ -143,6 +143,8 @@ sourceSets {
 sourceSets.test.java.exclude 'org/sectorbourse/adapters/starsector/ui/framework/**'
 sourceSets.test.compileClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.test.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.saveProbeTest.compileClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.saveProbeTest.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.uiFrameworkTest.compileClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.uiFrameworkTest.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.uiFrameworkTest.compileClasspath += sourceSets.test.output
@@ -271,6 +273,19 @@ tasks.register('compileUiPreviewJava', JavaCompile) {
   options.compilerArgs += ['-Xlint:all', '-Werror']
 }
 
+tasks.register('uiViewportEvidence', JavaExec) {
+  group = 'verification'
+  description = 'Directly lays out the shared production retained scene at all three target viewports.'
+  dependsOn tasks.named('compileUiPreviewJava')
+  classpath = files(
+    layout.buildDirectory.dir('classes/java/uiPreview'),
+    sourceSets.uiFramework.output,
+    sourceSets.main.output
+  )
+  mainClass = 'org.sectorbourse.preview.TradingWorkstationViewportEvidenceV1'
+  args layout.buildDirectory.dir('viewport-evidence').get().asFile.absolutePath
+}
+
 tasks.register('previewTransportSelfTest', JavaExec) {
   group = 'verification'
   description = 'Verifies the preview-only ABI135 chart transport against frozen vectors.'
@@ -319,6 +334,7 @@ tasks.register('uiFrameworkTest', Test) {
   group = 'verification'
   description = 'Runs the independent Java 17 UI framework tests.'
   dependsOn tasks.named('uiFrameworkTestClasses')
+  dependsOn tasks.named('uiViewportEvidence')
   testClassesDirs = sourceSets.uiFrameworkTest.output.classesDirs
   classpath = sourceSets.uiFrameworkTest.runtimeClasspath
   useJUnitPlatform()

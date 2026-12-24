@@ -48,6 +48,9 @@ public final class CompanyResearchViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.pager = checkedContent.pager();
+    UiProductionDataChainV1.bindField(this, "company.research.content");
+    UiProductionDataChainV1.bindField(this, "company.research.page");
+    UiProductionDataChainV1.bindField(this, "company.research.total_pages");
     tabs =
         new Tabs(
             UiStyle.of().height(TAB_HEIGHT).padding(4),
@@ -60,6 +63,7 @@ public final class CompanyResearchViewV1 extends UiContainer {
             UiTheme.defaults().colors().mutedText(),
             checkedContent.selectedIndex(),
             listener);
+    UiProductionDataChainV1.bindControl(tabs, "@company-research-tab");
     Column body = new Column(UiStyle.of().fillWidth(true).padding(12).gap(10));
     for (CompanyResearchContentV1.BlockV1 block : checkedContent.blocks()) {
       if (block instanceof CompanyResearchContentV1.TextBlockV1) {
@@ -93,6 +97,7 @@ public final class CompanyResearchViewV1 extends UiContainer {
                 return true;
               });
       previousButton.setEnabled(pager.previousEnabled());
+      UiProductionDataChainV1.bindControl(previousButton, "@company-news-previous");
       pagerStatus =
           new Text(
               UiStyle.of().fillWidth(true),
@@ -111,6 +116,7 @@ public final class CompanyResearchViewV1 extends UiContainer {
                 return true;
               });
       nextButton.setEnabled(pager.nextEnabled());
+      UiProductionDataChainV1.bindControl(nextButton, "@company-news-next");
       addChild(previousButton);
       addChild(pagerStatus);
       addChild(nextButton);

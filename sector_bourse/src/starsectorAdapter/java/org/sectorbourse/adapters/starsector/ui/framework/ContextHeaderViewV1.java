@@ -42,6 +42,7 @@ public final class ContextHeaderViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.content = Objects.requireNonNull(content, "content");
+    UiProductionDataChainV1.bindField(this, "workspace.context.header");
     ContextHeaderContentV1.ActionV1 action = content.action();
     actionButton =
         action == null
@@ -59,6 +60,13 @@ public final class ContextHeaderViewV1 extends UiContainer {
                   return true;
                 });
     if (actionButton != null) {
+      UiProductionDataChainV1.bindControl(actionButton, action.id());
+      if ("context-watchlist-toggle".equals(action.id())) {
+        UiProductionDataChainV1.bindField(this, "watchlist.preferences");
+        UiProductionDataChainV1.bindField(this, "market.watchlist.rows");
+      } else if ("sxb.company.migration.review".equals(action.id())) {
+        UiProductionDataChainV1.bindField(this, "company_migration.state");
+      }
       actionButton.setEnabled(action.enabled());
       actionButton.setSelected(action.selected());
       addChild(actionButton);

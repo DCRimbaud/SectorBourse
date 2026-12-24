@@ -45,6 +45,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
   private final ArrayList<Shape> clips = new ArrayList<Shape>();
   private final Deque<Float> opacities = new ArrayDeque<Float>();
   private final Map<String, Font> fonts = new HashMap<String, Font>();
+  private final List<TextDrawV1> textDraws = new ArrayList<TextDrawV1>();
 
   Java2DUiRenderContext(Graphics2D graphics) {
     this(graphics, System.nanoTime());
@@ -64,6 +65,15 @@ final class Java2DUiRenderContext implements UiRenderContext {
   @Override
   public long animationTimeNanos() {
     return animationTimeNanos;
+  }
+
+  /** 清空本表面累计的真实 drawText 记录，供结构与文本一致性证据复用。 */
+  void clearTextDraws() {
+    textDraws.clear();
+  }
+
+  List<TextDrawV1> textDraws() {
+    return java.util.Collections.unmodifiableList(new ArrayList<TextDrawV1>(textDraws));
   }
 
   @Override
@@ -225,6 +235,7 @@ final class Java2DUiRenderContext implements UiRenderContext {
     Font font = font(fontKey);
     FontMetrics metrics = graphics.getFontMetrics(font);
     int width = metrics.stringWidth(text);
+    textDraws.add(new TextDrawV1(text, bounds, fontKey, width, metrics.getHeight(), alignment));
     int x = Math.round(bounds.x());
     if (alignment == UiTextAlignment.CENTER) {
       x += Math.max(0, Math.round((bounds.width() - width) * 0.5f));
@@ -240,6 +251,31 @@ final class Java2DUiRenderContext implements UiRenderContext {
     graphics.setColor(color(argb));
     graphics.drawString(text, x, baseline);
     graphics.setComposite(previous);
+  }
+
+  /** 一次真实下发给后端的文本及其逻辑边界、字体度量和绘制宽度。 */
+  static final class TextDrawV1 {
+    final String text;
+    final UiRect bounds;
+    final String fontKey;
+    final int measuredWidth;
+    final int measuredHeight;
+    final UiTextAlignment alignment;
+
+    TextDrawV1(
+        String text,
+        UiRect bounds,
+        String fontKey,
+        int measuredWidth,
+        int measuredHeight,
+        UiTextAlignment alignment) {
+      this.text = text;
+      this.bounds = bounds;
+      this.fontKey = fontKey;
+      this.measuredWidth = measuredWidth;
+      this.measuredHeight = measuredHeight;
+      this.alignment = alignment;
+    }
   }
 
   @Override

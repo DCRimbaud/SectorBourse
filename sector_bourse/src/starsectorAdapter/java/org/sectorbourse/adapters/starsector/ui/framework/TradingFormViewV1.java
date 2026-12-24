@@ -302,6 +302,7 @@ public final class TradingFormViewV1 extends UiContainer {
                 });
         button.setEnabled(action.enabled());
         button.setSelected(action.selected());
+        UiProductionDataChainV1.bindControl(button, action.id());
         if (createdTextFields.containsKey(action.id())
             || createdSliders.containsKey(action.id())
             || createdTexts.containsKey(action.id())
@@ -341,6 +342,7 @@ public final class TradingFormViewV1 extends UiContainer {
             || createdTextFields.put(spec.id(), field) != null) {
           throw new IllegalArgumentException("duplicate trading form text field id: " + spec.id());
         }
+        UiProductionDataChainV1.bindControl(field, spec.id());
         createdFocusTargets.add(field);
         return field;
       case SLIDER:
@@ -365,6 +367,7 @@ public final class TradingFormViewV1 extends UiContainer {
           throw new IllegalArgumentException(
               "duplicate trading form slider id: " + sliderSpec.id());
         }
+        UiProductionDataChainV1.bindControl(slider, sliderSpec.id());
         createdFocusTargets.add(slider);
         return slider;
       case SPACER:

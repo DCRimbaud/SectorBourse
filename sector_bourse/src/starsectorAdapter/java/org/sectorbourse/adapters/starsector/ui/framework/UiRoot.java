@@ -9,8 +9,14 @@
 package org.sectorbourse.adapters.starsector.ui.framework;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import org.sectorbourse.ui.UiDataChainBindingV1;
 
 /** 单棵 retained UI 树的受控根布局表面。 */
 public final class UiRoot {
@@ -23,11 +29,18 @@ public final class UiRoot {
   private UiNode pointerCapture;
   private UiNode pointerHover;
   private boolean focusVisible;
+  private UiDataChainObserverV1 dataChainObserver;
+  private long frameRevision;
 
   /** 包装根内容节点并安装共享失效队列。 */
   public UiRoot(UiNode content) {
     this.content = Objects.requireNonNull(content, "content");
     content.setInvalidation(invalidation);
+  }
+
+  /** 安装当前根的运行时数据链观察器；不安装时保持现有布局与输入语义不变。 */
+  public void setDataChainObserver(UiDataChainObserverV1 observer) {
+    dataChainObserver = observer;
   }
 
   /** 按父级约束测量根内容。 */
@@ -93,6 +106,15 @@ public final class UiRoot {
           requiredContext.theme().colors().focus(),
           requiredContext.theme().borders().focusWidth(),
           1f);
+    }
+    if (dataChainObserver != null) {
+      frameRevision++;
+      Set<String> painted = new HashSet<String>();
+      collectDataChainBindings(content, painted);
+      for (UiLayerV1 layer : layers.layers()) {
+        collectDataChainBindings(layer.node(), painted);
+      }
+      dataChainObserver.onFrame(this, frameRevision, painted);
     }
   }
 
@@ -310,6 +332,9 @@ public final class UiRoot {
       if (modal != null && (target == null || !target.isDescendantOf(modal))) {
         target = modal;
       }
+      if (target != null && shouldObserveKeyAction(target, event)) {
+        observeInteractiveAction(target, "keyboard");
+      }
       if (target != null && target.handleInput(event)) {
         return true;
       }
@@ -354,6 +379,7 @@ public final class UiRoot {
       target = pointerCapture;
       pointerCapture = null;
     }
+    observePointerAction(target, event);
     boolean handled = target != null && target.handleInput(event);
     if (!handled && target != null) {
       handled = target.bubbleInput(event);
@@ -378,8 +404,200 @@ public final class UiRoot {
     }
   }
 
+  private void observePointerAction(UiNode node, UiInputEventV1 event) {
+    if (dataChainObserver == null || node == null) {
+      return;
+    }
+    boolean observes =
+        event.kind() == UiInputEventV1.Kind.POINTER_UP
+                && ((node instanceof Button
+                        && ((Button) node).bounds().contains(event.x(), event.y()))
+                    || (node instanceof GlyphButton
+                        && ((GlyphButton) node).bounds().contains(event.x(), event.y()))
+                    || (node instanceof SectorHeatmapV1
+                        && ((SectorHeatmapV1) node).activatesAt(event.x(), event.y())))
+            || event.kind() == UiInputEventV1.Kind.POINTER_DOWN
+                && ((node instanceof Tabs && ((Tabs) node).hitsTabAt(event.x(), event.y()))
+                    || (node instanceof Table
+                        && ((Table) node).isInteractive()
+                        && ((Table) node).selectsRowAt(event.x(), event.y())))
+            || event.kind() == UiInputEventV1.Kind.WHEEL && node instanceof PriceChartCanvasV1
+            || event.kind() == UiInputEventV1.Kind.POINTER_MOVE
+                && event.primaryButtonDown()
+                && node instanceof PriceChartCanvasV1;
+    if (observes) {
+      observeInteractiveAction(node, "pointer");
+    }
+  }
+
+  private void observeInteractiveAction(UiNode node, String path) {
+    UiNode current = node;
+    while (current != null) {
+      if (isInteractiveNode(current)) {
+        if (!isActionEnabled(current)) {
+          return;
+        }
+        UiDataChainBindingV1 binding = controlBinding(current);
+        if (binding == null) {
+          dataChainObserver.onUnboundControl(this, current, path);
+        } else {
+          dataChainObserver.onAction(this, current, binding);
+        }
+        return;
+      }
+      current = current.parentNode();
+    }
+  }
+
+  private boolean shouldObserveKeyAction(UiNode node, UiInputEventV1 event) {
+    if (dataChainObserver == null || event.kind() != UiInputEventV1.Kind.KEY_DOWN) {
+      return false;
+    }
+    int key = event.keyCode();
+    if (node instanceof Button || node instanceof GlyphButton) {
+      return key == UiInputEventV1.KEY_ENTER || key == UiInputEventV1.KEY_SPACE;
+    }
+    if (node instanceof Tabs) {
+      return ((Tabs) node).willSelectionChangeForKey(key);
+    }
+    if (node instanceof SectorHeatmapV1) {
+      return (key == UiInputEventV1.KEY_ENTER || key == UiInputEventV1.KEY_SPACE)
+          && ((SectorHeatmapV1) node).hasFocusedTile();
+    }
+    return false;
+  }
+
+  private static boolean isActionEnabled(UiNode node) {
+    if (node instanceof Button) {
+      return ((Button) node).isEnabled();
+    }
+    if (node instanceof GlyphButton) {
+      return ((GlyphButton) node).isEnabled();
+    }
+    if (node instanceof TradingTextFieldV1) {
+      return ((TradingTextFieldV1) node).isEnabled();
+    }
+    if (node instanceof TradingSliderV1) {
+      return ((TradingSliderV1) node).isEnabled();
+    }
+    return true;
+  }
+
+  private void collectDataChainBindings(UiNode node, Set<String> painted) {
+    for (UiDataChainBindingV1 binding : node.dataChainBindings()) {
+      painted.add(binding.id);
+    }
+    if (isInteractiveNode(node) && controlBinding(node) == null) {
+      dataChainObserver.onUnboundControl(this, node, "paint");
+    }
+    if (node instanceof UiContainer) {
+      List<UiNode> children = ((UiContainer) node).children();
+      for (int index = 0; index < children.size(); index++) {
+        collectDataChainBindings(children.get(index), painted);
+      }
+    }
+  }
+
+  private static boolean isInteractiveNode(UiNode node) {
+    return node instanceof Button
+        || node instanceof GlyphButton
+        || node instanceof Tabs
+        || node instanceof TradingTextFieldV1
+        || node instanceof TradingSliderV1
+        || node instanceof PriceChartCanvasV1
+        || node instanceof Table && ((Table) node).isInteractive()
+        || node instanceof SectorHeatmapV1 && ((SectorHeatmapV1) node).isInteractive();
+  }
+
+  private static UiDataChainBindingV1 controlBinding(UiNode node) {
+    for (UiDataChainBindingV1 binding : node.dataChainBindings()) {
+      if (binding.kind == org.sectorbourse.ui.UiDataChainInventoryV1.Kind.INTERACTIVE_CONTROL) {
+        return binding;
+      }
+    }
+    return null;
+  }
+
   public UiRect viewport() {
     return viewport;
+  }
+
+  /** 返回该根累计收到的内容失效序号，供动作后置条件区分真实刷新与静默重绘。 */
+  public long invalidationSequence() {
+    return invalidation.sequence();
+  }
+
+  /**
+   * 计算指定生产绑定字段当前可见 ViewModel 状态指纹。
+   *
+   * <p>只读取 retained 节点的标签、选中、值和文本，不把 hover/pressed 等瞬时视觉态当成 committed refresh。
+   */
+  public long dataChainFingerprint(Collection<String> entryIds) {
+    Set<String> wanted = new LinkedHashSet<String>(entryIds);
+    long hash = 1469598103934665603L;
+    hash = hashDataChainNode(content, wanted, hash);
+    for (UiLayerV1 layer : layers.layers()) {
+      hash = hashDataChainNode(layer.node(), wanted, hash);
+    }
+    return hash;
+  }
+
+  private static long hashDataChainNode(UiNode node, Set<String> wanted, long seed) {
+    long hash = seed;
+    for (UiDataChainBindingV1 binding : node.dataChainBindings()) {
+      if (wanted.contains(binding.id)) {
+        hash ^= binding.id.hashCode();
+        hash *= 1099511628211L;
+        hash ^= node.getClass().getName().hashCode();
+        hash *= 1099511628211L;
+        hash = hashVisibleSubtreeState(node, hash);
+      }
+    }
+    if (node instanceof UiContainer) {
+      List<UiNode> children = ((UiContainer) node).children();
+      hash = mixFingerprint(hash, children.size());
+      for (UiNode child : children) {
+        hash = hashDataChainNode(child, wanted, hash);
+      }
+    }
+    return hash;
+  }
+
+  private static long hashVisibleSubtreeState(UiNode node, long seed) {
+    // Tabs/Table 的内部 selectedIndex 不是外部 committed ViewModel 刷新，不能用来满足动作后置条件。
+    long hash = seed;
+    if (node instanceof Button) {
+      Button button = (Button) node;
+      hash = mixFingerprint(hash, button.label().hashCode());
+      hash = mixFingerprint(hash, button.isEnabled() ? 1 : 0);
+      hash = mixFingerprint(hash, button.isSelected() ? 1 : 0);
+    } else if (node instanceof Text) {
+      hash = mixFingerprint(hash, ((Text) node).text().hashCode());
+    } else if (node instanceof TradingTextFieldV1) {
+      hash = mixFingerprint(hash, ((TradingTextFieldV1) node).text().hashCode());
+    } else if (node instanceof TradingSliderV1) {
+      hash = mixFingerprint(hash, ((TradingSliderV1) node).value());
+      hash = mixFingerprint(hash, ((TradingSliderV1) node).isEnabled() ? 1 : 0);
+    } else if (node instanceof GlyphButton) {
+      GlyphButton glyph = (GlyphButton) node;
+      hash = mixFingerprint(hash, glyph.kind().ordinal());
+      hash = mixFingerprint(hash, glyph.isEnabled() ? 1 : 0);
+    } else if (node instanceof PriceChartCanvasV1) {
+      PriceChartCanvasV1 canvas = (PriceChartCanvasV1) node;
+      hash = mixFingerprint(hash, canvas.viewport().hashCode());
+      hash = mixFingerprint(hash, canvas.priceViewport().hashCode());
+    }
+    if (node instanceof UiContainer) {
+      for (UiNode child : ((UiContainer) node).children()) {
+        hash = hashVisibleSubtreeState(child, hash);
+      }
+    }
+    return hash;
+  }
+
+  private static long mixFingerprint(long hash, int value) {
+    long next = hash ^ (long) value;
+    return next * 1099511628211L;
   }
 
   @SuppressFBWarnings(

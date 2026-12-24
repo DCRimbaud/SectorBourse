@@ -66,6 +66,10 @@ public final class CompanyRailViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.content = Objects.requireNonNull(content, "content");
+    UiProductionDataChainV1.bindField(this, "company.rail.rows");
+    UiProductionDataChainV1.bindField(this, "company.rail.total_count");
+    UiProductionDataChainV1.bindField(this, "company.rail.visible_count");
+    UiProductionDataChainV1.bindField(this, "company.rail.search");
     rowPoolSize = Math.max(1, Math.min(MAX_ROWS, rowCapacity(height, false)));
     List<Button> createdRows = new ArrayList<Button>(rowPoolSize);
     for (int index = 0; index < rowPoolSize; index++) {
@@ -86,6 +90,7 @@ public final class CompanyRailViewV1 extends UiContainer {
               },
               false);
       rowButton.setEnabled(false);
+      UiProductionDataChainV1.bindControl(rowButton, "@company-row-select");
       createdRows.add(rowButton);
       addChild(rowButton);
     }
@@ -107,6 +112,7 @@ public final class CompanyRailViewV1 extends UiContainer {
             search.changed(),
             search.submitted(),
             search.cancelled());
+    UiProductionDataChainV1.bindControl(searchField, "company-rail-search");
     addChild(searchField);
     applyButton =
         createControlButton(
@@ -118,6 +124,7 @@ public final class CompanyRailViewV1 extends UiContainer {
               return true;
             });
     applyButton.setEnabled(search.applyEnabled());
+    UiProductionDataChainV1.bindControl(applyButton, "@company-search-apply");
     addChild(applyButton);
 
     List<Button> createdFilters = new ArrayList<Button>(MAX_FILTERS);
@@ -137,6 +144,10 @@ public final class CompanyRailViewV1 extends UiContainer {
                 return true;
               });
       button.setGrouped(true);
+      CompanyRailContentV1.ActionV1 filterAction = filterAt(index);
+      if (filterAction != null) {
+        UiProductionDataChainV1.bindControl(button, filterAction.id());
+      }
       createdFilters.add(button);
       addChild(button);
     }
@@ -154,6 +165,7 @@ public final class CompanyRailViewV1 extends UiContainer {
               action.activation().run();
               return true;
             });
+    UiProductionDataChainV1.bindControl(clearButton, "company-clear-filters");
     addChild(clearButton);
     previousButton =
         createControlButton(
@@ -181,6 +193,8 @@ public final class CompanyRailViewV1 extends UiContainer {
               pager.nextActivation().run();
               return true;
             });
+    UiProductionDataChainV1.bindControl(previousButton, "@company-page-previous");
+    UiProductionDataChainV1.bindControl(nextButton, "@company-page-next");
     addChild(previousButton);
     addChild(nextButton);
     configureControls();

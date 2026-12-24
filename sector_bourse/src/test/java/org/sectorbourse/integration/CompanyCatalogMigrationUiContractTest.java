@@ -62,7 +62,7 @@ class CompanyCatalogMigrationUiContractTest {
   void terminalExposesRetainedPreviewConfirmAndFailureStates() throws IOException {
     String dialog = read(UI_ROOT + "TradingTerminalDialogPlugin.java");
     String launcher = read(UI_ROOT + "TradingTerminalLauncher.java");
-    String inputCapture = methodBody(dialog, "private void processInputEvents(");
+    String inputCapture = methodBody(dialog, "void processInputEvents(");
 
     assertTrue(launcher.contains("new CompanyCatalogMigrationUiPort()"));
     assertTrue(launcher.contains("SectorBourseModPlugin.previewCompanyCatalogMigrationForUi("));
@@ -121,15 +121,6 @@ class CompanyCatalogMigrationUiContractTest {
   private static String read(String relativePath) throws IOException {
     String source =
         new String(Files.readAllBytes(PROJECT_ROOT.resolve(relativePath)), StandardCharsets.UTF_8);
-    if (relativePath.endsWith("TradingTerminalDialogPlugin.java")) {
-      String controllerPath =
-          relativePath.replace(
-              "TradingTerminalDialogPlugin.java", "TradingTerminalSessionController.java");
-      source +=
-          "\n"
-              + new String(
-                  Files.readAllBytes(PROJECT_ROOT.resolve(controllerPath)), StandardCharsets.UTF_8);
-    }
-    return source;
+    return TradingTerminalSourceTestSupportV1.expand(relativePath, source);
   }
 }

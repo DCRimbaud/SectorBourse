@@ -59,6 +59,11 @@ public final class MarketScreenerViewV1 extends UiContainer {
     this.width = width;
     this.height = height;
     this.pager = checked.pager();
+    UiProductionDataChainV1.bindField(this, "market.screener.rows");
+    UiProductionDataChainV1.bindField(this, "market.screener.total_count");
+    UiProductionDataChainV1.bindField(this, "market.screener.visible_count");
+    UiProductionDataChainV1.bindField(this, "market.screener.tiles");
+    UiProductionDataChainV1.bindField(this, "market.screener.view");
     this.actions = new LinkedHashMap<String, Button>();
     UiTheme theme = UiTheme.defaults();
     tabs =
@@ -73,9 +78,11 @@ public final class MarketScreenerViewV1 extends UiContainer {
             theme.colors().mutedText(),
             checked.selectedView().ordinal(),
             checked.viewListener());
+    UiProductionDataChainV1.bindControl(tabs, "@market-view-tab");
     toolbarButtons = new ArrayList<Button>();
     for (MarketScreenerContentV1.ActionV1 action : checked.toolbarActions()) {
       Button button = createActionButton(action);
+      UiProductionDataChainV1.bindControl(button, action.id());
       toolbarButtons.add(button);
       if (actions.put(action.id(), button) != null) {
         throw new IllegalArgumentException("duplicate market action id: " + action.id());
@@ -157,6 +164,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
                 return true;
               });
       previousButton.setEnabled(pager.previousEnabled());
+      UiProductionDataChainV1.bindControl(previousButton, "@market-screener-previous");
       pagerStatus =
           new Text(
               UiStyle.of().fillWidth(true),
@@ -178,6 +186,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
                 return true;
               });
       nextButton.setEnabled(pager.nextEnabled());
+      UiProductionDataChainV1.bindControl(nextButton, "@market-screener-next");
       addChild(previousButton);
       addChild(pagerStatus);
       addChild(nextButton);
@@ -453,6 +462,7 @@ public final class MarketScreenerViewV1 extends UiContainer {
             6,
             TradingWorkstationMetricsV1.TABLE_HEADER_HEIGHT,
             content.rowListener());
+    UiProductionDataChainV1.bindControl(created, "@market-screener-row-select");
     if (!content.selectedRowId().isEmpty()) {
       created.selectRowId(content.selectedRowId());
     }
@@ -464,8 +474,11 @@ public final class MarketScreenerViewV1 extends UiContainer {
         || content.heatTiles().isEmpty()) {
       return null;
     }
-    return new SectorHeatmapV1(
-        UiStyle.of().fillWidth(true), content.heatTiles(), content.heatmapListener());
+    SectorHeatmapV1 heatmap =
+        new SectorHeatmapV1(
+            UiStyle.of().fillWidth(true), content.heatTiles(), content.heatmapListener());
+    UiProductionDataChainV1.bindControl(heatmap, "@market-screener-heat-select");
+    return heatmap;
   }
 
   private static void addSectionTitle(Column body, String title) {

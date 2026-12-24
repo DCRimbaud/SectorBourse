@@ -18,6 +18,20 @@ $approvedLegacyDebtSplits = @{
         maxScaffoldingLines = 1280
         reason = 'Physical extraction of the existing terminal session state from the same owner; the source must shrink and the combined size may exceed the pre-split source only by the reviewed import/class/hook scaffolding allowance.'
     }
+    'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalSessionPresenterV1.java' = [ordered]@{
+        source = 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java'
+        category = 'migrate-rust'
+        owner = 'WP1/WP6'
+        maxScaffoldingLines = 1280
+        reason = 'Physical extraction of the existing terminal presenter/view computation from the same owner for B09; it remains tracked as migrate-rust debt and the combined split must not exceed the pre-split source except reviewed scaffolding.'
+    }
+    'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalWorkstationPresenterV1.java' = [ordered]@{
+        source = 'src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/TradingTerminalDialogPlugin.java'
+        category = 'migrate-rust'
+        owner = 'WP1/WP6'
+        maxScaffoldingLines = 1280
+        reason = 'Physical extraction of the existing workstation presenter/view computation from the same owner for B09; it remains tracked as migrate-rust debt and the combined split must not exceed the pre-split source except reviewed scaffolding.'
+    }
 }
 $outputPathExplicit = -not [string]::IsNullOrWhiteSpace($OutputPath)
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
@@ -237,6 +251,12 @@ function Get-JavaBoundaryDecision {
         }
         if ($Package -eq 'org.sectorbourse.adapters.starsector.nativebridge') {
             $typedProtocolHostBridge = @(
+                'LiveRuntimeDomainCorporateV1',
+                'LiveRuntimeDomainMarketV1',
+                'LiveRuntimeDomainOrdersV1',
+                'LiveRuntimeDomainReadV1',
+                'LiveRuntimeDomainRiskV1',
+                'LiveRuntimeDomainTypedMappingV1',
                 'LiveProtocolFrameTransportV1',
                 'LiveRuntimeDomainAdapterV1',
                 'LiveRuntimeTypedCallV1',
@@ -367,7 +387,14 @@ function Get-JavaBoundaryDecision {
                 'TextInputFieldPluginV1',
                 'TradingCommandProvider',
                 'TradingSessionProvider',
+                'TradingTerminalSessionInputV1',
+                'TradingTerminalSessionStateV1',
                 'TradingTerminalLauncher',
+                'TradingTerminalWorkstationInputV1',
+                'TradingTerminalWorkstationLayoutV1',
+                'TradingTerminalWorkstationPaintV1',
+                'TradingTerminalWorkstationStateV1',
+                'TradingWorkstationDataChainHealthV1',
                 'UiPositionHitRouterV1',
                 'package-info'
             )

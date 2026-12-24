@@ -8,7 +8,11 @@
  */
 package org.sectorbourse.adapters.starsector.ui.framework;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
+import org.sectorbourse.ui.UiDataChainBindingV1;
 
 /** retained UI 树节点基类，固定测量、布局、绘制和命中的职责边界。 */
 public abstract class UiNode {
@@ -16,6 +20,8 @@ public abstract class UiNode {
   private UiRect bounds = UiRect.EMPTY;
   private UiContainer parent;
   private UiInvalidation invalidation;
+  private final List<UiDataChainBindingV1> dataChainBindings =
+      new ArrayList<UiDataChainBindingV1>();
 
   /** 使用不可变样式创建节点。 */
   protected UiNode(UiStyle style) {
@@ -43,6 +49,40 @@ public abstract class UiNode {
 
   public final UiRect bounds() {
     return bounds;
+  }
+
+  /**
+   * 绑定当前节点对应的生产字段或交互控件声明。
+   *
+   * <p>同一节点只能绑定一个入口；重复绑定不同契约会在构造期失败，防止后挂契约覆盖真实来源。
+   */
+  public final void bindDataChain(UiDataChainBindingV1 binding) {
+    UiDataChainBindingV1 checked = Objects.requireNonNull(binding, "binding");
+    for (UiDataChainBindingV1 existing : dataChainBindings) {
+      if (existing.id.equals(checked.id)) {
+        if (existing.kind != checked.kind) {
+          throw new IllegalStateException(
+              "UI node already has a different data-chain binding: " + existing.id);
+        }
+        return;
+      }
+    }
+    dataChainBindings.add(checked);
+  }
+
+  /** 返回当前生产绑定；未登记的真实控件由根观察器上报 mismatch。 */
+  public final UiDataChainBindingV1 dataChainBinding() {
+    for (UiDataChainBindingV1 binding : dataChainBindings) {
+      if (binding.kind == org.sectorbourse.ui.UiDataChainInventoryV1.Kind.INTERACTIVE_CONTROL) {
+        return binding;
+      }
+    }
+    return dataChainBindings.isEmpty() ? null : dataChainBindings.get(0);
+  }
+
+  /** 返回节点承载的全部动态字段或交互控制绑定。 */
+  public final List<UiDataChainBindingV1> dataChainBindings() {
+    return Collections.unmodifiableList(new ArrayList<UiDataChainBindingV1>(dataChainBindings));
   }
 
   /** 应用父布局分配的边界；普通组件不能自行选择屏幕绝对坐标。 */

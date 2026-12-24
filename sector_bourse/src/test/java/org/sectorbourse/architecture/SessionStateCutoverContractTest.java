@@ -75,8 +75,11 @@ class SessionStateCutoverContractTest {
     assertTrue(plugin.contains("UiTheme.resetActiveDirectionConvention();"));
 
     String controller = read(ADAPTER + "ui/TradingTerminalSessionController.java");
+    String sessionState = read(ADAPTER + "ui/TradingTerminalSessionStateV1.java");
     assertFalse(controller.contains("static final boolean STOCK_ONLY_PRODUCT_SCOPE"));
-    assertTrue(controller.contains("final boolean stockOnlyProductScope;"));
+    assertFalse(sessionState.contains("static final boolean STOCK_ONLY_PRODUCT_SCOPE"));
+    assertFalse(sessionState.contains("static boolean stockOnlyProductScope"));
+    assertTrue(sessionState.contains("boolean stockOnlyProductScope;"));
     assertTrue(
         controller.contains("this.stockOnlyProductScope = StockOnlyProductScopeV1.enabled();"));
 

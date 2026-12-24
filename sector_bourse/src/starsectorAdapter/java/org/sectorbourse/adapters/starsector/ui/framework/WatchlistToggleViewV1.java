@@ -76,6 +76,9 @@ public final class WatchlistToggleViewV1 extends UiContainer {
     }
     this.width = width;
     this.height = height;
+    UiProductionDataChainV1.bindField(this, "watchlist.preferences");
+    UiProductionDataChainV1.bindField(this, "market.watchlist.rows");
+    UiProductionDataChainV1.bindField(this, "market.watchlist.total_count");
     List<Item> copied = new ArrayList<Item>(items.size());
     List<GlyphButton> createdButtons = new ArrayList<GlyphButton>(items.size());
     Map<String, GlyphButton> createdById = new HashMap<String, GlyphButton>();
@@ -94,6 +97,7 @@ public final class WatchlistToggleViewV1 extends UiContainer {
               1f,
               1.8f,
               checked.activation);
+      UiProductionDataChainV1.bindControl(button, "@market-row-watchlist");
       button.setEnabled(checked.enabled);
       if (createdById.put(checked.id, button) != null) {
         throw new IllegalArgumentException("duplicate toggle id: " + checked.id);

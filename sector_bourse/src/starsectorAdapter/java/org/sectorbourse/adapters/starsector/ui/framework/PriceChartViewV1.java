@@ -65,6 +65,12 @@ public final class PriceChartViewV1 extends UiContainer {
     this.content = checked;
     this.width = width;
     this.height = height;
+    UiProductionDataChainV1.bindField(this, "chart.visible.window");
+    UiProductionDataChainV1.bindField(this, "chart.total_count");
+    UiProductionDataChainV1.bindField(this, "chart.visible_count");
+    UiProductionDataChainV1.bindField(this, "chart.mode");
+    UiProductionDataChainV1.bindField(this, "chart.indicator");
+    UiProductionDataChainV1.bindField(this, "chart.viewport");
     actions = new LinkedHashMap<String, Button>();
     toolbarButtons = new ArrayList<Button>();
     leftButtons = new ArrayList<Button>();
@@ -90,6 +96,10 @@ public final class PriceChartViewV1 extends UiContainer {
       throw new IllegalArgumentException(
           "duplicate chart action id: " + checked.watchlistAction().id());
     }
+    if (watchlistButton != null) {
+      UiProductionDataChainV1.bindField(this, "watchlist.preferences");
+      UiProductionDataChainV1.bindField(this, "market.watchlist.rows");
+    }
     for (Button button : toolbarButtons) {
       addChild(button);
     }
@@ -108,6 +118,7 @@ public final class PriceChartViewV1 extends UiContainer {
       addChild(emptyText);
     } else {
       canvas = new PriceChartCanvasV1(checked);
+      UiProductionDataChainV1.bindControl(canvas, "@chart-canvas");
       emptyText = null;
       addChild(canvas);
     }
@@ -527,6 +538,7 @@ public final class PriceChartViewV1 extends UiContainer {
             });
     button.setEnabled(action.enabled());
     button.setSelected(action.selected());
+    UiProductionDataChainV1.bindControl(button, action.id());
     return button;
   }
 }
