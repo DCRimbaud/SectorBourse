@@ -661,6 +661,7 @@ OP_BINDINGS: dict[int, tuple[tuple, tuple]] = {
     145: (record_descriptor("live_runtime_diagnostics.rs", "CaptureRequest"), record_descriptor("live_runtime_diagnostics.rs", "CaptureDiagnosticIncidentResult")),
     146: (record_descriptor("live_runtime_diagnostics.rs", "FlushRequest"), record_descriptor("live_runtime_diagnostics.rs", "FlushDiagnosticSessionResult")),
     147: (record_descriptor("live_runtime_diagnostics.rs", "FlushRequest"), record_descriptor("live_runtime_diagnostics.rs", "CloseDiagnosticSessionResult")),
+    148: (record_descriptor("live_runtime_session_market.rs", "ProjectionRequest"), record_descriptor("live_runtime_session_market.rs", "ProjectionResult")),
 }
 
 # These are filled in as the schema generator discovers actual tagged request/result shapes.

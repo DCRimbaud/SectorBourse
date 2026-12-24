@@ -13,7 +13,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -49,13 +48,16 @@ import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.ReadOnlyDataContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.TradingNavigationViewV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CatalogMetadataV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.InstrumentMetadataV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketProjectionV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketRequestV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.company.CompanyCategoryResolverV1;
-import org.sectorbourse.contracts.company.CompanyIdentityV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.company.InstrumentLifecycle;
 import org.sectorbourse.contracts.economy.EconomyClassificationStatusV1;
@@ -645,74 +647,198 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return faction.isEmpty() ? "" : "[" + faction + "]";
   }
 
-  /** 返回所选周期收益；所有周期统一使用当前展示价和滚动/短历史回退参考价。 */
+  /** 返回所选周期收益；数值与状态全部来自 ABI148 Rust 批量投影。 */
   ViewV1 marketReturnSummary(
       CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
-    if (marketPerformancePeriod == MarketPerformancePeriodV1.WEEK) {
-      return weeklyMarketSummary(snapshot, instrumentId, market);
-    }
-    return periodReturnSummary(snapshot, instrumentId, market);
+    return returnView(
+        sessionMarketProjection(snapshot),
+        instrumentId,
+        false,
+        market == null ? 1L : market.snapshot().cleanMark().raw());
   }
 
-  /** 周收益与其余周期共享同一投影，不再等待两个完整交易周。 */
+  /** 周收益与其余周期共享同一 ABI148 投影。 */
   ViewV1 weeklyMarketSummary(
       CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
-    return periodReturnSummary(snapshot, instrumentId, market);
+    return marketReturnSummary(snapshot, instrumentId, market);
   }
 
   ViewV1 periodReturnSummary(
       CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
-    long dayId = market.snapshot().dayId();
-    TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
-    if (periodReturnCachePeriod != marketPerformancePeriod
-        || periodReturnCacheRuntime != runtime
-        || periodReturnCacheDay != dayId) {
-      periodReturnCachePeriod = marketPerformancePeriod;
-      periodReturnCacheRuntime = runtime;
-      periodReturnCacheDay = dayId;
-      periodReturnSummaries = new LinkedHashMap<String, ViewV1>();
-    }
-    ViewV1 cached = periodReturnSummaries.get(instrumentId);
-    if (cached != null) {
-      return cached;
-    }
-    StarsectorMarketPerformancePeriodProjectionV1.ProfileV1 periodProfile =
-        MARKET_PERFORMANCE_PERIOD_PROJECTION.profile(marketPerformancePeriod);
-    long displayPrice = market.snapshot().cleanMark().raw();
-    Optional<List<CommittedPriceSampleV1>> history =
-        readPriceHistoryResult(instrumentId, periodProfile.historySampleLimit());
-    if (!history.isPresent()) {
-      ViewV1 failed = MARKET_RETURN_PRESENTATION_PROJECTION.historyUnavailable(displayPrice);
-      periodReturnSummaries.put(instrumentId, failed);
-      return failed;
-    }
-    OptionalLong reference =
-        periodReturnProjection.referencePriceRaw(
-            history.get(), dayId, periodProfile.lookbackDays());
-    ViewV1 summary =
-        reference.isPresent() && reference.getAsLong() > 0L
-            ? MARKET_RETURN_PRESENTATION_PROJECTION.available(displayPrice, reference.getAsLong())
-            : MARKET_RETURN_PRESENTATION_PROJECTION.insufficientHistory(displayPrice);
-    periodReturnSummaries.put(instrumentId, summary);
-    return summary;
+    return marketReturnSummary(snapshot, instrumentId, market);
   }
 
-  /** 仅用当前游戏日从 tick 0 开始的已提交样本计算真实开盘涨跌。 */
+  /** 仅读取 ABI148 已投影的当日收益，不在 Java 重算开盘参考价。 */
   ViewV1 currentSessionReturnSummary(
       CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
-    long displayPrice = market.snapshot().cleanMark().raw();
-    long currentDay = market.snapshot().dayId();
-    long earliestTick = Long.MAX_VALUE;
-    long openPrice = -1L;
-    for (CommittedPriceSampleV1 sample : committedPriceHistory(snapshot, instrumentId)) {
-      if (sample.dayId() == currentDay && sample.tick() < earliestTick) {
-        earliestTick = sample.tick();
-        openPrice = sample.price().raw();
+    return returnView(
+        sessionMarketProjection(snapshot),
+        instrumentId,
+        true,
+        market == null ? 1L : market.snapshot().cleanMark().raw());
+  }
+
+  static ViewV1 returnView(
+      SessionMarketProjectionV1 projection,
+      String instrumentId,
+      boolean session,
+      long fallbackDisplayPriceRaw) {
+    TradingRuntimeSessionV1.MarketReturnViewV1 value =
+        projection == null ? null : projection.marketReturnsById.get(instrumentId);
+    if (value == null) {
+      return StarsectorMarketReturnPresentationProjectionV1.ViewV1.unavailable(
+          Math.max(1L, fallbackDisplayPriceRaw),
+          StarsectorMarketReturnPresentationProjectionV1.StatusV1.HISTORY_UNAVAILABLE);
+    }
+    String status = session ? value.sessionStatus : value.status;
+    boolean hasReference = session ? value.hasSessionReferencePriceRaw : value.hasReferencePriceRaw;
+    boolean hasChange = session ? value.hasSessionChangePpm : value.hasChangePpm;
+    long reference = session ? value.sessionReferencePriceRaw : value.referencePriceRaw;
+    long change = session ? value.sessionChangePpm : value.changePpm;
+    if ("AVAILABLE".equals(status)) {
+      if (!hasReference || !hasChange || reference <= 0L) {
+        return StarsectorMarketReturnPresentationProjectionV1.ViewV1.unavailable(
+            value.displayPriceRaw,
+            StarsectorMarketReturnPresentationProjectionV1.StatusV1.HISTORY_UNAVAILABLE);
+      }
+      return StarsectorMarketReturnPresentationProjectionV1.ViewV1.available(
+          value.displayPriceRaw, reference, change);
+    }
+    StarsectorMarketReturnPresentationProjectionV1.StatusV1 parsed =
+        "INSUFFICIENT_HISTORY".equals(status)
+            ? StarsectorMarketReturnPresentationProjectionV1.StatusV1.INSUFFICIENT_HISTORY
+            : StarsectorMarketReturnPresentationProjectionV1.StatusV1.HISTORY_UNAVAILABLE;
+    return StarsectorMarketReturnPresentationProjectionV1.ViewV1.unavailable(
+        value.displayPriceRaw, parsed);
+  }
+
+  /** 一次构造 ABI148 请求；本地化显示名由 Java 提供，业务事实和排序由 Rust 读取。 */
+  SessionMarketRequestV1 sessionMarketRequest(CommittedSnapshotV1 snapshot) {
+    ensureWatchlistInitialized();
+    SessionMarketRequestV1 request = new SessionMarketRequestV1();
+    request.assetFilter = assetFilter.name();
+    request.marketSort = marketSort.name();
+    request.groupByFaction = marketGroupByFaction;
+    request.marketPerformancePeriod = marketPerformancePeriod.name();
+    request.marketSectorFilter = marketSectorFilter;
+    request.watchlistInstrumentIds =
+        Collections.unmodifiableList(new ArrayList<String>(watchlistInstrumentIds));
+    request.selectedInstrumentId = selectedInstrumentId;
+    request.companySearchQuery =
+        companySearchState == null || companySearchState.query() == null
+            ? ""
+            : companySearchState.query();
+    request.companyFactionFilterId = companyFactionFilterId;
+    request.companyIndustryFilterId = companyIndustryFilterId;
+    request.companyStatusFilter = companyStatusFilter == null ? null : companyStatusFilter.name();
+    Set<String> visibleFactions = new TreeSet<String>();
+    List<InstrumentMetadataV1> metadata = new ArrayList<InstrumentMetadataV1>();
+    for (String instrumentId : snapshot.markets().keySet()) {
+      InstrumentMetadataV1 item = new InstrumentMetadataV1();
+      item.instrumentId = instrumentId;
+      item.displayName = instrumentDisplayName(instrumentId);
+      item.sectorId = instrumentSectorKey(instrumentId);
+      item.sectorDisplayName = marketSectorDisplayName(item.sectorId);
+      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
+      if (company != null) {
+        item.factionId = company.identity().factionId();
+        item.factionDisplayName = factionDisplayName(item.factionId);
+        visibleFactions.add(item.factionId.toLowerCase(Locale.ROOT));
+      }
+      metadata.add(item);
+    }
+    if (businessTitleSnapshot != null) {
+      visibleFactions.add("player");
+      for (String factionId : businessTitleSnapshot.factionNamesById().keySet()) {
+        visibleFactions.add(factionId.toLowerCase(Locale.ROOT));
       }
     }
-    return earliestTick == 0L && openPrice > 0L
-        ? MARKET_RETURN_PRESENTATION_PROJECTION.available(displayPrice, openPrice)
-        : MARKET_RETURN_PRESENTATION_PROJECTION.insufficientHistory(displayPrice);
+    request.visibleFactionIds =
+        Collections.unmodifiableList(new ArrayList<String>(visibleFactions));
+    OptionalLong shares = frozenSharesOutstandingUnits();
+    request.sharesOutstandingUnits = shares.isPresent() ? Long.valueOf(shares.getAsLong()) : null;
+    request.instrumentMetadata = Collections.unmodifiableList(metadata);
+    List<CatalogMetadataV1> catalog = new ArrayList<CatalogMetadataV1>();
+    for (CompanyCatalogEntryV1 entry : companyCatalog.entries()) {
+      CatalogMetadataV1 item = new CatalogMetadataV1();
+      item.companyId = entry.companyId();
+      item.displayName = catalogCompanyDisplayName(entry, localization.requestedLocale());
+      item.factionDisplayName = factionDisplayName(entry.factionId());
+      item.categoryDisplayName = companyCategoryDisplayName(entry.categoryId());
+      catalog.add(item);
+    }
+    request.catalogMetadata = Collections.unmodifiableList(catalog);
+    return request;
+  }
+
+  String sessionMarketProjectionKey(CommittedSnapshotV1 snapshot) {
+    StringBuilder key = new StringBuilder(512);
+    key.append(snapshot.revisionKey())
+        .append('/')
+        .append(snapshot.observation().sequence())
+        .append('/')
+        .append(assetFilter.name())
+        .append('/')
+        .append(marketSort.name())
+        .append('/')
+        .append(marketGroupByFaction)
+        .append('/')
+        .append(marketPerformancePeriod.name())
+        .append('/')
+        .append(marketSectorFilter == null ? "" : marketSectorFilter)
+        .append('/')
+        .append(selectedInstrumentId == null ? "" : selectedInstrumentId)
+        .append('/')
+        .append(companySearchState.query())
+        .append('/')
+        .append(companyFactionFilterId == null ? "" : companyFactionFilterId)
+        .append('/')
+        .append(companyIndustryFilterId == null ? "" : companyIndustryFilterId)
+        .append('/')
+        .append(companyStatusFilter == null ? "" : companyStatusFilter.name())
+        .append('/')
+        .append(localization.requestedLocale())
+        .append('/')
+        .append(System.identityHashCode(companyCatalog))
+        .append('/')
+        .append(System.identityHashCode(companyDisplayNames))
+        .append('/')
+        .append(System.identityHashCode(businessTitleSnapshot))
+        .append('/')
+        .append(frozenSharesOutstandingUnits().orElse(Long.MIN_VALUE))
+        .append('/');
+    for (String instrumentId : watchlistInstrumentIds) {
+      key.append(instrumentId).append(',');
+    }
+    return key.toString();
+  }
+
+  SessionMarketProjectionV1 sessionMarketProjection(CommittedSnapshotV1 snapshot) {
+    TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
+    String key = sessionMarketProjectionKey(snapshot);
+    if (sessionMarketProjection != null
+        && sessionMarketProjectionSnapshot == snapshot
+        && sessionMarketProjectionRuntime == runtime
+        && key.equals(sessionMarketProjectionKey)) {
+      return sessionMarketProjection;
+    }
+    SessionMarketProjectionV1 projected = null;
+    if (runtime != null) {
+      try {
+        projected =
+            runtime.projectSessionMarket(snapshot, sessionMarketRequest(snapshot)).orElse(null);
+      } catch (RuntimeException | LinkageError failure) {
+        logUiWarning("session market projection unavailable", failure);
+      }
+    }
+    if (projected == null) {
+      projected = new SessionMarketProjectionV1();
+    }
+    sessionMarketProjectionSnapshot = snapshot;
+    sessionMarketProjectionRuntime = runtime;
+    sessionMarketProjectionKey = key;
+    sessionMarketProjection = projected;
+    return projected;
   }
 
   List<CommittedPriceSampleV1> readPriceHistoryDirect(String instrumentId) {
@@ -948,36 +1074,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   List<SectorBreadthAccumulator> sectorBreadthRows(CommittedSnapshotV1 current) {
-    Map<String, SectorBreadthAccumulator> sectors = new TreeMap<String, SectorBreadthAccumulator>();
-    for (Map.Entry<String, FillStagedCommitMarketStateV1> entry : current.markets().entrySet()) {
-      String sector = instrumentSectorName(entry.getKey());
-      SectorBreadthAccumulator accumulator = sectors.get(sector);
-      if (accumulator == null) {
-        accumulator = new SectorBreadthAccumulator(sector);
-        sectors.put(sector, accumulator);
-      }
-      ViewV1 summary = marketReturnSummary(current, entry.getKey(), entry.getValue());
-      if (!summary.available() || summary.referencePriceRaw() <= 0L) {
-        Optional<Price> previous = current.previousCleanMark(entry.getKey());
-        long displayPrice = entry.getValue().snapshot().cleanMark().raw();
-        if (!previous.isPresent() || previous.get().raw() <= 0L || displayPrice <= 0L) {
-          continue;
-        }
-        try {
-          accumulator.add(displayPrice - previous.get().raw(), previous.get().raw());
-        } catch (ArithmeticException ignored) {
-          // 单标的溢出不能拖垮整个行业摘要。
-        }
-        continue;
-      }
-      try {
-        accumulator.add(
-            summary.displayPriceRaw() - summary.referencePriceRaw(), summary.referencePriceRaw());
-      } catch (ArithmeticException ignored) {
-        // 单个标的溢出时保留行业行，但不把溢出值混入加权涨跌。
-      }
+    List<SectorBreadthAccumulator> result = new ArrayList<SectorBreadthAccumulator>();
+    for (TradingRuntimeSessionV1.SectorBreadthRowV1 row :
+        sessionMarketProjection(current).sectorBreadthRows) {
+      result.add(new SectorBreadthAccumulator(row));
     }
-    return Collections.unmodifiableList(new ArrayList<SectorBreadthAccumulator>(sectors.values()));
+    return Collections.unmodifiableList(result);
   }
 
   List<String> sectorBreadthTickerPages(CommittedSnapshotV1 snapshot) {
@@ -1002,130 +1104,23 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   List<String> companyInstrumentIds(CommittedSnapshotV1 current) {
-    List<String> result = new ArrayList<String>();
-    Set<String> held = heldInstrumentIds(current);
-    for (String instrumentId : current.markets().keySet()) {
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-      if (company == null) {
-        continue;
-      }
-      if (!isCatalogBackedInstrument(instrumentId) && !held.contains(instrumentId)) {
-        continue;
-      }
-      if (companyFactionFilterId != null
-          && !companyFactionFilterId.equals(company.identity().factionId())) {
-        continue;
-      }
-      if (companyIndustryFilterId != null
-          && !companyIndustryFilterId.equals(company.identity().normalizedSector())) {
-        continue;
-      }
-      if (companyStatusFilter != null && companyStatusFilter != company.instrumentLifecycle()) {
-        continue;
-      }
-      String query = companySearchState.query().trim();
-      if (!query.isEmpty()) {
-        String haystack =
-            (instrumentDisplayName(instrumentId)
-                    + " "
-                    + factionDisplayName(company.identity().factionId())
-                    + " "
-                    + sectorDisplayName(company.identity().normalizedSector()))
-                .toLowerCase(Locale.ROOT);
-        if (!haystack.contains(query.toLowerCase(Locale.ROOT))) {
-          continue;
-        }
-      }
-      result.add(instrumentId);
-    }
-    Collections.sort(
-        result,
-        new Comparator<String>() {
-
-          @Override
-          public int compare(String left, String right) {
-            int byName =
-                instrumentDisplayName(left).compareToIgnoreCase(instrumentDisplayName(right));
-            return byName != 0 ? byName : left.compareTo(right);
-          }
-        });
-    return result;
+    return new ArrayList<String>(sessionMarketProjection(current).companyInstrumentIds);
   }
 
   List<String> companySelectionKeys(CommittedSnapshotV1 current) {
-    List<String> result = new ArrayList<String>();
-    for (String instrumentId : companyInstrumentIds(current)) {
-      result.add(companyInstrumentSelectionKey(instrumentId));
-    }
-    for (CompanyCatalogEntryV1 entry : companyCatalogCandidates(current)) {
-      result.add(companyCatalogSelectionKey(entry.companyId()));
-    }
-    return result;
+    return new ArrayList<String>(sessionMarketProjection(current).companySelectionKeys);
   }
 
   List<CompanyCatalogEntryV1> companyCatalogCandidates(CommittedSnapshotV1 current) {
-    if (companyStatusFilter != null) {
-      return Collections.emptyList();
+    List<CompanyCatalogEntryV1> result = new ArrayList<CompanyCatalogEntryV1>();
+    for (String companyId : sessionMarketProjection(current).companyCatalogCandidateIds) {
+      Optional<CompanyCatalogEntryV1> entry = companyCatalog.findByCompanyId(companyId);
+      if (!entry.isPresent()) {
+        throw new IllegalStateException("projected catalog candidate is missing: " + companyId);
+      }
+      result.add(entry.get());
     }
-    List<CompanyIdentityV1> identities = new ArrayList<CompanyIdentityV1>();
-    for (String instrumentId : current.markets().keySet()) {
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-      if (company != null) {
-        identities.add(company.identity());
-      }
-    }
-    List<CompanyCatalogEntryV1> candidates =
-        StarsectorCompanyCatalogCandidateProjectionV1.INSTANCE.project(companyCatalog, identities);
-    Set<String> visibleFactions = new TreeSet<String>();
-    for (CompanyIdentityV1 identity : identities) {
-      visibleFactions.add(identity.factionId().toLowerCase(Locale.ROOT));
-    }
-    if (businessTitleSnapshot != null) {
-      // 玩家势力目录条目使用稳定派系键 player；不能依赖本地化后的势力显示名恰好出现在表中。
-      visibleFactions.add("player");
-      for (Map.Entry<String, String> faction :
-          businessTitleSnapshot.factionNamesById().entrySet()) {
-        visibleFactions.add(faction.getKey().toLowerCase(Locale.ROOT));
-      }
-    }
-    String query = companySearchState.query().trim();
-    List<CompanyCatalogEntryV1> filtered = new ArrayList<CompanyCatalogEntryV1>();
-    for (CompanyCatalogEntryV1 entry : candidates) {
-      if (!visibleFactions.contains(entry.factionId().toLowerCase(Locale.ROOT))) {
-        continue;
-      }
-      if (companyFactionFilterId != null
-          && !companyFactionFilterId.equalsIgnoreCase(entry.factionId())) {
-        continue;
-      }
-      if (companyIndustryFilterId != null
-          && !CompanyCategoryResolverV1.resolve(companyIndustryFilterId)
-              .equalsIgnoreCase(entry.categoryId())) {
-        continue;
-      }
-      String displayName = catalogCompanyDisplayName(entry, localization.requestedLocale());
-      if (!query.isEmpty()) {
-        String haystack =
-            (displayName
-                    + " "
-                    + factionDisplayName(entry.factionId())
-                    + " "
-                    + companyCategoryDisplayName(entry.categoryId()))
-                .toLowerCase(Locale.ROOT);
-        if (!haystack.contains(query.toLowerCase(Locale.ROOT))) {
-          continue;
-        }
-      }
-      filtered.add(entry);
-    }
-    Collections.sort(
-        filtered,
-        Comparator.comparing(
-                (CompanyCatalogEntryV1 entry) ->
-                    catalogCompanyDisplayName(entry, localization.requestedLocale()),
-                String.CASE_INSENSITIVE_ORDER)
-            .thenComparing(CompanyCatalogEntryV1::companyId));
-    return filtered;
+    return result;
   }
 
   Optional<CompanyCatalogEntryV1> selectedCatalogCompanyEntry() {
@@ -1185,47 +1180,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   /** 公司研究页的势力筛选值只来自当前已提交公司。 */
   List<String> companyFactionFilterIds(CommittedSnapshotV1 snapshot) {
-    TreeSet<String> ids = new TreeSet<String>();
-    List<CompanyIdentityV1> identities = new ArrayList<CompanyIdentityV1>();
-    for (String instrumentId : snapshot.markets().keySet()) {
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-      if (company != null) {
-        ids.add(company.identity().factionId());
-        identities.add(company.identity());
-      }
-    }
-    for (CompanyCatalogEntryV1 entry :
-        StarsectorCompanyCatalogCandidateProjectionV1.INSTANCE.project(
-            companyCatalog, identities)) {
-      ids.add(entry.factionId());
-    }
-    List<String> result = new ArrayList<String>(ids);
-    Collections.sort(
-        result,
-        (left, right) -> {
-          int byName = factionDisplayName(left).compareToIgnoreCase(factionDisplayName(right));
-          return byName != 0 ? byName : left.compareTo(right);
-        });
-    return result;
+    return new ArrayList<String>(sessionMarketProjection(snapshot).companyFactionFilterIds);
   }
 
   /** 公司研究页的行业筛选值与行情页状态分离。 */
   List<String> companyIndustryFilterIds(CommittedSnapshotV1 snapshot) {
-    TreeSet<String> ids = new TreeSet<String>();
-    for (String instrumentId : snapshot.markets().keySet()) {
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-      if (company != null) {
-        ids.add(company.identity().normalizedSector());
-      }
-    }
-    List<String> result = new ArrayList<String>(ids);
-    Collections.sort(
-        result,
-        (left, right) -> {
-          int byName = sectorDisplayName(left).compareToIgnoreCase(sectorDisplayName(right));
-          return byName != 0 ? byName : left.compareTo(right);
-        });
-    return result;
+    return new ArrayList<String>(sessionMarketProjection(snapshot).companyIndustryFilterIds);
   }
 
   String companyFactionFilterButtonText() {
@@ -1244,57 +1204,73 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String companyFilterSummary() {
+    CommittedSnapshotV1 snapshot = displaySnapshot().orElse(null);
+    if (snapshot == null) {
+      return "";
+    }
     List<String> parts = new ArrayList<String>();
-    if (!companySearchState.query().trim().isEmpty()) {
-      parts.add(companySearchState.query().trim());
-    }
-    if (companyFactionFilterId != null) {
-      parts.add(
-          productLabel("sxb.ui.market.filter.faction", "FAC", "势力")
-              + " "
-              + factionDisplayName(companyFactionFilterId));
-    }
-    if (companyIndustryFilterId != null) {
-      parts.add(
-          productLabel("sxb.ui.market.filter.industry", "IND", "行业")
-              + " "
-              + sectorDisplayName(companyIndustryFilterId));
-    }
-    if (companyStatusFilter != null) {
-      parts.add(
-          productLabel("sxb.ui.company.lifecycle_status", "STATUS", "状态")
-              + " "
-              + companyLifecycleText(companyStatusFilter));
+    for (TradingRuntimeSessionV1.FilterSummaryPartV1 part :
+        sessionMarketProjection(snapshot).companyFilterSummaryParts) {
+      switch (part.kind) {
+        case "QUERY":
+          parts.add(part.value);
+          break;
+        case "FACTION":
+          parts.add(
+              productLabel("sxb.ui.market.filter.faction", "FAC", "势力")
+                  + " "
+                  + factionDisplayName(part.value));
+          break;
+        case "INDUSTRY":
+          parts.add(
+              productLabel("sxb.ui.market.filter.industry", "IND", "行业")
+                  + " "
+                  + sectorDisplayName(part.value));
+          break;
+        case "STATUS":
+          parts.add(
+              productLabel("sxb.ui.company.lifecycle_status", "STATUS", "状态")
+                  + " "
+                  + companyLifecycleText(InstrumentLifecycle.valueOf(part.value)));
+          break;
+        default:
+          throw new IllegalStateException("unknown company filter summary kind: " + part.kind);
+      }
     }
     return String.join(" / ", parts);
   }
 
   boolean companyFiltersActive() {
-    return !companySearchState.query().trim().isEmpty()
-        || companyFactionFilterId != null
-        || companyIndustryFilterId != null
-        || companyStatusFilter != null;
+    CommittedSnapshotV1 snapshot = displaySnapshot().orElse(null);
+    return snapshot != null
+        ? sessionMarketProjection(snapshot).companyFiltersActive
+        : !companySearchState.query().trim().isEmpty()
+            || companyFactionFilterId != null
+            || companyIndustryFilterId != null
+            || companyStatusFilter != null;
   }
 
   int marketScreenerPageCount(CommittedSnapshotV1 snapshot, int viewWidth, int viewHeight) {
-    List<String> universe = sortedMarketIdsForActiveFilter(snapshot);
+    SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
     if (marketScreenerMode == MarketScreenerContentV1.ViewV1.LIST) {
-      int size = marketScreenerFilteredIds(universe).size();
+      int size = projection.screenerFilteredIds.size();
       int capacity = MarketScreenerViewV1.listPageCapacity(viewHeight);
       return Math.max(1, (size + Math.max(1, capacity) - 1) / Math.max(1, capacity));
     }
-    int sectors = marketSectorAggregates(snapshot, universe).size();
+    int sectors = projection.sectorAggregates.size();
     int capacity = MarketScreenerViewV1.heatmapPageCapacity(viewWidth, viewHeight);
     return Math.max(1, (sectors + Math.max(1, capacity) - 1) / Math.max(1, capacity));
   }
 
-  List<String> marketScreenerFilteredIds(List<String> universe) {
-    if (marketSectorFilter == null) {
-      return universe;
+  List<String> marketScreenerFilteredIds(CommittedSnapshotV1 snapshot, List<String> universe) {
+    if (snapshot == null || universe == null || universe.isEmpty()) {
+      return Collections.emptyList();
     }
+    Set<String> allowed =
+        new LinkedHashSet<String>(sessionMarketProjection(snapshot).screenerFilteredIds);
     List<String> result = new ArrayList<String>();
     for (String instrumentId : universe) {
-      if (marketSectorFilter.equals(instrumentSectorKey(instrumentId))) {
+      if (allowed.contains(instrumentId)) {
         result.add(instrumentId);
       }
     }
@@ -1306,16 +1282,16 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (ids.isEmpty()) {
       return Collections.emptyList();
     }
-    Set<String> held = heldInstrumentIds(snapshot);
-    Set<String> ordered = activeOrderInstrumentIds(snapshot);
+    SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
     List<MarketScreenerContentV1.RowV1> rows =
         new ArrayList<MarketScreenerContentV1.RowV1>(ids.size());
     for (String instrumentId : ids) {
+      TradingRuntimeSessionV1.ScreenerRowV1 projected =
+          projection.screenerRowsById.get(instrumentId);
       FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
       String name = instrumentDisplayName(instrumentId);
       String sector = instrumentSectorName(instrumentId);
-      if (market == null) {
+      if (market == null || projected == null) {
         rows.add(
             new MarketScreenerContentV1.RowV1(
                 instrumentId,
@@ -1326,12 +1302,18 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       }
       ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
       String status = instrumentStatusText(market.instrumentStatus());
-      if (held.contains(instrumentId)) {
+      if (projected.held) {
         status += " · " + label("sxb.ui.asset.positions", "持仓");
       }
-      if (ordered.contains(instrumentId)) {
+      if (projected.activeOrder) {
         status += " · " + label("sxb.ui.orders.section", "委托");
       }
+      String marketCap =
+          !projected.hasCompany
+              ? "-"
+              : projected.hasMarketCapMinorUnits
+                  ? money(projected.marketCapMinorUnits)
+                  : label("sxb.ui.company.not_available", "N/A");
       rows.add(
           new MarketScreenerContentV1.RowV1(
               instrumentId,
@@ -1340,31 +1322,29 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                   sector,
                   priceText(market.snapshot().cleanMark()),
                   marketReturnText(summary),
-                  company == null ? "-" : companyMarketCapText(instrumentId, market),
+                  marketCap,
                   status),
-              marketReturnScreenerTone(summary)));
+              screenerTone(projected.tone)));
     }
     return rows;
   }
 
   List<MarketSectorAggregate> marketSectorAggregates(
       CommittedSnapshotV1 snapshot, List<String> ids) {
-    Map<String, MarketSectorAggregate> bySector =
-        new LinkedHashMap<String, MarketSectorAggregate>();
-    for (String instrumentId : ids) {
-      String sectorId = instrumentSectorKey(instrumentId);
-      MarketSectorAggregate aggregate = bySector.get(sectorId);
-      if (aggregate == null) {
-        aggregate = new MarketSectorAggregate(sectorId, marketSectorDisplayName(sectorId));
-        bySector.put(sectorId, aggregate);
-      }
-      FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-      aggregate.addMember(
-          instrumentId,
-          market == null ? null : marketReturnSummary(snapshot, instrumentId, market));
+    if (ids == null || ids.isEmpty()) {
+      return Collections.emptyList();
     }
-    List<MarketSectorAggregate> result = new ArrayList<MarketSectorAggregate>(bySector.values());
-    Collections.sort(result, new MarketSectorAggregateComparator());
+    Set<String> selectedSectors = new TreeSet<String>();
+    for (String instrumentId : ids) {
+      selectedSectors.add(instrumentSectorKey(instrumentId));
+    }
+    List<MarketSectorAggregate> result = new ArrayList<MarketSectorAggregate>();
+    for (TradingRuntimeSessionV1.SectorAggregateV1 value :
+        sessionMarketProjection(snapshot).sectorAggregates) {
+      if (selectedSectors.isEmpty() || selectedSectors.contains(value.sectorId)) {
+        result.add(new MarketSectorAggregate(value));
+      }
+    }
     return result;
   }
 
@@ -1405,26 +1385,24 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return rows;
   }
 
-  static ReadOnlyDataContentV1.ToneV1 marketReturnContentTone(ViewV1 summary) {
-    if (!summary.available()) {
+  ReadOnlyDataContentV1.ToneV1 marketReturnContentTone(
+      CommittedSnapshotV1 snapshot, String instrumentId, boolean session) {
+    TradingRuntimeSessionV1.MarketReturnViewV1 value =
+        sessionMarketProjection(snapshot).marketReturnsById.get(instrumentId);
+    if (value == null) {
       return ReadOnlyDataContentV1.ToneV1.MUTED;
     }
-    long change = summary.changePpm();
-    return change > 0L
-        ? ReadOnlyDataContentV1.ToneV1.POSITIVE
-        : change < 0L ? ReadOnlyDataContentV1.ToneV1.NEGATIVE : ReadOnlyDataContentV1.ToneV1.TEXT;
-  }
-
-  static MarketScreenerContentV1.ToneV1 marketReturnScreenerTone(ViewV1 summary) {
-    if (!summary.available()) {
-      return MarketScreenerContentV1.ToneV1.MUTED;
+    String tone = session ? value.sessionTone : value.tone;
+    if ("POSITIVE".equals(tone)) {
+      return ReadOnlyDataContentV1.ToneV1.POSITIVE;
     }
-    long change = summary.changePpm();
-    return change > 0L
-        ? MarketScreenerContentV1.ToneV1.POSITIVE
-        : change < 0L
-            ? MarketScreenerContentV1.ToneV1.NEGATIVE
-            : MarketScreenerContentV1.ToneV1.TEXT;
+    if ("NEGATIVE".equals(tone)) {
+      return ReadOnlyDataContentV1.ToneV1.NEGATIVE;
+    }
+    if ("TEXT".equals(tone)) {
+      return ReadOnlyDataContentV1.ToneV1.TEXT;
+    }
+    return ReadOnlyDataContentV1.ToneV1.MUTED;
   }
 
   /** 商品列表中只显示名称、真实报价时点和参与市场数。 */
@@ -1488,120 +1466,11 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   List<String> sortedMarketIdsForActiveFilter(CommittedSnapshotV1 snapshot) {
-    ensureWatchlistInitialized();
-    List<String> result = new ArrayList<String>();
-    Set<String> activeOrderInstruments = activeOrderInstrumentIds(snapshot);
-    switch (assetFilter) {
-      case WATCHLIST:
-        Set<String> watchHeld = heldInstrumentIds(snapshot);
-        for (String instrumentId : snapshot.markets().keySet()) {
-          if (watchlistInstrumentIds.contains(instrumentId)
-              && (watchHeld.contains(instrumentId)
-                  || activeOrderInstruments.contains(instrumentId)
-                  || hasCurrentEconomicCoverage(snapshot, instrumentId))
-              && (isCatalogBackedInstrument(instrumentId) || watchHeld.contains(instrumentId))) {
-            result.add(instrumentId);
-          }
-        }
-        break;
-      case STOCKS:
-        result.addAll(snapshot.markets().keySet());
-        Set<String> stockHoldings = heldInstrumentIds(snapshot);
-        result.removeIf(
-            instrumentId ->
-                (!isCatalogBackedInstrument(instrumentId) && !stockHoldings.contains(instrumentId))
-                    || (!stockHoldings.contains(instrumentId)
-                        && !activeOrderInstruments.contains(instrumentId)
-                        && !hasCurrentEconomicCoverage(snapshot, instrumentId)));
-        break;
-      case FUTURES:
-        break;
-      case POSITIONS:
-        Set<String> held = heldInstrumentIds(snapshot);
-        for (String instrumentId : snapshot.markets().keySet()) {
-          if (held.contains(instrumentId)) {
-            result.add(instrumentId);
-          }
-        }
-        break;
-      default:
-        throw new AssertionError("unreachable asset filter");
-    }
-    if (assetFilter == AssetFilter.STOCKS || assetFilter == AssetFilter.WATCHLIST) {
-      collapseCatalogDuplicateInstruments(snapshot, result);
-    }
-    Collections.sort(result, marketComparator(snapshot));
-    return result;
+    return new ArrayList<String>(sessionMarketProjection(snapshot).sortedMarketIds);
   }
 
-  /**
-   * 同一公开目录公司在旧存档里可能残留多个语义行业 lane。
-   *
-   * <p>行情页只展示一个稳定代表；已有持仓、活动订单和当前选择优先保留，避免隐藏玩家仍需处置的 lane。
-   */
-  void collapseCatalogDuplicateInstruments(
-      CommittedSnapshotV1 snapshot, List<String> instrumentIds) {
-    if (companyCatalog.entries().isEmpty() || instrumentIds.size() < 2) {
-      return;
-    }
-    Set<String> held = heldInstrumentIds(snapshot);
-    Set<String> ordered = new TreeSet<String>();
-    for (org.sectorbourse.contracts.order.OrderReadViewV1 order : snapshot.activeOrders()) {
-      ordered.add(order.order().instrumentId());
-    }
-    Map<String, List<String>> groups = new LinkedHashMap<String, List<String>>();
-    for (String instrumentId : instrumentIds) {
-      CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-      if (company == null) {
-        continue;
-      }
-      Optional<String> groupKey = companyCatalogEligibility.publicGroupKey(company.identity());
-      if (!groupKey.isPresent()) {
-        continue;
-      }
-      groups.computeIfAbsent(groupKey.get(), ignored -> new ArrayList<String>()).add(instrumentId);
-    }
-    Set<String> retained = new TreeSet<String>();
-    for (List<String> group : groups.values()) {
-      if (group.size() < 2) {
-        continue;
-      }
-      List<String> required = new ArrayList<String>();
-      for (String instrumentId : group) {
-        if (instrumentId.equals(selectedInstrumentId)
-            || held.contains(instrumentId)
-            || ordered.contains(instrumentId)) {
-          required.add(instrumentId);
-        }
-      }
-      if (required.isEmpty()) {
-        required.add(group.get(0));
-      }
-      retained.addAll(required);
-    }
-    instrumentIds.removeIf(
-        instrumentId -> {
-          CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-          if (company == null) {
-            return true;
-          }
-          Optional<String> groupKey = companyCatalogEligibility.publicGroupKey(company.identity());
-          if (!groupKey.isPresent()) {
-            return false;
-          }
-          List<String> group = groups.get(groupKey.get());
-          return group != null && group.size() > 1 && !retained.contains(instrumentId);
-        });
-  }
-
-  static Set<String> heldInstrumentIds(CommittedSnapshotV1 snapshot) {
-    TreeSet<String> held = new TreeSet<String>();
-    for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
-      if (position.signedQuantityUnits() > 0L) {
-        held.add(position.instrumentId());
-      }
-    }
-    return held;
+  Set<String> heldInstrumentIds(CommittedSnapshotV1 snapshot) {
+    return new TreeSet<String>(sessionMarketProjection(snapshot).heldInstrumentIds);
   }
 
   /** 自选默认空列表；只在玩家明确添加时写入，避免新档自动灌入公司列表。 */
@@ -1610,26 +1479,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       return;
     }
     watchlistInitialized = true;
-  }
-
-  static Set<String> activeOrderInstrumentIds(CommittedSnapshotV1 snapshot) {
-    Set<String> result = new TreeSet<String>();
-    for (OrderReadViewV1 order : snapshot.activeOrders()) {
-      result.add(order.order().instrumentId());
-    }
-    return result;
-  }
-
-  static boolean hasCurrentEconomicCoverage(CommittedSnapshotV1 snapshot, String instrumentId) {
-    FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-    return market != null && market.participantContext().isPresent();
-  }
-
-  /** 公开股票列表只接受有正式目录身份的公司；持仓仍由持仓视图保留。 */
-  boolean isCatalogBackedInstrument(String instrumentId) {
-    CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-    return company != null
-        && companyCatalogEligibility.publicGroupKey(company.identity()).isPresent();
   }
 
   static Set<String> decodeWatchlistPreference(String raw) {
@@ -1647,59 +1496,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   static String encodeWatchlistPreference(Set<String> instrumentIds) {
     return String.join("\n", new TreeSet<String>(instrumentIds));
-  }
-
-  Comparator<String> marketComparator(CommittedSnapshotV1 snapshot) {
-    return new Comparator<String>() {
-
-      @Override
-      public int compare(String left, String right) {
-        if (marketGroupByFaction) {
-          int byFaction = factionGroupKey(left).compareToIgnoreCase(factionGroupKey(right));
-          if (byFaction != 0) {
-            return byFaction;
-          }
-        }
-        int compared;
-        switch (marketSort) {
-          case MARKET_CAP:
-            compared = Long.compare(marketCapProxy(right), marketCapProxy(left));
-            break;
-          case CHANGE:
-          default:
-            compared = Double.compare(changeScore(right), changeScore(left));
-            break;
-        }
-        return compared != 0 ? compared : left.compareTo(right);
-      }
-
-      long marketCapProxy(String instrumentId) {
-        FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-        if (market == null) {
-          return 0L;
-        }
-        OptionalLong marketCap = companyMarketCapMinorUnits(instrumentId, market);
-        return marketCap.isPresent() ? marketCap.getAsLong() : 0L;
-      }
-
-      String factionGroupKey(String instrumentId) {
-        CompanyLifecycleStateV1 company = companyForInstrumentPresentation(instrumentId);
-        return company == null ? "" : company.identity().factionId();
-      }
-
-      double changeScore(String instrumentId) {
-        FillStagedCommitMarketStateV1 market = snapshot.markets().get(instrumentId);
-        if (market == null) {
-          return Double.NEGATIVE_INFINITY;
-        }
-        ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
-        if (!summary.available() || summary.referencePriceRaw() <= 0L) {
-          return Double.NEGATIVE_INFINITY;
-        }
-        return (summary.displayPriceRaw() - summary.referencePriceRaw())
-            / (double) summary.referencePriceRaw();
-      }
-    };
   }
 
   String assetFilterText(AssetFilter filter) {
@@ -3564,19 +3360,21 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   void ensureSelectedMarket(CommittedSnapshotV1 snapshot) {
-    Set<String> held = heldInstrumentIds(snapshot);
-    Set<String> activeOrderInstruments = activeOrderInstrumentIds(snapshot);
+    SessionMarketProjectionV1 projection = sessionMarketProjection(snapshot);
+    Set<String> held = new TreeSet<String>(projection.heldInstrumentIds);
+    Set<String> activeOrderInstruments = new TreeSet<String>(projection.activeOrderInstrumentIds);
+    Set<String> catalogBacked = new TreeSet<String>(projection.catalogBackedInstrumentIds);
+    Set<String> economicCoverage = new TreeSet<String>(projection.economicCoverageInstrumentIds);
     if (selectedInstrumentId != null && snapshot.markets().containsKey(selectedInstrumentId)) {
       if (held.contains(selectedInstrumentId)
           || activeOrderInstruments.contains(selectedInstrumentId)
-          || (hasCurrentEconomicCoverage(snapshot, selectedInstrumentId)
-              && isCatalogBackedInstrument(selectedInstrumentId))) {
+          || (economicCoverage.contains(selectedInstrumentId)
+              && catalogBacked.contains(selectedInstrumentId))) {
         return;
       }
     }
     for (String instrumentId : snapshot.markets().keySet()) {
-      if (isCatalogBackedInstrument(instrumentId)
-          && hasCurrentEconomicCoverage(snapshot, instrumentId)) {
+      if (catalogBacked.contains(instrumentId) && economicCoverage.contains(instrumentId)) {
         selectInstrument(instrumentId);
         return;
       }

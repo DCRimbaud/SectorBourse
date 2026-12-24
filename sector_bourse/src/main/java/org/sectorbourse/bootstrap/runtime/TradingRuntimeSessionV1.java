@@ -147,8 +147,148 @@ public interface TradingRuntimeSessionV1
     return Optional.empty();
   }
 
+  /**
+   * 批量投影当前会话的市场广度、市场筛选/排序、行业聚合与公司筛选摘要。
+   *
+   * <p>实现必须在一个 handle 栅栏内完成，不得逐行调用原生接口；默认空实现只用于非 Rust 测试会话，调用方必须把空结果视为不可用并保持失败关闭。
+   */
+  default Optional<SessionMarketProjectionV1> projectSessionMarket(
+      CommittedSnapshotV1 snapshot, SessionMarketRequestV1 request) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    Objects.requireNonNull(request, "request");
+    return Optional.empty();
+  }
+
   /** 返回会话是否已关闭。 */
   boolean isClosed();
+
+  /** ABI148 会话市场视图的批量请求；所有字段均由 UI 状态与显示元数据组成。 */
+  final class SessionMarketRequestV1 {
+    public String assetFilter = "";
+    public String marketSort = "";
+    public boolean groupByFaction;
+    public String marketPerformancePeriod = "";
+    public String marketSectorFilter;
+    public List<String> watchlistInstrumentIds = Collections.emptyList();
+    public String selectedInstrumentId;
+    public String companySearchQuery = "";
+    public String companyFactionFilterId;
+    public String companyIndustryFilterId;
+    public String companyStatusFilter;
+    public List<String> visibleFactionIds = Collections.emptyList();
+    public Long sharesOutstandingUnits;
+    public List<InstrumentMetadataV1> instrumentMetadata = Collections.emptyList();
+    public List<CatalogMetadataV1> catalogMetadata = Collections.emptyList();
+  }
+
+  /** 单个市场行的本地化显示元数据。 */
+  final class InstrumentMetadataV1 {
+    public String instrumentId = "";
+    public String displayName = "";
+    public String sectorId = "";
+    public String sectorDisplayName = "";
+    public String factionId = "";
+    public String factionDisplayName = "";
+  }
+
+  /** 公司目录候选的本地化显示元数据；业务过滤事实仍来自 Rust committed 目录。 */
+  final class CatalogMetadataV1 {
+    public String companyId = "";
+    public String displayName = "";
+    public String factionDisplayName = "";
+    public String categoryDisplayName = "";
+  }
+
+  /** ABI148 一次返回的全部只读市场与公司视图。 */
+  final class SessionMarketProjectionV1 {
+    public List<String> sortedMarketIds = Collections.emptyList();
+    public List<String> heldInstrumentIds = Collections.emptyList();
+    public List<String> activeOrderInstrumentIds = Collections.emptyList();
+    public List<String> catalogBackedInstrumentIds = Collections.emptyList();
+    public List<String> economicCoverageInstrumentIds = Collections.emptyList();
+    public List<String> companyInstrumentIds = Collections.emptyList();
+    public List<String> companySelectionKeys = Collections.emptyList();
+    public List<String> companyCatalogCandidateIds = Collections.emptyList();
+    public List<String> companyFactionFilterIds = Collections.emptyList();
+    public List<String> companyIndustryFilterIds = Collections.emptyList();
+    public boolean companyFiltersActive;
+    public List<FilterSummaryPartV1> companyFilterSummaryParts = Collections.emptyList();
+    public List<String> screenerFilteredIds = Collections.emptyList();
+    public List<ScreenerRowV1> screenerRows = Collections.emptyList();
+    public List<SectorAggregateV1> sectorAggregates = Collections.emptyList();
+    public List<SectorBreadthRowV1> sectorBreadthRows = Collections.emptyList();
+    public List<MarketReturnViewV1> marketReturns = Collections.emptyList();
+    public Map<String, MarketReturnViewV1> marketReturnsById = Collections.emptyMap();
+    public Map<String, ScreenerRowV1> screenerRowsById = Collections.emptyMap();
+  }
+
+  /** 单个市场的周期与当日收益、语义色及市值投影。 */
+  final class MarketReturnViewV1 {
+    public String instrumentId = "";
+    public String status = "";
+    public long displayPriceRaw;
+    public boolean hasReferencePriceRaw;
+    public long referencePriceRaw;
+    public boolean hasChangePpm;
+    public long changePpm;
+    public String tone = "";
+    public String sessionStatus = "";
+    public boolean hasSessionReferencePriceRaw;
+    public long sessionReferencePriceRaw;
+    public boolean hasSessionChangePpm;
+    public long sessionChangePpm;
+    public String sessionTone = "";
+    public boolean hasPreviousCleanMarkRaw;
+    public long previousCleanMarkRaw;
+    public boolean hasMarketCapMinorUnits;
+    public long marketCapMinorUnits;
+  }
+
+  /** 市场筛选表一行所需的已计算业务字段。 */
+  final class ScreenerRowV1 {
+    public String instrumentId = "";
+    public String instrumentStatus = "";
+    public boolean held;
+    public boolean activeOrder;
+    public boolean hasCompany;
+    public String returnStatus = "";
+    public boolean hasChangePpm;
+    public long changePpm;
+    public boolean hasMarketCapMinorUnits;
+    public long marketCapMinorUnits;
+    public String tone = "";
+  }
+
+  /** 行业聚合与热度瓦片所需的已计算字段。 */
+  final class SectorAggregateV1 {
+    public String sectorId = "";
+    public String name = "";
+    public boolean hasChange;
+    public long averagePpm;
+    public float intensity;
+    public String tone = "";
+    public int advancing;
+    public int declining;
+    public int unchanged;
+    public int pending;
+    public int failed;
+    public boolean hasLeader;
+    public String leaderInstrumentId = "";
+    public long leaderChangePpm;
+  }
+
+  /** 顶部行业广度条的一行。 */
+  final class SectorBreadthRowV1 {
+    public String name = "";
+    public boolean hasChange;
+    public double averageRatio;
+  }
+
+  /** 公司筛选摘要的结构化片段；标签和拼接由 Java 本地化层完成。 */
+  final class FilterSummaryPartV1 {
+    public String kind = "";
+    public String value = "";
+  }
 
   /**
    * Rust ABI122/124 已提交读视图的薄不可变容器。

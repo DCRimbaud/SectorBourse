@@ -378,8 +378,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
       return false;
     }
     if (session().assetFilter == AssetFilter.POSITIONS
-        && !workstationPositionUniverse.equals(
-            TradingTerminalSessionController.heldInstrumentIds(current))) {
+        && !workstationPositionUniverse.equals(session().heldInstrumentIds(current))) {
       return false;
     }
     // tick 变化只更新既有行的数据；显式排序请求通过 marketRegionRebuildRequested 重建顺序。
@@ -1222,7 +1221,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
     session().ensureSelectedMarket(current);
     workstationMarketUniverse =
         Collections.unmodifiableSet(new TreeSet<String>(current.markets().keySet()));
-    workstationPositionUniverse = TradingTerminalSessionController.heldInstrumentIds(current);
+    workstationPositionUniverse = session().heldInstrumentIds(current);
     List<String> allIds = session().marketIdsForWatchlist(current);
     int pageCapacity = marketRowCapacity(height + (screensMarkets ? 20f : 0f));
     int pageCount = marketPageCount(allIds, pageCapacity);

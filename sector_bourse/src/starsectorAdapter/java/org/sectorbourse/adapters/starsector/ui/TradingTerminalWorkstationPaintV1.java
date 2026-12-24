@@ -284,10 +284,6 @@ abstract class TradingTerminalWorkstationPaintV1 extends TradingTerminalWorkstat
     session().directPriceHistorySnapshot = null;
     session().directPriceHistoryInstrumentId = null;
     session().directPriceHistoryCache = Collections.emptyList();
-    session().periodReturnCachePeriod = null;
-    session().periodReturnCacheRuntime = null;
-    session().periodReturnCacheDay = Long.MIN_VALUE;
-    session().periodReturnSummaries = Collections.emptyMap();
     session().chartProjectionInstrumentId = null;
     session().chartProjectionPeriod = null;
     session().chartProjectionCache = Collections.emptyList();
