@@ -411,21 +411,17 @@ function Get-JavaBoundaryDecision {
             if ($ClassName -in @('StarsectorDividendUiProvider', 'StarsectorProductQuoteUiProvider')) {
                 return New-Decision 'host-required' 'WP1/WP6' 'Resolves the active Rust trading session, delegates read or claim-scoped command calls, and maps immutable DTOs; no local quote, dividend, settlement, or ledger computation is performed.'
             }
-            if ($ClassName -in @('StarsectorCompanyCatalogInstrumentEligibilityV1', 'StarsectorCreditAmountFormatterPortV1')) {
+            if ($ClassName -eq 'StarsectorCreditAmountFormatterPortV1') {
                 return New-Decision 'host-required' 'WP1/WP6' 'Strict Rust protocol request serialization, native call binding, response validation, and adapter-local memoization of immutable Rust-produced display or identity strings; no local formula, ranking, hash, persistence, or business capacity policy.'
             }
             $thinRustUiProjection = @(
                 'CompanyConditionNewsRowsV1',
                 'DividendUiPresenterV1',
                 'StarsectorCashSellableQuantityProjectionV1',
-                'StarsectorCompanyCatalogCandidateProjectionV1',
                 'StarsectorCompanyNewsProjectionV1',
                 'StarsectorDividendUiProjectionV1',
                 'StarsectorDividendUiViewProjectionV1',
                 'StarsectorHoldingPriceDisplayProjectionV1',
-                'StarsectorMarketPerformancePeriodProjectionV1',
-                'StarsectorMarketPeriodReturnProjectionPortV1',
-                'StarsectorMarketReturnPresentationProjectionV1',
                 'StarsectorParticipantAttributionProjectionV1',
                 'StarsectorParticipantDerivedTickProjectionV1',
                 'StarsectorPlayerNumericInputV1',
@@ -440,7 +436,8 @@ function Get-JavaBoundaryDecision {
             }
             $uiPresentationAdapters = @(
                 'CompanyNewsFeedV1',
-                'PlayerFacingCopyV1'
+                'PlayerFacingCopyV1',
+                'StarsectorMarketReturnPresentationProjectionV1'
             )
             if ($uiPresentationAdapters -contains $ClassName) {
                 return New-Decision 'ui-host-required' 'WP6' 'Presentation-only Rust projection facade: local work is limited to viewport paging or enum-to-localized display copy with no business calculation or authority state.'
