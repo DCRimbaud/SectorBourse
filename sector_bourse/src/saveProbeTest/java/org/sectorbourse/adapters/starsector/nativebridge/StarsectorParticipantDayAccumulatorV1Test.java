@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.contracts.market.DataQuality;
 import org.sectorbourse.contracts.market.MarketSchemaVersions;
-import org.sectorbourse.contracts.market.MarketSnapshotHashes;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
 import org.sectorbourse.contracts.market.Quantity;
 import org.sectorbourse.contracts.market.RateBps;
@@ -24,10 +23,8 @@ import org.sectorbourse.contracts.participant.ParticipantDayAccumulationEntryV1;
 import org.sectorbourse.contracts.participant.ParticipantDayAccumulationRequestV1;
 import org.sectorbourse.contracts.participant.ParticipantEventInputV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowPolicyV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowProjectionV1;
-import org.sectorbourse.contracts.participant.ParticipantFlowRequestV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
-import org.sectorbourse.testfixtures.TestParticipantFlowCalculatorV1;
+import org.sectorbourse.contracts.participant.ParticipantTickObservationV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -37,9 +34,6 @@ import sxb.protocol.SxbOp093AccumulateParticipantDayResultV1T;
 import sxb.protocol.SxbParticipantDayAccumulatorStateViewV1T;
 
 class StarsectorParticipantDayAccumulatorV1Test {
-  private static final TestParticipantFlowCalculatorV1 ENGINE =
-      TestParticipantFlowCalculatorV1.INSTANCE;
-
   @Test
   void serializesRawDayAndRestoresAccumulatedState() {
     AtomicReference<SxbOp093AccumulateParticipantDayRequestV1T> captured =
@@ -59,6 +53,12 @@ class StarsectorParticipantDayAccumulatorV1Test {
     assertTrue(captured.get().getEntries()[0].getHasEventPressureDeltaBps());
     assertEquals(10_000L, captured.get().getEntries()[0].getEventPressureDeltaBps());
     assertEquals(-30_000L, captured.get().getEntries()[1].getEventPressureDeltaBps());
+    assertEquals(600_000L, captured.get().getEntries()[0].getAttentionPpm());
+    assertEquals(610_000L, captured.get().getEntries()[1].getAttentionPpm());
+    assertEquals(12_000L, captured.get().getEntries()[0].getInstitutionFlowPpm());
+    assertEquals(-12_000L, captured.get().getEntries()[1].getInstitutionFlowPpm());
+    assertEquals(-4_000L, captured.get().getEntries()[0].getFactionFlowPpm());
+    assertEquals(4_000L, captured.get().getEntries()[1].getFactionFlowPpm());
     assertEquals(1L, result.dayId());
     assertEquals(1L, result.stateVersion());
     assertEquals(600_261L, result.retailAttentionPpm().ppm());
@@ -113,8 +113,8 @@ class StarsectorParticipantDayAccumulatorV1Test {
     ParticipantFlowPolicyV1 policy = policy();
     List<ParticipantDayAccumulationEntryV1> entries =
         new ArrayList<ParticipantDayAccumulationEntryV1>(2);
-    entries.add(entry(opening, policy, 0L, Optional.of(event("event-zero", 0L, 10_000L, 0L))));
-    entries.add(entry(opening, policy, 1L, Optional.of(event("event-one", 1L, -30_000L, 0L))));
+    entries.add(entry(opening, 0L, Optional.of(event("event-zero", 0L, 10_000L, 0L))));
+    entries.add(entry(opening, 1L, Optional.of(event("event-one", 1L, -30_000L, 0L))));
     return ParticipantDayAccumulationRequestV1.create(
         MarketSchemaVersions.SCHEMA_VERSION,
         MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
@@ -124,29 +124,32 @@ class StarsectorParticipantDayAccumulatorV1Test {
   }
 
   private static ParticipantDayAccumulationEntryV1 entry(
-      ParticipantFlowStateV1 state,
-      ParticipantFlowPolicyV1 policy,
-      long tick,
-      Optional<ParticipantEventInputV1> event) {
-    ParticipantFlowRequestV1 request =
-        ParticipantFlowRequestV1.create(
+      ParticipantFlowStateV1 state, long tick, Optional<ParticipantEventInputV1> event) {
+    ParticipantOpenInput open = open();
+    ParticipantTickObservationV1 observation =
+        ParticipantTickObservationV1.create(
             MarketSchemaVersions.SCHEMA_VERSION,
             MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-            "tick-input-" + tick,
-            open(),
-            state,
-            policy,
-            event,
-            repeat('5'),
-            MarketSnapshotHashes.GENESIS_SNAPSHOT_HASH,
-            repeat('6'),
-            Quantity.ofUnits(1_000_000L),
-            tick);
-    ParticipantFlowProjectionV1 projection = ENGINE.project(request);
+            state.instrumentId(),
+            state.dayId(),
+            tick,
+            state.sourceGeneration(),
+            RatePpm.ofPpm(tick == 0L ? 15_000L : -15_000L),
+            RatePpm.ofPpm(tick == 0L ? 12_000L : -12_000L),
+            RatePpm.ofPpm(tick == 0L ? -4_000L : 4_000L),
+            open.retailParticipationPpm(),
+            open.institutionParticipationPpm(),
+            open.factionParticipationPpm(),
+            open.borrowSupplyHintUnits(),
+            RateBps.ofMinorUnits(tick == 0L ? 2_000L : -2_000L),
+            RatePpm.ofUnitInterval(600_000L + tick * 10_000L),
+            RatePpm.ofUnitInterval(90_000L + tick * 5_000L),
+            open.dataQuality(),
+            repeat('a'));
     return ParticipantDayAccumulationEntryV1.create(
         MarketSchemaVersions.SCHEMA_VERSION,
         MarketSchemaVersions.CANONICAL_ENCODING_VERSION,
-        projection.observation(),
+        observation,
         event);
   }
 
