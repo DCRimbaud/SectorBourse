@@ -108,13 +108,19 @@ mod _wire_generated_bindings {
                     let field_price_updates_value = decode_sxb_economy_observation_assembly_observation_price_update_request(field_price_updates_item)?;
                     field_price_updates.push(field_price_updates_value);
                 }
+                let field_events_wire = source.events.as_ref().ok_or_else(|| "missing required field events".to_owned())?;
+                let mut field_events = Vec::with_capacity(field_events_wire.len());
+                for field_events_item in field_events_wire {
+                    let field_events_value = decode_sxb_economy_observation_assembly_observation_event_request(field_events_item)?;
+                    field_events.push(field_events_value);
+                }
                 let field_markets_wire = source.project_observation_sources_markets.as_ref().ok_or_else(|| "missing required field markets".to_owned())?;
                 let mut field_markets = Vec::with_capacity(field_markets_wire.len());
                 for field_markets_item in field_markets_wire {
                     let field_markets_value = decode_sxb_economy_observation_assembly_observation_market_request(field_markets_item)?;
                     field_markets.push(field_markets_value);
                 }
-                Ok(Request::ProjectObservationSources { industries: field_industries, commodities: field_commodities, conditions: field_conditions, price_updates: field_price_updates, markets: field_markets })
+                Ok(Request::ProjectObservationSources { industries: field_industries, commodities: field_commodities, conditions: field_conditions, price_updates: field_price_updates, events: field_events, markets: field_markets })
             }
             _ => Err("unsupported Request tag".to_owned()),
         }
@@ -819,6 +825,42 @@ mod _wire_generated_bindings {
         })
     }
 
+    pub(crate) fn decode_sxb_economy_observation_assembly_observation_event_request(
+        source: &wire::SxbEconomyObservationAssemblyObservationEventRequestV1T,
+    ) -> Result<ObservationEventRequest, String> {
+        let field_event_type_wire = source.event_type.as_ref().ok_or_else(|| "missing required field event_type".to_owned())?;
+        let field_event_type = field_event_type_wire.clone();
+        let field_event_id_wire = source.event_id.as_ref().ok_or_else(|| "missing required field event_id".to_owned())?;
+        let field_event_id = field_event_id_wire.clone();
+        let field_stage_wire = source.stage.as_ref().ok_or_else(|| "missing required field stage".to_owned())?;
+        let field_stage = field_stage_wire.clone();
+        let field_market_id_wire = source.market_id.as_ref().ok_or_else(|| "missing required field market_id".to_owned())?;
+        let field_market_id = field_market_id_wire.clone();
+        let field_faction_id_wire = source.faction_id.as_ref().ok_or_else(|| "missing required field faction_id".to_owned())?;
+        let field_faction_id = field_faction_id_wire.clone();
+        let field_related_commodity_ids_wire = source.related_commodity_ids.as_ref().ok_or_else(|| "missing required field related_commodity_ids".to_owned())?;
+        let mut field_related_commodity_ids = Vec::with_capacity(field_related_commodity_ids_wire.len());
+        for field_related_commodity_ids_item in field_related_commodity_ids_wire {
+            let field_related_commodity_ids_value = field_related_commodity_ids_item.clone();
+            field_related_commodity_ids.push(field_related_commodity_ids_value);
+        }
+        let field_price_updates_wire = source.price_updates.as_ref().ok_or_else(|| "missing required field price_updates".to_owned())?;
+        let mut field_price_updates = Vec::with_capacity(field_price_updates_wire.len());
+        for field_price_updates_item in field_price_updates_wire {
+            let field_price_updates_value = decode_sxb_economy_observation_assembly_observation_price_update_request(field_price_updates_item)?;
+            field_price_updates.push(field_price_updates_value);
+        }
+        Ok(ObservationEventRequest {
+            event_type: field_event_type,
+            event_id: field_event_id,
+            stage: field_stage,
+            market_id: field_market_id,
+            faction_id: field_faction_id,
+            related_commodity_ids: field_related_commodity_ids,
+            price_updates: field_price_updates,
+        })
+    }
+
     pub(crate) fn decode_sxb_economy_observation_assembly_observation_market_request(
         source: &wire::SxbEconomyObservationAssemblyObservationMarketRequestV1T,
     ) -> Result<ObservationMarketRequest, String> {
@@ -984,6 +1026,13 @@ mod _wire_generated_bindings {
         }
         let value_price_updates = value_price_updates_wire;
         output.price_updates = Some(value_price_updates);
+        let mut value_events_wire = Vec::with_capacity(source.events.len());
+        for value_events_item in source.events {
+            let value_events_value = encode_sxb_economy_observation_assembly_projected_hash_view(value_events_item)?;
+            value_events_wire.push(value_events_value);
+        }
+        let value_events = value_events_wire;
+        output.events = Some(value_events);
         let mut value_markets_wire = Vec::with_capacity(source.markets.len());
         for value_markets_item in source.markets {
             let value_markets_value = encode_sxb_economy_observation_assembly_projected_hash_view(value_markets_item)?;
@@ -1495,13 +1544,19 @@ mod _wire_generated_bindings {
                     let field_price_updates_value = decode_sxb_economy_observation_assembly_observation_price_update_request(field_price_updates_item)?;
                     field_price_updates.push(field_price_updates_value);
                 }
+                let field_events_wire = source.events.as_ref().ok_or_else(|| "missing required field events".to_owned())?;
+                let mut field_events = Vec::with_capacity(field_events_wire.len());
+                for field_events_item in field_events_wire {
+                    let field_events_value = decode_sxb_economy_observation_assembly_observation_event_request(field_events_item)?;
+                    field_events.push(field_events_value);
+                }
                 let field_markets_wire = source.project_observation_sources_markets.as_ref().ok_or_else(|| "missing required field markets".to_owned())?;
                 let mut field_markets = Vec::with_capacity(field_markets_wire.len());
                 for field_markets_item in field_markets_wire {
                     let field_markets_value = decode_sxb_economy_observation_assembly_observation_market_request(field_markets_item)?;
                     field_markets.push(field_markets_value);
                 }
-                Ok(Request::ProjectObservationSources { industries: field_industries, commodities: field_commodities, conditions: field_conditions, price_updates: field_price_updates, markets: field_markets })
+                Ok(Request::ProjectObservationSources { industries: field_industries, commodities: field_commodities, conditions: field_conditions, price_updates: field_price_updates, events: field_events, markets: field_markets })
             }
             _ => Err("unsupported Request tag".to_owned()),
         }

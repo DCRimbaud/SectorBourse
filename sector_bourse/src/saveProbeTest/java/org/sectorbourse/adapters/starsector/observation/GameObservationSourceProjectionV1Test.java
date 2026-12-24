@@ -102,6 +102,7 @@ class GameObservationSourceProjectionV1Test {
     projection.setCommodities(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     projection.setConditions(conditions);
     projection.setPriceUpdates(priceUpdates);
+    projection.setEvents(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     projection.setMarkets(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     SxbOp138AssembleEconomyObservationResultV1T result =
         new SxbOp138AssembleEconomyObservationResultV1T();

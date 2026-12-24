@@ -46,20 +46,27 @@ public final class SxbEconomyObservationAssemblySourceProjectionViewV1 extends c
   public int priceUpdatesLength() { int o = __offset(10); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector priceUpdatesVector() { return priceUpdatesVector(new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector()); }
   public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector priceUpdatesVector(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector obj) { int o = __offset(10); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 events(int j) { return events(new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1(), j); }
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 events(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 obj, int j) { int o = __offset(12); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int eventsLength() { int o = __offset(12); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector eventsVector() { return eventsVector(new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector()); }
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector eventsVector(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector obj) { int o = __offset(12); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
   public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 markets(int j) { return markets(new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1(), j); }
-  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 markets(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 obj, int j) { int o = __offset(12); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
-  public int marketsLength() { int o = __offset(12); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 markets(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1 obj, int j) { int o = __offset(14); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int marketsLength() { int o = __offset(14); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector marketsVector() { return marketsVector(new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector()); }
-  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector marketsVector(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector obj) { int o = __offset(12); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector marketsVector(sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.Vector obj) { int o = __offset(14); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbEconomyObservationAssemblySourceProjectionViewV1(FlatBufferBuilder builder,
       int industriesOffset,
       int commoditiesOffset,
       int conditionsOffset,
       int priceUpdatesOffset,
+      int eventsOffset,
       int marketsOffset) {
-    builder.startTable(5);
+    builder.startTable(6);
     SxbEconomyObservationAssemblySourceProjectionViewV1.addMarkets(builder, marketsOffset);
+    SxbEconomyObservationAssemblySourceProjectionViewV1.addEvents(builder, eventsOffset);
     SxbEconomyObservationAssemblySourceProjectionViewV1.addPriceUpdates(builder, priceUpdatesOffset);
     SxbEconomyObservationAssemblySourceProjectionViewV1.addConditions(builder, conditionsOffset);
     SxbEconomyObservationAssemblySourceProjectionViewV1.addCommodities(builder, commoditiesOffset);
@@ -67,7 +74,7 @@ public final class SxbEconomyObservationAssemblySourceProjectionViewV1 extends c
     return SxbEconomyObservationAssemblySourceProjectionViewV1.endSxbEconomyObservationAssemblySourceProjectionViewV1(builder);
   }
 
-  public static void startSxbEconomyObservationAssemblySourceProjectionViewV1(FlatBufferBuilder builder) { builder.startTable(5); }
+  public static void startSxbEconomyObservationAssemblySourceProjectionViewV1(FlatBufferBuilder builder) { builder.startTable(6); }
   public static void addIndustries(FlatBufferBuilder builder, int industriesOffset) { builder.addOffset(0, industriesOffset, 0); }
   public static int createIndustriesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startIndustriesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
@@ -80,7 +87,10 @@ public final class SxbEconomyObservationAssemblySourceProjectionViewV1 extends c
   public static void addPriceUpdates(FlatBufferBuilder builder, int priceUpdatesOffset) { builder.addOffset(3, priceUpdatesOffset, 0); }
   public static int createPriceUpdatesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startPriceUpdatesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
-  public static void addMarkets(FlatBufferBuilder builder, int marketsOffset) { builder.addOffset(4, marketsOffset, 0); }
+  public static void addEvents(FlatBufferBuilder builder, int eventsOffset) { builder.addOffset(4, eventsOffset, 0); }
+  public static int createEventsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startEventsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addMarkets(FlatBufferBuilder builder, int marketsOffset) { builder.addOffset(5, marketsOffset, 0); }
   public static int createMarketsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startMarketsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbEconomyObservationAssemblySourceProjectionViewV1(FlatBufferBuilder builder) {
@@ -112,6 +122,9 @@ public final class SxbEconomyObservationAssemblySourceProjectionViewV1 extends c
     sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] _oPriceUpdates = new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[priceUpdatesLength()];
     for (int _j = 0; _j < priceUpdatesLength(); ++_j) {_oPriceUpdates[_j] = (priceUpdates(_j) != null ? priceUpdates(_j).unpack() : null);}
     _o.setPriceUpdates(_oPriceUpdates);
+    sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] _oEvents = new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[eventsLength()];
+    for (int _j = 0; _j < eventsLength(); ++_j) {_oEvents[_j] = (events(_j) != null ? events(_j).unpack() : null);}
+    _o.setEvents(_oEvents);
     sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[] _oMarkets = new sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T[marketsLength()];
     for (int _j = 0; _j < marketsLength(); ++_j) {_oMarkets[_j] = (markets(_j) != null ? markets(_j).unpack() : null);}
     _o.setMarkets(_oMarkets);
@@ -146,11 +159,18 @@ public final class SxbEconomyObservationAssemblySourceProjectionViewV1 extends c
       for (sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T _e : _o.getPriceUpdates()) { __priceUpdates[_j_loop4] = sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.pack(builder, _e); _j_loop4++;}
       _priceUpdates = createPriceUpdatesVector(builder, __priceUpdates);
     }
+    int _events = 0;
+    if (_o.getEvents() != null) {
+      int[] __events = new int[_o.getEvents().length];
+      int _j_loop5 = 0;
+      for (sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T _e : _o.getEvents()) { __events[_j_loop5] = sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.pack(builder, _e); _j_loop5++;}
+      _events = createEventsVector(builder, __events);
+    }
     int _markets = 0;
     if (_o.getMarkets() != null) {
       int[] __markets = new int[_o.getMarkets().length];
-      int _j_loop5 = 0;
-      for (sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T _e : _o.getMarkets()) { __markets[_j_loop5] = sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.pack(builder, _e); _j_loop5++;}
+      int _j_loop6 = 0;
+      for (sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T _e : _o.getMarkets()) { __markets[_j_loop6] = sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1.pack(builder, _e); _j_loop6++;}
       _markets = createMarketsVector(builder, __markets);
     }
     return createSxbEconomyObservationAssemblySourceProjectionViewV1(
@@ -159,6 +179,7 @@ public final class SxbEconomyObservationAssemblySourceProjectionViewV1 extends c
       _commodities,
       _conditions,
       _priceUpdates,
+      _events,
       _markets);
   }
 }

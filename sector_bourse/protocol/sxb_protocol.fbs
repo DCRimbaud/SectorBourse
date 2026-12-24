@@ -2545,6 +2545,16 @@ table SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1 {
   timestamp: long;
 }
 
+table SxbEconomyObservationAssemblyObservationEventRequestV1 {
+  event_type: string;
+  event_id: string;
+  stage: string;
+  market_id: string;
+  faction_id: string;
+  related_commodity_ids: [string];
+  price_updates: [SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1];
+}
+
 table SxbEconomyObservationAssemblyObservationRequestV1 {
   visible_market_count: uint;
   failed_market_count: uint;
@@ -2598,6 +2608,7 @@ table SxbEconomyObservationAssemblyRequestV1 {
   commodities: [SxbEconomyObservationAssemblyObservationCommodityRequestV1];
   conditions: [SxbEconomyObservationAssemblyObservationConditionRequestV1];
   price_updates: [SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1];
+  events: [SxbEconomyObservationAssemblyObservationEventRequestV1];
   project_observation_sources_markets: [SxbEconomyObservationAssemblyObservationMarketRequestV1];
 }
 
@@ -2634,6 +2645,7 @@ table SxbEconomyObservationAssemblySourceProjectionViewV1 {
   commodities: [SxbEconomyObservationAssemblyProjectedHashViewV1];
   conditions: [SxbEconomyObservationAssemblyProjectedHashViewV1];
   price_updates: [SxbEconomyObservationAssemblyProjectedHashViewV1];
+  events: [SxbEconomyObservationAssemblyProjectedHashViewV1];
   markets: [SxbEconomyObservationAssemblyProjectedHashViewV1];
 }
 
@@ -9823,6 +9835,7 @@ table SxbOp138AssembleEconomyObservationRequestV1 {
   commodities: [SxbEconomyObservationAssemblyObservationCommodityRequestV1];
   conditions: [SxbEconomyObservationAssemblyObservationConditionRequestV1];
   price_updates: [SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1];
+  events: [SxbEconomyObservationAssemblyObservationEventRequestV1];
   project_observation_sources_markets: [SxbEconomyObservationAssemblyObservationMarketRequestV1];
 }
 

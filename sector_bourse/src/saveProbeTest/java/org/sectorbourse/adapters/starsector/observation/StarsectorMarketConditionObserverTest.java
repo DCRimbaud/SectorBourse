@@ -153,6 +153,7 @@ class StarsectorMarketConditionObserverTest {
     source.setCommodities(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     source.setConditions(new SxbEconomyObservationAssemblyProjectedHashViewV1T[] {condition});
     source.setPriceUpdates(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    source.setEvents(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     source.setMarkets(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     SxbOp138AssembleEconomyObservationResultV1T result =
         new SxbOp138AssembleEconomyObservationResultV1T();

@@ -6,6 +6,7 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fs.starfarer.api.campaign.FactionAPI;
@@ -36,6 +37,20 @@ import sxb.protocol.SxbOp138AssembleEconomyObservationResultV1T;
 
 /** 公开市场信号观察器测试。 */
 class StarsectorPublicMarketSignalObserverTest {
+  @Test
+  void publicEventSourceHashRequiresRustProjection() {
+    GamePublicEventObservation event =
+        new GamePublicEventObservation(
+            "listener.player_market_transaction",
+            "event-a",
+            "signal_attention",
+            "market-a",
+            "hegemony",
+            Collections.singletonList("food"));
+
+    assertThrows(IllegalStateException.class, event::sourceHash);
+  }
+
   @Test
   void expandsOneEventPriceUpdatesIntoStablePerMarketObservations() {
     MarketAPI firstMarket = market("market-a", "hegemony");
@@ -113,17 +128,24 @@ class StarsectorPublicMarketSignalObserverTest {
             (operation, typedBody, origin, key) -> {
               SxbOp138AssembleEconomyObservationRequestV1T request =
                   (SxbOp138AssembleEconomyObservationRequestV1T) typedBody;
-              return projectedSourceResponse(request.getPriceUpdates().length);
+              return projectedSourceResponse(
+                  request.getPriceUpdates().length, request.getEvents().length);
             });
     return new StarsectorPublicMarketSignalObserver(projector);
   }
 
-  private static ResponseEnvelopeV1T projectedSourceResponse(int updateCount) {
+  private static ResponseEnvelopeV1T projectedSourceResponse(int updateCount, int eventCount) {
     SxbEconomyObservationAssemblyProjectedHashViewV1T[] priceUpdates =
         new SxbEconomyObservationAssemblyProjectedHashViewV1T[updateCount];
     for (int index = 0; index < updateCount; index++) {
       priceUpdates[index] = new SxbEconomyObservationAssemblyProjectedHashViewV1T();
       priceUpdates[index].setSourceHash(hash(index));
+    }
+    SxbEconomyObservationAssemblyProjectedHashViewV1T[] events =
+        new SxbEconomyObservationAssemblyProjectedHashViewV1T[eventCount];
+    for (int index = 0; index < eventCount; index++) {
+      events[index] = new SxbEconomyObservationAssemblyProjectedHashViewV1T();
+      events[index].setSourceHash(hash(index + 2));
     }
     SxbEconomyObservationAssemblySourceProjectionViewV1T source =
         new SxbEconomyObservationAssemblySourceProjectionViewV1T();
@@ -131,6 +153,7 @@ class StarsectorPublicMarketSignalObserverTest {
     source.setCommodities(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     source.setConditions(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     source.setPriceUpdates(priceUpdates);
+    source.setEvents(events);
     source.setMarkets(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
     SxbOp138AssembleEconomyObservationResultV1T result =
         new SxbOp138AssembleEconomyObservationResultV1T();

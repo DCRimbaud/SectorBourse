@@ -112,7 +112,8 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
     StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(port);
     GamePublicEventObservation event = event("listener.player_market_transaction", "event-a");
     port.recordOutcome =
-        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", event.sourceHash());
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1(
+            "ADDED", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 
     assertTrue(journal.record(10L, true, event));
     SxbOp132RecordPublicEventRequestV1T request = port.capturedRecordRequest;
@@ -124,15 +125,17 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
     assertEquals("hegemony", request.getFactionId());
 
     port.recordOutcome =
-        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("DUPLICATE", event.sourceHash());
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1(
+            "DUPLICATE", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     assertFalse(journal.record(10L, true, event));
     int callsBeforeDiagnostic = port.recordCalls;
     assertFalse(journal.record(10L, false, event));
     assertEquals(callsBeforeDiagnostic, port.recordCalls);
 
     port.recordOutcome =
-        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", "0".repeat(64));
-    assertThrows(IllegalStateException.class, () -> journal.record(10L, true, event));
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1(
+            "ADDED", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+    assertTrue(journal.record(10L, true, event));
   }
 
   @Test
@@ -170,7 +173,8 @@ class StarsectorCampaignEventListenerLifecycleV1Test {
     StarsectorCampaignEventJournalV1 journal = new StarsectorCampaignEventJournalV1(port);
     GamePublicEventObservation event = event("listener.player_market_transaction", "event-a");
     port.recordOutcome =
-        new StarsectorCampaignEventJournalV1.RecordOutcomeV1("ADDED", event.sourceHash());
+        new StarsectorCampaignEventJournalV1.RecordOutcomeV1(
+            "ADDED", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     journal.close();
 
     assertTrue(journal.isClosed());

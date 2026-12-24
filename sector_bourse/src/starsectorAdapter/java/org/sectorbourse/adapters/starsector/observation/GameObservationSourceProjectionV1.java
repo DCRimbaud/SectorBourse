@@ -1,5 +1,5 @@
 /*
- * 职责：把五类原始观察字段批量编码为 ABI138 生成 typed 请求并映射 Rust 返回的强类型投影。
+ * 职责：把六类原始观察字段批量编码为 ABI138 生成 typed 请求并映射 Rust 返回的强类型投影。
  * 边界：不计算哈希、不合并停产证据、不访问游戏 API，也不构造动态字段树。
  * 失败语义：传输拒绝、响应缺失、条目数量不符或哈希格式非法均 fail closed，不返回半成品。
  */
@@ -17,6 +17,7 @@ import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationCommodityRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationConditionRequestV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationIndustryRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationMarketRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T;
@@ -101,11 +102,13 @@ final class GameObservationSourceProjectionV1 {
             commodities,
             conditions,
             Collections.<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationEventRequestV1T>emptyList(),
             marketRequests);
     requireSize(response.industries(), industries.size(), "industries");
     requireSize(response.commodities(), commodities.size(), "commodities");
     requireSize(response.conditions(), conditions.size(), "conditions");
     requireSize(response.priceUpdates(), 0, "priceUpdates");
+    requireSize(response.events(), 0, "events");
     requireSize(response.markets(), markets.size(), "markets");
 
     List<MarketProjectionV1> result = new ArrayList<MarketProjectionV1>(markets.size());
@@ -154,11 +157,13 @@ final class GameObservationSourceProjectionV1 {
             Collections.<SxbEconomyObservationAssemblyObservationCommodityRequestV1T>emptyList(),
             encoded,
             Collections.<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationEventRequestV1T>emptyList(),
             Collections.<SxbEconomyObservationAssemblyObservationMarketRequestV1T>emptyList());
     requireSize(response.conditions(), encoded.size(), "conditions");
     requireSize(response.industries(), 0, "industries");
     requireSize(response.commodities(), 0, "commodities");
     requireSize(response.priceUpdates(), 0, "priceUpdates");
+    requireSize(response.events(), 0, "events");
     requireSize(response.markets(), 0, "markets");
     return Collections.unmodifiableList(new ArrayList<String>(response.conditions()));
   }
@@ -179,11 +184,13 @@ final class GameObservationSourceProjectionV1 {
             encoded,
             Collections.<SxbEconomyObservationAssemblyObservationConditionRequestV1T>emptyList(),
             Collections.<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationEventRequestV1T>emptyList(),
             Collections.<SxbEconomyObservationAssemblyObservationMarketRequestV1T>emptyList());
     requireSize(response.commodities(), encoded.size(), "commodities");
     requireSize(response.industries(), 0, "industries");
     requireSize(response.conditions(), 0, "conditions");
     requireSize(response.priceUpdates(), 0, "priceUpdates");
+    requireSize(response.events(), 0, "events");
     requireSize(response.markets(), 0, "markets");
     return Collections.unmodifiableList(new ArrayList<String>(response.commodities()));
   }
@@ -204,13 +211,40 @@ final class GameObservationSourceProjectionV1 {
             Collections.<SxbEconomyObservationAssemblyObservationCommodityRequestV1T>emptyList(),
             Collections.<SxbEconomyObservationAssemblyObservationConditionRequestV1T>emptyList(),
             encoded,
+            Collections.<SxbEconomyObservationAssemblyObservationEventRequestV1T>emptyList(),
             Collections.<SxbEconomyObservationAssemblyObservationMarketRequestV1T>emptyList());
     requireSize(response.priceUpdates(), encoded.size(), "priceUpdates");
     requireSize(response.industries(), 0, "industries");
     requireSize(response.commodities(), 0, "commodities");
     requireSize(response.conditions(), 0, "conditions");
+    requireSize(response.events(), 0, "events");
     requireSize(response.markets(), 0, "markets");
     return Collections.unmodifiableList(new ArrayList<String>(response.priceUpdates()));
+  }
+
+  List<String> projectEvents(List<GamePublicEventObservation> events) {
+    Objects.requireNonNull(events, "events");
+    List<SxbEconomyObservationAssemblyObservationEventRequestV1T> encoded =
+        new ArrayList<SxbEconomyObservationAssemblyObservationEventRequestV1T>(events.size());
+    for (GamePublicEventObservation event : events) {
+      encoded.add(
+          StarsectorEconomyTypedWireV1.toProjectionEvent(Objects.requireNonNull(event, "event")));
+    }
+    StarsectorEconomyTypedWireV1.ObservationSourceProjectionV1 response =
+        invoke(
+            Collections.<SxbEconomyObservationAssemblyObservationIndustryRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationCommodityRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationConditionRequestV1T>emptyList(),
+            Collections.<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>emptyList(),
+            encoded,
+            Collections.<SxbEconomyObservationAssemblyObservationMarketRequestV1T>emptyList());
+    requireSize(response.events(), encoded.size(), "events");
+    requireSize(response.industries(), 0, "industries");
+    requireSize(response.commodities(), 0, "commodities");
+    requireSize(response.conditions(), 0, "conditions");
+    requireSize(response.priceUpdates(), 0, "priceUpdates");
+    requireSize(response.markets(), 0, "markets");
+    return Collections.unmodifiableList(new ArrayList<String>(response.events()));
   }
 
   private StarsectorEconomyTypedWireV1.ObservationSourceProjectionV1 invoke(
@@ -218,6 +252,7 @@ final class GameObservationSourceProjectionV1 {
       List<SxbEconomyObservationAssemblyObservationCommodityRequestV1T> commodities,
       List<SxbEconomyObservationAssemblyObservationConditionRequestV1T> conditions,
       List<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T> priceUpdates,
+      List<SxbEconomyObservationAssemblyObservationEventRequestV1T> events,
       List<SxbEconomyObservationAssemblyObservationMarketRequestV1T> markets) {
     SxbOp138AssembleEconomyObservationRequestV1T request =
         new SxbOp138AssembleEconomyObservationRequestV1T();
@@ -230,6 +265,8 @@ final class GameObservationSourceProjectionV1 {
         conditions.toArray(new SxbEconomyObservationAssemblyObservationConditionRequestV1T[0]));
     request.setPriceUpdates(
         priceUpdates.toArray(new SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[0]));
+    request.setEvents(
+        events.toArray(new SxbEconomyObservationAssemblyObservationEventRequestV1T[0]));
     request.setProjectObservationSourcesMarkets(
         markets.toArray(new SxbEconomyObservationAssemblyObservationMarketRequestV1T[0]));
     try {

@@ -139,7 +139,7 @@ public final class StarsectorPublicMarketSignalObserver {
         resolved.add(unresolved.get(index).withProjectedSourceHash(sourceHashes.get(index)));
       }
     }
-    List<GamePublicEventObservation> result =
+    List<GamePublicEventObservation> unprojected =
         new ArrayList<GamePublicEventObservation>(pending.size());
     int cursor = 0;
     for (PendingEventV1 event : pending) {
@@ -148,7 +148,7 @@ public final class StarsectorPublicMarketSignalObserver {
       for (int index = 0; index < event.priceUpdates.size(); index++) {
         eventUpdates.add(resolved.get(cursor++));
       }
-      result.add(
+      unprojected.add(
           new GamePublicEventObservation(
               event.eventType,
               event.eventId,
@@ -157,6 +157,18 @@ public final class StarsectorPublicMarketSignalObserver {
               event.factionId,
               event.relatedCommodityIds,
               eventUpdates));
+    }
+    if (unprojected.isEmpty()) {
+      return Collections.emptyList();
+    }
+    List<String> sourceHashes = sourceProjection.projectEvents(unprojected);
+    if (sourceHashes.size() != unprojected.size()) {
+      throw new IllegalStateException("public event source projection count differs");
+    }
+    List<GamePublicEventObservation> result =
+        new ArrayList<GamePublicEventObservation>(unprojected.size());
+    for (int index = 0; index < unprojected.size(); index++) {
+      result.add(unprojected.get(index).withProjectedSourceHash(sourceHashes.get(index)));
     }
     Collections.sort(result, EVENT_ORDER);
     return Collections.unmodifiableList(result);

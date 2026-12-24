@@ -1,7 +1,8 @@
 /*
  * 职责：冻结 CampaignEventManager 公开事件的结构化类型、身份、阶段线索、市场、势力、商品和价格更新。
  * 边界：只接受调用方提供的结构化字段，不解析 Intel、交互对话或任何 UI 文本；显示名称不进入身份。
- * 不变量：事件类型和实例身份必须存在；可选目标为空时保持空值；商品 ID 去空白、去重并排序。
+ * 不变量：事件类型和实例身份必须存在；可选目标为空时保持空值；商品 ID 去空白、去重并排序；
+ * source hash 只由 Rust ABI138/ABI133 投影，不在 Java 重算。
  * 失败语义：非法事件字段直接拒绝；观察器捕获拒绝并跳过单个事件，不发布半条观察。
  * 线程/生命周期：构造后不可变，可跨模块只读传递，不持有游戏 API 对象。
  */
@@ -9,9 +10,6 @@
 package org.sectorbourse.adapters.starsector.observation;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -75,7 +73,39 @@ public final class GamePublicEventObservation {
     this.factionId = normalizeOptionalStableId(factionId, "factionId");
     this.relatedCommodityIds = normalizedIds(relatedCommodityIds, "relatedCommodityIds");
     this.priceUpdates = immutablePriceUpdates(priceUpdates);
-    this.sourceHash = computeSourceHash();
+    this.sourceHash = null;
+  }
+
+  private GamePublicEventObservation(
+      String eventType,
+      String eventId,
+      String stage,
+      String marketId,
+      String factionId,
+      List<String> relatedCommodityIds,
+      List<GamePriceUpdateObservation> priceUpdates,
+      String sourceHash) {
+    this.eventType = eventType;
+    this.eventId = eventId;
+    this.stage = stage;
+    this.marketId = marketId;
+    this.factionId = factionId;
+    this.relatedCommodityIds = relatedCommodityIds;
+    this.priceUpdates = priceUpdates;
+    this.sourceHash = requireProjectedSourceHash(sourceHash);
+  }
+
+  /** 返回绑定 Rust ABI138 投影来源哈希的新不可变观察。 */
+  GamePublicEventObservation withProjectedSourceHash(String projectedSourceHash) {
+    return new GamePublicEventObservation(
+        eventType,
+        eventId,
+        stage,
+        marketId,
+        factionId,
+        relatedCommodityIds,
+        priceUpdates,
+        projectedSourceHash);
   }
 
   /** 返回小写规范化事件类型。 */
@@ -121,28 +151,13 @@ public final class GamePublicEventObservation {
     return priceUpdates;
   }
 
-  /** 返回只绑定结构化字段的 SHA-256 来源身份。 */
+  /** 返回 Rust ABI138 或 ABI133 投影的只读来源身份。 */
   public String sourceHash() {
+    if (sourceHash == null) {
+      throw new IllegalStateException(
+          "public event observation source hash must be projected by Rust ABI138 or ABI133");
+    }
     return sourceHash;
-  }
-
-  private String computeSourceHash() {
-    MessageDigest digest = digest();
-    update(digest, "SXB_GAME_PUBLIC_EVENT_V2");
-    update(digest, eventType);
-    update(digest, eventId);
-    update(digest, stage);
-    update(digest, marketId);
-    update(digest, factionId);
-    update(digest, Integer.toString(relatedCommodityIds.size()));
-    for (String commodityId : relatedCommodityIds) {
-      update(digest, commodityId);
-    }
-    update(digest, Integer.toString(priceUpdates.size()));
-    for (GamePriceUpdateObservation priceUpdate : priceUpdates) {
-      update(digest, priceUpdate.sourceHash());
-    }
-    return finish(digest);
   }
 
   private static List<GamePriceUpdateObservation> immutablePriceUpdates(
@@ -243,32 +258,10 @@ public final class GamePublicEventObservation {
     return false;
   }
 
-  private static MessageDigest digest() {
-    try {
-      return MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException exception) {
-      throw new IllegalStateException("SHA-256 is unavailable", exception);
+  private static String requireProjectedSourceHash(String value) {
+    if (value == null || !value.matches("[0-9a-f]{64}")) {
+      throw new IllegalArgumentException("sourceHash must be 64 lower-case hexadecimal characters");
     }
-  }
-
-  private static void update(MessageDigest digest, String value) {
-    byte[] bytes = Objects.requireNonNull(value, "hash field").getBytes(StandardCharsets.UTF_8);
-    digest.update((byte) (bytes.length >>> 24));
-    digest.update((byte) (bytes.length >>> 16));
-    digest.update((byte) (bytes.length >>> 8));
-    digest.update((byte) bytes.length);
-    digest.update(bytes);
-  }
-
-  private static String finish(MessageDigest digest) {
-    byte[] encoded = digest.digest();
-    char[] output = new char[encoded.length * 2];
-    final char[] hex = "0123456789abcdef".toCharArray();
-    for (int index = 0; index < encoded.length; index++) {
-      int value = encoded[index] & 0xff;
-      output[index * 2] = hex[value >>> 4];
-      output[index * 2 + 1] = hex[value & 0x0f];
-    }
-    return String.valueOf(output);
+    return value;
   }
 }

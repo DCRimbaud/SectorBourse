@@ -51,6 +51,7 @@ import sxb.protocol.SxbEconomyObservationAssemblyIndustryRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyMarketRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationCommodityRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationConditionRequestV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyObservationEventRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationEvidenceSourceRequestV1KindV1;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationEvidenceSourceRequestV1T;
 import sxb.protocol.SxbEconomyObservationAssemblyObservationIndustryRequestV1T;
@@ -324,6 +325,27 @@ final class StarsectorEconomyTypedWireV1 {
     return output;
   }
 
+  static SxbEconomyObservationAssemblyObservationEventRequestV1T toProjectionEvent(
+      GamePublicEventObservation event) {
+    SxbEconomyObservationAssemblyObservationEventRequestV1T output =
+        new SxbEconomyObservationAssemblyObservationEventRequestV1T();
+    output.setEventType(event.eventType());
+    output.setEventId(event.eventId());
+    output.setStage(event.stage());
+    output.setMarketId(event.marketId());
+    output.setFactionId(event.factionId());
+    output.setRelatedCommodityIds(event.relatedCommodityIds().toArray(new String[0]));
+    List<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T> priceUpdates =
+        new ArrayList<SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T>(
+            event.priceUpdates().size());
+    for (GamePriceUpdateObservation update : event.priceUpdates()) {
+      priceUpdates.add(toProjectionPriceUpdate(Objects.requireNonNull(update, "priceUpdate")));
+    }
+    output.setPriceUpdates(
+        priceUpdates.toArray(new SxbEconomyObservationAssemblyObservationPriceUpdateRequestV1T[0]));
+    return output;
+  }
+
   static SxbEconomyCompanyProjectionClassificationBatchRequestV1T toCompanyClassificationBatch(
       EconomySectorClassificationBatchV1 batch) {
     SxbEconomyCompanyProjectionClassificationBatchRequestV1T output =
@@ -540,6 +562,7 @@ final class StarsectorEconomyTypedWireV1 {
         hashList(source.getCommodities(), "commodities"),
         hashList(source.getConditions(), "conditions"),
         hashList(source.getPriceUpdates(), "priceUpdates"),
+        hashList(source.getEvents(), "events"),
         hashList(source.getMarkets(), "markets"));
   }
 
@@ -1140,6 +1163,7 @@ final class StarsectorEconomyTypedWireV1 {
     private final List<String> commodities;
     private final List<String> conditions;
     private final List<String> priceUpdates;
+    private final List<String> events;
     private final List<String> markets;
 
     ObservationSourceProjectionV1(
@@ -1147,12 +1171,14 @@ final class StarsectorEconomyTypedWireV1 {
         List<String> commodities,
         List<String> conditions,
         List<String> priceUpdates,
+        List<String> events,
         List<String> markets) {
       this.industries =
           Collections.unmodifiableList(new ArrayList<IndustryProjectionV1>(industries));
       this.commodities = Collections.unmodifiableList(new ArrayList<String>(commodities));
       this.conditions = Collections.unmodifiableList(new ArrayList<String>(conditions));
       this.priceUpdates = Collections.unmodifiableList(new ArrayList<String>(priceUpdates));
+      this.events = Collections.unmodifiableList(new ArrayList<String>(events));
       this.markets = Collections.unmodifiableList(new ArrayList<String>(markets));
     }
 
@@ -1170,6 +1196,10 @@ final class StarsectorEconomyTypedWireV1 {
 
     List<String> priceUpdates() {
       return priceUpdates;
+    }
+
+    List<String> events() {
+      return events;
     }
 
     List<String> markets() {
