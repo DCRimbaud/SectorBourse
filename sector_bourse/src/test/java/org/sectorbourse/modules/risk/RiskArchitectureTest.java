@@ -47,7 +47,6 @@ class RiskArchitectureTest {
               "org.sectorbourse.modules.economy..",
               "org.sectorbourse.modules.equity..",
               "org.sectorbourse.modules.execution..",
-              "org.sectorbourse.modules.index..",
               "org.sectorbourse.modules.market..",
               "org.sectorbourse.modules.order..",
               "org.sectorbourse.modules.participant..",
