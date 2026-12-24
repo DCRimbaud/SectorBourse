@@ -48,6 +48,37 @@ public interface TradingRuntimeSessionV1
   CommittedSnapshotV1 readSnapshot(String accountId);
 
   /**
+   * 返回指定账户当前已提交状态的轻量修订键。
+   *
+   * <p>实现无法提供稳定修订键时返回空，由调用方回退到完整快照比较。
+   *
+   * @param accountId 稳定账户身份
+   * @return 仅用于相等比较的修订键
+   */
+  default Optional<String> committedRevisionKey(String accountId) {
+    Objects.requireNonNull(accountId, "accountId");
+    return Optional.empty();
+  }
+
+  /**
+   * 返回刚捕获快照所对应的已提交修订键。
+   *
+   * <p>快照自身携带与该 observation 绑定的修订键；默认实现直接归还该键，避免用较新的修订覆盖旧显示快照。
+   *
+   * @param snapshot 刚从同一会话捕获的不可变快照
+   * @param accountId 快照所属稳定账户身份
+   * @return 仅用于相等比较、且绑定该快照 observation 的修订键
+   */
+  default String committedRevisionKeyFor(CommittedSnapshotV1 snapshot, String accountId) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    Objects.requireNonNull(accountId, "accountId");
+    if (!snapshot.account().accountId().equals(accountId)) {
+      throw new IllegalArgumentException("snapshot account differs from requested account");
+    }
+    return snapshot.revisionKey();
+  }
+
+  /**
    * 读取指定标的最近一段已提交价格样本。
    *
    * @param instrumentId 稳定标的身份

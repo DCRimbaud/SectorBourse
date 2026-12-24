@@ -16,7 +16,6 @@ import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.RuntimePerformanceTelemetryV1;
 import org.sectorbourse.adapters.starsector.diagnostics.SectorBourseDiagnosticLog;
-import org.sectorbourse.bootstrap.runtime.TradingRuntimeRevisionPortV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionLedgerSnapshotV1;
@@ -34,8 +33,7 @@ import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.diagnostics.RuntimeJniStageV1;
 
 /** Rust ABI122/124 驱动的终端只读会话。 */
-public final class RustTradingRuntimeSessionV1
-    implements TradingRuntimeSessionV1, TradingRuntimeRevisionPortV1, AutoCloseable {
+public final class RustTradingRuntimeSessionV1 implements TradingRuntimeSessionV1, AutoCloseable {
   private static final Logger LOG = Logger.getLogger(RustTradingRuntimeSessionV1.class);
 
   private final RustAuthoritativeCashSessionV1 cashSession;
@@ -79,8 +77,9 @@ public final class RustTradingRuntimeSessionV1
   }
 
   @Override
-  public String committedRevisionKey(String requestedAccountId) {
-    return readHostSnapshot(requireText(requestedAccountId, "accountId")).revisionKey();
+  public Optional<String> committedRevisionKey(String requestedAccountId) {
+    return Optional.of(
+        readHostSnapshot(requireText(requestedAccountId, "accountId")).revisionKey());
   }
 
   @Override
