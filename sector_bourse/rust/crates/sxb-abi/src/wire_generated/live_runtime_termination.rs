@@ -899,6 +899,383 @@ mod _wire_generated_bindings {
         Ok(output)
     }
 
+    pub(crate) fn encode_sxb_termination_price_sample_snapshot(
+        source: PriceSampleSnapshot,
+    ) -> Result<wire::SxbTerminationPriceSampleSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationPriceSampleSnapshotV1T::default();
+        let value_snapshot_id = source.snapshot_id.to_owned();
+        output.snapshot_id = Some(value_snapshot_id);
+        let value_game_day = source.game_day;
+        output.game_day = value_game_day;
+        let value_raw_value_raw = source.raw_value_raw;
+        output.raw_value_raw = value_raw_value_raw;
+        let value_adjusted_value_raw = source.adjusted_value_raw;
+        output.adjusted_value_raw = value_adjusted_value_raw;
+        let value_effective_weight_ppm = source.effective_weight_ppm;
+        output.effective_weight_ppm = value_effective_weight_ppm;
+        let value_source_hash = source.source_hash.to_owned();
+        output.source_hash = Some(value_source_hash);
+        let value_certification_status = source.certification_status.to_owned();
+        output.certification_status = Some(value_certification_status);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_price_record_snapshot(
+        source: PriceRecordSnapshot,
+    ) -> Result<wire::SxbTerminationPriceRecordSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationPriceRecordSnapshotV1T::default();
+        let value_record_series_id = source.record_series_id.to_owned();
+        output.record_series_id = Some(value_record_series_id);
+        let value_record_version = source.record_version;
+        output.record_version = value_record_version;
+        let value_record_id = source.record_id.to_owned();
+        output.record_id = Some(value_record_id);
+        let value_idempotency_key = source.idempotency_key.to_owned();
+        output.idempotency_key = Some(value_idempotency_key);
+        let value_instrument_id = source.instrument_id.to_owned();
+        output.instrument_id = Some(value_instrument_id);
+        let value_termination_event_id = source.termination_event_id.to_owned();
+        output.termination_event_id = Some(value_termination_event_id);
+        let value_termination_kind = source.termination_kind.to_owned();
+        output.termination_kind = Some(value_termination_kind);
+        let value_value_kind = source.value_kind.to_owned();
+        output.value_kind = Some(value_value_kind);
+        let value_game_day = source.game_day;
+        output.game_day = value_game_day;
+        let value_collection_end_game_day = source.collection_end_game_day;
+        output.collection_end_game_day = value_collection_end_game_day;
+        let value_target_window_days = source.target_window_days;
+        output.target_window_days = value_target_window_days;
+        let value_minimum_certified_days = source.minimum_certified_days;
+        output.minimum_certified_days = value_minimum_certified_days;
+        let value_max_latest_snapshot_age_days = source.max_latest_snapshot_age_days;
+        output.max_latest_snapshot_age_days = value_max_latest_snapshot_age_days;
+        let value_max_deferred_collection_days = source.max_deferred_collection_days;
+        output.max_deferred_collection_days = value_max_deferred_collection_days;
+        let value_price_quantum_raw = source.price_quantum_raw;
+        output.price_quantum_raw = value_price_quantum_raw;
+        let value_policy_id = source.policy_id.to_owned();
+        output.policy_id = Some(value_policy_id);
+        let value_policy_version = source.policy_version;
+        output.policy_version = value_policy_version;
+        let value_policy_hash = source.policy_hash.to_owned();
+        output.policy_hash = Some(value_policy_hash);
+        let value_algorithm_version = source.algorithm_version.to_owned();
+        output.algorithm_version = Some(value_algorithm_version);
+        let value_median_rule = source.median_rule.to_owned();
+        output.median_rule = Some(value_median_rule);
+        let mut value_samples_wire = Vec::with_capacity(source.samples.len());
+        for value_samples_item in source.samples {
+            let value_samples_value = encode_sxb_termination_price_sample_snapshot(value_samples_item)?;
+            value_samples_wire.push(value_samples_value);
+        }
+        let value_samples = value_samples_wire;
+        output.samples = Some(value_samples);
+        let value_sample_window_hash = source.sample_window_hash.to_owned();
+        output.sample_window_hash = Some(value_sample_window_hash);
+        output.has_certified_median_raw = source.certified_median_raw.is_some();
+        if let Some(encoded_certified_median_raw_value) = source.certified_median_raw {
+            let value_certified_median_raw = encoded_certified_median_raw_value;
+            output.certified_median_raw = value_certified_median_raw;
+        }
+        if let Some(encoded_reference_basis_value) = source.reference_basis {
+            let value_reference_basis = encoded_reference_basis_value.to_owned();
+            output.reference_basis = Some(value_reference_basis);
+        }
+        let value_state_generation = source.state_generation;
+        output.state_generation = value_state_generation;
+        let value_status = source.status.to_owned();
+        output.status = Some(value_status);
+        let value_reason_code = source.reason_code.to_owned();
+        output.reason_code = Some(value_reason_code);
+        if let Some(encoded_supersedes_record_id_value) = source.supersedes_record_id {
+            let value_supersedes_record_id = encoded_supersedes_record_id_value.to_owned();
+            output.supersedes_record_id = Some(value_supersedes_record_id);
+        }
+        let value_created_tick = source.created_tick;
+        output.created_tick = value_created_tick;
+        output.has_certified_tick = source.certified_tick.is_some();
+        if let Some(encoded_certified_tick_value) = source.certified_tick {
+            let value_certified_tick = encoded_certified_tick_value;
+            output.certified_tick = value_certified_tick;
+        }
+        let value_record_hash = source.record_hash.to_owned();
+        output.record_hash = Some(value_record_hash);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_fee_policy_snapshot(
+        source: FeePolicySnapshot,
+    ) -> Result<wire::SxbTerminationFeePolicySnapshotV1T, String> {
+        let mut output = wire::SxbTerminationFeePolicySnapshotV1T::default();
+        let value_fee_policy_id = source.fee_policy_id.to_owned();
+        output.fee_policy_id = Some(value_fee_policy_id);
+        let value_fee_policy_version = source.fee_policy_version;
+        output.fee_policy_version = value_fee_policy_version;
+        let value_settlement_fee_rate_ppm = source.settlement_fee_rate_ppm;
+        output.settlement_fee_rate_ppm = value_settlement_fee_rate_ppm;
+        let value_fixed_fee_minor_units = source.fixed_fee_minor_units;
+        output.fixed_fee_minor_units = value_fixed_fee_minor_units;
+        let value_explicit_haircut_minor_units = source.explicit_haircut_minor_units;
+        output.explicit_haircut_minor_units = value_explicit_haircut_minor_units;
+        let value_fee_policy_hash = source.fee_policy_hash.to_owned();
+        output.fee_policy_hash = Some(value_fee_policy_hash);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_execution_plan_snapshot(
+        source: ExecutionPlanSnapshot,
+    ) -> Result<wire::SxbTerminationExecutionPlanSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationExecutionPlanSnapshotV1T::default();
+        let value_plan_id = source.plan_id.to_owned();
+        output.plan_id = Some(value_plan_id);
+        let value_idempotency_key = source.idempotency_key.to_owned();
+        output.idempotency_key = Some(value_idempotency_key);
+        let value_plan_policy_version = source.plan_policy_version;
+        output.plan_policy_version = value_plan_policy_version;
+        let value_termination_price_record_id = source.termination_price_record_id.to_owned();
+        output.termination_price_record_id = Some(value_termination_price_record_id);
+        let value_fee_policy = Box::new(encode_sxb_termination_fee_policy_snapshot(source.fee_policy)?);
+        output.fee_policy = Some(value_fee_policy);
+        let value_settlement_budget_policy_id = source.settlement_budget_policy_id.to_owned();
+        output.settlement_budget_policy_id = Some(value_settlement_budget_policy_id);
+        let value_settlement_queue_policy_version = source.settlement_queue_policy_version;
+        output.settlement_queue_policy_version = value_settlement_queue_policy_version;
+        let value_settlement_budget_policy_hash = source.settlement_budget_policy_hash.to_owned();
+        output.settlement_budget_policy_hash = Some(value_settlement_budget_policy_hash);
+        let value_issued_tick = source.issued_tick;
+        output.issued_tick = value_issued_tick;
+        let value_state_generation = source.state_generation;
+        output.state_generation = value_state_generation;
+        let value_plan_hash = source.plan_hash.to_owned();
+        output.plan_hash = Some(value_plan_hash);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_liquidity_quote_snapshot(
+        source: LiquidityQuoteSnapshot,
+    ) -> Result<wire::SxbTerminationLiquidityQuoteSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationLiquidityQuoteSnapshotV1T::default();
+        let value_quote_id = source.quote_id.to_owned();
+        output.quote_id = Some(value_quote_id);
+        let value_idempotency_key = source.idempotency_key.to_owned();
+        output.idempotency_key = Some(value_idempotency_key);
+        let value_plan_id = source.plan_id.to_owned();
+        output.plan_id = Some(value_plan_id);
+        let value_plan_hash = source.plan_hash.to_owned();
+        output.plan_hash = Some(value_plan_hash);
+        let value_account_id = source.account_id.to_owned();
+        output.account_id = Some(value_account_id);
+        let value_instrument_id = source.instrument_id.to_owned();
+        output.instrument_id = Some(value_instrument_id);
+        let value_termination_event_id = source.termination_event_id.to_owned();
+        output.termination_event_id = Some(value_termination_event_id);
+        let value_termination_event_hash = source.termination_event_hash.to_owned();
+        output.termination_event_hash = Some(value_termination_event_hash);
+        let value_termination_price_record_id = source.termination_price_record_id.to_owned();
+        output.termination_price_record_id = Some(value_termination_price_record_id);
+        let value_record_series_id = source.record_series_id.to_owned();
+        output.record_series_id = Some(value_record_series_id);
+        let value_record_version = source.record_version;
+        output.record_version = value_record_version;
+        let value_record_hash = source.record_hash.to_owned();
+        output.record_hash = Some(value_record_hash);
+        let value_game_day = source.game_day;
+        output.game_day = value_game_day;
+        let value_collection_end_game_day = source.collection_end_game_day;
+        output.collection_end_game_day = value_collection_end_game_day;
+        let value_sample_window_hash = source.sample_window_hash.to_owned();
+        output.sample_window_hash = Some(value_sample_window_hash);
+        let value_record_state_generation = source.record_state_generation;
+        output.record_state_generation = value_record_state_generation;
+        let value_settlement_game_day = source.settlement_game_day;
+        output.settlement_game_day = value_settlement_game_day;
+        let value_state_generation = source.state_generation;
+        output.state_generation = value_state_generation;
+        let value_market_evidence_hash = source.market_evidence_hash.to_owned();
+        output.market_evidence_hash = Some(value_market_evidence_hash);
+        let value_notional_budget_minor_units = source.notional_budget_minor_units;
+        output.notional_budget_minor_units = value_notional_budget_minor_units;
+        let value_remaining_daily_notional_minor_units = source.remaining_daily_notional_minor_units;
+        output.remaining_daily_notional_minor_units = value_remaining_daily_notional_minor_units;
+        let value_fee_policy_hash = source.fee_policy_hash.to_owned();
+        output.fee_policy_hash = Some(value_fee_policy_hash);
+        let value_fee_policy_version = source.fee_policy_version;
+        output.fee_policy_version = value_fee_policy_version;
+        let value_settlement_fee_rate_ppm = source.settlement_fee_rate_ppm;
+        output.settlement_fee_rate_ppm = value_settlement_fee_rate_ppm;
+        let value_fixed_fee_minor_units = source.fixed_fee_minor_units;
+        output.fixed_fee_minor_units = value_fixed_fee_minor_units;
+        let value_explicit_haircut_minor_units = source.explicit_haircut_minor_units;
+        output.explicit_haircut_minor_units = value_explicit_haircut_minor_units;
+        let value_settlement_mode = source.settlement_mode.to_owned();
+        output.settlement_mode = Some(value_settlement_mode);
+        let value_budget_policy_version = source.budget_policy_version;
+        output.budget_policy_version = value_budget_policy_version;
+        let value_budget_policy_hash = source.budget_policy_hash.to_owned();
+        output.budget_policy_hash = Some(value_budget_policy_hash);
+        let value_liquidity_policy_version = source.liquidity_policy_version;
+        output.liquidity_policy_version = value_liquidity_policy_version;
+        let value_liquidity_policy_hash = source.liquidity_policy_hash.to_owned();
+        output.liquidity_policy_hash = Some(value_liquidity_policy_hash);
+        let value_expires_at_tick = source.expires_at_tick;
+        output.expires_at_tick = value_expires_at_tick;
+        let value_status = source.status.to_owned();
+        output.status = Some(value_status);
+        let value_reason_code = source.reason_code.to_owned();
+        output.reason_code = Some(value_reason_code);
+        let value_quote_hash = source.quote_hash.to_owned();
+        output.quote_hash = Some(value_quote_hash);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_execution_batch_snapshot(
+        source: ExecutionBatchSnapshot,
+    ) -> Result<wire::SxbTerminationExecutionBatchSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationExecutionBatchSnapshotV1T::default();
+        let value_batch_id = source.batch_id.to_owned();
+        output.batch_id = Some(value_batch_id);
+        let value_plan_id = source.plan_id.to_owned();
+        output.plan_id = Some(value_plan_id);
+        let value_quote_id = source.quote_id.to_owned();
+        output.quote_id = Some(value_quote_id);
+        let value_quote_hash = source.quote_hash.to_owned();
+        output.quote_hash = Some(value_quote_hash);
+        let value_account_id = source.account_id.to_owned();
+        output.account_id = Some(value_account_id);
+        let value_batch_sequence = source.batch_sequence;
+        output.batch_sequence = value_batch_sequence;
+        let value_settlement_game_day = source.settlement_game_day;
+        output.settlement_game_day = value_settlement_game_day;
+        let value_state_generation = source.state_generation;
+        output.state_generation = value_state_generation;
+        let value_market_evidence_hash = source.market_evidence_hash.to_owned();
+        output.market_evidence_hash = Some(value_market_evidence_hash);
+        let value_termination_batch_identity_hash = source.termination_batch_identity_hash.to_owned();
+        output.termination_batch_identity_hash = Some(value_termination_batch_identity_hash);
+        let value_batch_quantity_units = source.batch_quantity_units;
+        output.batch_quantity_units = value_batch_quantity_units;
+        let value_batch_notional_minor_units = source.batch_notional_minor_units;
+        output.batch_notional_minor_units = value_batch_notional_minor_units;
+        let value_reference_price_raw = source.reference_price_raw;
+        output.reference_price_raw = value_reference_price_raw;
+        let value_cashflow_version = source.cashflow_version;
+        output.cashflow_version = value_cashflow_version;
+        let value_cashflow_payload_hash = source.cashflow_payload_hash.to_owned();
+        output.cashflow_payload_hash = Some(value_cashflow_payload_hash);
+        let value_settlement_cashflow_id = source.settlement_cashflow_id.to_owned();
+        output.settlement_cashflow_id = Some(value_settlement_cashflow_id);
+        let value_ledger_transaction_id = source.ledger_transaction_id.to_owned();
+        output.ledger_transaction_id = Some(value_ledger_transaction_id);
+        let value_idempotency_key = source.idempotency_key.to_owned();
+        output.idempotency_key = Some(value_idempotency_key);
+        let value_status = source.status.to_owned();
+        output.status = Some(value_status);
+        let value_batch_hash = source.batch_hash.to_owned();
+        output.batch_hash = Some(value_batch_hash);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_settlement_cashflow_snapshot(
+        source: SettlementCashflowSnapshot,
+    ) -> Result<wire::SxbTerminationSettlementCashflowSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationSettlementCashflowSnapshotV1T::default();
+        let value_cashflow_id = source.cashflow_id.to_owned();
+        output.cashflow_id = Some(value_cashflow_id);
+        let value_idempotency_key = source.idempotency_key.to_owned();
+        output.idempotency_key = Some(value_idempotency_key);
+        let value_plan_id = source.plan_id.to_owned();
+        output.plan_id = Some(value_plan_id);
+        let value_quote_id = source.quote_id.to_owned();
+        output.quote_id = Some(value_quote_id);
+        let value_account_id = source.account_id.to_owned();
+        output.account_id = Some(value_account_id);
+        let value_termination_price_record_id = source.termination_price_record_id.to_owned();
+        output.termination_price_record_id = Some(value_termination_price_record_id);
+        let value_plan_hash = source.plan_hash.to_owned();
+        output.plan_hash = Some(value_plan_hash);
+        let value_quote_hash = source.quote_hash.to_owned();
+        output.quote_hash = Some(value_quote_hash);
+        let value_termination_batch_identity_hash = source.termination_batch_identity_hash.to_owned();
+        output.termination_batch_identity_hash = Some(value_termination_batch_identity_hash);
+        let value_batch_sequence = source.batch_sequence;
+        output.batch_sequence = value_batch_sequence;
+        let value_cashflow_version = source.cashflow_version;
+        output.cashflow_version = value_cashflow_version;
+        let value_settlement_game_day = source.settlement_game_day;
+        output.settlement_game_day = value_settlement_game_day;
+        let value_state_generation = source.state_generation;
+        output.state_generation = value_state_generation;
+        let value_settled_quantity_units = source.settled_quantity_units;
+        output.settled_quantity_units = value_settled_quantity_units;
+        let value_reference_price_raw = source.reference_price_raw;
+        output.reference_price_raw = value_reference_price_raw;
+        let value_gross_notional_minor_units = source.gross_notional_minor_units;
+        output.gross_notional_minor_units = value_gross_notional_minor_units;
+        let value_explicit_haircut_minor_units = source.explicit_haircut_minor_units;
+        output.explicit_haircut_minor_units = value_explicit_haircut_minor_units;
+        let value_gross_cashflow_minor_units = source.gross_cashflow_minor_units;
+        output.gross_cashflow_minor_units = value_gross_cashflow_minor_units;
+        let value_carrying_amount_minor_units = source.carrying_amount_minor_units;
+        output.carrying_amount_minor_units = value_carrying_amount_minor_units;
+        let value_termination_fee_minor_units = source.termination_fee_minor_units;
+        output.termination_fee_minor_units = value_termination_fee_minor_units;
+        let value_cash_decrease_minor_units = source.cash_decrease_minor_units;
+        output.cash_decrease_minor_units = value_cash_decrease_minor_units;
+        let value_debt_increase_minor_units = source.debt_increase_minor_units;
+        output.debt_increase_minor_units = value_debt_increase_minor_units;
+        let value_before_position_version = source.before_position_version;
+        output.before_position_version = value_before_position_version;
+        let value_before_position_hash = source.before_position_hash.to_owned();
+        output.before_position_hash = Some(value_before_position_hash);
+        let value_after_position_version = source.after_position_version;
+        output.after_position_version = value_after_position_version;
+        let value_after_position_hash = source.after_position_hash.to_owned();
+        output.after_position_hash = Some(value_after_position_hash);
+        let value_ledger_transaction = Box::new(crate::live_runtime_ledger_wire::encode_sxb_ledger_wire_ledger_transaction_wire(source.ledger_transaction)?);
+        output.ledger_transaction = Some(value_ledger_transaction);
+        let value_cashflow_payload_hash = source.cashflow_payload_hash.to_owned();
+        output.cashflow_payload_hash = Some(value_cashflow_payload_hash);
+        Ok(output)
+    }
+
+    pub(crate) fn encode_sxb_termination_execution_queue_snapshot(
+        source: ExecutionQueueSnapshot,
+    ) -> Result<wire::SxbTerminationExecutionQueueSnapshotV1T, String> {
+        let mut output = wire::SxbTerminationExecutionQueueSnapshotV1T::default();
+        let value_queue_id = source.queue_id.to_owned();
+        output.queue_id = Some(value_queue_id);
+        let value_plan_id = source.plan_id.to_owned();
+        output.plan_id = Some(value_plan_id);
+        let value_account_id = source.account_id.to_owned();
+        output.account_id = Some(value_account_id);
+        let value_price_record_id = source.price_record_id.to_owned();
+        output.price_record_id = Some(value_price_record_id);
+        let value_last_quote_state_generation = source.last_quote_state_generation;
+        output.last_quote_state_generation = value_last_quote_state_generation;
+        let value_last_committed_state_generation = source.last_committed_state_generation;
+        output.last_committed_state_generation = value_last_committed_state_generation;
+        let value_pre_settlement_remaining_units = source.pre_settlement_remaining_units;
+        output.pre_settlement_remaining_units = value_pre_settlement_remaining_units;
+        let value_settled_quantity_units = source.settled_quantity_units;
+        output.settled_quantity_units = value_settled_quantity_units;
+        let value_remaining_quantity_units = source.remaining_quantity_units;
+        output.remaining_quantity_units = value_remaining_quantity_units;
+        let value_next_batch_sequence = source.next_batch_sequence;
+        output.next_batch_sequence = value_next_batch_sequence;
+        let value_last_committed_batch_sequence = source.last_committed_batch_sequence;
+        output.last_committed_batch_sequence = value_last_committed_batch_sequence;
+        if let Some(encoded_last_quote_id_value) = source.last_quote_id {
+            let value_last_quote_id = encoded_last_quote_id_value.to_owned();
+            output.last_quote_id = Some(value_last_quote_id);
+        }
+        let value_status = source.status.to_owned();
+        output.status = Some(value_status);
+        let value_queue_hash = source.queue_hash.to_owned();
+        output.queue_hash = Some(value_queue_hash);
+        Ok(output)
+    }
+
     pub(crate) fn encode_sxb_termination_termination_command_result(
         source: TerminationCommandResult,
     ) -> Result<wire::SxbTerminationTerminationCommandResultV1T, String> {
@@ -1231,31 +1608,31 @@ mod _wire_generated_bindings {
             output.settlement_result_snapshot = Some(value_settlement_result_snapshot);
         }
         if let Some(encoded_price_record_snapshot_value) = source.price_record_snapshot {
-            let value_price_record_snapshot = encoded_price_record_snapshot_value;
+            let value_price_record_snapshot = Box::new(encode_sxb_termination_price_record_snapshot(encoded_price_record_snapshot_value)?);
             output.price_record_snapshot = Some(value_price_record_snapshot);
         }
         if let Some(encoded_plan_snapshot_value) = source.plan_snapshot {
-            let value_plan_snapshot = encoded_plan_snapshot_value;
+            let value_plan_snapshot = Box::new(encode_sxb_termination_execution_plan_snapshot(encoded_plan_snapshot_value)?);
             output.plan_snapshot = Some(value_plan_snapshot);
         }
         if let Some(encoded_quote_snapshot_value) = source.quote_snapshot {
-            let value_quote_snapshot = encoded_quote_snapshot_value;
+            let value_quote_snapshot = Box::new(encode_sxb_termination_liquidity_quote_snapshot(encoded_quote_snapshot_value)?);
             output.quote_snapshot = Some(value_quote_snapshot);
         }
         if let Some(encoded_batch_snapshot_value) = source.batch_snapshot {
-            let value_batch_snapshot = encoded_batch_snapshot_value;
+            let value_batch_snapshot = Box::new(encode_sxb_termination_execution_batch_snapshot(encoded_batch_snapshot_value)?);
             output.batch_snapshot = Some(value_batch_snapshot);
         }
         if let Some(encoded_cashflow_snapshot_value) = source.cashflow_snapshot {
-            let value_cashflow_snapshot = encoded_cashflow_snapshot_value;
+            let value_cashflow_snapshot = Box::new(encode_sxb_termination_settlement_cashflow_snapshot(encoded_cashflow_snapshot_value)?);
             output.cashflow_snapshot = Some(value_cashflow_snapshot);
         }
         if let Some(encoded_ledger_transaction_snapshot_value) = source.ledger_transaction_snapshot {
-            let value_ledger_transaction_snapshot = encoded_ledger_transaction_snapshot_value;
+            let value_ledger_transaction_snapshot = Box::new(crate::live_runtime_ledger_wire::encode_sxb_ledger_wire_ledger_transaction_wire(encoded_ledger_transaction_snapshot_value)?);
             output.ledger_transaction_snapshot = Some(value_ledger_transaction_snapshot);
         }
         if let Some(encoded_queue_snapshot_value) = source.queue_snapshot {
-            let value_queue_snapshot = encoded_queue_snapshot_value;
+            let value_queue_snapshot = Box::new(encode_sxb_termination_execution_queue_snapshot(encoded_queue_snapshot_value)?);
             output.queue_snapshot = Some(value_queue_snapshot);
         }
         if let Some(encoded_company_settlement_value) = source.company_settlement {
@@ -1617,31 +1994,31 @@ mod _wire_generated_bindings {
             output.settlement_result_snapshot = Some(value_settlement_result_snapshot);
         }
         if let Some(encoded_price_record_snapshot_value) = source.price_record_snapshot {
-            let value_price_record_snapshot = encoded_price_record_snapshot_value;
+            let value_price_record_snapshot = Box::new(encode_sxb_termination_price_record_snapshot(encoded_price_record_snapshot_value)?);
             output.price_record_snapshot = Some(value_price_record_snapshot);
         }
         if let Some(encoded_plan_snapshot_value) = source.plan_snapshot {
-            let value_plan_snapshot = encoded_plan_snapshot_value;
+            let value_plan_snapshot = Box::new(encode_sxb_termination_execution_plan_snapshot(encoded_plan_snapshot_value)?);
             output.plan_snapshot = Some(value_plan_snapshot);
         }
         if let Some(encoded_quote_snapshot_value) = source.quote_snapshot {
-            let value_quote_snapshot = encoded_quote_snapshot_value;
+            let value_quote_snapshot = Box::new(encode_sxb_termination_liquidity_quote_snapshot(encoded_quote_snapshot_value)?);
             output.quote_snapshot = Some(value_quote_snapshot);
         }
         if let Some(encoded_batch_snapshot_value) = source.batch_snapshot {
-            let value_batch_snapshot = encoded_batch_snapshot_value;
+            let value_batch_snapshot = Box::new(encode_sxb_termination_execution_batch_snapshot(encoded_batch_snapshot_value)?);
             output.batch_snapshot = Some(value_batch_snapshot);
         }
         if let Some(encoded_cashflow_snapshot_value) = source.cashflow_snapshot {
-            let value_cashflow_snapshot = encoded_cashflow_snapshot_value;
+            let value_cashflow_snapshot = Box::new(encode_sxb_termination_settlement_cashflow_snapshot(encoded_cashflow_snapshot_value)?);
             output.cashflow_snapshot = Some(value_cashflow_snapshot);
         }
         if let Some(encoded_ledger_transaction_snapshot_value) = source.ledger_transaction_snapshot {
-            let value_ledger_transaction_snapshot = encoded_ledger_transaction_snapshot_value;
+            let value_ledger_transaction_snapshot = Box::new(crate::live_runtime_ledger_wire::encode_sxb_ledger_wire_ledger_transaction_wire(encoded_ledger_transaction_snapshot_value)?);
             output.ledger_transaction_snapshot = Some(value_ledger_transaction_snapshot);
         }
         if let Some(encoded_queue_snapshot_value) = source.queue_snapshot {
-            let value_queue_snapshot = encoded_queue_snapshot_value;
+            let value_queue_snapshot = Box::new(encode_sxb_termination_execution_queue_snapshot(encoded_queue_snapshot_value)?);
             output.queue_snapshot = Some(value_queue_snapshot);
         }
         if let Some(encoded_company_settlement_value) = source.company_settlement {

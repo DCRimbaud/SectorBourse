@@ -15,6 +15,7 @@ use super::{
 };
 #[cfg(test)]
 use super::{guarded, LiveHandleResponse};
+use crate::live_runtime_ledger_wire::LedgerTransactionWireV1;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -33,17 +34,19 @@ use sxb_settlement::{
     TerminationCashAccountEvidenceV1, TerminationCashEvidenceStatusV1,
     TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
     TerminationClosingPriceSnapshotV1, TerminationCompanySettlementV1, TerminationCompanyStateV1,
-    TerminationEventSnapshotV1, TerminationExecutionBatchV1, TerminationExecutionPlanOutcomeV1,
-    TerminationExecutionPlanRequestV1, TerminationExecutionPlanResultV1,
-    TerminationExecutionPlanV1, TerminationExecutionQueueV1, TerminationFeePolicyV1,
-    TerminationInstrumentLifecycleV1, TerminationKindV1, TerminationLiquidityQuoteV1,
-    TerminationMarketClockV1, TerminationMarketMarkV1, TerminationMedianRuleV1,
-    TerminationPositionAccountV1, TerminationPositionLotV1, TerminationPriceFallbackV1,
-    TerminationPriceReasonCodeV1, TerminationPriceRecordOutcomeV1, TerminationPriceRecordResultV1,
-    TerminationPriceRecordV1, TerminationPriceRequestV1, TerminationPriceStatusV1,
-    TerminationQuoteRegistrationOutcomeV1, TerminationReferencePricePolicyV1,
+    TerminationEventSnapshotV1, TerminationExecutionBatchStatusV1, TerminationExecutionBatchV1,
+    TerminationExecutionPlanOutcomeV1, TerminationExecutionPlanRequestV1,
+    TerminationExecutionPlanResultV1, TerminationExecutionPlanV1, TerminationExecutionQueueV1,
+    TerminationFeePolicyV1, TerminationInstrumentLifecycleV1, TerminationKindV1,
+    TerminationLiquidityQuoteStatusV1, TerminationLiquidityQuoteV1, TerminationMarketClockV1,
+    TerminationMarketMarkV1, TerminationMedianRuleV1, TerminationPositionAccountV1,
+    TerminationPositionLotV1, TerminationPriceFallbackV1, TerminationPriceReasonCodeV1,
+    TerminationPriceRecordOutcomeV1, TerminationPriceRecordResultV1, TerminationPriceRecordV1,
+    TerminationPriceRequestV1, TerminationPriceSampleStatusV1, TerminationPriceSampleV1,
+    TerminationPriceStatusV1, TerminationQueueStatusV1, TerminationQuoteRegistrationOutcomeV1,
+    TerminationReferenceBasisV1, TerminationReferencePricePolicyV1,
     TerminationSettlementCashflowV1, TerminationSettlementCommandV1, TerminationSettlementInputV1,
-    TerminationSettlementReasonCodeV1, TerminationSettlementResultV1,
+    TerminationSettlementModeV1, TerminationSettlementReasonCodeV1, TerminationSettlementResultV1,
     TerminationSettlementStatusV1, TerminationValueKindV1,
 };
 use sxb_types::{Money, Price, RateBps, RatePpm};
@@ -308,6 +311,630 @@ pub(super) struct TerminationBinarySnapshot {
     pub(super) snapshot: Vec<u8>,
 }
 
+/// 单个已认证终止参考价样本的 typed 投影。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PriceSampleSnapshot {
+    snapshot_id: String,
+    game_day: u64,
+    raw_value_raw: i64,
+    adjusted_value_raw: i64,
+    effective_weight_ppm: i64,
+    source_hash: String,
+    certification_status: String,
+}
+
+/// 终止参考价记录的完整 typed 投影，保留全部可选字段与样本顺序。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PriceRecordSnapshot {
+    record_series_id: String,
+    record_version: u32,
+    record_id: String,
+    idempotency_key: String,
+    instrument_id: String,
+    termination_event_id: String,
+    termination_kind: String,
+    value_kind: String,
+    game_day: u64,
+    collection_end_game_day: u64,
+    target_window_days: u32,
+    minimum_certified_days: u32,
+    max_latest_snapshot_age_days: u32,
+    max_deferred_collection_days: u32,
+    price_quantum_raw: i64,
+    policy_id: String,
+    policy_version: u32,
+    policy_hash: String,
+    algorithm_version: String,
+    median_rule: String,
+    samples: Vec<PriceSampleSnapshot>,
+    sample_window_hash: String,
+    certified_median_raw: Option<i64>,
+    reference_basis: Option<String>,
+    state_generation: u64,
+    status: String,
+    reason_code: String,
+    supersedes_record_id: Option<String>,
+    created_tick: u64,
+    certified_tick: Option<u64>,
+    record_hash: String,
+}
+
+/// 执行计划内嵌的费用策略投影。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FeePolicySnapshot {
+    fee_policy_id: String,
+    fee_policy_version: u32,
+    settlement_fee_rate_ppm: i64,
+    fixed_fee_minor_units: i64,
+    explicit_haircut_minor_units: i64,
+    fee_policy_hash: String,
+}
+
+/// 终止执行计划的 typed 投影。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExecutionPlanSnapshot {
+    plan_id: String,
+    idempotency_key: String,
+    plan_policy_version: u32,
+    termination_price_record_id: String,
+    fee_policy: FeePolicySnapshot,
+    settlement_budget_policy_id: String,
+    settlement_queue_policy_version: u32,
+    settlement_budget_policy_hash: String,
+    issued_tick: u64,
+    state_generation: u64,
+    plan_hash: String,
+}
+
+/// 终止流动性报价的 typed 投影。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct LiquidityQuoteSnapshot {
+    quote_id: String,
+    idempotency_key: String,
+    plan_id: String,
+    plan_hash: String,
+    account_id: String,
+    instrument_id: String,
+    termination_event_id: String,
+    termination_event_hash: String,
+    termination_price_record_id: String,
+    record_series_id: String,
+    record_version: u32,
+    record_hash: String,
+    game_day: u64,
+    collection_end_game_day: u64,
+    sample_window_hash: String,
+    record_state_generation: u64,
+    settlement_game_day: u64,
+    state_generation: u64,
+    market_evidence_hash: String,
+    notional_budget_minor_units: i64,
+    remaining_daily_notional_minor_units: i64,
+    fee_policy_hash: String,
+    fee_policy_version: u32,
+    settlement_fee_rate_ppm: i64,
+    fixed_fee_minor_units: i64,
+    explicit_haircut_minor_units: i64,
+    settlement_mode: String,
+    budget_policy_version: u32,
+    budget_policy_hash: String,
+    liquidity_policy_version: u32,
+    liquidity_policy_hash: String,
+    expires_at_tick: u64,
+    status: String,
+    reason_code: String,
+    quote_hash: String,
+}
+
+/// 终止执行批次的 typed 投影。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExecutionBatchSnapshot {
+    batch_id: String,
+    plan_id: String,
+    quote_id: String,
+    quote_hash: String,
+    account_id: String,
+    batch_sequence: u32,
+    settlement_game_day: u64,
+    state_generation: u64,
+    market_evidence_hash: String,
+    termination_batch_identity_hash: String,
+    batch_quantity_units: i64,
+    batch_notional_minor_units: i64,
+    reference_price_raw: i64,
+    cashflow_version: u32,
+    cashflow_payload_hash: String,
+    settlement_cashflow_id: String,
+    ledger_transaction_id: String,
+    idempotency_key: String,
+    status: String,
+    batch_hash: String,
+}
+
+/// 终止结算现金流的 typed 投影，账本交易直接复用生成式账本表。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct SettlementCashflowSnapshot {
+    cashflow_id: String,
+    idempotency_key: String,
+    plan_id: String,
+    quote_id: String,
+    account_id: String,
+    termination_price_record_id: String,
+    plan_hash: String,
+    quote_hash: String,
+    termination_batch_identity_hash: String,
+    batch_sequence: u32,
+    cashflow_version: u32,
+    settlement_game_day: u64,
+    state_generation: u64,
+    settled_quantity_units: i64,
+    reference_price_raw: i64,
+    gross_notional_minor_units: i64,
+    explicit_haircut_minor_units: i64,
+    gross_cashflow_minor_units: i64,
+    carrying_amount_minor_units: i64,
+    termination_fee_minor_units: i64,
+    cash_decrease_minor_units: i64,
+    debt_increase_minor_units: i64,
+    before_position_version: u64,
+    before_position_hash: String,
+    after_position_version: u64,
+    after_position_hash: String,
+    ledger_transaction: LedgerTransactionWireV1,
+    cashflow_payload_hash: String,
+}
+
+/// 终止执行队列的 typed 投影。
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExecutionQueueSnapshot {
+    queue_id: String,
+    plan_id: String,
+    account_id: String,
+    price_record_id: String,
+    last_quote_state_generation: u64,
+    last_committed_state_generation: u64,
+    pre_settlement_remaining_units: i64,
+    settled_quantity_units: i64,
+    remaining_quantity_units: i64,
+    next_batch_sequence: u32,
+    last_committed_batch_sequence: u32,
+    last_quote_id: Option<String>,
+    status: String,
+    queue_hash: String,
+}
+
+impl PriceRecordSnapshot {
+    fn from_domain(record: &TerminationPriceRecordV1) -> Result<Self, String> {
+        if record.recompute_hash().map_err(|error| error.to_string())? != record.record_hash() {
+            return Err("termination price record hash is inconsistent".to_owned());
+        }
+        let samples = record.selected_samples();
+        if samples.windows(2).any(|pair| {
+            pair[0]
+                .game_day()
+                .cmp(&pair[1].game_day())
+                .then_with(|| pair[0].snapshot_id().cmp(pair[1].snapshot_id()))
+                != std::cmp::Ordering::Less
+        }) {
+            return Err("termination price samples are not strictly sorted and unique".to_owned());
+        }
+        Ok(Self {
+            record_series_id: record.record_series_id().to_owned(),
+            record_version: record.record_version(),
+            record_id: record.record_id().to_owned(),
+            idempotency_key: record.idempotency_key().to_owned(),
+            instrument_id: record.instrument_id().to_owned(),
+            termination_event_id: record.termination_event_id().to_owned(),
+            termination_kind: termination_kind_name(record.termination_kind()).to_owned(),
+            value_kind: termination_value_kind_name(record.value_kind()).to_owned(),
+            game_day: record.game_day(),
+            collection_end_game_day: record.collection_end_game_day(),
+            target_window_days: record.target_window_days(),
+            minimum_certified_days: record.minimum_certified_days(),
+            max_latest_snapshot_age_days: record.max_latest_snapshot_age_days(),
+            max_deferred_collection_days: record.max_deferred_collection_days(),
+            price_quantum_raw: record.price_quantum().raw(),
+            policy_id: record.policy_id().to_owned(),
+            policy_version: record.policy_version(),
+            policy_hash: record.policy_hash().to_owned(),
+            algorithm_version: record.algorithm_version().to_owned(),
+            median_rule: termination_median_rule_name(record.median_rule()).to_owned(),
+            samples: samples.iter().map(price_sample_snapshot).collect(),
+            sample_window_hash: record.sample_window_hash().to_owned(),
+            certified_median_raw: record.certified_median().map(|value| value.raw()),
+            reference_basis: record
+                .reference_basis()
+                .map(termination_reference_basis_name)
+                .map(str::to_owned),
+            state_generation: record.state_generation(),
+            status: termination_price_status_name(record.status()).to_owned(),
+            reason_code: termination_price_reason_code_name(record.reason_code()).to_owned(),
+            supersedes_record_id: record.supersedes_record_id().map(str::to_owned),
+            created_tick: record.created_tick(),
+            certified_tick: record.certified_tick(),
+            record_hash: record.record_hash().to_owned(),
+        })
+    }
+}
+
+impl ExecutionPlanSnapshot {
+    fn from_domain(
+        plan: &TerminationExecutionPlanV1,
+        record: &TerminationPriceRecordV1,
+    ) -> Result<Self, String> {
+        if plan.recompute_hash().map_err(|error| error.to_string())? != plan.plan_hash() {
+            return Err("termination execution plan hash is inconsistent".to_owned());
+        }
+        if record.status() != TerminationPriceStatusV1::Certified
+            || plan.termination_price_record_id() != record.record_id()
+            || plan.record_hash() != record.record_hash()
+            || plan.termination_event_id() != record.termination_event_id()
+            || plan.instrument_id() != record.instrument_id()
+            || plan.game_day() != record.game_day()
+            || plan.termination_kind() != record.termination_kind()
+        {
+            return Err(
+                "termination execution plan does not close against price record".to_owned(),
+            );
+        }
+        let fee_policy = TerminationFeePolicyV1::new(
+            plan.fee_policy_id().to_owned(),
+            plan.fee_policy_version(),
+            plan.settlement_fee_rate(),
+            plan.fixed_fee(),
+            plan.explicit_termination_haircut(),
+        )
+        .map_err(|error| error.to_string())?;
+        if fee_policy.fee_policy_hash() != plan.fee_policy_hash() {
+            return Err("termination execution plan fee policy hash is inconsistent".to_owned());
+        }
+        Ok(Self {
+            plan_id: plan.plan_id().to_owned(),
+            idempotency_key: plan.idempotency_key().to_owned(),
+            plan_policy_version: plan.plan_policy_version(),
+            termination_price_record_id: plan.termination_price_record_id().to_owned(),
+            fee_policy: FeePolicySnapshot {
+                fee_policy_id: fee_policy.fee_policy_id().to_owned(),
+                fee_policy_version: fee_policy.fee_policy_version(),
+                settlement_fee_rate_ppm: fee_policy.settlement_fee_rate().ppm(),
+                fixed_fee_minor_units: fee_policy.fixed_fee().minor_units(),
+                explicit_haircut_minor_units: fee_policy
+                    .explicit_termination_haircut()
+                    .minor_units(),
+                fee_policy_hash: fee_policy.fee_policy_hash().to_owned(),
+            },
+            settlement_budget_policy_id: plan.settlement_budget_policy_id().to_owned(),
+            settlement_queue_policy_version: plan.settlement_queue_policy_version(),
+            settlement_budget_policy_hash: plan.settlement_budget_policy_hash().to_owned(),
+            issued_tick: plan.issued_tick(),
+            state_generation: plan.state_generation(),
+            plan_hash: plan.plan_hash().to_owned(),
+        })
+    }
+}
+
+impl LiquidityQuoteSnapshot {
+    fn from_domain(
+        quote: &TerminationLiquidityQuoteV1,
+        plan: &TerminationExecutionPlanV1,
+        record: &TerminationPriceRecordV1,
+    ) -> Result<Self, String> {
+        if quote.recompute_hash().map_err(|error| error.to_string())? != quote.quote_hash() {
+            return Err("termination liquidity quote hash is inconsistent".to_owned());
+        }
+        if quote.plan_id() != plan.plan_id()
+            || quote.plan_hash() != plan.plan_hash()
+            || quote.instrument_id() != plan.instrument_id()
+            || quote.termination_event_id() != plan.termination_event_id()
+            || quote.termination_price_record_id() != record.record_id()
+            || quote.record_series_id() != record.record_series_id()
+            || quote.record_version() != record.record_version()
+            || quote.record_hash() != record.record_hash()
+            || quote.game_day() != record.game_day()
+            || quote.collection_end_game_day() != record.collection_end_game_day()
+            || quote.sample_window_hash() != record.sample_window_hash()
+            || quote.record_state_generation() != record.state_generation()
+            || quote.fee_policy_hash() != plan.fee_policy_hash()
+            || quote.fee_policy_version() != plan.fee_policy_version()
+            || quote.settlement_fee_rate() != plan.settlement_fee_rate()
+            || quote.fixed_fee() != plan.fixed_fee()
+            || quote.explicit_termination_haircut() != plan.explicit_termination_haircut()
+            || quote.settlement_mode() != plan.settlement_mode()
+            || quote.budget_policy_version() != plan.settlement_queue_policy_version()
+            || quote.budget_policy_hash() != plan.settlement_budget_policy_hash()
+        {
+            return Err("termination liquidity quote references do not close".to_owned());
+        }
+        Ok(Self {
+            quote_id: quote.quote_id().to_owned(),
+            idempotency_key: quote.idempotency_key().to_owned(),
+            plan_id: quote.plan_id().to_owned(),
+            plan_hash: quote.plan_hash().to_owned(),
+            account_id: quote.account_id().to_owned(),
+            instrument_id: quote.instrument_id().to_owned(),
+            termination_event_id: quote.termination_event_id().to_owned(),
+            termination_event_hash: quote.termination_event_hash().to_owned(),
+            termination_price_record_id: quote.termination_price_record_id().to_owned(),
+            record_series_id: quote.record_series_id().to_owned(),
+            record_version: quote.record_version(),
+            record_hash: quote.record_hash().to_owned(),
+            game_day: quote.game_day(),
+            collection_end_game_day: quote.collection_end_game_day(),
+            sample_window_hash: quote.sample_window_hash().to_owned(),
+            record_state_generation: quote.record_state_generation(),
+            settlement_game_day: quote.settlement_game_day(),
+            state_generation: quote.state_generation(),
+            market_evidence_hash: quote.market_evidence_hash().to_owned(),
+            notional_budget_minor_units: quote.notional_budget().minor_units(),
+            remaining_daily_notional_minor_units: quote.remaining_daily_notional().minor_units(),
+            fee_policy_hash: quote.fee_policy_hash().to_owned(),
+            fee_policy_version: quote.fee_policy_version(),
+            settlement_fee_rate_ppm: quote.settlement_fee_rate().ppm(),
+            fixed_fee_minor_units: quote.fixed_fee().minor_units(),
+            explicit_haircut_minor_units: quote.explicit_termination_haircut().minor_units(),
+            settlement_mode: termination_settlement_mode_name(quote.settlement_mode()).to_owned(),
+            budget_policy_version: quote.budget_policy_version(),
+            budget_policy_hash: quote.budget_policy_hash().to_owned(),
+            liquidity_policy_version: quote.liquidity_policy_version(),
+            liquidity_policy_hash: quote.liquidity_policy_hash().to_owned(),
+            expires_at_tick: quote.expires_at_tick(),
+            status: termination_quote_status_name(quote.status()).to_owned(),
+            reason_code: quote.reason_code().to_owned(),
+            quote_hash: quote.quote_hash().to_owned(),
+        })
+    }
+}
+
+impl ExecutionBatchSnapshot {
+    fn from_domain(
+        batch: &TerminationExecutionBatchV1,
+        plan: &TerminationExecutionPlanV1,
+        quote: &TerminationLiquidityQuoteV1,
+    ) -> Result<Self, String> {
+        let plan_ref = plan.reference().map_err(|error| error.to_string())?;
+        if batch.plan() != &plan_ref
+            || batch.quote_id() != quote.quote_id()
+            || batch.quote_hash() != quote.quote_hash()
+            || batch.account_id() != quote.account_id()
+            || batch.settlement_game_day() != quote.settlement_game_day()
+            || batch.state_generation() != quote.state_generation()
+            || batch.market_evidence_hash() != quote.market_evidence_hash()
+        {
+            return Err("termination execution batch references do not close".to_owned());
+        }
+        Ok(Self {
+            batch_id: batch.batch_id().to_owned(),
+            plan_id: batch.plan().plan_id().to_owned(),
+            quote_id: batch.quote_id().to_owned(),
+            quote_hash: batch.quote_hash().to_owned(),
+            account_id: batch.account_id().to_owned(),
+            batch_sequence: batch.batch_sequence(),
+            settlement_game_day: batch.settlement_game_day(),
+            state_generation: batch.state_generation(),
+            market_evidence_hash: batch.market_evidence_hash().to_owned(),
+            termination_batch_identity_hash: batch.termination_batch_identity_hash().to_owned(),
+            batch_quantity_units: batch.batch_quantity().units(),
+            batch_notional_minor_units: batch.batch_notional().minor_units(),
+            reference_price_raw: batch.reference_price().raw(),
+            cashflow_version: batch.cashflow_version(),
+            cashflow_payload_hash: batch.cashflow_payload_hash().to_owned(),
+            settlement_cashflow_id: batch.settlement_cashflow_id().to_owned(),
+            ledger_transaction_id: batch.ledger_transaction_id().to_owned(),
+            idempotency_key: batch.idempotency_key().to_owned(),
+            status: termination_batch_status_name(batch.status()).to_owned(),
+            batch_hash: batch.batch_hash().to_owned(),
+        })
+    }
+}
+
+impl SettlementCashflowSnapshot {
+    fn from_domain(
+        cashflow: &TerminationSettlementCashflowV1,
+        plan: &TerminationExecutionPlanV1,
+        record: &TerminationPriceRecordV1,
+        quote: &TerminationLiquidityQuoteV1,
+    ) -> Result<Self, String> {
+        if cashflow.plan_id() != plan.plan_id()
+            || cashflow.plan_hash() != plan.plan_hash()
+            || cashflow.quote_id() != quote.quote_id()
+            || cashflow.quote_hash() != quote.quote_hash()
+            || cashflow.account_id() != quote.account_id()
+            || cashflow.termination_price_record_id() != record.record_id()
+            || quote.plan_id() != plan.plan_id()
+            || quote.plan_hash() != plan.plan_hash()
+            || quote.instrument_id() != plan.instrument_id()
+            || quote.termination_event_id() != record.termination_event_id()
+            || quote.termination_price_record_id() != record.record_id()
+            || quote.record_series_id() != record.record_series_id()
+            || quote.record_version() != record.record_version()
+            || quote.record_hash() != record.record_hash()
+            || quote.game_day() != record.game_day()
+            || quote.collection_end_game_day() != record.collection_end_game_day()
+            || quote.sample_window_hash() != record.sample_window_hash()
+            || quote.record_state_generation() != record.state_generation()
+            || quote.settlement_game_day() != cashflow.settlement_game_day()
+            || quote.state_generation() != cashflow.state_generation()
+            || quote.status() != TerminationLiquidityQuoteStatusV1::Certified
+            || cashflow.ledger_transaction().account_id() != cashflow.account_id()
+        {
+            return Err("termination settlement cashflow references do not close".to_owned());
+        }
+        Ok(Self {
+            cashflow_id: cashflow.cashflow_id().to_owned(),
+            idempotency_key: cashflow.idempotency_key().to_owned(),
+            plan_id: cashflow.plan_id().to_owned(),
+            quote_id: cashflow.quote_id().to_owned(),
+            account_id: cashflow.account_id().to_owned(),
+            termination_price_record_id: cashflow.termination_price_record_id().to_owned(),
+            plan_hash: cashflow.plan_hash().to_owned(),
+            quote_hash: cashflow.quote_hash().to_owned(),
+            termination_batch_identity_hash: cashflow.termination_batch_identity_hash().to_owned(),
+            batch_sequence: cashflow.batch_sequence(),
+            cashflow_version: cashflow.cashflow_version(),
+            settlement_game_day: cashflow.settlement_game_day(),
+            state_generation: cashflow.state_generation(),
+            settled_quantity_units: cashflow.settled_quantity().units(),
+            reference_price_raw: cashflow.reference_price().raw(),
+            gross_notional_minor_units: cashflow.gross_notional().minor_units(),
+            explicit_haircut_minor_units: cashflow.explicit_haircut().minor_units(),
+            gross_cashflow_minor_units: cashflow.gross_cashflow().minor_units(),
+            carrying_amount_minor_units: cashflow.carrying_amount().minor_units(),
+            termination_fee_minor_units: cashflow.termination_fee().minor_units(),
+            cash_decrease_minor_units: cashflow.cash_decrease().minor_units(),
+            debt_increase_minor_units: cashflow.debt_increase().minor_units(),
+            before_position_version: cashflow.before_position_version(),
+            before_position_hash: cashflow.before_position_hash().to_owned(),
+            after_position_version: cashflow.after_position_version(),
+            after_position_hash: cashflow.after_position_hash().to_owned(),
+            ledger_transaction: LedgerTransactionWireV1::from(cashflow.ledger_transaction()),
+            cashflow_payload_hash: cashflow.cashflow_payload_hash().to_owned(),
+        })
+    }
+}
+
+impl ExecutionQueueSnapshot {
+    fn from_domain(
+        queue: &TerminationExecutionQueueV1,
+        plan: &TerminationExecutionPlanV1,
+        record: &TerminationPriceRecordV1,
+    ) -> Result<Self, String> {
+        let plan_ref = plan.reference().map_err(|error| error.to_string())?;
+        if queue.plan() != &plan_ref
+            || queue.price_record_id() != record.record_id()
+            || queue.record_series_id() != record.record_series_id()
+            || queue.record_version() != record.record_version()
+            || queue.record_hash() != record.record_hash()
+            || queue.game_day() != record.game_day()
+            || queue.collection_end_game_day() != record.collection_end_game_day()
+            || queue.sample_window_hash() != record.sample_window_hash()
+            || queue.record_state_generation() != record.state_generation()
+        {
+            return Err("termination execution queue references do not close".to_owned());
+        }
+        Ok(Self {
+            queue_id: queue.queue_id().to_owned(),
+            plan_id: queue.plan().plan_id().to_owned(),
+            account_id: queue.account_id().to_owned(),
+            price_record_id: queue.price_record_id().to_owned(),
+            last_quote_state_generation: queue.last_quote_state_generation(),
+            last_committed_state_generation: queue.last_committed_state_generation(),
+            pre_settlement_remaining_units: queue.pre_settlement_remaining().units(),
+            settled_quantity_units: queue.settled_quantity().units(),
+            remaining_quantity_units: queue.remaining_quantity().units(),
+            next_batch_sequence: queue.next_batch_sequence(),
+            last_committed_batch_sequence: queue.last_committed_batch_sequence(),
+            last_quote_id: queue.last_quote_id().map(str::to_owned),
+            status: termination_queue_status_name(queue.status()).to_owned(),
+            queue_hash: queue.queue_hash().to_owned(),
+        })
+    }
+}
+
+fn price_sample_snapshot(value: &TerminationPriceSampleV1) -> PriceSampleSnapshot {
+    PriceSampleSnapshot {
+        snapshot_id: value.snapshot_id().to_owned(),
+        game_day: value.game_day(),
+        raw_value_raw: value.raw_value().raw(),
+        adjusted_value_raw: value.adjusted_value().raw(),
+        effective_weight_ppm: value.effective_weight().ppm(),
+        source_hash: value.source_hash().to_owned(),
+        certification_status: termination_price_sample_status_name(value.certification_status())
+            .to_owned(),
+    }
+}
+
+fn termination_kind_name(value: TerminationKindV1) -> &'static str {
+    match value {
+        TerminationKindV1::StockDelist => "STOCK_DELIST",
+    }
+}
+
+fn termination_value_kind_name(value: TerminationValueKindV1) -> &'static str {
+    match value {
+        TerminationValueKindV1::OfficialClose => "OFFICIAL_CLOSE",
+    }
+}
+
+fn termination_median_rule_name(value: TerminationMedianRuleV1) -> &'static str {
+    match value {
+        TerminationMedianRuleV1::LowerCenter => "LOWER_CENTER",
+        TerminationMedianRuleV1::AverageCenter => "AVERAGE_CENTER",
+    }
+}
+
+fn termination_reference_basis_name(value: TerminationReferenceBasisV1) -> &'static str {
+    match value {
+        TerminationReferenceBasisV1::ObservedWindow => "OBSERVED_WINDOW",
+        TerminationReferenceBasisV1::PostCutoffDeferredMedian => "POST_CUTOFF_DEFERRED_MEDIAN",
+    }
+}
+
+fn termination_price_status_name(value: TerminationPriceStatusV1) -> &'static str {
+    match value {
+        TerminationPriceStatusV1::Certified => "CERTIFIED",
+        TerminationPriceStatusV1::Deferred => "DEFERRED",
+    }
+}
+
+fn termination_price_sample_status_name(value: TerminationPriceSampleStatusV1) -> &'static str {
+    match value {
+        TerminationPriceSampleStatusV1::Certified => "CERTIFIED",
+    }
+}
+
+fn termination_price_reason_code_name(value: TerminationPriceReasonCodeV1) -> &'static str {
+    match value {
+        TerminationPriceReasonCodeV1::Certified => "CERTIFIED",
+        TerminationPriceReasonCodeV1::InvalidRequest => "INVALID_REQUEST",
+        TerminationPriceReasonCodeV1::HistoryUnavailable => "HISTORY_UNAVAILABLE",
+        TerminationPriceReasonCodeV1::HistoryPartial => "HISTORY_PARTIAL",
+        TerminationPriceReasonCodeV1::HistoryGapped => "HISTORY_GAPPED",
+        TerminationPriceReasonCodeV1::HistoryStale => "HISTORY_STALE",
+        TerminationPriceReasonCodeV1::SampleInsufficient => "SAMPLE_INSUFFICIENT",
+        TerminationPriceReasonCodeV1::SampleStale => "SAMPLE_STALE",
+        TerminationPriceReasonCodeV1::Conflict => "CONFLICT",
+        TerminationPriceReasonCodeV1::HashMismatch => "HASH_MISMATCH",
+    }
+}
+
+fn termination_quote_status_name(value: TerminationLiquidityQuoteStatusV1) -> &'static str {
+    match value {
+        TerminationLiquidityQuoteStatusV1::Certified => "CERTIFIED",
+        TerminationLiquidityQuoteStatusV1::Deferred => "DEFERRED",
+        TerminationLiquidityQuoteStatusV1::Stale => "STALE",
+    }
+}
+
+fn termination_settlement_mode_name(value: TerminationSettlementModeV1) -> &'static str {
+    match value {
+        TerminationSettlementModeV1::CashOnly => "CASH_ONLY",
+    }
+}
+
+fn termination_batch_status_name(value: TerminationExecutionBatchStatusV1) -> &'static str {
+    match value {
+        TerminationExecutionBatchStatusV1::Committed => "COMMITTED",
+    }
+}
+
+fn termination_queue_status_name(value: TerminationQueueStatusV1) -> &'static str {
+    match value {
+        TerminationQueueStatusV1::Queued => "QUEUED",
+        TerminationQueueStatusV1::PartiallySettled => "PARTIALLY_SETTLED",
+        TerminationQueueStatusV1::Settled => "SETTLED",
+        TerminationQueueStatusV1::Deferred => "DEFERRED",
+        TerminationQueueStatusV1::Fenced => "FENCED",
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct TerminationCommandResult {
@@ -420,13 +1047,13 @@ pub(super) struct ExecuteNpcTerminationResult {
     pub(super) instrument_id: String,
     pub(super) idempotency_key: String,
     pub(super) settlement_result_snapshot: Option<Vec<u8>>,
-    pub(super) price_record_snapshot: Option<Vec<u8>>,
-    pub(super) plan_snapshot: Option<Vec<u8>>,
-    pub(super) quote_snapshot: Option<Vec<u8>>,
-    pub(super) batch_snapshot: Option<Vec<u8>>,
-    pub(super) cashflow_snapshot: Option<Vec<u8>>,
-    pub(super) ledger_transaction_snapshot: Option<Vec<u8>>,
-    pub(super) queue_snapshot: Option<Vec<u8>>,
+    pub(super) price_record_snapshot: Option<PriceRecordSnapshot>,
+    pub(super) plan_snapshot: Option<ExecutionPlanSnapshot>,
+    pub(super) quote_snapshot: Option<LiquidityQuoteSnapshot>,
+    pub(super) batch_snapshot: Option<ExecutionBatchSnapshot>,
+    pub(super) cashflow_snapshot: Option<SettlementCashflowSnapshot>,
+    pub(super) ledger_transaction_snapshot: Option<LedgerTransactionWireV1>,
+    pub(super) queue_snapshot: Option<ExecutionQueueSnapshot>,
     pub(super) company_settlement: Option<TerminationCompanySettlementView>,
     pub(super) termination_events_state_hash: Option<String>,
     pub(super) termination_store_state_hash: Option<String>,
@@ -1746,63 +2373,66 @@ fn npc_termination_receipt_model(
     ) = match artifacts {
         Some(value) => (
             Some(
-                encode_termination_price_record_binary(value.record).map_err(|error| {
+                PriceRecordSnapshot::from_domain(value.record).map_err(|error| {
                     snapshot_failure(
                         before.clone(),
-                        format!("termination price record encoding failed: {error}"),
+                        format!("termination price record projection failed: {error}"),
                     )
                 })?,
             ),
             Some(
-                encode_termination_execution_plan_binary(value.plan).map_err(|error| {
+                ExecutionPlanSnapshot::from_domain(value.plan, value.record).map_err(|error| {
                     snapshot_failure(
                         before.clone(),
-                        format!("termination plan encoding failed: {error}"),
+                        format!("termination plan projection failed: {error}"),
                     )
                 })?,
             ),
             Some(
-                encode_termination_liquidity_quote_binary(value.quote).map_err(|error| {
-                    snapshot_failure(
-                        before.clone(),
-                        format!("termination quote encoding failed: {error}"),
-                    )
-                })?,
+                LiquidityQuoteSnapshot::from_domain(value.quote, value.plan, value.record)
+                    .map_err(|error| {
+                        snapshot_failure(
+                            before.clone(),
+                            format!("termination quote projection failed: {error}"),
+                        )
+                    })?,
             ),
             Some(
-                encode_termination_execution_batch_binary(value.batch).map_err(|error| {
-                    snapshot_failure(
-                        before.clone(),
-                        format!("termination batch encoding failed: {error}"),
-                    )
-                })?,
-            ),
-            Some(
-                encode_termination_settlement_cashflow_binary(value.cashflow).map_err(|error| {
-                    snapshot_failure(
-                        before.clone(),
-                        format!("termination cashflow encoding failed: {error}"),
-                    )
-                })?,
-            ),
-            Some(
-                encode_termination_execution_queue_binary(value.queue).map_err(|error| {
-                    snapshot_failure(
-                        before.clone(),
-                        format!("termination queue encoding failed: {error}"),
-                    )
-                })?,
-            ),
-            Some(
-                encode_transaction_binary(value.cashflow.ledger_transaction()).map_err(
+                ExecutionBatchSnapshot::from_domain(value.batch, value.plan, value.quote).map_err(
                     |error| {
                         snapshot_failure(
                             before.clone(),
-                            format!("termination ledger transaction encoding failed: {error}"),
+                            format!("termination batch projection failed: {error}"),
                         )
                     },
                 )?,
             ),
+            Some(
+                SettlementCashflowSnapshot::from_domain(
+                    value.cashflow,
+                    value.plan,
+                    value.record,
+                    value.quote,
+                )
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination cashflow projection failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                ExecutionQueueSnapshot::from_domain(value.queue, value.plan, value.record)
+                    .map_err(|error| {
+                        snapshot_failure(
+                            before.clone(),
+                            format!("termination queue projection failed: {error}"),
+                        )
+                    })?,
+            ),
+            Some(LedgerTransactionWireV1::from(
+                value.cashflow.ledger_transaction(),
+            )),
             value
                 .company_settlement
                 .map(|settlement| TerminationCompanySettlementView {
@@ -6368,15 +6998,29 @@ mod tests {
         )?;
         assert_eq!(applied["status"], "APPLIED", "{applied}");
         assert_eq!(applied["sequence"], sequence + 1, "{applied}");
-        let ledger_transaction_snapshot: Vec<u8> =
-            serde_json::from_value(applied["result"]["ledgerTransactionSnapshot"].clone())?;
-        let ledger_transaction = decode_transaction_binary(&ledger_transaction_snapshot)?;
-        assert_eq!(ledger_transaction.account_id(), ACCOUNT);
-        assert_eq!(
-            ledger_transaction.kind().persisted_name(),
-            "TERMINATION_SETTLEMENT"
-        );
-        assert!(!ledger_transaction.postings().is_empty());
+        for field in [
+            "priceRecordSnapshot",
+            "planSnapshot",
+            "quoteSnapshot",
+            "batchSnapshot",
+            "cashflowSnapshot",
+            "ledgerTransactionSnapshot",
+            "queueSnapshot",
+        ] {
+            assert!(
+                applied["result"][field].is_object(),
+                "typed termination snapshot {field} is missing: {applied}"
+            );
+        }
+        let ledger_snapshot = applied["result"]["ledgerTransactionSnapshot"]
+            .as_object()
+            .ok_or("typed ledger transaction snapshot is missing")?;
+        assert_eq!(ledger_snapshot["accountId"], ACCOUNT);
+        assert_eq!(ledger_snapshot["kind"], "TERMINATION_SETTLEMENT");
+        assert_eq!(ledger_snapshot["status"], "COMMITTED");
+        assert!(ledger_snapshot["postings"]
+            .as_array()
+            .is_some_and(|postings| !postings.is_empty()));
         assert!(applied["result"].get("ledgerTransactionJson").is_none());
         let applied_result_snapshot: Vec<u8> =
             serde_json::from_value(applied["result"]["settlementResultSnapshot"].clone())?;

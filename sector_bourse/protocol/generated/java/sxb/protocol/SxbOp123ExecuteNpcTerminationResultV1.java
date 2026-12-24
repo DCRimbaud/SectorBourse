@@ -47,48 +47,20 @@ public final class SxbOp123ExecuteNpcTerminationResultV1 extends com.google.flat
   public ByteVector settlementResultSnapshotVector(ByteVector obj) { int o = __offset(14); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
   public ByteBuffer settlementResultSnapshotAsByteBuffer() { return __vector_as_bytebuffer(14, 1); }
   public ByteBuffer settlementResultSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 14, 1); }
-  public int priceRecordSnapshot(int j) { int o = __offset(16); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int priceRecordSnapshotLength() { int o = __offset(16); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector priceRecordSnapshotVector() { return priceRecordSnapshotVector(new ByteVector()); }
-  public ByteVector priceRecordSnapshotVector(ByteVector obj) { int o = __offset(16); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer priceRecordSnapshotAsByteBuffer() { return __vector_as_bytebuffer(16, 1); }
-  public ByteBuffer priceRecordSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 16, 1); }
-  public int planSnapshot(int j) { int o = __offset(18); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int planSnapshotLength() { int o = __offset(18); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector planSnapshotVector() { return planSnapshotVector(new ByteVector()); }
-  public ByteVector planSnapshotVector(ByteVector obj) { int o = __offset(18); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer planSnapshotAsByteBuffer() { return __vector_as_bytebuffer(18, 1); }
-  public ByteBuffer planSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 18, 1); }
-  public int quoteSnapshot(int j) { int o = __offset(20); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int quoteSnapshotLength() { int o = __offset(20); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector quoteSnapshotVector() { return quoteSnapshotVector(new ByteVector()); }
-  public ByteVector quoteSnapshotVector(ByteVector obj) { int o = __offset(20); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer quoteSnapshotAsByteBuffer() { return __vector_as_bytebuffer(20, 1); }
-  public ByteBuffer quoteSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 20, 1); }
-  public int batchSnapshot(int j) { int o = __offset(22); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int batchSnapshotLength() { int o = __offset(22); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector batchSnapshotVector() { return batchSnapshotVector(new ByteVector()); }
-  public ByteVector batchSnapshotVector(ByteVector obj) { int o = __offset(22); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer batchSnapshotAsByteBuffer() { return __vector_as_bytebuffer(22, 1); }
-  public ByteBuffer batchSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 22, 1); }
-  public int cashflowSnapshot(int j) { int o = __offset(24); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int cashflowSnapshotLength() { int o = __offset(24); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector cashflowSnapshotVector() { return cashflowSnapshotVector(new ByteVector()); }
-  public ByteVector cashflowSnapshotVector(ByteVector obj) { int o = __offset(24); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer cashflowSnapshotAsByteBuffer() { return __vector_as_bytebuffer(24, 1); }
-  public ByteBuffer cashflowSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 24, 1); }
-  public int ledgerTransactionSnapshot(int j) { int o = __offset(26); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int ledgerTransactionSnapshotLength() { int o = __offset(26); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector ledgerTransactionSnapshotVector() { return ledgerTransactionSnapshotVector(new ByteVector()); }
-  public ByteVector ledgerTransactionSnapshotVector(ByteVector obj) { int o = __offset(26); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer ledgerTransactionSnapshotAsByteBuffer() { return __vector_as_bytebuffer(26, 1); }
-  public ByteBuffer ledgerTransactionSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 26, 1); }
-  public int queueSnapshot(int j) { int o = __offset(28); return o != 0 ? bb.get(__vector(o) + j * 1) & 0xFF : 0; }
-  public int queueSnapshotLength() { int o = __offset(28); return o != 0 ? __vector_len(o) : 0; }
-  public ByteVector queueSnapshotVector() { return queueSnapshotVector(new ByteVector()); }
-  public ByteVector queueSnapshotVector(ByteVector obj) { int o = __offset(28); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
-  public ByteBuffer queueSnapshotAsByteBuffer() { return __vector_as_bytebuffer(28, 1); }
-  public ByteBuffer queueSnapshotInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 28, 1); }
+  public sxb.protocol.SxbTerminationPriceRecordSnapshotV1 priceRecordSnapshot() { return priceRecordSnapshot(new sxb.protocol.SxbTerminationPriceRecordSnapshotV1()); }
+  public sxb.protocol.SxbTerminationPriceRecordSnapshotV1 priceRecordSnapshot(sxb.protocol.SxbTerminationPriceRecordSnapshotV1 obj) { int o = __offset(16); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbTerminationExecutionPlanSnapshotV1 planSnapshot() { return planSnapshot(new sxb.protocol.SxbTerminationExecutionPlanSnapshotV1()); }
+  public sxb.protocol.SxbTerminationExecutionPlanSnapshotV1 planSnapshot(sxb.protocol.SxbTerminationExecutionPlanSnapshotV1 obj) { int o = __offset(18); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1 quoteSnapshot() { return quoteSnapshot(new sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1()); }
+  public sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1 quoteSnapshot(sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1 obj) { int o = __offset(20); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbTerminationExecutionBatchSnapshotV1 batchSnapshot() { return batchSnapshot(new sxb.protocol.SxbTerminationExecutionBatchSnapshotV1()); }
+  public sxb.protocol.SxbTerminationExecutionBatchSnapshotV1 batchSnapshot(sxb.protocol.SxbTerminationExecutionBatchSnapshotV1 obj) { int o = __offset(22); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1 cashflowSnapshot() { return cashflowSnapshot(new sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1()); }
+  public sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1 cashflowSnapshot(sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1 obj) { int o = __offset(24); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbLedgerWireLedgerTransactionWireV1 ledgerTransactionSnapshot() { return ledgerTransactionSnapshot(new sxb.protocol.SxbLedgerWireLedgerTransactionWireV1()); }
+  public sxb.protocol.SxbLedgerWireLedgerTransactionWireV1 ledgerTransactionSnapshot(sxb.protocol.SxbLedgerWireLedgerTransactionWireV1 obj) { int o = __offset(26); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbTerminationExecutionQueueSnapshotV1 queueSnapshot() { return queueSnapshot(new sxb.protocol.SxbTerminationExecutionQueueSnapshotV1()); }
+  public sxb.protocol.SxbTerminationExecutionQueueSnapshotV1 queueSnapshot(sxb.protocol.SxbTerminationExecutionQueueSnapshotV1 obj) { int o = __offset(28); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1 companySettlement() { return companySettlement(new sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1()); }
   public sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1 companySettlement(sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1 obj) { int o = __offset(30); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
   public String terminationEventsStateHash() { int o = __offset(32); return o != 0 ? __string(o + bb_pos) : null; }
@@ -151,33 +123,12 @@ public final class SxbOp123ExecuteNpcTerminationResultV1 extends com.google.flat
   public static int createSettlementResultSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
   public static void startSettlementResultSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addPriceRecordSnapshot(FlatBufferBuilder builder, int priceRecordSnapshotOffset) { builder.addOffset(6, priceRecordSnapshotOffset, 0); }
-  public static int createPriceRecordSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createPriceRecordSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startPriceRecordSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addPlanSnapshot(FlatBufferBuilder builder, int planSnapshotOffset) { builder.addOffset(7, planSnapshotOffset, 0); }
-  public static int createPlanSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createPlanSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startPlanSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addQuoteSnapshot(FlatBufferBuilder builder, int quoteSnapshotOffset) { builder.addOffset(8, quoteSnapshotOffset, 0); }
-  public static int createQuoteSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createQuoteSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startQuoteSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addBatchSnapshot(FlatBufferBuilder builder, int batchSnapshotOffset) { builder.addOffset(9, batchSnapshotOffset, 0); }
-  public static int createBatchSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createBatchSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startBatchSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addCashflowSnapshot(FlatBufferBuilder builder, int cashflowSnapshotOffset) { builder.addOffset(10, cashflowSnapshotOffset, 0); }
-  public static int createCashflowSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createCashflowSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startCashflowSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addLedgerTransactionSnapshot(FlatBufferBuilder builder, int ledgerTransactionSnapshotOffset) { builder.addOffset(11, ledgerTransactionSnapshotOffset, 0); }
-  public static int createLedgerTransactionSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createLedgerTransactionSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startLedgerTransactionSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addQueueSnapshot(FlatBufferBuilder builder, int queueSnapshotOffset) { builder.addOffset(12, queueSnapshotOffset, 0); }
-  public static int createQueueSnapshotVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
-  public static int createQueueSnapshotVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
-  public static void startQueueSnapshotVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
   public static void addCompanySettlement(FlatBufferBuilder builder, int companySettlementOffset) { builder.addOffset(13, companySettlementOffset, 0); }
   public static void addTerminationEventsStateHash(FlatBufferBuilder builder, int terminationEventsStateHashOffset) { builder.addOffset(14, terminationEventsStateHashOffset, 0); }
   public static void addTerminationStoreStateHash(FlatBufferBuilder builder, int terminationStoreStateHashOffset) { builder.addOffset(15, terminationStoreStateHashOffset, 0); }
@@ -212,27 +163,20 @@ public final class SxbOp123ExecuteNpcTerminationResultV1 extends com.google.flat
     int[] _oSettlementResultSnapshot = new int[settlementResultSnapshotLength()];
     for (int _j = 0; _j < settlementResultSnapshotLength(); ++_j) {_oSettlementResultSnapshot[_j] = settlementResultSnapshot(_j);}
     _o.setSettlementResultSnapshot(_oSettlementResultSnapshot);
-    int[] _oPriceRecordSnapshot = new int[priceRecordSnapshotLength()];
-    for (int _j = 0; _j < priceRecordSnapshotLength(); ++_j) {_oPriceRecordSnapshot[_j] = priceRecordSnapshot(_j);}
-    _o.setPriceRecordSnapshot(_oPriceRecordSnapshot);
-    int[] _oPlanSnapshot = new int[planSnapshotLength()];
-    for (int _j = 0; _j < planSnapshotLength(); ++_j) {_oPlanSnapshot[_j] = planSnapshot(_j);}
-    _o.setPlanSnapshot(_oPlanSnapshot);
-    int[] _oQuoteSnapshot = new int[quoteSnapshotLength()];
-    for (int _j = 0; _j < quoteSnapshotLength(); ++_j) {_oQuoteSnapshot[_j] = quoteSnapshot(_j);}
-    _o.setQuoteSnapshot(_oQuoteSnapshot);
-    int[] _oBatchSnapshot = new int[batchSnapshotLength()];
-    for (int _j = 0; _j < batchSnapshotLength(); ++_j) {_oBatchSnapshot[_j] = batchSnapshot(_j);}
-    _o.setBatchSnapshot(_oBatchSnapshot);
-    int[] _oCashflowSnapshot = new int[cashflowSnapshotLength()];
-    for (int _j = 0; _j < cashflowSnapshotLength(); ++_j) {_oCashflowSnapshot[_j] = cashflowSnapshot(_j);}
-    _o.setCashflowSnapshot(_oCashflowSnapshot);
-    int[] _oLedgerTransactionSnapshot = new int[ledgerTransactionSnapshotLength()];
-    for (int _j = 0; _j < ledgerTransactionSnapshotLength(); ++_j) {_oLedgerTransactionSnapshot[_j] = ledgerTransactionSnapshot(_j);}
-    _o.setLedgerTransactionSnapshot(_oLedgerTransactionSnapshot);
-    int[] _oQueueSnapshot = new int[queueSnapshotLength()];
-    for (int _j = 0; _j < queueSnapshotLength(); ++_j) {_oQueueSnapshot[_j] = queueSnapshot(_j);}
-    _o.setQueueSnapshot(_oQueueSnapshot);
+    if (priceRecordSnapshot() != null) _o.setPriceRecordSnapshot(priceRecordSnapshot().unpack());
+    else _o.setPriceRecordSnapshot(null);
+    if (planSnapshot() != null) _o.setPlanSnapshot(planSnapshot().unpack());
+    else _o.setPlanSnapshot(null);
+    if (quoteSnapshot() != null) _o.setQuoteSnapshot(quoteSnapshot().unpack());
+    else _o.setQuoteSnapshot(null);
+    if (batchSnapshot() != null) _o.setBatchSnapshot(batchSnapshot().unpack());
+    else _o.setBatchSnapshot(null);
+    if (cashflowSnapshot() != null) _o.setCashflowSnapshot(cashflowSnapshot().unpack());
+    else _o.setCashflowSnapshot(null);
+    if (ledgerTransactionSnapshot() != null) _o.setLedgerTransactionSnapshot(ledgerTransactionSnapshot().unpack());
+    else _o.setLedgerTransactionSnapshot(null);
+    if (queueSnapshot() != null) _o.setQueueSnapshot(queueSnapshot().unpack());
+    else _o.setQueueSnapshot(null);
     if (companySettlement() != null) _o.setCompanySettlement(companySettlement().unpack());
     else _o.setCompanySettlement(null);
     String _oTerminationEventsStateHash = terminationEventsStateHash();
@@ -252,59 +196,17 @@ public final class SxbOp123ExecuteNpcTerminationResultV1 extends com.google.flat
     int _settlementResultSnapshot = 0;
     if (_o.getSettlementResultSnapshot() != null) {
       byte[] __settlementResultSnapshot = new byte[_o.getSettlementResultSnapshot().length];
-      int _j_loop1 = 0;
-      for (int _e : _o.getSettlementResultSnapshot()) { __settlementResultSnapshot[_j_loop1] = (byte) _e; _j_loop1++;}
+      int _j = 0;
+      for (int _e : _o.getSettlementResultSnapshot()) { __settlementResultSnapshot[_j] = (byte) _e; _j++;}
       _settlementResultSnapshot = createSettlementResultSnapshotVector(builder, __settlementResultSnapshot);
     }
-    int _priceRecordSnapshot = 0;
-    if (_o.getPriceRecordSnapshot() != null) {
-      byte[] __priceRecordSnapshot = new byte[_o.getPriceRecordSnapshot().length];
-      int _j_loop2 = 0;
-      for (int _e : _o.getPriceRecordSnapshot()) { __priceRecordSnapshot[_j_loop2] = (byte) _e; _j_loop2++;}
-      _priceRecordSnapshot = createPriceRecordSnapshotVector(builder, __priceRecordSnapshot);
-    }
-    int _planSnapshot = 0;
-    if (_o.getPlanSnapshot() != null) {
-      byte[] __planSnapshot = new byte[_o.getPlanSnapshot().length];
-      int _j_loop3 = 0;
-      for (int _e : _o.getPlanSnapshot()) { __planSnapshot[_j_loop3] = (byte) _e; _j_loop3++;}
-      _planSnapshot = createPlanSnapshotVector(builder, __planSnapshot);
-    }
-    int _quoteSnapshot = 0;
-    if (_o.getQuoteSnapshot() != null) {
-      byte[] __quoteSnapshot = new byte[_o.getQuoteSnapshot().length];
-      int _j_loop4 = 0;
-      for (int _e : _o.getQuoteSnapshot()) { __quoteSnapshot[_j_loop4] = (byte) _e; _j_loop4++;}
-      _quoteSnapshot = createQuoteSnapshotVector(builder, __quoteSnapshot);
-    }
-    int _batchSnapshot = 0;
-    if (_o.getBatchSnapshot() != null) {
-      byte[] __batchSnapshot = new byte[_o.getBatchSnapshot().length];
-      int _j_loop5 = 0;
-      for (int _e : _o.getBatchSnapshot()) { __batchSnapshot[_j_loop5] = (byte) _e; _j_loop5++;}
-      _batchSnapshot = createBatchSnapshotVector(builder, __batchSnapshot);
-    }
-    int _cashflowSnapshot = 0;
-    if (_o.getCashflowSnapshot() != null) {
-      byte[] __cashflowSnapshot = new byte[_o.getCashflowSnapshot().length];
-      int _j_loop6 = 0;
-      for (int _e : _o.getCashflowSnapshot()) { __cashflowSnapshot[_j_loop6] = (byte) _e; _j_loop6++;}
-      _cashflowSnapshot = createCashflowSnapshotVector(builder, __cashflowSnapshot);
-    }
-    int _ledgerTransactionSnapshot = 0;
-    if (_o.getLedgerTransactionSnapshot() != null) {
-      byte[] __ledgerTransactionSnapshot = new byte[_o.getLedgerTransactionSnapshot().length];
-      int _j_loop7 = 0;
-      for (int _e : _o.getLedgerTransactionSnapshot()) { __ledgerTransactionSnapshot[_j_loop7] = (byte) _e; _j_loop7++;}
-      _ledgerTransactionSnapshot = createLedgerTransactionSnapshotVector(builder, __ledgerTransactionSnapshot);
-    }
-    int _queueSnapshot = 0;
-    if (_o.getQueueSnapshot() != null) {
-      byte[] __queueSnapshot = new byte[_o.getQueueSnapshot().length];
-      int _j_loop8 = 0;
-      for (int _e : _o.getQueueSnapshot()) { __queueSnapshot[_j_loop8] = (byte) _e; _j_loop8++;}
-      _queueSnapshot = createQueueSnapshotVector(builder, __queueSnapshot);
-    }
+    int _priceRecordSnapshot = _o.getPriceRecordSnapshot() == null ? 0 : sxb.protocol.SxbTerminationPriceRecordSnapshotV1.pack(builder, _o.getPriceRecordSnapshot());
+    int _planSnapshot = _o.getPlanSnapshot() == null ? 0 : sxb.protocol.SxbTerminationExecutionPlanSnapshotV1.pack(builder, _o.getPlanSnapshot());
+    int _quoteSnapshot = _o.getQuoteSnapshot() == null ? 0 : sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1.pack(builder, _o.getQuoteSnapshot());
+    int _batchSnapshot = _o.getBatchSnapshot() == null ? 0 : sxb.protocol.SxbTerminationExecutionBatchSnapshotV1.pack(builder, _o.getBatchSnapshot());
+    int _cashflowSnapshot = _o.getCashflowSnapshot() == null ? 0 : sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1.pack(builder, _o.getCashflowSnapshot());
+    int _ledgerTransactionSnapshot = _o.getLedgerTransactionSnapshot() == null ? 0 : sxb.protocol.SxbLedgerWireLedgerTransactionWireV1.pack(builder, _o.getLedgerTransactionSnapshot());
+    int _queueSnapshot = _o.getQueueSnapshot() == null ? 0 : sxb.protocol.SxbTerminationExecutionQueueSnapshotV1.pack(builder, _o.getQueueSnapshot());
     int _companySettlement = _o.getCompanySettlement() == null ? 0 : sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1.pack(builder, _o.getCompanySettlement());
     int _terminationEventsStateHash = _o.getTerminationEventsStateHash() == null ? 0 : builder.createString(_o.getTerminationEventsStateHash());
     int _terminationStoreStateHash = _o.getTerminationStoreStateHash() == null ? 0 : builder.createString(_o.getTerminationStoreStateHash());

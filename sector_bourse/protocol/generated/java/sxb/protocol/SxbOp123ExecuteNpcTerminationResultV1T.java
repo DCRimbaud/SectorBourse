@@ -25,13 +25,13 @@ public class SxbOp123ExecuteNpcTerminationResultV1T {
   private String instrumentId;
   private String idempotencyKey;
   private int[] settlementResultSnapshot;
-  private int[] priceRecordSnapshot;
-  private int[] planSnapshot;
-  private int[] quoteSnapshot;
-  private int[] batchSnapshot;
-  private int[] cashflowSnapshot;
-  private int[] ledgerTransactionSnapshot;
-  private int[] queueSnapshot;
+  private sxb.protocol.SxbTerminationPriceRecordSnapshotV1T priceRecordSnapshot;
+  private sxb.protocol.SxbTerminationExecutionPlanSnapshotV1T planSnapshot;
+  private sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1T quoteSnapshot;
+  private sxb.protocol.SxbTerminationExecutionBatchSnapshotV1T batchSnapshot;
+  private sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1T cashflowSnapshot;
+  private sxb.protocol.SxbLedgerWireLedgerTransactionWireV1T ledgerTransactionSnapshot;
+  private sxb.protocol.SxbTerminationExecutionQueueSnapshotV1T queueSnapshot;
   private sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1T companySettlement;
   private String terminationEventsStateHash;
   private String terminationStoreStateHash;
@@ -61,33 +61,33 @@ public class SxbOp123ExecuteNpcTerminationResultV1T {
 
   public void setSettlementResultSnapshot(int[] settlementResultSnapshot) { this.settlementResultSnapshot = settlementResultSnapshot; }
 
-  public int[] getPriceRecordSnapshot() { return priceRecordSnapshot; }
+  public sxb.protocol.SxbTerminationPriceRecordSnapshotV1T getPriceRecordSnapshot() { return priceRecordSnapshot; }
 
-  public void setPriceRecordSnapshot(int[] priceRecordSnapshot) { this.priceRecordSnapshot = priceRecordSnapshot; }
+  public void setPriceRecordSnapshot(sxb.protocol.SxbTerminationPriceRecordSnapshotV1T priceRecordSnapshot) { this.priceRecordSnapshot = priceRecordSnapshot; }
 
-  public int[] getPlanSnapshot() { return planSnapshot; }
+  public sxb.protocol.SxbTerminationExecutionPlanSnapshotV1T getPlanSnapshot() { return planSnapshot; }
 
-  public void setPlanSnapshot(int[] planSnapshot) { this.planSnapshot = planSnapshot; }
+  public void setPlanSnapshot(sxb.protocol.SxbTerminationExecutionPlanSnapshotV1T planSnapshot) { this.planSnapshot = planSnapshot; }
 
-  public int[] getQuoteSnapshot() { return quoteSnapshot; }
+  public sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1T getQuoteSnapshot() { return quoteSnapshot; }
 
-  public void setQuoteSnapshot(int[] quoteSnapshot) { this.quoteSnapshot = quoteSnapshot; }
+  public void setQuoteSnapshot(sxb.protocol.SxbTerminationLiquidityQuoteSnapshotV1T quoteSnapshot) { this.quoteSnapshot = quoteSnapshot; }
 
-  public int[] getBatchSnapshot() { return batchSnapshot; }
+  public sxb.protocol.SxbTerminationExecutionBatchSnapshotV1T getBatchSnapshot() { return batchSnapshot; }
 
-  public void setBatchSnapshot(int[] batchSnapshot) { this.batchSnapshot = batchSnapshot; }
+  public void setBatchSnapshot(sxb.protocol.SxbTerminationExecutionBatchSnapshotV1T batchSnapshot) { this.batchSnapshot = batchSnapshot; }
 
-  public int[] getCashflowSnapshot() { return cashflowSnapshot; }
+  public sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1T getCashflowSnapshot() { return cashflowSnapshot; }
 
-  public void setCashflowSnapshot(int[] cashflowSnapshot) { this.cashflowSnapshot = cashflowSnapshot; }
+  public void setCashflowSnapshot(sxb.protocol.SxbTerminationSettlementCashflowSnapshotV1T cashflowSnapshot) { this.cashflowSnapshot = cashflowSnapshot; }
 
-  public int[] getLedgerTransactionSnapshot() { return ledgerTransactionSnapshot; }
+  public sxb.protocol.SxbLedgerWireLedgerTransactionWireV1T getLedgerTransactionSnapshot() { return ledgerTransactionSnapshot; }
 
-  public void setLedgerTransactionSnapshot(int[] ledgerTransactionSnapshot) { this.ledgerTransactionSnapshot = ledgerTransactionSnapshot; }
+  public void setLedgerTransactionSnapshot(sxb.protocol.SxbLedgerWireLedgerTransactionWireV1T ledgerTransactionSnapshot) { this.ledgerTransactionSnapshot = ledgerTransactionSnapshot; }
 
-  public int[] getQueueSnapshot() { return queueSnapshot; }
+  public sxb.protocol.SxbTerminationExecutionQueueSnapshotV1T getQueueSnapshot() { return queueSnapshot; }
 
-  public void setQueueSnapshot(int[] queueSnapshot) { this.queueSnapshot = queueSnapshot; }
+  public void setQueueSnapshot(sxb.protocol.SxbTerminationExecutionQueueSnapshotV1T queueSnapshot) { this.queueSnapshot = queueSnapshot; }
 
   public sxb.protocol.SxbTerminationTerminationCompanySettlementViewV1T getCompanySettlement() { return companySettlement; }
 
