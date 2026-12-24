@@ -19,9 +19,7 @@ import org.sectorbourse.contracts.market.MarketLiquidityPolicyV1;
 import org.sectorbourse.contracts.market.Price;
 import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapLifecyclePolicyV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import sxb.protocol.GeneratedLiveOperationBindingsV1;
 import sxb.protocol.LiveOperation;
 import sxb.protocol.LiveStatus;
@@ -67,7 +65,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       EconomyCompanyProjectionPolicyV1 projectionPolicy,
       CompanyCatalogV1 companyCatalog,
       long listingGameDay,
-      NpcEquityBootstrapValuationPolicyV1 valuationPolicy,
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
       Price fallbackPrice,
       CampaignStartConfigurationV1 campaignStartConfiguration) {
     Objects.requireNonNull(classifications, "classifications");
@@ -84,8 +82,8 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     request.setPolicy(StarsectorEconomyCompanyProjectionAdapterV1.encodePolicy(projectionPolicy));
     request.setCatalog(StarsectorEconomyCompanyProjectionAdapterV1.encodeCatalog(companyCatalog));
     request.setListingGameDay(listingGameDay);
-    request.setMinimumMarketCapCredits(valuationPolicy.minimumMarketCapCredits());
-    request.setMaximumMarketCapCredits(valuationPolicy.maximumMarketCapCredits());
+    request.setMinimumMarketCapCredits(valuationPolicy.getMinimumMarketCapCredits());
+    request.setMaximumMarketCapCredits(valuationPolicy.getMaximumMarketCapCredits());
     request.setFallbackPriceRaw(fallbackPrice.raw());
     request.setSharesOutstandingUnits(campaignStartConfiguration.bootstrapSharesOutstandingUnits());
     request.setMultiInstrumentEnabled(campaignStartConfiguration.multiInstrumentEnabled());
@@ -139,7 +137,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
   }
 
   /** 读取 Rust 计算的估值政策版本、范围和哈希。 */
-  public NpcEquityBootstrapValuationPolicyV1 valuationPolicy(
+  public SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy(
       long minimumMarketCapCredits, long maximumMarketCapCredits) {
     SxbOp126PlanNpcEquityBootstrapRequestV1T request =
         new SxbOp126PlanNpcEquityBootstrapRequestV1T();
@@ -150,7 +148,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
   }
 
   /** 读取 Rust 冻结的 bootstrap 公司生命周期策略。 */
-  public NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy() {
+  public SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy() {
     SxbOp126PlanNpcEquityBootstrapRequestV1T request =
         new SxbOp126PlanNpcEquityBootstrapRequestV1T();
     request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.LifecyclePolicy);
@@ -193,7 +191,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
         decodeLifecyclePolicy(result.getLifecyclePolicy()));
   }
 
-  static NpcEquityBootstrapValuationPolicyV1 decodeValuationPolicyResponse(
+  static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T decodeValuationPolicyResponse(
       ResponseEnvelopeV1T response) {
     requireStatus(response, LiveStatus.VALUATION_POLICY_READY);
     SxbOp126PlanNpcEquityBootstrapResultV1T result =
@@ -208,7 +206,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     return decodeValuationPolicy(result.getValuationPolicy());
   }
 
-  static NpcEquityBootstrapLifecyclePolicyV1 decodeLifecyclePolicyResponse(
+  static SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T decodeLifecyclePolicyResponse(
       ResponseEnvelopeV1T response) {
     requireStatus(response, LiveStatus.LIFECYCLE_POLICY_READY);
     SxbOp126PlanNpcEquityBootstrapResultV1T result =
@@ -301,56 +299,66 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     }
   }
 
-  private static NpcEquityBootstrapValuationPolicyV1 decodeValuationPolicy(
+  private static SxbNpcEquityBootstrapPlanValuationPolicyViewV1T decodeValuationPolicy(
       SxbNpcEquityBootstrapPlanValuationPolicyViewV1T view) {
-    try {
-      return new NpcEquityBootstrapValuationPolicyV1(
-          requireText(view.getPolicyVersion(), "policyVersion"),
-          view.getMinimumMarketCapCredits(),
-          view.getMaximumMarketCapCredits(),
-          requireText(view.getPolicyHash(), "policyHash"));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException(
-          "NPC bootstrap valuation policy violates DTO contract", failure);
+    if (view == null) {
+      throw new IllegalStateException("NPC bootstrap valuation policy is missing");
     }
+    SxbNpcEquityBootstrapPlanValuationPolicyViewV1T output =
+        new SxbNpcEquityBootstrapPlanValuationPolicyViewV1T();
+    output.setPolicyVersion(requireText(view.getPolicyVersion(), "policyVersion"));
+    output.setMinimumMarketCapCredits(view.getMinimumMarketCapCredits());
+    output.setMaximumMarketCapCredits(view.getMaximumMarketCapCredits());
+    output.setPolicyHash(requireHash(view.getPolicyHash(), "policyHash"));
+    return output;
   }
 
-  private static NpcEquityBootstrapLifecyclePolicyV1 decodeLifecyclePolicy(
+  private static SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T decodeLifecyclePolicy(
       SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T view) {
-    try {
-      return new NpcEquityBootstrapLifecyclePolicyV1(
-          checkedInt(view.getSchemaVersion(), "schemaVersion"),
-          checkedInt(view.getCanonicalEncodingVersion(), "canonicalEncodingVersion"),
-          requireText(view.getPolicyVersion(), "policyVersion"),
-          checkedInt(view.getCompanyListingMinCompleteScans(), "companyListingMinCompleteScans"),
-          view.getCompanyListingMinEconomicFlowProxy(),
-          view.getCompanyListingMinAssetProxy(),
-          view.getCompanyListingMinSectorCoveragePpm(),
-          view.getIndependentMarketSplitEnabled(),
-          checkedInt(
-              view.getIndependentMarketSplitMinMarketCount(),
-              "independentMarketSplitMinMarketCount"),
-          view.getIndependentMarketSplitMinCoveragePpm(),
-          view.getIndependentMarketSplitMinEconomicFlowProxy(),
-          view.getIndependentMarketSplitMinAssetProxy(),
-          checkedInt(
-              view.getTombstoneConsecutiveCompleteMissingScans(),
-              "tombstoneConsecutiveCompleteMissingScans"),
-          checkedInt(view.getOwnershipResolutionStableScans(), "ownershipResolutionStableScans"),
-          checkedInt(view.getRebirthConsecutiveCompleteScans(), "rebirthConsecutiveCompleteScans"),
-          checkedInt(view.getPartialHistoryMinValidScans(), "partialHistoryMinValidScans"),
-          checkedInt(view.getMatureHistoryMinValidScans(), "matureHistoryMinValidScans"),
-          checkedInt(view.getStaleAfterGameDays(), "staleAfterGameDays"),
-          view.getSuspensionCoverageThresholdPpm(),
-          view.getDelistReviewCoverageThresholdPpm(),
-          checkedInt(
-              view.getDelistReviewConsecutiveCompleteScans(),
-              "delistReviewConsecutiveCompleteScans"),
-          requireText(view.getPolicyHash(), "policyHash"));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException(
-          "NPC bootstrap lifecycle policy violates DTO contract", failure);
+    if (view == null) {
+      throw new IllegalStateException("NPC bootstrap lifecycle policy is missing");
     }
+    SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T output =
+        new SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T();
+    output.setSchemaVersion(checkedInt(view.getSchemaVersion(), "schemaVersion"));
+    output.setCanonicalEncodingVersion(
+        checkedInt(view.getCanonicalEncodingVersion(), "canonicalEncodingVersion"));
+    output.setPolicyVersion(requireText(view.getPolicyVersion(), "policyVersion"));
+    output.setCompanyListingMinCompleteScans(
+        checkedInt(view.getCompanyListingMinCompleteScans(), "companyListingMinCompleteScans"));
+    output.setCompanyListingMinEconomicFlowProxy(view.getCompanyListingMinEconomicFlowProxy());
+    output.setCompanyListingMinAssetProxy(view.getCompanyListingMinAssetProxy());
+    output.setCompanyListingMinSectorCoveragePpm(view.getCompanyListingMinSectorCoveragePpm());
+    output.setIndependentMarketSplitEnabled(view.getIndependentMarketSplitEnabled());
+    output.setIndependentMarketSplitMinMarketCount(
+        checkedInt(
+            view.getIndependentMarketSplitMinMarketCount(),
+            "independentMarketSplitMinMarketCount"));
+    output.setIndependentMarketSplitMinCoveragePpm(view.getIndependentMarketSplitMinCoveragePpm());
+    output.setIndependentMarketSplitMinEconomicFlowProxy(
+        view.getIndependentMarketSplitMinEconomicFlowProxy());
+    output.setIndependentMarketSplitMinAssetProxy(view.getIndependentMarketSplitMinAssetProxy());
+    output.setTombstoneConsecutiveCompleteMissingScans(
+        checkedInt(
+            view.getTombstoneConsecutiveCompleteMissingScans(),
+            "tombstoneConsecutiveCompleteMissingScans"));
+    output.setOwnershipResolutionStableScans(
+        checkedInt(view.getOwnershipResolutionStableScans(), "ownershipResolutionStableScans"));
+    output.setRebirthConsecutiveCompleteScans(
+        checkedInt(view.getRebirthConsecutiveCompleteScans(), "rebirthConsecutiveCompleteScans"));
+    output.setPartialHistoryMinValidScans(
+        checkedInt(view.getPartialHistoryMinValidScans(), "partialHistoryMinValidScans"));
+    output.setMatureHistoryMinValidScans(
+        checkedInt(view.getMatureHistoryMinValidScans(), "matureHistoryMinValidScans"));
+    output.setStaleAfterGameDays(checkedInt(view.getStaleAfterGameDays(), "staleAfterGameDays"));
+    output.setSuspensionCoverageThresholdPpm(view.getSuspensionCoverageThresholdPpm());
+    output.setDelistReviewCoverageThresholdPpm(view.getDelistReviewCoverageThresholdPpm());
+    output.setDelistReviewConsecutiveCompleteScans(
+        checkedInt(
+            view.getDelistReviewConsecutiveCompleteScans(),
+            "delistReviewConsecutiveCompleteScans"));
+    output.setPolicyHash(requireHash(view.getPolicyHash(), "policyHash"));
+    return output;
   }
 
   private static FallbackSourceV1 decodeFallbackSource(
@@ -375,18 +383,26 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     return value;
   }
 
+  private static String requireHash(String value, String label) {
+    String text = requireText(value, label);
+    if (!text.matches("[0-9a-f]{64}")) {
+      throw new IllegalStateException(label + " must be a lower-case SHA-256 hash");
+    }
+    return text;
+  }
+
   /** 成功计划响应。 */
   public static final class PlanResultV1 {
     private final NpcEquityBootstrapPlanV1 plan;
     private final List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets;
-    private final NpcEquityBootstrapValuationPolicyV1 valuationPolicy;
-    private final NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy;
+    private final SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy;
+    private final SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy;
 
     PlanResultV1(
         NpcEquityBootstrapPlanV1 plan,
         List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets,
-        NpcEquityBootstrapValuationPolicyV1 valuationPolicy,
-        NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy) {
+        SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy,
+        SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy) {
       this.plan = Objects.requireNonNull(plan, "plan");
       this.bootstrapMarkets =
           Collections.unmodifiableList(
@@ -404,11 +420,11 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       return bootstrapMarkets;
     }
 
-    public NpcEquityBootstrapValuationPolicyV1 valuationPolicy() {
+    public SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy() {
       return valuationPolicy;
     }
 
-    public NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy() {
+    public SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy() {
       return lifecyclePolicy;
     }
   }
@@ -418,13 +434,13 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     private final NpcEquityBootstrapPlanV1 plan;
     private final List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets;
     private final FallbackSourceV1 source;
-    private final NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy;
+    private final SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy;
 
     FallbackResultV1(
         NpcEquityBootstrapPlanV1 plan,
         List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets,
         FallbackSourceV1 source,
-        NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy) {
+        SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy) {
       this.plan = Objects.requireNonNull(plan, "plan");
       this.bootstrapMarkets =
           Collections.unmodifiableList(
@@ -446,7 +462,7 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       return source;
     }
 
-    public NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy() {
+    public SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T lifecyclePolicy() {
       return lifecyclePolicy;
     }
   }

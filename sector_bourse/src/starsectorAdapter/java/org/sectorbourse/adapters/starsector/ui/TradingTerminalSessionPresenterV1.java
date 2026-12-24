@@ -99,7 +99,6 @@ import org.sectorbourse.contracts.runtime.CompanyFinancialProjectionReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationGapReadViewV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationQueryV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementReasonCodeV1;
 import org.sectorbourse.contracts.settlement.TerminationSettlementResultV1;
@@ -123,6 +122,7 @@ import org.sectorbourse.ui.PriceChartViewportV1;
 import org.sectorbourse.ui.RuntimeSnapshotDisplayPolicyV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.CompanyCatalogMigrationUiPort;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 
 abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionStateV1 {
   static boolean isExitPlanAction(Object optionData) {
@@ -1857,7 +1857,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       return companyValuationCache;
     }
     try {
-      NpcEquityBootstrapValuationPolicyV1 valuationPolicy =
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T valuationPolicy =
           StarsectorCampaignStartSettings.resolveValuationPolicy(configuration.get());
       CompanyValuationQueryV1 query =
           new CompanyValuationQueryV1(
@@ -1868,8 +1868,8 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
                   ? market.participantContext().get().sourceSignals()
                   : Collections.<PublicMarketSignalV1>emptyList(),
               shares.getAsLong(),
-              valuationPolicy.minimumMarketCapCredits(),
-              valuationPolicy.maximumMarketCapCredits(),
+              valuationPolicy.getMinimumMarketCapCredits(),
+              valuationPolicy.getMaximumMarketCapCredits(),
               projectionOptional.get().instrument().instrumentSpec().tickSize(),
               current);
       Optional<CompanyValuationReadViewV1> result = runtime.companyValuation(query);

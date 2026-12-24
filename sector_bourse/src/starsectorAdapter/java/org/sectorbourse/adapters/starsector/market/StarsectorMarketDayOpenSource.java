@@ -42,7 +42,6 @@ import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenBundleV1;
 import org.sectorbourse.contracts.runtime.MarketDayOpenSourceV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
-import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.modules.participant.ParticipantMarketBootstrapServiceV1;
 import sxb.protocol.SxbHostRuntimeBootstrapFirstDayObservationDtoV1T;
 import sxb.protocol.SxbHostRuntimeBootstrapLiquidityPolicyDtoV1T;
@@ -58,6 +57,7 @@ import sxb.protocol.SxbMarketAdvanceParticipantOpenObservationDtoV1T;
 import sxb.protocol.SxbMarketAdvanceRawDayOpenLaneDtoV1KindV1;
 import sxb.protocol.SxbMarketAdvanceRawDayOpenLaneDtoV1T;
 import sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
 
 /**
  * 采集首日与下一日原始市场观察。
@@ -81,7 +81,7 @@ public final class StarsectorMarketDayOpenSource implements MarketDayOpenSourceV
   private final EconomyCompanyProjectionPolicyV1 projectionPolicy;
   private final long bootstrapSharesOutstandingUnits;
   private final Price bootstrapFallbackPrice;
-  private final NpcEquityBootstrapValuationPolicyV1 bootstrapValuationPolicy;
+  private final SxbNpcEquityBootstrapPlanValuationPolicyViewV1T bootstrapValuationPolicy;
   private final StarsectorNpcEquityBootstrapClientV1 bootstrapClient;
   private final StarsectorPublicMarketSignalAdapter publicSignalAdapter;
   private final ParticipantMarketBootstrapServiceV1 participantBootstrapService =
