@@ -14,6 +14,7 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 use sxb_types::{Money, RateBps, RatePpm};
 
 use super::{
@@ -55,6 +56,51 @@ pub fn decode_termination_liquidity_quote(
             "termination-liquidity quote JSON decoding failed: {failure}"
         ))
     })?;
+    let quote = decode_liquidity_quote_dto(dto)?;
+    if encode_termination_liquidity_quote(&quote)? != source {
+        return Err(SettlementError::new(
+            "termination liquidity quote is not canonical JSON",
+        ));
+    }
+    Ok(quote)
+}
+
+/// 把终止流动性报价编码为版本化二进制快照。
+pub fn encode_termination_liquidity_quote_binary(
+    quote: &TerminationLiquidityQuoteV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationLiquidityQuote,
+        &LiquidityQuoteDto::from(quote),
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "termination-liquidity quote binary encoding failed: {failure}"
+        ))
+    })
+}
+
+/// 严格解码版本化二进制终止流动性报价并复核报价哈希。
+pub fn decode_termination_liquidity_quote_binary(
+    source: &[u8],
+) -> Result<TerminationLiquidityQuoteV1, SettlementError> {
+    let dto: LiquidityQuoteDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationLiquidityQuote,
+        source,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "termination-liquidity quote binary decoding failed: {failure}"
+        ))
+    })?;
+    decode_liquidity_quote_dto(dto)
+}
+
+fn decode_liquidity_quote_dto(
+    dto: LiquidityQuoteDto,
+) -> Result<TerminationLiquidityQuoteV1, SettlementError> {
     let quote = TerminationLiquidityQuoteV1::new(
         dto.quote_id,
         dto.idempotency_key,
@@ -100,11 +146,6 @@ pub fn decode_termination_liquidity_quote(
     if quote.quote_hash() != dto.quote_hash {
         return Err(SettlementError::new(
             "termination liquidity quote hash mismatch",
-        ));
-    }
-    if encode_termination_liquidity_quote(&quote)? != source {
-        return Err(SettlementError::new(
-            "termination liquidity quote is not canonical JSON",
         ));
     }
     Ok(quote)

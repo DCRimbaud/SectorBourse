@@ -17,11 +17,20 @@
 //! 最近修改：2026-12-09 05:53:18 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
+#[cfg(test)]
+use super::{attach_observation, commit_candidate, guarded, parse_request, LiveHandleResponse};
 use super::{
-    attach_observation, commit_candidate, fence, guarded, parse_request, run_handle,
-    runtime_failure, HandleEntry, LiveFailure, LiveHandleResponse, Observation,
+    commit_candidate_typed, fence, run_handle, runtime_failure, HandleEntry, LiveFailure,
+    Observation,
+};
+use crate::live_protocol_result_models::{
+    CommodityBookMarkModel, CommodityBookPositionModel, CommodityBookResultModel,
+    CommodityCashContractViewModel, CommodityExpiryResultModel, CommodityExpirySettlementModel,
+    CommodityFinalMarkModel, CommodityKeyViewModel, CommodityMarkResultModel,
+    CommodityPositionMarkModel, CommodityTradePreviewResultModel, CommodityTradeResultModel,
 };
 use serde::Deserialize;
+#[cfg(test)]
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use sxb_application::{
@@ -174,6 +183,7 @@ impl CommodityKeyDto {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn preview_commodity_order(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -261,6 +271,7 @@ pub(crate) fn preview_commodity_order(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn open_commodity_position(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -312,6 +323,7 @@ pub(crate) fn open_commodity_position(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn close_commodity_position(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -363,6 +375,7 @@ pub(crate) fn close_commodity_position(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn mark_commodity_contracts(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -451,6 +464,7 @@ pub(crate) fn mark_commodity_contracts(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn settle_commodity_expiry(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -544,6 +558,7 @@ pub(crate) fn settle_commodity_expiry(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn read_commodity_book(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -645,6 +660,456 @@ pub(crate) fn read_commodity_book(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn op_045_preview_commodity_order_live_typed(
+    handle_id: u64,
+    request: PreviewCommodityOrderRequest,
+) -> Result<(Observation, &'static str, CommodityTradePreviewResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let (catalog, quotes) = validate_commodity_fence(
+            entry,
+            &before,
+            request.schema_version,
+            &request.expected_generation,
+            request.expected_sequence,
+            request.expected_day_id,
+            request.expected_tick,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        )?;
+        let side = request.side.to_domain(&before)?;
+        let quantity = quantity(request.quantity_units, &before)?;
+        let evidence = CommodityMarketEvidenceV1::new(
+            catalog,
+            quotes,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        );
+        let preview = match request.action {
+            CommodityOrderActionDto::Open => {
+                if request.contract_instrument_id.is_some() {
+                    return Err(request_failure(
+                        &before,
+                        "open preview cannot provide contractInstrumentId",
+                    ));
+                }
+                let key = request
+                    .commodity_key
+                    .as_ref()
+                    .ok_or_else(|| request_failure(&before, "commodityKey is required"))?
+                    .to_domain(&before)?;
+                entry.committed.runtime.preview_commodity_open(
+                    &request.account_id,
+                    &key,
+                    side,
+                    quantity,
+                    evidence,
+                    entry.committed.market.view(),
+                )
+            }
+            CommodityOrderActionDto::Close => {
+                if request.commodity_key.is_some() {
+                    return Err(request_failure(
+                        &before,
+                        "close preview cannot provide commodityKey",
+                    ));
+                }
+                let contract = require_contract_for_account(
+                    entry,
+                    &request.account_id,
+                    request.contract_instrument_id.as_deref().ok_or_else(|| {
+                        request_failure(&before, "contractInstrumentId is required")
+                    })?,
+                    &before,
+                )?;
+                entry.committed.runtime.preview_commodity_close(
+                    &request.account_id,
+                    &contract,
+                    side,
+                    quantity,
+                    evidence,
+                    entry.committed.market.view(),
+                )
+            }
+        }
+        .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        Ok((
+            before,
+            "COMMODITY_ORDER_PREVIEWED",
+            trade_preview_model(&preview),
+        ))
+    })
+}
+
+fn op_046_open_commodity_position_live_typed(
+    handle_id: u64,
+    request: OpenCommodityPositionRequest,
+) -> Result<(Observation, &'static str, CommodityTradeResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let (catalog, quotes) = validate_commodity_fence(
+            entry,
+            &before,
+            request.schema_version,
+            &request.expected_generation,
+            request.expected_sequence,
+            request.expected_day_id,
+            request.expected_tick,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        )?;
+        let side = request.side.to_domain(&before)?;
+        let quantity = quantity(request.quantity_units, &before)?;
+        let key = request.commodity_key.to_domain(&before)?;
+        let evidence = CommodityMarketEvidenceV1::new(
+            catalog,
+            quotes,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        );
+        let mut candidate = entry.committed.runtime.clone();
+        let outcome = candidate
+            .open_commodity_contract(
+                &request.request_id,
+                &request.account_id,
+                &key,
+                side,
+                quantity,
+                evidence,
+                entry.committed.market.view(),
+            )
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let contract = require_contract_in_runtime(
+            &candidate,
+            outcome.intent().contract_instrument_id(),
+            &before,
+        )?;
+        finish_trade_typed(handle_id, entry, candidate, before, outcome, &contract)
+    })
+}
+
+fn op_047_close_commodity_position_live_typed(
+    handle_id: u64,
+    request: CloseCommodityPositionRequest,
+) -> Result<(Observation, &'static str, CommodityTradeResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let (catalog, quotes) = validate_commodity_fence(
+            entry,
+            &before,
+            request.schema_version,
+            &request.expected_generation,
+            request.expected_sequence,
+            request.expected_day_id,
+            request.expected_tick,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        )?;
+        let side = request.side.to_domain(&before)?;
+        let quantity = quantity(request.quantity_units, &before)?;
+        let contract = require_contract_for_account(
+            entry,
+            &request.account_id,
+            &request.contract_instrument_id,
+            &before,
+        )?;
+        let evidence = CommodityMarketEvidenceV1::new(
+            catalog,
+            quotes,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        );
+        let mut candidate = entry.committed.runtime.clone();
+        let outcome = candidate
+            .close_commodity_contract(
+                &request.request_id,
+                &request.account_id,
+                &contract,
+                side,
+                quantity,
+                evidence,
+                entry.committed.market.view(),
+            )
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        finish_trade_typed(handle_id, entry, candidate, before, outcome, &contract)
+    })
+}
+
+fn op_048_mark_commodity_contracts_live_typed(
+    handle_id: u64,
+    request: MarkCommodityContractsRequest,
+) -> Result<(Observation, &'static str, CommodityMarkResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let (catalog, quotes) = validate_commodity_fence(
+            entry,
+            &before,
+            request.schema_version,
+            &request.expected_generation,
+            request.expected_sequence,
+            request.expected_day_id,
+            request.expected_tick,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        )?;
+        let contract_ids = sorted_unique_contract_ids(&request.contract_instrument_ids, &before)?;
+        let mut candidate = entry.committed.runtime.clone();
+        let mut statuses = Vec::with_capacity(contract_ids.len());
+        for (index, contract_id) in contract_ids.iter().enumerate() {
+            let contract = require_open_contract(entry, contract_id, &before)?;
+            let quote = quotes
+                .registry()
+                .quote(contract.commodity())
+                .ok_or_else(|| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                        .diagnostic_with("commodity quote is unavailable")
+                })?;
+            let mark = CommoditySettlementMarkV1::new(
+                format!("abi-commodity-mark-{}-{index}", before.tick),
+                contract.clone(),
+                before.day_id,
+                quote.mid(),
+                quote.tick(),
+                before.tick,
+                "sxb-abi-commodity-quote".to_owned(),
+                quote.source_hash().to_owned(),
+            )
+            .map_err(|error| product_failure("SXB-LIVE-COMMODITY-MARK", error, &before))?;
+            let result = candidate
+                .mark_commodity_contract(
+                    &contract,
+                    mark,
+                    CommodityMarketEvidenceV1::new(
+                        catalog,
+                        quotes,
+                        &request.expected_catalog_state_hash,
+                        &request.expected_quote_state_hash,
+                    ),
+                    entry.committed.market.view(),
+                )
+                .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+            statuses.push((contract_id.clone(), result.status()));
+        }
+        let status = combined_mark_status(&statuses, &before)?;
+        let model = CommodityMarkResultModel {
+            schema_version: COMMODITY_ABI_SCHEMA_VERSION,
+            status: mutation_status_name(status).to_owned(),
+            contract_instrument_ids: contract_ids,
+        };
+        if status == CommodityMutationStatusV1::Applied {
+            commit_candidate_typed(
+                handle_id,
+                entry,
+                candidate,
+                before,
+                "COMMODITY_CONTRACTS_MARKED",
+                model,
+            )
+        } else {
+            Ok((before, "REPLAYED", model))
+        }
+    })
+}
+
+fn op_049_settle_commodity_expiry_live_typed(
+    handle_id: u64,
+    request: SettleCommodityExpiryRequest,
+) -> Result<(Observation, &'static str, CommodityExpiryResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let (catalog, quotes) = validate_commodity_fence(
+            entry,
+            &before,
+            request.schema_version,
+            &request.expected_generation,
+            request.expected_sequence,
+            request.expected_day_id,
+            request.expected_tick,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        )?;
+        require_contract_id(&request.contract_instrument_id, &before)?;
+        let contract = require_any_contract(entry, &request.contract_instrument_id, &before)?;
+        let existing_final_mark = entry
+            .committed
+            .runtime
+            .commodity_contract_book()
+            .expiries()
+            .values()
+            .find(|settlement| {
+                settlement.contract().contract_instrument_id() == request.contract_instrument_id
+            })
+            .map(|settlement| settlement.final_mark().clone());
+        let final_mark = if let Some(mark) = existing_final_mark {
+            mark
+        } else {
+            let quote = quotes
+                .registry()
+                .quote(contract.commodity())
+                .ok_or_else(|| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                        .diagnostic_with("commodity expiry quote is unavailable")
+                })?;
+            CommoditySettlementMarkV1::new(
+                format!("abi-commodity-expiry-mark-{}", before.tick),
+                contract.clone(),
+                contract.expiry_game_day(),
+                quote.mid(),
+                quote.tick(),
+                before.tick,
+                "sxb-abi-commodity-expiry".to_owned(),
+                quote.source_hash().to_owned(),
+            )
+            .map_err(|error| product_failure("SXB-LIVE-COMMODITY-MARK", error, &before))?
+        };
+        let mut candidate = entry.committed.runtime.clone();
+        let outcome = candidate
+            .expire_commodity_contract(
+                &request.request_id,
+                &contract,
+                &final_mark,
+                CommodityMarketEvidenceV1::new(
+                    catalog,
+                    quotes,
+                    &request.expected_catalog_state_hash,
+                    &request.expected_quote_state_hash,
+                ),
+                entry.committed.market.view(),
+            )
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let model = expiry_model(&outcome);
+        if outcome.status() == CommodityMutationStatusV1::Applied {
+            commit_candidate_typed(
+                handle_id,
+                entry,
+                candidate,
+                before,
+                "COMMODITY_EXPIRY_SETTLED",
+                model,
+            )
+        } else {
+            Ok((before, "REPLAYED", model))
+        }
+    })
+}
+
+fn op_050_read_commodity_book_live_typed(
+    handle_id: u64,
+    request: ReadCommodityBookRequest,
+) -> Result<(Observation, &'static str, CommodityBookResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        validate_commodity_fence(
+            entry,
+            &before,
+            request.schema_version,
+            &request.expected_generation,
+            request.expected_sequence,
+            request.expected_day_id,
+            request.expected_tick,
+            &request.expected_catalog_state_hash,
+            &request.expected_quote_state_hash,
+        )?;
+        if let Some(account_id) = request.account_id.as_deref() {
+            if !entry.committed.runtime.account_ids().contains(account_id) {
+                return Err(request_failure(&before, "accountId is not registered"));
+            }
+        }
+        if let Some(contract_id) = request.contract_instrument_id.as_deref() {
+            require_contract_id(contract_id, &before)?;
+        }
+        let book = entry.committed.runtime.commodity_contract_book();
+        let positions = book
+            .positions()
+            .values()
+            .filter(|position| {
+                request
+                    .account_id
+                    .as_deref()
+                    .is_none_or(|account| position.account_id() == account)
+                    && request
+                        .contract_instrument_id
+                        .as_deref()
+                        .is_none_or(|contract| {
+                            position.contract().contract_instrument_id() == contract
+                        })
+            })
+            .map(position_model)
+            .collect::<Vec<_>>();
+        let expiries = book
+            .expiries()
+            .values()
+            .filter(|settlement| {
+                request
+                    .account_id
+                    .as_deref()
+                    .is_none_or(|account| settlement.account_id() == account)
+                    && request
+                        .contract_instrument_id
+                        .as_deref()
+                        .is_none_or(|contract| {
+                            settlement.contract().contract_instrument_id() == contract
+                        })
+            })
+            .map(expiry_settlement_model)
+            .collect::<Vec<_>>();
+        let marks = book
+            .marks()
+            .values()
+            .filter(|mark| {
+                request
+                    .contract_instrument_id
+                    .as_deref()
+                    .is_none_or(|contract| mark.contract().contract_instrument_id() == contract)
+            })
+            .map(|mark| CommodityBookMarkModel {
+                contract_instrument_id: mark.contract().contract_instrument_id().to_owned(),
+                game_day: mark.game_day(),
+                price_raw: mark.price().raw(),
+            })
+            .collect::<Vec<_>>();
+        let position_count = u64::try_from(positions.len()).unwrap_or(u64::MAX);
+        let expiry_count = u64::try_from(expiries.len()).unwrap_or(u64::MAX);
+        Ok((
+            before,
+            "COMMODITY_BOOK",
+            CommodityBookResultModel {
+                schema_version: COMMODITY_ABI_SCHEMA_VERSION,
+                position_count,
+                expiry_count,
+                positions,
+                expiries,
+                marks,
+            },
+        ))
+    })
+}
+
+fn finish_trade_typed(
+    handle_id: u64,
+    entry: &mut HandleEntry,
+    candidate: sxb_application::LiveCashStockRuntimeV1,
+    before: Observation,
+    outcome: CommodityTradeOutcomeV1,
+    contract: &CommodityContractV1,
+) -> Result<(Observation, &'static str, CommodityTradeResultModel), LiveFailure> {
+    let kind = outcome.intent().kind();
+    let applied_status = match kind {
+        CommodityCashflowKindV1::Open => "COMMODITY_POSITION_OPENED",
+        CommodityCashflowKindV1::Close => "COMMODITY_POSITION_CLOSED",
+        CommodityCashflowKindV1::Expiry => {
+            return Err(LiveFailure::with_observation("SXB-LIVE-INTERNAL", before)
+                .diagnostic_with("commodity trade helper received an expiry intent"));
+        }
+    };
+    let model = trade_model(kind, &outcome, contract, &before)?;
+    if outcome.status() == CommodityMutationStatusV1::Applied {
+        commit_candidate_typed(handle_id, entry, candidate, before, applied_status, model)
+    } else {
+        Ok((before, "REPLAYED", model))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn validate_commodity_fence<'a>(
     entry: &'a HandleEntry,
@@ -700,6 +1165,7 @@ fn validate_commodity_fence<'a>(
     Ok((&catalog.snapshot, &quotes.snapshot))
 }
 
+#[cfg(test)]
 fn finish_trade(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -893,32 +1359,50 @@ fn combined_mark_status(
     Ok(first)
 }
 
+#[cfg(test)]
 fn preview_json(preview: &CommodityTradePreviewV1) -> Value {
-    json!({
-        "schemaVersion": COMMODITY_ABI_SCHEMA_VERSION,
-        "kind": cashflow_kind_name(preview.kind()),
-        "accountId": preview.account_id(),
-        "contract": contract_json(preview.contract()),
-        "side": preview.side().persisted_name(),
-        "quantityUnits": preview.quantity().units(),
-        "priceRaw": preview.price().raw(),
-        "notionalMinorUnits": preview.notional().minor_units(),
-        "feeMinorUnits": preview.fee().minor_units(),
-        "marginDeltaMinorUnits": preview.margin_delta().minor_units(),
-        "realizedPnlMinorUnits": preview.realized_pnl().minor_units(),
-        "cashDeltaMinorUnits": preview.cash_delta().minor_units(),
-        "availableCashMinorUnits": preview.available_cash().minor_units(),
-        "requiredCashMinorUnits": preview.required_cash().minor_units(),
-        "sufficientCash": preview.has_sufficient_cash(),
-    })
+    serde_json::to_value(trade_preview_model(preview)).unwrap_or(Value::Null)
 }
 
+fn trade_preview_model(preview: &CommodityTradePreviewV1) -> CommodityTradePreviewResultModel {
+    CommodityTradePreviewResultModel {
+        schema_version: COMMODITY_ABI_SCHEMA_VERSION,
+        kind: cashflow_kind_name(preview.kind()).to_owned(),
+        account_id: preview.account_id().to_owned(),
+        contract: cash_contract_model(preview.contract()),
+        side: preview.side().persisted_name().to_owned(),
+        quantity_units: preview.quantity().units(),
+        price_raw: preview.price().raw(),
+        notional_minor_units: preview.notional().minor_units(),
+        fee_minor_units: preview.fee().minor_units(),
+        margin_delta_minor_units: preview.margin_delta().minor_units(),
+        realized_pnl_minor_units: preview.realized_pnl().minor_units(),
+        cash_delta_minor_units: preview.cash_delta().minor_units(),
+        available_cash_minor_units: preview.available_cash().minor_units(),
+        required_cash_minor_units: preview.required_cash().minor_units(),
+        sufficient_cash: preview.has_sufficient_cash(),
+    }
+}
+
+#[cfg(test)]
 fn trade_json(
     kind: CommodityCashflowKindV1,
     outcome: &CommodityTradeOutcomeV1,
     contract: &CommodityContractV1,
     observation: &Observation,
 ) -> Result<Value, LiveFailure> {
+    serde_json::to_value(trade_model(kind, outcome, contract, observation)?).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
+            .diagnostic_with(error.to_string())
+    })
+}
+
+fn trade_model(
+    kind: CommodityCashflowKindV1,
+    outcome: &CommodityTradeOutcomeV1,
+    contract: &CommodityContractV1,
+    observation: &Observation,
+) -> Result<CommodityTradeResultModel, LiveFailure> {
     let intent = outcome.intent();
     let notional = commodity_notional(
         intent.price(),
@@ -926,85 +1410,106 @@ fn trade_json(
         contract.multiplier_units(),
     )
     .map_err(|error| product_failure("SXB-LIVE-COMMODITY", error, observation))?;
-    Ok(json!({
-        "schemaVersion": COMMODITY_ABI_SCHEMA_VERSION,
-        "status": mutation_status_name(outcome.status()),
-        "kind": cashflow_kind_name(kind),
-        "accountId": intent.account_id(),
-        "contract": contract_json(contract),
-        "side": intent.side().persisted_name(),
-        "quantityUnits": intent.quantity().units(),
-        "priceRaw": intent.price().raw(),
-        "notionalMinorUnits": notional.minor_units(),
-        "feeMinorUnits": intent.fee().minor_units(),
-        "marginDeltaMinorUnits": intent.margin_delta().minor_units(),
-        "realizedPnlMinorUnits": intent.realized_pnl().minor_units(),
-        "cashDeltaMinorUnits": intent.cash_delta().minor_units(),
-    }))
-}
-
-fn contract_json(contract: &CommodityContractV1) -> Value {
-    json!({
-        "contractInstrumentId": contract.contract_instrument_id(),
-        "commodity": commodity_key_json(contract.commodity()),
-        "lastTradeGameDay": contract.last_trade_game_day(),
-        "expiryGameDay": contract.expiry_game_day(),
-        "multiplierUnits": contract.multiplier_units().units(),
+    Ok(CommodityTradeResultModel {
+        schema_version: COMMODITY_ABI_SCHEMA_VERSION,
+        status: mutation_status_name(outcome.status()).to_owned(),
+        kind: cashflow_kind_name(kind).to_owned(),
+        account_id: intent.account_id().to_owned(),
+        contract: cash_contract_model(contract),
+        side: intent.side().persisted_name().to_owned(),
+        quantity_units: intent.quantity().units(),
+        price_raw: intent.price().raw(),
+        notional_minor_units: notional.minor_units(),
+        fee_minor_units: intent.fee().minor_units(),
+        margin_delta_minor_units: intent.margin_delta().minor_units(),
+        realized_pnl_minor_units: intent.realized_pnl().minor_units(),
+        cash_delta_minor_units: intent.cash_delta().minor_units(),
     })
 }
 
-fn commodity_key_json(key: &CommodityKeyV1) -> Value {
-    json!({
-        "sourceModId": key.source_mod_id(),
-        "commodityId": key.commodity_id(),
-    })
+fn commodity_key_model(key: &CommodityKeyV1) -> CommodityKeyViewModel {
+    CommodityKeyViewModel {
+        source_mod_id: key.source_mod_id().to_owned(),
+        commodity_id: key.commodity_id().to_owned(),
+    }
 }
 
+fn cash_contract_model(contract: &CommodityContractV1) -> CommodityCashContractViewModel {
+    CommodityCashContractViewModel {
+        contract_instrument_id: contract.contract_instrument_id().to_owned(),
+        commodity: commodity_key_model(contract.commodity()),
+        last_trade_game_day: contract.last_trade_game_day(),
+        expiry_game_day: contract.expiry_game_day(),
+        multiplier_units: contract.multiplier_units().units(),
+    }
+}
+
+#[cfg(test)]
 fn position_json(position: &sxb_products::CommodityContractPositionV1) -> Value {
-    let mark = position.last_mark().map(|mark| {
-        json!({
-            "gameDay": mark.game_day(),
-            "priceRaw": mark.price().raw(),
-            "unrealizedPnlMinorUnits": mark.unrealized_pnl().minor_units(),
-        })
-    });
-    json!({
-        "accountId": position.account_id(),
-        "contract": contract_json(position.contract()),
-        "side": position.side().persisted_name(),
-        "quantityUnits": position.quantity().units(),
-        "entryPriceRaw": position.entry_price().raw(),
-        "openedGameDay": position.opened_game_day(),
-        "initialMarginMinorUnits": position.initial_margin().minor_units(),
-        "maintenanceMarginMinorUnits": position.maintenance_margin().minor_units(),
-        "lastMark": mark,
-    })
+    serde_json::to_value(position_model(position)).unwrap_or(Value::Null)
 }
 
+fn position_model(
+    position: &sxb_products::CommodityContractPositionV1,
+) -> CommodityBookPositionModel {
+    CommodityBookPositionModel {
+        account_id: position.account_id().to_owned(),
+        contract: cash_contract_model(position.contract()),
+        side: position.side().persisted_name().to_owned(),
+        quantity_units: position.quantity().units(),
+        entry_price_raw: position.entry_price().raw(),
+        opened_game_day: position.opened_game_day(),
+        initial_margin_minor_units: position.initial_margin().minor_units(),
+        maintenance_margin_minor_units: position.maintenance_margin().minor_units(),
+        last_mark: position.last_mark().map(|mark| CommodityPositionMarkModel {
+            game_day: mark.game_day(),
+            price_raw: mark.price().raw(),
+            unrealized_pnl_minor_units: mark.unrealized_pnl().minor_units(),
+        }),
+    }
+}
+
+#[cfg(test)]
 fn expiry_json(outcome: &LiveCommodityExpiryOutcomeV1) -> Value {
-    json!({
-        "schemaVersion": COMMODITY_ABI_SCHEMA_VERSION,
-        "status": mutation_status_name(outcome.status()),
-        "settlements": outcome.settlements().iter().map(expiry_settlement_json).collect::<Vec<_>>(),
-    })
+    serde_json::to_value(expiry_model(outcome)).unwrap_or(Value::Null)
 }
 
+fn expiry_model(outcome: &LiveCommodityExpiryOutcomeV1) -> CommodityExpiryResultModel {
+    CommodityExpiryResultModel {
+        schema_version: COMMODITY_ABI_SCHEMA_VERSION,
+        status: mutation_status_name(outcome.status()).to_owned(),
+        settlements: outcome
+            .settlements()
+            .iter()
+            .map(expiry_settlement_model)
+            .collect(),
+    }
+}
+
+#[cfg(test)]
 fn expiry_settlement_json(settlement: &sxb_products::CommodityExpirySettlementV1) -> Value {
-    json!({
-        "accountId": settlement.account_id(),
-        "contract": contract_json(settlement.contract()),
-        "gameDay": settlement.game_day(),
-        "longQuantityUnits": settlement.long_quantity().units(),
-        "shortQuantityUnits": settlement.short_quantity().units(),
-        "cashDeltaMinorUnits": settlement.cash_delta().minor_units(),
-        "marginReleaseMinorUnits": settlement.margin_release().minor_units(),
-        "realizedPnlMinorUnits": settlement.realized_pnl().minor_units(),
-        "finalMark": {
-            "gameDay": settlement.final_mark().game_day(),
-            "priceRaw": settlement.final_mark().price().raw(),
-            "certifiedAtTick": settlement.final_mark().certified_at_tick(),
-        },
-    })
+    serde_json::to_value(expiry_settlement_model(settlement)).unwrap_or(Value::Null)
+}
+
+fn expiry_settlement_model(
+    settlement: &sxb_products::CommodityExpirySettlementV1,
+) -> CommodityExpirySettlementModel {
+    let mark = settlement.final_mark();
+    CommodityExpirySettlementModel {
+        account_id: settlement.account_id().to_owned(),
+        contract: cash_contract_model(settlement.contract()),
+        game_day: settlement.game_day(),
+        long_quantity_units: settlement.long_quantity().units(),
+        short_quantity_units: settlement.short_quantity().units(),
+        cash_delta_minor_units: settlement.cash_delta().minor_units(),
+        margin_release_minor_units: settlement.margin_release().minor_units(),
+        realized_pnl_minor_units: settlement.realized_pnl().minor_units(),
+        final_mark: Some(CommodityFinalMarkModel {
+            game_day: mark.game_day(),
+            price_raw: mark.price().raw(),
+            certified_at_tick: mark.certified_at_tick(),
+        }),
+    }
 }
 
 fn cashflow_kind_name(kind: CommodityCashflowKindV1) -> &'static str {
@@ -1028,6 +1533,13 @@ fn product_failure(
     LiveFailure::with_observation(code, observation.clone()).diagnostic_with(error.to_string())
 }
 
+// @sxb-wire-bindings-begin live_runtime_commodities.rs
+#[path = "wire_generated/live_runtime_commodities.rs"]
+mod _sxb_wire_generated_live_runtime_commodities;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_commodities::*;
+// @sxb-wire-bindings-end live_runtime_commodities.rs
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1049,7 +1561,7 @@ mod tests {
         MarketDayOpenLaneInputV1,
     };
     use sxb_products::{
-        encode_product_catalog, CommodityListingPolicyV1, CommodityObservationV1,
+        encode_product_catalog_binary, CommodityListingPolicyV1, CommodityObservationV1,
         CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
     };
     const LEGACY_V8_SNAPSHOT: &str =
@@ -1081,7 +1593,7 @@ mod tests {
         response(&super::super::initialize_test_fixture())
     }
 
-    fn catalog_json() -> Result<String, Box<dyn std::error::Error>> {
+    fn catalog_snapshot() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         let policy =
             CommodityListingPolicyV1::new("commodity-listing-test".to_owned(), 1, 1, 1, 1, 1)?;
         let venue =
@@ -1103,7 +1615,7 @@ mod tests {
             false,
             false,
         )?)?;
-        Ok(encode_product_catalog(&ProductCatalogV1::new(
+        Ok(encode_product_catalog_binary(&ProductCatalogV1::new(
             registry,
             Vec::new(),
         )?)?)
@@ -1118,14 +1630,14 @@ mod tests {
             .as_str()
             .ok_or("generation is missing")?
             .to_owned();
-        let catalog = catalog_json()?;
+        let catalog = catalog_snapshot()?;
         let installed = dispatch(
             handle_id,
             LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG,
             &json!({
                 "expectedGeneration": generation,
                 "expectedSequence": 0,
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
             })
             .to_string(),
         )?;

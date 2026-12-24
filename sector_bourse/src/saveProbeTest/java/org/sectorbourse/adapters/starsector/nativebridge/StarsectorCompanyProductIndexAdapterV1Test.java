@@ -4,6 +4,7 @@
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.util.Collections;
 import java.util.Optional;
@@ -20,10 +21,16 @@ import org.sectorbourse.contracts.company.MarketExistence;
 import org.sectorbourse.contracts.company.ObservationQuality;
 import org.sectorbourse.contracts.company.OwnershipReview;
 import org.sectorbourse.contracts.market.RatePpm;
+import sxb.protocol.SxbProductIndexDefinitionPlannerComponentViewV1T;
+import sxb.protocol.SxbProductIndexDefinitionPlannerIndexViewV1T;
+import sxb.protocol.SxbProductIndexDefinitionPlannerReplacementBodyV1T;
 
 class StarsectorCompanyProductIndexAdapterV1Test {
   @Test
-  void emptyCompanyProjectionEmitsCanonicalEmptyIndexArray() {
+  void emptyCompanyProjectionReturnsGeneratedEmptyIndexArray() {
+    SxbProductIndexDefinitionPlannerReplacementBodyV1T expected =
+        new SxbProductIndexDefinitionPlannerReplacementBodyV1T();
+    expected.setIndices(new SxbProductIndexDefinitionPlannerIndexViewV1T[0]);
     StarsectorCompanyProductIndexAdapterV1 adapter =
         new StarsectorCompanyProductIndexAdapterV1(
             org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1.DEFAULT,
@@ -31,10 +38,11 @@ class StarsectorCompanyProductIndexAdapterV1Test {
               assertEquals(Collections.emptyList(), companies);
               assertEquals(
                   org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1.DEFAULT, policy);
-              return "{\"indices\":[]}";
+              return expected;
             });
 
-    assertEquals("{\"indices\":[]}", adapter.replacementBody(Collections.emptyList()));
+    assertSame(expected, adapter.replacementBody(Collections.emptyList()));
+    assertEquals(0, adapter.replacementBody(Collections.emptyList()).getIndices().length);
   }
 
   @Test
@@ -95,12 +103,19 @@ class StarsectorCompanyProductIndexAdapterV1Test {
             Collections.<org.sectorbourse.contracts.company.CompanyLifecycleBlockerV1>emptySet(),
             sha('e'));
 
-    String expected =
-        "{\"indices\":[{\"indexId\":\"sxb-composite\","
-            + "\"displayNameKey\":\"sxb.index.composite\",\"kind\":\"COMPOSITE\","
-            + "\"components\":[{\"instrumentId\":\""
-            + instrumentId
-            + "\",\"weightPpm\":1000000}]}]}";
+    SxbProductIndexDefinitionPlannerComponentViewV1T component =
+        new SxbProductIndexDefinitionPlannerComponentViewV1T();
+    component.setInstrumentId(instrumentId);
+    component.setWeightPpm(1_000_000L);
+    SxbProductIndexDefinitionPlannerIndexViewV1T index =
+        new SxbProductIndexDefinitionPlannerIndexViewV1T();
+    index.setIndexId("sxb-composite");
+    index.setDisplayNameKey("sxb.index.composite");
+    index.setKind("COMPOSITE");
+    index.setComponents(new SxbProductIndexDefinitionPlannerComponentViewV1T[] {component});
+    SxbProductIndexDefinitionPlannerReplacementBodyV1T expected =
+        new SxbProductIndexDefinitionPlannerReplacementBodyV1T();
+    expected.setIndices(new SxbProductIndexDefinitionPlannerIndexViewV1T[] {index});
     StarsectorCompanyProductIndexAdapterV1 adapter =
         new StarsectorCompanyProductIndexAdapterV1(
             org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1.DEFAULT,
@@ -110,7 +125,14 @@ class StarsectorCompanyProductIndexAdapterV1Test {
                   org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1.DEFAULT, policy);
               return expected;
             });
-    assertEquals(expected, adapter.replacementBody(Collections.singletonList(state)));
+    assertSame(expected, adapter.replacementBody(Collections.singletonList(state)));
+    assertEquals(
+        instrumentId,
+        adapter
+            .replacementBody(Collections.singletonList(state))
+            .getIndices()[0]
+            .getComponents()[0]
+            .getInstrumentId());
   }
 
   private static String sha(char value) {

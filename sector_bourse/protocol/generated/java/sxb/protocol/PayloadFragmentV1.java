@@ -45,6 +45,9 @@ public final class PayloadFragmentV1 extends com.google.flatbuffers.Table {
   public ByteVector chunkVector(ByteVector obj) { int o = __offset(16); return o != 0 ? obj.__assign(__vector(o), bb) : null; }
   public ByteBuffer chunkAsByteBuffer() { return __vector_as_bytebuffer(16, 1); }
   public ByteBuffer chunkInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 16, 1); }
+  public int operation() { int o = __offset(18); return o != 0 ? bb.getShort(o + bb_pos) & 0xFFFF : 0; }
+  public int direction() { int o = __offset(20); return o != 0 ? bb.get(o + bb_pos) & 0xFF : 0; }
+  public long schemaVersion() { int o = __offset(22); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 1L; }
 
   public static int createPayloadFragmentV1(FlatBufferBuilder builder,
       int transferIdOffset,
@@ -53,19 +56,25 @@ public final class PayloadFragmentV1 extends com.google.flatbuffers.Table {
       long chunkIndex,
       long chunkCount,
       int payloadSha256Offset,
-      int chunkOffset) {
-    builder.startTable(7);
+      int chunkOffset,
+      int operation,
+      int direction,
+      long schemaVersion) {
+    builder.startTable(10);
     PayloadFragmentV1.addPayloadOffset(builder, payloadOffset);
     PayloadFragmentV1.addTotalBytes(builder, totalBytes);
+    PayloadFragmentV1.addSchemaVersion(builder, schemaVersion);
     PayloadFragmentV1.addChunk(builder, chunkOffset);
     PayloadFragmentV1.addPayloadSha256(builder, payloadSha256Offset);
     PayloadFragmentV1.addChunkCount(builder, chunkCount);
     PayloadFragmentV1.addChunkIndex(builder, chunkIndex);
     PayloadFragmentV1.addTransferId(builder, transferIdOffset);
+    PayloadFragmentV1.addOperation(builder, operation);
+    PayloadFragmentV1.addDirection(builder, direction);
     return PayloadFragmentV1.endPayloadFragmentV1(builder);
   }
 
-  public static void startPayloadFragmentV1(FlatBufferBuilder builder) { builder.startTable(7); }
+  public static void startPayloadFragmentV1(FlatBufferBuilder builder) { builder.startTable(10); }
   public static void addTransferId(FlatBufferBuilder builder, int transferIdOffset) { builder.addOffset(0, transferIdOffset, 0); }
   public static void addTotalBytes(FlatBufferBuilder builder, long totalBytes) { builder.addLong(1, totalBytes, 0L); }
   public static void addPayloadOffset(FlatBufferBuilder builder, long payloadOffset) { builder.addLong(2, payloadOffset, 0L); }
@@ -79,6 +88,9 @@ public final class PayloadFragmentV1 extends com.google.flatbuffers.Table {
   public static int createChunkVector(FlatBufferBuilder builder, byte[] data) { return builder.createByteVector(data); }
   public static int createChunkVector(FlatBufferBuilder builder, ByteBuffer data) { return builder.createByteVector(data); }
   public static void startChunkVector(FlatBufferBuilder builder, int numElems) { builder.startVector(1, numElems, 1); }
+  public static void addOperation(FlatBufferBuilder builder, int operation) { builder.addShort(7, (short) operation, (short) 0); }
+  public static void addDirection(FlatBufferBuilder builder, int direction) { builder.addByte(8, (byte) direction, (byte) 0); }
+  public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(9, (int) schemaVersion, (int) 1L); }
   public static int endPayloadFragmentV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -112,6 +124,12 @@ public final class PayloadFragmentV1 extends com.google.flatbuffers.Table {
     int[] _oChunk = new int[chunkLength()];
     for (int _j = 0; _j < chunkLength(); ++_j) {_oChunk[_j] = chunk(_j);}
     _o.setChunk(_oChunk);
+    int _oOperation = operation();
+    _o.setOperation(_oOperation);
+    int _oDirection = direction();
+    _o.setDirection(_oDirection);
+    long _oSchemaVersion = schemaVersion();
+    _o.setSchemaVersion(_oSchemaVersion);
   }
   public static int pack(FlatBufferBuilder builder, PayloadFragmentV1T _o) {
     if (_o == null) return 0;
@@ -119,15 +137,15 @@ public final class PayloadFragmentV1 extends com.google.flatbuffers.Table {
     int _payloadSha256 = 0;
     if (_o.getPayloadSha256() != null) {
       byte[] __payloadSha256 = new byte[_o.getPayloadSha256().length];
-      int _j = 0;
-      for (int _e : _o.getPayloadSha256()) { __payloadSha256[_j] = (byte) _e; _j++;}
+      int _j_loop1 = 0;
+      for (int _e : _o.getPayloadSha256()) { __payloadSha256[_j_loop1] = (byte) _e; _j_loop1++;}
       _payloadSha256 = createPayloadSha256Vector(builder, __payloadSha256);
     }
     int _chunk = 0;
     if (_o.getChunk() != null) {
       byte[] __chunk = new byte[_o.getChunk().length];
-      int _j = 0;
-      for (int _e : _o.getChunk()) { __chunk[_j] = (byte) _e; _j++;}
+      int _j_loop2 = 0;
+      for (int _e : _o.getChunk()) { __chunk[_j_loop2] = (byte) _e; _j_loop2++;}
       _chunk = createChunkVector(builder, __chunk);
     }
     return createPayloadFragmentV1(
@@ -138,7 +156,9 @@ public final class PayloadFragmentV1 extends com.google.flatbuffers.Table {
       _o.getChunkIndex(),
       _o.getChunkCount(),
       _payloadSha256,
-      _chunk);
+      _chunk,
+      _o.getOperation(),
+      _o.getDirection(),
+      _o.getSchemaVersion());
   }
 }
-

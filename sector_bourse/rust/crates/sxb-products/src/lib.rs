@@ -19,7 +19,8 @@ mod quote;
 mod venue;
 
 pub use catalog::{
-    decode_product_catalog, encode_product_catalog, ProductCatalogSnapshotV1, ProductCatalogV1,
+    decode_product_catalog, decode_product_catalog_binary, encode_product_catalog,
+    encode_product_catalog_binary, ProductCatalogSnapshotV1, ProductCatalogV1,
     MAX_PRODUCT_CATALOG_BYTES,
 };
 pub use catalog_observation::CommodityCatalogObservationV1;
@@ -28,20 +29,23 @@ pub use commodity::{
     CommodityListingRecordV1, CommodityListingStateV1, CommodityObservationV1, CommodityRegistryV1,
 };
 pub use commodity_contract_book::{
-    decode_commodity_contract_book, encode_commodity_contract_book, CommodityCashflowIntentV1,
-    CommodityCashflowKindV1, CommodityCloseCommandV1, CommodityCommandReceiptV1,
-    CommodityContractBookSnapshotV1, CommodityContractBookV1, CommodityContractPositionV1,
-    CommodityExpireToCashCommandV1, CommodityExpiryOutcomeV1, CommodityExpirySettlementV1,
-    CommodityMarkOutcomeV1, CommodityMarkToMarketCommandV1, CommodityMutationStatusV1,
-    CommodityOpenCommandV1, CommodityPositionMarkV1, CommodityPositionSideV1,
-    CommoditySettlementMarkV1, CommodityTradeOutcomeV1, COMMODITY_CONTRACT_BOOK_CANONICAL_VERSION,
-    COMMODITY_CONTRACT_BOOK_SCHEMA_VERSION, MAX_COMMODITY_CONTRACT_BOOK_BYTES,
+    decode_commodity_contract_book, decode_commodity_contract_book_binary,
+    encode_commodity_contract_book, encode_commodity_contract_book_binary,
+    CommodityCashflowIntentV1, CommodityCashflowKindV1, CommodityCloseCommandV1,
+    CommodityCommandReceiptV1, CommodityContractBookSnapshotV1, CommodityContractBookV1,
+    CommodityContractPositionV1, CommodityExpireToCashCommandV1, CommodityExpiryOutcomeV1,
+    CommodityExpirySettlementV1, CommodityMarkOutcomeV1, CommodityMarkToMarketCommandV1,
+    CommodityMutationStatusV1, CommodityOpenCommandV1, CommodityPositionMarkV1,
+    CommodityPositionSideV1, CommoditySettlementMarkV1, CommodityTradeOutcomeV1,
+    COMMODITY_CONTRACT_BOOK_CANONICAL_VERSION, COMMODITY_CONTRACT_BOOK_SCHEMA_VERSION,
+    MAX_COMMODITY_CONTRACT_BOOK_BYTES,
 };
 pub use commodity_margin::{commodity_notional, CommodityMarginPolicyV1};
 pub use contract::CommodityContractPolicyV1;
 pub use index::{IndexComponentPriceV1, IndexComponentV1, IndexDefinitionV1, IndexKindV1};
 pub use quote::{
-    decode_commodity_quotes, encode_commodity_quotes, CommodityDailyBarV1, CommodityMarketQuoteV1,
+    decode_commodity_quotes, decode_commodity_quotes_binary, encode_commodity_quotes,
+    encode_commodity_quotes_binary, CommodityDailyBarV1, CommodityMarketQuoteV1,
     CommodityQuoteApplyResultV1, CommodityQuoteRegistryV1, CommodityQuoteSeriesV1,
     CommodityQuoteSnapshotV1, CommodityQuoteV1,
 };

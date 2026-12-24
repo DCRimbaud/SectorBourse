@@ -925,9 +925,45 @@ impl StockBorrowContractSnapshotV1 {
     }
 }
 
+pub(crate) fn contract_snapshot_document(
+    contract: &StockBorrowContractV1,
+) -> Result<ContractSnapshotDto, StockBorrowError> {
+    validate_contract_snapshot(contract)?;
+    let payload = contract_to_dto(contract);
+    let payload_json = serde_json::to_string(&payload)
+        .map_err(|_| StockBorrowError::new(StockBorrowErrorCode::InvalidInput, "snapshot"))?;
+    Ok(ContractSnapshotDto {
+        schema_version: STOCK_BORROW_SCHEMA_VERSION,
+        contract: payload,
+        state_hash: contract_snapshot_hash(&payload_json)?,
+    })
+}
+
+pub(crate) fn contract_from_snapshot_document(
+    document: ContractSnapshotDto,
+) -> Result<StockBorrowContractV1, StockBorrowError> {
+    if document.schema_version != STOCK_BORROW_SCHEMA_VERSION {
+        return Err(StockBorrowError::new(
+            StockBorrowErrorCode::InvalidInput,
+            "snapshot.schemaVersion",
+        ));
+    }
+    let payload_json = serde_json::to_string(&document.contract)
+        .map_err(|_| StockBorrowError::new(StockBorrowErrorCode::InvalidInput, "snapshot"))?;
+    if contract_snapshot_hash(&payload_json)? != document.state_hash {
+        return Err(StockBorrowError::new(
+            StockBorrowErrorCode::ContractMismatch,
+            "snapshot.stateHash",
+        ));
+    }
+    let contract = contract_from_dto(document.contract)?;
+    validate_contract_snapshot(&contract)?;
+    Ok(contract)
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct ContractSnapshotDto {
+pub(crate) struct ContractSnapshotDto {
     schema_version: u32,
     contract: ContractDto,
     state_hash: String,

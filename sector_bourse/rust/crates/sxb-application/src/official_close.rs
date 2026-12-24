@@ -35,7 +35,10 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::sync::Arc;
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_market::LiquiditySnapshot;
 
 /// 当前官方收盘策略身份。
@@ -1034,6 +1037,32 @@ impl OfficialCloseHistoryV1 {
         Ok(decoded)
     }
 
+    /// 将官方收盘历史编码为版本化强类型二进制快照。
+    pub fn encode_binary(&self) -> Result<Vec<u8>, OfficialCloseErrorV1> {
+        self.validate()?;
+        encode_binary_snapshot(
+            BinarySnapshotKind::OfficialCloseHistory,
+            &OfficialCloseHistoryDocumentV1::from(self),
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| {
+            OfficialCloseErrorV1::new(format!("official close binary encode failed: {error}"))
+        })
+    }
+
+    /// 从版本化强类型二进制快照恢复官方收盘历史。
+    pub fn decode_binary(source: &[u8]) -> Result<Self, OfficialCloseErrorV1> {
+        let document: OfficialCloseHistoryDocumentV1 = decode_binary_snapshot(
+            BinarySnapshotKind::OfficialCloseHistory,
+            source,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| {
+            OfficialCloseErrorV1::new(format!("official close binary decode failed: {error}"))
+        })?;
+        decode_history_document(document)
+    }
+
     fn refresh_hash(&mut self) -> Result<(), OfficialCloseErrorV1> {
         self.state_hash = compute_state_hash_streaming(&self.observations, &self.snapshots)?;
         Ok(())
@@ -1161,6 +1190,12 @@ fn decode_canonical_inner(source: &str) -> Result<OfficialCloseHistoryV1, Offici
         serde_json::from_str(source).map_err(|error| {
             OfficialCloseErrorV1::new(format!("official close decode failed: {error}"))
         })?;
+    decode_history_document(document)
+}
+
+fn decode_history_document(
+    document: OfficialCloseHistoryDocumentV1,
+) -> Result<OfficialCloseHistoryV1, OfficialCloseErrorV1> {
     if document.schema_version != OFFICIAL_CLOSE_HISTORY_SCHEMA_VERSION
         || document.policy_id != OFFICIAL_CLOSE_POLICY_ID
         || document.policy_version != OFFICIAL_CLOSE_POLICY_VERSION

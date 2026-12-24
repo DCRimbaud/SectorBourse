@@ -1,21 +1,15 @@
 /*
- * 职责：把已观测游戏钱包编码为 ABI94 请求，并严格还原期初交易与组合 journal。
- * 边界：不生成 claim/intent/交易身份/分录或 journal；只做可用性前置校验、协议和 DTO 映射。
- * 失败语义：钱包不可用、Rust 拒绝、未知字段、类型错误或状态闭合失败时 fail closed。
+ * 职责：把已观测钱包映射为 ABI94 生成 typed 请求，并还原期初交易与 journal。
+ * 边界：不生成 claim/intent/交易身份/分录或 journal；只做前置校验、协议与 DTO 映射。
+ * 失败语义：钱包不可用、Rust 拒绝、缺失结果或状态闭合失败时 fail closed。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
+import java.util.function.Function;
 import org.sectorbourse.bootstrap.runtime.OpeningBalanceBootstrapPortV1;
 import org.sectorbourse.bootstrap.runtime.OpeningBalanceBootstrapResultV1;
 import org.sectorbourse.contracts.ledger.AccountCode;
@@ -26,36 +20,42 @@ import org.sectorbourse.contracts.ledger.LedgerTransactionKind;
 import org.sectorbourse.contracts.ledger.Money;
 import org.sectorbourse.contracts.opening.OpeningBalanceClaimApplyStatusV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp094PrepareOpeningBalanceBootstrapRequestV1T;
+import sxb.protocol.SxbOp094PrepareOpeningBalanceBootstrapResultV1T;
+import sxb.protocol.SxbOpeningBalanceBootstrapBootstrapViewV1T;
+import sxb.protocol.SxbOpeningBalanceBootstrapTransactionViewV1T;
 
 /** 期初余额 bootstrap 的 Starsector Rust ABI94 端口。 */
 public final class StarsectorOpeningBalanceBootstrapPortV1
     implements OpeningBalanceBootstrapPortV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESPONSE_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "diagnosticCode", "result")));
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(Arrays.asList("claimStatus", "transaction", "journalText")));
-  private static final Set<String> TRANSACTION_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "transactionId",
-                  "accountId",
-                  "idempotencyKey",
-                  "amountMinorUnits",
-                  "sourceBusinessKey")));
-
   /** 生产单例。 */
   public static final StarsectorOpeningBalanceBootstrapPortV1 INSTANCE =
       new StarsectorOpeningBalanceBootstrapPortV1(
-          SectorBourseNativeBridge::prepareOpeningBalanceBootstrap);
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PREPARE_OPENING_BALANCE_BOOTSTRAP,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.LOAD,
+                  "opening-balance:"
+                      + request.getLineageId()
+                      + ":"
+                      + request.getOpeningBasisId()
+                      + ":"
+                      + request.getAccountId()
+                      + ":"
+                      + request.getSourceEvidenceHash()
+                      + ":"
+                      + request.getGameDay()));
 
-  private final UnaryOperator<String> nativeCall;
+  private final Function<SxbOp094PrepareOpeningBalanceBootstrapRequestV1T, ResponseEnvelopeV1T>
+      nativeCall;
 
-  StarsectorOpeningBalanceBootstrapPortV1(UnaryOperator<String> nativeCall) {
+  StarsectorOpeningBalanceBootstrapPortV1(
+      Function<SxbOp094PrepareOpeningBalanceBootstrapRequestV1T, ResponseEnvelopeV1T> nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
@@ -70,69 +70,37 @@ public final class StarsectorOpeningBalanceBootstrapPortV1
     if (!wallet.isObserved() || !wallet.gameDay().isPresent()) {
       throw new IllegalArgumentException("opening bootstrap requires an observed wallet and day");
     }
-    String request;
+    SxbOp094PrepareOpeningBalanceBootstrapRequestV1T request =
+        new SxbOp094PrepareOpeningBalanceBootstrapRequestV1T();
+    request.setLineageId(lineageId);
+    request.setOpeningBasisId(openingBasisId);
+    request.setAccountId(accountId);
+    request.setWalletMinorUnits(wallet.requireMinorUnits());
+    request.setSourceEvidenceHash(wallet.sourceHash());
+    request.setGameDay(wallet.gameDay().getAsLong());
+    ResponseEnvelopeV1T response;
     try {
-      Map<String, Object> values = new LinkedHashMap<String, Object>();
-      values.put("lineageId", lineageId);
-      values.put("openingBasisId", openingBasisId);
-      values.put("accountId", accountId);
-      values.put("walletMinorUnits", Long.valueOf(wallet.requireMinorUnits()));
-      values.put("sourceEvidenceHash", wallet.sourceHash());
-      values.put("gameDay", Long.valueOf(wallet.gameDay().getAsLong()));
-      request = LiveRuntimeJsonWriteV1.write(values);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("opening balance request encoding failed", failure);
-    }
-    String response;
-    try {
-      response = nativeCall.apply(request);
+      response =
+          Objects.requireNonNull(nativeCall.apply(request), "opening balance bootstrap response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("opening balance bootstrap native call failed", failure);
     }
-    return parseResponse(response);
+    return mapResponse(response);
   }
 
-  static OpeningBalanceBootstrapResultV1 parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("opening balance bootstrap response is null");
+  static OpeningBalanceBootstrapResultV1 mapResponse(ResponseEnvelopeV1T response) {
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String code = diagnosticCode(response);
+      throw new IllegalArgumentException(code);
     }
-    final Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "opening balance bootstrap response is not strict JSON", failure);
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PREPARED);
+    SxbOp094PrepareOpeningBalanceBootstrapResultV1T envelope =
+        GeneratedLiveOperationBindingsV1.requireResultOp094(response);
+    SxbOpeningBalanceBootstrapBootstrapViewV1T result = envelope.getResult();
+    if (result == null) {
+      throw new IllegalStateException("opening balance bootstrap result is missing");
     }
-    if (!root.keySet().equals(RESPONSE_FIELDS)) {
-      throw new IllegalStateException(
-          "opening balance bootstrap response fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("opening balance bootstrap schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    Object resultValue = root.get("result");
-    if ("INVALID_INPUT".equals(status)) {
-      if (resultValue != null
-          || !(diagnostic instanceof String)
-          || ((String) diagnostic).trim().isEmpty()) {
-        throw new IllegalStateException("opening balance bootstrap failure payload is not closed");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if (!"PREPARED".equals(status) || diagnostic != null || !(resultValue instanceof Map)) {
-      throw new IllegalStateException("opening balance bootstrap success payload is invalid");
-    }
-    return parseResult((Map<?, ?>) resultValue);
-  }
-
-  private static OpeningBalanceBootstrapResultV1 parseResult(Map<?, ?> result) {
-    if (!result.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("opening balance bootstrap result fields are not canonical");
-    }
-    String statusText = requireText(result.get("claimStatus"), "claimStatus");
+    String statusText = requireText(result.getClaimStatus(), "claimStatus");
     OpeningBalanceClaimApplyStatusV1 claimStatus;
     if ("POSTED".equals(statusText)) {
       claimStatus = OpeningBalanceClaimApplyStatusV1.POSTED;
@@ -141,36 +109,33 @@ public final class StarsectorOpeningBalanceBootstrapPortV1
     } else {
       throw new IllegalStateException("opening balance claim status is unsupported");
     }
-    String journalText = requireText(result.get("journalText"), "journalText");
-    Object transactionValue = result.get("transaction");
+    String journalText = requireText(result.getJournalText(), "journalText");
+    SxbOpeningBalanceBootstrapTransactionViewV1T transaction = result.getTransaction();
     List<LedgerTransaction> transactions = new ArrayList<LedgerTransaction>(1);
     if (claimStatus == OpeningBalanceClaimApplyStatusV1.POSTED) {
-      if (!(transactionValue instanceof Map)) {
+      if (transaction == null) {
         throw new IllegalStateException("POSTED opening balance requires a transaction");
       }
-      transactions.add(parseTransaction((Map<?, ?>) transactionValue));
-    } else if (transactionValue != null) {
+      transactions.add(mapTransaction(transaction));
+    } else if (transaction != null) {
       throw new IllegalStateException("POSTED_ZERO opening balance cannot carry a transaction");
     }
     return new OpeningBalanceBootstrapResultV1(claimStatus, transactions, journalText);
   }
 
-  private static LedgerTransaction parseTransaction(Map<?, ?> transaction) {
-    if (!transaction.keySet().equals(TRANSACTION_FIELDS)) {
-      throw new IllegalStateException("opening balance transaction fields are not canonical");
-    }
+  private static LedgerTransaction mapTransaction(
+      SxbOpeningBalanceBootstrapTransactionViewV1T transaction) {
     try {
-      Money amount =
-          Money.ofMinorUnits(requireLong(transaction.get("amountMinorUnits"), "amountMinorUnits"));
+      Money amount = Money.ofMinorUnits(transaction.getAmountMinorUnits());
       return new LedgerTransaction(
-          requireText(transaction.get("transactionId"), "transactionId"),
-          requireText(transaction.get("accountId"), "accountId"),
-          requireText(transaction.get("idempotencyKey"), "idempotencyKey"),
+          requireText(transaction.getTransactionId(), "transactionId"),
+          requireText(transaction.getAccountId(), "accountId"),
+          requireText(transaction.getIdempotencyKey(), "idempotencyKey"),
           0L,
           LedgerTransactionKind.OPENING_BALANCE,
           LedgerStatus.COMMITTED,
           null,
-          requireText(transaction.get("sourceBusinessKey"), "sourceBusinessKey"),
+          requireText(transaction.getSourceBusinessKey(), "sourceBusinessKey"),
           Arrays.asList(
               LedgerPosting.debit(AccountCode.CASH_FREE, amount),
               LedgerPosting.credit(AccountCode.EXTERNAL_FLEET, amount)));
@@ -180,17 +145,18 @@ public final class StarsectorOpeningBalanceBootstrapPortV1
     }
   }
 
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
-      throw new IllegalStateException("opening balance bootstrap " + label + " is invalid");
+  private static String diagnosticCode(ResponseEnvelopeV1T response) {
+    String code = response.getDiagnosticCode();
+    if (code == null || code.trim().isEmpty()) {
+      throw new IllegalStateException("opening balance rejection has no diagnostic");
     }
-    return (String) value;
+    return code;
   }
 
-  private static long requireLong(Object value, String label) {
-    if (!(value instanceof Long)) {
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException("opening balance bootstrap " + label + " is invalid");
     }
-    return ((Long) value).longValue();
+    return value;
   }
 }

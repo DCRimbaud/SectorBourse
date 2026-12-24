@@ -21,12 +21,21 @@ import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.testfixtures.ParticipantTestContextFactoryV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp141ProjectParticipantDerivedTickRequestV1T;
+import sxb.protocol.SxbOp141ProjectParticipantDerivedTickResultV1T;
+import sxb.protocol.SxbParticipantDerivedTickDerivedTickResultViewV1T;
+import sxb.protocol.SxbParticipantDerivedTickFlowMetricsViewV1T;
 
 class StarsectorParticipantDerivedTickProjectionV1Test {
   @Test
   void projectsFrozenVectorAndRebuildsEveryClosedField() {
     ParticipantMarketContextV1 context = fixedContext();
-    AtomicReference<String> capturedRequest = new AtomicReference<String>();
+    AtomicReference<SxbOp141ProjectParticipantDerivedTickRequestV1T> capturedRequest =
+        new AtomicReference<SxbOp141ProjectParticipantDerivedTickRequestV1T>();
     StarsectorParticipantDerivedTickProjectionV1 port =
         new StarsectorParticipantDerivedTickProjectionV1(
             request -> {
@@ -38,18 +47,34 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
         port.projectWithContextPayload(
                 Optional.of(context), repeat('5'), repeat('6'), 1_000_000L, 2L)
             .get();
-    String firstRequest = capturedRequest.get();
+    SxbOp141ProjectParticipantDerivedTickRequestV1T firstRequest = capturedRequest.get();
     StarsectorParticipantDerivedTickProjectionV1.ResultV1 second =
         port.projectWithContextPayload(
                 Optional.of(context), repeat('5'), repeat('6'), 1_000_000L, 2L)
             .get();
 
-    assertEquals(firstRequest, capturedRequest.get());
-    assertTrue(firstRequest.contains("\"participantContextPayload\":\"SXB-PMC-1:"));
-    assertTrue(firstRequest.contains("\"marketBaseSnapshotHash\":\"" + repeat('5') + "\""));
-    assertTrue(firstRequest.contains("\"previousLiquiditySnapshotHash\":\"" + repeat('6') + "\""));
-    assertTrue(firstRequest.contains("\"syntheticActivityUnits\":1000000"));
-    assertTrue(firstRequest.contains("\"tick\":2"));
+    SxbOp141ProjectParticipantDerivedTickRequestV1T secondRequest = capturedRequest.get();
+    assertEquals(
+        firstRequest.getHasParticipantContextPayload(),
+        secondRequest.getHasParticipantContextPayload());
+    assertEquals(
+        firstRequest.getParticipantContextPayloadIsNull(),
+        secondRequest.getParticipantContextPayloadIsNull());
+    assertEquals(
+        firstRequest.getParticipantContextPayload(), secondRequest.getParticipantContextPayload());
+    assertEquals(
+        firstRequest.getMarketBaseSnapshotHash(), secondRequest.getMarketBaseSnapshotHash());
+    assertEquals(
+        firstRequest.getPreviousLiquiditySnapshotHash(),
+        secondRequest.getPreviousLiquiditySnapshotHash());
+    assertEquals(
+        firstRequest.getSyntheticActivityUnits(), secondRequest.getSyntheticActivityUnits());
+    assertEquals(firstRequest.getTick(), secondRequest.getTick());
+    assertTrue(firstRequest.getParticipantContextPayload().startsWith("SXB-PMC-1:"));
+    assertEquals(repeat('5'), firstRequest.getMarketBaseSnapshotHash());
+    assertEquals(repeat('6'), firstRequest.getPreviousLiquiditySnapshotHash());
+    assertEquals(1_000_000L, firstRequest.getSyntheticActivityUnits());
+    assertEquals(2L, firstRequest.getTick());
 
     assertEquals(1, first.activeSourceCount());
     assertTrue(first.eventApplied());
@@ -85,7 +110,8 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
   @Test
   void unavailableAndMalformedResponsesFailClosed() {
     ParticipantMarketContextV1 context = fixedContext();
-    AtomicReference<String> capturedRequest = new AtomicReference<String>();
+    AtomicReference<SxbOp141ProjectParticipantDerivedTickRequestV1T> capturedRequest =
+        new AtomicReference<SxbOp141ProjectParticipantDerivedTickRequestV1T>();
     StarsectorParticipantDerivedTickProjectionV1 unavailable =
         new StarsectorParticipantDerivedTickProjectionV1(
             request -> {
@@ -96,7 +122,7 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
         unavailable.projectWithContextPayload(
             Optional.empty(), repeat('5'), repeat('6'), 1_000_000L, 2L);
     assertFalse(empty.isPresent());
-    assertTrue(capturedRequest.get().contains("\"participantContextPayload\":null"));
+    assertTrue(capturedRequest.get().getParticipantContextPayloadIsNull());
 
     StarsectorParticipantDerivedTickProjectionV1 overflow =
         new StarsectorParticipantDerivedTickProjectionV1(
@@ -108,7 +134,13 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
                 Optional.of(context), repeat('5'), repeat('6'), 1_000_000L, 2L));
 
     StarsectorParticipantDerivedTickProjectionV1 malformed =
-        new StarsectorParticipantDerivedTickProjectionV1(request -> "{}");
+        new StarsectorParticipantDerivedTickProjectionV1(
+            request ->
+                GeneratedLiveOperationBindingsV1.response(
+                    LiveOperation.PROJECT_PARTICIPANT_DERIVED_TICK,
+                    LiveStatus.PROJECTED,
+                    null,
+                    new SxbOp141ProjectParticipantDerivedTickResultV1T()));
     assertThrows(
         IllegalStateException.class,
         () ->
@@ -117,11 +149,15 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
 
     StarsectorParticipantDerivedTickProjectionV1 hashMismatch =
         new StarsectorParticipantDerivedTickProjectionV1(
-            request ->
-                projectedResponse()
-                    .replace(
-                        "01bec2549d753c1ced89b97dd8bd58160bb5e15c0a11adcd2c83aa902e02035e",
-                        "0000000000000000000000000000000000000000000000000000000000000000"));
+            request -> {
+              ResponseEnvelopeV1T response = projectedResponse();
+              response
+                  .getHighResult()
+                  .asSxbOp141ProjectParticipantDerivedTickResultV1()
+                  .getResult()
+                  .setCoverageHash(repeat('0'));
+              return response;
+            });
     assertThrows(
         IllegalStateException.class,
         () ->
@@ -150,36 +186,53 @@ class StarsectorParticipantDerivedTickProjectionV1Test {
         "equity:a", 10L, Collections.singletonList(signal));
   }
 
-  private static String unavailableResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"UNAVAILABLE\",\"diagnosticCode\":null,\"result\":null}";
+  private static ResponseEnvelopeV1T unavailableResponse() {
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.PROJECT_PARTICIPANT_DERIVED_TICK,
+        LiveStatus.UNAVAILABLE,
+        null,
+        new SxbOp141ProjectParticipantDerivedTickResultV1T());
   }
 
-  private static String invalidResponse(String diagnosticCode) {
-    return "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\""
-        + diagnosticCode
-        + "\",\"result\":null}";
+  private static ResponseEnvelopeV1T invalidResponse(String diagnosticCode) {
+    ResponseEnvelopeV1T response =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.PROJECT_PARTICIPANT_DERIVED_TICK,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp141ProjectParticipantDerivedTickResultV1T());
+    response.setDiagnosticCode(diagnosticCode);
+    return response;
   }
 
-  private static String projectedResponse() {
-    return "{\"schemaVersion\":1,\"status\":\"PROJECTED\",\"diagnosticCode\":null,\"result\":{"
-        + "\"tickInputId\":\"derived-02bc6258c32abd9d53451f5b-2\","
-        + "\"activeSourceCount\":1,"
-        + "\"eventApplied\":true,"
-        + "\"flowMetrics\":{"
-        + "\"retailFlowPpm\":-55068,"
-        + "\"institutionFlowPpm\":-14272,"
-        + "\"factionFlowPpm\":0,"
-        + "\"retailParticipationPpm\":297247,"
-        + "\"institutionParticipationPpm\":399287,"
-        + "\"factionParticipationPpm\":100000,"
-        + "\"flowPressureBps\":-100000,"
-        + "\"attentionPpm\":160395,"
-        + "\"liquidityStressPpm\":80582,"
-        + "\"coverageId\":\"coverage-61be5f4873d7-2\","
-        + "\"eventInputCount\":1},"
-        + "\"coverageHash\":\"01bec2549d753c1ced89b97dd8bd58160bb5e15c0a11adcd2c83aa902e02035e\","
-        + "\"observationHash\":\"f5f7d8a298a38d5e5ab251a31ba0ad4f39c67168f3b098d3eac5b25a70dd17da\","
-        + "\"liquidityInputHash\":\"019ef2cd072e0d4ca876a001e95677511d4444e344acfc5162094726cf723e11\"}}";
+  private static ResponseEnvelopeV1T projectedResponse() {
+    SxbParticipantDerivedTickFlowMetricsViewV1T metrics =
+        new SxbParticipantDerivedTickFlowMetricsViewV1T();
+    metrics.setRetailFlowPpm(-55_068L);
+    metrics.setInstitutionFlowPpm(-14_272L);
+    metrics.setFactionFlowPpm(0L);
+    metrics.setRetailParticipationPpm(297_247L);
+    metrics.setInstitutionParticipationPpm(399_287L);
+    metrics.setFactionParticipationPpm(100_000L);
+    metrics.setFlowPressureBps(-100_000L);
+    metrics.setAttentionPpm(160_395L);
+    metrics.setLiquidityStressPpm(80_582L);
+    metrics.setCoverageId("coverage-61be5f4873d7-2");
+    metrics.setEventInputCount(1L);
+    SxbParticipantDerivedTickDerivedTickResultViewV1T view =
+        new SxbParticipantDerivedTickDerivedTickResultViewV1T();
+    view.setTickInputId("derived-02bc6258c32abd9d53451f5b-2");
+    view.setActiveSourceCount(1L);
+    view.setEventApplied(true);
+    view.setFlowMetrics(metrics);
+    view.setCoverageHash("01bec2549d753c1ced89b97dd8bd58160bb5e15c0a11adcd2c83aa902e02035e");
+    view.setObservationHash("f5f7d8a298a38d5e5ab251a31ba0ad4f39c67168f3b098d3eac5b25a70dd17da");
+    view.setLiquidityInputHash("019ef2cd072e0d4ca876a001e95677511d4444e344acfc5162094726cf723e11");
+    SxbOp141ProjectParticipantDerivedTickResultV1T result =
+        new SxbOp141ProjectParticipantDerivedTickResultV1T();
+    result.setResult(view);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.PROJECT_PARTICIPANT_DERIVED_TICK, LiveStatus.PROJECTED, null, result);
   }
 
   private static String repeat(char value) {

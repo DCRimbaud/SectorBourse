@@ -96,4 +96,3 @@ public final class ProtocolEnvelope extends com.google.flatbuffers.Table {
       _body);
   }
 }
-

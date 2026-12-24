@@ -19,6 +19,14 @@ use sha2::{Digest, Sha256};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
+mod binary_snapshot;
+
+pub use binary_snapshot::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotError, BinarySnapshotKind,
+    BINARY_SNAPSHOT_FORMAT_VERSION, BINARY_SNAPSHOT_HEADER_BYTES,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
+
 /// 规范编码失败。
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CanonicalError {

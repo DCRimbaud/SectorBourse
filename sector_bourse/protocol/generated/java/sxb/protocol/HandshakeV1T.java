@@ -66,4 +66,3 @@ public class HandshakeV1T {
     this.protocolFingerprint = null;
   }
 }
-

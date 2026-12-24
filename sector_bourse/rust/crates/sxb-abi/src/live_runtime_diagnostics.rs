@@ -41,15 +41,19 @@ use sxb_incident::{
 };
 use sxb_incident_store::{StdFileSystem, StorePolicy};
 
+#[cfg(test)]
 use crate::live_runtime_handle::LiveDispatchOutcome;
+use crate::live_runtime_handle::LiveFailure;
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 const DIAGNOSTIC_ABI_VERSION: u32 = 147;
 const OPEN_STATUS: &str = "OPENED";
 const CAPTURE_STATUS: &str = "CAPTURED";
 const FLUSH_STATUS: &str = "FLUSHED";
 const CLOSE_STATUS: &str = "CLOSED";
+#[cfg(test)]
 const ERROR_STATUS: &str = "ERROR";
 
 static NEXT_HANDLE_ID: AtomicU64 = AtomicU64::new(1);
@@ -80,6 +84,7 @@ impl DiagnosticFailure {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg(test)]
 struct DiagnosticEnvelope {
     status: &'static str,
     diagnostic_code: Option<&'static str>,
@@ -88,6 +93,7 @@ struct DiagnosticEnvelope {
     result: Option<serde_json::Value>,
 }
 
+#[cfg(test)]
 impl DiagnosticEnvelope {
     fn success(status: &'static str, handle_id: u64, result: serde_json::Value) -> Self {
         Self {
@@ -160,11 +166,328 @@ struct FlushRequest {
     schema_version: u32,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct OpenDiagnosticSessionResult {
+    pub(super) session_id: String,
+    pub(super) root_path: String,
+    pub(super) store_max_files: u64,
+    pub(super) store_max_bytes: u64,
+    pub(super) flight_capacity: u64,
+    pub(super) action_ring_capacity: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DiagnosticFlightSnapshotView {
+    pub(super) capacity: u64,
+    pub(super) retained_count: u64,
+    pub(super) accepted_count: String,
+    pub(super) dropped_count: String,
+    pub(super) encoded_bytes: u64,
+    pub(super) sha256: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CaptureDiagnosticIncidentResult {
+    pub(super) incident_id: String,
+    pub(super) occurrence_count: u64,
+    pub(super) first_seen_unix_millis: u64,
+    pub(super) last_seen_unix_millis: u64,
+    pub(super) store_sequence: u64,
+    pub(super) evicted_sequences: Vec<u64>,
+    pub(super) store_records: u64,
+    pub(super) flight_accepted_count: String,
+    pub(super) flight_dropped_count: String,
+    pub(super) flight_retained_count: u64,
+    pub(super) flight_anomalies: u64,
+    pub(super) flight_snapshot: Option<DiagnosticFlightSnapshotView>,
+    pub(super) snapshot_error_code: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FlushDiagnosticSessionResult {
+    pub(super) store_healthy: bool,
+    pub(super) store_error_code: Option<String>,
+    pub(super) store_records: u64,
+    pub(super) recovery_required: bool,
+    pub(super) flight_snapshot: Option<DiagnosticFlightSnapshotView>,
+    pub(super) flight_snapshot_binary: Option<Vec<u8>>,
+    pub(super) snapshot_error_code: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CloseDiagnosticSessionResult {}
+
+fn live_failure(failure: DiagnosticFailure) -> LiveFailure {
+    LiveFailure::diagnostic(failure.code, failure.message)
+}
+
+fn wire_u64(value: usize) -> Result<u64, LiveFailure> {
+    u64::try_from(value)
+        .map_err(|_| LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "diagnostic counter exceeds u64"))
+}
+
+fn snapshot_model(
+    publication: &FlightSnapshotPublicationV1,
+) -> Result<DiagnosticFlightSnapshotView, LiveFailure> {
+    Ok(DiagnosticFlightSnapshotView {
+        capacity: wire_u64(publication.capacity)?,
+        retained_count: wire_u64(publication.retained_count)?,
+        accepted_count: publication.accepted_count.to_string(),
+        dropped_count: publication.dropped_count.to_string(),
+        encoded_bytes: publication.encoded_bytes,
+        sha256: publication.sha256_hex.clone(),
+    })
+}
+
+fn capture_model(
+    receipt: &DiagnosticIncidentReceiptV1,
+) -> Result<CaptureDiagnosticIncidentResult, LiveFailure> {
+    Ok(CaptureDiagnosticIncidentResult {
+        incident_id: receipt.incident_id.clone(),
+        occurrence_count: receipt.occurrence_count,
+        first_seen_unix_millis: receipt.first_seen_unix_millis,
+        last_seen_unix_millis: receipt.last_seen_unix_millis,
+        store_sequence: receipt.store_sequence,
+        evicted_sequences: receipt.evicted_sequences.clone(),
+        store_records: wire_u64(receipt.store_records)?,
+        flight_accepted_count: receipt.boundary.accepted_count.to_string(),
+        flight_dropped_count: receipt.boundary.dropped_count.to_string(),
+        flight_retained_count: wire_u64(receipt.boundary.retained_count)?,
+        flight_anomalies: u64::from(receipt.boundary.anomalies.bits()),
+        flight_snapshot: receipt
+            .flight_snapshot
+            .as_ref()
+            .map(snapshot_model)
+            .transpose()?,
+        snapshot_error_code: receipt.snapshot_error_code.map(str::to_owned),
+    })
+}
+
+fn decode_flight_hex(value: &str) -> Result<Vec<u8>, LiveFailure> {
+    let bytes = value.as_bytes();
+    if !bytes.chunks_exact(2).remainder().is_empty() {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DIAG-FLIGHT",
+            "flight snapshot hexadecimal payload has odd length",
+        ));
+    }
+    let mut decoded = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks_exact(2) {
+        let high = hex_nibble(pair[0]).ok_or_else(|| {
+            LiveFailure::diagnostic(
+                "SXB-DIAG-FLIGHT",
+                "flight snapshot hexadecimal payload is invalid",
+            )
+        })?;
+        let low = hex_nibble(pair[1]).ok_or_else(|| {
+            LiveFailure::diagnostic(
+                "SXB-DIAG-FLIGHT",
+                "flight snapshot hexadecimal payload is invalid",
+            )
+        })?;
+        decoded.push((high << 4) | low);
+    }
+    Ok(decoded)
+}
+
+fn flush_model(
+    report: &DiagnosticFlushReportV1,
+) -> Result<FlushDiagnosticSessionResult, LiveFailure> {
+    let flight_snapshot_binary = report
+        .flight_snapshot_hex
+        .as_deref()
+        .map(decode_flight_hex)
+        .transpose()?;
+    Ok(FlushDiagnosticSessionResult {
+        store_healthy: report.store_healthy,
+        store_error_code: report.store_error_code.map(str::to_owned),
+        store_records: wire_u64(report.store_records)?,
+        recovery_required: report.recovery_required,
+        flight_snapshot: report
+            .flight_snapshot
+            .as_ref()
+            .map(snapshot_model)
+            .transpose()?,
+        flight_snapshot_binary,
+        snapshot_error_code: report.snapshot_error_code.map(str::to_owned),
+    })
+}
+
+fn op_144_open_diagnostic_session_direct_typed(
+    handle_id: u64,
+    request: OpenRequest,
+) -> Result<(Option<u64>, &'static str, OpenDiagnosticSessionResult), LiveFailure> {
+    if handle_id != 0 {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DIAG-REQUEST",
+            "diagnostic session open requires handleId 0",
+        ));
+    }
+    if request.schema_version != SCHEMA_VERSION {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DIAG-VERSION",
+            "diagnostic schema version is unsupported",
+        ));
+    }
+    let environment = environment_for(&request.game_version, &request.locale, &request.mod_version)
+        .map_err(live_failure)?;
+    let config_context = config_for(request.developer_mode).map_err(live_failure)?;
+    let policy =
+        StorePolicy::new(DIAGNOSTIC_STORE_FILES, DIAGNOSTIC_STORE_BYTES).map_err(|_| {
+            LiveFailure::diagnostic(
+                "SXB-DIAG-STORE-POLICY",
+                "diagnostic store policy is invalid",
+            )
+        })?;
+    let root = PathBuf::from(request.root_path);
+    let session_id = request.session_id;
+    let config = DiagnosticSessionConfigV1 {
+        session_id: session_id.clone(),
+        root: root.clone(),
+        policy,
+        flight_capacity: DIAGNOSTIC_FLIGHT_CAPACITY,
+        action_ring_capacity: DIAGNOSTIC_ACTION_RING_CAPACITY,
+        history_capacity: DIAGNOSTIC_INCIDENT_HISTORY,
+        environment,
+        config: Some(config_context),
+    };
+    let session = DiagnosticSession::open(StdFileSystem, StdFileSystem, config)
+        .map_err(|error| live_failure(failure_from_session(error)))?;
+    let handle_id = next_handle_id().map_err(live_failure)?;
+    lock_registry().insert(
+        handle_id,
+        HandleSlot::Open(Box::new(DiagnosticHandleEntry {
+            owner: thread::current().id(),
+            origin: Instant::now(),
+            session,
+        })),
+    );
+    let result = OpenDiagnosticSessionResult {
+        session_id,
+        root_path: root.to_string_lossy().into_owned(),
+        store_max_files: wire_u64(DIAGNOSTIC_STORE_FILES)?,
+        store_max_bytes: DIAGNOSTIC_STORE_BYTES,
+        flight_capacity: wire_u64(DIAGNOSTIC_FLIGHT_CAPACITY)?,
+        action_ring_capacity: u64::from(DIAGNOSTIC_ACTION_RING_CAPACITY),
+    };
+    Ok((Some(handle_id), OPEN_STATUS, result))
+}
+
+fn op_145_capture_diagnostic_incident_direct_typed(
+    handle_id: u64,
+    request: CaptureRequest,
+) -> Result<(Option<u64>, &'static str, CaptureDiagnosticIncidentResult), LiveFailure> {
+    if request.schema_version != SCHEMA_VERSION {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DIAG-VERSION",
+            "diagnostic schema version is unsupported",
+        ));
+    }
+    let boundary = boundary_from_wire(&request.boundary).ok_or_else(|| {
+        LiveFailure::diagnostic("SXB-DIAG-INPUT", "diagnostic boundary is invalid")
+    })?;
+    let severity = severity_from_wire(&request.severity).ok_or_else(|| {
+        LiveFailure::diagnostic("SXB-DIAG-INPUT", "diagnostic severity is invalid")
+    })?;
+    let recoverability = recoverability_from_wire(&request.recoverability).ok_or_else(|| {
+        LiveFailure::diagnostic("SXB-DIAG-INPUT", "diagnostic recoverability is invalid")
+    })?;
+    let state_effect = state_effect_from_wire(&request.business_state_effect).ok_or_else(|| {
+        LiveFailure::diagnostic("SXB-DIAG-INPUT", "diagnostic state effect is invalid")
+    })?;
+    let attempt_id = format!("attempt-{}", request.attempt_number);
+    let receipt = with_handle(handle_id, |entry| {
+        let now_tick = monotonic_tick_for(entry);
+        let now_millis = unix_millis_now();
+        let boundary_input = DiagnosticBoundaryInputV1 {
+            kind: RecordKind::Incident,
+            started_tick: now_tick,
+            finished_tick: now_tick,
+            generation: 0,
+            sequence: 0,
+            game_day: 0,
+            tick: 0,
+            ledger_tick: 0,
+            state_hash: [0; 32],
+            operation_id: request.operation_id.as_deref(),
+            attempt_id: Some(attempt_id.as_str()),
+            attempt_number: request.attempt_number,
+            action: request.action.as_str(),
+            outcome_code: Some(request.outcome_code.as_str()),
+            summary: request.summary.as_str(),
+            at_unix_millis: now_millis,
+            action_boundary: boundary,
+            action_phase: ActionPhase::Failed,
+        };
+        let incident_input = DiagnosticIncidentInputV1 {
+            incident_id: None,
+            incident_key: request.incident_key.as_str(),
+            reason_code: request.reason_code.as_str(),
+            player_message_key: request.player_message_key.as_str(),
+            severity,
+            recoverability,
+            business_state_effect: state_effect,
+            operation_id: request.operation_id.as_deref(),
+            attempt_number: request.attempt_number,
+            retryable: request.retryable,
+            idempotent_replay: request.idempotent_replay,
+            same_operation_id_required: request.same_operation_id_required,
+            summary: request.summary.as_str(),
+            at_unix_millis: now_millis,
+        };
+        entry
+            .session
+            .capture_incident(boundary_input, incident_input)
+            .map_err(failure_from_session)
+    })
+    .map_err(live_failure)?;
+    Ok((Some(handle_id), CAPTURE_STATUS, capture_model(&receipt)?))
+}
+
+fn op_146_flush_diagnostic_session_direct_typed(
+    handle_id: u64,
+    request: FlushRequest,
+) -> Result<(Option<u64>, &'static str, FlushDiagnosticSessionResult), LiveFailure> {
+    if request.schema_version != SCHEMA_VERSION {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DIAG-VERSION",
+            "diagnostic schema version is unsupported",
+        ));
+    }
+    let report = with_handle(handle_id, |entry| Ok(entry.session.flush())).map_err(live_failure)?;
+    Ok((Some(handle_id), FLUSH_STATUS, flush_model(&report)?))
+}
+
+fn op_147_close_diagnostic_session_direct_typed(
+    handle_id: u64,
+    request: FlushRequest,
+) -> Result<(Option<u64>, &'static str, CloseDiagnosticSessionResult), LiveFailure> {
+    if request.schema_version != SCHEMA_VERSION {
+        return Err(LiveFailure::diagnostic(
+            "SXB-DIAG-VERSION",
+            "diagnostic schema version is unsupported",
+        ));
+    }
+    close_handle(handle_id).map_err(live_failure)?;
+    Ok((
+        Some(handle_id),
+        CLOSE_STATUS,
+        CloseDiagnosticSessionResult {},
+    ))
+}
+
 /// 打开一个新的会话独占诊断句柄。
+#[cfg(test)]
 pub(crate) fn open(source: &str) -> String {
     serialize(open_inner(source))
 }
 
+#[cfg(test)]
 fn open_inner(source: &str) -> DiagnosticEnvelope {
     if source.len() > MAX_REQUEST_BYTES {
         return DiagnosticEnvelope::error(
@@ -254,10 +577,12 @@ fn open_inner(source: &str) -> DiagnosticEnvelope {
 }
 
 /// 记录一条 Java 宿主导出的故障 incident。
+#[cfg(test)]
 pub(crate) fn capture(handle_id: u64, source: &str) -> String {
     serialize(capture_inner(handle_id, source))
 }
 
+#[cfg(test)]
 fn capture_inner(handle_id: u64, source: &str) -> DiagnosticEnvelope {
     if source.len() > MAX_REQUEST_BYTES {
         return DiagnosticEnvelope::error(
@@ -373,10 +698,12 @@ fn capture_inner(handle_id: u64, source: &str) -> DiagnosticEnvelope {
 }
 
 /// 显式恢复持久化并返回可离线解析的完整 flight 快照。
+#[cfg(test)]
 pub(crate) fn flush(handle_id: u64, source: &str) -> String {
     serialize(flush_inner(handle_id, source))
 }
 
+#[cfg(test)]
 fn flush_inner(handle_id: u64, source: &str) -> DiagnosticEnvelope {
     if source.len() > MAX_REQUEST_BYTES {
         return DiagnosticEnvelope::error(
@@ -411,10 +738,12 @@ fn flush_inner(handle_id: u64, source: &str) -> DiagnosticEnvelope {
 }
 
 /// 关闭当前诊断句柄并永久留下关闭墓碑。
+#[cfg(test)]
 pub(crate) fn close(handle_id: u64, source: &str) -> String {
     serialize(close_inner(handle_id, source))
 }
 
+#[cfg(test)]
 fn close_inner(handle_id: u64, source: &str) -> DiagnosticEnvelope {
     if source.len() > MAX_REQUEST_BYTES {
         return DiagnosticEnvelope::error(
@@ -447,6 +776,7 @@ fn close_inner(handle_id: u64, source: &str) -> DiagnosticEnvelope {
 }
 
 /// 返回当前诊断句柄的 owner 单调 tick；句柄关闭或忙碌时返回空。
+#[cfg(test)]
 pub(crate) fn monotonic_tick(handle_id: u64) -> Option<u64> {
     let registry = lock_registry();
     let entry = match registry.get(&handle_id) {
@@ -457,6 +787,7 @@ pub(crate) fn monotonic_tick(handle_id: u64) -> Option<u64> {
 }
 
 /// 在 live 请求完成后记录有界边界和错误 incident。
+#[cfg(test)]
 pub(crate) fn record_live_dispatch(
     diagnostics_handle_id: Option<u64>,
     live_handle_id: u64,
@@ -689,6 +1020,7 @@ fn failure_from_code(code: &'static str) -> DiagnosticFailure {
     DiagnosticFailure::new(code, message)
 }
 
+#[cfg(test)]
 fn capture_result_json(receipt: &DiagnosticIncidentReceiptV1) -> serde_json::Value {
     serde_json::json!({
         "incidentId": receipt.incident_id,
@@ -707,6 +1039,7 @@ fn capture_result_json(receipt: &DiagnosticIncidentReceiptV1) -> serde_json::Val
     })
 }
 
+#[cfg(test)]
 fn flush_result_json(report: &DiagnosticFlushReportV1) -> serde_json::Value {
     serde_json::json!({
         "storeHealthy": report.store_healthy,
@@ -719,6 +1052,7 @@ fn flush_result_json(report: &DiagnosticFlushReportV1) -> serde_json::Value {
     })
 }
 
+#[cfg(test)]
 fn snapshot_json(publication: &FlightSnapshotPublicationV1) -> serde_json::Value {
     serde_json::json!({
         "capacity": publication.capacity,
@@ -772,6 +1106,7 @@ fn state_effect_from_wire(value: &str) -> Option<BusinessStateEffect> {
     }
 }
 
+#[cfg(test)]
 fn action_boundary_for_origin(origin: &str) -> ActionBoundary {
     match origin {
         "UI_CLICK" => ActionBoundary::UiInput,
@@ -783,6 +1118,7 @@ fn action_boundary_for_origin(origin: &str) -> ActionBoundary {
     }
 }
 
+#[cfg(test)]
 fn action_name(operation: i32) -> &'static str {
     match operation {
         0 | 1 | 120 | 121 => "runtime.lifecycle",
@@ -800,6 +1136,7 @@ fn action_name(operation: i32) -> &'static str {
     }
 }
 
+#[cfg(test)]
 fn decode_state_hash(value: &str) -> [u8; 32] {
     let text = value.as_bytes();
     if text.len() != 64 {
@@ -826,6 +1163,7 @@ fn hex_nibble(value: u8) -> Option<u8> {
     }
 }
 
+#[cfg(test)]
 fn generation_fingerprint(value: &str) -> u64 {
     if let Ok(parsed) = value.parse::<u64>() {
         return parsed;
@@ -846,6 +1184,7 @@ fn unix_millis_now() -> u64 {
         })
 }
 
+#[cfg(test)]
 fn serialize(envelope: DiagnosticEnvelope) -> String {
     match serde_json::to_string(&envelope) {
         Ok(output) => output,
@@ -997,6 +1336,13 @@ fn close_handle(handle_id: u64) -> Result<(), DiagnosticFailure> {
 fn monotonic_tick_for(entry: &DiagnosticHandleEntry) -> u64 {
     u64::try_from(entry.origin.elapsed().as_nanos()).unwrap_or(u64::MAX)
 }
+
+// @sxb-wire-bindings-begin live_runtime_diagnostics.rs
+#[path = "wire_generated/live_runtime_diagnostics.rs"]
+mod _sxb_wire_generated_live_runtime_diagnostics;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_diagnostics::*;
+// @sxb-wire-bindings-end live_runtime_diagnostics.rs
 
 #[cfg(test)]
 mod tests {

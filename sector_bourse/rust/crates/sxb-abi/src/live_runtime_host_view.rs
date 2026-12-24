@@ -8,21 +8,25 @@
 //!
 //! 最近修改：2026-12-21
 
-use super::account_snapshot::LifecycleMarketRequest;
-use super::{
-    attach_observation, fence, guarded, parse_request, run_handle, HandleEntry, LiveFailure,
-    LiveHandleResponse, Observation,
-};
+use super::account_snapshot::{AccountSnapshotResult as AccountViewResult, LifecycleMarketRequest};
+use super::attach_observation;
+use super::order_snapshot::OrderSnapshotResult as OrderViewResult;
+use super::risk::RiskReadResult;
+use super::{fence, run_handle, HandleEntry, LiveFailure, Observation};
+#[cfg(test)]
+use super::{guarded, parse_request, LiveHandleResponse};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 use sxb_corporate::{
-    encode_company_day_snapshot, encode_company_lifecycle_snapshot,
-    encode_dividend_runtime_snapshot, encode_industry_disruption_ledger, InstrumentLifecycle,
+    encode_company_day_snapshot_binary, encode_company_lifecycle_snapshot_binary,
+    encode_dividend_runtime_snapshot_binary, encode_industry_disruption_ledger_binary,
+    InstrumentLifecycle,
 };
-use sxb_funds::encode_fund_runtime_snapshot;
+use sxb_funds::encode_fund_runtime_snapshot_binary;
 use sxb_market::LiquiditySnapshot;
-use sxb_products::{encode_commodity_quotes, encode_product_catalog};
-use sxb_settlement::{encode_termination_event_snapshot, encode_termination_store_snapshot};
+use sxb_products::{encode_commodity_quotes_binary, encode_product_catalog_binary};
+use sxb_settlement::{
+    encode_termination_event_snapshot_binary, encode_termination_store_snapshot_binary,
+};
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -39,7 +43,7 @@ struct HostViewRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostObservationView {
+pub(super) struct HostObservationView {
     sequence: u64,
     generation: String,
     day_id: u64,
@@ -51,7 +55,53 @@ struct HostObservationView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostQuoteView {
+pub(super) struct HostViewResultModel {
+    pub(super) schema_version: u32,
+    pub(super) observation: HostObservationView,
+    pub(super) market: HostObservationMarketView,
+    pub(super) account: AccountViewResult,
+    pub(super) orders: OrderViewResult,
+    pub(super) risk: HostObservationRiskView,
+    pub(super) side_domains: HostObservationSideDomainsView,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostObservationMarketView {
+    pub(super) primary_instrument_id: Option<String>,
+    pub(super) day_id: u64,
+    pub(super) tick: u64,
+    pub(super) ledger_tick: u64,
+    pub(super) quotes: Vec<HostQuoteView>,
+    pub(super) tick_consumed: std::collections::BTreeMap<String, u64>,
+    pub(super) day_consumed: std::collections::BTreeMap<String, u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostObservationRiskView {
+    pub(super) available: bool,
+    pub(super) view: RiskReadResult,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostObservationSideDomainsView {
+    pub(super) product_catalog: SideDomainView,
+    pub(super) product_quotes: SideDomainView,
+    pub(super) fund_runtime: SideDomainView,
+    pub(super) dividend_runtime: SideDomainView,
+    pub(super) campaign_start_configuration: SideDomainView,
+    pub(super) company_lifecycle: SideDomainView,
+    pub(super) company_day: SideDomainView,
+    pub(super) industry_disruption: SideDomainView,
+    pub(super) termination_events: SideDomainView,
+    pub(super) termination_store: SideDomainView,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostQuoteView {
     schema_version: u32,
     canonical_encoding_version: u32,
     instrument_id: String,
@@ -130,7 +180,7 @@ impl From<&LiquiditySnapshot> for HostQuoteView {
 pub(super) struct SideDomainView {
     pub(super) status: &'static str,
     pub(super) state_hash: Option<String>,
-    pub(super) snapshot_json: Option<String>,
+    pub(super) snapshot_binary: Option<Vec<u8>>,
     pub(super) item_count: Option<usize>,
     pub(super) reason_code: Option<&'static str>,
 }
@@ -140,7 +190,7 @@ impl SideDomainView {
         Self {
             status: "UNBOUND",
             state_hash: None,
-            snapshot_json: None,
+            snapshot_binary: None,
             item_count: None,
             reason_code: Some(reason_code),
         }
@@ -154,7 +204,7 @@ impl SideDomainView {
         Self {
             status: "UNAVAILABLE",
             state_hash,
-            snapshot_json: None,
+            snapshot_binary: None,
             item_count,
             reason_code: Some(reason_code),
         }
@@ -163,20 +213,21 @@ impl SideDomainView {
     fn bound(
         status: &'static str,
         state_hash: String,
-        snapshot_json: String,
+        snapshot_binary: Vec<u8>,
         item_count: usize,
         reason_code: Option<&'static str>,
     ) -> Self {
         Self {
             status,
             state_hash: Some(state_hash),
-            snapshot_json: Some(snapshot_json),
+            snapshot_binary: Some(snapshot_binary),
             item_count: Some(item_count),
             reason_code,
         }
     }
 }
 
+#[cfg(test)]
 pub(super) fn committed_host_view(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -214,7 +265,11 @@ pub(super) fn committed_host_view(handle_id: u64, source: &str) -> String {
                 ));
             }
             let result = build_result(entry, &request, &observation)?;
-            Ok((observation, result))
+            let value = serde_json::to_value(result).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+            Ok((observation, value))
         }) {
             Ok((observation, result)) => LiveHandleResponse::success(
                 "COMMITTED_HOST_VIEW",
@@ -228,11 +283,51 @@ pub(super) fn committed_host_view(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn op_115_read_committed_host_view_live_typed(
+    handle_id: u64,
+    request: HostViewRequest,
+) -> Result<(Observation, &'static str, HostViewResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        if request.schema_version != SCHEMA_VERSION {
+            return Err(
+                LiveFailure::with_observation("SXB-LIVE-HOST-VIEW-REQUEST", observation)
+                    .diagnostic_with("schemaVersion must be 1"),
+            );
+        }
+        if request.expected_generation.is_some() != request.expected_sequence.is_some() {
+            return Err(
+                LiveFailure::with_observation("SXB-LIVE-HOST-VIEW-FENCE", observation)
+                    .diagnostic_with("expectedGeneration and expectedSequence must be paired"),
+            );
+        }
+        if let (Some(generation), Some(sequence)) = (
+            request.expected_generation.as_deref(),
+            request.expected_sequence,
+        ) {
+            fence(entry, generation, sequence, &observation)?;
+        }
+        if !entry
+            .committed
+            .runtime
+            .account_ids()
+            .contains(&request.account_id)
+        {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-ACCOUNT-UNKNOWN",
+                observation,
+            ));
+        }
+        let result = build_result(entry, &request, &observation)?;
+        Ok((observation, "COMMITTED_HOST_VIEW", result))
+    })
+}
+
 fn build_result(
     entry: &HandleEntry,
     request: &HostViewRequest,
     observation: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<HostViewResultModel, LiveFailure> {
     let runtime = &entry.committed.runtime;
     let market = entry.committed.market.view();
     let runtime_snapshot = runtime
@@ -268,33 +363,40 @@ fn build_result(
         industry_disruption,
         lifecycle_markets,
     } = company_domain_views(entry, market, observation);
-    let account = super::account_snapshot::committed_account_json(
+    let account = super::account_snapshot::committed_account_result(
         runtime,
         market,
         &request.account_id,
         lifecycle_markets,
         observation,
     )?;
-    let orders = super::order_snapshot::committed_order_json(
+    let orders = super::order_snapshot::committed_order_result(
         runtime,
         market,
         &request.account_id,
         observation,
     )?;
     let (risk_available, risk) =
-        super::risk::committed_risk_json(runtime, market, &request.account_id, observation)?;
+        super::risk::committed_risk_result(runtime, market, &request.account_id, observation)?;
     let product_catalog = product_catalog_view(entry);
     let product_quotes = product_quotes_view(entry, market);
     let fund_runtime = fund_runtime_view(entry, market);
     let dividend_runtime = dividend_runtime_view(entry, market);
     let campaign_start_configuration = match entry.committed.campaign_start_configuration.as_ref() {
-        Some(configuration) => SideDomainView::bound(
-            "AVAILABLE",
-            configuration.state_hash().to_owned(),
-            configuration.canonical_json().to_owned(),
-            1,
-            None,
-        ),
+        Some(configuration) => match configuration.encode_binary() {
+            Ok(snapshot_binary) => SideDomainView::bound(
+                "AVAILABLE",
+                configuration.state_hash().to_owned(),
+                snapshot_binary,
+                1,
+                None,
+            ),
+            Err(_) => SideDomainView::unavailable(
+                Some(configuration.state_hash().to_owned()),
+                "SIDE_DOMAIN_SNAPSHOT_UNAVAILABLE",
+                Some(1),
+            ),
+        },
         None => SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND"),
     };
     let termination_events = termination_events_view(entry);
@@ -317,9 +419,9 @@ fn build_result(
                 .map_err(|error| runtime_failure(error, observation))
         })
         .collect::<Result<std::collections::BTreeMap<_, _>, _>>()?;
-    Ok(json!({
-        "schemaVersion": SCHEMA_VERSION,
-        "observation": HostObservationView {
+    Ok(HostViewResultModel {
+        schema_version: SCHEMA_VERSION,
+        observation: HostObservationView {
             sequence: observation.sequence,
             generation: observation.generation.clone(),
             day_id: observation.day_id,
@@ -328,34 +430,34 @@ fn build_result(
             state_hash: observation.state_hash.clone(),
             runtime_state_hash: runtime_snapshot.state_hash().to_owned(),
         },
-        "market": {
-            "primaryInstrumentId": entry.committed.primary_instrument_id.as_deref(),
-            "dayId": observation.day_id,
-            "tick": observation.tick,
-            "ledgerTick": observation.ledger_tick,
-            "quotes": quotes,
-            "tickConsumed": tick_consumed,
-            "dayConsumed": day_consumed,
+        market: HostObservationMarketView {
+            primary_instrument_id: entry.committed.primary_instrument_id.clone(),
+            day_id: observation.day_id,
+            tick: observation.tick,
+            ledger_tick: observation.ledger_tick,
+            quotes,
+            tick_consumed,
+            day_consumed,
         },
-        "account": account,
-        "orders": orders,
-        "risk": {
-            "available": risk_available,
-            "view": risk,
+        account,
+        orders,
+        risk: HostObservationRiskView {
+            available: risk_available,
+            view: risk,
         },
-        "sideDomains": {
-            "productCatalog": product_catalog,
-            "productQuotes": product_quotes,
-            "fundRuntime": fund_runtime,
-            "dividendRuntime": dividend_runtime,
-            "campaignStartConfiguration": campaign_start_configuration,
-            "companyLifecycle": company_lifecycle,
-            "companyDay": company_day,
-            "industryDisruption": industry_disruption,
-            "terminationEvents": termination_events,
-            "terminationStore": termination_store,
+        side_domains: HostObservationSideDomainsView {
+            product_catalog,
+            product_quotes,
+            fund_runtime,
+            dividend_runtime,
+            campaign_start_configuration,
+            company_lifecycle,
+            company_day,
+            industry_disruption,
+            termination_events,
+            termination_store,
         },
-    }))
+    })
 }
 
 pub(super) struct CompanyDomainViews {
@@ -403,9 +505,9 @@ pub(super) fn company_domain_views(
     };
     let lifecycle = day_snapshot.lifecycle();
     let shutdown_baseline = day_snapshot.shutdown_baseline();
-    let lifecycle_encoded = encode_company_lifecycle_snapshot(lifecycle).ok();
-    let day_encoded = encode_company_day_snapshot(&day_snapshot).ok();
-    let baseline_encoded = encode_industry_disruption_ledger(shutdown_baseline).ok();
+    let lifecycle_encoded = encode_company_lifecycle_snapshot_binary(lifecycle).ok();
+    let day_encoded = encode_company_day_snapshot_binary(&day_snapshot).ok();
+    let baseline_encoded = encode_industry_disruption_ledger_binary(shutdown_baseline).ok();
     let lifecycle_item_count = lifecycle.states().len();
     let lifecycle_status = if lifecycle.states().is_empty()
         && lifecycle.events().is_empty()
@@ -541,7 +643,7 @@ fn product_catalog_view(entry: &HandleEntry) -> SideDomainView {
     let Some(shared) = entry.committed.product_catalog.as_deref() else {
         return SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND");
     };
-    let encoded = match encode_product_catalog(shared.snapshot.catalog()) {
+    let encoded = match encode_product_catalog_binary(shared.snapshot.catalog()) {
         Ok(encoded) => encoded,
         Err(_) => {
             return SideDomainView::unavailable(
@@ -578,7 +680,7 @@ fn product_quotes_view(
     let Some(shared) = entry.committed.product_quotes.as_deref() else {
         return SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND");
     };
-    let encoded = match encode_commodity_quotes(&shared.snapshot) {
+    let encoded = match encode_commodity_quotes_binary(&shared.snapshot) {
         Ok(encoded) => encoded,
         Err(_) => {
             return SideDomainView::unavailable(
@@ -622,7 +724,7 @@ fn fund_runtime_view(
     let Some(shared) = entry.committed.fund_runtime.as_deref() else {
         return SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND");
     };
-    let encoded = match encode_fund_runtime_snapshot(&shared.owner) {
+    let encoded = match encode_fund_runtime_snapshot_binary(&shared.owner) {
         Ok(encoded) => encoded,
         Err(_) => {
             return SideDomainView::unavailable(
@@ -668,7 +770,7 @@ fn dividend_runtime_view(
     let Some(shared) = entry.committed.dividend_runtime.as_deref() else {
         return SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND");
     };
-    let encoded = match encode_dividend_runtime_snapshot(&shared.owner) {
+    let encoded = match encode_dividend_runtime_snapshot_binary(&shared.owner) {
         Ok(encoded) => encoded,
         Err(_) => {
             return SideDomainView::unavailable(
@@ -710,7 +812,7 @@ fn termination_events_view(entry: &HandleEntry) -> SideDomainView {
     let Some(shared) = entry.committed.termination_events.as_deref() else {
         return SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND");
     };
-    let encoded = match encode_termination_event_snapshot(&shared.snapshot) {
+    let encoded = match encode_termination_event_snapshot_binary(&shared.snapshot) {
         Ok(encoded) => encoded,
         Err(_) => {
             return SideDomainView::unavailable(
@@ -739,7 +841,7 @@ fn termination_store_view(entry: &HandleEntry) -> SideDomainView {
         return SideDomainView::unbound("OPTIONAL_SIDE_DOMAIN_NOT_BOUND");
     };
     let snapshot = shared.workflow.store_snapshot();
-    let encoded = match encode_termination_store_snapshot(snapshot) {
+    let encoded = match encode_termination_store_snapshot_binary(snapshot) {
         Ok(encoded) => encoded,
         Err(_) => {
             return SideDomainView::unavailable(
@@ -798,24 +900,35 @@ fn market_failure(error: sxb_market::MarketError, observation: &Observation) -> 
         .diagnostic_with(error.to_string())
 }
 
+// @sxb-wire-bindings-begin live_runtime_host_view.rs
+#[path = "wire_generated/live_runtime_host_view.rs"]
+mod _sxb_wire_generated_live_runtime_host_view;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_host_view::*;
+// @sxb-wire-bindings-end live_runtime_host_view.rs
+
 #[cfg(test)]
 mod tests {
     use super::super::super::{
         dispatch_live_runtime_buffer_operation, LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
         LIVE_BUFFER_OPERATION_COMPANY_LIFECYCLE_COMMAND,
         LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT,
-        LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW, LIVE_BUFFER_OPERATION_RESTORE,
+        LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW,
         LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
     };
     use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
     use serde_json::{json, Value};
     use std::sync::MutexGuard;
+    use sxb_application::{
+        resolve_company_settings, resolve_market_runtime_settings, CampaignStartConfigurationV1,
+        CompanySettingsInputV1, MarketRuntimeSettingsInputV1,
+    };
     use sxb_corporate::{
-        encode_company_catalog, encode_company_lifecycle_snapshot, CompanyCatalogV1,
+        encode_company_catalog_binary, encode_company_lifecycle_snapshot_binary, CompanyCatalogV1,
         CompanyLifecycleSnapshotV1,
     };
     use sxb_settlement::{
-        encode_termination_event_snapshot, encode_termination_store_snapshot,
+        encode_termination_event_snapshot_binary, encode_termination_store_snapshot_binary,
         TerminationEventSnapshotV1, TerminationStoreSnapshotV1,
     };
 
@@ -954,15 +1067,15 @@ mod tests {
         });
         if with_side_domains {
             value["sideDomains"] = json!({
-                "companyCatalogJson": encode_company_catalog(&CompanyCatalogV1::empty())
+                "companyCatalogSnapshot": encode_company_catalog_binary(&CompanyCatalogV1::empty())
                     .expect("company catalog"),
-                "companyLifecycleJson": encode_company_lifecycle_snapshot(
+                "companyLifecycleSnapshot": encode_company_lifecycle_snapshot_binary(
                     &CompanyLifecycleSnapshotV1::empty().expect("company lifecycle")
                 ).expect("company lifecycle encoding"),
-                "terminationEventsJson": encode_termination_event_snapshot(
+                "terminationEventsSnapshot": encode_termination_event_snapshot_binary(
                     &TerminationEventSnapshotV1::empty().expect("termination events")
                 ).expect("termination event encoding"),
-                "terminationStoreJson": encode_termination_store_snapshot(
+                "terminationStoreSnapshot": encode_termination_store_snapshot_binary(
                     &TerminationStoreSnapshotV1::empty().expect("termination store")
                 ).expect("termination store encoding")
             });
@@ -984,7 +1097,7 @@ mod tests {
         let mut request = bootstrap_request(false);
         request["sideDomains"] = json!({
             "companyDayInitialization": {
-                "catalogJson": encode_company_catalog(&CompanyCatalogV1::empty())
+                "catalogSnapshot": encode_company_catalog_binary(&CompanyCatalogV1::empty())
                     .expect("company catalog"),
                 "batch": {
                     "scanId": "initial-scan-1",
@@ -1049,10 +1162,10 @@ mod tests {
                     "disrupted": true
                 }]
             },
-            "terminationEventsJson": encode_termination_event_snapshot(
+            "terminationEventsSnapshot": encode_termination_event_snapshot_binary(
                 &TerminationEventSnapshotV1::empty().expect("termination events")
             ).expect("termination event encoding"),
-            "terminationStoreJson": encode_termination_store_snapshot(
+            "terminationStoreSnapshot": encode_termination_store_snapshot_binary(
                 &TerminationStoreSnapshotV1::empty().expect("termination store")
             ).expect("termination store encoding"),
             "productCatalogInitialization": {
@@ -1177,7 +1290,7 @@ mod tests {
             result["sideDomains"]["terminationStore"]["status"],
             "UNBOUND"
         );
-        assert!(result["sideDomains"]["companyLifecycle"]["snapshotJson"].is_null());
+        assert!(result["sideDomains"]["companyLifecycle"]["snapshotBinary"].is_null());
         assert_eq!(response(&super::super::close(handle))?["status"], "CLOSED");
         Ok(())
     }
@@ -1202,14 +1315,14 @@ mod tests {
         assert_eq!(sides["companyDay"]["status"], "EMPTY");
         assert_eq!(sides["terminationEvents"]["status"], "EMPTY");
         assert_eq!(sides["terminationStore"]["status"], "EMPTY");
-        assert!(sides["companyLifecycle"]["snapshotJson"].is_string());
-        assert!(sides["companyDay"]["snapshotJson"].is_string());
+        assert!(sides["companyLifecycle"]["snapshotBinary"].is_array());
+        assert!(sides["companyDay"]["snapshotBinary"].is_array());
         assert_eq!(sides["productCatalog"]["status"], "UNBOUND");
         assert_eq!(sides["productQuotes"]["status"], "UNBOUND");
         assert_eq!(sides["fundRuntime"]["status"], "UNBOUND");
         assert_eq!(sides["dividendRuntime"]["status"], "UNBOUND");
         assert_eq!(sides["industryDisruption"]["status"], "EMPTY");
-        assert!(sides["industryDisruption"]["snapshotJson"].is_string());
+        assert!(sides["industryDisruption"]["snapshotBinary"].is_array());
         assert!(sides["productCatalog"]["stateHash"].is_null());
         assert_eq!(response(&super::super::close(handle))?["status"], "CLOSED");
         Ok(())
@@ -1235,7 +1348,7 @@ mod tests {
 
         let mut unpaired = bootstrap_request(false);
         unpaired["sideDomains"] = json!({
-            "terminationEventsJson": encode_termination_event_snapshot(
+            "terminationEventsSnapshot": encode_termination_event_snapshot_binary(
                 &TerminationEventSnapshotV1::empty()?
             )?
         });
@@ -1352,7 +1465,7 @@ mod tests {
                 "expectedSequence": 0,
                 "kind": "INSTALL_SNAPSHOT",
                 "snapshot": CompanyLifecycleSnapshotWireV1::from(&empty_lifecycle),
-                "catalogJson": encode_company_catalog(&CompanyCatalogV1::empty())?
+                "catalogSnapshot": encode_company_catalog_binary(&CompanyCatalogV1::empty())?
             })
             .to_string(),
         )?;
@@ -1393,11 +1506,15 @@ mod tests {
             &bootstrap_request(true).to_string(),
         )?;
         let handle = handle_id(&bootstrapped)?;
-        let snapshot = response(&super::super::snapshot(handle))?;
-        let metadata = &snapshot["result"];
-        let restore = super::super::committed_restore_request_from_snapshot(&snapshot)
-            .map_err(|error| error.to_string())?;
-        let restored = dispatch(0, LIVE_BUFFER_OPERATION_RESTORE, &restore)?;
+        let exported = dispatch(handle, LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT, "")?;
+        let snapshot_text = exported["result"]["singleKeySnapshot"]
+            .as_str()
+            .ok_or("singleKeySnapshot is missing")?;
+        let restored = dispatch(
+            0,
+            LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+            snapshot_text,
+        )?;
         assert_eq!(restored["status"], "RESTORED", "{restored}");
         assert_eq!(restored["stateHash"], bootstrapped["stateHash"]);
         let restored_handle = handle_id(&restored)?;
@@ -1413,14 +1530,31 @@ mod tests {
             "EMPTY"
         );
 
-        let tampered = restore.replacen(
-            metadata["committedStateHash"]
-                .as_str()
-                .ok_or("committed hash missing")?,
-            &"0".repeat(64),
-            1,
-        );
-        let rejected = dispatch(0, LIVE_BUFFER_OPERATION_RESTORE, &tampered)?;
+        let decoded_snapshot = sxb_snapshot_vnext::decode_single_key_snapshot_text(snapshot_text)?;
+        let committed_hash = exported["result"]["committedStateHash"]
+            .as_str()
+            .ok_or("committed hash missing")?;
+        let hash_offset = decoded_snapshot
+            .state()
+            .windows(committed_hash.len())
+            .position(|window| window == committed_hash.as_bytes())
+            .ok_or("committed hash is missing from snapshot state")?;
+        let mut tampered_state = decoded_snapshot.state().to_vec();
+        tampered_state[hash_offset] = if tampered_state[hash_offset] == b'0' {
+            b'1'
+        } else {
+            b'0'
+        };
+        let build_id = exported["result"]["buildId"]
+            .as_str()
+            .ok_or("snapshot buildId is missing")?;
+        let tampered =
+            sxb_snapshot_vnext::encode_single_key_snapshot_string(build_id, &tampered_state)?;
+        let rejected = dispatch(
+            0,
+            LIVE_BUFFER_OPERATION_RESTORE_COMMITTED_SNAPSHOT,
+            &tampered,
+        )?;
         assert_eq!(rejected["status"], "ERROR");
         assert!(rejected["handleId"].is_null());
         assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-CANONICAL");
@@ -1473,8 +1607,8 @@ mod tests {
             "terminationStore",
         ] {
             assert!(
-                sides[domain]["snapshotJson"].is_string(),
-                "{domain} snapshotJson missing: {sides}"
+                sides[domain]["snapshotBinary"].is_array(),
+                "{domain} snapshotBinary missing: {sides}"
             );
         }
 
@@ -1516,30 +1650,24 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let _guard = test_guard();
         let mut request = initial_side_domains_request();
-        request["campaignStartConfiguration"] = json!({
-            "schemaVersion": 1,
-            "ticksPerDay": 1,
-            "boardLotSize": 1,
-            "bootstrapSharesOutstandingUnits": 1000000,
-            "bootstrapFallbackPriceRaw": 10000,
-            "multiInstrumentEnabled": true,
-            "maximumInstrumentCount": 4,
-            "companyProjectionPolicy": {
-                "policyVersion": "npc-equity-operating-company-v2",
-                "eligibleRoles": ["PRODUCTIVE", "PROCESSING", "SERVICES"],
-                "eligibleKinds": ["INDUSTRY"],
-                "allowPlayerOwned": true,
-                "allowNonFunctional": false,
-                "allowBuilding": false,
-                "allowUpgrading": false,
-                "policyHash": "1".repeat(64)
-            },
-            "valuationPolicyVersion": "valuation-v1",
-            "minimumMarketCapCredits": 100,
-            "maximumMarketCapCredits": 1000000,
-            "valuationPolicyHash": "2".repeat(64),
-            "configurationHash": "88a03ba6234979110947afd1a4ae8bfab3c4899bbabb4b4152a138f1af3eebed"
-        });
+        let market_policy = resolve_market_runtime_settings(&MarketRuntimeSettingsInputV1 {
+            multi_instrument_enabled: Some(true),
+            maximum_instrument_count: Some(4),
+            ticks_per_day: Some(1),
+            board_lot_size: Some(1),
+            ..MarketRuntimeSettingsInputV1::default()
+        })
+        .policy;
+        let company_policy = resolve_company_settings(&CompanySettingsInputV1 {
+            bootstrap_shares_outstanding_units: Some(1_000_000),
+            bootstrap_fallback_price_credits: Some(1.0),
+            ..CompanySettingsInputV1::default()
+        })
+        .map_err(|error| format!("company settings failed: {error}"))?;
+        let configuration =
+            CampaignStartConfigurationV1::from_resolved_settings(&market_policy, &company_policy)?;
+        let expected_hash = configuration.configuration_hash().to_owned();
+        request["campaignStartConfigurationSnapshot"] = json!(configuration.encode_binary()?);
         let bootstrapped = dispatch(
             0,
             LIVE_BUFFER_OPERATION_BOOTSTRAP_HOST_RUNTIME,
@@ -1560,15 +1688,9 @@ mod tests {
             Some(64),
             "{view}"
         );
-        let frozen_document: Value = serde_json::from_str(
-            frozen["snapshotJson"]
-                .as_str()
-                .ok_or("campaign start configuration snapshot missing")?,
-        )?;
-        assert_eq!(
-            frozen_document["configurationHash"],
-            "88a03ba6234979110947afd1a4ae8bfab3c4899bbabb4b4152a138f1af3eebed"
-        );
+        let frozen_snapshot: Vec<u8> = serde_json::from_value(frozen["snapshotBinary"].clone())?;
+        let frozen_configuration = CampaignStartConfigurationV1::decode_binary(&frozen_snapshot)?;
+        assert_eq!(frozen_configuration.configuration_hash(), expected_hash);
 
         let exported = dispatch(handle, LIVE_BUFFER_OPERATION_EXPORT_COMMITTED_SNAPSHOT, "")?;
         assert_eq!(exported["status"], "COMMITTED_SNAPSHOT", "{exported}");
@@ -1595,23 +1717,8 @@ mod tests {
         );
         let snapshot = response(&super::super::snapshot(handle))?;
         assert!(
-            snapshot["result"]["campaignStartConfigurationJson"].is_string(),
+            snapshot["result"]["campaignStartConfigurationSnapshot"].is_array(),
             "{snapshot}"
-        );
-        let legacy_restore = super::super::committed_restore_request_from_snapshot(&snapshot)
-            .map_err(|error| error.to_string())?;
-        let legacy_restored = dispatch(0, LIVE_BUFFER_OPERATION_RESTORE, &legacy_restore)?;
-        assert_eq!(legacy_restored["status"], "RESTORED", "{legacy_restored}");
-        assert_eq!(legacy_restored["stateHash"], bootstrapped["stateHash"]);
-        let legacy_restored_handle = handle_id(&legacy_restored)?;
-        let legacy_view = dispatch(
-            legacy_restored_handle,
-            LIVE_BUFFER_OPERATION_READ_COMMITTED_HOST_VIEW,
-            &view_request(0),
-        )?;
-        assert_eq!(
-            legacy_view["result"]["sideDomains"]["campaignStartConfiguration"],
-            *frozen
         );
 
         request["ticksPerDay"] = json!(2);
@@ -1625,10 +1732,6 @@ mod tests {
 
         assert_eq!(
             response(&super::super::close(restored_handle))?["status"],
-            "CLOSED"
-        );
-        assert_eq!(
-            response(&super::super::close(legacy_restored_handle))?["status"],
             "CLOSED"
         );
         assert_eq!(response(&super::super::close(handle))?["status"], "CLOSED");

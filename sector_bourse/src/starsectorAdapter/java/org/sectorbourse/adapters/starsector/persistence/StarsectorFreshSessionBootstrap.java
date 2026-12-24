@@ -13,19 +13,13 @@ import com.fs.starfarer.api.campaign.SectorAPI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignStartSettings;
 import org.sectorbourse.adapters.starsector.StarsectorOrderSettings;
 import org.sectorbourse.adapters.starsector.market.StarsectorMarketDayOpenSource;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.observation.GameIndustryObservation;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
@@ -52,6 +46,15 @@ import org.sectorbourse.contracts.runtime.MarketRuntimeConfigurationV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
+import sxb.protocol.SxbHostRuntimeBootstrapAccountSeedDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapImpactPolicyDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapMarketConfigurationDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapMarketMetadataDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapPositionSeedDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapReservationPolicyDtoV1T;
+import sxb.protocol.SxbHostRuntimeBootstrapSideDomainsDtoV1T;
+import sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T;
 
 /** 使用活动 Starsector observation 准备唯一 ABI114 原始首日 bootstrap 请求。 */
 public final class StarsectorFreshSessionBootstrap {
@@ -130,8 +133,8 @@ public final class StarsectorFreshSessionBootstrap {
               + fallback.source().marketId()
               + ".");
     }
-    String companyDayInitializationJson =
-        economyObserver.assembleCompanyDayInitializationJson(
+    SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T companyDayInitialization =
+        economyObserver.assembleCompanyDayInitialization(
             economy, companyPolicy, companyCatalog, day, Optional.ofNullable(fallback));
     NpcEquityBootstrapPlanV1.SelectionV1 selected = equityPlan.primary();
     MarketRuntimeConfigurationV1 marketConfiguration =
@@ -145,7 +148,7 @@ public final class StarsectorFreshSessionBootstrap {
             sector, generation, campaignStartConfiguration, publicSignalAdapter);
     StarsectorMarketDayOpenSource.RawDayOpenPlanV1 rawPlan =
         initialDaySource.observeRawInitialDay(day, bootstrapMarkets);
-    Map<String, Object> request =
+    SxbOp114BootstrapHostRuntimeRequestV1T request =
         encodeRequest(
             runtimeId,
             generation,
@@ -155,17 +158,17 @@ public final class StarsectorFreshSessionBootstrap {
             marketConfiguration,
             orderCapacityPolicy,
             bootstrapMarkets,
-            rawPlan.dayJson(),
+            rawPlan.initialObservation(),
             wallet,
-            companyDayInitializationJson);
+            companyDayInitialization);
     return new FreshBootstrapPlanV1(
-        LiveRuntimeJsonWriteV1.write(request),
+        request,
         initialDaySource,
         campaignStartConfiguration,
         StockRiskPolicyV1.currentRetailDefault().policyId());
   }
 
-  private static Map<String, Object> encodeRequest(
+  private static SxbOp114BootstrapHostRuntimeRequestV1T encodeRequest(
       String runtimeId,
       GenerationId generation,
       long day,
@@ -174,108 +177,120 @@ public final class StarsectorFreshSessionBootstrap {
       MarketRuntimeConfigurationV1 marketConfiguration,
       OrderCapacityPolicyV1 orderCapacityPolicy,
       List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets,
-      String rawObservationJson,
+      sxb.protocol.SxbHostRuntimeBootstrapFirstDayObservationDtoV1T firstDayObservation,
       GameWalletObservation wallet,
-      String companyDayInitializationJson) {
-    Map<String, Object> request = new LinkedHashMap<String, Object>();
-    request.put("schemaVersion", Integer.valueOf(1));
-    request.put("runtimeId", runtimeId);
-    request.put("generation", generation.value());
-    request.put("dayId", Long.valueOf(day));
-    request.put("tick", Integer.valueOf(0));
-    request.put("ticksPerDay", Integer.valueOf(campaignStartConfiguration.ticksPerDay()));
-    request.put(
-        "maxActiveOrders", Long.valueOf(orderCapacityPolicy.maximumActiveOrdersPerAccount()));
-    request.put("primaryInstrumentId", primaryInstrumentId);
-    request.put("reservationPolicy", encodeReservationPolicy(reservationPolicy()));
-    request.put("impactPolicy", encodeImpactPolicy(impactPolicy()));
-    request.put("marketConfiguration", encodeMarketConfiguration(marketConfiguration));
-    request.put(
-        "campaignStartConfiguration",
-        StrictJson.parseObject(
-            StarsectorCampaignStartSettings.encodeFrozen(campaignStartConfiguration)));
-    request.put("markets", encodeMarkets(bootstrapMarkets));
-    request.put("firstDayObservation", StrictJson.parseObject(rawObservationJson));
-    request.put("accounts", encodeAccounts(wallet));
-    Map<String, Object> sideDomains = new LinkedHashMap<String, Object>();
-    sideDomains.put(
-        "companyDayInitialization",
-        StrictJson.parseObject(
-            Objects.requireNonNull(companyDayInitializationJson, "companyDayInitializationJson")));
-    request.put("sideDomains", sideDomains);
+      SxbHostRuntimeBootstrapCompanyDayInitializationDtoV1T companyDayInitialization) {
+    SxbOp114BootstrapHostRuntimeRequestV1T request = new SxbOp114BootstrapHostRuntimeRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setRuntimeId(runtimeId);
+    request.setGeneration(generation.value());
+    request.setDayId(day);
+    request.setTick(0L);
+    request.setTicksPerDay(campaignStartConfiguration.ticksPerDay());
+    request.setMaxActiveOrders(orderCapacityPolicy.maximumActiveOrdersPerAccount());
+    request.setPrimaryInstrumentId(primaryInstrumentId);
+    request.setReservationPolicy(encodeReservationPolicy(reservationPolicy()));
+    request.setImpactPolicy(encodeImpactPolicy(impactPolicy()));
+    request.setMarketConfiguration(encodeMarketConfiguration(marketConfiguration));
+    request.setMarkets(encodeMarkets(bootstrapMarkets));
+    request.setFirstDayObservation(
+        Objects.requireNonNull(firstDayObservation, "firstDayObservation"));
+    request.setAccounts(encodeAccounts(wallet));
+    SxbHostRuntimeBootstrapSideDomainsDtoV1T sideDomains =
+        new SxbHostRuntimeBootstrapSideDomainsDtoV1T();
+    sideDomains.setCompanyDayInitialization(
+        Objects.requireNonNull(companyDayInitialization, "companyDayInitialization"));
+    request.setSideDomains(sideDomains);
+    request.setCampaignStartConfigurationSnapshot(
+        toUnsignedInts(campaignStartConfiguration.canonicalSnapshot()));
     return request;
   }
 
-  private static List<Object> encodeMarkets(
+  private static SxbHostRuntimeBootstrapMarketMetadataDtoV1T[] encodeMarkets(
       List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets) {
-    List<Object> markets = new ArrayList<Object>(bootstrapMarkets.size());
-    for (NpcEquityBootstrapPlanV1.SelectionV1 selection : bootstrapMarkets) {
+    SxbHostRuntimeBootstrapMarketMetadataDtoV1T[] markets =
+        new SxbHostRuntimeBootstrapMarketMetadataDtoV1T[bootstrapMarkets.size()];
+    for (int index = 0; index < markets.length; index++) {
+      NpcEquityBootstrapPlanV1.SelectionV1 selection = bootstrapMarkets.get(index);
       InstrumentSpec spec = selection.instrument().instrumentSpec();
-      Map<String, Object> item = new LinkedHashMap<String, Object>();
-      item.put("instrumentId", spec.instrumentId());
-      item.put("instrumentKind", "STOCK");
-      item.put("code", spec.code());
-      item.put("lotSizeUnits", Long.valueOf(spec.lotSizeUnits().units()));
-      item.put("tickSizeRaw", Long.valueOf(spec.tickSize().raw()));
-      item.put("marginPolicyId", spec.marginPolicyId());
-      item.put("liquidityPolicyId", spec.liquidityPolicyId());
-      item.put("displayNameKey", spec.displayNameKey());
-      item.put("status", spec.status().name());
-      item.put(
-          "terminationPolicyId",
-          spec.terminationPolicyId().isPresent() ? spec.terminationPolicyId().get() : null);
-      item.put("frozenFallbackReferencePriceRaw", null);
-      item.put("volatilityState", "NORMAL");
-      item.put("eventTags", Collections.<String>emptyList());
-      item.put("instrumentAvailability", "TRADABLE");
-      markets.add(item);
+      SxbHostRuntimeBootstrapMarketMetadataDtoV1T item =
+          new SxbHostRuntimeBootstrapMarketMetadataDtoV1T();
+      item.setInstrumentId(spec.instrumentId());
+      item.setInstrumentKind("STOCK");
+      item.setCode(spec.code());
+      item.setLotSizeUnits(spec.lotSizeUnits().units());
+      item.setTickSizeRaw(spec.tickSize().raw());
+      item.setMarginPolicyId(spec.marginPolicyId());
+      item.setLiquidityPolicyId(spec.liquidityPolicyId());
+      item.setDisplayNameKey(spec.displayNameKey());
+      item.setStatus(spec.status().name());
+      item.setHasTerminationPolicyId(true);
+      item.setTerminationPolicyIdIsNull(!spec.terminationPolicyId().isPresent());
+      if (spec.terminationPolicyId().isPresent()) {
+        item.setTerminationPolicyId(spec.terminationPolicyId().get());
+      }
+      item.setHasFrozenFallbackReferencePriceRaw(true);
+      item.setFrozenFallbackReferencePriceRawIsNull(true);
+      item.setVolatilityState("NORMAL");
+      item.setEventTags(new String[0]);
+      item.setInstrumentAvailability("TRADABLE");
+      markets[index] = item;
     }
     return markets;
   }
 
-  private static Map<String, Object> encodeReservationPolicy(OrderReservationPolicyV1 policy) {
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("policyId", policy.policyId());
-    result.put("priceBufferBps", Long.valueOf(policy.priceBufferBps().minorUnits()));
-    result.put("impactBufferBps", Long.valueOf(policy.impactBufferBps().minorUnits()));
-    result.put("feeRateBps", Long.valueOf(policy.feeRateBps().minorUnits()));
-    result.put("minimumFeeMinorUnits", Long.valueOf(policy.minimumFee().minorUnits()));
+  private static SxbHostRuntimeBootstrapReservationPolicyDtoV1T encodeReservationPolicy(
+      OrderReservationPolicyV1 policy) {
+    SxbHostRuntimeBootstrapReservationPolicyDtoV1T result =
+        new SxbHostRuntimeBootstrapReservationPolicyDtoV1T();
+    result.setPolicyId(policy.policyId());
+    result.setPriceBufferBps(policy.priceBufferBps().minorUnits());
+    result.setImpactBufferBps(policy.impactBufferBps().minorUnits());
+    result.setFeeRateBps(policy.feeRateBps().minorUnits());
+    result.setMinimumFeeMinorUnits(policy.minimumFee().minorUnits());
     return result;
   }
 
-  private static Map<String, Object> encodeImpactPolicy(FillImpactTransitionPolicyV1 policy) {
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("pressureRetentionPpm", Long.valueOf(policy.pressureRetentionPpm().ppm()));
-    result.put(
-        "pressurePerTurnoverBps", Long.valueOf(policy.pressurePerTurnoverBps().minorUnits()));
-    result.put("playerPressureCapBps", Long.valueOf(policy.playerPressureCapBps().minorUnits()));
-    result.put(
-        "regimePressureTargetBps", Long.valueOf(policy.regimePressureTargetBps().minorUnits()));
-    result.put("mathAlgorithmVersion", policy.mathAlgorithmVersion());
+  private static SxbHostRuntimeBootstrapImpactPolicyDtoV1T encodeImpactPolicy(
+      FillImpactTransitionPolicyV1 policy) {
+    SxbHostRuntimeBootstrapImpactPolicyDtoV1T result =
+        new SxbHostRuntimeBootstrapImpactPolicyDtoV1T();
+    result.setPressureRetentionPpm(policy.pressureRetentionPpm().ppm());
+    result.setPressurePerTurnoverBps(policy.pressurePerTurnoverBps().minorUnits());
+    result.setPlayerPressureCapBps(policy.playerPressureCapBps().minorUnits());
+    result.setRegimePressureTargetBps(policy.regimePressureTargetBps().minorUnits());
+    result.setMathAlgorithmVersion(policy.mathAlgorithmVersion());
     return result;
   }
 
-  private static Map<String, Object> encodeMarketConfiguration(
+  private static SxbHostRuntimeBootstrapMarketConfigurationDtoV1T encodeMarketConfiguration(
       MarketRuntimeConfigurationV1 configuration) {
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("multiInstrumentEnabled", Boolean.valueOf(configuration.multiInstrumentEnabled()));
-    result.put("maximumInstrumentCount", Integer.valueOf(configuration.maximumInstrumentCount()));
-    result.put(
-        "synchronizedClockRequired", Boolean.valueOf(configuration.synchronizedClockRequired()));
-    result.put(
-        "dynamicInstrumentRegistrationEnabled",
-        Boolean.valueOf(configuration.dynamicInstrumentRegistrationEnabled()));
+    SxbHostRuntimeBootstrapMarketConfigurationDtoV1T result =
+        new SxbHostRuntimeBootstrapMarketConfigurationDtoV1T();
+    result.setMultiInstrumentEnabled(configuration.multiInstrumentEnabled());
+    result.setMaximumInstrumentCount(configuration.maximumInstrumentCount());
+    result.setSynchronizedClockRequired(configuration.synchronizedClockRequired());
+    result.setDynamicInstrumentRegistrationEnabled(
+        configuration.dynamicInstrumentRegistrationEnabled());
     return result;
   }
 
-  private static List<Object> encodeAccounts(GameWalletObservation wallet) {
-    Map<String, Object> account = new LinkedHashMap<String, Object>();
-    account.put("accountId", PLAYER_ACCOUNT_ID);
-    account.put("cashMinorUnits", Long.valueOf(wallet.requireMinorUnits()));
-    account.put("positions", Collections.<Object>emptyList());
-    List<Object> accounts = new ArrayList<Object>(1);
-    accounts.add(account);
-    return accounts;
+  private static SxbHostRuntimeBootstrapAccountSeedDtoV1T[] encodeAccounts(
+      GameWalletObservation wallet) {
+    SxbHostRuntimeBootstrapAccountSeedDtoV1T account =
+        new SxbHostRuntimeBootstrapAccountSeedDtoV1T();
+    account.setAccountId(PLAYER_ACCOUNT_ID);
+    account.setCashMinorUnits(wallet.requireMinorUnits());
+    account.setPositions(new SxbHostRuntimeBootstrapPositionSeedDtoV1T[0]);
+    return new SxbHostRuntimeBootstrapAccountSeedDtoV1T[] {account};
+  }
+
+  private static int[] toUnsignedInts(byte[] source) {
+    int[] output = new int[source.length];
+    for (int index = 0; index < source.length; index++) {
+      output[index] = source[index] & 0xff;
+    }
+    return output;
   }
 
   private static void logEconomyEvidence(GameEconomySnapshot economy) {
@@ -389,26 +404,26 @@ public final class StarsectorFreshSessionBootstrap {
 
   /** 可提交给 ABI114 的首日请求计划，不持有 handle 或业务状态。 */
   public static final class FreshBootstrapPlanV1 {
-    private final String requestJson;
+    private final SxbOp114BootstrapHostRuntimeRequestV1T request;
     private final StarsectorMarketDayOpenSource marketDayOpenSource;
     private final CampaignStartConfigurationV1 campaignStartConfiguration;
     private final String riskPolicyId;
 
     private FreshBootstrapPlanV1(
-        String requestJson,
+        SxbOp114BootstrapHostRuntimeRequestV1T request,
         StarsectorMarketDayOpenSource marketDayOpenSource,
         CampaignStartConfigurationV1 campaignStartConfiguration,
         String riskPolicyId) {
-      this.requestJson = Objects.requireNonNull(requestJson, "requestJson");
+      this.request = Objects.requireNonNull(request, "request");
       this.marketDayOpenSource = Objects.requireNonNull(marketDayOpenSource, "marketDayOpenSource");
       this.campaignStartConfiguration =
           Objects.requireNonNull(campaignStartConfiguration, "campaignStartConfiguration");
       this.riskPolicyId = Objects.requireNonNull(riskPolicyId, "riskPolicyId");
     }
 
-    /** 返回严格 ABI114 JSON。 */
-    public String requestJson() {
-      return requestJson;
+    /** 返回生成 typed ABI114 bootstrap 请求。 */
+    public SxbOp114BootstrapHostRuntimeRequestV1T request() {
+      return request;
     }
 
     /** 返回后续原始日开观察来源。 */

@@ -10,6 +10,7 @@ import java.util.Objects;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.modules.index.ProductIndexDefinitionPolicyV1;
 import org.sectorbourse.modules.index.ProductIndexDefinitionProjectionPortV1;
+import sxb.protocol.SxbProductIndexDefinitionPlannerReplacementBodyV1T;
 
 /** 公司生命周期到 canonical 产品指数定义替换请求的只读适配器。 */
 public final class StarsectorCompanyProductIndexAdapterV1 {
@@ -36,9 +37,10 @@ public final class StarsectorCompanyProductIndexAdapterV1 {
    * 生成严格指数定义替换请求体。
    *
    * @param companies 当前已提交公司生命周期状态
-   * @return 可直接交给 {@link LiveRuntimeClientV1#replaceProductIndices(String, long)} 的 JSON 对象
+   * @return 可直接交给 {@link LiveRuntimeDomainAdapterV1} 的 typed 指数定义替换体
    */
-  public String replacementBody(List<CompanyLifecycleStateV1> companies) {
+  public SxbProductIndexDefinitionPlannerReplacementBodyV1T replacementBody(
+      List<CompanyLifecycleStateV1> companies) {
     Objects.requireNonNull(companies, "companies");
     return projection.replacementBody(companies, policy);
   }

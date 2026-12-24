@@ -14,6 +14,10 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::GenerationId;
 
 use super::{SettlementError, TerminationSettlementCommandV1};
@@ -36,6 +40,51 @@ pub fn decode_termination_settlement_command(
             "settlement-command JSON decoding failed: {failure}"
         ))
     })?;
+    let command = decode_settlement_command_dto(dto)?;
+    if encode_termination_settlement_command(&command)? != source {
+        return Err(SettlementError::new(
+            "termination settlement command is not canonical JSON",
+        ));
+    }
+    Ok(command)
+}
+
+/// 把终止结算命令编码为版本化二进制快照。
+pub fn encode_termination_settlement_command_binary(
+    command: &TerminationSettlementCommandV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementCommand,
+        &CommandDto::from(command),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-command binary encoding failed: {failure}"
+        ))
+    })
+}
+
+/// 严格解码版本化二进制终止结算命令并复核命令哈希。
+pub fn decode_termination_settlement_command_binary(
+    source: &[u8],
+) -> Result<TerminationSettlementCommandV1, SettlementError> {
+    let dto: CommandDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementCommand,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-command binary decoding failed: {failure}"
+        ))
+    })?;
+    decode_settlement_command_dto(dto)
+}
+
+fn decode_settlement_command_dto(
+    dto: CommandDto,
+) -> Result<TerminationSettlementCommandV1, SettlementError> {
     let command = TerminationSettlementCommandV1::new(
         dto.idempotency_key,
         dto.account_id,
@@ -54,11 +103,6 @@ pub fn decode_termination_settlement_command(
     if command.command_hash() != dto.command_hash {
         return Err(SettlementError::new(
             "termination settlement command hash mismatch",
-        ));
-    }
-    if encode_termination_settlement_command(&command)? != source {
-        return Err(SettlementError::new(
-            "termination settlement command is not canonical JSON",
         ));
     }
     Ok(command)

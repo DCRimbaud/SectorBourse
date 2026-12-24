@@ -141,6 +141,33 @@ impl FeedResult {
     }
 }
 
+fn project_condition_rows_typed(request: ConditionRowsRequest) -> ConditionRowsResult {
+    let serialize_conditions = |value: ConditionRowsResult| value;
+    let Ok(limit) = usize::try_from(request.limit.max(0)) else {
+        return serialize_conditions(ConditionRowsResult::invalid(
+            CompanyNewsProjectionErrorV1::InvalidLimit.diagnostic_code(),
+        ));
+    };
+    let markets = market_inputs(request.markets);
+    let signals = signal_inputs(request.signals);
+    match project_company_condition_news_rows(
+        &markets,
+        &signals,
+        request.game_day,
+        request.filter_by_game_day,
+        limit,
+    ) {
+        Ok(rows) => serialize_conditions(ConditionRowsResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            rows: rows.into_iter().map(condition_row_result).collect(),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize_conditions(ConditionRowsResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_condition_rows_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_conditions(ConditionRowsResult::invalid(
@@ -179,6 +206,41 @@ pub(crate) fn project_condition_rows_json(source: &str) -> String {
     }
 }
 
+fn project_feed_typed(request: FeedRequest) -> FeedResult {
+    let serialize_feed = |value: FeedResult| value;
+    if request.archive_entries.is_empty() && request.company_id.is_none() {
+        // 无历史模式合法；有归档但缺公司 ID 时才需要拒绝。
+    } else if request
+        .company_id
+        .as_deref()
+        .unwrap_or("")
+        .trim()
+        .is_empty()
+    {
+        return serialize_feed(FeedResult::invalid(
+            CompanyNewsProjectionErrorV1::InvalidInput.diagnostic_code(),
+        ));
+    }
+    let markets = market_inputs(request.markets);
+    let signals = signal_inputs(request.signals);
+    let archive = archive_inputs(request.archive_entries);
+    let history = if archive.is_empty() {
+        None
+    } else {
+        Some(archive.as_slice())
+    };
+    match project_company_news_feed(&markets, &signals, request.game_day, history) {
+        Ok(rows) => serialize_feed(FeedResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            rows: rows.into_iter().map(feed_row_result).collect(),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize_feed(FeedResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_feed_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_feed(FeedResult::invalid("SXB-COMPANY-NEWS-CAPACITY"));
@@ -296,17 +358,26 @@ fn feed_row_result(row: CompanyNewsFeedRowV1) -> FeedRowResult {
     }
 }
 
+#[cfg(test)]
 fn serialize_conditions(result: ConditionRowsResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"rows\":[],\"diagnosticCode\":\"SXB-COMPANY-CONDITIONS-SERIALIZE\"}".to_owned()
     })
 }
 
+#[cfg(test)]
 fn serialize_feed(result: FeedResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"rows\":[],\"diagnosticCode\":\"SXB-COMPANY-NEWS-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_company_news_projection.rs
+#[path = "wire_generated/live_runtime_company_news_projection.rs"]
+mod _sxb_wire_generated_live_runtime_company_news_projection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_news_projection::*;
+// @sxb-wire-bindings-end live_runtime_company_news_projection.rs
 
 #[cfg(test)]
 mod tests {

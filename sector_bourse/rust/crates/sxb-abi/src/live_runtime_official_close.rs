@@ -23,10 +23,9 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 
-use super::{
-    attach_observation, fence, guarded, parse_request, run_handle, LiveFailure, LiveHandleResponse,
-    Observation,
-};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{fence, run_handle, LiveFailure, Observation};
 use serde::{Deserialize, Serialize};
 use sxb_application::{
     LiveMarketViewV1, OfficialCloseSnapshotV1, OFFICIAL_CLOSE_POLICY_ID,
@@ -69,6 +68,7 @@ struct OfficialCloseSnapshotView {
     source_hash: String,
 }
 
+#[cfg(test)]
 pub(super) fn read_official_close_history(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -101,6 +101,23 @@ pub(super) fn read_official_close_history(handle_id: u64, source: &str) -> Strin
             ),
             Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
         }
+    })
+}
+
+fn read_official_close_history_live_typed(
+    handle_id: u64,
+    request: OfficialCloseHistoryReadRequest,
+) -> Result<(Observation, &'static str, OfficialCloseHistoryReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let result = build_result(entry.committed.market.view(), request, &observation)?;
+        Ok((observation, "OFFICIAL_CLOSE_HISTORY", result))
     })
 }
 
@@ -203,3 +220,10 @@ fn read_failure(
 ) -> LiveFailure {
     LiveFailure::with_observation(code, observation.clone()).diagnostic_with(diagnostic)
 }
+
+// @sxb-wire-bindings-begin live_runtime_official_close.rs
+#[path = "wire_generated/live_runtime_official_close.rs"]
+mod _sxb_wire_generated_live_runtime_official_close;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_official_close::*;
+// @sxb-wire-bindings-end live_runtime_official_close.rs

@@ -3,50 +3,53 @@
 //! 失败语义：受控字段树无法转为 JSON 时返回错误，调用方必须整体失败且不得发布半响应。
 
 use serde::Serialize;
+#[cfg(test)]
 use serde_json::Value;
 use sxb_ledger::{LedgerPosting, LedgerTransaction};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct LedgerTransactionWireV1<'a> {
-    transaction_id: &'a str,
-    account_id: &'a str,
-    idempotency_key: &'a str,
+pub(crate) struct LedgerTransactionWireV1 {
+    pub(crate) transaction_id: String,
+    pub(crate) account_id: String,
+    pub(crate) idempotency_key: String,
     tick: u64,
-    kind: &'static str,
-    status: &'static str,
-    source_event_id: Option<&'a str>,
-    source_business_key: Option<&'a str>,
-    termination_batch_identity_hash: Option<&'a str>,
+    pub(crate) kind: String,
+    pub(crate) status: String,
+    source_event_id: Option<String>,
+    source_business_key: Option<String>,
+    termination_batch_identity_hash: Option<String>,
     settlement_cashflow_version: Option<u32>,
-    postings: Vec<LedgerPostingWireV1<'a>>,
+    postings: Vec<LedgerPostingWireV1>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct LedgerPostingWireV1<'a> {
-    account_code: &'static str,
+struct LedgerPostingWireV1 {
+    account_code: String,
     debit_minor_units: i64,
     credit_minor_units: i64,
-    instrument_id: Option<&'a str>,
+    instrument_id: Option<String>,
     quantity_units: Option<i64>,
-    termination_batch_identity_hash: Option<&'a str>,
+    termination_batch_identity_hash: Option<String>,
     settlement_cashflow_version: Option<u32>,
-    memo_key: Option<&'a str>,
+    memo_key: Option<String>,
 }
 
-impl<'a> From<&'a LedgerTransaction> for LedgerTransactionWireV1<'a> {
-    fn from(value: &'a LedgerTransaction) -> Self {
+impl From<&LedgerTransaction> for LedgerTransactionWireV1 {
+    fn from(value: &LedgerTransaction) -> Self {
         Self {
-            transaction_id: value.transaction_id(),
-            account_id: value.account_id(),
-            idempotency_key: value.idempotency_key(),
+            transaction_id: value.transaction_id().to_owned(),
+            account_id: value.account_id().to_owned(),
+            idempotency_key: value.idempotency_key().to_owned(),
             tick: value.tick(),
-            kind: value.kind().persisted_name(),
-            status: value.status().persisted_name(),
-            source_event_id: value.source_event_id(),
-            source_business_key: value.source_business_key(),
-            termination_batch_identity_hash: value.termination_batch_identity_hash(),
+            kind: value.kind().persisted_name().to_owned(),
+            status: value.status().persisted_name().to_owned(),
+            source_event_id: value.source_event_id().map(str::to_owned),
+            source_business_key: value.source_business_key().map(str::to_owned),
+            termination_batch_identity_hash: value
+                .termination_batch_identity_hash()
+                .map(str::to_owned),
             settlement_cashflow_version: value.settlement_cashflow_version(),
             postings: value
                 .postings()
@@ -57,24 +60,34 @@ impl<'a> From<&'a LedgerTransaction> for LedgerTransactionWireV1<'a> {
     }
 }
 
-impl<'a> From<&'a LedgerPosting> for LedgerPostingWireV1<'a> {
-    fn from(value: &'a LedgerPosting) -> Self {
+impl From<&LedgerPosting> for LedgerPostingWireV1 {
+    fn from(value: &LedgerPosting) -> Self {
         Self {
-            account_code: value.account_code().persisted_name(),
+            account_code: value.account_code().persisted_name().to_owned(),
             debit_minor_units: value.debit_amount().minor_units(),
             credit_minor_units: value.credit_amount().minor_units(),
-            instrument_id: value.instrument_id(),
+            instrument_id: value.instrument_id().map(str::to_owned),
             quantity_units: value.quantity(),
-            termination_batch_identity_hash: value.termination_batch_identity_hash(),
+            termination_batch_identity_hash: value
+                .termination_batch_identity_hash()
+                .map(str::to_owned),
             settlement_cashflow_version: value.settlement_cashflow_version(),
-            memo_key: value.memo_key(),
+            memo_key: value.memo_key().map(str::to_owned),
         }
     }
 }
 
+#[cfg(test)]
 pub(crate) fn to_json_value(transaction: &LedgerTransaction) -> Result<Value, serde_json::Error> {
     serde_json::to_value(LedgerTransactionWireV1::from(transaction))
 }
+
+// @sxb-wire-bindings-begin live_runtime_ledger_wire.rs
+#[path = "wire_generated/live_runtime_ledger_wire.rs"]
+mod _sxb_wire_generated_live_runtime_ledger_wire;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_ledger_wire::*;
+// @sxb-wire-bindings-end live_runtime_ledger_wire.rs
 
 #[cfg(test)]
 mod tests {

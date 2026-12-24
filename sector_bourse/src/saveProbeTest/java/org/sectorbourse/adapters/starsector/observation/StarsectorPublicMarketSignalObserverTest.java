@@ -25,7 +25,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T;
+import sxb.protocol.SxbEconomyObservationAssemblySourceProjectionViewV1T;
+import sxb.protocol.SxbOp138AssembleEconomyObservationRequestV1T;
+import sxb.protocol.SxbOp138AssembleEconomyObservationResultV1T;
 
 /** 公开市场信号观察器测试。 */
 class StarsectorPublicMarketSignalObserverTest {
@@ -103,26 +110,33 @@ class StarsectorPublicMarketSignalObserverTest {
   private static StarsectorPublicMarketSignalObserver observer() {
     GameObservationSourceProjectionV1 projector =
         new GameObservationSourceProjectionV1(
-            request -> {
-              Map<String, Object> root = StrictJson.parseObject(request);
-              List<?> updates = (List<?>) root.get("priceUpdates");
-              StringBuilder response = new StringBuilder();
-              response
-                  .append("{\"schemaVersion\":1,\"status\":\"PROJECTED\",\"diagnosticCode\":null,")
-                  .append("\"classification\":null,\"companyDayObservation\":null,")
-                  .append(
-                      "\"sourceProjection\":{\"industries\":[],\"commodities\":[],"
-                          + "\"conditions\":[],\"priceUpdates\":[");
-              for (int index = 0; index < updates.size(); index++) {
-                if (index > 0) {
-                  response.append(',');
-                }
-                response.append("{\"sourceHash\":\"").append(hash(index)).append("\"}");
-              }
-              response.append("],\"markets\":[]}}");
-              return response.toString();
+            (operation, typedBody, origin, key) -> {
+              SxbOp138AssembleEconomyObservationRequestV1T request =
+                  (SxbOp138AssembleEconomyObservationRequestV1T) typedBody;
+              return projectedSourceResponse(request.getPriceUpdates().length);
             });
     return new StarsectorPublicMarketSignalObserver(projector);
+  }
+
+  private static ResponseEnvelopeV1T projectedSourceResponse(int updateCount) {
+    SxbEconomyObservationAssemblyProjectedHashViewV1T[] priceUpdates =
+        new SxbEconomyObservationAssemblyProjectedHashViewV1T[updateCount];
+    for (int index = 0; index < updateCount; index++) {
+      priceUpdates[index] = new SxbEconomyObservationAssemblyProjectedHashViewV1T();
+      priceUpdates[index].setSourceHash(hash(index));
+    }
+    SxbEconomyObservationAssemblySourceProjectionViewV1T source =
+        new SxbEconomyObservationAssemblySourceProjectionViewV1T();
+    source.setIndustries(new sxb.protocol.SxbEconomyObservationAssemblyProjectedIndustryViewV1T[0]);
+    source.setCommodities(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    source.setConditions(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    source.setPriceUpdates(priceUpdates);
+    source.setMarkets(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    SxbOp138AssembleEconomyObservationResultV1T result =
+        new SxbOp138AssembleEconomyObservationResultV1T();
+    result.setSourceProjection(source);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.ASSEMBLE_ECONOMY_OBSERVATION, LiveStatus.PROJECTED, null, result);
   }
 
   private static String hash(int index) {

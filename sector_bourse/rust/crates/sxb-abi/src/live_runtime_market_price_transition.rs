@@ -46,6 +46,32 @@ impl TransitionResponse {
     }
 }
 
+fn evaluate_typed(request: TransitionRequest) -> TransitionResponse {
+    let serialize = |value: TransitionResponse| value;
+    let input = MarketPriceTransitionInputV1 {
+        instrument_id: &request.instrument_id,
+        generation_id: &request.generation_id,
+        day_id: request.day_id,
+        next_tick: request.next_tick,
+        current_clean_mark_raw: request.current_clean_mark_raw,
+        tick_budget_units: request.tick_budget_units,
+        spread_bps: request.spread_bps,
+        effective_spread_bps: request.effective_spread_bps,
+    };
+    match transition_market_price_v1(input) {
+        Ok(result) => serialize(TransitionResponse {
+            schema_version: SCHEMA_VERSION,
+            status: "TRANSITIONED",
+            clean_mark_raw: Some(result.clean_mark().raw()),
+            bid_raw: Some(result.bid().raw()),
+            ask_raw: Some(result.ask().raw()),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(TransitionResponse::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(TransitionResponse::invalid("SXB-PRICE-TRANSITION-CAPACITY"));
@@ -77,11 +103,19 @@ pub(crate) fn evaluate_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: TransitionResponse) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"cleanMarkRaw\":null,\"bidRaw\":null,\"askRaw\":null,\"diagnosticCode\":\"SXB-PRICE-TRANSITION-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_price_transition.rs
+#[path = "wire_generated/live_runtime_market_price_transition.rs"]
+mod _sxb_wire_generated_live_runtime_market_price_transition;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_price_transition::*;
+// @sxb-wire-bindings-end live_runtime_market_price_transition.rs
 
 #[cfg(test)]
 mod tests {

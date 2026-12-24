@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustAuthoritativeCashSessionV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustCashTradingReadPortV1;
 import org.sectorbourse.adapters.starsector.nativebridge.RustTradingRuntimeSessionV1;
@@ -42,7 +42,8 @@ final class StarsectorDividendUiProvider
       if (!cash.isPresent()) {
         return Optional.empty();
       }
-      Optional<LiveRuntimeClientV1.DividendViewV1> source = cash.get().dividendView(activeScenario);
+      Optional<LiveRuntimeDomainAdapterV1.DividendViewV1> source =
+          cash.get().dividendView(activeScenario);
       if (!source.isPresent()) {
         return Optional.empty();
       }
@@ -63,13 +64,13 @@ final class StarsectorDividendUiProvider
       if (!cash.isPresent()) {
         return DividendPaymentUiResultV1.rejected(checkedClaimId, "NO_ACTIVE_RUNTIME");
       }
-      LiveRuntimeClientV1.DividendPaymentSettlementV1 result =
+      LiveRuntimeDomainAdapterV1.DividendPaymentSettlementV1 result =
           cash.get().settleDividendPayment(checkedClaimId);
       if (!checkedClaimId.equals(result.claimId())) {
         return DividendPaymentUiResultV1.rejected(checkedClaimId, "CLAIM_ID_MISMATCH");
       }
       return DividendPaymentUiResultV1.settled(
-          result.ledgerStatus() == LiveRuntimeClientV1.DividendLedgerStatusV1.REPLAYED,
+          result.ledgerStatus() == LiveRuntimeDomainAdapterV1.DividendLedgerStatusV1.REPLAYED,
           checkedClaimId,
           result.observation().sequence(),
           result.paymentAmountMinorUnits());

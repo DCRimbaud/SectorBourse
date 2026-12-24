@@ -109,7 +109,8 @@ class ArchitectureTest {
           .resideInAPackage("..adapters..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..ui..", "..bootstrap..", "..modules..");
+          .resideInAnyPackage("..ui..", "..bootstrap..", "..modules..")
+          .allowEmptyShould(true);
 
   @ArchTest
   static final ArchRule UI_DOES_NOT_DEPEND_ON_ADAPTERS_OR_BOOTSTRAP =

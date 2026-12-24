@@ -5,10 +5,9 @@
 //!
 //! 最近修改：2026-12-08 06:08:23 +08:00
 
-use super::{
-    attach_observation, fence, guarded, parse_request, run_handle, LiveFailure, LiveHandleResponse,
-    Observation,
-};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{fence, run_handle, LiveFailure, Observation};
 use serde::{Deserialize, Serialize};
 use sxb_application::DebtRepaymentStatusV1;
 use sxb_types::Money;
@@ -32,6 +31,50 @@ struct DebtRepaymentResultView {
     cash_free_minor_units: i64,
 }
 
+fn repay_debt_live_typed(
+    handle_id: u64,
+    request: DebtRepaymentRequest,
+) -> Result<(Observation, &'static str, DebtRepaymentResultView), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        if request.amount_minor_units <= 0 {
+            return Err(debt_failure(
+                "SXB-LIVE-DEBT-AMOUNT",
+                &before,
+                "amountMinorUnits must be positive",
+            ));
+        }
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .repay_debt(
+                &request.account_id,
+                Money::from_minor_units(request.amount_minor_units),
+                &request.idempotency_key,
+                entry.committed.market.view(),
+            )
+            .map_err(|error| super::runtime_failure(error, Some(before.clone())))?;
+        let view = DebtRepaymentResultView {
+            transaction_id: result.transaction_id().to_owned(),
+            amount_minor_units: result.amount().minor_units(),
+            outstanding_debt_minor_units: result.outstanding_debt().minor_units(),
+            cash_free_minor_units: result.cash_free().minor_units(),
+        };
+        match result.status() {
+            DebtRepaymentStatusV1::Applied => {
+                super::commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", view)
+            }
+            DebtRepaymentStatusV1::Replayed => Ok((before, "REPLAYED", view)),
+        }
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn repay_debt(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -103,6 +146,13 @@ fn debt_failure(
     failure.observation = Some(observation.clone());
     failure
 }
+
+// @sxb-wire-bindings-begin live_runtime_debt.rs
+#[path = "wire_generated/live_runtime_debt.rs"]
+mod _sxb_wire_generated_live_runtime_debt;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_debt::*;
+// @sxb-wire-bindings-end live_runtime_debt.rs
 
 #[cfg(test)]
 mod tests {

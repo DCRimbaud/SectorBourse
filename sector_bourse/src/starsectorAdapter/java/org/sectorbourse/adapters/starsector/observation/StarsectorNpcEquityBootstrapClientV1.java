@@ -1,24 +1,16 @@
 /*
- * 职责：把原始分类/目录/公开市场事实编码为无状态 ABI126 请求，并严格解析 Rust bootstrap 结果及 host 市场顺序。
- * 边界：只做字段序列化、协议白名单校验和 DTO 映射；不排序、不去重、不推导 fallback、不计算任何价格或证据哈希。
- * 失败语义：Rust 语义拒绝抛出 IllegalArgumentException；畸形响应、未知字段、类型错误或策略不闭合抛出 IllegalStateException。
- * 最近修改：2026-12-21。
+ * 职责：把分类/目录/公开市场事实映射为生成 ABI126 typed 请求，并还原 Rust bootstrap 结果。
+ * 边界：只做字段复制与 DTO 映射；不排序、不去重、不推导 fallback、不计算价格或证据哈希。
+ * 失败语义：Rust 语义拒绝抛出 IllegalArgumentException；畸形响应或策略不闭合抛出 IllegalStateException。
  */
 package org.sectorbourse.adapters.starsector.observation;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.economy.EconomySectorClassificationBatchV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
@@ -30,71 +22,43 @@ import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapLifecyclePolicyV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapPlanV1;
 import org.sectorbourse.contracts.runtime.NpcEquityBootstrapValuationPolicyV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanFallbackSourceViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanLiquidityPolicyViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanPlanViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanRequestV1KindV1;
+import sxb.protocol.SxbNpcEquityBootstrapPlanSelectionViewV1T;
+import sxb.protocol.SxbNpcEquityBootstrapPlanValuationPolicyViewV1T;
+import sxb.protocol.SxbOp126PlanNpcEquityBootstrapRequestV1T;
+import sxb.protocol.SxbOp126PlanNpcEquityBootstrapResultV1T;
 
 /** ABI126 的 NPC 股票 bootstrap 单源客户端。 */
 public final class StarsectorNpcEquityBootstrapClientV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESPONSE_FIELDS =
-      fields(
-          "schemaVersion",
-          "status",
-          "diagnosticCode",
-          "lifecyclePolicy",
-          "valuationPolicy",
-          "fallbackSource",
-          "bootstrapMarkets",
-          "plan");
-  private static final Set<String> LIFECYCLE_POLICY_FIELDS =
-      fields(
-          "schemaVersion",
-          "canonicalEncodingVersion",
-          "policyVersion",
-          "companyListingMinCompleteScans",
-          "companyListingMinEconomicFlowProxy",
-          "companyListingMinAssetProxy",
-          "companyListingMinSectorCoveragePpm",
-          "independentMarketSplitEnabled",
-          "independentMarketSplitMinMarketCount",
-          "independentMarketSplitMinCoveragePpm",
-          "independentMarketSplitMinEconomicFlowProxy",
-          "independentMarketSplitMinAssetProxy",
-          "tombstoneConsecutiveCompleteMissingScans",
-          "ownershipResolutionStableScans",
-          "rebirthConsecutiveCompleteScans",
-          "partialHistoryMinValidScans",
-          "matureHistoryMinValidScans",
-          "staleAfterGameDays",
-          "suspensionCoverageThresholdPpm",
-          "delistReviewCoverageThresholdPpm",
-          "delistReviewConsecutiveCompleteScans",
-          "policyHash");
-  private static final Set<String> VALUATION_POLICY_FIELDS =
-      fields("policyVersion", "minimumMarketCapCredits", "maximumMarketCapCredits", "policyHash");
-  private static final Set<String> FALLBACK_SOURCE_FIELDS =
-      fields("marketId", "sourceEvidenceHash", "playerOwned");
-  private static final Set<String> PLAN_FIELDS = fields("selections", "planHash");
-  private static final Set<String> SELECTION_FIELDS =
-      fields(
-          "instrument",
-          "referencePriceRaw",
-          "sharesOutstandingUnits",
-          "liquidityPolicy",
-          "fundamentalPriceAvailable",
-          "companyEvidenceHash",
-          "valuationEvidenceHash",
-          "selectionHash");
-  private static final Set<String> LIQUIDITY_POLICY_FIELDS =
-      fields("dailyLiquidityRatePpm", "totalSpreadRatePpm", "maximumDailyVolumeUnits");
+  @FunctionalInterface
+  interface Delivery {
+    ResponseEnvelopeV1T invoke(SxbOp126PlanNpcEquityBootstrapRequestV1T request);
+  }
 
   /** 生产单例。 */
   public static final StarsectorNpcEquityBootstrapClientV1 INSTANCE =
-      new StarsectorNpcEquityBootstrapClientV1(SectorBourseNativeBridge::planNpcEquityBootstrap);
+      new StarsectorNpcEquityBootstrapClientV1(
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PLAN_NPC_EQUITY_BOOTSTRAP,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "npc-equity-bootstrap:" + request.getTag()));
 
-  private final UnaryOperator<String> nativeCall;
+  private final Delivery delivery;
 
-  /** 使用显式原生调用创建客户端，供离线协议测试注入假响应。 */
-  StarsectorNpcEquityBootstrapClientV1(UnaryOperator<String> nativeCall) {
-    this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
+  /** 使用显式 typed 调用创建客户端，供离线协议测试注入假响应。 */
+  StarsectorNpcEquityBootstrapClientV1(Delivery delivery) {
+    this.delivery = Objects.requireNonNull(delivery, "delivery");
   }
 
   /** 规划全部合资格 NPC 股票，并返回估值政策与生命周期策略元数据。 */
@@ -112,28 +76,22 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     Objects.requireNonNull(valuationPolicy, "valuationPolicy");
     Objects.requireNonNull(fallbackPrice, "fallbackPrice");
     Objects.requireNonNull(campaignStartConfiguration, "campaignStartConfiguration");
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "PLAN");
-    root.put(
-        "classifications",
-        StarsectorEconomyCompanyProjectionAdapterV1.classificationBatchMap(classifications));
-    root.put("policy", StarsectorEconomyCompanyProjectionAdapterV1.policyMap(projectionPolicy));
-    root.put("catalog", StarsectorEconomyCompanyProjectionAdapterV1.catalogMap(companyCatalog));
-    root.put("listingGameDay", Long.valueOf(listingGameDay));
-    root.put("minimumMarketCapCredits", Long.valueOf(valuationPolicy.minimumMarketCapCredits()));
-    root.put("maximumMarketCapCredits", Long.valueOf(valuationPolicy.maximumMarketCapCredits()));
-    root.put("fallbackPriceRaw", Long.valueOf(fallbackPrice.raw()));
-    root.put(
-        "sharesOutstandingUnits",
-        Long.valueOf(campaignStartConfiguration.bootstrapSharesOutstandingUnits()));
-    root.put(
-        "multiInstrumentEnabled",
-        Boolean.valueOf(campaignStartConfiguration.multiInstrumentEnabled()));
-    root.put(
-        "maximumInstrumentCount",
-        Integer.valueOf(campaignStartConfiguration.maximumInstrumentCount()));
-    root.put("lotSizeUnits", Long.valueOf(campaignStartConfiguration.boardLotSize()));
-    return parsePlanResponse(invoke(LiveRuntimeJsonWriteV1.write(root)));
+    SxbOp126PlanNpcEquityBootstrapRequestV1T request =
+        new SxbOp126PlanNpcEquityBootstrapRequestV1T();
+    request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.Plan);
+    request.setClassifications(
+        StarsectorEconomyCompanyProjectionAdapterV1.encodeClassificationBatch(classifications));
+    request.setPolicy(StarsectorEconomyCompanyProjectionAdapterV1.encodePolicy(projectionPolicy));
+    request.setCatalog(StarsectorEconomyCompanyProjectionAdapterV1.encodeCatalog(companyCatalog));
+    request.setListingGameDay(listingGameDay);
+    request.setMinimumMarketCapCredits(valuationPolicy.minimumMarketCapCredits());
+    request.setMaximumMarketCapCredits(valuationPolicy.maximumMarketCapCredits());
+    request.setFallbackPriceRaw(fallbackPrice.raw());
+    request.setSharesOutstandingUnits(campaignStartConfiguration.bootstrapSharesOutstandingUnits());
+    request.setMultiInstrumentEnabled(campaignStartConfiguration.multiInstrumentEnabled());
+    request.setMaximumInstrumentCount(campaignStartConfiguration.maximumInstrumentCount());
+    request.setLotSizeUnits(campaignStartConfiguration.boardLotSize());
+    return decodePlanResponse(invoke(request));
   }
 
   /** 从公开经济市场原始观察选择确定性非基本面 fallback。 */
@@ -147,360 +105,274 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
     Objects.requireNonNull(economy, "economy");
     Objects.requireNonNull(companyCatalog, "companyCatalog");
     Objects.requireNonNull(fallbackPrice, "fallbackPrice");
-    List<Map<String, Object>> markets =
-        new ArrayList<Map<String, Object>>(economy.markets().size());
-    for (GameMarketObservation market : economy.markets()) {
-      Map<String, Object> encoded = new LinkedHashMap<String, Object>();
-      encoded.put("marketId", market.marketId());
-      encoded.put("factionId", market.factionId());
-      encoded.put("sourceEvidenceHash", market.sourceHash());
-      encoded.put("playerOwned", Boolean.valueOf(market.playerOwned()));
-      List<String> observedIndustryIds = new ArrayList<String>(market.industries().size());
-      for (GameIndustryObservation industry : market.industries()) {
-        observedIndustryIds.add(industry.id());
+    SxbOp126PlanNpcEquityBootstrapRequestV1T request =
+        new SxbOp126PlanNpcEquityBootstrapRequestV1T();
+    request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.Fallback);
+    request.setCatalog(StarsectorEconomyCompanyProjectionAdapterV1.encodeCatalog(companyCatalog));
+    List<GameMarketObservation> markets = economy.markets();
+    SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T[] encoded =
+        new SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T[markets.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      GameMarketObservation market = Objects.requireNonNull(markets.get(index), "market");
+      SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T item =
+          new SxbNpcEquityBootstrapPlanFallbackMarketRequestV1T();
+      item.setMarketId(market.marketId());
+      item.setFactionId(market.factionId());
+      item.setSourceEvidenceHash(market.sourceHash());
+      item.setPlayerOwned(market.playerOwned());
+      List<GameIndustryObservation> industries = market.industries();
+      String[] observed = new String[industries.size()];
+      for (int industryIndex = 0; industryIndex < observed.length; industryIndex++) {
+        observed[industryIndex] =
+            Objects.requireNonNull(industries.get(industryIndex), "industry").id();
       }
-      encoded.put("observedIndustryIds", observedIndustryIds);
-      encoded.put("declaredIndustryIds", new ArrayList<String>(market.industryIds()));
-      markets.add(encoded);
+      item.setObservedIndustryIds(observed);
+      item.setDeclaredIndustryIds(market.industryIds().toArray(new String[0]));
+      encoded[index] = item;
     }
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "FALLBACK");
-    root.put("catalog", StarsectorEconomyCompanyProjectionAdapterV1.catalogMap(companyCatalog));
-    root.put("markets", markets);
-    root.put("listingGameDay", Long.valueOf(listingGameDay));
-    root.put("fallbackPriceRaw", Long.valueOf(fallbackPrice.raw()));
-    root.put("sharesOutstandingUnits", Long.valueOf(sharesOutstandingUnits));
-    root.put("lotSizeUnits", Long.valueOf(lotSizeUnits));
-    return parseFallbackResponse(invoke(LiveRuntimeJsonWriteV1.write(root)));
+    request.setMarkets(encoded);
+    request.setListingGameDay(listingGameDay);
+    request.setFallbackPriceRaw(fallbackPrice.raw());
+    request.setSharesOutstandingUnits(sharesOutstandingUnits);
+    request.setLotSizeUnits(lotSizeUnits);
+    return decodeFallbackResponse(invoke(request));
   }
 
   /** 读取 Rust 计算的估值政策版本、范围和哈希。 */
   public NpcEquityBootstrapValuationPolicyV1 valuationPolicy(
       long minimumMarketCapCredits, long maximumMarketCapCredits) {
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "VALUATION_POLICY");
-    root.put("minimumMarketCapCredits", Long.valueOf(minimumMarketCapCredits));
-    root.put("maximumMarketCapCredits", Long.valueOf(maximumMarketCapCredits));
-    return parseValuationPolicyResponse(invoke(LiveRuntimeJsonWriteV1.write(root)));
+    SxbOp126PlanNpcEquityBootstrapRequestV1T request =
+        new SxbOp126PlanNpcEquityBootstrapRequestV1T();
+    request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.ValuationPolicy);
+    request.setMinimumMarketCapCredits(minimumMarketCapCredits);
+    request.setMaximumMarketCapCredits(maximumMarketCapCredits);
+    return decodeValuationPolicyResponse(invoke(request));
   }
 
   /** 读取 Rust 冻结的 bootstrap 公司生命周期策略。 */
   public NpcEquityBootstrapLifecyclePolicyV1 lifecyclePolicy() {
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("operation", "LIFECYCLE_POLICY");
-    return parseLifecyclePolicyResponse(invoke(LiveRuntimeJsonWriteV1.write(root)));
+    SxbOp126PlanNpcEquityBootstrapRequestV1T request =
+        new SxbOp126PlanNpcEquityBootstrapRequestV1T();
+    request.setTag(SxbNpcEquityBootstrapPlanRequestV1KindV1.LifecyclePolicy);
+    return decodeLifecyclePolicyResponse(invoke(request));
   }
 
-  static PlanResultV1 parsePlanResponse(String response) {
-    Map<String, Object> root = parseRoot(response);
-    String status = requireText(root.get("status"), "status");
-    String diagnostic = nullableDiagnostic(root.get("diagnosticCode"));
-    if ("INVALID_INPUT".equals(status)) {
-      throw new IllegalArgumentException(requireDiagnostic(diagnostic));
-    }
-    if (!"PLANNED".equals(status)
-        || diagnostic != null
-        || !(root.get("lifecyclePolicy") instanceof Map)
-        || !(root.get("valuationPolicy") instanceof Map)
-        || !(root.get("bootstrapMarkets") instanceof List)
-        || !(root.get("plan") instanceof Map)
-        || root.get("fallbackSource") != null) {
+  static PlanResultV1 decodePlanResponse(ResponseEnvelopeV1T response) {
+    requireStatus(response, LiveStatus.PLANNED);
+    SxbOp126PlanNpcEquityBootstrapResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp126(response);
+    if (result.getLifecyclePolicy() == null
+        || result.getValuationPolicy() == null
+        || result.getFallbackSource() != null
+        || result.getBootstrapMarkets() == null
+        || result.getPlan() == null) {
       throw new IllegalStateException("NPC bootstrap plan response payload is not closed");
     }
     return new PlanResultV1(
-        parsePlan(castMap(root.get("plan"), "plan")),
-        parseSelections(root.get("bootstrapMarkets"), "bootstrapMarkets"),
-        parseValuationPolicy(castMap(root.get("valuationPolicy"), "valuationPolicy")),
-        parseLifecyclePolicy(castMap(root.get("lifecyclePolicy"), "lifecyclePolicy")));
+        decodePlan(result.getPlan()),
+        decodeSelections(result.getBootstrapMarkets()),
+        decodeValuationPolicy(result.getValuationPolicy()),
+        decodeLifecyclePolicy(result.getLifecyclePolicy()));
   }
 
-  static FallbackResultV1 parseFallbackResponse(String response) {
-    Map<String, Object> root = parseRoot(response);
-    String status = requireText(root.get("status"), "status");
-    String diagnostic = nullableDiagnostic(root.get("diagnosticCode"));
-    if ("INVALID_INPUT".equals(status)) {
-      throw new IllegalArgumentException(requireDiagnostic(diagnostic));
-    }
-    if (!"FALLBACK_PLANNED".equals(status)
-        || diagnostic != null
-        || !(root.get("lifecyclePolicy") instanceof Map)
-        || !(root.get("fallbackSource") instanceof Map)
-        || !(root.get("bootstrapMarkets") instanceof List)
-        || !(root.get("plan") instanceof Map)
-        || root.get("valuationPolicy") != null) {
+  static FallbackResultV1 decodeFallbackResponse(ResponseEnvelopeV1T response) {
+    requireStatus(response, LiveStatus.FALLBACK_PLANNED);
+    SxbOp126PlanNpcEquityBootstrapResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp126(response);
+    if (result.getLifecyclePolicy() == null
+        || result.getValuationPolicy() != null
+        || result.getFallbackSource() == null
+        || result.getBootstrapMarkets() == null
+        || result.getPlan() == null) {
       throw new IllegalStateException("NPC bootstrap fallback response payload is not closed");
     }
     return new FallbackResultV1(
-        parsePlan(castMap(root.get("plan"), "plan")),
-        parseSelections(root.get("bootstrapMarkets"), "bootstrapMarkets"),
-        parseFallbackSource(castMap(root.get("fallbackSource"), "fallbackSource")),
-        parseLifecyclePolicy(castMap(root.get("lifecyclePolicy"), "lifecyclePolicy")));
+        decodePlan(result.getPlan()),
+        decodeSelections(result.getBootstrapMarkets()),
+        decodeFallbackSource(result.getFallbackSource()),
+        decodeLifecyclePolicy(result.getLifecyclePolicy()));
   }
 
-  static NpcEquityBootstrapValuationPolicyV1 parseValuationPolicyResponse(String response) {
-    Map<String, Object> root = parseRoot(response);
-    String status = requireText(root.get("status"), "status");
-    String diagnostic = nullableDiagnostic(root.get("diagnosticCode"));
-    if ("INVALID_INPUT".equals(status)) {
-      throw new IllegalArgumentException(requireDiagnostic(diagnostic));
-    }
-    if (!"VALUATION_POLICY_READY".equals(status)
-        || diagnostic != null
-        || !(root.get("valuationPolicy") instanceof Map)
-        || root.get("lifecyclePolicy") != null
-        || root.get("fallbackSource") != null
-        || root.get("bootstrapMarkets") != null
-        || root.get("plan") != null) {
+  static NpcEquityBootstrapValuationPolicyV1 decodeValuationPolicyResponse(
+      ResponseEnvelopeV1T response) {
+    requireStatus(response, LiveStatus.VALUATION_POLICY_READY);
+    SxbOp126PlanNpcEquityBootstrapResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp126(response);
+    if (result.getLifecyclePolicy() != null
+        || result.getValuationPolicy() == null
+        || result.getFallbackSource() != null
+        || result.getBootstrapMarkets() != null
+        || result.getPlan() != null) {
       throw new IllegalStateException("NPC bootstrap valuation policy payload is not closed");
     }
-    return parseValuationPolicy(castMap(root.get("valuationPolicy"), "valuationPolicy"));
+    return decodeValuationPolicy(result.getValuationPolicy());
   }
 
-  static NpcEquityBootstrapLifecyclePolicyV1 parseLifecyclePolicyResponse(String response) {
-    Map<String, Object> root = parseRoot(response);
-    String status = requireText(root.get("status"), "status");
-    String diagnostic = nullableDiagnostic(root.get("diagnosticCode"));
-    if ("INVALID_INPUT".equals(status)) {
-      throw new IllegalArgumentException(requireDiagnostic(diagnostic));
-    }
-    if (!"LIFECYCLE_POLICY_READY".equals(status)
-        || diagnostic != null
-        || !(root.get("lifecyclePolicy") instanceof Map)
-        || root.get("valuationPolicy") != null
-        || root.get("fallbackSource") != null
-        || root.get("bootstrapMarkets") != null
-        || root.get("plan") != null) {
+  static NpcEquityBootstrapLifecyclePolicyV1 decodeLifecyclePolicyResponse(
+      ResponseEnvelopeV1T response) {
+    requireStatus(response, LiveStatus.LIFECYCLE_POLICY_READY);
+    SxbOp126PlanNpcEquityBootstrapResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp126(response);
+    if (result.getLifecyclePolicy() == null
+        || result.getValuationPolicy() != null
+        || result.getFallbackSource() != null
+        || result.getBootstrapMarkets() != null
+        || result.getPlan() != null) {
       throw new IllegalStateException("NPC bootstrap lifecycle policy payload is not closed");
     }
-    return parseLifecyclePolicy(castMap(root.get("lifecyclePolicy"), "lifecyclePolicy"));
+    return decodeLifecyclePolicy(result.getLifecyclePolicy());
   }
 
-  private String invoke(String request) {
+  private ResponseEnvelopeV1T invoke(SxbOp126PlanNpcEquityBootstrapRequestV1T request) {
     try {
-      return nativeCall.apply(request);
+      return Objects.requireNonNull(delivery.invoke(request), "NPC bootstrap response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("NPC bootstrap native call failed", failure);
     }
   }
 
-  private static Map<String, Object> parseRoot(String response) {
-    if (response == null) {
-      throw new IllegalStateException("NPC bootstrap response is null");
+  private static void requireStatus(ResponseEnvelopeV1T response, int expectedStatus) {
+    Objects.requireNonNull(response, "NPC bootstrap response");
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
+        diagnostic = response.getDiagnostic();
+      }
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
+        throw new IllegalStateException("INVALID_INPUT requires diagnosticCode");
+      }
+      throw new IllegalArgumentException(diagnostic);
     }
-    final Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("NPC bootstrap response is not strict JSON", failure);
+    if (response.getStatus() != expectedStatus || response.getDiagnosticCode() != null) {
+      throw new IllegalStateException("NPC bootstrap response status is invalid");
     }
-    if (!root.keySet().equals(RESPONSE_FIELDS)) {
-      throw new IllegalStateException("NPC bootstrap response fields are not canonical");
-    }
-    if (requiredLong(root.get("schemaVersion"), "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("NPC bootstrap schema is unsupported");
-    }
-    return root;
   }
 
-  private static NpcEquityBootstrapPlanV1 parsePlan(Map<String, Object> plan) {
-    requireExactFields(plan, PLAN_FIELDS, "plan");
-    List<NpcEquityBootstrapPlanV1.SelectionV1> selections =
-        parseSelections(plan.get("selections"), "selections");
+  private static NpcEquityBootstrapPlanV1 decodePlan(SxbNpcEquityBootstrapPlanPlanViewV1T view) {
     try {
       return new NpcEquityBootstrapPlanV1(
-          selections, requireText(plan.get("planHash"), "planHash"));
+          decodeSelections(view.getSelections()), requireText(view.getPlanHash(), "planHash"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("NPC bootstrap plan violates DTO contract", failure);
     }
   }
 
-  private static List<NpcEquityBootstrapPlanV1.SelectionV1> parseSelections(
-      Object value, String label) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("NPC bootstrap " + label + " must be an array");
+  private static List<NpcEquityBootstrapPlanV1.SelectionV1> decodeSelections(
+      SxbNpcEquityBootstrapPlanSelectionViewV1T[] values) {
+    if (values == null) {
+      throw new IllegalStateException("NPC bootstrap selections are missing");
     }
     List<NpcEquityBootstrapPlanV1.SelectionV1> selections =
-        new ArrayList<NpcEquityBootstrapPlanV1.SelectionV1>();
-    for (Object item : (List<?>) value) {
-      selections.add(parseSelection(castMap(item, label + " entry")));
+        new ArrayList<NpcEquityBootstrapPlanV1.SelectionV1>(values.length);
+    for (SxbNpcEquityBootstrapPlanSelectionViewV1T value : values) {
+      if (value == null) {
+        throw new IllegalStateException("NPC bootstrap selection is missing");
+      }
+      selections.add(decodeSelection(value));
     }
     return selections;
   }
 
-  private static NpcEquityBootstrapPlanV1.SelectionV1 parseSelection(
-      Map<String, Object> selection) {
-    requireExactFields(selection, SELECTION_FIELDS, "selection");
-    Map<String, Object> liquidity = castMap(selection.get("liquidityPolicy"), "liquidityPolicy");
-    requireExactFields(liquidity, LIQUIDITY_POLICY_FIELDS, "liquidityPolicy");
+  private static NpcEquityBootstrapPlanV1.SelectionV1 decodeSelection(
+      SxbNpcEquityBootstrapPlanSelectionViewV1T view) {
+    if (view.getInstrument() == null || view.getLiquidityPolicy() == null) {
+      throw new IllegalStateException("NPC bootstrap selection payload is not closed");
+    }
     try {
       EquityInstrumentLinkV1 instrument =
-          StarsectorEconomyCompanyProjectionAdapterV1.parseInstrumentLink(
-              selection.get("instrument"));
+          StarsectorEconomyCompanyProjectionAdapterV1.decodeInstrumentLink(view.getInstrument());
+      SxbNpcEquityBootstrapPlanLiquidityPolicyViewV1T liquidity = view.getLiquidityPolicy();
       MarketLiquidityPolicyV1 policy =
           new MarketLiquidityPolicyV1(
-              RatePpm.ofUnitInterval(
-                  requiredLong(liquidity.get("dailyLiquidityRatePpm"), "dailyLiquidityRatePpm")),
-              RatePpm.ofUnitInterval(
-                  requiredLong(liquidity.get("totalSpreadRatePpm"), "totalSpreadRatePpm")),
-              requiredLong(liquidity.get("maximumDailyVolumeUnits"), "maximumDailyVolumeUnits"));
+              RatePpm.ofUnitInterval(liquidity.getDailyLiquidityRatePpm()),
+              RatePpm.ofUnitInterval(liquidity.getTotalSpreadRatePpm()),
+              liquidity.getMaximumDailyVolumeUnits());
       return new NpcEquityBootstrapPlanV1.SelectionV1(
           instrument,
-          Price.ofRaw(requiredLong(selection.get("referencePriceRaw"), "referencePriceRaw")),
-          requiredLong(selection.get("sharesOutstandingUnits"), "sharesOutstandingUnits"),
+          Price.ofRaw(view.getReferencePriceRaw()),
+          view.getSharesOutstandingUnits(),
           policy,
-          requiredBoolean(selection.get("fundamentalPriceAvailable"), "fundamentalPriceAvailable"),
-          requireText(selection.get("companyEvidenceHash"), "companyEvidenceHash"),
-          requireText(selection.get("valuationEvidenceHash"), "valuationEvidenceHash"),
-          requireText(selection.get("selectionHash"), "selectionHash"));
+          view.getFundamentalPriceAvailable(),
+          requireText(view.getCompanyEvidenceHash(), "companyEvidenceHash"),
+          requireText(view.getValuationEvidenceHash(), "valuationEvidenceHash"),
+          requireText(view.getSelectionHash(), "selectionHash"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("NPC bootstrap selection violates DTO contract", failure);
     }
   }
 
-  private static NpcEquityBootstrapValuationPolicyV1 parseValuationPolicy(
-      Map<String, Object> policy) {
-    requireExactFields(policy, VALUATION_POLICY_FIELDS, "valuationPolicy");
+  private static NpcEquityBootstrapValuationPolicyV1 decodeValuationPolicy(
+      SxbNpcEquityBootstrapPlanValuationPolicyViewV1T view) {
     try {
       return new NpcEquityBootstrapValuationPolicyV1(
-          requireText(policy.get("policyVersion"), "policyVersion"),
-          requiredLong(policy.get("minimumMarketCapCredits"), "minimumMarketCapCredits"),
-          requiredLong(policy.get("maximumMarketCapCredits"), "maximumMarketCapCredits"),
-          requireText(policy.get("policyHash"), "policyHash"));
+          requireText(view.getPolicyVersion(), "policyVersion"),
+          view.getMinimumMarketCapCredits(),
+          view.getMaximumMarketCapCredits(),
+          requireText(view.getPolicyHash(), "policyHash"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException(
           "NPC bootstrap valuation policy violates DTO contract", failure);
     }
   }
 
-  private static NpcEquityBootstrapLifecyclePolicyV1 parseLifecyclePolicy(
-      Map<String, Object> policy) {
-    requireExactFields(policy, LIFECYCLE_POLICY_FIELDS, "lifecyclePolicy");
+  private static NpcEquityBootstrapLifecyclePolicyV1 decodeLifecyclePolicy(
+      SxbNpcEquityBootstrapPlanLifecyclePolicyViewV1T view) {
     try {
       return new NpcEquityBootstrapLifecyclePolicyV1(
-          requiredInt(policy.get("schemaVersion"), "schemaVersion"),
-          requiredInt(policy.get("canonicalEncodingVersion"), "canonicalEncodingVersion"),
-          requireText(policy.get("policyVersion"), "policyVersion"),
-          requiredInt(
-              policy.get("companyListingMinCompleteScans"), "companyListingMinCompleteScans"),
-          requiredLong(
-              policy.get("companyListingMinEconomicFlowProxy"),
-              "companyListingMinEconomicFlowProxy"),
-          requiredLong(policy.get("companyListingMinAssetProxy"), "companyListingMinAssetProxy"),
-          requiredLong(
-              policy.get("companyListingMinSectorCoveragePpm"),
-              "companyListingMinSectorCoveragePpm"),
-          requiredBoolean(
-              policy.get("independentMarketSplitEnabled"), "independentMarketSplitEnabled"),
-          requiredInt(
-              policy.get("independentMarketSplitMinMarketCount"),
+          checkedInt(view.getSchemaVersion(), "schemaVersion"),
+          checkedInt(view.getCanonicalEncodingVersion(), "canonicalEncodingVersion"),
+          requireText(view.getPolicyVersion(), "policyVersion"),
+          checkedInt(view.getCompanyListingMinCompleteScans(), "companyListingMinCompleteScans"),
+          view.getCompanyListingMinEconomicFlowProxy(),
+          view.getCompanyListingMinAssetProxy(),
+          view.getCompanyListingMinSectorCoveragePpm(),
+          view.getIndependentMarketSplitEnabled(),
+          checkedInt(
+              view.getIndependentMarketSplitMinMarketCount(),
               "independentMarketSplitMinMarketCount"),
-          requiredLong(
-              policy.get("independentMarketSplitMinCoveragePpm"),
-              "independentMarketSplitMinCoveragePpm"),
-          requiredLong(
-              policy.get("independentMarketSplitMinEconomicFlowProxy"),
-              "independentMarketSplitMinEconomicFlowProxy"),
-          requiredLong(
-              policy.get("independentMarketSplitMinAssetProxy"),
-              "independentMarketSplitMinAssetProxy"),
-          requiredInt(
-              policy.get("tombstoneConsecutiveCompleteMissingScans"),
+          view.getIndependentMarketSplitMinCoveragePpm(),
+          view.getIndependentMarketSplitMinEconomicFlowProxy(),
+          view.getIndependentMarketSplitMinAssetProxy(),
+          checkedInt(
+              view.getTombstoneConsecutiveCompleteMissingScans(),
               "tombstoneConsecutiveCompleteMissingScans"),
-          requiredInt(
-              policy.get("ownershipResolutionStableScans"), "ownershipResolutionStableScans"),
-          requiredInt(
-              policy.get("rebirthConsecutiveCompleteScans"), "rebirthConsecutiveCompleteScans"),
-          requiredInt(policy.get("partialHistoryMinValidScans"), "partialHistoryMinValidScans"),
-          requiredInt(policy.get("matureHistoryMinValidScans"), "matureHistoryMinValidScans"),
-          requiredInt(policy.get("staleAfterGameDays"), "staleAfterGameDays"),
-          requiredLong(
-              policy.get("suspensionCoverageThresholdPpm"), "suspensionCoverageThresholdPpm"),
-          requiredLong(
-              policy.get("delistReviewCoverageThresholdPpm"), "delistReviewCoverageThresholdPpm"),
-          requiredInt(
-              policy.get("delistReviewConsecutiveCompleteScans"),
+          checkedInt(view.getOwnershipResolutionStableScans(), "ownershipResolutionStableScans"),
+          checkedInt(view.getRebirthConsecutiveCompleteScans(), "rebirthConsecutiveCompleteScans"),
+          checkedInt(view.getPartialHistoryMinValidScans(), "partialHistoryMinValidScans"),
+          checkedInt(view.getMatureHistoryMinValidScans(), "matureHistoryMinValidScans"),
+          checkedInt(view.getStaleAfterGameDays(), "staleAfterGameDays"),
+          view.getSuspensionCoverageThresholdPpm(),
+          view.getDelistReviewCoverageThresholdPpm(),
+          checkedInt(
+              view.getDelistReviewConsecutiveCompleteScans(),
               "delistReviewConsecutiveCompleteScans"),
-          requireText(policy.get("policyHash"), "policyHash"));
+          requireText(view.getPolicyHash(), "policyHash"));
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException(
           "NPC bootstrap lifecycle policy violates DTO contract", failure);
     }
   }
 
-  private static FallbackSourceV1 parseFallbackSource(Map<String, Object> source) {
-    requireExactFields(source, FALLBACK_SOURCE_FIELDS, "fallbackSource");
-    try {
-      return new FallbackSourceV1(
-          requireText(source.get("marketId"), "marketId"),
-          requireText(source.get("sourceEvidenceHash"), "sourceEvidenceHash"),
-          requiredBoolean(source.get("playerOwned"), "playerOwned"));
-    } catch (IllegalArgumentException failure) {
-      throw new IllegalStateException(
-          "NPC bootstrap fallback source violates DTO contract", failure);
-    }
+  private static FallbackSourceV1 decodeFallbackSource(
+      SxbNpcEquityBootstrapPlanFallbackSourceViewV1T view) {
+    return new FallbackSourceV1(
+        requireText(view.getMarketId(), "marketId"),
+        requireText(view.getSourceEvidenceHash(), "sourceEvidenceHash"),
+        view.getPlayerOwned());
   }
 
-  private static Map<String, Object> castMap(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException(label + " must be an object");
-    }
-    @SuppressWarnings("unchecked")
-    Map<String, Object> map = (Map<String, Object>) value;
-    return map;
-  }
-
-  private static void requireExactFields(
-      Map<String, Object> value, Set<String> expected, String label) {
-    if (!value.keySet().equals(expected)) {
-      throw new IllegalStateException(label + " fields are not canonical");
-    }
-  }
-
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).isEmpty()) {
-      throw new IllegalStateException(label + " must be a non-empty string");
-    }
-    return (String) value;
-  }
-
-  private static long requiredLong(Object value, String label) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException(label + " must be an integer");
-    }
-    return ((Long) value).longValue();
-  }
-
-  private static int requiredInt(Object value, String label) {
-    long parsed = requiredLong(value, label);
-    if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
+  private static int checkedInt(long value, String label) {
+    if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
       throw new IllegalStateException(label + " is outside int range");
     }
-    return (int) parsed;
+    return (int) value;
   }
 
-  private static boolean requiredBoolean(Object value, String label) {
-    if (!(value instanceof Boolean)) {
-      throw new IllegalStateException(label + " must be a boolean");
+  private static String requireText(String value, String label) {
+    if (value == null || value.isEmpty()) {
+      throw new IllegalStateException(label + " must be a non-empty string");
     }
-    return ((Boolean) value).booleanValue();
-  }
-
-  private static String nullableDiagnostic(Object value) {
-    if (value == null) {
-      return null;
-    }
-    return requireText(value, "diagnosticCode");
-  }
-
-  private static String requireDiagnostic(String diagnostic) {
-    if (diagnostic == null) {
-      throw new IllegalStateException("INVALID_INPUT requires diagnosticCode");
-    }
-    return diagnostic;
-  }
-
-  private static Set<String> fields(String... values) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(values)));
+    return value;
   }
 
   /** 成功计划响应。 */
@@ -528,7 +400,6 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       return plan;
     }
 
-    /** 返回 Rust 按冻结范围截取、按工具身份排序并使用 host 每手股数的市场列表。 */
     public List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets() {
       return bootstrapMarkets;
     }
@@ -567,7 +438,6 @@ public final class StarsectorNpcEquityBootstrapClientV1 {
       return plan;
     }
 
-    /** 返回 Rust 生成的单一 host 市场视图。 */
     public List<NpcEquityBootstrapPlanV1.SelectionV1> bootstrapMarkets() {
       return bootstrapMarkets;
     }

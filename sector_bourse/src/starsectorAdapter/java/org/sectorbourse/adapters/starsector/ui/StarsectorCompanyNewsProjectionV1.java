@@ -1,58 +1,75 @@
 /*
- * 职责：把公司条件资讯与公开资讯流的最小输入转发给 Rust ABI78/79，并回映原始信号与档案 DTO。
- * 边界：只序列化观察/信号/档案字段、严格解析和按哈希或 ID 映射，不筛选、排序或计算来源 ID。
- * 失败语义：Rust 拒绝、畸形协议或未知映射引用 fail-closed，禁止回退到 Java 资讯算法。
+ * 职责：把公司条件资讯与公开资讯流输入映射为 Rust ABI78/79 typed DTO，并回映原始 DTO。
+ * 边界：只复制观察/信号/档案字段并按哈希或 ID 映射，不筛选、排序或计算来源 ID。
+ * 失败语义：Rust 拒绝、未知映射引用或畸形结构 fail-closed。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
 import org.sectorbourse.adapters.starsector.observation.GameCommodityObservation;
 import org.sectorbourse.adapters.starsector.observation.GameMarketConditionObservation;
 import org.sectorbourse.adapters.starsector.observation.GameMarketObservation;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCompanyNewsProjectionArchiveRequestV1T;
+import sxb.protocol.SxbCompanyNewsProjectionCommodityRequestV1T;
+import sxb.protocol.SxbCompanyNewsProjectionConditionRequestV1T;
+import sxb.protocol.SxbCompanyNewsProjectionConditionRowResultV1T;
+import sxb.protocol.SxbCompanyNewsProjectionConditionRowsRequestV1T;
+import sxb.protocol.SxbCompanyNewsProjectionFeedRequestV1T;
+import sxb.protocol.SxbCompanyNewsProjectionFeedRowResultV1T;
+import sxb.protocol.SxbCompanyNewsProjectionMarketRequestV1T;
+import sxb.protocol.SxbCompanyNewsProjectionSignalRequestV1T;
+import sxb.protocol.SxbOp078ProjectCompanyConditionNewsRowsResultV1T;
+import sxb.protocol.SxbOp079ProjectCompanyNewsFeedResultV1T;
 
 /** 公司条件资讯和公开资讯流的 Starsector Rust 端口。 */
 final class StarsectorCompanyNewsProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "rows", "diagnosticCode")));
-  private static final Set<String> CONDITION_ROW_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(Arrays.asList("eventText", "marketName", "signalSourceHash")));
-  private static final Set<String> FEED_ROW_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "kind", "day", "eventText", "marketName", "signalSourceHash", "archiveEntryId")));
+  @FunctionalInterface
+  interface ConditionDelivery {
+    ResponseEnvelopeV1T invoke(SxbCompanyNewsProjectionConditionRowsRequestV1T request);
+  }
+
+  @FunctionalInterface
+  interface FeedDelivery {
+    ResponseEnvelopeV1T invoke(SxbCompanyNewsProjectionFeedRequestV1T request);
+  }
 
   static final StarsectorCompanyNewsProjectionV1 INSTANCE =
       new StarsectorCompanyNewsProjectionV1(
-          SectorBourseNativeBridge::projectCompanyConditionNewsRows,
-          SectorBourseNativeBridge::projectCompanyNewsFeed);
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PROJECT_COMPANY_CONDITION_NEWS_ROWS,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "company-condition-news"),
+          request ->
+              LiveRuntimeTypedInvocationV1.invoke(
+                  LiveOperation.PROJECT_COMPANY_NEWS_FEED,
+                  request,
+                  LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                  "company-news-feed:" + request.getGameDay()));
 
-  private final UnaryOperator<String> conditionCall;
-  private final UnaryOperator<String> feedCall;
+  private final ConditionDelivery conditionDelivery;
+  private final FeedDelivery feedDelivery;
 
   StarsectorCompanyNewsProjectionV1(
-      UnaryOperator<String> conditionCall, UnaryOperator<String> feedCall) {
-    this.conditionCall = Objects.requireNonNull(conditionCall, "conditionCall");
-    this.feedCall = Objects.requireNonNull(feedCall, "feedCall");
+      ConditionDelivery conditionDelivery, FeedDelivery feedDelivery) {
+    this.conditionDelivery = Objects.requireNonNull(conditionDelivery, "conditionDelivery");
+    this.feedDelivery = Objects.requireNonNull(feedDelivery, "feedDelivery");
   }
 
   List<CompanyConditionNewsRowsV1.RowV1> projectConditions(
@@ -64,11 +81,13 @@ final class StarsectorCompanyNewsProjectionV1 {
     Objects.requireNonNull(markets, "markets");
     Objects.requireNonNull(signals, "signals");
     Map<String, PublicMarketSignalV1> byHash = signalsByHash(signals);
-    String response;
+    SxbCompanyNewsProjectionConditionRowsRequestV1T request =
+        encodeConditionRequest(markets, signals, gameDay, limit, filterByGameDay);
+    final ResponseEnvelopeV1T response;
     try {
       response =
-          conditionCall.apply(
-              conditionRequestJson(markets, signals, gameDay, limit, filterByGameDay));
+          Objects.requireNonNull(
+              conditionDelivery.invoke(request), "company condition news response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("company condition news native call failed", failure);
     }
@@ -102,219 +121,215 @@ final class StarsectorCompanyNewsProjectionV1 {
     Map<String, PublicMarketSignalV1> signalsByHash = signalsByHash(signals);
     Map<String, CompanyNewsArchiveEntryV1> archiveById =
         archive == null ? Collections.emptyMap() : archiveEntriesById(archive, companyId);
-    String response;
+    SxbCompanyNewsProjectionFeedRequestV1T request =
+        encodeFeedRequest(markets, signals, gameDay, archive, companyId);
+    final ResponseEnvelopeV1T response;
     try {
-      response = feedCall.apply(feedRequestJson(markets, signals, gameDay, archive, companyId));
+      response = Objects.requireNonNull(feedDelivery.invoke(request), "company news feed response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("company news feed native call failed", failure);
     }
     return parseFeed(response, gameDay, signalsByHash, archiveById);
   }
 
-  static String conditionRequestJson(
+  static SxbCompanyNewsProjectionConditionRowsRequestV1T encodeConditionRequest(
       List<GameMarketObservation> markets,
       List<PublicMarketSignalV1> signals,
       long gameDay,
       int limit,
       boolean filterByGameDay) {
-    StringBuilder request = new StringBuilder(512).append("{\"markets\":");
-    appendMarkets(request, markets);
-    request.append(",\"signals\":");
-    appendSignals(request, signals);
-    return request
-        .append(",\"gameDay\":")
-        .append(gameDay)
-        .append(",\"filterByGameDay\":")
-        .append(filterByGameDay)
-        .append(",\"limit\":")
-        .append(limit)
-        .append('}')
-        .toString();
+    SxbCompanyNewsProjectionConditionRowsRequestV1T request =
+        new SxbCompanyNewsProjectionConditionRowsRequestV1T();
+    request.setMarkets(encodeMarkets(markets));
+    request.setSignals(encodeSignals(signals));
+    request.setGameDay(gameDay);
+    request.setFilterByGameDay(filterByGameDay);
+    request.setLimit(limit);
+    return request;
   }
 
-  static String feedRequestJson(
+  static SxbCompanyNewsProjectionFeedRequestV1T encodeFeedRequest(
       List<GameMarketObservation> markets,
       List<PublicMarketSignalV1> signals,
       long gameDay,
       CompanyNewsArchiveSnapshotV1 archive,
       String companyId) {
-    StringBuilder request = new StringBuilder(768).append("{\"markets\":");
-    appendMarkets(request, markets);
-    request.append(",\"signals\":");
-    appendSignals(request, signals);
-    request
-        .append(",\"gameDay\":")
-        .append(gameDay)
-        .append(",\"companyId\":")
-        .append(companyId == null ? "null" : quoted(companyId))
-        .append(",\"archiveEntries\":[");
-    if (archive != null) {
-      int index = 0;
-      for (CompanyNewsArchiveEntryV1 entry : archive.entriesForCompany(companyId)) {
-        if (index++ > 0) {
-          request.append(',');
-        }
-        request
-            .append("{\"entryId\":")
-            .append(quoted(entry.entryId()))
-            .append(",\"companyId\":")
-            .append(quoted(entry.companyId()))
-            .append(",\"gameDay\":")
-            .append(entry.gameDay())
-            .append(",\"kind\":")
-            .append(quoted(entry.kind().name()))
-            .append(",\"sourceHash\":")
-            .append(quoted(entry.sourceHash()))
-            .append(",\"signalKind\":")
-            .append(
-                entry.signalKind().isPresent() ? quoted(entry.signalKind().get().name()) : "null")
-            .append(",\"marketId\":")
-            .append(entry.marketId().isPresent() ? quoted(entry.marketId().get()) : "null")
-            .append(",\"lifecycleReason\":")
-            .append(
-                entry.lifecycleReason().isPresent()
-                    ? quoted(entry.lifecycleReason().get().name())
-                    : "null")
-            .append('}');
-      }
+    SxbCompanyNewsProjectionFeedRequestV1T request = new SxbCompanyNewsProjectionFeedRequestV1T();
+    request.setMarkets(encodeMarkets(markets));
+    request.setSignals(encodeSignals(signals));
+    request.setGameDay(gameDay);
+    request.setCompanyId(companyId);
+    List<CompanyNewsArchiveEntryV1> entries =
+        archive == null ? Collections.emptyList() : archive.entriesForCompany(companyId);
+    SxbCompanyNewsProjectionArchiveRequestV1T[] encoded =
+        new SxbCompanyNewsProjectionArchiveRequestV1T[entries.size()];
+    for (int index = 0; index < encoded.length; index++) {
+      CompanyNewsArchiveEntryV1 source =
+          Objects.requireNonNull(entries.get(index), "archive entry");
+      SxbCompanyNewsProjectionArchiveRequestV1T item =
+          new SxbCompanyNewsProjectionArchiveRequestV1T();
+      item.setEntryId(source.entryId());
+      item.setCompanyId(source.companyId());
+      item.setGameDay(source.gameDay());
+      item.setKind(source.kind().name());
+      item.setSourceHash(source.sourceHash());
+      item.setSignalKind(source.signalKind().map(Enum::name).orElse(null));
+      item.setMarketId(source.marketId().orElse(null));
+      item.setLifecycleReason(source.lifecycleReason().map(Enum::name).orElse(null));
+      encoded[index] = item;
     }
-    return request.append("]}").toString();
+    request.setArchiveEntries(encoded);
+    return request;
+  }
+
+  private static SxbCompanyNewsProjectionMarketRequestV1T[] encodeMarkets(
+      List<GameMarketObservation> markets) {
+    List<SxbCompanyNewsProjectionMarketRequestV1T> output =
+        new ArrayList<SxbCompanyNewsProjectionMarketRequestV1T>(markets.size());
+    for (GameMarketObservation market : markets) {
+      if (market == null) {
+        continue;
+      }
+      SxbCompanyNewsProjectionMarketRequestV1T item =
+          new SxbCompanyNewsProjectionMarketRequestV1T();
+      item.setMarketId(market.marketId());
+      item.setName(market.name());
+      List<GameMarketConditionObservation> conditions = market.conditions();
+      SxbCompanyNewsProjectionConditionRequestV1T[] encodedConditions =
+          new SxbCompanyNewsProjectionConditionRequestV1T[conditions.size()];
+      for (int index = 0; index < encodedConditions.length; index++) {
+        GameMarketConditionObservation condition =
+            Objects.requireNonNull(conditions.get(index), "condition");
+        SxbCompanyNewsProjectionConditionRequestV1T conditionWire =
+            new SxbCompanyNewsProjectionConditionRequestV1T();
+        conditionWire.setConditionId(condition.conditionId());
+        conditionWire.setInstanceId(condition.instanceId());
+        conditionWire.setDisplayName(condition.displayName());
+        conditionWire.setRelatedCommodityIds(
+            condition.relatedCommodityIds().toArray(new String[0]));
+        encodedConditions[index] = conditionWire;
+      }
+      item.setConditions(encodedConditions);
+
+      List<GameCommodityObservation> commodities = market.commodities();
+      SxbCompanyNewsProjectionCommodityRequestV1T[] encodedCommodities =
+          new SxbCompanyNewsProjectionCommodityRequestV1T[commodities.size()];
+      for (int index = 0; index < encodedCommodities.length; index++) {
+        GameCommodityObservation commodity =
+            Objects.requireNonNull(commodities.get(index), "commodity");
+        SxbCompanyNewsProjectionCommodityRequestV1T commodityWire =
+            new SxbCompanyNewsProjectionCommodityRequestV1T();
+        commodityWire.setId(commodity.id());
+        commodityWire.setDisplayName(commodity.displayName());
+        commodityWire.setSourceModId(commodity.sourceModId());
+        encodedCommodities[index] = commodityWire;
+      }
+      item.setCommodities(encodedCommodities);
+      output.add(item);
+    }
+    return output.toArray(new SxbCompanyNewsProjectionMarketRequestV1T[0]);
+  }
+
+  private static SxbCompanyNewsProjectionSignalRequestV1T[] encodeSignals(
+      List<PublicMarketSignalV1> signals) {
+    SxbCompanyNewsProjectionSignalRequestV1T[] output =
+        new SxbCompanyNewsProjectionSignalRequestV1T[signals.size()];
+    for (int index = 0; index < output.length; index++) {
+      PublicMarketSignalV1 source = Objects.requireNonNull(signals.get(index), "signal");
+      SxbCompanyNewsProjectionSignalRequestV1T target =
+          new SxbCompanyNewsProjectionSignalRequestV1T();
+      target.setSourceId(source.sourceId());
+      target.setSourceHash(source.sourceHash());
+      target.setMarketId(source.marketId());
+      target.setSourceDay(source.sourceDay());
+      target.setExpiresAfterDays(source.expiresAfterDays());
+      output[index] = target;
+    }
+    return output;
   }
 
   static List<CompanyConditionNewsRowsV1.RowV1> parseConditionRows(
-      String response, Map<String, PublicMarketSignalV1> signalsByHash) {
-    Map<String, Object> root = strictRoot(response, "company condition news");
-    List<?> rows = projectedRows(root, "company condition news");
-    List<CompanyConditionNewsRowsV1.RowV1> result =
-        new ArrayList<CompanyConditionNewsRowsV1.RowV1>(rows.size());
-    for (Object value : rows) {
-      Map<?, ?> row = strictObject(value, CONDITION_ROW_FIELDS, "condition news row");
-      String eventText = requiredString(row.get("eventText"), "eventText");
-      String marketName = nonNullString(row.get("marketName"), "marketName");
-      String signalHash = optionalString(row.get("signalSourceHash"), "signalSourceHash");
+      ResponseEnvelopeV1T response, Map<String, PublicMarketSignalV1> signalsByHash) {
+    requireProjected(response, "company condition news");
+    SxbOp078ProjectCompanyConditionNewsRowsResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp078(response);
+    SxbCompanyNewsProjectionConditionRowResultV1T[] rows = result.getRows();
+    if (rows == null) {
+      throw new IllegalStateException("company condition news rows are missing");
+    }
+    List<CompanyConditionNewsRowsV1.RowV1> output =
+        new ArrayList<CompanyConditionNewsRowsV1.RowV1>(rows.length);
+    for (SxbCompanyNewsProjectionConditionRowResultV1T row : rows) {
+      if (row == null) {
+        throw new IllegalStateException("company condition news row is missing");
+      }
+      String eventText = requiredString(row.getEventText(), "eventText");
+      String marketName = nonNullString(row.getMarketName(), "marketName");
+      String signalHash = optionalString(row.getSignalSourceHash(), "signalSourceHash");
       Optional<PublicMarketSignalV1> signal =
           signalHash == null ? Optional.empty() : mappedSignal(signalsByHash, signalHash);
-      result.add(new CompanyConditionNewsRowsV1.RowV1(eventText, marketName, signal));
+      output.add(new CompanyConditionNewsRowsV1.RowV1(eventText, marketName, signal));
     }
-    return Collections.unmodifiableList(result);
+    return Collections.unmodifiableList(output);
   }
 
   static CompanyNewsFeedV1.FeedV1 parseFeed(
-      String response,
+      ResponseEnvelopeV1T response,
       long gameDay,
       Map<String, PublicMarketSignalV1> signalsByHash,
       Map<String, CompanyNewsArchiveEntryV1> archiveById) {
-    Map<String, Object> root = strictRoot(response, "company news feed");
-    List<?> rows = projectedRows(root, "company news feed");
-    List<CompanyNewsFeedV1.RowV1> result = new ArrayList<CompanyNewsFeedV1.RowV1>(rows.size());
-    for (Object value : rows) {
-      Map<?, ?> row = strictObject(value, FEED_ROW_FIELDS, "news feed row");
+    requireProjected(response, "company news feed");
+    SxbOp079ProjectCompanyNewsFeedResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp079(response);
+    SxbCompanyNewsProjectionFeedRowResultV1T[] rows = result.getRows();
+    if (rows == null) {
+      throw new IllegalStateException("company news feed rows are missing");
+    }
+    List<CompanyNewsFeedV1.RowV1> output = new ArrayList<CompanyNewsFeedV1.RowV1>(rows.length);
+    for (SxbCompanyNewsProjectionFeedRowResultV1T row : rows) {
+      if (row == null) {
+        throw new IllegalStateException("company news feed row is missing");
+      }
       CompanyNewsFeedV1.RowV1.KindV1 kind;
       try {
-        kind = CompanyNewsFeedV1.RowV1.KindV1.valueOf(requiredString(row.get("kind"), "kind"));
+        kind = CompanyNewsFeedV1.RowV1.KindV1.valueOf(requiredString(row.getKind(), "kind"));
       } catch (RuntimeException failure) {
         throw new IllegalStateException("company news feed row kind is invalid", failure);
       }
-      Object dayValue = row.get("day");
-      if (!(dayValue instanceof Long) || ((Long) dayValue).longValue() < 0L) {
+      if (row.getDay() < 0L) {
         throw new IllegalStateException("company news feed row day is invalid");
       }
-      String eventText = requiredString(row.get("eventText"), "eventText");
-      String marketName = nonNullString(row.get("marketName"), "marketName");
-      String signalHash = optionalString(row.get("signalSourceHash"), "signalSourceHash");
-      String archiveEntryId = optionalString(row.get("archiveEntryId"), "archiveEntryId");
+      String eventText = requiredString(row.getEventText(), "eventText");
+      String marketName = nonNullString(row.getMarketName(), "marketName");
+      String signalHash = optionalString(row.getSignalSourceHash(), "signalSourceHash");
+      String archiveEntryId = optionalString(row.getArchiveEntryId(), "archiveEntryId");
       Optional<PublicMarketSignalV1> signal =
           signalHash == null ? Optional.empty() : mappedSignal(signalsByHash, signalHash);
       Optional<CompanyNewsArchiveEntryV1> archiveEntry =
           archiveEntryId == null ? Optional.empty() : mappedArchive(archiveById, archiveEntryId);
       requireRowReferences(kind, signal.isPresent(), archiveEntry.isPresent());
-      result.add(
+      output.add(
           new CompanyNewsFeedV1.RowV1(
-              kind, ((Long) dayValue).longValue(), eventText, marketName, signal, archiveEntry));
+              kind, row.getDay(), eventText, marketName, signal, archiveEntry));
     }
-    return new CompanyNewsFeedV1.FeedV1(result, gameDay);
+    return new CompanyNewsFeedV1.FeedV1(output, gameDay);
   }
 
-  private static void appendMarkets(StringBuilder request, List<GameMarketObservation> markets) {
-    request.append('[');
-    int index = 0;
-    for (GameMarketObservation market : markets) {
-      if (market == null) {
-        continue;
+  private static void requireProjected(ResponseEnvelopeV1T response, String label) {
+    Objects.requireNonNull(response, label + " response");
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.isEmpty()) {
+        diagnostic = response.getDiagnostic();
       }
-      if (index++ > 0) {
-        request.append(',');
+      if (diagnostic == null || diagnostic.isEmpty()) {
+        throw new IllegalStateException(label + " failure payload is inconsistent");
       }
-      request
-          .append("{\"marketId\":")
-          .append(quoted(market.marketId()))
-          .append(",\"name\":")
-          .append(quoted(market.name()))
-          .append(",\"conditions\":[");
-      int conditionIndex = 0;
-      for (GameMarketConditionObservation condition : market.conditions()) {
-        if (conditionIndex++ > 0) {
-          request.append(',');
-        }
-        request
-            .append("{\"conditionId\":")
-            .append(quoted(condition.conditionId()))
-            .append(",\"instanceId\":")
-            .append(quoted(condition.instanceId()))
-            .append(",\"displayName\":")
-            .append(quoted(condition.displayName()))
-            .append(",\"relatedCommodityIds\":[");
-        int relatedIndex = 0;
-        for (String related : condition.relatedCommodityIds()) {
-          if (relatedIndex++ > 0) {
-            request.append(',');
-          }
-          request.append(quoted(related));
-        }
-        request.append("]}");
-      }
-      request.append("],\"commodities\":[");
-      int commodityIndex = 0;
-      for (GameCommodityObservation commodity : market.commodities()) {
-        if (commodityIndex++ > 0) {
-          request.append(',');
-        }
-        request
-            .append("{\"id\":")
-            .append(quoted(commodity.id()))
-            .append(",\"displayName\":")
-            .append(quoted(commodity.displayName()))
-            .append(",\"sourceModId\":")
-            .append(quoted(commodity.sourceModId()))
-            .append('}');
-      }
-      request.append("]}");
+      throw new IllegalArgumentException(diagnostic);
     }
-    request.append(']');
-  }
-
-  private static void appendSignals(StringBuilder request, List<PublicMarketSignalV1> signals) {
-    request.append('[');
-    int index = 0;
-    for (PublicMarketSignalV1 signal : signals) {
-      PublicMarketSignalV1 checked = Objects.requireNonNull(signal, "signal");
-      if (index++ > 0) {
-        request.append(',');
-      }
-      request
-          .append("{\"sourceId\":")
-          .append(quoted(checked.sourceId()))
-          .append(",\"sourceHash\":")
-          .append(quoted(checked.sourceHash()))
-          .append(",\"marketId\":")
-          .append(quoted(checked.marketId()))
-          .append(",\"sourceDay\":")
-          .append(checked.sourceDay())
-          .append(",\"expiresAfterDays\":")
-          .append(checked.expiresAfterDays())
-          .append('}');
+    if (response.getStatus() != LiveStatus.PROJECTED || response.getDiagnosticCode() != null) {
+      throw new IllegalStateException(label + " success payload is inconsistent");
     }
-    request.append(']');
   }
 
   private static Map<String, PublicMarketSignalV1> signalsByHash(
@@ -335,56 +350,6 @@ final class StarsectorCompanyNewsProjectionV1 {
       result.put(entry.entryId(), entry);
     }
     return result;
-  }
-
-  private static Map<String, Object> strictRoot(String response, String label) {
-    if (response == null) {
-      throw new IllegalStateException(label + " response is null");
-    }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(label + " response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException(label + " response fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException(label + " response schema is unsupported");
-    }
-    return root;
-  }
-
-  private static List<?> projectedRows(Map<String, Object> root, String label) {
-    Object status = root.get("status");
-    Object rows = root.get("rows");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String)
-          || ((String) diagnostic).isEmpty()
-          || !(rows instanceof List)
-          || !((List<?>) rows).isEmpty()) {
-        throw new IllegalStateException(label + " failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if (!"PROJECTED".equals(status) || diagnostic != null || !(rows instanceof List)) {
-      throw new IllegalStateException(label + " success payload is inconsistent");
-    }
-    return (List<?>) rows;
-  }
-
-  private static Map<?, ?> strictObject(Object value, Set<String> fields, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException(label + " is not an object");
-    }
-    Map<?, ?> object = (Map<?, ?>) value;
-    if (!object.keySet().equals(fields)) {
-      throw new IllegalStateException(label + " fields are not canonical");
-    }
-    return object;
   }
 
   private static Optional<PublicMarketSignalV1> mappedSignal(
@@ -425,62 +390,21 @@ final class StarsectorCompanyNewsProjectionV1 {
     }
   }
 
-  private static String optionalString(Object value, String label) {
+  private static String optionalString(String value, String label) {
+    return value == null ? null : requiredString(value, label);
+  }
+
+  private static String requiredString(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
+      throw new IllegalStateException("company news " + label + " is invalid");
+    }
+    return value;
+  }
+
+  private static String nonNullString(String value, String label) {
     if (value == null) {
-      return null;
-    }
-    return requiredString(value, label);
-  }
-
-  private static String requiredString(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
       throw new IllegalStateException("company news " + label + " is invalid");
     }
-    return (String) value;
-  }
-
-  private static String nonNullString(Object value, String label) {
-    if (!(value instanceof String)) {
-      throw new IllegalStateException("company news " + label + " is invalid");
-    }
-    return (String) value;
-  }
-
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
-      }
-    }
-    return output.append('"').toString();
+    return value;
   }
 }

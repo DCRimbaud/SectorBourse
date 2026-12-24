@@ -39,12 +39,12 @@ public final class RustTradingRuntimeSessionV1
   private static final Logger LOG = Logger.getLogger(RustTradingRuntimeSessionV1.class);
 
   private final RustAuthoritativeCashSessionV1 cashSession;
-  private final LiveRuntimeClientV1 client;
+  private final LiveRuntimeDomainAdapterV1 client;
   private final String accountId;
   private final SessionRuntimeIdentityV1 identity;
   private final String riskPolicyId;
 
-  private LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 cachedHostSnapshot;
+  private LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 cachedHostSnapshot;
   private String cachedHostSnapshotAccountId;
   private TradingRuntimeSessionV1.CommittedSnapshotV1 cachedSnapshot;
   private String cachedSnapshotAccountId;
@@ -86,7 +86,8 @@ public final class RustTradingRuntimeSessionV1
   @Override
   public TradingRuntimeSessionV1.CommittedSnapshotV1 readSnapshot(String requestedAccountId) {
     String requiredAccountId = requireText(requestedAccountId, "accountId");
-    LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 host = readHostSnapshot(requiredAccountId);
+    LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 host =
+        readHostSnapshot(requiredAccountId);
     if (cachedSnapshot != null
         && requiredAccountId.equals(cachedSnapshotAccountId)
         && cachedSnapshot.observation().equals(host.account().observation())
@@ -141,7 +142,7 @@ public final class RustTradingRuntimeSessionV1
    * @param beforeTick 可选排他游标 tick
    * @return 单页历史结果及其 observation
    */
-  public LiveRuntimeClientV1.HostRuntimePriceHistoryResultV1 readPriceHistoryPage(
+  public LiveRuntimeDomainAdapterV1.HostRuntimePriceHistoryResultV1 readPriceHistoryPage(
       String instrumentId, int maximumSamples, Long beforeDayId, Long beforeTick) {
     return readStage(
         "MKT",
@@ -172,7 +173,7 @@ public final class RustTradingRuntimeSessionV1
   }
 
   /** 读取指定账户的商品 book；非 Rust 权威会话直接 fail closed。 */
-  public LiveRuntimeClientV1.CommodityBookViewV1 commodityBook(
+  public LiveRuntimeDomainAdapterV1.CommodityBookViewV1 commodityBook(
       String requestedAccountId, String contractInstrumentId) {
     return cashSession.commodityBook(requestedAccountId, contractInstrumentId);
   }
@@ -226,15 +227,15 @@ public final class RustTradingRuntimeSessionV1
     cashSession.close();
   }
 
-  private LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 readHostSnapshot(
+  private LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 readHostSnapshot(
       String requestedAccountId) {
-    LiveRuntimeClientV1.ObservationV1 current = client.observation();
+    LiveRuntimeDomainAdapterV1.ObservationV1 current = client.observation();
     if (cachedHostSnapshot != null
         && requestedAccountId.equals(cachedHostSnapshotAccountId)
         && current.equals(cachedHostSnapshot.observation())) {
       return cachedHostSnapshot;
     }
-    LiveRuntimeClientV1.HostRuntimeSnapshotResultV1 host =
+    LiveRuntimeDomainAdapterV1.HostRuntimeSnapshotResultV1 host =
         readStage("OBS", () -> client.readHostRuntimeSnapshot(requestedAccountId, riskPolicyId));
     if (!identity.generationId().equals(host.observation().generation())) {
       throw new IllegalStateException(
@@ -284,7 +285,7 @@ public final class RustTradingRuntimeSessionV1
   }
 
   private static String contextFields() {
-    LiveRuntimeOperationContextV1 context = LiveOperationProtocolV1.current();
+    LiveRuntimeOperationContextV1 context = LiveRuntimeOperationContextV1.current();
     if (context == null) {
       return "";
     }

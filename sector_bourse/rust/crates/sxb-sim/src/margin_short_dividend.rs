@@ -48,14 +48,14 @@ use crate::wallet_effect::{
     WalletEffectFaultPointV1, WalletEffectSimulationCommandV1, WalletEffectSimulatorV1,
 };
 use sxb_application::{
-    encode_live_cash_stock_snapshot, encode_live_market_state, AutomaticMonthlyReportEffectErrorV1,
-    AutomaticMonthlyReportEffectOwnerV1, AutomaticMonthlyReportHostPlanV1,
-    AutomaticMonthlyReportOutcomeV1, LiveAccountBootstrapV1, LiveCashStockConfigV1,
-    LiveCashStockRuntimeV1, LiveCashStockSnapshotV1, LiveMarketStateV1, LiveRuntimeError,
-    MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1, WalletEffectCallbackOutcomeV1,
-    WalletEffectCallbackV1, WalletEffectCandidateSourceV1, WalletEffectCandidateV1,
-    WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectRequestV1, WalletEffectSpineV1,
-    WalletEffectStateV1, WalletShortTransactionCommitErrorV1,
+    encode_live_cash_stock_snapshot_binary, encode_live_market_state_binary,
+    AutomaticMonthlyReportEffectErrorV1, AutomaticMonthlyReportEffectOwnerV1,
+    AutomaticMonthlyReportHostPlanV1, AutomaticMonthlyReportOutcomeV1, LiveAccountBootstrapV1,
+    LiveCashStockConfigV1, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1, LiveMarketStateV1,
+    LiveRuntimeError, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
+    WalletEffectCallbackOutcomeV1, WalletEffectCallbackV1, WalletEffectCandidateSourceV1,
+    WalletEffectCandidateV1, WalletEffectDirectionV1, WalletEffectKindV1, WalletEffectRequestV1,
+    WalletEffectSpineV1, WalletEffectStateV1, WalletShortTransactionCommitErrorV1,
     WalletShortTransactionCompensationOutcomeV1, WalletShortTransactionCompleteOutcomeV1,
     WalletShortTransactionFenceV1, WalletShortTransactionModeV1, WalletShortTransactionOwnerV1,
     WalletShortTransactionPreparationV1, WalletShortTransactionRequestV1,
@@ -69,8 +69,8 @@ use sxb_orders::{
 use sxb_types::{GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps};
 
 const FINANCING_COMMAND_VERSION: u8 = 1;
-const FINANCING_AUX_VERSION: u8 = 2;
-const FINANCING_STATE_VERSION: u8 = 3;
+const FINANCING_AUX_VERSION: u8 = 3;
+const FINANCING_STATE_VERSION: u8 = 4;
 const FINANCING_STATE_HASH_DOMAIN: &[u8] = b"SXB_SIM_FINANCING_STATE_V1";
 const FINANCING_AUX_HASH_DOMAIN: &[u8] = b"SXB_SIM_FINANCING_AUX_V1";
 const WALLET_SHORT_FENCE_HASH_DOMAIN: &[u8] = b"SXB_SIM_WALLET_SHORT_FENCE_STATE_V1";
@@ -1556,15 +1556,18 @@ impl FinancingDomainState {
 
     fn refresh(&mut self) -> Result<(), MachineError> {
         let snapshot = prove_live_owners(&self.runtime, &self.market)?;
-        let monthly_state_json = self.automatic_monthly_reports.encode().map_err(|error| {
-            automatic_monthly_error("encode automatic monthly report owner", &error)
-        })?;
+        let monthly_state_snapshot =
+            self.automatic_monthly_reports
+                .encode_binary()
+                .map_err(|error| {
+                    automatic_monthly_error("encode automatic monthly report owner", &error)
+                })?;
         let aux = encode_aux(
             self.seed,
             self.next_job_id,
             &self.dividend_fault_template,
             &self.jobs,
-            &monthly_state_json,
+            &monthly_state_snapshot,
             self.wallet_short_trace.as_ref(),
         )?;
         let aux_hash = digest_parts(FINANCING_AUX_HASH_DOMAIN, &[&aux]);
@@ -1590,22 +1593,25 @@ impl FinancingDomainState {
     }
 
     fn encode_state_bytes(&self) -> Result<Vec<u8>, MachineError> {
-        let monthly_state_json = self.automatic_monthly_reports.encode().map_err(|error| {
-            automatic_monthly_error("encode automatic monthly report owner", &error)
-        })?;
+        let monthly_state_snapshot =
+            self.automatic_monthly_reports
+                .encode_binary()
+                .map_err(|error| {
+                    automatic_monthly_error("encode automatic monthly report owner", &error)
+                })?;
         let aux = encode_aux(
             self.seed,
             self.next_job_id,
             &self.dividend_fault_template,
             &self.jobs,
-            &monthly_state_json,
+            &monthly_state_snapshot,
             self.wallet_short_trace.as_ref(),
         )?;
-        let market_json = encode_live_market_state(&self.market)
+        let market_snapshot = encode_live_market_state_binary(&self.market)
             .map_err(|error| state_error(format!("encode live market state failed: {error}")))?;
-        let runtime_json = encode_live_cash_stock_snapshot(&self.snapshot)
+        let runtime_snapshot = encode_live_cash_stock_snapshot_binary(&self.snapshot)
             .map_err(|error| live_error("encode live snapshot", error))?;
-        encode_state_envelope(&market_json, &runtime_json, &aux, self.domain_hash)
+        encode_state_envelope(&market_snapshot, &runtime_snapshot, &aux, self.domain_hash)
     }
 
     fn apply_command(&mut self, command: &FinancingCommandV1) -> Result<(), MachineError> {
@@ -2977,22 +2983,22 @@ fn normalize_fault_directives(
 }
 
 fn encode_state_envelope(
-    market_json: &str,
-    runtime_json: &str,
+    market_snapshot: &[u8],
+    runtime_snapshot: &[u8],
     aux: &[u8],
     domain_hash: HashDigest,
 ) -> Result<Vec<u8>, MachineError> {
-    let market_len = u32::try_from(market_json.len())
+    let market_len = u32::try_from(market_snapshot.len())
         .map_err(|_| state_error("market snapshot length exceeds u32"))?;
-    let runtime_len = u32::try_from(runtime_json.len())
+    let runtime_len = u32::try_from(runtime_snapshot.len())
         .map_err(|_| state_error("runtime snapshot length exceeds u32"))?;
     let aux_len =
         u32::try_from(aux.len()).map_err(|_| state_error("aux state length exceeds u32"))?;
     let expected_capacity = 1_usize
         .checked_add(4)
-        .and_then(|value| value.checked_add(market_json.len()))
+        .and_then(|value| value.checked_add(market_snapshot.len()))
         .and_then(|value| value.checked_add(4))
-        .and_then(|value| value.checked_add(runtime_json.len()))
+        .and_then(|value| value.checked_add(runtime_snapshot.len()))
         .and_then(|value| value.checked_add(4))
         .and_then(|value| value.checked_add(aux.len()))
         .and_then(|value| value.checked_add(32))
@@ -3000,9 +3006,9 @@ fn encode_state_envelope(
     let mut output = Vec::with_capacity(expected_capacity);
     output.push(FINANCING_STATE_VERSION);
     output.extend_from_slice(&market_len.to_be_bytes());
-    output.extend_from_slice(market_json.as_bytes());
+    output.extend_from_slice(market_snapshot);
     output.extend_from_slice(&runtime_len.to_be_bytes());
-    output.extend_from_slice(runtime_json.as_bytes());
+    output.extend_from_slice(runtime_snapshot);
     output.extend_from_slice(&aux_len.to_be_bytes());
     output.extend_from_slice(aux);
     output.extend_from_slice(domain_hash.as_bytes());
@@ -3016,26 +3022,22 @@ fn decode_financing_state(bytes: &[u8]) -> Result<FinancingDomainState, MachineE
         return Err(state_error("unsupported financing state version"));
     }
     let market_len = usize::try_from(cursor.read_u32()?)
-        .map_err(|_| state_error("market JSON length exceeds usize"))?;
-    let market_json_bytes = cursor.read_bytes(market_len)?;
-    let market_json = std::str::from_utf8(market_json_bytes)
-        .map_err(|_| state_error("market snapshot is not valid UTF-8"))?;
+        .map_err(|_| state_error("market snapshot length exceeds usize"))?;
+    let market_snapshot = cursor.read_bytes(market_len)?;
     let runtime_len = usize::try_from(cursor.read_u32()?)
-        .map_err(|_| state_error("runtime JSON length exceeds usize"))?;
-    let runtime_json_bytes = cursor.read_bytes(runtime_len)?;
-    let runtime_json = std::str::from_utf8(runtime_json_bytes)
-        .map_err(|_| state_error("runtime snapshot is not valid UTF-8"))?;
+        .map_err(|_| state_error("runtime snapshot length exceeds usize"))?;
+    let runtime_snapshot = cursor.read_bytes(runtime_len)?;
     let aux_len = usize::try_from(cursor.read_u32()?)
         .map_err(|_| state_error("aux state length exceeds usize"))?;
     let aux_bytes = cursor.read_bytes(aux_len)?;
     let stored_hash = cursor.read_hash()?;
     cursor.require_finished()?;
-    let (runtime, market, snapshot) = decode_live_owners(market_json, runtime_json)?;
+    let (runtime, market, snapshot) = decode_live_owners(market_snapshot, runtime_snapshot)?;
     let aux = decode_aux(aux_bytes)?;
-    let automatic_monthly_reports =
-        AutomaticMonthlyReportEffectOwnerV1::decode(&aux.monthly_state_json).map_err(|error| {
-            automatic_monthly_error("decode automatic monthly report owner", &error)
-        })?;
+    let automatic_monthly_reports = AutomaticMonthlyReportEffectOwnerV1::decode_binary(
+        &aux.monthly_state_snapshot,
+    )
+    .map_err(|error| automatic_monthly_error("decode automatic monthly report owner", &error))?;
     let mut state = FinancingDomainState {
         seed: aux.seed,
         runtime,
@@ -3071,7 +3073,7 @@ fn encode_aux(
     next_job_id: u64,
     fault_template: &[DividendWalletFaultDirectiveV1],
     jobs: &BTreeMap<u64, DividendJobRecordV1>,
-    monthly_state_json: &str,
+    monthly_state_snapshot: &[u8],
     wallet_short_trace: Option<&WalletShortTraceV1>,
 ) -> Result<Vec<u8>, MachineError> {
     let mut output = Vec::new();
@@ -3094,7 +3096,7 @@ fn encode_aux(
             encode_wallet_action(&mut output, action)?;
         }
     }
-    write_blob(&mut output, monthly_state_json.as_bytes())?;
+    write_blob(&mut output, monthly_state_snapshot)?;
     match wallet_short_trace {
         Some(trace) => {
             output.push(1);
@@ -3110,7 +3112,7 @@ struct DecodedAuxV1 {
     next_job_id: u64,
     fault_template: Vec<DividendWalletFaultDirectiveV1>,
     jobs: BTreeMap<u64, DividendJobRecordV1>,
-    monthly_state_json: String,
+    monthly_state_snapshot: Vec<u8>,
     wallet_short_trace: Option<WalletShortTraceV1>,
 }
 
@@ -3150,7 +3152,7 @@ fn decode_aux(bytes: &[u8]) -> Result<DecodedAuxV1, MachineError> {
         let _ = build_job_wallet_simulator(seed, &job)?;
         jobs.insert(job_id, job);
     }
-    let monthly_state_json = cursor.read_blob_text()?;
+    let monthly_state_snapshot = cursor.read_blob()?;
     let wallet_short_trace = match cursor.read_u8()? {
         0 => None,
         1 => Some(decode_wallet_short_trace(&mut cursor)?),
@@ -3177,7 +3179,7 @@ fn decode_aux(bytes: &[u8]) -> Result<DecodedAuxV1, MachineError> {
         next_job_id,
         fault_template,
         jobs,
-        monthly_state_json,
+        monthly_state_snapshot,
         wallet_short_trace,
     })
 }
@@ -3923,10 +3925,10 @@ impl<'a> Cursor<'a> {
             .to_owned())
     }
 
-    fn read_blob_text(&mut self) -> Result<String, MachineError> {
+    fn read_blob(&mut self) -> Result<Vec<u8>, MachineError> {
         let length = usize::try_from(self.read_u64()?)
             .map_err(|_| state_error("stored blob length exceeds usize"))?;
-        self.read_text_body(length)
+        Ok(self.read_bytes(length)?.to_vec())
     }
 }
 

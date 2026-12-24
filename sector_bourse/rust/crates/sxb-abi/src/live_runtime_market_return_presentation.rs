@@ -42,6 +42,19 @@ impl ReturnResult {
     }
 }
 
+fn project_typed(request: ReturnRequest) -> ReturnResult {
+    let serialize = |value: ReturnResult| value;
+    match project_market_return_presentation(
+        request.display_price_raw,
+        request.reference_price_raw,
+        &request.presentation_status,
+    ) {
+        Ok(projection) => serialize(project_result(projection)),
+        Err(_) => serialize(ReturnResult::invalid("SXB-RETURN-PRESENTATION-INPUT")),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ReturnResult::invalid("SXB-RETURN-PRESENTATION-CAPACITY"));
@@ -72,11 +85,19 @@ fn project_result(projection: MarketReturnPresentationV1) -> ReturnResult {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: ReturnResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"presentationStatus\":null,\"displayPriceRaw\":null,\"referencePriceRaw\":null,\"changePpm\":null,\"diagnosticCode\":\"SXB-RETURN-PRESENTATION-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_return_presentation.rs
+#[path = "wire_generated/live_runtime_market_return_presentation.rs"]
+mod _sxb_wire_generated_live_runtime_market_return_presentation;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_return_presentation::*;
+// @sxb-wire-bindings-end live_runtime_market_return_presentation.rs
 
 #[cfg(test)]
 mod tests {

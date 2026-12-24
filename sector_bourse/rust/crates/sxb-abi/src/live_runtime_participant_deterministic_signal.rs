@@ -27,6 +27,7 @@ struct SignalResponse {
 }
 
 impl SignalResponse {
+    #[cfg(test)]
     fn invalid(diagnostic_code: &'static str) -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
@@ -58,6 +59,17 @@ struct SignalView {
     attention_noise_ppm: i64,
 }
 
+fn project_typed(request: SignalRequest) -> SignalResponse {
+    let serialize = |value: SignalResponse| value;
+    serialize(SignalResponse::projected(participant_channel_signals(
+        &request.policy_hash,
+        &request.instrument_id,
+        request.day_id,
+        request.tick,
+    )))
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(SignalResponse::invalid("SXB-PARTICIPANT-SIGNAL-CAPACITY"));
@@ -76,11 +88,19 @@ pub(crate) fn project_json(source: &str) -> String {
     )))
 }
 
+#[cfg(test)]
 fn serialize(response: SignalResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PARTICIPANT-SIGNAL-SERIALIZE\",\"signals\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_deterministic_signal.rs
+#[path = "wire_generated/live_runtime_participant_deterministic_signal.rs"]
+mod _sxb_wire_generated_live_runtime_participant_deterministic_signal;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_deterministic_signal::*;
+// @sxb-wire-bindings-end live_runtime_participant_deterministic_signal.rs
 
 #[cfg(test)]
 mod tests {

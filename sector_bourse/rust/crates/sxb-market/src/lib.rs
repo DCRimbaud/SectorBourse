@@ -78,10 +78,11 @@ pub use market_tick_allocation::{
 };
 pub use participant_liquidity::ParticipantLiquidityInput;
 pub use participant_market_context::{
-    decode_participant_market_context_v1, ConflictAdaptationStateV1, ParticipantDataQualityV1,
-    ParticipantFlowPolicyV1, ParticipantFlowStateV1, ParticipantMarketContextErrorV1,
-    ParticipantMarketContextV1, ParticipantMarketOpenInputV1, ParticipantPublicSignalKindV1,
-    PublicMarketSignalV1,
+    decode_participant_market_context_v1, decode_participant_market_context_v1_binary,
+    encode_participant_market_context_v1_binary, ConflictAdaptationStateV1,
+    ParticipantDataQualityV1, ParticipantFlowPolicyV1, ParticipantFlowStateV1,
+    ParticipantMarketContextErrorV1, ParticipantMarketContextV1, ParticipantMarketOpenInputV1,
+    ParticipantPublicSignalKindV1, PublicMarketSignalV1,
 };
 pub use participant_open::{DataQuality, ParticipantOpenInput};
 pub use player_market_impact_projection::{

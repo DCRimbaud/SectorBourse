@@ -115,6 +115,58 @@ impl ProjectionResult {
     }
 }
 
+fn project_typed(request: ProjectionRequest) -> ProjectionResult {
+    let serialize = |value: ProjectionResult| value;
+    let input = ParticipantAttributionInputV1 {
+        instrument_id: request.instrument_id,
+        game_day: request.game_day,
+        retail_flow_ppm: request.retail_flow_ppm,
+        institution_flow_ppm: request.institution_flow_ppm,
+        faction_flow_ppm: request.faction_flow_ppm,
+        retail_participation_ppm: request.retail_participation_ppm,
+        institution_participation_ppm: request.institution_participation_ppm,
+        faction_participation_ppm: request.faction_participation_ppm,
+        external_flow_pressure_bps: request.external_flow_pressure_bps,
+        attention_ppm: request.attention_ppm,
+        liquidity_stress_ppm: request.liquidity_stress_ppm,
+        borrow_supply_hint_units: request.borrow_supply_hint_units,
+        retail_sentiment_ppm: request.retail_sentiment_ppm,
+        institution_valuation_gap_ppm: request.institution_valuation_gap_ppm,
+        institution_target_exposure_ppm: request.institution_target_exposure_ppm,
+        faction_strategic_pressure_bps: request.faction_strategic_pressure_bps,
+        war_intensity_ppm: request.war_intensity_ppm,
+        expected_war_risk_bps: request.expected_war_risk_bps,
+        war_adaptation_ppm: request.war_adaptation_ppm,
+        war_fatigue_ppm: request.war_fatigue_ppm,
+        material_damage_surprise_bps: request.material_damage_surprise_bps,
+        source_signals: request
+            .source_signals
+            .into_iter()
+            .map(|signal| ParticipantAttributionSignalV1 {
+                kind: signal.kind,
+                source_day: signal.source_day,
+                market_id: signal.market_id,
+                related_commodity_id: signal.related_commodity_id,
+                pressure_delta_bps: signal.pressure_delta_bps,
+                attention_delta_ppm: signal.attention_delta_ppm,
+                source_weight_ppm: signal.source_weight_ppm,
+                expires_after_days: signal.expires_after_days,
+                source_hash: signal.source_hash,
+            })
+            .collect(),
+    };
+    match participant_attribution_projection(&input) {
+        Ok(projection) => serialize(ProjectionResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            model: Some(model_view(projection)),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(ProjectionResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ProjectionResult::invalid("SXB-ATTRIBUTION-CAPACITY"));
@@ -214,11 +266,19 @@ fn source_view(source: ParticipantAttributionSourceV1) -> SourceView {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: ProjectionResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"model\":null,\"diagnosticCode\":\"SXB-ATTRIBUTION-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_attribution.rs
+#[path = "wire_generated/live_runtime_participant_attribution.rs"]
+mod _sxb_wire_generated_live_runtime_participant_attribution;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_attribution::*;
+// @sxb-wire-bindings-end live_runtime_participant_attribution.rs
 
 #[cfg(test)]
 mod tests {

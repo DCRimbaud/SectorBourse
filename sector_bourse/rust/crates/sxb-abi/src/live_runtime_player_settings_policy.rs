@@ -3,7 +3,9 @@
 //! 职责：严格解析合并设置 JSON 中对应节的原始字段，调用 `sxb-application` 归一策略并返回闭合结果。
 //! 边界：不读取活体句柄、文件、LunaLib、游戏 API、存档或业务账本。
 
+#[cfg(test)]
 use serde::Deserialize;
+#[cfg(test)]
 use serde_json::{json, Map, Value};
 use sxb_application::{
     resolve_commodity_contract_settings, resolve_company_catalog_name_overrides,
@@ -11,33 +13,531 @@ use sxb_application::{
     resolve_market_runtime_settings, resolve_order_settings, resolve_product_index_settings,
     resolve_stock_only_product_scope, resolve_terminal_trading_settings,
     CommodityContractSettingsInputV1, CompanyCatalogNameSettingsInputV1,
-    CompanyDisplayNameSettingsInputV1, CompanySettingsInputV1, CompanySettingsPolicyV1,
-    MarketRuntimeSettingsInputV1, MarketRuntimeSettingsPolicyV1, OrderSettingsInputV1,
-    ProductIndexSettingsInputV1, TerminalTradingSettingsInputV1,
+    CompanyDisplayNameSettingsInputV1, CompanySettingsInputV1, MarketRuntimeSettingsInputV1,
+    OrderSettingsInputV1, ProductIndexSettingsInputV1, TerminalTradingSettingsInputV1,
 };
+#[cfg(test)]
+use sxb_application::{CompanySettingsPolicyV1, MarketRuntimeSettingsPolicyV1};
+use sxb_protocol::generated::sxb::protocol as wire;
 
+#[cfg(test)]
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const DIAGNOSTIC_CAPACITY: &str = "SXB-PLAYER-SETTINGS-CAPACITY";
 const DIAGNOSTIC_REQUEST: &str = "SXB-PLAYER-SETTINGS-REQUEST";
 const DIAGNOSTIC_OPERATION: &str = "SXB-PLAYER-SETTINGS-OPERATION";
+#[cfg(test)]
 const OPERATION_MARKET_RUNTIME: &str = "MARKET_RUNTIME";
+#[cfg(test)]
 const OPERATION_COMPANY: &str = "COMPANY";
+#[cfg(test)]
 const OPERATION_ORDER: &str = "ORDER";
+#[cfg(test)]
 const OPERATION_PRODUCT_INDEX: &str = "PRODUCT_INDEX";
+#[cfg(test)]
 const OPERATION_TERMINAL_TRADING: &str = "TERMINAL_TRADING";
+#[cfg(test)]
 const OPERATION_COMMODITY_CONTRACT: &str = "COMMODITY_CONTRACT";
+#[cfg(test)]
 const OPERATION_COMPANY_DISPLAY_NAME_OVERRIDES: &str = "COMPANY_DISPLAY_NAME_OVERRIDES";
+#[cfg(test)]
 const OPERATION_COMPANY_CATALOG_OVERRIDES: &str = "COMPANY_CATALOG_OVERRIDES";
+#[cfg(test)]
 const OPERATION_STOCK_ONLY_PRODUCT_SCOPE: &str = "STOCK_ONLY_PRODUCT_SCOPE";
+
+macro_rules! wire_table {
+    ($ty:path { $($field:ident: $value:expr),* $(,)? }) => {{
+        let mut output = <$ty>::default();
+        $(output.$field = $value;)*
+        output
+    }};
+}
+
+pub(crate) fn op_129_resolve_player_settings_policy_wire_typed(
+    handle_id: u64,
+    request: &wire::SxbOp129ResolvePlayerSettingsPolicyRequestV1T,
+) -> Result<
+    crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess,
+    crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    if handle_id != 0 {
+        return Err(
+            crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request(
+                "operation 129 requires handleId 0",
+            ),
+        );
+    }
+    let Some(settings) = request.settings.as_deref() else {
+        return invalid_wire_response(DIAGNOSTIC_REQUEST);
+    };
+    let operation = request.operation.variant_name().unwrap_or_default();
+    let (result, warnings) = match operation {
+        "MarketRuntime" => {
+            let input = market_input(settings.market.as_deref());
+            let resolution = resolve_market_runtime_settings(&input);
+            let policy = resolution.policy;
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbMarketRuntimePolicyResultV1(Box::new(
+                    wire_table!(wire::SxbMarketRuntimePolicyResultV1T {
+                        multi_instrument_enabled: policy.multi_instrument_enabled,
+                        maximum_instrument_count: u32::try_from(policy.maximum_instrument_count,)
+                            .unwrap_or_default(),
+                        synchronized_clock_required: policy.synchronized_clock_required,
+                        dynamic_instrument_registration_enabled: policy
+                            .dynamic_instrument_registration_enabled,
+                        ticks_per_day: u32::try_from(policy.ticks_per_day).unwrap_or_default(),
+                        maximum_catch_up_ticks_per_frame: u32::try_from(
+                            policy.maximum_catch_up_ticks_per_frame,
+                        )
+                        .unwrap_or_default(),
+                        board_lot_size: u64::try_from(policy.board_lot_size).unwrap_or_default(),
+                    }),
+                )),
+                resolution.warnings,
+            )
+        }
+        "Company" => {
+            let input = company_input(settings.company.as_deref());
+            let policy = match resolve_company_settings(&input) {
+                Ok(value) => value,
+                Err(code) => return invalid_wire_response(code),
+            };
+            let projection = &policy.projection_policy;
+            let valuation = policy.valuation_policy;
+            let projection_result = wire_table!(wire::SxbCompanyProjectionPolicyResultV1T {
+                policy_version: Some(projection.policy_version().to_owned()),
+                eligible_roles: Some(
+                    projection
+                        .eligible_roles()
+                        .iter()
+                        .map(|role| role.as_str().to_owned())
+                        .collect(),
+                ),
+                eligible_kinds: Some(
+                    projection
+                        .eligible_kinds()
+                        .iter()
+                        .map(|kind| kind.persisted_name().to_owned())
+                        .collect(),
+                ),
+                allow_player_owned: projection.allow_player_owned(),
+                allow_non_functional: projection.allow_non_functional(),
+                allow_building: projection.allow_building(),
+                allow_upgrading: projection.allow_upgrading(),
+                policy_hash: Some(projection.policy_hash().to_owned()),
+            });
+            let valuation_result = wire_table!(wire::SxbCompanyValuationPolicyResultV1T {
+                policy_version: Some(valuation.policy_version().to_owned()),
+                minimum_market_cap_credits: valuation.minimum_market_cap_credits(),
+                maximum_market_cap_credits: valuation.maximum_market_cap_credits(),
+                policy_hash: Some(valuation.policy_hash().to_owned()),
+            });
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbCompanyPolicyResultV1(Box::new(
+                    wire_table!(wire::SxbCompanyPolicyResultV1T {
+                        projection_policy: Some(Box::new(projection_result)),
+                        bootstrap_shares_outstanding_units: policy
+                            .bootstrap_shares_outstanding_units,
+                        valuation_policy: Some(Box::new(valuation_result)),
+                        bootstrap_fallback_price_raw: policy.bootstrap_fallback_price.raw(),
+                    }),
+                )),
+                policy.warnings,
+            )
+        }
+        "Order" => {
+            let input = order_input(settings.orders.as_deref());
+            let policy = match resolve_order_settings(&input) {
+                Ok(value) => value,
+                Err(code) => return invalid_wire_response(code),
+            };
+            let reservation = &policy.reservation_policy;
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbOrderPolicyResultV1(Box::new(wire_table!(
+                    wire::SxbOrderPolicyResultV1T {
+                        reservation_policy: Some(Box::new(wire_table!(
+                            wire::SxbOrderReservationPolicyResultV1T {
+                                policy_id: Some(reservation.policy_id().to_owned()),
+                                price_buffer_bps_minor_units: reservation
+                                    .price_buffer_bps()
+                                    .minor_units(),
+                                impact_buffer_bps_minor_units: reservation
+                                    .impact_buffer_bps()
+                                    .minor_units(),
+                                fee_rate_bps_minor_units: reservation.fee_rate_bps().minor_units(),
+                                minimum_fee_minor_units: reservation.minimum_fee().minor_units(),
+                                policy_hash: Some(reservation.policy_hash().to_owned()),
+                            }
+                        ),)),
+                        capacity_policy: Some(Box::new(wire_table!(
+                            wire::SxbOrderCapacityPolicyResultV1T {
+                                policy_id: Some(policy.capacity_policy_id.to_owned()),
+                                maximum_active_orders_per_account: u32::try_from(
+                                    policy.maximum_active_orders_per_account,
+                                )
+                                .unwrap_or_default(),
+                            }
+                        ),)),
+                    }
+                ))),
+                policy.warnings,
+            )
+        }
+        "ProductIndex" => {
+            let input = product_index_input(settings.index.as_deref());
+            let policy = resolve_product_index_settings(&input);
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbProductIndexPolicyResultV1(Box::new(
+                    wire_table!(wire::SxbProductIndexPolicyResultV1T {
+                        composite_enabled: policy.composite_enabled,
+                        industry_enabled: policy.industry_enabled,
+                        faction_read_only_enabled: policy.faction_read_only_enabled,
+                        minimum_group_components: u32::try_from(policy.minimum_group_components,)
+                            .unwrap_or_default(),
+                        maximum_industry_indices: u32::try_from(policy.maximum_industry_indices,)
+                            .unwrap_or_default(),
+                        maximum_faction_indices: u32::try_from(policy.maximum_faction_indices,)
+                            .unwrap_or_default(),
+                    }),
+                )),
+                policy.warnings,
+            )
+        }
+        "TerminalTrading" => {
+            let input = terminal_trading_input(settings.trading.as_deref());
+            let policy = resolve_terminal_trading_settings(&input);
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbTerminalTradingPolicyResultV1(Box::new(
+                    wire_table!(wire::SxbTerminalTradingPolicyResultV1T {
+                        wallet_deposit_credits: policy.wallet_deposit_credits,
+                        wallet_withdrawal_credits: policy.wallet_withdrawal_credits,
+                        primary_order_quantity: policy.primary_order_quantity,
+                        secondary_order_quantity: policy.secondary_order_quantity,
+                        margin_long_enabled: policy.margin_long_enabled,
+                        short_selling_enabled: policy.short_selling_enabled,
+                        maximum_margin_leverage_half_units: u32::try_from(
+                            policy.maximum_margin_leverage_half_units,
+                        )
+                        .unwrap_or_default(),
+                        default_time_in_force: Some(
+                            policy.default_time_in_force.as_str().to_owned(),
+                        ),
+                        stop_trigger_discount_minor_units: policy.stop_trigger_discount_minor_units,
+                        stop_protection_minor_units: policy.stop_protection_minor_units,
+                    }),
+                )),
+                policy.warnings,
+            )
+        }
+        "CommodityContract" => {
+            let input = commodity_contract_input(settings.contracts.as_deref());
+            let policy = resolve_commodity_contract_settings(&input);
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbCommodityContractPolicyResultV1(Box::new(
+                    wire_table!(wire::SxbCommodityContractPolicyResultV1T {
+                        enabled: policy.enabled,
+                        policy_id: Some(policy.policy_id.to_owned()),
+                        cycle_game_days: u64::try_from(policy.cycle_game_days).unwrap_or_default(),
+                        settlement_window_game_days: u64::try_from(
+                            policy.settlement_window_game_days,
+                        )
+                        .unwrap_or_default(),
+                        multiplier_units: u64::try_from(policy.multiplier_units)
+                            .unwrap_or_default(),
+                        margin_policy_id: Some(policy.margin_policy_id.to_owned()),
+                    }),
+                )),
+                policy.warnings,
+            )
+        }
+        "CompanyDisplayNameOverrides" => {
+            let input = company_display_name_input(settings.company.as_deref());
+            let policy = resolve_company_display_name_overrides(&input);
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbCompanyDisplayNamesPolicyResultV1(
+                    Box::new(wire_table!(wire::SxbCompanyDisplayNamesPolicyResultV1T {
+                        chinese: Some(map_entries(&policy.chinese)),
+                        english: Some(map_entries(&policy.english)),
+                    })),
+                ),
+                Vec::new(),
+            )
+        }
+        "CompanyCatalogOverrides" => {
+            let input = company_catalog_input(settings.company_names.as_deref());
+            let policy = resolve_company_catalog_name_overrides(&input);
+            (
+                wire::SxbPlayerSettingsResultUnionT::SxbCompanyCatalogOverridesPolicyResultV1(
+                    Box::new(wire_table!(
+                        wire::SxbCompanyCatalogOverridesPolicyResultV1T {
+                            overrides: Some(map_entries(&policy.overrides)),
+                        }
+                    )),
+                ),
+                policy.warnings,
+            )
+        }
+        "StockOnlyProductScope" => (
+            wire::SxbPlayerSettingsResultUnionT::SxbStockOnlyPolicyResultV1(Box::new(wire_table!(
+                wire::SxbStockOnlyPolicyResultV1T {
+                    stock_only_mode: resolve_stock_only_product_scope(
+                        settings.products.as_deref().and_then(|value| {
+                            value.has_stock_only_mode.then_some(value.stock_only_mode)
+                        }),
+                    ),
+                }
+            ))),
+            Vec::new(),
+        ),
+        _ => return invalid_wire_response(DIAGNOSTIC_OPERATION),
+    };
+    let envelope = wire_table!(wire::SxbPlayerSettingsEnvelopeResultV1T {
+        result: result,
+        warnings: Some(warnings.into_iter().map(str::to_owned).collect()),
+    });
+    let body = wire_table!(wire::SxbOp129ResolvePlayerSettingsPolicyResultV1T {
+        envelope: Some(Box::new(envelope)),
+    });
+    Ok(
+        crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status: wire::LiveStatus::RESOLVED,
+            diagnostic_code: None,
+            diagnostic: None,
+            handle_id: None,
+            observation: None,
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result:
+                sxb_protocol::OperationResultHighT::SxbOp129ResolvePlayerSettingsPolicyResultV1(
+                    Box::new(body),
+                ),
+        },
+    )
+}
+
+fn invalid_wire_response(
+    diagnostic_code: &'static str,
+) -> Result<
+    crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess,
+    crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    Ok(
+        crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status: wire::LiveStatus::INVALID_INPUT,
+            diagnostic_code: Some(diagnostic_code.to_owned()),
+            diagnostic: None,
+            handle_id: None,
+            observation: None,
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result:
+                sxb_protocol::OperationResultHighT::SxbOp129ResolvePlayerSettingsPolicyResultV1(
+                    Box::new(wire_table!(
+                        wire::SxbOp129ResolvePlayerSettingsPolicyResultV1T { envelope: None }
+                    )),
+                ),
+        },
+    )
+}
+
+fn map_entries(
+    source: &std::collections::BTreeMap<String, String>,
+) -> Vec<wire::SxbStringMapEntryV1T> {
+    source
+        .iter()
+        .map(|(key, value)| {
+            wire_table!(wire::SxbStringMapEntryV1T {
+                key: Some(key.clone()),
+                value: Some(value.clone()),
+            })
+        })
+        .collect()
+}
+
+fn market_input(source: Option<&wire::SxbMarketSettingsInputV1T>) -> MarketRuntimeSettingsInputV1 {
+    MarketRuntimeSettingsInputV1 {
+        multi_instrument_enabled: source
+            .filter(|value| value.has_multi_instrument_enabled)
+            .map(|value| value.multi_instrument_enabled),
+        maximum_instrument_count: source
+            .filter(|value| value.has_maximum_instrument_count)
+            .map(|value| value.maximum_instrument_count),
+        ticks_per_day: source
+            .filter(|value| value.has_ticks_per_day)
+            .map(|value| value.ticks_per_day),
+        maximum_catch_up_ticks_per_frame: source
+            .filter(|value| value.has_maximum_catch_up_ticks_per_frame)
+            .map(|value| value.maximum_catch_up_ticks_per_frame),
+        board_lot_size: source
+            .filter(|value| value.has_board_lot_size)
+            .map(|value| value.board_lot_size),
+    }
+}
+
+fn company_input(source: Option<&wire::SxbCompanySettingsInputV1T>) -> CompanySettingsInputV1 {
+    CompanySettingsInputV1 {
+        include_player_owned: source
+            .filter(|value| value.has_include_player_owned)
+            .map(|value| value.include_player_owned),
+        include_non_functional: source
+            .filter(|value| value.has_include_non_functional)
+            .map(|value| value.include_non_functional),
+        include_building: source
+            .filter(|value| value.has_include_building)
+            .map(|value| value.include_building),
+        include_upgrading: source
+            .filter(|value| value.has_include_upgrading)
+            .map(|value| value.include_upgrading),
+        bootstrap_shares_outstanding_billions_present: source
+            .is_some_and(|value| value.has_bootstrap_shares_outstanding_billions),
+        bootstrap_shares_outstanding_billions: source
+            .filter(|value| value.has_bootstrap_shares_outstanding_billions)
+            .map(|value| value.bootstrap_shares_outstanding_billions),
+        bootstrap_shares_outstanding_units: source
+            .filter(|value| value.has_bootstrap_shares_outstanding_units)
+            .map(|value| value.bootstrap_shares_outstanding_units),
+        bootstrap_minimum_market_cap_billions: source
+            .filter(|value| value.has_bootstrap_minimum_market_cap_billions)
+            .map(|value| value.bootstrap_minimum_market_cap_billions),
+        bootstrap_maximum_market_cap_billions: source
+            .filter(|value| value.has_bootstrap_maximum_market_cap_billions)
+            .map(|value| value.bootstrap_maximum_market_cap_billions),
+        bootstrap_fallback_price_credits: source
+            .filter(|value| value.has_bootstrap_fallback_price_credits)
+            .map(|value| value.bootstrap_fallback_price_credits),
+    }
+}
+
+fn order_input(source: Option<&wire::SxbOrderSettingsInputV1T>) -> OrderSettingsInputV1 {
+    OrderSettingsInputV1 {
+        maximum_active_orders_per_account: source
+            .filter(|value| value.has_maximum_active_orders_per_account)
+            .map(|value| value.maximum_active_orders_per_account),
+    }
+}
+
+fn product_index_input(
+    source: Option<&wire::SxbProductIndexSettingsInputV1T>,
+) -> ProductIndexSettingsInputV1 {
+    ProductIndexSettingsInputV1 {
+        composite_enabled: source
+            .filter(|value| value.has_composite_enabled)
+            .map(|value| value.composite_enabled),
+        industry_enabled: source
+            .filter(|value| value.has_industry_enabled)
+            .map(|value| value.industry_enabled),
+        faction_read_only_enabled: source
+            .filter(|value| value.has_faction_read_only_enabled)
+            .map(|value| value.faction_read_only_enabled),
+        minimum_group_components: source
+            .filter(|value| value.has_minimum_group_components)
+            .map(|value| value.minimum_group_components),
+        maximum_industry_indices: source
+            .filter(|value| value.has_maximum_industry_indices)
+            .map(|value| value.maximum_industry_indices),
+        maximum_faction_indices: source
+            .filter(|value| value.has_maximum_faction_indices)
+            .map(|value| value.maximum_faction_indices),
+    }
+}
+
+fn terminal_trading_input(
+    source: Option<&wire::SxbTerminalTradingSettingsInputV1T>,
+) -> TerminalTradingSettingsInputV1 {
+    TerminalTradingSettingsInputV1 {
+        wallet_deposit_credits: source
+            .filter(|value| value.has_wallet_deposit_credits)
+            .map(|value| value.wallet_deposit_credits),
+        wallet_withdrawal_credits: source
+            .filter(|value| value.has_wallet_withdrawal_credits)
+            .map(|value| value.wallet_withdrawal_credits),
+        primary_order_quantity: source
+            .filter(|value| value.has_primary_order_quantity)
+            .map(|value| value.primary_order_quantity),
+        secondary_order_quantity: source
+            .filter(|value| value.has_secondary_order_quantity)
+            .map(|value| value.secondary_order_quantity),
+        margin_long_enabled: source
+            .filter(|value| value.has_margin_long_enabled)
+            .map(|value| value.margin_long_enabled),
+        short_selling_enabled: source
+            .filter(|value| value.has_short_selling_enabled)
+            .map(|value| value.short_selling_enabled),
+        maximum_margin_leverage: source
+            .filter(|value| value.has_maximum_leverage)
+            .map(|value| value.maximum_leverage),
+        default_time_in_force: source.and_then(|value| value.default_time_in_force.clone()),
+        stop_loss_percent: source
+            .filter(|value| value.has_stop_loss_percent)
+            .map(|value| value.stop_loss_percent),
+        stop_protection_percent: source
+            .filter(|value| value.has_stop_protection_percent)
+            .map(|value| value.stop_protection_percent),
+    }
+}
+
+fn commodity_contract_input(
+    source: Option<&wire::SxbCommodityContractSettingsInputV1T>,
+) -> CommodityContractSettingsInputV1 {
+    CommodityContractSettingsInputV1 {
+        enabled: source
+            .filter(|value| value.has_enabled)
+            .map(|value| value.enabled),
+        cycle_game_days: source
+            .filter(|value| value.has_cycle_game_days)
+            .map(|value| value.cycle_game_days),
+        settlement_window_game_days: source
+            .filter(|value| value.has_settlement_window_game_days)
+            .map(|value| value.settlement_window_game_days),
+        multiplier_units: source
+            .filter(|value| value.has_multiplier_units)
+            .map(|value| value.multiplier_units),
+    }
+}
+
+fn company_display_name_input(
+    source: Option<&wire::SxbCompanySettingsInputV1T>,
+) -> CompanyDisplayNameSettingsInputV1 {
+    CompanyDisplayNameSettingsInputV1 {
+        chinese_overrides: source
+            .filter(|value| value.has_display_name_overrides_zh)
+            .and_then(|value| value.display_name_overrides_zh.clone()),
+        english_overrides: source
+            .filter(|value| value.has_display_name_overrides_en)
+            .and_then(|value| value.display_name_overrides_en.clone()),
+    }
+}
+
+fn company_catalog_input(
+    source: Option<&wire::SxbCompanyNamesSettingsInputV1T>,
+) -> CompanyCatalogNameSettingsInputV1 {
+    CompanyCatalogNameSettingsInputV1 {
+        player_civil: source
+            .filter(|value| value.has_player_civil)
+            .and_then(|value| value.player_civil.clone()),
+        player_resources: source
+            .filter(|value| value.has_player_resources)
+            .and_then(|value| value.player_resources.clone()),
+        player_industry: source
+            .filter(|value| value.has_player_industry)
+            .and_then(|value| value.player_industry.clone()),
+        player_medical_research: source
+            .filter(|value| value.has_player_medical_research)
+            .and_then(|value| value.player_medical_research.clone()),
+        player_frontier: source
+            .filter(|value| value.has_player_frontier)
+            .and_then(|value| value.player_frontier.clone()),
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg(test)]
 struct SettingsRequest {
     operation: String,
     settings: Value,
 }
 
 /// 归一玩家运行时设置并返回严格 JSON。
+#[cfg(test)]
 pub(crate) fn resolve_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return invalid_response(DIAGNOSTIC_CAPACITY);
@@ -67,6 +567,7 @@ pub(crate) fn resolve_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn resolve_market_runtime(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -85,6 +586,7 @@ fn resolve_market_runtime(
     ))
 }
 
+#[cfg(test)]
 pub(crate) fn resolve_market_runtime_policy(
     root: &Map<String, Value>,
 ) -> Result<(MarketRuntimeSettingsPolicyV1, Vec<&'static str>), &'static str> {
@@ -100,6 +602,7 @@ pub(crate) fn resolve_market_runtime_policy(
     Ok((resolution.policy, resolution.warnings))
 }
 
+#[cfg(test)]
 fn resolve_company(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str>), &'static str> {
     let (policy, warnings) = resolve_company_policy(root)?;
     let projection = &policy.projection_policy;
@@ -139,6 +642,7 @@ fn resolve_company(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str
     ))
 }
 
+#[cfg(test)]
 pub(crate) fn resolve_company_policy(
     root: &Map<String, Value>,
 ) -> Result<(CompanySettingsPolicyV1, Vec<&'static str>), &'static str> {
@@ -161,6 +665,7 @@ pub(crate) fn resolve_company_policy(
     Ok((policy, warnings))
 }
 
+#[cfg(test)]
 fn resolve_order(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str>), &'static str> {
     let source = section(root, "orders");
     let input = OrderSettingsInputV1 {
@@ -187,6 +692,7 @@ fn resolve_order(root: &Map<String, Value>) -> Result<(Value, Vec<&'static str>)
     ))
 }
 
+#[cfg(test)]
 fn resolve_product_index(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -213,6 +719,7 @@ fn resolve_product_index(
     ))
 }
 
+#[cfg(test)]
 fn resolve_terminal_trading(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -247,6 +754,7 @@ fn resolve_terminal_trading(
     ))
 }
 
+#[cfg(test)]
 fn resolve_commodity_contract(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -275,6 +783,7 @@ fn resolve_commodity_contract(
     ))
 }
 
+#[cfg(test)]
 fn resolve_company_display_names(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -292,6 +801,7 @@ fn resolve_company_display_names(
     ))
 }
 
+#[cfg(test)]
 fn resolve_company_catalog_overrides(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -315,6 +825,7 @@ fn resolve_company_catalog_overrides(
     ))
 }
 
+#[cfg(test)]
 fn resolve_stock_only_scope(
     root: &Map<String, Value>,
 ) -> Result<(Value, Vec<&'static str>), &'static str> {
@@ -323,10 +834,12 @@ fn resolve_stock_only_scope(
     Ok((json!({"stockOnlyMode": enabled}), Vec::new()))
 }
 
+#[cfg(test)]
 fn section<'a>(root: &'a Map<String, Value>, name: &str) -> &'a Map<String, Value> {
     root.get(name).and_then(Value::as_object).unwrap_or(root)
 }
 
+#[cfg(test)]
 fn boolean(source: &Map<String, Value>, key: &str) -> Option<bool> {
     match source.get(key) {
         Some(Value::Bool(value)) => Some(*value),
@@ -336,6 +849,7 @@ fn boolean(source: &Map<String, Value>, key: &str) -> Option<bool> {
     }
 }
 
+#[cfg(test)]
 fn integer(source: &Map<String, Value>, key: &str) -> Option<i64> {
     let number = source.get(key)?.as_number()?;
     if let Some(value) = number.as_i64() {
@@ -350,6 +864,7 @@ fn integer(source: &Map<String, Value>, key: &str) -> Option<i64> {
         .map(|value| value.trunc() as i64)
 }
 
+#[cfg(test)]
 fn double(source: &Map<String, Value>, key: &str) -> Option<f64> {
     source
         .get(key)
@@ -357,6 +872,7 @@ fn double(source: &Map<String, Value>, key: &str) -> Option<f64> {
         .and_then(|number| number.as_f64())
 }
 
+#[cfg(test)]
 fn text(source: &Map<String, Value>, key: &str) -> Option<String> {
     match source.get(key) {
         Some(Value::String(value)) => Some(value.clone()),
@@ -366,6 +882,7 @@ fn text(source: &Map<String, Value>, key: &str) -> Option<String> {
     }
 }
 
+#[cfg(test)]
 fn resolved_response(operation: &str, result: Value, warnings: Vec<&'static str>) -> String {
     serialize(json!({
         "schemaVersion": SCHEMA_VERSION,
@@ -377,6 +894,7 @@ fn resolved_response(operation: &str, result: Value, warnings: Vec<&'static str>
     }))
 }
 
+#[cfg(test)]
 fn invalid_response(diagnostic_code: &'static str) -> String {
     serialize(json!({
         "schemaVersion": SCHEMA_VERSION,
@@ -388,6 +906,7 @@ fn invalid_response(diagnostic_code: &'static str) -> String {
     }))
 }
 
+#[cfg(test)]
 fn serialize(value: Value) -> String {
     serde_json::to_string(&value).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"operation\":null,\"result\":null,\"warnings\":[],\"diagnosticCode\":\"SXB-PLAYER-SETTINGS-REQUEST\"}".to_owned()

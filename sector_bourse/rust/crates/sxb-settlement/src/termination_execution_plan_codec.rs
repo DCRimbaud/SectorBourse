@@ -14,6 +14,10 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::{Money, RateBps, RatePpm};
 
 use super::{
@@ -37,6 +41,63 @@ pub fn decode_termination_execution_plan(
     let dto: PlanDto = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("execution-plan JSON decoding failed: {failure}"))
     })?;
+    let plan = decode_execution_plan_dto(dto, record)?;
+    if encode_termination_execution_plan(&plan)? != source {
+        return Err(SettlementError::new(
+            "termination execution plan is not canonical JSON",
+        ));
+    }
+    Ok(plan)
+}
+
+/// 把终止执行计划编码为版本化二进制快照。
+pub fn encode_termination_execution_plan_binary(
+    plan: &TerminationExecutionPlanV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionPlan,
+        &PlanDto::from(plan),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("execution-plan binary encoding failed: {failure}"))
+    })
+}
+
+/// 严格解码版本化二进制终止执行计划并验证其价格记录引用。
+pub fn decode_termination_execution_plan_binary(
+    source: &[u8],
+    record: &TerminationPriceRecordV1,
+) -> Result<TerminationExecutionPlanV1, SettlementError> {
+    let dto: PlanDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionPlan,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("execution-plan binary decoding failed: {failure}"))
+    })?;
+    decode_execution_plan_dto(dto, record)
+}
+
+pub(crate) fn binary_price_record_id(source: &[u8]) -> Result<String, SettlementError> {
+    let dto: PlanDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionPlan,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "execution-plan binary reference decoding failed: {failure}"
+        ))
+    })?;
+    Ok(dto.termination_price_record_id)
+}
+
+fn decode_execution_plan_dto(
+    dto: PlanDto,
+    record: &TerminationPriceRecordV1,
+) -> Result<TerminationExecutionPlanV1, SettlementError> {
     if dto.termination_price_record_id != record.record_id() {
         return Err(SettlementError::new(
             "execution plan references another price record",
@@ -69,11 +130,6 @@ pub fn decode_termination_execution_plan(
     if plan.plan_hash() != dto.plan_hash {
         return Err(SettlementError::new(
             "termination execution-plan hash mismatch",
-        ));
-    }
-    if encode_termination_execution_plan(&plan)? != source {
-        return Err(SettlementError::new(
-            "termination execution plan is not canonical JSON",
         ));
     }
     Ok(plan)

@@ -7,27 +7,30 @@
 //! ABI 回执只以 Rust 权威值输出 camelCase `ledgerTransaction`/`ledgerTransactions`，金额使用
 //! minor units、数量使用 units、可选字段显式为 null；集合字段与 `cashflowJson` 保持同序等长。
 
+use super::attach_observation;
 use super::{
-    attach_observation, commit_committed_candidate, fence, guarded, parse_request, run_handle,
-    runtime_failure, share_company_day_domain, share_termination_workflow, HandleEntry,
-    LiveFailure, LiveHandleResponse, Observation, SharedTerminationEvents,
+    commit_committed_candidate_typed, fence, run_handle, runtime_failure, share_company_day_domain,
+    share_termination_workflow, HandleEntry, LiveCommittedStateV1, LiveFailure, Observation,
+    SharedTerminationEvents,
 };
-use serde::Deserialize;
-use serde_json::{json, Value};
+#[cfg(test)]
+use super::{guarded, LiveHandleResponse};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use sxb_application::LiveCashStockRuntimeV1;
 use sxb_corporate::{CompanyLifecycleSnapshotV1, CompanyLifecycleStateV1, InstrumentLifecycle};
-use sxb_ledger::LedgerTransaction;
+use sxb_ledger::{encode_transaction_binary, LedgerTransaction};
 use sxb_settlement::{
-    decode_termination_liquidity_quote, decode_termination_settlement_command, derived_id,
-    encode_termination_event_snapshot, encode_termination_execution_batch,
-    encode_termination_execution_plan, encode_termination_execution_queue,
-    encode_termination_liquidity_quote, encode_termination_price_record,
-    encode_termination_settlement_cashflow, encode_termination_settlement_command,
-    encode_termination_settlement_result, encode_termination_store_snapshot,
-    termination_market_evidence_hash, CompanyTerminationEventV1, NpcTerminationWorkflowV1,
-    SettlementError, TerminationCashAccountEvidenceV1, TerminationCashEvidenceStatusV1,
+    decode_termination_liquidity_quote_binary, decode_termination_settlement_command_binary,
+    derived_id, encode_termination_event_snapshot_binary,
+    encode_termination_execution_batch_binary, encode_termination_execution_plan_binary,
+    encode_termination_execution_queue_binary, encode_termination_liquidity_quote_binary,
+    encode_termination_price_record_binary, encode_termination_settlement_cashflow_binary,
+    encode_termination_settlement_command_binary, encode_termination_settlement_result_binary,
+    encode_termination_store_snapshot_binary, termination_market_evidence_hash,
+    CompanyTerminationEventV1, NpcTerminationWorkflowV1, SettlementError,
+    TerminationCashAccountEvidenceV1, TerminationCashEvidenceStatusV1,
     TerminationClosingPriceHistoryStatusV1, TerminationClosingPriceHistoryV1,
     TerminationClosingPriceSnapshotV1, TerminationCompanySettlementV1, TerminationCompanyStateV1,
     TerminationEventSnapshotV1, TerminationExecutionBatchV1, TerminationExecutionPlanOutcomeV1,
@@ -81,7 +84,7 @@ enum ParsedTerminationCommand {
     Settle(SettleRequest),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RecordEventRequest {
     schema_version: u32,
@@ -100,7 +103,7 @@ struct RecordEventRequest {
     termination_fee_minor_units: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct EvaluatePriceRequest {
     schema_version: u32,
@@ -112,7 +115,7 @@ struct EvaluatePriceRequest {
     history: TerminationClosingPriceHistoryDto,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct IssuePlanRequest {
     schema_version: u32,
@@ -122,29 +125,29 @@ struct IssuePlanRequest {
     request: TerminationExecutionPlanRequestDto,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct RegisterQuoteRequest {
     schema_version: u32,
     expected_generation: String,
     expected_sequence: u64,
     action: String,
-    quote_json: String,
+    quote_snapshot: Vec<u8>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SettleRequest {
     schema_version: u32,
     expected_generation: String,
     expected_sequence: u64,
     action: String,
-    command_json: String,
+    command_snapshot: Vec<u8>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct TerminationPriceRequestDto {
+pub(super) struct TerminationPriceRequestDto {
     termination_event_id: String,
     instrument_id: String,
     game_day: u64,
@@ -153,9 +156,9 @@ struct TerminationPriceRequestDto {
     created_tick: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct TerminationPricePolicyDto {
+pub(super) struct TerminationPricePolicyDto {
     policy_id: String,
     policy_version: u32,
     termination_kind: String,
@@ -170,16 +173,16 @@ struct TerminationPricePolicyDto {
     algorithm_version: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct TerminationClosingPriceHistoryDto {
+pub(super) struct TerminationClosingPriceHistoryDto {
     instrument_id: String,
     through_game_day: u64,
     status: String,
     samples: Vec<TerminationClosingPriceSnapshotDto>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct TerminationClosingPriceSnapshotDto {
     snapshot_id: String,
@@ -191,9 +194,9 @@ struct TerminationClosingPriceSnapshotDto {
     certified: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct TerminationExecutionPlanRequestDto {
+pub(super) struct TerminationExecutionPlanRequestDto {
     termination_event_id: String,
     price_record_id: String,
     plan_policy_version: u32,
@@ -205,7 +208,7 @@ struct TerminationExecutionPlanRequestDto {
     state_generation: u64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct TerminationFeePolicyDto {
     fee_policy_id: String,
@@ -215,7 +218,7 @@ struct TerminationFeePolicyDto {
     explicit_termination_haircut_minor_units: i64,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ReadTerminationStateRequest {
     schema_version: u32,
@@ -237,7 +240,7 @@ struct ReadTerminationStateRequest {
     include_snapshots: bool,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ExecuteNpcTerminationRequest {
     schema_version: u32,
@@ -246,6 +249,188 @@ struct ExecuteNpcTerminationRequest {
     account_id: String,
     instrument_id: String,
     idempotency_key: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct TerminationCommandRequest {
+    pub(super) schema_version: u32,
+    pub(super) expected_generation: String,
+    pub(super) expected_sequence: u64,
+    pub(super) action: String,
+    pub(super) event_id: Option<String>,
+    pub(super) idempotency_key: Option<String>,
+    pub(super) company_id: Option<String>,
+    pub(super) instrument_id: Option<String>,
+    pub(super) kind: Option<String>,
+    pub(super) game_day: Option<u64>,
+    pub(super) company_state_hash: Option<String>,
+    pub(super) source_evidence_hash: Option<String>,
+    pub(super) fee_policy_hash: Option<String>,
+    pub(super) termination_fee_minor_units: Option<i64>,
+    pub(super) price_request: Option<TerminationPriceRequestDto>,
+    pub(super) policy: Option<TerminationPricePolicyDto>,
+    pub(super) history: Option<TerminationClosingPriceHistoryDto>,
+    pub(super) plan_request: Option<TerminationExecutionPlanRequestDto>,
+    pub(super) quote_snapshot: Option<Vec<u8>>,
+    pub(super) command_snapshot: Option<Vec<u8>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationEventView {
+    pub(super) event_id: String,
+    pub(super) idempotency_key: String,
+    pub(super) company_id: String,
+    pub(super) instrument_id: String,
+    pub(super) kind: String,
+    pub(super) game_day: u64,
+    pub(super) company_state_hash: String,
+    pub(super) source_evidence_hash: String,
+    pub(super) fee_policy_hash: String,
+    pub(super) termination_fee_minor_units: i64,
+    pub(super) event_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationCompanySettlementView {
+    pub(super) company_id: String,
+    pub(super) expected_company_state_hash: String,
+    pub(super) cashflow_id: String,
+    pub(super) cashflow_payload_hash: String,
+    pub(super) settlement_game_day: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationBinarySnapshot {
+    pub(super) snapshot: Vec<u8>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationCommandResult {
+    pub(super) action: String,
+    pub(super) outcome: Option<String>,
+    pub(super) status: Option<String>,
+    pub(super) reason_code: Option<String>,
+    pub(super) recovery_evidence: Option<String>,
+    pub(super) event: Option<TerminationEventView>,
+    pub(super) record_id: Option<String>,
+    pub(super) record_hash: Option<String>,
+    pub(super) record_version: Option<i64>,
+    pub(super) record_status: Option<String>,
+    pub(super) exact_candidate_key: Option<String>,
+    pub(super) price_record_snapshot: Option<Vec<u8>>,
+    pub(super) plan_id: Option<String>,
+    pub(super) plan_hash: Option<String>,
+    pub(super) plan_snapshot: Option<Vec<u8>>,
+    pub(super) quote_id: Option<String>,
+    pub(super) quote_hash: Option<String>,
+    pub(super) quote_snapshot: Option<Vec<u8>>,
+    pub(super) command_idempotency_key: Option<String>,
+    pub(super) settlement_command_snapshot: Option<Vec<u8>>,
+    pub(super) settlement_result_snapshot: Option<Vec<u8>>,
+    pub(super) batch_id: Option<String>,
+    pub(super) cashflow_id: Option<String>,
+    pub(super) queue_id: Option<String>,
+    pub(super) ledger_transaction_id: Option<String>,
+    pub(super) ledger_transaction_snapshot: Option<Vec<u8>>,
+    pub(super) batch_snapshot: Option<Vec<u8>>,
+    pub(super) cashflow_snapshot: Option<Vec<u8>>,
+    pub(super) queue_snapshot: Option<Vec<u8>>,
+    pub(super) company_settlement: Option<TerminationCompanySettlementView>,
+    pub(super) termination_events_state_hash: Option<String>,
+    pub(super) termination_store_state_hash: Option<String>,
+    pub(super) company_day_state_hash: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationEventsStateView {
+    pub(super) status: String,
+    pub(super) state_hash: Option<String>,
+    pub(super) count: u64,
+    pub(super) snapshot: Option<Vec<u8>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationStoreCountsView {
+    pub(super) price_records: u64,
+    pub(super) plans: u64,
+    pub(super) settlement_entries: u64,
+    pub(super) queues: u64,
+    pub(super) batches: u64,
+    pub(super) cashflows: u64,
+    pub(super) quotes: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationStoreStateView {
+    pub(super) status: String,
+    pub(super) state_hash: Option<String>,
+    pub(super) counts: TerminationStoreCountsView,
+    pub(super) snapshot: Option<Vec<u8>>,
+    pub(super) ledger_transactions: Option<Vec<TerminationBinarySnapshot>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationSettlementQueryView {
+    pub(super) found: bool,
+    pub(super) command_snapshot: Option<Vec<u8>>,
+    pub(super) result_snapshot: Option<Vec<u8>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationStateQueryView {
+    pub(super) event: Option<TerminationEventView>,
+    pub(super) price_record_snapshot: Option<Vec<u8>>,
+    pub(super) plan_snapshot: Option<Vec<u8>>,
+    pub(super) quote_snapshot: Option<Vec<u8>>,
+    pub(super) settlement: Option<TerminationSettlementQueryView>,
+    pub(super) queues: Option<Vec<TerminationBinarySnapshot>>,
+    pub(super) batches: Option<Vec<TerminationBinarySnapshot>>,
+    pub(super) cashflows: Option<Vec<TerminationBinarySnapshot>>,
+    pub(super) ledger_transactions: Option<Vec<TerminationBinarySnapshot>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TerminationStateResult {
+    pub(super) schema_version: u32,
+    pub(super) termination_events: TerminationEventsStateView,
+    pub(super) termination_store: TerminationStoreStateView,
+    pub(super) company_day_state_hash: Option<String>,
+    pub(super) query: TerminationStateQueryView,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ExecuteNpcTerminationResult {
+    pub(super) schema_version: u32,
+    pub(super) status: String,
+    pub(super) reason_code: Option<String>,
+    pub(super) recovery_evidence: Option<String>,
+    pub(super) account_id: String,
+    pub(super) instrument_id: String,
+    pub(super) idempotency_key: String,
+    pub(super) settlement_result_snapshot: Option<Vec<u8>>,
+    pub(super) price_record_snapshot: Option<Vec<u8>>,
+    pub(super) plan_snapshot: Option<Vec<u8>>,
+    pub(super) quote_snapshot: Option<Vec<u8>>,
+    pub(super) batch_snapshot: Option<Vec<u8>>,
+    pub(super) cashflow_snapshot: Option<Vec<u8>>,
+    pub(super) ledger_transaction_snapshot: Option<Vec<u8>>,
+    pub(super) queue_snapshot: Option<Vec<u8>>,
+    pub(super) company_settlement: Option<TerminationCompanySettlementView>,
+    pub(super) termination_events_state_hash: Option<String>,
+    pub(super) termination_store_state_hash: Option<String>,
+    pub(super) company_day_state_hash: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -259,53 +444,208 @@ struct NpcTerminationArtifacts<'a> {
     company_settlement: Option<&'a TerminationCompanySettlementV1>,
 }
 
+#[allow(clippy::large_enum_variant)]
+enum NpcTerminationLockedOutcome<T> {
+    Respond {
+        observation: Observation,
+        status: &'static str,
+        result: T,
+    },
+    Commit {
+        candidate: LiveCommittedStateV1,
+        before: Observation,
+        status: &'static str,
+        result: T,
+    },
+}
+
+trait NpcTerminationReceiptBuilder {
+    type Output;
+
+    fn build(
+        request: &ExecuteNpcTerminationRequest,
+        result: &TerminationSettlementResultV1,
+        artifacts: Option<NpcTerminationArtifacts<'_>>,
+        events_state_hash: Option<&str>,
+        store_state_hash: Option<&str>,
+        company_day_state_hash: Option<&str>,
+        before: &Observation,
+    ) -> Result<Self::Output, LiveFailure>;
+}
+
+struct TypedNpcTerminationReceipt;
+
+impl NpcTerminationReceiptBuilder for TypedNpcTerminationReceipt {
+    type Output = ExecuteNpcTerminationResult;
+
+    fn build(
+        request: &ExecuteNpcTerminationRequest,
+        result: &TerminationSettlementResultV1,
+        artifacts: Option<NpcTerminationArtifacts<'_>>,
+        events_state_hash: Option<&str>,
+        store_state_hash: Option<&str>,
+        company_day_state_hash: Option<&str>,
+        before: &Observation,
+    ) -> Result<Self::Output, LiveFailure> {
+        npc_termination_receipt_model(
+            request,
+            result,
+            artifacts,
+            events_state_hash,
+            store_state_hash,
+            company_day_state_hash,
+            before,
+        )
+    }
+}
+
+enum TerminationCommandReceipt<'a> {
+    RecordEvent {
+        outcome: &'a str,
+        event: &'a CompanyTerminationEventV1,
+        events_state_hash: &'a str,
+        store_state_hash: Option<&'a str>,
+    },
+    Price {
+        workflow: &'a NpcTerminationWorkflowV1,
+        result: &'a TerminationPriceRecordResultV1,
+    },
+    Plan {
+        workflow: &'a NpcTerminationWorkflowV1,
+        result: &'a TerminationExecutionPlanResultV1,
+    },
+    Quote {
+        workflow: &'a NpcTerminationWorkflowV1,
+        quote: &'a TerminationLiquidityQuoteV1,
+        outcome: TerminationQuoteRegistrationOutcomeV1,
+    },
+    Settlement {
+        command: &'a TerminationSettlementCommandV1,
+        result: &'a TerminationSettlementResultV1,
+        batch: Option<&'a TerminationExecutionBatchV1>,
+        cashflow: Option<&'a TerminationSettlementCashflowV1>,
+        queue: Option<&'a TerminationExecutionQueueV1>,
+        ledger_transaction: Option<&'a LedgerTransaction>,
+        company_settlement: Option<&'a TerminationCompanySettlementV1>,
+        store_state_hash: &'a str,
+        company_day_state_hash: Option<&'a str>,
+    },
+}
+
+#[allow(clippy::large_enum_variant)]
+enum TerminationCommandLockedOutcome<T> {
+    Respond {
+        observation: Observation,
+        status: &'static str,
+        result: T,
+    },
+    Commit {
+        candidate: LiveCommittedStateV1,
+        before: Observation,
+        status: &'static str,
+        result: T,
+    },
+}
+
+trait TerminationCommandReceiptBuilder {
+    type Output;
+
+    fn build(
+        receipt: TerminationCommandReceipt<'_>,
+        before: &Observation,
+    ) -> Result<Self::Output, LiveFailure>;
+}
+
+struct TypedTerminationCommandReceipt;
+
+impl TerminationCommandReceiptBuilder for TypedTerminationCommandReceipt {
+    type Output = TerminationCommandResult;
+
+    fn build(
+        receipt: TerminationCommandReceipt<'_>,
+        before: &Observation,
+    ) -> Result<Self::Output, LiveFailure> {
+        termination_command_receipt_model(receipt, before)
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn execute_npc_termination(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let request: ExecuteNpcTerminationRequest =
-                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            if request.schema_version != TERMINATION_SCHEMA_VERSION {
-                return Err(request_failure(
-                    &before,
-                    "executeNpcTermination schemaVersion must be 1",
-                ));
+        let request: ExecuteNpcTerminationRequest = match serde_json::from_str(source) {
+            Ok(request) => request,
+            Err(error) => {
+                return typed_test_failure(
+                    handle_id,
+                    termination_typed_request_error(format!(
+                        "executeNpcTermination request JSON: {error}"
+                    )),
+                );
             }
-            validate_request_identifier(
-                &request.account_id,
-                MAX_ACCOUNT_IDENTIFIER_LENGTH,
-                &before,
-            )?;
-            validate_request_identifier(
-                &request.instrument_id,
-                MAX_INSTRUMENT_IDENTIFIER_LENGTH,
-                &before,
-            )?;
-            validate_request_identifier(
-                &request.idempotency_key,
-                MAX_IDEMPOTENCY_KEY_LENGTH,
-                &before,
-            )?;
-            fence(
-                entry,
-                &request.expected_generation,
-                request.expected_sequence,
-                &before,
-            )?;
-            execute_npc_termination_locked(handle_id, entry, &request, before)
-        }) {
-            Ok(response) => response,
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        };
+        match op_123_execute_npc_termination_live_typed(handle_id, request) {
+            Ok((observation, status, result)) => {
+                typed_test_response(handle_id, observation, status, result)
+            }
+            Err(failure) => typed_test_failure(handle_id, failure),
         }
     })
 }
 
-fn execute_npc_termination_locked(
+fn op_123_execute_npc_termination_live_typed(
+    handle_id: u64,
+    request: ExecuteNpcTerminationRequest,
+) -> Result<(Observation, &'static str, ExecuteNpcTerminationResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        if request.schema_version != TERMINATION_SCHEMA_VERSION {
+            return Err(request_failure(
+                &before,
+                "executeNpcTermination schemaVersion must be 1",
+            ));
+        }
+        validate_request_identifier(&request.account_id, MAX_ACCOUNT_IDENTIFIER_LENGTH, &before)?;
+        validate_request_identifier(
+            &request.instrument_id,
+            MAX_INSTRUMENT_IDENTIFIER_LENGTH,
+            &before,
+        )?;
+        validate_request_identifier(
+            &request.idempotency_key,
+            MAX_IDEMPOTENCY_KEY_LENGTH,
+            &before,
+        )?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let outcome = execute_npc_termination_locked::<TypedNpcTerminationReceipt>(
+            handle_id, entry, &request, before,
+        )?;
+        match outcome {
+            NpcTerminationLockedOutcome::Respond {
+                observation,
+                status,
+                result,
+            } => Ok((observation, status, result)),
+            NpcTerminationLockedOutcome::Commit {
+                candidate,
+                before,
+                status,
+                result,
+            } => commit_committed_candidate_typed(entry, candidate, before, status, result),
+        }
+    })
+}
+
+fn execute_npc_termination_locked<T: NpcTerminationReceiptBuilder>(
     handle_id: u64,
     entry: &mut HandleEntry,
     request: &ExecuteNpcTerminationRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<NpcTerminationLockedOutcome<T::Output>, LiveFailure> {
     let (existing_events, existing_workflow) = paired_termination_domains(entry, &before)?;
 
     if let Some(workflow) = existing_workflow {
@@ -313,7 +653,7 @@ fn execute_npc_termination_locked(
             if stored_command.account_id() != request.account_id
                 || stored_command.instrument_id() != request.instrument_id
             {
-                return failure_handle(
+                return failure_handle::<T>(
                     handle_id,
                     before,
                     request,
@@ -325,7 +665,7 @@ fn execute_npc_termination_locked(
                     None,
                 );
             }
-            let replay = replay_committed_npc_termination(
+            let replay = replay_committed_npc_termination::<T>(
                 handle_id,
                 entry,
                 workflow,
@@ -342,7 +682,7 @@ fn execute_npc_termination_locked(
         .account_ids()
         .contains(&request.account_id)
     {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -358,7 +698,7 @@ fn execute_npc_termination_locked(
     }
     let market = entry.committed.market.view();
     if !market.contains_instrument(&request.instrument_id) {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -373,7 +713,7 @@ fn execute_npc_termination_locked(
         );
     }
     let Some(company_day) = entry.committed.company_day.as_deref() else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -402,7 +742,7 @@ fn execute_npc_termination_locked(
             == request.instrument_id
     });
     let Some(company_state) = company_matches.next() else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -417,7 +757,7 @@ fn execute_npc_termination_locked(
         );
     };
     if company_matches.next().is_some() {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -434,7 +774,7 @@ fn execute_npc_termination_locked(
     if company_state.instrument_lifecycle() != InstrumentLifecycle::DelistPending
         || company_state.listed()
     {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -536,7 +876,7 @@ fn execute_npc_termination_locked(
             .find(|candidate| candidate.event_id() == event.event_id())
         {
             if existing != &event {
-                return failure_handle(
+                return failure_handle::<T>(
                     handle_id,
                     before,
                     request,
@@ -554,7 +894,7 @@ fn execute_npc_termination_locked(
             .iter()
             .any(|candidate| candidate.idempotency_key() == event.idempotency_key())
         {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -644,7 +984,7 @@ fn execute_npc_termination_locked(
         workflow_candidate.evaluate_price(&price_request, &price_policy, &closing_history, &event);
     match price_result.outcome() {
         TerminationPriceRecordOutcomeV1::Rejected => {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -659,7 +999,7 @@ fn execute_npc_termination_locked(
             );
         }
         TerminationPriceRecordOutcomeV1::Conflict => {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -672,7 +1012,7 @@ fn execute_npc_termination_locked(
             );
         }
         TerminationPriceRecordOutcomeV1::Deferred => {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -695,7 +1035,7 @@ fn execute_npc_termination_locked(
         ));
     };
     if record.status() != TerminationPriceStatusV1::Certified {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -723,7 +1063,7 @@ fn execute_npc_termination_locked(
     let plan_result = workflow_candidate.issue_plan(&plan_request, &event);
     let plan = match plan_result.outcome() {
         TerminationExecutionPlanOutcomeV1::Rejected => {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -738,7 +1078,7 @@ fn execute_npc_termination_locked(
             );
         }
         TerminationExecutionPlanOutcomeV1::Conflict => {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -782,7 +1122,7 @@ fn execute_npc_termination_locked(
         .checked_add(AUTOMATED_QUOTE_LIFETIME_TICKS)
         .filter(|value| *value <= i64::MAX as u64)
     else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -838,7 +1178,7 @@ fn execute_npc_termination_locked(
         TerminationQuoteRegistrationOutcomeV1::Created
         | TerminationQuoteRegistrationOutcomeV1::Existing => {}
         TerminationQuoteRegistrationOutcomeV1::Conflict => {
-            return failure_handle(
+            return failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -907,7 +1247,7 @@ fn execute_npc_termination_locked(
                         .unwrap_or("runtime rejected prepared host effects")
                 );
                 let result = recovery_required_result(evidence);
-                return failure_handle(
+                return failure_handle::<T>(
                     handle_id, before, request, result, None, None, None, None, None,
                 );
             }
@@ -922,7 +1262,7 @@ fn execute_npc_termination_locked(
                                 .unwrap_or_else(|| failure.code.to_owned())
                         );
                         let result = recovery_required_result(evidence);
-                        return failure_handle(
+                        return failure_handle::<T>(
                             handle_id, before, request, result, None, None, None, None, None,
                         );
                     }
@@ -935,7 +1275,7 @@ fn execute_npc_termination_locked(
                     let result = recovery_required_result(format!(
                         "termination store candidate commit failed: {error}"
                     ));
-                    return failure_handle(
+                    return failure_handle::<T>(
                         handle_id, before, request, result, None, None, None, None, None,
                     );
                 }
@@ -950,7 +1290,7 @@ fn execute_npc_termination_locked(
                         .unwrap_or_else(|| failure.code.to_owned())
                 );
                 let result = recovery_required_result(evidence);
-                return failure_handle(
+                return failure_handle::<T>(
                     handle_id, before, request, result, None, None, None, None, None,
                 );
             }
@@ -965,7 +1305,7 @@ fn execute_npc_termination_locked(
                                 .unwrap_or_else(|| failure.code.to_owned())
                         );
                         let result = recovery_required_result(evidence);
-                        return failure_handle(
+                        return failure_handle::<T>(
                             handle_id, before, request, result, None, None, None, None, None,
                         );
                     }
@@ -977,7 +1317,7 @@ fn execute_npc_termination_locked(
                         let result = recovery_required_result(format!(
                             "company day capture failed after termination settlement: {error}"
                         ));
-                        return failure_handle(
+                        return failure_handle::<T>(
                             handle_id, before, request, result, None, None, None, None, None,
                         );
                     }
@@ -990,7 +1330,7 @@ fn execute_npc_termination_locked(
                 .state_hash()
                 .to_owned();
             let events_state_hash = next_event_snapshot.state_hash().to_owned();
-            let receipt = npc_termination_receipt_json(
+            let receipt = T::build(
                 request,
                 &committed_result,
                 Some(NpcTerminationArtifacts {
@@ -1024,13 +1364,16 @@ fn execute_npc_termination_locked(
                 let result = recovery_required_result(
                     "termination settlement produced no committed state change",
                 );
-                return failure_handle(
+                return failure_handle::<T>(
                     handle_id, before, request, result, None, None, None, None, None,
                 );
             }
-            commit_committed_candidate(
-                handle_id, entry, committed, before, "APPLIED", receipt, None,
-            )
+            Ok(NpcTerminationLockedOutcome::Commit {
+                candidate: committed,
+                before,
+                status: "APPLIED",
+                result: receipt,
+            })
         }
         TerminationSettlementStatusV1::Replayed => {
             let batch = proposal
@@ -1069,7 +1412,7 @@ fn execute_npc_termination_locked(
                         format!("company day state hash failed during replay: {error}"),
                     )
                 })?;
-            failure_handle(
+            failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -1091,7 +1434,7 @@ fn execute_npc_termination_locked(
         }
         TerminationSettlementStatusV1::Deferred
         | TerminationSettlementStatusV1::Rejected
-        | TerminationSettlementStatusV1::Conflict => failure_handle(
+        | TerminationSettlementStatusV1::Conflict => failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1108,7 +1451,7 @@ fn execute_npc_termination_locked(
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or("termination settlement requires recovery")
                 .to_owned();
-            failure_handle(
+            failure_handle::<T>(
                 handle_id,
                 before,
                 request,
@@ -1123,15 +1466,15 @@ fn execute_npc_termination_locked(
     }
 }
 
-fn replay_committed_npc_termination(
+fn replay_committed_npc_termination<T: NpcTerminationReceiptBuilder>(
     handle_id: u64,
     entry: &HandleEntry,
     workflow: &NpcTerminationWorkflowV1,
     request: &ExecuteNpcTerminationRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<NpcTerminationLockedOutcome<T::Output>, LiveFailure> {
     let Some(result) = workflow.settlement_by_idempotency_key(&request.idempotency_key) else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1144,7 +1487,7 @@ fn replay_committed_npc_termination(
         );
     };
     if result.status() != TerminationSettlementStatusV1::Applied {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1159,7 +1502,7 @@ fn replay_committed_npc_termination(
     let (Some(batch_id), Some(cashflow_id), Some(queue_id)) =
         (result.batch_id(), result.cashflow_id(), result.queue_id())
     else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1177,7 +1520,7 @@ fn replay_committed_npc_termination(
         .iter()
         .find(|batch| batch.batch_id() == batch_id)
     else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1194,7 +1537,7 @@ fn replay_committed_npc_termination(
         .iter()
         .find(|cashflow| cashflow.cashflow_id() == cashflow_id)
     else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1211,7 +1554,7 @@ fn replay_committed_npc_termination(
         .iter()
         .find(|queue| queue.queue_id() == queue_id)
     else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1224,7 +1567,7 @@ fn replay_committed_npc_termination(
         );
     };
     let Some(plan) = workflow.execution_plan(batch.plan().plan_id()) else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1237,7 +1580,7 @@ fn replay_committed_npc_termination(
         );
     };
     let Some(record) = workflow.price_record(plan.termination_price_record_id()) else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1250,7 +1593,7 @@ fn replay_committed_npc_termination(
         );
     };
     let Some(quote) = workflow.liquidity_quote(batch.quote_id()) else {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1268,7 +1611,7 @@ fn replay_committed_npc_termination(
         ledger_transaction.transaction_id(),
     ) != Some(ledger_transaction)
     {
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1289,7 +1632,7 @@ fn replay_committed_npc_termination(
                 .diagnostic
                 .unwrap_or_else(|| failure.code.to_owned())
         );
-        return failure_handle(
+        return failure_handle::<T>(
             handle_id,
             before,
             request,
@@ -1324,7 +1667,7 @@ fn replay_committed_npc_termination(
                 format!("company day state hash failed during replay: {error}"),
             )
         })?;
-    failure_handle(
+    failure_handle::<T>(
         handle_id,
         before,
         request,
@@ -1346,7 +1689,7 @@ fn replay_committed_npc_termination(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn failure_handle(
+fn failure_handle<T: NpcTerminationReceiptBuilder>(
     handle_id: u64,
     before: Observation,
     request: &ExecuteNpcTerminationRequest,
@@ -1356,9 +1699,10 @@ fn failure_handle(
     store_state_hash: Option<&str>,
     company_day_state_hash: Option<&str>,
     observation_for_diagnostic: Option<&Observation>,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<NpcTerminationLockedOutcome<T::Output>, LiveFailure> {
+    let _ = handle_id;
     let diagnostic_observation = observation_for_diagnostic.unwrap_or(&before);
-    let receipt = npc_termination_receipt_json(
+    let receipt = T::build(
         request,
         &result,
         artifacts,
@@ -1367,21 +1711,14 @@ fn failure_handle(
         company_day_state_hash,
         diagnostic_observation,
     )?;
-    if result.status() == TerminationSettlementStatusV1::Rejected {
-        return Ok(LiveHandleResponse::rejected(handle_id, before, receipt));
-    }
-    Ok(LiveHandleResponse::success(
-        settlement_status_name(result.status()),
-        handle_id,
-        before,
-        Some(receipt),
-        None,
-    ))
+    Ok(NpcTerminationLockedOutcome::Respond {
+        observation: before,
+        status: settlement_status_name(result.status()),
+        result: receipt,
+    })
 }
 
-#[allow(clippy::too_many_arguments)]
-/// 组装 NPC 终止回执；`ledgerTransaction` 仅在同一完整 artifacts 存在时输出对象，否则为 null。
-fn npc_termination_receipt_json(
+fn npc_termination_receipt_model(
     request: &ExecuteNpcTerminationRequest,
     result: &TerminationSettlementResultV1,
     artifacts: Option<NpcTerminationArtifacts<'_>>,
@@ -1389,110 +1726,121 @@ fn npc_termination_receipt_json(
     store_state_hash: Option<&str>,
     company_day_state_hash: Option<&str>,
     before: &Observation,
-) -> Result<Value, LiveFailure> {
-    let result_json = encode_termination_settlement_result(result).map_err(|error| {
-        snapshot_failure(
-            before.clone(),
-            format!("termination result encoding failed: {error}"),
-        )
-    })?;
-    let encoded = |value: &dyn Fn() -> Result<String, SettlementError>, label: &str| {
-        value()
-            .map(Value::String)
-            .map_err(|error| snapshot_failure(before.clone(), format!("{label}: {error}")))
+) -> Result<ExecuteNpcTerminationResult, LiveFailure> {
+    let settlement_result_snapshot =
+        encode_termination_settlement_result_binary(result).map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("termination result encoding failed: {error}"),
+            )
+        })?;
+    let (
+        price_record_snapshot,
+        plan_snapshot,
+        quote_snapshot,
+        batch_snapshot,
+        cashflow_snapshot,
+        queue_snapshot,
+        ledger_transaction_snapshot,
+        company_settlement,
+    ) = match artifacts {
+        Some(value) => (
+            Some(
+                encode_termination_price_record_binary(value.record).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination price record encoding failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                encode_termination_execution_plan_binary(value.plan).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination plan encoding failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                encode_termination_liquidity_quote_binary(value.quote).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination quote encoding failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                encode_termination_execution_batch_binary(value.batch).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination batch encoding failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                encode_termination_settlement_cashflow_binary(value.cashflow).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination cashflow encoding failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                encode_termination_execution_queue_binary(value.queue).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination queue encoding failed: {error}"),
+                    )
+                })?,
+            ),
+            Some(
+                encode_transaction_binary(value.cashflow.ledger_transaction()).map_err(
+                    |error| {
+                        snapshot_failure(
+                            before.clone(),
+                            format!("termination ledger transaction encoding failed: {error}"),
+                        )
+                    },
+                )?,
+            ),
+            value
+                .company_settlement
+                .map(|settlement| TerminationCompanySettlementView {
+                    company_id: settlement.company_id().to_owned(),
+                    expected_company_state_hash: settlement
+                        .expected_company_state_hash()
+                        .to_owned(),
+                    cashflow_id: settlement.cashflow_id().to_owned(),
+                    cashflow_payload_hash: settlement.cashflow_payload_hash().to_owned(),
+                    settlement_game_day: settlement.settlement_game_day(),
+                }),
+        ),
+        None => (None, None, None, None, None, None, None, None),
     };
-    let record_json = artifacts
-        .map(|value| {
-            encoded(
-                &|| encode_termination_price_record(value.record),
-                "termination price record encoding failed",
-            )
-        })
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let plan_json = artifacts
-        .map(|value| {
-            encoded(
-                &|| encode_termination_execution_plan(value.plan),
-                "termination plan encoding failed",
-            )
-        })
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let quote_json = artifacts
-        .map(|value| {
-            encoded(
-                &|| encode_termination_liquidity_quote(value.quote),
-                "termination quote encoding failed",
-            )
-        })
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let batch_json = artifacts
-        .map(|value| {
-            encoded(
-                &|| encode_termination_execution_batch(value.batch),
-                "termination batch encoding failed",
-            )
-        })
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let cashflow_json = artifacts
-        .map(|value| {
-            encoded(
-                &|| encode_termination_settlement_cashflow(value.cashflow),
-                "termination cashflow encoding failed",
-            )
-        })
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let queue_json = artifacts
-        .map(|value| {
-            encoded(
-                &|| encode_termination_execution_queue(value.queue),
-                "termination queue encoding failed",
-            )
-        })
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let ledger_transaction_json = artifacts
-        .map(|value| ledger_transaction_wire_json(value.cashflow.ledger_transaction(), before))
-        .transpose()?
-        .unwrap_or(Value::Null);
-    let company_settlement_json = artifacts
-        .and_then(|value| value.company_settlement)
-        .map(|settlement| {
-            json!({
-                "companyId": settlement.company_id(),
-                "expectedCompanyStateHash": settlement.expected_company_state_hash(),
-                "cashflowId": settlement.cashflow_id(),
-                "cashflowPayloadHash": settlement.cashflow_payload_hash(),
-                "settlementGameDay": settlement.settlement_game_day(),
-            })
-        })
-        .unwrap_or(Value::Null);
-
-    Ok(json!({
-        "schemaVersion": TERMINATION_SCHEMA_VERSION,
-        "status": settlement_status_name(result.status()),
-        "reasonCode": result.reason_code().map(settlement_reason_name),
-        "recoveryEvidence": result.recovery_evidence(),
-        "accountId": request.account_id,
-        "instrumentId": request.instrument_id,
-        "idempotencyKey": request.idempotency_key,
-        "settlementResultJson": result_json,
-        "priceRecordJson": record_json,
-        "planJson": plan_json,
-        "quoteJson": quote_json,
-        "batchJson": batch_json,
-        "cashflowJson": cashflow_json,
-        "ledgerTransaction": ledger_transaction_json,
-        "queueJson": queue_json,
-        "companySettlement": company_settlement_json,
-        "terminationEventsStateHash": events_state_hash,
-        "terminationStoreStateHash": store_state_hash,
-        "companyDayStateHash": company_day_state_hash,
-    }))
+    Ok(ExecuteNpcTerminationResult {
+        schema_version: TERMINATION_SCHEMA_VERSION,
+        status: settlement_status_name(result.status()).to_owned(),
+        reason_code: result
+            .reason_code()
+            .map(settlement_reason_name)
+            .map(str::to_owned),
+        recovery_evidence: result.recovery_evidence().map(str::to_owned),
+        account_id: request.account_id.clone(),
+        instrument_id: request.instrument_id.clone(),
+        idempotency_key: request.idempotency_key.clone(),
+        settlement_result_snapshot: Some(settlement_result_snapshot),
+        price_record_snapshot,
+        plan_snapshot,
+        quote_snapshot,
+        batch_snapshot,
+        cashflow_snapshot,
+        ledger_transaction_snapshot,
+        queue_snapshot,
+        company_settlement,
+        termination_events_state_hash: events_state_hash.map(str::to_owned),
+        termination_store_state_hash: store_state_hash.map(str::to_owned),
+        company_day_state_hash: company_day_state_hash.map(str::to_owned),
+    })
 }
 
 fn recovery_required_result(evidence: impl Into<String>) -> TerminationSettlementResultV1 {
@@ -1525,80 +1873,247 @@ fn request_failure(observation: &Observation, message: &str) -> LiveFailure {
     LiveFailure::with_observation(DIAG_REQUEST, observation.clone()).diagnostic_with(message)
 }
 
-fn parse_command(source: &str) -> Result<(CommandFence, ParsedTerminationCommand), LiveFailure> {
-    let value: Value = parse_request(source)?;
-    let object = value
-        .as_object()
-        .ok_or_else(|| LiveFailure::new(DIAG_REQUEST))?;
-    let action = object
-        .get("action")
-        .and_then(Value::as_str)
-        .ok_or_else(|| LiveFailure::new(DIAG_REQUEST))?
-        .to_owned();
+fn parse_typed_command(
+    request: TerminationCommandRequest,
+) -> Result<(CommandFence, ParsedTerminationCommand), LiveFailure> {
+    let TerminationCommandRequest {
+        schema_version,
+        expected_generation,
+        expected_sequence,
+        action,
+        event_id,
+        idempotency_key,
+        company_id,
+        instrument_id,
+        kind,
+        game_day,
+        company_state_hash,
+        source_evidence_hash,
+        fee_policy_hash,
+        termination_fee_minor_units,
+        price_request,
+        policy,
+        history,
+        plan_request,
+        quote_snapshot,
+        command_snapshot,
+    } = request;
     match action.as_str() {
         "RECORD_EVENT" => {
-            let request: RecordEventRequest =
-                serde_json::from_str(source).map_err(request_error)?;
+            if price_request.is_some()
+                || policy.is_some()
+                || history.is_some()
+                || plan_request.is_some()
+                || quote_snapshot.is_some()
+                || command_snapshot.is_some()
+            {
+                return Err(termination_typed_request_error(
+                    "RECORD_EVENT contains fields belonging to another action",
+                ));
+            }
             let fence = validate_action_fields(
-                request.schema_version,
-                &request.action,
+                schema_version,
+                &action,
                 "RECORD_EVENT",
-                &request.expected_generation,
-                request.expected_sequence,
+                &expected_generation,
+                expected_sequence,
             )?;
-            Ok((fence, ParsedTerminationCommand::RecordEvent(request)))
+            Ok((
+                fence,
+                ParsedTerminationCommand::RecordEvent(RecordEventRequest {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    action,
+                    event_id: typed_required(event_id, "eventId")?,
+                    idempotency_key: typed_required(idempotency_key, "idempotencyKey")?,
+                    company_id: typed_required(company_id, "companyId")?,
+                    instrument_id: typed_required(instrument_id, "instrumentId")?,
+                    kind: typed_required(kind, "kind")?,
+                    game_day: typed_required(game_day, "gameDay")?,
+                    company_state_hash: typed_required(company_state_hash, "companyStateHash")?,
+                    source_evidence_hash: typed_required(
+                        source_evidence_hash,
+                        "sourceEvidenceHash",
+                    )?,
+                    fee_policy_hash: typed_required(fee_policy_hash, "feePolicyHash")?,
+                    termination_fee_minor_units: typed_required(
+                        termination_fee_minor_units,
+                        "terminationFeeMinorUnits",
+                    )?,
+                }),
+            ))
         }
         "EVALUATE_PRICE" => {
-            let request: EvaluatePriceRequest =
-                serde_json::from_str(source).map_err(request_error)?;
+            if event_id.is_some()
+                || idempotency_key.is_some()
+                || company_id.is_some()
+                || instrument_id.is_some()
+                || kind.is_some()
+                || game_day.is_some()
+                || company_state_hash.is_some()
+                || source_evidence_hash.is_some()
+                || fee_policy_hash.is_some()
+                || termination_fee_minor_units.is_some()
+                || plan_request.is_some()
+                || quote_snapshot.is_some()
+                || command_snapshot.is_some()
+            {
+                return Err(termination_typed_request_error(
+                    "EVALUATE_PRICE contains fields belonging to another action",
+                ));
+            }
             let fence = validate_action_fields(
-                request.schema_version,
-                &request.action,
+                schema_version,
+                &action,
                 "EVALUATE_PRICE",
-                &request.expected_generation,
-                request.expected_sequence,
+                &expected_generation,
+                expected_sequence,
             )?;
-            Ok((fence, ParsedTerminationCommand::EvaluatePrice(request)))
+            Ok((
+                fence,
+                ParsedTerminationCommand::EvaluatePrice(EvaluatePriceRequest {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    action,
+                    request: typed_required(price_request, "priceRequest")?,
+                    policy: typed_required(policy, "policy")?,
+                    history: typed_required(history, "history")?,
+                }),
+            ))
         }
         "ISSUE_PLAN" => {
-            let request: IssuePlanRequest = serde_json::from_str(source).map_err(request_error)?;
+            if event_id.is_some()
+                || idempotency_key.is_some()
+                || company_id.is_some()
+                || instrument_id.is_some()
+                || kind.is_some()
+                || game_day.is_some()
+                || company_state_hash.is_some()
+                || source_evidence_hash.is_some()
+                || fee_policy_hash.is_some()
+                || termination_fee_minor_units.is_some()
+                || price_request.is_some()
+                || policy.is_some()
+                || history.is_some()
+                || quote_snapshot.is_some()
+                || command_snapshot.is_some()
+            {
+                return Err(termination_typed_request_error(
+                    "ISSUE_PLAN contains fields belonging to another action",
+                ));
+            }
             let fence = validate_action_fields(
-                request.schema_version,
-                &request.action,
+                schema_version,
+                &action,
                 "ISSUE_PLAN",
-                &request.expected_generation,
-                request.expected_sequence,
+                &expected_generation,
+                expected_sequence,
             )?;
-            Ok((fence, ParsedTerminationCommand::IssuePlan(request)))
+            Ok((
+                fence,
+                ParsedTerminationCommand::IssuePlan(IssuePlanRequest {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    action,
+                    request: typed_required(plan_request, "planRequest")?,
+                }),
+            ))
         }
         "REGISTER_QUOTE" => {
-            let request: RegisterQuoteRequest =
-                serde_json::from_str(source).map_err(request_error)?;
+            if event_id.is_some()
+                || idempotency_key.is_some()
+                || company_id.is_some()
+                || instrument_id.is_some()
+                || kind.is_some()
+                || game_day.is_some()
+                || company_state_hash.is_some()
+                || source_evidence_hash.is_some()
+                || fee_policy_hash.is_some()
+                || termination_fee_minor_units.is_some()
+                || price_request.is_some()
+                || policy.is_some()
+                || history.is_some()
+                || plan_request.is_some()
+                || command_snapshot.is_some()
+            {
+                return Err(termination_typed_request_error(
+                    "REGISTER_QUOTE contains fields belonging to another action",
+                ));
+            }
             let fence = validate_action_fields(
-                request.schema_version,
-                &request.action,
+                schema_version,
+                &action,
                 "REGISTER_QUOTE",
-                &request.expected_generation,
-                request.expected_sequence,
+                &expected_generation,
+                expected_sequence,
             )?;
-            Ok((fence, ParsedTerminationCommand::RegisterQuote(request)))
+            Ok((
+                fence,
+                ParsedTerminationCommand::RegisterQuote(RegisterQuoteRequest {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    action,
+                    quote_snapshot: typed_required(quote_snapshot, "quoteSnapshot")?,
+                }),
+            ))
         }
         "SETTLE" => {
-            let request: SettleRequest = serde_json::from_str(source).map_err(request_error)?;
+            if event_id.is_some()
+                || idempotency_key.is_some()
+                || company_id.is_some()
+                || instrument_id.is_some()
+                || kind.is_some()
+                || game_day.is_some()
+                || company_state_hash.is_some()
+                || source_evidence_hash.is_some()
+                || fee_policy_hash.is_some()
+                || termination_fee_minor_units.is_some()
+                || price_request.is_some()
+                || policy.is_some()
+                || history.is_some()
+                || plan_request.is_some()
+                || quote_snapshot.is_some()
+            {
+                return Err(termination_typed_request_error(
+                    "SETTLE contains fields belonging to another action",
+                ));
+            }
             let fence = validate_action_fields(
-                request.schema_version,
-                &request.action,
+                schema_version,
+                &action,
                 "SETTLE",
-                &request.expected_generation,
-                request.expected_sequence,
+                &expected_generation,
+                expected_sequence,
             )?;
-            Ok((fence, ParsedTerminationCommand::Settle(request)))
+            Ok((
+                fence,
+                ParsedTerminationCommand::Settle(SettleRequest {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    action,
+                    command_snapshot: typed_required(command_snapshot, "commandSnapshot")?,
+                }),
+            ))
         }
-        _ => Err(LiveFailure::diagnostic(
-            DIAG_REQUEST,
-            format!("unknown termination action: {action}"),
-        )),
+        _ => Err(termination_typed_request_error(format!(
+            "unknown termination action: {action}"
+        ))),
     }
+}
+
+fn termination_typed_request_error(message: impl Into<String>) -> LiveFailure {
+    LiveFailure::diagnostic(DIAG_REQUEST, message)
+}
+
+fn typed_required<T>(value: Option<T>, field: &str) -> Result<T, LiveFailure> {
+    value.ok_or_else(|| {
+        termination_typed_request_error(format!("termination request field {field} is required"))
+    })
 }
 
 fn validate_action_fields(
@@ -1617,87 +2132,165 @@ fn validate_action_fields(
     })
 }
 
-fn request_error(error: serde_json::Error) -> LiveFailure {
-    LiveFailure::diagnostic(DIAG_REQUEST, format!("termination request JSON: {error}"))
-}
-
 /// 执行一条终止工作流写命令。
+#[cfg(test)]
 pub(crate) fn termination_command(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let (fence_request, command) =
-                parse_command(source).map_err(|failure| attach_observation(failure, &before))?;
-            fence(
-                entry,
-                &fence_request.expected_generation,
-                fence_request.expected_sequence,
-                &before,
-            )?;
-            match command {
-                ParsedTerminationCommand::RecordEvent(request) => {
-                    record_event(handle_id, entry, request, before)
-                }
-                ParsedTerminationCommand::EvaluatePrice(request) => {
-                    evaluate_price(handle_id, entry, request, before)
-                }
-                ParsedTerminationCommand::IssuePlan(request) => {
-                    issue_plan(handle_id, entry, request, before)
-                }
-                ParsedTerminationCommand::RegisterQuote(request) => {
-                    register_quote(handle_id, entry, request, before)
-                }
-                ParsedTerminationCommand::Settle(request) => {
-                    settle(handle_id, entry, request, before)
-                }
+        let request: TerminationCommandRequest = match serde_json::from_str(source) {
+            Ok(request) => request,
+            Err(error) => {
+                return typed_test_failure(
+                    handle_id,
+                    termination_typed_request_error(format!("termination request JSON: {error}")),
+                );
             }
-        }) {
-            Ok(response) => response,
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        };
+        match op_118_termination_command_live_typed(handle_id, request) {
+            Ok((observation, status, result)) => {
+                typed_test_response(handle_id, observation, status, result)
+            }
+            Err(failure) => typed_test_failure(handle_id, failure),
         }
     })
+}
+
+pub(crate) fn op_118_termination_command_live_typed(
+    handle_id: u64,
+    request: TerminationCommandRequest,
+) -> Result<(Observation, &'static str, TerminationCommandResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        let (fence_request, command) =
+            parse_typed_command(request).map_err(|failure| attach_observation(failure, &before))?;
+        let outcome = execute_termination_command::<TypedTerminationCommandReceipt>(
+            entry,
+            fence_request,
+            command,
+            before,
+        )?;
+        match outcome {
+            TerminationCommandLockedOutcome::Respond {
+                observation,
+                status,
+                result,
+            } => Ok((observation, status, result)),
+            TerminationCommandLockedOutcome::Commit {
+                candidate,
+                before,
+                status,
+                result,
+            } => commit_committed_candidate_typed(entry, candidate, before, status, result),
+        }
+    })
+}
+
+fn execute_termination_command<T: TerminationCommandReceiptBuilder>(
+    entry: &mut HandleEntry,
+    fence_request: CommandFence,
+    command: ParsedTerminationCommand,
+    before: Observation,
+) -> Result<TerminationCommandLockedOutcome<T::Output>, LiveFailure> {
+    fence(
+        entry,
+        &fence_request.expected_generation,
+        fence_request.expected_sequence,
+        &before,
+    )?;
+    match command {
+        ParsedTerminationCommand::RecordEvent(request) => record_event::<T>(entry, request, before),
+        ParsedTerminationCommand::EvaluatePrice(request) => {
+            evaluate_price::<T>(entry, request, before)
+        }
+        ParsedTerminationCommand::IssuePlan(request) => issue_plan::<T>(entry, request, before),
+        ParsedTerminationCommand::RegisterQuote(request) => {
+            register_quote::<T>(entry, request, before)
+        }
+        ParsedTerminationCommand::Settle(request) => settle::<T>(entry, request, before),
+    }
 }
 
 /// 读取 committed 终止域摘要、快照或按身份查询的回执。
+#[cfg(test)]
 pub(crate) fn read_termination_state(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
-        match run_handle(handle_id, |entry| {
-            let before = entry.observation()?;
-            let request: ReadTerminationStateRequest =
-                parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
-            if request.schema_version != TERMINATION_SCHEMA_VERSION {
-                return Err(command_failure(
-                    before,
-                    "termination read schemaVersion must be 1",
-                ));
+        let request: ReadTerminationStateRequest = match serde_json::from_str(source) {
+            Ok(request) => request,
+            Err(error) => {
+                return typed_test_failure(
+                    handle_id,
+                    termination_typed_request_error(format!(
+                        "termination read request JSON: {error}"
+                    )),
+                );
             }
-            fence(
-                entry,
-                &request.expected_generation,
-                request.expected_sequence,
-                &before,
-            )?;
-            let result = read_state_result(entry, &request, &before)?;
-            Ok((before, result))
-        }) {
-            Ok((before, result)) => LiveHandleResponse::success(
-                "TERMINATION_STATE",
-                handle_id,
-                before,
-                Some(result),
-                None,
-            ),
-            Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
+        };
+        match op_119_read_termination_state_live_typed(handle_id, request) {
+            Ok((observation, status, result)) => {
+                typed_test_response(handle_id, observation, status, result)
+            }
+            Err(failure) => typed_test_failure(handle_id, failure),
         }
     })
 }
 
-fn record_event(
+#[cfg(test)]
+fn typed_test_failure(handle_id: u64, mut failure: LiveFailure) -> LiveHandleResponse {
+    if failure.observation.is_none() && handle_id != 0 {
+        failure.observation = run_handle(handle_id, |entry| entry.observation()).ok();
+    }
+    LiveHandleResponse::failure(Some(handle_id), failure)
+}
+
+#[cfg(test)]
+fn typed_test_response<T: Serialize>(
     handle_id: u64,
+    observation: Observation,
+    status: &'static str,
+    result: T,
+) -> LiveHandleResponse {
+    match serde_json::to_value(result) {
+        Ok(value) if status == "REJECTED" => {
+            LiveHandleResponse::rejected(handle_id, observation, value)
+        }
+        Ok(value) => LiveHandleResponse::success(status, handle_id, observation, Some(value), None),
+        Err(error) => LiveHandleResponse::failure(
+            Some(handle_id),
+            snapshot_failure(
+                observation,
+                format!("typed termination result serialization: {error}"),
+            ),
+        ),
+    }
+}
+
+fn op_119_read_termination_state_live_typed(
+    handle_id: u64,
+    request: ReadTerminationStateRequest,
+) -> Result<(Observation, &'static str, TerminationStateResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        if request.schema_version != TERMINATION_SCHEMA_VERSION {
+            return Err(command_failure(
+                before,
+                "termination read schemaVersion must be 1",
+            ));
+        }
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let result = read_state_result_model(entry, &request, &before)?;
+        Ok((before, "TERMINATION_STATE", result))
+    })
+}
+
+fn record_event<T: TerminationCommandReceiptBuilder>(
     entry: &mut HandleEntry,
     request: RecordEventRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<TerminationCommandLockedOutcome<T::Output>, LiveFailure> {
     if request.kind != "STOCK_DELIST" {
         return Err(command_failure(
             before,
@@ -1746,19 +2339,20 @@ fn record_event(
             .find(|candidate| candidate.event_id() == request.event_id)
         {
             if existing == &event {
-                let result = record_event_result_json(
-                    "EXISTING",
-                    &event,
-                    snapshot.state_hash(),
-                    workflow.map(|value| value.store_snapshot().state_hash()),
-                );
-                return Ok(LiveHandleResponse::success(
-                    "REPLAYED",
-                    handle_id,
-                    before,
-                    Some(result),
-                    None,
-                ));
+                let result = T::build(
+                    TerminationCommandReceipt::RecordEvent {
+                        outcome: "EXISTING",
+                        event: &event,
+                        events_state_hash: snapshot.state_hash(),
+                        store_state_hash: workflow.map(|value| value.store_snapshot().state_hash()),
+                    },
+                    &before,
+                )?;
+                return Ok(TerminationCommandLockedOutcome::Respond {
+                    observation: before,
+                    status: "REPLAYED",
+                    result,
+                });
             }
             return Err(conflict_failure(
                 before,
@@ -1827,24 +2421,31 @@ fn record_event(
     };
     let shared_workflow = share_termination_workflow(next_workflow.store_snapshot().clone())
         .map_err(|failure| owner_share_failure(failure, &before))?;
-    let result = record_event_result_json(
-        "CREATED",
-        &event,
-        snapshot.state_hash(),
-        Some(shared_workflow.workflow.store_snapshot().state_hash()),
-    );
+    let result = T::build(
+        TerminationCommandReceipt::RecordEvent {
+            outcome: "CREATED",
+            event: &event,
+            events_state_hash: snapshot.state_hash(),
+            store_state_hash: Some(shared_workflow.workflow.store_snapshot().state_hash()),
+        },
+        &before,
+    )?;
     let mut committed = entry.committed.clone();
     committed.termination_events = Some(Arc::new(SharedTerminationEvents { snapshot }));
     committed.termination_store = Some(shared_workflow);
-    commit_committed_candidate(handle_id, entry, committed, before, "APPLIED", result, None)
+    Ok(TerminationCommandLockedOutcome::Commit {
+        candidate: committed,
+        before,
+        status: "APPLIED",
+        result,
+    })
 }
 
-fn evaluate_price(
-    handle_id: u64,
+fn evaluate_price<T: TerminationCommandReceiptBuilder>(
     entry: &mut HandleEntry,
     request: EvaluatePriceRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<TerminationCommandLockedOutcome<T::Output>, LiveFailure> {
     let (events, workflow) = paired_termination_domains(entry, &before)?;
     let events = events
         .ok_or_else(|| command_failure(before.clone(), "termination events are unavailable"))?;
@@ -1874,7 +2475,13 @@ fn evaluate_price(
     let before_store_hash = workflow.store_snapshot().state_hash().to_owned();
     let mut workflow_candidate = workflow.clone();
     let result = workflow_candidate.evaluate_price(&price_request, &policy, &history, &event);
-    let result_json = price_result_json(&workflow_candidate, &result, &before)?;
+    let result_output = T::build(
+        TerminationCommandReceipt::Price {
+            workflow: &workflow_candidate,
+            result: &result,
+        },
+        &before,
+    )?;
     match result.outcome() {
         TerminationPriceRecordOutcomeV1::Created | TerminationPriceRecordOutcomeV1::Deferred => {
             if price_request.created_tick() != market.ledger_tick()
@@ -1889,15 +2496,12 @@ fn evaluate_price(
                 .map_err(|failure| owner_share_failure(failure, &before))?;
             let mut committed = entry.committed.clone();
             committed.termination_store = Some(shared);
-            commit_committed_candidate(
-                handle_id,
-                entry,
-                committed,
+            Ok(TerminationCommandLockedOutcome::Commit {
+                candidate: committed,
                 before,
-                "APPLIED",
-                result_json,
-                None,
-            )
+                status: "APPLIED",
+                result: result_output,
+            })
         }
         TerminationPriceRecordOutcomeV1::Existing => {
             if workflow_candidate.store_snapshot().state_hash() != before_store_hash {
@@ -1906,30 +2510,380 @@ fn evaluate_price(
                     "termination price replay changed the candidate store",
                 ));
             }
-            Ok(LiveHandleResponse::success(
-                "REPLAYED",
-                handle_id,
-                before,
-                Some(result_json),
-                None,
-            ))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REPLAYED",
+                result: result_output,
+            })
         }
         TerminationPriceRecordOutcomeV1::Conflict => Err(conflict_failure(
             before,
             "termination price candidate conflicts with committed evidence",
         )),
-        TerminationPriceRecordOutcomeV1::Rejected => {
-            Ok(LiveHandleResponse::rejected(handle_id, before, result_json))
-        }
+        TerminationPriceRecordOutcomeV1::Rejected => Ok(TerminationCommandLockedOutcome::Respond {
+            observation: before,
+            status: "REJECTED",
+            result: result_output,
+        }),
     }
 }
 
-fn issue_plan(
-    handle_id: u64,
+fn read_state_result_model(
+    entry: &HandleEntry,
+    request: &ReadTerminationStateRequest,
+    before: &Observation,
+) -> Result<TerminationStateResult, LiveFailure> {
+    let (events, workflow) = paired_termination_domains(entry, before)?;
+    let company_day_state_hash = entry
+        .committed
+        .company_day
+        .as_deref()
+        .map(|shared| shared.domain.state_hash())
+        .transpose()
+        .map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("company day state hash failed: {error}"),
+            )
+        })?;
+    let events_snapshot = if request.include_snapshots {
+        events
+            .map(encode_termination_event_snapshot_binary)
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination events encoding failed: {error}"),
+                )
+            })?
+    } else {
+        None
+    };
+    let store_snapshot = if request.include_snapshots {
+        workflow
+            .map(|value| encode_termination_store_snapshot_binary(value.store_snapshot()))
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination store encoding failed: {error}"),
+                )
+            })?
+    } else {
+        None
+    };
+    let store = workflow.map(NpcTerminationWorkflowV1::store_snapshot);
+    let store_ledger_transactions = if request.include_snapshots {
+        store
+            .map(|snapshot| {
+                snapshot
+                    .cashflows()
+                    .iter()
+                    .map(|cashflow| {
+                        encode_transaction_binary(cashflow.ledger_transaction())
+                            .map(|snapshot| TerminationBinarySnapshot { snapshot })
+                            .map_err(|error| {
+                                snapshot_failure(
+                                    before.clone(),
+                                    format!(
+                                        "termination ledger transaction encoding failed: {error}"
+                                    ),
+                                )
+                            })
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?
+    } else {
+        None
+    };
+
+    let event = request.event_id.as_deref().and_then(|event_id| {
+        events.and_then(|snapshot| {
+            snapshot
+                .events()
+                .iter()
+                .find(|event| event.event_id() == event_id)
+                .map(termination_event_view)
+        })
+    });
+    let price_record_snapshot = match request.price_record_id.as_deref() {
+        Some(record_id) => store
+            .and_then(|snapshot| {
+                snapshot
+                    .price_records()
+                    .iter()
+                    .find(|record| record.record_id() == record_id)
+            })
+            .map(encode_termination_price_record_binary)
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination price record encoding failed: {error}"),
+                )
+            })?,
+        None => None,
+    };
+    let plan_snapshot = match request.plan_id.as_deref() {
+        Some(plan_id) => store
+            .and_then(|snapshot| {
+                snapshot
+                    .plans()
+                    .iter()
+                    .find(|plan| plan.plan_id() == plan_id)
+            })
+            .map(encode_termination_execution_plan_binary)
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination plan encoding failed: {error}"),
+                )
+            })?,
+        None => None,
+    };
+    let quote_snapshot = match request.quote_id.as_deref() {
+        Some(quote_id) => store
+            .and_then(|snapshot| {
+                snapshot
+                    .quotes()
+                    .iter()
+                    .find(|quote| quote.quote_id() == quote_id)
+            })
+            .map(encode_termination_liquidity_quote_binary)
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination quote encoding failed: {error}"),
+                )
+            })?,
+        None => None,
+    };
+    let settlement_entry = request
+        .settlement_idempotency_key
+        .as_deref()
+        .and_then(|key| {
+            store.and_then(|snapshot| {
+                snapshot
+                    .settlement_entries()
+                    .iter()
+                    .find(|entry_value| entry_value.command().idempotency_key() == key)
+            })
+        });
+    let settlement = if request.settlement_idempotency_key.is_some() {
+        let command_snapshot = settlement_entry
+            .map(|entry_value| encode_termination_settlement_command_binary(entry_value.command()))
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination command encoding failed: {error}"),
+                )
+            })?;
+        let result_snapshot = settlement_entry
+            .map(|entry_value| encode_termination_settlement_result_binary(entry_value.result()))
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination result encoding failed: {error}"),
+                )
+            })?;
+        Some(TerminationSettlementQueryView {
+            found: settlement_entry.is_some(),
+            command_snapshot,
+            result_snapshot,
+        })
+    } else {
+        None
+    };
+
+    let account_filter = request
+        .account_id
+        .as_deref()
+        .or_else(|| settlement_entry.map(|entry_value| entry_value.command().account_id()));
+    let plan_filter = request
+        .plan_id
+        .as_deref()
+        .or_else(|| settlement_entry.map(|entry_value| entry_value.command().plan_id()));
+    let query_arrays = if account_filter.is_some() || plan_filter.is_some() {
+        let queues = store
+            .map(|snapshot| {
+                snapshot
+                    .queues()
+                    .iter()
+                    .filter(|queue| {
+                        account_filter.is_none_or(|account| queue.account_id() == account)
+                            && plan_filter.is_none_or(|plan| queue.plan().plan_id() == plan)
+                    })
+                    .map(|queue| {
+                        encode_termination_execution_queue_binary(queue)
+                            .map(|snapshot| TerminationBinarySnapshot { snapshot })
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination queue encoding failed: {error}"),
+                )
+            })?;
+        let batches = store
+            .map(|snapshot| {
+                snapshot
+                    .batches()
+                    .iter()
+                    .filter(|batch| {
+                        account_filter.is_none_or(|account| batch.account_id() == account)
+                            && plan_filter.is_none_or(|plan| batch.plan().plan_id() == plan)
+                    })
+                    .map(|batch| {
+                        encode_termination_execution_batch_binary(batch)
+                            .map(|snapshot| TerminationBinarySnapshot { snapshot })
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination batch encoding failed: {error}"),
+                )
+            })?;
+        let selected_cashflows = store
+            .map(|snapshot| {
+                snapshot
+                    .cashflows()
+                    .iter()
+                    .filter(|cashflow| {
+                        account_filter.is_none_or(|account| cashflow.account_id() == account)
+                            && plan_filter.is_none_or(|plan| cashflow.plan_id() == plan)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let cashflows = selected_cashflows
+            .iter()
+            .copied()
+            .map(|cashflow| {
+                encode_termination_settlement_cashflow_binary(cashflow)
+                    .map(|snapshot| TerminationBinarySnapshot { snapshot })
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| {
+                snapshot_failure(
+                    before.clone(),
+                    format!("termination cashflow encoding failed: {error}"),
+                )
+            })?;
+        let ledger_transactions = selected_cashflows
+            .iter()
+            .copied()
+            .map(|cashflow| {
+                encode_transaction_binary(cashflow.ledger_transaction())
+                    .map(|snapshot| TerminationBinarySnapshot { snapshot })
+                    .map_err(|error| {
+                        snapshot_failure(
+                            before.clone(),
+                            format!("termination ledger transaction encoding failed: {error}"),
+                        )
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        (
+            store.map(|_| queues.unwrap_or_default()),
+            store.map(|_| batches.unwrap_or_default()),
+            store.map(|_| cashflows),
+            store.map(|_| ledger_transactions),
+        )
+    } else {
+        (None, None, None, None)
+    };
+    let counts = store.map_or(
+        TerminationStoreCountsView {
+            price_records: 0,
+            plans: 0,
+            settlement_entries: 0,
+            queues: 0,
+            batches: 0,
+            cashflows: 0,
+            quotes: 0,
+        },
+        |snapshot| TerminationStoreCountsView {
+            price_records: u64::try_from(snapshot.price_records().len()).unwrap_or(u64::MAX),
+            plans: u64::try_from(snapshot.plans().len()).unwrap_or(u64::MAX),
+            settlement_entries: u64::try_from(snapshot.settlement_entries().len())
+                .unwrap_or(u64::MAX),
+            queues: u64::try_from(snapshot.queues().len()).unwrap_or(u64::MAX),
+            batches: u64::try_from(snapshot.batches().len()).unwrap_or(u64::MAX),
+            cashflows: u64::try_from(snapshot.cashflows().len()).unwrap_or(u64::MAX),
+            quotes: u64::try_from(snapshot.quotes().len()).unwrap_or(u64::MAX),
+        },
+    );
+    Ok(TerminationStateResult {
+        schema_version: TERMINATION_SCHEMA_VERSION,
+        termination_events: TerminationEventsStateView {
+            status: if events.is_some() {
+                "AVAILABLE".to_owned()
+            } else {
+                "EMPTY".to_owned()
+            },
+            state_hash: events.map(|snapshot| snapshot.state_hash().to_owned()),
+            count: events
+                .map(|snapshot| u64::try_from(snapshot.events().len()).unwrap_or(u64::MAX))
+                .unwrap_or(0),
+            snapshot: events_snapshot,
+        },
+        termination_store: TerminationStoreStateView {
+            status: if workflow.is_some() {
+                "AVAILABLE".to_owned()
+            } else {
+                "EMPTY".to_owned()
+            },
+            state_hash: store.map(|snapshot| snapshot.state_hash().to_owned()),
+            counts,
+            snapshot: store_snapshot,
+            ledger_transactions: store_ledger_transactions,
+        },
+        company_day_state_hash,
+        query: TerminationStateQueryView {
+            event,
+            price_record_snapshot,
+            plan_snapshot,
+            quote_snapshot,
+            settlement,
+            queues: query_arrays.0,
+            batches: query_arrays.1,
+            cashflows: query_arrays.2,
+            ledger_transactions: query_arrays.3,
+        },
+    })
+}
+
+fn termination_event_view(event: &CompanyTerminationEventV1) -> TerminationEventView {
+    TerminationEventView {
+        event_id: event.event_id().to_owned(),
+        idempotency_key: event.idempotency_key().to_owned(),
+        company_id: event.company_id().to_owned(),
+        instrument_id: event.instrument_id().to_owned(),
+        kind: "STOCK_DELIST".to_owned(),
+        game_day: event.game_day(),
+        company_state_hash: event.company_state_hash().to_owned(),
+        source_evidence_hash: event.source_evidence_hash().to_owned(),
+        fee_policy_hash: event.fee_policy_hash().to_owned(),
+        termination_fee_minor_units: event.termination_fee().minor_units(),
+        event_hash: event.event_hash().to_owned(),
+    }
+}
+
+fn issue_plan<T: TerminationCommandReceiptBuilder>(
     entry: &mut HandleEntry,
     request: IssuePlanRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<TerminationCommandLockedOutcome<T::Output>, LiveFailure> {
     let (events, workflow) = paired_termination_domains(entry, &before)?;
     let events = events
         .ok_or_else(|| command_failure(before.clone(), "termination events are unavailable"))?;
@@ -1949,7 +2903,13 @@ fn issue_plan(
     let before_store_hash = workflow.store_snapshot().state_hash().to_owned();
     let mut workflow_candidate = workflow.clone();
     let result = workflow_candidate.issue_plan(&plan_request, &event);
-    let result_json = plan_result_json(&workflow_candidate, &result, &before)?;
+    let result_output = T::build(
+        TerminationCommandReceipt::Plan {
+            workflow: &workflow_candidate,
+            result: &result,
+        },
+        &before,
+    )?;
     match result.outcome() {
         TerminationExecutionPlanOutcomeV1::Created => {
             if plan_request.issued_tick() != market.ledger_tick()
@@ -1964,15 +2924,12 @@ fn issue_plan(
                 .map_err(|failure| owner_share_failure(failure, &before))?;
             let mut committed = entry.committed.clone();
             committed.termination_store = Some(shared);
-            commit_committed_candidate(
-                handle_id,
-                entry,
-                committed,
+            Ok(TerminationCommandLockedOutcome::Commit {
+                candidate: committed,
                 before,
-                "APPLIED",
-                result_json,
-                None,
-            )
+                status: "APPLIED",
+                result: result_output,
+            })
         }
         TerminationExecutionPlanOutcomeV1::Existing => {
             if workflow_candidate.store_snapshot().state_hash() != before_store_hash {
@@ -1981,31 +2938,32 @@ fn issue_plan(
                     "termination plan replay changed the candidate store",
                 ));
             }
-            Ok(LiveHandleResponse::success(
-                "REPLAYED",
-                handle_id,
-                before,
-                Some(result_json),
-                None,
-            ))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REPLAYED",
+                result: result_output,
+            })
         }
         TerminationExecutionPlanOutcomeV1::Conflict => Err(conflict_failure(
             before,
             "termination plan identity conflicts with committed evidence",
         )),
         TerminationExecutionPlanOutcomeV1::Rejected => {
-            Ok(LiveHandleResponse::rejected(handle_id, before, result_json))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REJECTED",
+                result: result_output,
+            })
         }
     }
 }
 
-fn register_quote(
-    handle_id: u64,
+fn register_quote<T: TerminationCommandReceiptBuilder>(
     entry: &mut HandleEntry,
     request: RegisterQuoteRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
-    let quote = decode_termination_liquidity_quote(&request.quote_json)
+) -> Result<TerminationCommandLockedOutcome<T::Output>, LiveFailure> {
+    let quote = decode_termination_liquidity_quote_binary(&request.quote_snapshot)
         .map_err(|error| domain_input_failure(error, &before))?;
     let (events, workflow) = paired_termination_domains(entry, &before)?;
     let events = events
@@ -2015,19 +2973,19 @@ fn register_quote(
         .clone();
     if let Some(existing) = workflow.liquidity_quote(quote.quote_id()) {
         if existing == &quote {
-            let result_json = quote_result_json(
-                &workflow,
-                &quote,
-                TerminationQuoteRegistrationOutcomeV1::Existing,
+            let result_output = T::build(
+                TerminationCommandReceipt::Quote {
+                    workflow: &workflow,
+                    quote: &quote,
+                    outcome: TerminationQuoteRegistrationOutcomeV1::Existing,
+                },
                 &before,
             )?;
-            return Ok(LiveHandleResponse::success(
-                "REPLAYED",
-                handle_id,
-                before,
-                Some(result_json),
-                None,
-            ));
+            return Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REPLAYED",
+                result: result_output,
+            });
         }
         return Err(conflict_failure(
             before,
@@ -2088,22 +3046,26 @@ fn register_quote(
     let outcome = workflow_candidate
         .register_quote(quote.clone())
         .map_err(|error| domain_input_failure(error, &before))?;
-    let result_json = quote_result_json(&workflow_candidate, &quote, outcome, &before)?;
+    let result_output = T::build(
+        TerminationCommandReceipt::Quote {
+            workflow: &workflow_candidate,
+            quote: &quote,
+            outcome,
+        },
+        &before,
+    )?;
     match outcome {
         TerminationQuoteRegistrationOutcomeV1::Created => {
             let shared = share_termination_workflow(workflow_candidate.store_snapshot().clone())
                 .map_err(|failure| owner_share_failure(failure, &before))?;
             let mut committed = entry.committed.clone();
             committed.termination_store = Some(shared);
-            commit_committed_candidate(
-                handle_id,
-                entry,
-                committed,
+            Ok(TerminationCommandLockedOutcome::Commit {
+                candidate: committed,
                 before,
-                "APPLIED",
-                result_json,
-                None,
-            )
+                status: "APPLIED",
+                result: result_output,
+            })
         }
         TerminationQuoteRegistrationOutcomeV1::Existing => {
             if workflow_candidate.store_snapshot().state_hash() != before_store_hash {
@@ -2112,13 +3074,11 @@ fn register_quote(
                     "termination quote replay changed the candidate store",
                 ));
             }
-            Ok(LiveHandleResponse::success(
-                "REPLAYED",
-                handle_id,
-                before,
-                Some(result_json),
-                None,
-            ))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REPLAYED",
+                result: result_output,
+            })
         }
         TerminationQuoteRegistrationOutcomeV1::Conflict => Err(conflict_failure(
             before,
@@ -2127,19 +3087,18 @@ fn register_quote(
     }
 }
 
-fn settle(
-    handle_id: u64,
+fn settle<T: TerminationCommandReceiptBuilder>(
     entry: &mut HandleEntry,
     request: SettleRequest,
     before: Observation,
-) -> Result<LiveHandleResponse, LiveFailure> {
+) -> Result<TerminationCommandLockedOutcome<T::Output>, LiveFailure> {
     if entry.committed.runtime.termination_receipt_count() != 0 {
         return Err(command_failure(
             before,
             "legacy termination receipts exist; the workflow command cannot share one runtime",
         ));
     }
-    let command = decode_termination_settlement_command(&request.command_json)
+    let command = decode_termination_settlement_command_binary(&request.command_snapshot)
         .map_err(|error| domain_input_failure(error, &before))?;
     let (events, workflow) = paired_termination_domains(entry, &before)?;
     let events = events
@@ -2251,25 +3210,25 @@ fn settle(
                     format!("company day state hash failed during replay: {error}"),
                 )
             })?;
-        let result_json = settlement_result_json(
-            &command,
-            &replayed,
-            Some(batch),
-            Some(cashflow),
-            Some(queue),
-            Some(ledger_transaction),
-            None,
-            snapshot.state_hash(),
-            company_day_state_hash.as_deref(),
+        let result = T::build(
+            TerminationCommandReceipt::Settlement {
+                command: &command,
+                result: &replayed,
+                batch: Some(batch),
+                cashflow: Some(cashflow),
+                queue: Some(queue),
+                ledger_transaction: Some(ledger_transaction),
+                company_settlement: None,
+                store_state_hash: snapshot.state_hash(),
+                company_day_state_hash: company_day_state_hash.as_deref(),
+            },
             &before,
         )?;
-        return Ok(LiveHandleResponse::success(
-            "REPLAYED",
-            handle_id,
-            before,
-            Some(result_json),
-            None,
-        ));
+        return Ok(TerminationCommandLockedOutcome::Respond {
+            observation: before,
+            status: "REPLAYED",
+            result,
+        });
     }
 
     let event = workflow
@@ -2369,16 +3328,18 @@ fn settle(
                         format!("company day capture failed after settlement: {error}"),
                     )
                 })?;
-            let result_json = settlement_result_json(
-                &effects_command,
-                &committed_result,
-                Some(&batch),
-                Some(&cashflow),
-                Some(&queue),
-                Some(&ledger_transaction),
-                company_settlement.as_ref(),
-                shared_workflow.workflow.store_snapshot().state_hash(),
-                company_day_state_hash.as_deref(),
+            let result = T::build(
+                TerminationCommandReceipt::Settlement {
+                    command: &effects_command,
+                    result: &committed_result,
+                    batch: Some(&batch),
+                    cashflow: Some(&cashflow),
+                    queue: Some(&queue),
+                    ledger_transaction: Some(&ledger_transaction),
+                    company_settlement: company_settlement.as_ref(),
+                    store_state_hash: shared_workflow.workflow.store_snapshot().state_hash(),
+                    company_day_state_hash: company_day_state_hash.as_deref(),
+                },
                 &before,
             )?;
 
@@ -2395,15 +3356,12 @@ fn settle(
                     "termination settlement produced no committed state change",
                 ));
             }
-            commit_committed_candidate(
-                handle_id,
-                entry,
-                committed,
+            Ok(TerminationCommandLockedOutcome::Commit {
+                candidate: committed,
                 before,
-                "APPLIED",
-                result_json,
-                None,
-            )
+                status: "APPLIED",
+                result,
+            })
         }
         TerminationSettlementStatusV1::Replayed => {
             if workflow_candidate.store_snapshot().state_hash() != before_store_hash
@@ -2426,25 +3384,25 @@ fn settle(
                         format!("company day state hash failed during replay: {error}"),
                     )
                 })?;
-            let result_json = settlement_result_json(
-                &command,
-                &proposal_result,
-                proposal.batch(),
-                proposal.cashflow(),
-                proposal.queue(),
-                None,
-                None,
-                before_store_hash.as_str(),
-                company_day_state_hash.as_deref(),
+            let result = T::build(
+                TerminationCommandReceipt::Settlement {
+                    command: &command,
+                    result: &proposal_result,
+                    batch: proposal.batch(),
+                    cashflow: proposal.cashflow(),
+                    queue: proposal.queue(),
+                    ledger_transaction: None,
+                    company_settlement: None,
+                    store_state_hash: before_store_hash.as_str(),
+                    company_day_state_hash: company_day_state_hash.as_deref(),
+                },
                 &before,
             )?;
-            Ok(LiveHandleResponse::success(
-                "REPLAYED",
-                handle_id,
-                before,
-                Some(result_json),
-                None,
-            ))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REPLAYED",
+                result,
+            })
         }
         TerminationSettlementStatusV1::Deferred => {
             if workflow_candidate.store_snapshot().state_hash() != before_store_hash {
@@ -2465,40 +3423,46 @@ fn settle(
                         format!("company day state hash failed: {error}"),
                     )
                 })?;
-            let result_json = settlement_result_json(
-                &command,
-                &proposal_result,
-                None,
-                None,
-                None,
-                None,
-                None,
-                before_store_hash.as_str(),
-                company_day_state_hash.as_deref(),
+            let result = T::build(
+                TerminationCommandReceipt::Settlement {
+                    command: &command,
+                    result: &proposal_result,
+                    batch: None,
+                    cashflow: None,
+                    queue: None,
+                    ledger_transaction: None,
+                    company_settlement: None,
+                    store_state_hash: before_store_hash.as_str(),
+                    company_day_state_hash: company_day_state_hash.as_deref(),
+                },
                 &before,
             )?;
-            Ok(LiveHandleResponse::success(
-                "DEFERRED",
-                handle_id,
-                before,
-                Some(result_json),
-                None,
-            ))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "DEFERRED",
+                result,
+            })
         }
         TerminationSettlementStatusV1::Rejected => {
-            let result_json = settlement_result_json(
-                &command,
-                &proposal_result,
-                None,
-                None,
-                None,
-                None,
-                None,
-                before_store_hash.as_str(),
-                None,
+            let result = T::build(
+                TerminationCommandReceipt::Settlement {
+                    command: &command,
+                    result: &proposal_result,
+                    batch: None,
+                    cashflow: None,
+                    queue: None,
+                    ledger_transaction: None,
+                    company_settlement: None,
+                    store_state_hash: before_store_hash.as_str(),
+                    company_day_state_hash: None,
+                },
                 &before,
             )?;
-            Ok(LiveHandleResponse::rejected(handle_id, before, result_json))
+            Ok(TerminationCommandLockedOutcome::Respond {
+                observation: before,
+                status: "REJECTED",
+                result,
+            })
         }
         TerminationSettlementStatusV1::Conflict => Err(conflict_failure(
             before,
@@ -2926,6 +3890,7 @@ fn company_state_hash_exists(
     })
 }
 
+#[cfg(any())]
 fn record_event_result_json(
     outcome: &str,
     event: &CompanyTerminationEventV1,
@@ -2941,6 +3906,7 @@ fn record_event_result_json(
     })
 }
 
+#[cfg(any())]
 fn event_json(event: &CompanyTerminationEventV1) -> Value {
     json!({
         "eventId": event.event_id(),
@@ -2957,6 +3923,7 @@ fn event_json(event: &CompanyTerminationEventV1) -> Value {
     })
 }
 
+#[cfg(any())]
 fn price_result_json(
     workflow: &NpcTerminationWorkflowV1,
     result: &TerminationPriceRecordResultV1,
@@ -2986,6 +3953,7 @@ fn price_result_json(
     }))
 }
 
+#[cfg(any())]
 fn plan_result_json(
     workflow: &NpcTerminationWorkflowV1,
     result: &TerminationExecutionPlanResultV1,
@@ -3022,13 +3990,14 @@ fn plan_result_json(
     }))
 }
 
+#[cfg(any())]
 fn quote_result_json(
     workflow: &NpcTerminationWorkflowV1,
     quote: &TerminationLiquidityQuoteV1,
     outcome: TerminationQuoteRegistrationOutcomeV1,
     before: &Observation,
 ) -> Result<Value, LiveFailure> {
-    let quote_json = encode_termination_liquidity_quote(quote).map_err(|error| {
+    let quote_snapshot = encode_termination_liquidity_quote_binary(quote).map_err(|error| {
         snapshot_failure(
             before.clone(),
             format!("termination quote encoding failed: {error}"),
@@ -3040,13 +4009,14 @@ fn quote_result_json(
         "quoteId": quote.quote_id(),
         "quoteHash": quote.quote_hash(),
         "planId": quote.plan_id(),
-        "quoteJson": quote_json,
+        "quoteSnapshot": quote_snapshot,
         "terminationStoreStateHash": workflow.store_snapshot().state_hash(),
     }))
 }
 
 #[allow(clippy::too_many_arguments)]
 /// 组装终止结算命令回执；`ledgerTransaction` 与 cashflow/ledgerTransactionId 同源，序列化失败整体失败。
+#[cfg(any())]
 fn settlement_result_json(
     command: &TerminationSettlementCommandV1,
     result: &TerminationSettlementResultV1,
@@ -3059,12 +4029,13 @@ fn settlement_result_json(
     company_day_state_hash: Option<&str>,
     before: &Observation,
 ) -> Result<Value, LiveFailure> {
-    let command_json = encode_termination_settlement_command(command).map_err(|error| {
-        snapshot_failure(
-            before.clone(),
-            format!("termination command encoding failed: {error}"),
-        )
-    })?;
+    let command_snapshot =
+        encode_termination_settlement_command_binary(command).map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("termination command encoding failed: {error}"),
+            )
+        })?;
     let result_json = encode_termination_settlement_result(result).map_err(|error| {
         snapshot_failure(
             before.clone(),
@@ -3119,7 +4090,7 @@ fn settlement_result_json(
         "reasonCode": result.reason_code().map(settlement_reason_name),
         "recoveryEvidence": result.recovery_evidence(),
         "commandIdempotencyKey": command.idempotency_key(),
-        "settlementCommandJson": command_json,
+        "settlementCommandSnapshot": command_snapshot,
         "settlementResultJson": result_json,
         "batchId": batch.map(TerminationExecutionBatchV1::batch_id),
         "cashflowId": cashflow.map(TerminationSettlementCashflowV1::cashflow_id),
@@ -3135,7 +4106,244 @@ fn settlement_result_json(
     }))
 }
 
+fn termination_command_receipt_model(
+    receipt: TerminationCommandReceipt<'_>,
+    before: &Observation,
+) -> Result<TerminationCommandResult, LiveFailure> {
+    let (action, mut output) = match receipt {
+        TerminationCommandReceipt::RecordEvent {
+            outcome,
+            event,
+            events_state_hash,
+            store_state_hash,
+        } => {
+            let mut output = termination_command_result_skeleton("RECORD_EVENT");
+            output.outcome = Some(outcome.to_owned());
+            output.event = Some(termination_event_view(event));
+            output.termination_events_state_hash = Some(events_state_hash.to_owned());
+            output.termination_store_state_hash = store_state_hash.map(str::to_owned);
+            ("RECORD_EVENT", output)
+        }
+        TerminationCommandReceipt::Price { workflow, result } => {
+            let mut output = termination_command_result_skeleton("EVALUATE_PRICE");
+            output.outcome = Some(price_outcome_name(result.outcome()).to_owned());
+            output.reason_code = result
+                .reason_code()
+                .map(price_reason_name)
+                .map(str::to_owned);
+            output.record_id = result.record().map(|record| record.record_id().to_owned());
+            output.record_hash = result
+                .record()
+                .map(|record| record.record_hash().to_owned());
+            output.record_version = result
+                .record()
+                .map(|record| i64::from(record.record_version()));
+            output.record_status = result
+                .record()
+                .map(|record| price_status_name(record.status()).to_owned());
+            output.exact_candidate_key = result.exact_candidate_key().map(str::to_owned);
+            output.price_record_snapshot = result
+                .record()
+                .map(encode_termination_price_record_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination price record encoding failed: {error}"),
+                    )
+                })?;
+            output.termination_store_state_hash =
+                Some(workflow.store_snapshot().state_hash().to_owned());
+            ("EVALUATE_PRICE", output)
+        }
+        TerminationCommandReceipt::Plan { workflow, result } => {
+            let mut output = termination_command_result_skeleton("ISSUE_PLAN");
+            output.outcome = Some(plan_outcome_name(result.outcome()).to_owned());
+            output.plan_id = result.plan().map(|plan| plan.plan_id().to_owned());
+            output.plan_hash = result.plan().map(|plan| plan.plan_hash().to_owned());
+            output.plan_snapshot = result
+                .plan()
+                .map(encode_termination_execution_plan_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination plan encoding failed: {error}"),
+                    )
+                })?;
+            output.price_record_snapshot = result
+                .price_record()
+                .map(encode_termination_price_record_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination price record encoding failed: {error}"),
+                    )
+                })?;
+            output.termination_store_state_hash =
+                Some(workflow.store_snapshot().state_hash().to_owned());
+            ("ISSUE_PLAN", output)
+        }
+        TerminationCommandReceipt::Quote {
+            workflow,
+            quote,
+            outcome,
+        } => {
+            let mut output = termination_command_result_skeleton("REGISTER_QUOTE");
+            output.outcome = Some(quote_outcome_name(outcome).to_owned());
+            output.quote_id = Some(quote.quote_id().to_owned());
+            output.quote_hash = Some(quote.quote_hash().to_owned());
+            output.plan_id = Some(quote.plan_id().to_owned());
+            output.quote_snapshot = Some(
+                encode_termination_liquidity_quote_binary(quote).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination quote encoding failed: {error}"),
+                    )
+                })?,
+            );
+            output.termination_store_state_hash =
+                Some(workflow.store_snapshot().state_hash().to_owned());
+            ("REGISTER_QUOTE", output)
+        }
+        TerminationCommandReceipt::Settlement {
+            command,
+            result,
+            batch,
+            cashflow,
+            queue,
+            ledger_transaction,
+            company_settlement,
+            store_state_hash,
+            company_day_state_hash,
+        } => {
+            let mut output = termination_command_result_skeleton("SETTLE");
+            output.status = Some(settlement_status_name(result.status()).to_owned());
+            output.reason_code = result
+                .reason_code()
+                .map(settlement_reason_name)
+                .map(str::to_owned);
+            output.recovery_evidence = result.recovery_evidence().map(str::to_owned);
+            output.command_idempotency_key = Some(command.idempotency_key().to_owned());
+            output.settlement_command_snapshot = Some(
+                encode_termination_settlement_command_binary(command).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination command encoding failed: {error}"),
+                    )
+                })?,
+            );
+            output.settlement_result_snapshot = Some(
+                encode_termination_settlement_result_binary(result).map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination result encoding failed: {error}"),
+                    )
+                })?,
+            );
+            output.batch_id = batch.map(|value| value.batch_id().to_owned());
+            output.cashflow_id = cashflow.map(|value| value.cashflow_id().to_owned());
+            output.queue_id = queue.map(|value| value.queue_id().to_owned());
+            let ledger_transaction = ledger_transaction
+                .or_else(|| cashflow.map(TerminationSettlementCashflowV1::ledger_transaction));
+            output.ledger_transaction_id =
+                ledger_transaction.map(|value| value.transaction_id().to_owned());
+            output.ledger_transaction_snapshot = ledger_transaction
+                .map(encode_transaction_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination ledger transaction encoding failed: {error}"),
+                    )
+                })?;
+            output.batch_snapshot = batch
+                .map(encode_termination_execution_batch_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination batch encoding failed: {error}"),
+                    )
+                })?;
+            output.cashflow_snapshot = cashflow
+                .map(encode_termination_settlement_cashflow_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination cashflow encoding failed: {error}"),
+                    )
+                })?;
+            output.queue_snapshot = queue
+                .map(encode_termination_execution_queue_binary)
+                .transpose()
+                .map_err(|error| {
+                    snapshot_failure(
+                        before.clone(),
+                        format!("termination queue encoding failed: {error}"),
+                    )
+                })?;
+            output.company_settlement =
+                company_settlement.map(|settlement| TerminationCompanySettlementView {
+                    company_id: settlement.company_id().to_owned(),
+                    expected_company_state_hash: settlement
+                        .expected_company_state_hash()
+                        .to_owned(),
+                    cashflow_id: settlement.cashflow_id().to_owned(),
+                    cashflow_payload_hash: settlement.cashflow_payload_hash().to_owned(),
+                    settlement_game_day: settlement.settlement_game_day(),
+                });
+            output.termination_store_state_hash = Some(store_state_hash.to_owned());
+            output.company_day_state_hash = company_day_state_hash.map(str::to_owned);
+            ("SETTLE", output)
+        }
+    };
+    output.action = action.to_owned();
+    Ok(output)
+}
+
+fn termination_command_result_skeleton(action: &str) -> TerminationCommandResult {
+    TerminationCommandResult {
+        action: action.to_owned(),
+        outcome: None,
+        status: None,
+        reason_code: None,
+        recovery_evidence: None,
+        event: None,
+        record_id: None,
+        record_hash: None,
+        record_version: None,
+        record_status: None,
+        exact_candidate_key: None,
+        price_record_snapshot: None,
+        plan_id: None,
+        plan_hash: None,
+        plan_snapshot: None,
+        quote_id: None,
+        quote_hash: None,
+        quote_snapshot: None,
+        command_idempotency_key: None,
+        settlement_command_snapshot: None,
+        settlement_result_snapshot: None,
+        batch_id: None,
+        cashflow_id: None,
+        queue_id: None,
+        ledger_transaction_id: None,
+        ledger_transaction_snapshot: None,
+        batch_snapshot: None,
+        cashflow_snapshot: None,
+        queue_snapshot: None,
+        company_settlement: None,
+        termination_events_state_hash: None,
+        termination_store_state_hash: None,
+        company_day_state_hash: None,
+    }
+}
+
 /// 读取终止域状态与查询投影；store 快照和 execution 查询分别携带同序等长的 `ledgerTransactions`。
+#[cfg(any())]
 fn read_state_result(
     entry: &HandleEntry,
     request: &ReadTerminationStateRequest,
@@ -3254,14 +4462,14 @@ fn read_state_result(
     if let Some(quote_id) = request.quote_id.as_deref() {
         query.insert(
             "quoteJson".to_owned(),
-            optional_encoded(
+            optional_binary(
                 store.and_then(|snapshot| {
                     snapshot
                         .quotes()
                         .iter()
                         .find(|quote| quote.quote_id() == quote_id)
                 }),
-                encode_termination_liquidity_quote,
+                encode_termination_liquidity_quote_binary,
                 before,
             )?,
         );
@@ -3278,10 +4486,10 @@ fn read_state_result(
             })
         });
     if request.settlement_idempotency_key.is_some() {
-        let (command_json, result_json) = if let Some(entry_value) = settlement_entry {
+        let (command_snapshot, result_json) = if let Some(entry_value) = settlement_entry {
             (
                 Some(
-                    encode_termination_settlement_command(entry_value.command()).map_err(
+                    encode_termination_settlement_command_binary(entry_value.command()).map_err(
                         |error| {
                             snapshot_failure(
                                 before.clone(),
@@ -3308,7 +4516,7 @@ fn read_state_result(
             "settlement".to_owned(),
             json!({
                 "found": settlement_entry.is_some(),
-                "commandJson": command_json,
+                "commandSnapshot": command_snapshot,
                 "resultJson": result_json,
             }),
         );
@@ -3442,6 +4650,7 @@ fn read_state_result(
 }
 
 /// 将权威账本交易投影为 typed ABI 对象；不重算业务规则或哈希，失败时返回带 observation 的错误。
+#[cfg(any())]
 fn ledger_transaction_wire_json(
     transaction: &LedgerTransaction,
     before: &Observation,
@@ -3454,6 +4663,7 @@ fn ledger_transaction_wire_json(
     })
 }
 
+#[cfg(any())]
 fn optional_encoded<T>(
     value: Option<&T>,
     encoder: fn(&T) -> Result<String, SettlementError>,
@@ -3461,6 +4671,23 @@ fn optional_encoded<T>(
 ) -> Result<Value, LiveFailure> {
     match value {
         Some(value) => encoder(value).map(Value::String).map_err(|error| {
+            snapshot_failure(
+                before.clone(),
+                format!("termination query encoding failed: {error}"),
+            )
+        }),
+        None => Ok(Value::Null),
+    }
+}
+
+#[cfg(any())]
+fn optional_binary<T>(
+    value: Option<&T>,
+    encoder: fn(&T) -> Result<Vec<u8>, SettlementError>,
+    before: &Observation,
+) -> Result<Value, LiveFailure> {
+    match value {
+        Some(value) => encoder(value).map(|bytes| json!(bytes)).map_err(|error| {
             snapshot_failure(
                 before.clone(),
                 format!("termination query encoding failed: {error}"),
@@ -3750,27 +4977,36 @@ fn owner_share_failure(failure: LiveFailure, before: &Observation) -> LiveFailur
     snapshot_failure(before.clone(), format!("{code}: {detail}"))
 }
 
+// @sxb-wire-bindings-begin live_runtime_termination.rs
+#[path = "wire_generated/live_runtime_termination.rs"]
+mod _sxb_wire_generated_live_runtime_termination;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_termination::*;
+// @sxb-wire-bindings-end live_runtime_termination.rs
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dispatch_live_runtime_buffer_operation;
+    use serde_json::{json, Value};
     use std::error::Error;
     use sxb_application::LiveCashStockRuntimeV1;
     use sxb_corporate::{
-        decode_company_day_snapshot, encode_company_catalog, CompanyAggregationKindV1,
-        CompanyCatalogEntryV1, CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1,
+        decode_company_day_snapshot, decode_company_day_snapshot_binary,
+        encode_company_catalog_binary, CompanyAggregationKindV1, CompanyCatalogEntryV1,
+        CompanyCatalogOriginV1, CompanyCatalogV1, CompanyIdentityV1,
     };
+    use sxb_ledger::decode_transaction_binary;
     use sxb_products::{
-        encode_commodity_quotes, encode_product_catalog, CommodityKeyV1, CommodityListingPolicyV1,
-        CommodityObservationV1, CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1,
-        CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
+        encode_commodity_quotes_binary, encode_product_catalog_binary, CommodityKeyV1,
+        CommodityListingPolicyV1, CommodityObservationV1, CommodityQuoteRegistryV1,
+        CommodityQuoteSnapshotV1, CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
     };
     use sxb_settlement::{
-        decode_termination_event_snapshot, decode_termination_execution_plan,
-        decode_termination_price_record, decode_termination_settlement_result,
-        decode_termination_store_snapshot, encode_termination_liquidity_quote,
-        encode_termination_settlement_command, TerminationLiquidityQuoteStatusV1,
-        TerminationStoreSnapshotV1,
+        decode_termination_event_snapshot, decode_termination_execution_plan_binary,
+        decode_termination_price_record_binary, decode_termination_settlement_result_binary,
+        decode_termination_store_snapshot, encode_termination_store_snapshot,
+        TerminationLiquidityQuoteStatusV1, TerminationStoreSnapshotV1,
     };
     use sxb_types::GenerationId;
 
@@ -3794,7 +5030,7 @@ mod tests {
         response(&encoded)
     }
 
-    fn product_catalog_json() -> Result<String, Box<dyn Error>> {
+    fn product_catalog_snapshot() -> Result<Vec<u8>, Box<dyn Error>> {
         let policy = CommodityListingPolicyV1::current_default()?;
         let venue =
             ExchangeVenuePolicyV1::new("sector-bourse".to_owned(), "core".to_owned(), Vec::new())?;
@@ -3815,7 +5051,7 @@ mod tests {
             false,
             false,
         )?)?;
-        Ok(encode_product_catalog(&ProductCatalogV1::new(
+        Ok(encode_product_catalog_binary(&ProductCatalogV1::new(
             registry,
             Vec::new(),
         )?)?)
@@ -3823,14 +5059,14 @@ mod tests {
 
     fn install_core_side_domains(handle: u64) -> Result<(), Box<dyn Error>> {
         let mut sequence = observation(handle)?.0;
-        let catalog_json = product_catalog_json()?;
+        let catalog_snapshot = product_catalog_snapshot()?;
         let installed_catalog = dispatch(
             handle,
             crate::LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_CATALOG,
             &json!({
                 "expectedGeneration": GENERATION,
                 "expectedSequence": sequence,
-                "catalogJson": catalog_json
+                "catalogSnapshot": catalog_snapshot
             })
             .to_string(),
         )?;
@@ -3845,7 +5081,7 @@ mod tests {
         let empty_quotes = CommodityQuoteSnapshotV1::new(
             CommodityQuoteRegistryV1::empty().map_err(|error| error.to_string())?,
         );
-        let quote_json = encode_commodity_quotes(&empty_quotes)?;
+        let quote_snapshot = encode_commodity_quotes_binary(&empty_quotes)?;
         let installed_quotes = dispatch(
             handle,
             crate::LIVE_BUFFER_OPERATION_INSTALL_PRODUCT_QUOTES,
@@ -3853,7 +5089,7 @@ mod tests {
                 "expectedGeneration": GENERATION,
                 "expectedSequence": sequence,
                 "catalogStateHash": catalog_hash,
-                "quoteJson": quote_json
+                "quoteSnapshot": quote_snapshot
             })
             .to_string(),
         )?;
@@ -3934,15 +5170,15 @@ mod tests {
         )?;
         assert_eq!(result["status"], "ERROR", "{result}");
         assert_eq!(result["diagnosticCode"], expected_code, "{result}");
-        assert_eq!(result["sequence"], sequence);
-        assert_eq!(result["stateHash"], state_hash);
+        assert_eq!(result["sequence"], sequence, "{result}");
+        assert_eq!(result["stateHash"], state_hash, "{result}");
         assert_preserved(handle, sequence, &state_hash)?;
         Ok(result)
     }
 
-    fn catalog_json() -> Result<String, Box<dyn Error>> {
+    fn catalog_snapshot() -> Result<Vec<u8>, Box<dyn Error>> {
         let (catalog, _) = catalog_document()?;
-        Ok(encode_company_catalog(&catalog)?)
+        Ok(encode_company_catalog_binary(&catalog)?)
     }
 
     fn catalog_document() -> Result<(CompanyCatalogV1, CompanyIdentityV1), Box<dyn Error>> {
@@ -4031,14 +5267,14 @@ mod tests {
     }
 
     fn setup_delist_pending(handle: u64) -> Result<(String, String), Box<dyn Error>> {
-        let catalog = catalog_json()?;
+        let catalog = catalog_snapshot()?;
         let mut sequence = observation(handle)?.0;
         let mut final_snapshot = None;
         for day in 1..=3_u64 {
             let request = json!({
                 "expectedGeneration": GENERATION,
                 "expectedSequence": sequence,
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
                 "batch": batch_json(day, day == 3),
                 "policy": policy_json(),
                 "gameDay": day
@@ -4053,11 +5289,9 @@ mod tests {
             sequence = applied["sequence"]
                 .as_u64()
                 .ok_or("company day sequence is missing")?;
-            final_snapshot = Some(decode_company_day_snapshot(
-                applied["result"]["snapshotJson"]
-                    .as_str()
-                    .ok_or("company day snapshot is missing")?,
-            )?);
+            let snapshot_bytes: Vec<u8> =
+                serde_json::from_value(applied["result"]["snapshot"].clone())?;
+            final_snapshot = Some(decode_company_day_snapshot_binary(&snapshot_bytes)?);
         }
         let snapshot = final_snapshot.ok_or("company day final snapshot is missing")?;
         let state = snapshot
@@ -4232,7 +5466,7 @@ mod tests {
             sequence,
             "EVALUATE_PRICE",
             json!({
-                "request": {
+                "priceRequest": {
                     "terminationEventId": event_id,
                     "instrumentId": INSTRUMENT,
                     "gameDay": 1,
@@ -4284,7 +5518,7 @@ mod tests {
             sequence,
             "ISSUE_PLAN",
             json!({
-                "request": {
+                "planRequest": {
                     "terminationEventId": event_id,
                     "priceRecordId": record_id,
                     "planPolicyVersion": 1,
@@ -4487,11 +5721,9 @@ mod tests {
         )?;
         assert_eq!(priced["status"], "APPLIED", "{priced}");
         sequence += 1;
-        let record = decode_termination_price_record(
-            priced["result"]["priceRecordJson"]
-                .as_str()
-                .ok_or("price record JSON is missing")?,
-        )?;
+        let price_record_snapshot: Vec<u8> =
+            serde_json::from_value(priced["result"]["priceRecordSnapshot"].clone())?;
+        let record = decode_termination_price_record_binary(&price_record_snapshot)?;
         let mut replay_request = price_command.clone();
         replay_request["expectedSequence"] = json!(sequence);
         let replay = dispatch(
@@ -4519,12 +5751,9 @@ mod tests {
         )?;
         assert_eq!(planned["status"], "APPLIED", "{planned}");
         sequence += 1;
-        let plan = decode_termination_execution_plan(
-            planned["result"]["planJson"]
-                .as_str()
-                .ok_or("plan JSON is missing")?,
-            &record,
-        )?;
+        let plan_snapshot: Vec<u8> =
+            serde_json::from_value(planned["result"]["planSnapshot"].clone())?;
+        let plan = decode_termination_execution_plan_binary(&plan_snapshot, &record)?;
         let mut replay_request = plan_command.clone();
         replay_request["expectedSequence"] = json!(sequence);
         let replay = dispatch(
@@ -4571,7 +5800,7 @@ mod tests {
             sequence,
             "REGISTER_QUOTE",
             json!({
-                "quoteJson": encode_termination_liquidity_quote(&quote_value)?
+                "quoteSnapshot": encode_termination_liquidity_quote_binary(&quote_value)?
             }),
         );
         assert_invalid_input_preserves(handle, &quote_request)?;
@@ -4604,7 +5833,7 @@ mod tests {
             sequence,
             "REGISTER_QUOTE",
             json!({
-                "quoteJson": encode_termination_liquidity_quote(
+                "quoteSnapshot": encode_termination_liquidity_quote_binary(
                     &conflicting_quote_value
                 )?
             }),
@@ -4625,7 +5854,7 @@ mod tests {
             sequence,
             "SETTLE",
             json!({
-                "commandJson": encode_termination_settlement_command(&command)?
+                "commandSnapshot": encode_termination_settlement_command_binary(&command)?
             }),
         );
         assert_invalid_input_preserves(handle, &settle_request)?;
@@ -4646,12 +5875,12 @@ mod tests {
             .as_str()
             .ok_or("ledger transaction id is missing")?
             .to_owned();
+        let ledger_transaction_snapshot: Vec<u8> =
+            serde_json::from_value(settled["result"]["ledgerTransactionSnapshot"].clone())?;
+        let ledger_transaction = decode_transaction_binary(&ledger_transaction_snapshot)?;
+        assert_eq!(ledger_transaction.transaction_id(), ledger_transaction_id);
         assert_eq!(
-            settled["result"]["ledgerTransaction"]["transactionId"].as_str(),
-            Some(ledger_transaction_id.as_str())
-        );
-        assert_eq!(
-            settled["result"]["ledgerTransaction"]["kind"],
+            ledger_transaction.kind().persisted_name(),
             "TERMINATION_SETTLEMENT"
         );
         assert!(settled["result"].get("ledgerTransactionJson").is_none());
@@ -4684,7 +5913,9 @@ mod tests {
             sequence,
             "SETTLE",
             json!({
-                "commandJson": encode_termination_settlement_command(&conflicting_command)?
+                "commandSnapshot": encode_termination_settlement_command_binary(
+                    &conflicting_command
+                )?
             }),
         );
         dispatch_preserving_failure(handle, &conflicting_settlement, DIAG_CONFLICT)?;
@@ -4746,11 +5977,9 @@ mod tests {
             .find_committed_transaction(ACCOUNT, &ledger_transaction_id)
             .is_some());
 
-        let result = decode_termination_settlement_result(
-            settled["result"]["settlementResultJson"]
-                .as_str()
-                .ok_or("settlement result JSON is missing")?,
-        )?;
+        let settlement_result_snapshot: Vec<u8> =
+            serde_json::from_value(settled["result"]["settlementResultSnapshot"].clone())?;
+        let result = decode_termination_settlement_result_binary(&settlement_result_snapshot)?;
         assert_eq!(result.status(), TerminationSettlementStatusV1::Applied);
 
         let host_view = dispatch(
@@ -4800,13 +6029,13 @@ mod tests {
             1
         );
         assert_eq!(
-            read["result"]["query"]["batchJson"]
+            read["result"]["query"]["batches"]
                 .as_array()
                 .map_or(0, Vec::len),
             1
         );
         assert_eq!(
-            read["result"]["query"]["cashflowJson"]
+            read["result"]["query"]["cashflows"]
                 .as_array()
                 .map_or(0, Vec::len),
             1
@@ -4817,9 +6046,12 @@ mod tests {
                 .map_or(0, Vec::len),
             1
         );
+        let ledger_snapshot: Vec<u8> = serde_json::from_value(
+            read["result"]["query"]["ledgerTransactions"][0]["snapshot"].clone(),
+        )?;
         assert_eq!(
-            read["result"]["query"]["ledgerTransactions"][0]["transactionId"].as_str(),
-            Some(ledger_transaction_id.as_str())
+            decode_transaction_binary(&ledger_snapshot)?.transaction_id(),
+            ledger_transaction_id
         );
         assert!(read["result"]["terminationStore"]["ledgerTransactions"].is_null());
         let mut snapshot_read_request = read_request.clone();
@@ -4835,10 +6067,13 @@ mod tests {
                 .map_or(0, Vec::len),
             1
         );
+        let store_ledger_snapshot: Vec<u8> = serde_json::from_value(
+            snapshot_read["result"]["terminationStore"]["ledgerTransactions"][0]["snapshot"]
+                .clone(),
+        )?;
         assert_eq!(
-            snapshot_read["result"]["terminationStore"]["ledgerTransactions"][0]["transactionId"]
-                .as_str(),
-            Some(ledger_transaction_id.as_str())
+            decode_transaction_binary(&store_ledger_snapshot)?.transaction_id(),
+            ledger_transaction_id
         );
 
         let exported = dispatch(
@@ -5001,7 +6236,7 @@ mod tests {
                 0,
                 "SETTLE",
                 json!({
-                    "commandJson": encode_termination_settlement_command(&command)?
+                    "commandSnapshot": encode_termination_settlement_command_binary(&command)?
                 }),
             )
             .to_string(),
@@ -5066,11 +6301,9 @@ mod tests {
         assert_eq!(priced["status"], "APPLIED", "{priced}");
         assert_eq!(priced["result"]["outcome"], "DEFERRED", "{priced}");
         sequence += 1;
-        let deferred_record = decode_termination_price_record(
-            priced["result"]["priceRecordJson"]
-                .as_str()
-                .ok_or("deferred price record is missing")?,
-        )?;
+        let deferred_price_snapshot: Vec<u8> =
+            serde_json::from_value(priced["result"]["priceRecordSnapshot"].clone())?;
+        let deferred_record = decode_termination_price_record_binary(&deferred_price_snapshot)?;
         assert_eq!(deferred_record.status(), TerminationPriceStatusV1::Deferred);
 
         let (sequence_before, hash_before) = observation(handle)?;
@@ -5135,18 +6368,19 @@ mod tests {
         )?;
         assert_eq!(applied["status"], "APPLIED", "{applied}");
         assert_eq!(applied["sequence"], sequence + 1, "{applied}");
-        assert_eq!(applied["result"]["ledgerTransaction"]["accountId"], ACCOUNT);
+        let ledger_transaction_snapshot: Vec<u8> =
+            serde_json::from_value(applied["result"]["ledgerTransactionSnapshot"].clone())?;
+        let ledger_transaction = decode_transaction_binary(&ledger_transaction_snapshot)?;
+        assert_eq!(ledger_transaction.account_id(), ACCOUNT);
         assert_eq!(
-            applied["result"]["ledgerTransaction"]["kind"],
+            ledger_transaction.kind().persisted_name(),
             "TERMINATION_SETTLEMENT"
         );
-        assert!(applied["result"]["ledgerTransaction"]["postings"].is_array());
+        assert!(!ledger_transaction.postings().is_empty());
         assert!(applied["result"].get("ledgerTransactionJson").is_none());
-        let result = decode_termination_settlement_result(
-            applied["result"]["settlementResultJson"]
-                .as_str()
-                .ok_or("automated settlement result JSON is missing")?,
-        )?;
+        let applied_result_snapshot: Vec<u8> =
+            serde_json::from_value(applied["result"]["settlementResultSnapshot"].clone())?;
+        let result = decode_termination_settlement_result_binary(&applied_result_snapshot)?;
         assert_eq!(result.status(), TerminationSettlementStatusV1::Applied);
         let applied_hash = applied["stateHash"]
             .as_str()
@@ -5164,14 +6398,13 @@ mod tests {
         assert_eq!(replayed["sequence"], sequence + 1, "{replayed}");
         assert_eq!(replayed["stateHash"], applied_hash, "{replayed}");
         assert_eq!(
-            replayed["result"]["ledgerTransaction"],
-            applied["result"]["ledgerTransaction"]
+            replayed["result"]["ledgerTransactionSnapshot"],
+            applied["result"]["ledgerTransactionSnapshot"]
         );
-        let replayed_result = decode_termination_settlement_result(
-            replayed["result"]["settlementResultJson"]
-                .as_str()
-                .ok_or("replayed settlement result JSON is missing")?,
-        )?;
+        let replayed_result_snapshot: Vec<u8> =
+            serde_json::from_value(replayed["result"]["settlementResultSnapshot"].clone())?;
+        let replayed_result =
+            decode_termination_settlement_result_binary(&replayed_result_snapshot)?;
         assert_eq!(
             replayed_result.status(),
             TerminationSettlementStatusV1::Replayed

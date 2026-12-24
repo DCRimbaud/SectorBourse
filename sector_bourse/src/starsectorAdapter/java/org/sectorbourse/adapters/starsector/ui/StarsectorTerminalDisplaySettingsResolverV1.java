@@ -1,153 +1,95 @@
 /*
- * 职责：把合并设置 JSON 转发给无状态 Rust ABI84，并严格解析终端显示策略。
- * 边界：只序列化 JSON、校验协议和构造 DTO，不决定默认值、范围、别名或工作区回退。
+ * 职责：把合并设置的生成 typed 输入转发给无状态 Rust ABI84，并消费终端显示策略。
+ * 边界：只映射字段、校验生成结果和构造 DTO，不决定默认值、范围、别名或工作区回退。
  * 失败语义：Rust 拒绝或畸形响应 fail-closed，禁止回退到 Java 显示策略公式。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
 import org.sectorbourse.ui.WorkspaceId;
 import org.sectorbourse.uireadmodel.PriceDirectionColorConvention;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp084ResolveTerminalDisplaySettingsRequestV1T;
+import sxb.protocol.SxbOp084ResolveTerminalDisplaySettingsResultV1T;
+import sxb.protocol.SxbTerminalDisplaySettingsInputV1T;
+import sxb.protocol.SxbTerminalDisplaySettingsPolicySettingsResultV1T;
 
 /** 终端显示策略的 Starsector Rust 端口。 */
 final class StarsectorTerminalDisplaySettingsResolverV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "settings", "warnings", "diagnosticCode")));
-  private static final Set<String> SETTINGS_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "abbreviateLargeCreditAmounts",
-                  "directionColorConvention",
-                  "visibleOrderLimit",
-                  "visibleFillLimit",
-                  "visibleMarketLimit",
-                  "visibleIndustryLimit",
-                  "industryNamesPerMarketLimit",
-                  "showEconomyPreview",
-                  "showParticipantAttribution",
-                  "showDiagnosticsWorkspace",
-                  "initialWorkspace",
-                  "uiLoggingEnabled",
-                  "uiLoggingDetailed",
-                  "reduceMotion")));
-
   static final StarsectorTerminalDisplaySettingsResolverV1 INSTANCE =
       new StarsectorTerminalDisplaySettingsResolverV1(
-          SectorBourseNativeBridge::resolveTerminalDisplaySettings);
+          StarsectorTerminalDisplaySettingsResolverV1::invokeTyped);
 
-  private final UnaryOperator<String> nativeCall;
+  private final Function<
+          SxbOp084ResolveTerminalDisplaySettingsRequestV1T,
+          SxbOp084ResolveTerminalDisplaySettingsResultV1T>
+      nativeCall;
 
-  StarsectorTerminalDisplaySettingsResolverV1(UnaryOperator<String> nativeCall) {
+  StarsectorTerminalDisplaySettingsResolverV1(
+      Function<
+              SxbOp084ResolveTerminalDisplaySettingsRequestV1T,
+              SxbOp084ResolveTerminalDisplaySettingsResultV1T>
+          nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
-  ResolutionV1 resolve(String settingsJson) {
-    Objects.requireNonNull(settingsJson, "settingsJson");
-    String response;
+  ResolutionV1 resolve(SxbTerminalDisplaySettingsInputV1T settings) {
+    Objects.requireNonNull(settings, "settings");
+    SxbOp084ResolveTerminalDisplaySettingsRequestV1T request =
+        new SxbOp084ResolveTerminalDisplaySettingsRequestV1T();
+    request.setSettings(settings);
+    SxbOp084ResolveTerminalDisplaySettingsResultV1T response;
     try {
-      response = nativeCall.apply(requestJson(settingsJson));
+      response = nativeCall.apply(request);
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("terminal display settings native call failed", failure);
     }
-    return parseResponse(response);
+    return validate(response);
   }
 
-  static String requestJson(String settingsJson) {
-    Objects.requireNonNull(settingsJson, "settingsJson");
-    return "{\"settings\":" + settingsJson + "}";
-  }
-
-  static ResolutionV1 parseResponse(String response) {
+  static ResolutionV1 validate(SxbOp084ResolveTerminalDisplaySettingsResultV1T response) {
     if (response == null) {
-      throw new IllegalStateException("terminal display settings response is null");
+      throw new IllegalStateException("terminal display settings typed result is null");
     }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "terminal display settings response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("terminal display settings fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("terminal display settings schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object settingsValue = root.get("settings");
-    Object warningsValue = root.get("warnings");
-    Object diagnostic = root.get("diagnosticCode");
-    if (!(warningsValue instanceof List)) {
+    SxbTerminalDisplaySettingsPolicySettingsResultV1T fields = response.getSettings();
+    String[] warningsValue = response.getWarnings();
+    if (warningsValue == null) {
       throw new IllegalStateException("terminal display settings warnings are invalid");
     }
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String)
-          || ((String) diagnostic).isEmpty()
-          || settingsValue != null
-          || !((List<?>) warningsValue).isEmpty()) {
-        throw new IllegalStateException(
-            "terminal display settings failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if (!"RESOLVED".equals(status) || diagnostic != null || !(settingsValue instanceof Map)) {
+    if (fields == null) {
       throw new IllegalStateException("terminal display settings success payload is inconsistent");
     }
-    Map<?, ?> fields = (Map<?, ?>) settingsValue;
-    if (!fields.keySet().equals(SETTINGS_FIELDS)) {
-      throw new IllegalStateException("terminal display settings entry fields are not canonical");
-    }
-    boolean abbreviate =
-        requireBoolean(fields.get("abbreviateLargeCreditAmounts"), "abbreviateLargeCreditAmounts");
+    boolean abbreviate = fields.getAbbreviateLargeCreditAmounts();
     PriceDirectionColorConvention direction =
         parseDirection(
-            requireText(fields.get("directionColorConvention"), "directionColorConvention"));
-    int visibleOrderLimit =
-        requireInt(fields.get("visibleOrderLimit"), "visibleOrderLimit", 0L, Integer.MAX_VALUE);
-    int visibleFillLimit =
-        requireInt(fields.get("visibleFillLimit"), "visibleFillLimit", 0L, Integer.MAX_VALUE);
-    int visibleMarketLimit =
-        requireInt(fields.get("visibleMarketLimit"), "visibleMarketLimit", 0L, Integer.MAX_VALUE);
-    int visibleIndustryLimit =
-        requireInt(
-            fields.get("visibleIndustryLimit"), "visibleIndustryLimit", 0L, Integer.MAX_VALUE);
+            requireText(fields.getDirectionColorConvention(), "directionColorConvention"));
+    int visibleOrderLimit = requireInt(fields.getVisibleOrderLimit(), "visibleOrderLimit");
+    int visibleFillLimit = requireInt(fields.getVisibleFillLimit(), "visibleFillLimit");
+    int visibleMarketLimit = requireInt(fields.getVisibleMarketLimit(), "visibleMarketLimit");
+    int visibleIndustryLimit = requireInt(fields.getVisibleIndustryLimit(), "visibleIndustryLimit");
     int industryNamesPerMarketLimit =
-        requireInt(
-            fields.get("industryNamesPerMarketLimit"),
-            "industryNamesPerMarketLimit",
-            0L,
-            Integer.MAX_VALUE);
-    boolean showEconomyPreview =
-        requireBoolean(fields.get("showEconomyPreview"), "showEconomyPreview");
-    boolean showParticipantAttribution =
-        requireBoolean(fields.get("showParticipantAttribution"), "showParticipantAttribution");
-    boolean showDiagnosticsWorkspace =
-        requireBoolean(fields.get("showDiagnosticsWorkspace"), "showDiagnosticsWorkspace");
+        requireInt(fields.getIndustryNamesPerMarketLimit(), "industryNamesPerMarketLimit");
+    boolean showEconomyPreview = fields.getShowEconomyPreview();
+    boolean showParticipantAttribution = fields.getShowParticipantAttribution();
+    boolean showDiagnosticsWorkspace = fields.getShowDiagnosticsWorkspace();
     WorkspaceId initialWorkspace =
-        parseWorkspace(requireText(fields.get("initialWorkspace"), "initialWorkspace"));
-    boolean uiLoggingEnabled = requireBoolean(fields.get("uiLoggingEnabled"), "uiLoggingEnabled");
-    boolean uiLoggingDetailed =
-        requireBoolean(fields.get("uiLoggingDetailed"), "uiLoggingDetailed");
-    boolean reduceMotion = requireBoolean(fields.get("reduceMotion"), "reduceMotion");
-    List<String> warnings = new ArrayList<String>();
-    for (Object value : (List<?>) warningsValue) {
+        parseWorkspace(requireText(fields.getInitialWorkspace(), "initialWorkspace"));
+    boolean uiLoggingEnabled = fields.getUiLoggingEnabled();
+    boolean uiLoggingDetailed = fields.getUiLoggingDetailed();
+    boolean reduceMotion = fields.getReduceMotion();
+    List<String> warnings = new ArrayList<String>(warningsValue.length);
+    for (String value : warningsValue) {
       warnings.add(requireText(value, "warning"));
     }
     return new ResolutionV1(
@@ -169,29 +111,18 @@ final class StarsectorTerminalDisplaySettingsResolverV1 {
         warnings);
   }
 
-  private static boolean requireBoolean(Object value, String label) {
-    if (!(value instanceof Boolean)) {
-      throw new IllegalStateException("terminal display settings " + label + " is invalid");
-    }
-    return ((Boolean) value).booleanValue();
-  }
-
-  private static int requireInt(Object value, String label, long minimum, long maximum) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("terminal display settings " + label + " is invalid");
-    }
-    long parsed = ((Long) value).longValue();
-    if (parsed < minimum || parsed > maximum) {
+  private static int requireInt(long parsed, String label) {
+    if (parsed < 0L || parsed > Integer.MAX_VALUE) {
       throw new IllegalStateException("terminal display settings " + label + " is out of range");
     }
     return Math.toIntExact(parsed);
   }
 
-  private static String requireText(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+  private static String requireText(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException("terminal display settings " + label + " is invalid");
     }
-    return (String) value;
+    return value;
   }
 
   private static PriceDirectionColorConvention parseDirection(String value) {
@@ -208,6 +139,18 @@ final class StarsectorTerminalDisplaySettingsResolverV1 {
       throw new IllegalStateException("terminal display settings workspace is unknown");
     }
     return WorkspaceId.canonicalForNavigation(parsed.get());
+  }
+
+  private static SxbOp084ResolveTerminalDisplaySettingsResultV1T invokeTyped(
+      SxbOp084ResolveTerminalDisplaySettingsRequestV1T request) {
+    ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            LiveOperation.RESOLVE_TERMINAL_DISPLAY_SETTINGS,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "resolve-terminal-display-settings");
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.RESOLVED);
+    return GeneratedLiveOperationBindingsV1.requireResultOp084(response);
   }
 
   /** 已解析设置与 Rust 回退诊断码。 */

@@ -116,7 +116,7 @@ struct ReportResult {
     info_count: Option<u64>,
     manual_count: Option<u64>,
     has_automated_failure: Option<bool>,
-    report_json: Option<String>,
+    report: Option<ReportDocument>,
     diagnostic_code: Option<&'static str>,
 }
 
@@ -131,7 +131,7 @@ impl ReportResult {
             info_count: None,
             manual_count: None,
             has_automated_failure: None,
-            report_json: None,
+            report: None,
             diagnostic_code: Some(diagnostic_code),
         }
     }
@@ -157,6 +157,20 @@ struct ReportCheckDocument {
     evidence: String,
 }
 
+fn normalize_check_typed(request: CheckRequest) -> NormalizeResult {
+    let serialize_normalize = |value: NormalizeResult| value;
+    match normalize_acceptance_check(&request.into()) {
+        Ok(check) => serialize_normalize(NormalizeResult {
+            schema_version: SCHEMA_VERSION,
+            status: "NORMALIZED",
+            check: Some(check.into()),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize_normalize(NormalizeResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn normalize_check_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_normalize(NormalizeResult::invalid("SXB-ACCEPTANCE-CAPACITY"));
@@ -176,6 +190,37 @@ pub(crate) fn normalize_check_json(source: &str) -> String {
     }
 }
 
+fn project_report_typed(request: ReportRequest) -> ReportResult {
+    let serialize_report = |value: ReportResult| value;
+    let checks = request
+        .checks
+        .into_iter()
+        .map(AcceptanceCheckInputV1::from)
+        .collect::<Vec<_>>();
+    let projection = match project_acceptance_report(
+        &request.session_id,
+        &request.started_at,
+        &request.completed_at,
+        &checks,
+    ) {
+        Ok(projection) => projection,
+        Err(error) => return serialize_report(ReportResult::invalid(error.diagnostic_code())),
+    };
+    serialize_report(ReportResult {
+        schema_version: SCHEMA_VERSION,
+        status: "PROJECTED",
+        summary: Some(projection.summary.clone()),
+        pass_count: Some(projection.pass_count as u64),
+        fail_count: Some(projection.fail_count as u64),
+        info_count: Some(projection.info_count as u64),
+        manual_count: Some(projection.manual_count as u64),
+        has_automated_failure: Some(projection.has_automated_failure),
+        report: Some(report_document(&projection)),
+        diagnostic_code: None,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn project_report_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_report(ReportResult::invalid("SXB-ACCEPTANCE-CAPACITY"));
@@ -198,10 +243,6 @@ pub(crate) fn project_report_json(source: &str) -> String {
         Ok(projection) => projection,
         Err(error) => return serialize_report(ReportResult::invalid(error.diagnostic_code())),
     };
-    let report_json = match report_json(&projection) {
-        Ok(report_json) => report_json,
-        Err(()) => return serialize_report(ReportResult::invalid("SXB-ACCEPTANCE-SERIALIZE")),
-    };
     serialize_report(ReportResult {
         schema_version: SCHEMA_VERSION,
         status: "PROJECTED",
@@ -211,13 +252,13 @@ pub(crate) fn project_report_json(source: &str) -> String {
         info_count: Some(projection.info_count as u64),
         manual_count: Some(projection.manual_count as u64),
         has_automated_failure: Some(projection.has_automated_failure),
-        report_json: Some(report_json),
+        report: Some(report_document(&projection)),
         diagnostic_code: None,
     })
 }
 
-fn report_json(projection: &AcceptanceReportProjectionV1) -> Result<String, ()> {
-    let document = ReportDocument {
+fn report_document(projection: &AcceptanceReportProjectionV1) -> ReportDocument {
+    ReportDocument {
         schema_version: SCHEMA_VERSION,
         session_id: projection.session_id.clone(),
         started_at: projection.started_at.clone(),
@@ -233,21 +274,29 @@ fn report_json(projection: &AcceptanceReportProjectionV1) -> Result<String, ()> 
                 evidence: check.evidence.clone(),
             })
             .collect(),
-    };
-    serde_json::to_string_pretty(&document).map_err(|_| ())
+    }
 }
 
+#[cfg(test)]
 fn serialize_normalize(result: NormalizeResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"check\":null,\"diagnosticCode\":\"SXB-ACCEPTANCE-SERIALIZE\"}".to_owned()
     })
 }
 
+#[cfg(test)]
 fn serialize_report(result: ReportResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
-        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"summary\":null,\"passCount\":null,\"failCount\":null,\"infoCount\":null,\"manualCount\":null,\"hasAutomatedFailure\":null,\"reportJson\":null,\"diagnosticCode\":\"SXB-ACCEPTANCE-SERIALIZE\"}".to_owned()
+        "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"summary\":null,\"passCount\":null,\"failCount\":null,\"infoCount\":null,\"manualCount\":null,\"hasAutomatedFailure\":null,\"report\":null,\"diagnosticCode\":\"SXB-ACCEPTANCE-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_terminal_acceptance_report.rs
+#[path = "wire_generated/live_runtime_terminal_acceptance_report.rs"]
+mod _sxb_wire_generated_live_runtime_terminal_acceptance_report;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_terminal_acceptance_report::*;
+// @sxb-wire-bindings-end live_runtime_terminal_acceptance_report.rs
 
 #[cfg(test)]
 mod tests {
@@ -295,7 +344,7 @@ mod tests {
             "FULL ACCEPTANCE AUTO FAIL | pass=1 fail=1 info=0 manual=1"
         );
         assert_eq!(result["hasAutomatedFailure"], true);
-        let report = parse(result["reportJson"].as_str().expect("report JSON"));
+        let report = &result["report"];
         assert_eq!(report["schemaVersion"], 1);
         assert_eq!(report["sessionId"], "session-a");
         assert_eq!(report["checks"].as_array().expect("checks").len(), 3);
@@ -312,6 +361,6 @@ mod tests {
             r#"{"sessionId":"session","startedAt":"","completedAt":"t1","checks":[]}"#,
         ));
         assert_eq!(missing["diagnosticCode"], "SXB-ACCEPTANCE-TIME");
-        assert!(missing["reportJson"].is_null());
+        assert!(missing["report"].is_null());
     }
 }

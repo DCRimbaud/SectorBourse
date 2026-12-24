@@ -14,8 +14,9 @@ use crate::{
     TimeInForce, TrailingStopParametersV1, TriggerLockV1,
 };
 use serde::de::Deserializer;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 use sxb_ledger::{
     AccountCode, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
 };
@@ -42,6 +43,50 @@ pub fn decode_order_snapshot(source: &str) -> Result<RuntimeCashOrderSnapshotV1,
             &format!("invalid canonical order JSON: {value}"),
         )
     })?;
+    let snapshot = decode_snapshot_document(document)?;
+    if encode_order_snapshot(&snapshot)? != source {
+        return Err(error(
+            OrderErrorCode::InvalidOrderShape,
+            "order snapshot is not canonical",
+        ));
+    }
+    Ok(snapshot)
+}
+
+/// 把完整现金订单快照编码为带版本与摘要的强类型二进制载荷。
+pub fn encode_order_snapshot_binary(
+    snapshot: &RuntimeCashOrderSnapshotV1,
+) -> Result<Vec<u8>, OrderError> {
+    let document = snapshot_document(snapshot)?;
+    encode_binary_snapshot(BinarySnapshotKind::Orders, &document, MAX_CANONICAL_BYTES).map_err(
+        |failure| {
+            error(
+                OrderErrorCode::InvalidOrderShape,
+                &format!("order snapshot binary encode failed: {failure}"),
+            )
+        },
+    )
+}
+
+/// 严格解码强类型二进制订单快照并重新验证全部派生哈希与所有者约束。
+pub fn decode_order_snapshot_binary(
+    source: &[u8],
+) -> Result<RuntimeCashOrderSnapshotV1, OrderError> {
+    let document: SnapshotDocument =
+        decode_binary_snapshot(BinarySnapshotKind::Orders, source, MAX_CANONICAL_BYTES).map_err(
+            |failure| {
+                error(
+                    OrderErrorCode::InvalidOrderShape,
+                    &format!("order snapshot binary decode failed: {failure}"),
+                )
+            },
+        )?;
+    decode_snapshot_document(document)
+}
+
+fn decode_snapshot_document(
+    document: SnapshotDocument,
+) -> Result<RuntimeCashOrderSnapshotV1, OrderError> {
     if document.schema_version != SCHEMA_VERSION {
         return Err(error(
             OrderErrorCode::InvalidOrderShape,
@@ -177,13 +222,488 @@ pub fn decode_order_snapshot(source: &str) -> Result<RuntimeCashOrderSnapshotV1,
             "order snapshot hash mismatch",
         ));
     }
-    if encode_order_snapshot(&snapshot)? != source {
-        return Err(error(
-            OrderErrorCode::InvalidOrderShape,
-            "order snapshot is not canonical",
-        ));
-    }
     Ok(snapshot)
+}
+
+fn snapshot_document(
+    snapshot: &RuntimeCashOrderSnapshotV1,
+) -> Result<SnapshotDocument, OrderError> {
+    let advanced = crate::codec::has_advanced_payload(snapshot);
+    let version = crate::codec::canonical_encoding_version(snapshot);
+    let leverage = version == CANONICAL_ENCODING_VERSION_V4;
+    Ok(SnapshotDocument {
+        schema_version: SCHEMA_VERSION,
+        canonical_encoding_version: version,
+        orders: snapshot
+            .orders()
+            .iter()
+            .map(|order| order_document(order, advanced))
+            .collect::<Result<Vec<_>, _>>()?,
+        reservations: snapshot
+            .reservations()
+            .iter()
+            .map(|reservation| reservation_document(reservation, leverage))
+            .collect::<Result<Vec<_>, _>>()?,
+        events: snapshot
+            .event_buckets()
+            .iter()
+            .map(|bucket| {
+                bucket
+                    .events()
+                    .iter()
+                    .map(|event| {
+                        Ok::<EventDocument, OrderError>(EventDocument {
+                            event_id: event.event_id().to_owned(),
+                            order_id: event.order_id().to_owned(),
+                            event_sequence: signed(event.event_sequence(), "eventSequence")?,
+                            from_status: RequiredNullable(
+                                event
+                                    .from_status()
+                                    .map(|status| status.persisted_name().to_owned()),
+                            ),
+                            to_status: event.to_status().persisted_name().to_owned(),
+                            tick: signed(event.tick(), "tick")?,
+                            attempt_id: RequiredNullable(event.attempt_id().map(str::to_owned)),
+                            reservation_delta_minor_units: event.reservation_delta().minor_units(),
+                            trade_id: RequiredNullable(event.trade_id().map(str::to_owned)),
+                            reason_code: RequiredNullable(
+                                event
+                                    .reason_code()
+                                    .map(|reason| reason.persisted_name().to_owned()),
+                            ),
+                            correlation_id: event.correlation_id().to_owned(),
+                            snapshot_hash: RequiredNullable(
+                                event.snapshot_hash().map(str::to_owned),
+                            ),
+                        })
+                    })
+                    .collect::<Result<Vec<_>, OrderError>>()
+                    .map(|events| EventBucketDocument {
+                        account_id: bucket.account_id().to_owned(),
+                        order_id: bucket.order_id().to_owned(),
+                        events,
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        submissions: snapshot
+            .submissions()
+            .iter()
+            .map(|evidence| {
+                Ok(SubmissionDocument {
+                    account_id: evidence.account_id().to_owned(),
+                    order_id: evidence.order_id().to_owned(),
+                    command: submission_command_document(evidence.command(), advanced, leverage)?,
+                })
+            })
+            .collect::<Result<Vec<_>, OrderError>>()?,
+        fills: snapshot
+            .fills()
+            .iter()
+            .map(|evidence| {
+                Ok(FillDocument {
+                    command: fill_command_document(evidence.command())?,
+                    tick_command: RequiredNullable(
+                        evidence
+                            .tick_command()
+                            .map(tick_command_document)
+                            .transpose()?,
+                    ),
+                    transaction: ledger_transaction_document(evidence.transaction())?,
+                    resulting_order_version: signed(
+                        evidence.resulting_order_version(),
+                        "resultingOrderVersion",
+                    )?,
+                    resulting_order_status: evidence
+                        .resulting_order_status()
+                        .persisted_name()
+                        .to_owned(),
+                    resulting_lot_version: signed(
+                        evidence.resulting_lot_version(),
+                        "resultingLotVersion",
+                    )?,
+                    resulting_lots: evidence.resulting_lots().iter().map(lot_document).collect(),
+                })
+            })
+            .collect::<Result<Vec<_>, OrderError>>()?,
+        observation_keys: snapshot.observation_keys().iter().cloned().collect(),
+        next_order_numbers: counter_documents(snapshot.next_order_numbers())?,
+        next_sequences: counter_documents(snapshot.next_sequences())?,
+        next_global_sequence: signed(snapshot.next_global_sequence(), "nextGlobalSequence")?,
+        advanced_clock_moment: advanced
+            .then(|| signed(snapshot.advanced_clock_moment(), "advancedClockMoment"))
+            .transpose()?,
+        advanced_scheduler_state: snapshot
+            .advanced_scheduler_state()
+            .map(scheduler_state_document)
+            .transpose()?,
+        state_hash: snapshot.state_hash().to_owned(),
+    })
+}
+
+fn signed(value: u64, label: &str) -> Result<i64, OrderError> {
+    i64::try_from(value).map_err(|_| {
+        error(
+            OrderErrorCode::Overflow,
+            &format!("{label} exceeds signed 64-bit range"),
+        )
+    })
+}
+
+fn counter_documents(values: &BTreeMap<String, u64>) -> Result<Vec<CounterDocument>, OrderError> {
+    values
+        .iter()
+        .map(|(account_id, value)| {
+            Ok(CounterDocument {
+                account_id: account_id.clone(),
+                value: signed(*value, "counter")?,
+            })
+        })
+        .collect()
+}
+
+fn order_document(order: &OrderV2, advanced: bool) -> Result<OrderDocument, OrderError> {
+    Ok(OrderDocument {
+        account_id: order.account_id().to_owned(),
+        generation_id: order.generation_id().to_string(),
+        order_id: order.order_id().to_owned(),
+        instrument_id: order.instrument_id().to_owned(),
+        order_type: order.order_type().persisted_name().to_owned(),
+        side: order.side().persisted_name().to_owned(),
+        requested_quantity_units: order.requested_quantity().units(),
+        remaining_quantity_units: order.remaining_quantity().units(),
+        limit_price_raw: RequiredNullable(order.limit_price().map(|value| value.raw())),
+        trigger_price_raw: RequiredNullable(order.trigger_price().map(|value| value.raw())),
+        protection_bps: RequiredNullable(order.protection_bps().map(|value| value.minor_units())),
+        time_in_force: order.time_in_force().persisted_name().to_owned(),
+        status: order.status().persisted_name().to_owned(),
+        reservation_id: RequiredNullable(order.reservation_id().map(str::to_owned)),
+        fill_policy: order.fill_policy().persisted_name().to_owned(),
+        version: signed(order.version(), "version")?,
+        idempotency_key: order.idempotency_key().to_owned(),
+        created_moment: signed(order.created_moment(), "createdMoment")?,
+        sequence_no: signed(order.sequence_no(), "sequenceNo")?,
+        global_sequence_no: signed(order.global_sequence_no(), "globalSequenceNo")?,
+        reason_code: RequiredNullable(
+            order
+                .reason_code()
+                .map(|reason| reason.persisted_name().to_owned()),
+        ),
+        advanced_terms: if advanced {
+            order
+                .advanced_terms()
+                .map(advanced_terms_document)
+                .transpose()?
+        } else {
+            None
+        },
+    })
+}
+
+fn advanced_terms_document(
+    terms: &AdvancedOrderTermsV1,
+) -> Result<AdvancedTermsDocument, OrderError> {
+    let spec = terms.spec();
+    let state = terms.state();
+    Ok(AdvancedTermsDocument {
+        spec: AdvancedSpecDocument {
+            kind: RequiredNullable(spec.kind().map(|value| value.persisted_name().to_owned())),
+            expires_at_moment: RequiredNullable(
+                spec.expires_at_moment()
+                    .map(|value| signed(value, "expiresAtMoment"))
+                    .transpose()?,
+            ),
+            oco_group_id: RequiredNullable(spec.oco_group_id().map(str::to_owned)),
+            trailing: RequiredNullable(spec.trailing().map(|trailing| TrailingDocument {
+                activation_price_raw: trailing.activation_price().raw(),
+                trailing_distance_bps: trailing.trailing_distance_bps().minor_units(),
+                minimum_step_bps: trailing.minimum_step_bps().minor_units(),
+            })),
+        },
+        state: AdvancedStateDocument {
+            trailing_extreme_price_raw: RequiredNullable(
+                state.trailing_extreme_price().map(|price| price.raw()),
+            ),
+            trigger_lock: RequiredNullable(
+                state
+                    .trigger_lock()
+                    .map(|lock| {
+                        Ok::<TriggerLockDocument, OrderError>(TriggerLockDocument {
+                            trigger_moment: signed(lock.trigger_moment(), "triggerMoment")?,
+                            trigger_price_raw: lock.trigger_price().raw(),
+                            snapshot_hash: lock.snapshot_hash().to_owned(),
+                        })
+                    })
+                    .transpose()?,
+            ),
+            last_moment: signed(state.last_moment(), "lastMoment")?,
+        },
+    })
+}
+
+fn reservation_document(
+    reservation: &ReservationV1,
+    leverage: bool,
+) -> Result<ReservationDocument, OrderError> {
+    Ok(ReservationDocument {
+        reservation_id: reservation.reservation_id().to_owned(),
+        account_id: reservation.account_id().to_owned(),
+        generation_id: reservation.generation_id().to_string(),
+        order_id: reservation.order_id().to_owned(),
+        instrument_id: reservation.instrument_id().to_owned(),
+        kind: reservation.kind().persisted_name().to_owned(),
+        reserved_quantity_units: reservation.reserved_quantity().units(),
+        reference_price_raw: reservation.reference_price().raw(),
+        margin_amount_minor_units: reservation.margin_amount().minor_units(),
+        fee_buffer_minor_units: reservation.fee_buffer().minor_units(),
+        impact_buffer_minor_units: reservation.impact_buffer().minor_units(),
+        cash_buffer_minor_units: reservation.cash_buffer().minor_units(),
+        margin_leverage_half_units: leverage.then(|| reservation.margin_leverage().half_units()),
+        risk_policy_id: reservation.risk_policy_id().to_owned(),
+        risk_policy_hash: reservation.risk_policy_hash().to_owned(),
+        reservation_version: signed(reservation.reservation_version(), "reservationVersion")?,
+        created_moment: signed(reservation.created_moment(), "createdMoment")?,
+        state: reservation.state().persisted_name().to_owned(),
+    })
+}
+
+fn submission_command_document(
+    command: &OrderSubmissionCommandV1,
+    advanced: bool,
+    leverage: bool,
+) -> Result<SubmissionCommandDocument, OrderError> {
+    Ok(SubmissionCommandDocument {
+        account_id: command.account_id().to_owned(),
+        instrument_id: command.instrument_id().to_owned(),
+        order_type: command.order_type().persisted_name().to_owned(),
+        side: command.side().persisted_name().to_owned(),
+        requested_quantity_units: command.requested_quantity().units(),
+        limit_price_raw: RequiredNullable(command.limit_price().map(|value| value.raw())),
+        trigger_price_raw: RequiredNullable(command.trigger_price().map(|value| value.raw())),
+        protection_bps: RequiredNullable(command.protection_bps().map(|value| value.minor_units())),
+        time_in_force: command.time_in_force().persisted_name().to_owned(),
+        generation_id: command.generation_id().to_string(),
+        idempotency_key: command.idempotency_key().to_owned(),
+        created_moment: signed(command.created_moment(), "createdMoment")?,
+        global_sequence_no: signed(command.global_sequence_no(), "globalSequenceNo")?,
+        margin_leverage_half_units: leverage.then(|| command.margin_leverage().half_units()),
+        advanced_spec: if advanced {
+            command
+                .advanced_spec()
+                .map(advanced_spec_document)
+                .transpose()?
+        } else {
+            None
+        },
+        fill_policy: (command.fill_policy() != crate::OrderFillPolicy::PartialCancel)
+            .then(|| command.fill_policy().persisted_name().to_owned()),
+    })
+}
+
+fn advanced_spec_document(spec: &AdvancedOrderSpecV1) -> Result<AdvancedSpecDocument, OrderError> {
+    Ok(AdvancedSpecDocument {
+        kind: RequiredNullable(spec.kind().map(|value| value.persisted_name().to_owned())),
+        expires_at_moment: RequiredNullable(
+            spec.expires_at_moment()
+                .map(|value| signed(value, "expiresAtMoment"))
+                .transpose()?,
+        ),
+        oco_group_id: RequiredNullable(spec.oco_group_id().map(str::to_owned)),
+        trailing: RequiredNullable(spec.trailing().map(|trailing| TrailingDocument {
+            activation_price_raw: trailing.activation_price().raw(),
+            trailing_distance_bps: trailing.trailing_distance_bps().minor_units(),
+            minimum_step_bps: trailing.minimum_step_bps().minor_units(),
+        })),
+    })
+}
+
+fn fill_command_document(
+    command: &CashFillExecutionCommandV1,
+) -> Result<FillCommandDocument, OrderError> {
+    let proposal = command.proposal();
+    Ok(FillCommandDocument {
+        account_id: command.account_id().to_owned(),
+        order_id: command.order_id().to_owned(),
+        expected_order_version: signed(command.expected_order_version(), "expectedOrderVersion")?,
+        generation_id: command.generation_id().to_string(),
+        expected_ledger_version: signed(
+            command.expected_ledger_version(),
+            "expectedLedgerVersion",
+        )?,
+        proposal: ProposalDocument {
+            proposal_id: proposal.proposal_id().to_owned(),
+            intent_id: proposal.intent_id().to_owned(),
+            generation_id: proposal.generation_id().to_string(),
+            tick: signed(proposal.tick(), "proposalTick")?,
+            executable_quantity_units: proposal.executable_quantity().units(),
+            reference_price_raw: proposal.reference_price().raw(),
+            fill_price_raw: proposal.fill_price().raw(),
+            temporary_impact_bps: proposal.temporary_impact_bps().minor_units(),
+            requested_permanent_impact_bps: proposal.requested_permanent_impact_bps().minor_units(),
+            realized_permanent_impact_bps: proposal.realized_permanent_impact_bps().minor_units(),
+            remainder_instruction_id: RequiredNullable(
+                proposal.remainder_instruction_id().map(str::to_owned),
+            ),
+            participant_liquidity_input_hash: proposal
+                .participant_liquidity_input_hash()
+                .to_owned(),
+            market_base_snapshot_hash: proposal.market_base_snapshot_hash().to_owned(),
+        },
+        transaction_tick: signed(command.transaction_tick(), "transactionTick")?,
+        transaction_id: command.transaction_id().to_owned(),
+        transaction_idempotency_key: command.transaction_idempotency_key().to_owned(),
+        fill_id: command.fill_id().to_owned(),
+        risk_policy_id: command.risk_policy_id().to_owned(),
+        risk_policy_hash: command.risk_policy_hash().to_owned(),
+        execution_snapshot_hash: command.execution_snapshot_hash().to_owned(),
+        expire_remainder: command.expire_remainder(),
+        remainder_instruction: RequiredNullable(command.remainder_instruction().map(|remainder| {
+            RemainderDocument {
+                remainder_instruction_id: remainder.remainder_instruction_id().to_owned(),
+                intent_id: remainder.intent_id().to_owned(),
+                remaining_quantity_units: remainder.remaining_quantity().units(),
+                action: remainder.action().persisted_name().to_owned(),
+                reason_code: remainder.reason_code().persisted_name().to_owned(),
+            }
+        })),
+        global_sequence_no: signed(command.global_sequence_no(), "globalSequenceNo")?,
+    })
+}
+
+fn tick_command_document(
+    command: &CashTradingTickCommandV1,
+) -> Result<TickCommandDocument, OrderError> {
+    Ok(TickCommandDocument {
+        account_id: command.account_id().to_owned(),
+        order_id: command.order_id().to_owned(),
+        expected_order_version: signed(command.expected_order_version(), "expectedOrderVersion")?,
+        generation_id: command.generation_id().to_string(),
+        expected_ledger_version: signed(
+            command.expected_ledger_version(),
+            "expectedLedgerVersion",
+        )?,
+        day_id: signed(command.day_id(), "dayId")?,
+        tick: signed(command.tick(), "tick")?,
+        day_tick_fence: command.day_tick_fence().persisted_name().to_owned(),
+        tick_budget_units: command.tick_budget_remaining().units(),
+        day_budget_units: command.day_budget_remaining().units(),
+        lot_size_units: command.lot_size().units(),
+        participant_liquidity_input_hash: command.participant_liquidity_input_hash().to_owned(),
+        market_base_snapshot_hash: command.market_base_snapshot_hash().to_owned(),
+        transaction_id: command.transaction_id().to_owned(),
+        transaction_idempotency_key: command.transaction_idempotency_key().to_owned(),
+        fill_id: command.fill_id().to_owned(),
+        global_sequence_no: signed(command.global_sequence_no(), "globalSequenceNo")?,
+    })
+}
+
+fn ledger_transaction_document(
+    transaction: &LedgerTransaction,
+) -> Result<LedgerTransactionDocument, OrderError> {
+    Ok(LedgerTransactionDocument {
+        transaction_id: transaction.transaction_id().to_owned(),
+        account_id: transaction.account_id().to_owned(),
+        idempotency_key: transaction.idempotency_key().to_owned(),
+        tick: signed(transaction.tick(), "ledgerTick")?,
+        kind: transaction.kind().persisted_name().to_owned(),
+        status: transaction.status().persisted_name().to_owned(),
+        source_event_id: RequiredNullable(transaction.source_event_id().map(str::to_owned)),
+        source_business_key: RequiredNullable(transaction.source_business_key().map(str::to_owned)),
+        termination_batch_identity_hash: RequiredNullable(
+            transaction
+                .termination_batch_identity_hash()
+                .map(str::to_owned),
+        ),
+        settlement_cashflow_version: RequiredNullable(
+            transaction
+                .settlement_cashflow_version()
+                .map(|value| i32::try_from(value).unwrap_or(i32::MAX)),
+        ),
+        postings: transaction
+            .postings()
+            .iter()
+            .map(|posting| PostingDocument {
+                account_code: posting.account_code().persisted_name().to_owned(),
+                debit_minor_units: posting.debit_amount().minor_units(),
+                credit_minor_units: posting.credit_amount().minor_units(),
+                instrument_id: RequiredNullable(posting.instrument_id().map(str::to_owned)),
+                quantity_units: RequiredNullable(posting.quantity()),
+                termination_batch_identity_hash: RequiredNullable(
+                    posting.termination_batch_identity_hash().map(str::to_owned),
+                ),
+                settlement_cashflow_version: RequiredNullable(
+                    posting
+                        .settlement_cashflow_version()
+                        .map(|value| i32::try_from(value).unwrap_or(i32::MAX)),
+                ),
+                memo_key: RequiredNullable(posting.memo_key().map(str::to_owned)),
+            })
+            .collect(),
+    })
+}
+
+fn lot_document(lot: &PositionLotV1) -> LotDocument {
+    LotDocument {
+        lot_id: lot.lot_id().to_owned(),
+        instrument_id: lot.instrument_id().to_owned(),
+        signed_quantity: lot.signed_quantity() as i64,
+        opened_tick: lot.opened_tick() as i64,
+        cost_per_unit_minor_units: lot.cost_per_unit().minor_units(),
+        source_fill_id: lot.source_fill_id().to_owned(),
+    }
+}
+
+fn scheduler_state_document(
+    state: &AdvancedSchedulerStateV1,
+) -> Result<AdvancedSchedulerStateDocument, OrderError> {
+    Ok(AdvancedSchedulerStateDocument {
+        last_observation_sequence: signed(
+            state.last_observation_sequence(),
+            "lastObservationSequence",
+        )?,
+        last_observation_moment: signed(state.last_observation_moment(), "lastObservationMoment")?,
+        last_observation_hash: RequiredNullable(state.last_observation_hash().map(str::to_owned)),
+        streams: state
+            .streams()
+            .iter()
+            .map(|stream| {
+                Ok(AdvancedSchedulerStreamDocument {
+                    account_id: stream.account_id().to_owned(),
+                    instrument_id: stream.instrument_id().to_owned(),
+                    last_sequence: signed(stream.last_sequence(), "stream.lastSequence")?,
+                    last_day_id: signed(stream.last_day_id(), "stream.lastDayId")?,
+                    last_tick: signed(stream.last_tick(), "stream.lastTick")?,
+                    last_moment: signed(stream.last_moment(), "stream.lastMoment")?,
+                    last_observation_hash: stream.last_observation_hash().to_owned(),
+                })
+            })
+            .collect::<Result<Vec<_>, OrderError>>()?,
+        boundaries: state
+            .boundaries()
+            .iter()
+            .map(|boundary| {
+                Ok(AdvancedSchedulerBoundaryDocument {
+                    account_id: boundary.account_id().to_owned(),
+                    last_day_id: signed(boundary.last_day_id(), "boundary.lastDayId")?,
+                    last_moment: signed(boundary.last_moment(), "boundary.lastMoment")?,
+                    idempotency_key: boundary.idempotency_key().to_owned(),
+                    input_hash: boundary.input_hash().to_owned(),
+                })
+            })
+            .collect::<Result<Vec<_>, OrderError>>()?,
+        last_tick: RequiredNullable(
+            state
+                .last_tick()
+                .map(|tick| {
+                    Ok::<AdvancedSchedulerTickDocument, OrderError>(AdvancedSchedulerTickDocument {
+                        idempotency_key: tick.idempotency_key().to_owned(),
+                        input_hash: tick.input_hash().to_owned(),
+                        last_sequence: signed(tick.last_sequence(), "lastTick.lastSequence")?,
+                        last_moment: signed(tick.last_moment(), "lastTick.lastMoment")?,
+                    })
+                })
+                .transpose()?,
+        ),
+    })
 }
 
 fn decode_order(document: OrderDocument) -> Result<OrderV2, OrderError> {
@@ -935,7 +1455,7 @@ fn required_projection_reason(value: &str) -> Result<ExecutionProjectionReasonCo
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 struct RequiredNullable<T>(Option<T>);
 
 impl<'de, T> Deserialize<'de> for RequiredNullable<T>
@@ -950,7 +1470,7 @@ where
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct SnapshotDocument {
     schema_version: u32,
@@ -971,7 +1491,7 @@ struct SnapshotDocument {
     state_hash: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedSchedulerStateDocument {
     last_observation_sequence: i64,
@@ -982,7 +1502,7 @@ struct AdvancedSchedulerStateDocument {
     last_tick: RequiredNullable<AdvancedSchedulerTickDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedSchedulerStreamDocument {
     account_id: String,
@@ -994,7 +1514,7 @@ struct AdvancedSchedulerStreamDocument {
     last_observation_hash: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedSchedulerBoundaryDocument {
     account_id: String,
@@ -1004,7 +1524,7 @@ struct AdvancedSchedulerBoundaryDocument {
     input_hash: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedSchedulerTickDocument {
     idempotency_key: String,
@@ -1013,14 +1533,14 @@ struct AdvancedSchedulerTickDocument {
     last_moment: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct CounterDocument {
     account_id: String,
     value: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct OrderDocument {
     account_id: String,
@@ -1048,7 +1568,7 @@ struct OrderDocument {
     advanced_terms: Option<AdvancedTermsDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ReservationDocument {
     reservation_id: String,
@@ -1072,7 +1592,7 @@ struct ReservationDocument {
     state: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct EventBucketDocument {
     account_id: String,
@@ -1080,7 +1600,7 @@ struct EventBucketDocument {
     events: Vec<EventDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct EventDocument {
     event_id: String,
@@ -1097,7 +1617,7 @@ struct EventDocument {
     snapshot_hash: RequiredNullable<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct SubmissionDocument {
     account_id: String,
@@ -1105,7 +1625,7 @@ struct SubmissionDocument {
     command: SubmissionCommandDocument,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct SubmissionCommandDocument {
     account_id: String,
@@ -1129,14 +1649,14 @@ struct SubmissionCommandDocument {
     fill_policy: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedTermsDocument {
     spec: AdvancedSpecDocument,
     state: AdvancedStateDocument,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedSpecDocument {
     kind: RequiredNullable<String>,
@@ -1145,7 +1665,7 @@ struct AdvancedSpecDocument {
     trailing: RequiredNullable<TrailingDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct TrailingDocument {
     activation_price_raw: i64,
@@ -1153,7 +1673,7 @@ struct TrailingDocument {
     minimum_step_bps: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct AdvancedStateDocument {
     trailing_extreme_price_raw: RequiredNullable<i64>,
@@ -1161,7 +1681,7 @@ struct AdvancedStateDocument {
     last_moment: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct TriggerLockDocument {
     trigger_moment: i64,
@@ -1169,7 +1689,7 @@ struct TriggerLockDocument {
     snapshot_hash: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct FillDocument {
     command: FillCommandDocument,
@@ -1181,7 +1701,7 @@ struct FillDocument {
     resulting_lots: Vec<LotDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct FillCommandDocument {
     account_id: String,
@@ -1202,7 +1722,7 @@ struct FillCommandDocument {
     global_sequence_no: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ProposalDocument {
     proposal_id: String,
@@ -1220,7 +1740,7 @@ struct ProposalDocument {
     market_base_snapshot_hash: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RemainderDocument {
     remainder_instruction_id: String,
@@ -1230,7 +1750,7 @@ struct RemainderDocument {
     reason_code: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct TickCommandDocument {
     account_id: String,
@@ -1252,7 +1772,7 @@ struct TickCommandDocument {
     global_sequence_no: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LedgerTransactionDocument {
     transaction_id: String,
@@ -1268,7 +1788,7 @@ struct LedgerTransactionDocument {
     postings: Vec<PostingDocument>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct PostingDocument {
     account_code: String,
@@ -1281,7 +1801,7 @@ struct PostingDocument {
     memo_key: RequiredNullable<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LotDocument {
     lot_id: String,

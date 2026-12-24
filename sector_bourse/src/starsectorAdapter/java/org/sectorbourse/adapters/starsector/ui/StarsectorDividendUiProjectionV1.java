@@ -1,54 +1,51 @@
 /*
- * 职责：把分红 UI 最小数值/状态输入转发给 Rust ABI80，并按 ID 回映原始公告、claim、回执和支付项 DTO。
- * 边界：只序列化、严格解析和映射对象引用，不决定状态、排序、可支付性或原因码。
+ * 职责：把分红 UI 最小数值/状态输入转发给 Rust ABI80 typed 操作，并按 ID 回映原始 DTO。
+ * 边界：只映射、校验生成结果和映射对象引用，不决定状态、排序、可支付性或原因码。
  * 失败语义：Rust 拒绝、畸形协议或未知对象引用 fail-closed，禁止本地重算分红状态机。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.adapters.starsector.ui.DividendUiProvider.DividendActionUiV1;
 import org.sectorbourse.adapters.starsector.ui.DividendUiProvider.DividendClaimUiV1;
 import org.sectorbourse.adapters.starsector.ui.DividendUiProvider.DividendPaymentItemUiV1;
 import org.sectorbourse.adapters.starsector.ui.DividendUiProvider.DividendReceiptUiV1;
 import org.sectorbourse.adapters.starsector.ui.DividendUiProvider.DividendUiViewV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbDividendUiProjectionActionRequestV1T;
+import sxb.protocol.SxbDividendUiProjectionClaimRequestV1T;
+import sxb.protocol.SxbDividendUiProjectionPaymentItemRequestV1T;
+import sxb.protocol.SxbDividendUiProjectionPaymentResultV1T;
+import sxb.protocol.SxbDividendUiProjectionReceiptRequestV1T;
+import sxb.protocol.SxbDividendUiProjectionViewRequestV1T;
+import sxb.protocol.SxbOp080ProjectDividendUiRequestV1T;
+import sxb.protocol.SxbOp080ProjectDividendUiResultV1T;
 
 /** 玩家分红页状态机的 Starsector Rust 端口。 */
 final class StarsectorDividendUiProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "schemaVersion",
-                  "status",
-                  "state",
-                  "actionIds",
-                  "claimIds",
-                  "receiptIds",
-                  "payments",
-                  "diagnosticCode")));
-  private static final Set<String> PAYMENT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(Arrays.asList("claimId", "actionId", "canPay", "reasonCode")));
-
   static final StarsectorDividendUiProjectionV1 INSTANCE =
-      new StarsectorDividendUiProjectionV1(SectorBourseNativeBridge::projectDividendUi);
+      new StarsectorDividendUiProjectionV1(StarsectorDividendUiProjectionV1::invokeTyped);
 
-  private final UnaryOperator<String> nativeCall;
+  private final Function<SxbOp080ProjectDividendUiRequestV1T, SxbOp080ProjectDividendUiResultV1T>
+      nativeCall;
 
-  StarsectorDividendUiProjectionV1(UnaryOperator<String> nativeCall) {
+  StarsectorDividendUiProjectionV1(
+      Function<SxbOp080ProjectDividendUiRequestV1T, SxbOp080ProjectDividendUiResultV1T>
+          nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
@@ -56,151 +53,109 @@ final class StarsectorDividendUiProjectionV1 {
       Optional<DividendUiViewV1> view, String selectedActionId) {
     Objects.requireNonNull(view, "view");
     Mapping mapping = Mapping.from(view.orElse(null));
-    String response;
+    SxbOp080ProjectDividendUiResultV1T response;
     try {
-      response = nativeCall.apply(requestJson(view.orElse(null), selectedActionId));
+      response = nativeCall.apply(request(view.orElse(null), selectedActionId));
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("dividend UI projection native call failed", failure);
     }
-    return parseResponse(response, mapping);
+    return validate(response, mapping);
   }
 
-  static String requestJson(DividendUiViewV1 view, String selectedActionId) {
-    StringBuilder request = new StringBuilder(512).append("{\"view\":");
+  static SxbOp080ProjectDividendUiRequestV1T request(
+      DividendUiViewV1 view, String selectedActionId) {
+    SxbOp080ProjectDividendUiRequestV1T request = new SxbOp080ProjectDividendUiRequestV1T();
+    request.setSelectedActionId(selectedActionId);
     if (view == null) {
-      request.append("null");
-    } else {
-      request.append("{\"serviceDay\":").append(view.serviceDay()).append(",\"actions\":[");
-      int index = 0;
-      for (DividendActionUiV1 action : view.actions()) {
-        if (index++ > 0) {
-          request.append(',');
-        }
-        request
-            .append("{\"actionId\":")
-            .append(quoted(action.actionId()))
-            .append(",\"payDay\":")
-            .append(action.payDay())
-            .append(",\"status\":")
-            .append(quoted(action.status().name()))
-            .append(",\"quoteAvailable\":")
-            .append(action.quoteAvailable())
-            .append('}');
-      }
-      request.append("],\"claims\":[");
-      index = 0;
-      for (DividendClaimUiV1 claim : view.claims()) {
-        if (index++ > 0) {
-          request.append(',');
-        }
-        request.append("{\"claimId\":").append(quoted(claim.claimId())).append('}');
-      }
-      request.append("],\"receipts\":[");
-      index = 0;
-      for (DividendReceiptUiV1 receipt : view.receipts()) {
-        if (index++ > 0) {
-          request.append(',');
-        }
-        request
-            .append("{\"claimId\":")
-            .append(quoted(receipt.claimId()))
-            .append(",\"status\":")
-            .append(quoted(receipt.status().name()))
-            .append('}');
-      }
-      request.append("],\"paymentItems\":[");
-      index = 0;
-      for (DividendPaymentItemUiV1 item : view.paymentItems()) {
-        if (index++ > 0) {
-          request.append(',');
-        }
-        request
-            .append("{\"claimId\":")
-            .append(quoted(item.claimId()))
-            .append(",\"actionId\":")
-            .append(quoted(item.actionId()))
-            .append(",\"remainingAmountMinorUnits\":")
-            .append(item.remainingAmountMinorUnits())
-            .append('}');
-      }
-      request.append(']');
-      request.append('}');
+      request.setView(null);
+      return request;
     }
-    return request
-        .append(",\"selectedActionId\":")
-        .append(selectedActionId == null ? "null" : quoted(selectedActionId))
-        .append('}')
-        .toString();
+    SxbDividendUiProjectionViewRequestV1T target = new SxbDividendUiProjectionViewRequestV1T();
+    target.setServiceDay(view.serviceDay());
+    SxbDividendUiProjectionActionRequestV1T[] actions =
+        new SxbDividendUiProjectionActionRequestV1T[view.actions().size()];
+    for (int index = 0; index < view.actions().size(); index++) {
+      DividendActionUiV1 action = view.actions().get(index);
+      SxbDividendUiProjectionActionRequestV1T actionTarget =
+          new SxbDividendUiProjectionActionRequestV1T();
+      actionTarget.setActionId(action.actionId());
+      actionTarget.setPayDay(action.payDay());
+      actionTarget.setStatus(action.status().name());
+      actionTarget.setQuoteAvailable(action.quoteAvailable());
+      actions[index] = actionTarget;
+    }
+    SxbDividendUiProjectionClaimRequestV1T[] claims =
+        new SxbDividendUiProjectionClaimRequestV1T[view.claims().size()];
+    for (int index = 0; index < view.claims().size(); index++) {
+      SxbDividendUiProjectionClaimRequestV1T claimTarget =
+          new SxbDividendUiProjectionClaimRequestV1T();
+      claimTarget.setClaimId(view.claims().get(index).claimId());
+      claims[index] = claimTarget;
+    }
+    SxbDividendUiProjectionReceiptRequestV1T[] receipts =
+        new SxbDividendUiProjectionReceiptRequestV1T[view.receipts().size()];
+    for (int index = 0; index < view.receipts().size(); index++) {
+      DividendReceiptUiV1 receipt = view.receipts().get(index);
+      SxbDividendUiProjectionReceiptRequestV1T receiptTarget =
+          new SxbDividendUiProjectionReceiptRequestV1T();
+      receiptTarget.setClaimId(receipt.claimId());
+      receiptTarget.setStatus(receipt.status().name());
+      receipts[index] = receiptTarget;
+    }
+    SxbDividendUiProjectionPaymentItemRequestV1T[] paymentItems =
+        new SxbDividendUiProjectionPaymentItemRequestV1T[view.paymentItems().size()];
+    for (int index = 0; index < view.paymentItems().size(); index++) {
+      DividendPaymentItemUiV1 item = view.paymentItems().get(index);
+      SxbDividendUiProjectionPaymentItemRequestV1T itemTarget =
+          new SxbDividendUiProjectionPaymentItemRequestV1T();
+      itemTarget.setClaimId(item.claimId());
+      itemTarget.setActionId(item.actionId());
+      itemTarget.setRemainingAmountMinorUnits(item.remainingAmountMinorUnits());
+      paymentItems[index] = itemTarget;
+    }
+    target.setActions(actions);
+    target.setClaims(claims);
+    target.setReceipts(receipts);
+    target.setPaymentItems(paymentItems);
+    request.setView(target);
+    return request;
   }
 
-  static DividendUiPresenterV1.ProjectionV1 parseResponse(String response, Mapping mapping) {
+  static DividendUiPresenterV1.ProjectionV1 validate(
+      SxbOp080ProjectDividendUiResultV1T response, Mapping mapping) {
     if (response == null) {
-      throw new IllegalStateException("dividend UI response is null");
-    }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("dividend UI response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("dividend UI response fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("dividend UI response schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String)
-          || ((String) diagnostic).isEmpty()
-          || root.get("state") != null
-          || !emptyList(root.get("actionIds"))
-          || !emptyList(root.get("claimIds"))
-          || !emptyList(root.get("receiptIds"))
-          || !emptyList(root.get("payments"))) {
-        throw new IllegalStateException("dividend UI failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if (!"PROJECTED".equals(status) || diagnostic != null) {
-      throw new IllegalStateException("dividend UI success payload is inconsistent");
+      throw new IllegalStateException("dividend UI typed result is null");
     }
     DividendUiPresenterV1.StateV1 state;
     try {
-      state = DividendUiPresenterV1.StateV1.valueOf(requiredString(root.get("state"), "state"));
+      state = DividendUiPresenterV1.StateV1.valueOf(requiredString(response.getState(), "state"));
     } catch (RuntimeException failure) {
       throw new IllegalStateException("dividend UI state is invalid", failure);
     }
     List<DividendActionUiV1> actions =
-        mapUnique(root.get("actionIds"), mapping.actions, "actionIds");
-    List<DividendClaimUiV1> claims = mapUnique(root.get("claimIds"), mapping.claims, "claimIds");
+        mapUnique(response.getActionIds(), mapping.actions, "actionIds");
+    List<DividendClaimUiV1> claims = mapUnique(response.getClaimIds(), mapping.claims, "claimIds");
     List<DividendReceiptUiV1> receipts =
-        mapUnique(root.get("receiptIds"), mapping.receipts, "receiptIds");
+        mapUnique(response.getReceiptIds(), mapping.receipts, "receiptIds");
     List<DividendUiPresenterV1.PaymentViewV1> payments =
-        parsePayments(root.get("payments"), mapping);
+        validatePayments(response.getPayments(), mapping);
     return new DividendUiPresenterV1.ProjectionV1(state, actions, claims, receipts, payments);
   }
 
-  private static List<DividendUiPresenterV1.PaymentViewV1> parsePayments(
-      Object value, Mapping mapping) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException("dividend UI payments is not a list");
+  private static List<DividendUiPresenterV1.PaymentViewV1> validatePayments(
+      SxbDividendUiProjectionPaymentResultV1T[] values, Mapping mapping) {
+    if (values == null) {
+      throw new IllegalStateException("dividend UI payments are missing");
     }
     List<DividendUiPresenterV1.PaymentViewV1> result =
-        new ArrayList<DividendUiPresenterV1.PaymentViewV1>();
+        new ArrayList<DividendUiPresenterV1.PaymentViewV1>(values.length);
     Set<String> seen = new LinkedHashSet<String>();
-    for (Object entry : (List<?>) value) {
-      if (!(entry instanceof Map)) {
-        throw new IllegalStateException("dividend UI payment is not an object");
+    for (SxbDividendUiProjectionPaymentResultV1T payment : values) {
+      if (payment == null) {
+        throw new IllegalStateException("dividend UI payment is missing");
       }
-      Map<?, ?> payment = (Map<?, ?>) entry;
-      if (!payment.keySet().equals(PAYMENT_FIELDS)) {
-        throw new IllegalStateException("dividend UI payment fields are not canonical");
-      }
-      String claimId = requiredString(payment.get("claimId"), "claimId");
-      String actionId = requiredString(payment.get("actionId"), "actionId");
+      String claimId = requiredString(payment.getClaimId(), "claimId");
+      String actionId = requiredString(payment.getActionId(), "actionId");
       String key = actionId + "\u0000" + claimId;
       if (!seen.add(key)) {
         throw new IllegalStateException("dividend UI payment reference is duplicated");
@@ -209,26 +164,23 @@ final class StarsectorDividendUiProjectionV1 {
       if (item == null) {
         throw new IllegalStateException("dividend UI returned unknown payment item " + key);
       }
-      Object canPay = payment.get("canPay");
-      if (!(canPay instanceof Boolean)) {
-        throw new IllegalStateException("dividend UI payment canPay is invalid");
-      }
-      String reasonCode = requiredString(payment.get("reasonCode"), "reasonCode");
+      String reasonCode = requiredString(payment.getReasonCode(), "reasonCode");
       result.add(
           new DividendUiPresenterV1.PaymentViewV1(
-              item, mapping.receipts.get(claimId), ((Boolean) canPay).booleanValue(), reasonCode));
+              item, mapping.receipts.get(claimId), payment.getCanPay(), reasonCode));
     }
     return Collections.unmodifiableList(result);
   }
 
-  private static <T> List<T> mapUnique(Object value, Map<String, T> source, String label) {
-    if (!(value instanceof List)) {
+  private static <T> List<T> mapUnique(
+      String[] values, java.util.Map<String, T> source, String label) {
+    if (values == null) {
       throw new IllegalStateException("dividend UI " + label + " is not a list");
     }
-    List<T> result = new ArrayList<T>();
+    List<T> result = new ArrayList<T>(values.length);
     Set<String> seen = new LinkedHashSet<String>();
-    for (Object entry : (List<?>) value) {
-      String id = requiredString(entry, label + " element");
+    for (String id : values) {
+      id = requiredString(id, label + " element");
       if (!seen.add(id) || !source.containsKey(id)) {
         throw new IllegalStateException("dividend UI " + label + " reference is invalid");
       }
@@ -237,66 +189,39 @@ final class StarsectorDividendUiProjectionV1 {
     return Collections.unmodifiableList(result);
   }
 
-  private static boolean emptyList(Object value) {
-    return value instanceof List && ((List<?>) value).isEmpty();
-  }
-
-  private static String requiredString(Object value, String label) {
-    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
+  private static String requiredString(String value, String label) {
+    if (value == null || value.trim().isEmpty()) {
       throw new IllegalStateException("dividend UI " + label + " is invalid");
     }
-    return (String) value;
+    return value;
   }
 
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
-      }
-    }
-    return output.append('"').toString();
+  private static SxbOp080ProjectDividendUiResultV1T invokeTyped(
+      SxbOp080ProjectDividendUiRequestV1T request) {
+    ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            LiveOperation.PROJECT_DIVIDEND_UI,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "dividend-ui:"
+                + Objects.toString(request.getSelectedActionId(), "")
+                + ":"
+                + (request.getView() == null ? "empty" : request.getView().getServiceDay()));
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+    return GeneratedLiveOperationBindingsV1.requireResultOp080(response);
   }
 
   static final class Mapping {
-    private final Map<String, DividendActionUiV1> actions;
-    private final Map<String, DividendClaimUiV1> claims;
-    private final Map<String, DividendReceiptUiV1> receipts;
-    private final Map<String, DividendPaymentItemUiV1> paymentItems;
+    private final java.util.Map<String, DividendActionUiV1> actions;
+    private final java.util.Map<String, DividendClaimUiV1> claims;
+    private final java.util.Map<String, DividendReceiptUiV1> receipts;
+    private final java.util.Map<String, DividendPaymentItemUiV1> paymentItems;
 
     private Mapping(
-        Map<String, DividendActionUiV1> actions,
-        Map<String, DividendClaimUiV1> claims,
-        Map<String, DividendReceiptUiV1> receipts,
-        Map<String, DividendPaymentItemUiV1> paymentItems) {
+        java.util.Map<String, DividendActionUiV1> actions,
+        java.util.Map<String, DividendClaimUiV1> claims,
+        java.util.Map<String, DividendReceiptUiV1> receipts,
+        java.util.Map<String, DividendPaymentItemUiV1> paymentItems) {
       this.actions = actions;
       this.claims = claims;
       this.receipts = receipts;
@@ -304,10 +229,13 @@ final class StarsectorDividendUiProjectionV1 {
     }
 
     static Mapping from(DividendUiViewV1 view) {
-      Map<String, DividendActionUiV1> actions = new LinkedHashMap<String, DividendActionUiV1>();
-      Map<String, DividendClaimUiV1> claims = new LinkedHashMap<String, DividendClaimUiV1>();
-      Map<String, DividendReceiptUiV1> receipts = new LinkedHashMap<String, DividendReceiptUiV1>();
-      Map<String, DividendPaymentItemUiV1> paymentItems =
+      java.util.Map<String, DividendActionUiV1> actions =
+          new LinkedHashMap<String, DividendActionUiV1>();
+      java.util.Map<String, DividendClaimUiV1> claims =
+          new LinkedHashMap<String, DividendClaimUiV1>();
+      java.util.Map<String, DividendReceiptUiV1> receipts =
+          new LinkedHashMap<String, DividendReceiptUiV1>();
+      java.util.Map<String, DividendPaymentItemUiV1> paymentItems =
           new LinkedHashMap<String, DividendPaymentItemUiV1>();
       if (view != null) {
         for (DividendActionUiV1 action : view.actions()) {

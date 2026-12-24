@@ -14,6 +14,10 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::{Money, Price, Quantity};
 
 use super::{
@@ -39,6 +43,65 @@ pub fn decode_termination_execution_batch(
     let dto: BatchDto = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("execution-batch JSON decoding failed: {failure}"))
     })?;
+    let batch = decode_batch_dto(dto, plan, quote)?;
+    if encode_termination_execution_batch(&batch)? != source {
+        return Err(SettlementError::new(
+            "termination execution batch is not canonical JSON",
+        ));
+    }
+    Ok(batch)
+}
+
+/// 把终止执行批次编码为版本化二进制快照。
+pub fn encode_termination_execution_batch_binary(
+    batch: &TerminationExecutionBatchV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionBatch,
+        &BatchDto::from(batch),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("execution-batch binary encoding failed: {failure}"))
+    })
+}
+
+/// 严格解码版本化二进制终止执行批次并复核父计划、报价引用与批次哈希。
+pub fn decode_termination_execution_batch_binary(
+    source: &[u8],
+    plan: &TerminationExecutionPlanRefV1,
+    quote: &TerminationBatchQuoteRefV1,
+) -> Result<TerminationExecutionBatchV1, SettlementError> {
+    let dto: BatchDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionBatch,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("execution-batch binary decoding failed: {failure}"))
+    })?;
+    decode_batch_dto(dto, plan, quote)
+}
+
+pub(crate) fn binary_reference(source: &[u8]) -> Result<(String, String), SettlementError> {
+    let dto: BatchDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionBatch,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "execution-batch binary reference decoding failed: {failure}"
+        ))
+    })?;
+    Ok((dto.plan_id, dto.quote_id))
+}
+
+fn decode_batch_dto(
+    dto: BatchDto,
+    plan: &TerminationExecutionPlanRefV1,
+    quote: &TerminationBatchQuoteRefV1,
+) -> Result<TerminationExecutionBatchV1, SettlementError> {
     if dto.plan_id != plan.plan_id() || dto.quote_id != quote.quote_id() {
         return Err(SettlementError::new(
             "execution batch references do not close",
@@ -68,11 +131,6 @@ pub fn decode_termination_execution_batch(
     )?;
     if batch.batch_hash() != dto.batch_hash {
         return Err(SettlementError::new("termination batch hash mismatch"));
-    }
-    if encode_termination_execution_batch(&batch)? != source {
-        return Err(SettlementError::new(
-            "termination execution batch is not canonical JSON",
-        ));
     }
     Ok(batch)
 }

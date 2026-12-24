@@ -35,6 +35,11 @@ group = 'org.sectorbourse'
 version = '0.9.12-preview'
 description = 'Sector Bourse offline prototype build probe'
 
+def sxbBuildDir = providers.gradleProperty('sxbBuildDir')
+if (sxbBuildDir.isPresent()) {
+  layout.buildDirectory.set(file(sxbBuildDir.get()))
+}
+
 def releaseJarName = 'SectorBourse'
 def starsectorApiJarProperty = providers.gradleProperty('starsectorApiJar')
   .orElse(providers.environmentVariable('STARSECTOR_API_JAR'))
@@ -62,6 +67,10 @@ base {
 // The main source set is Java 8. The optional saveProbe source set is a Java 17 sandbox whose
 // output is excluded from the release JAR.
 sourceSets {
+  main {
+    java.srcDir 'protocol/generated/java'
+    java.srcDir 'protocol/runtime/java'
+  }
   lunaApiStub {
     java.srcDir 'src/lunaApiStub/java'
   }
@@ -124,6 +133,7 @@ sourceSets {
   priceChartProjectionFixture {
     java.srcDir 'tools/ui_preview'
     java.include 'org/sectorbourse/preview/PriceChartProjectionPreviewTransportV1.java'
+    java.include 'org/sectorbourse/preview/StrictJson.java'
     compileClasspath += sourceSets.main.output
     runtimeClasspath += output
     runtimeClasspath += sourceSets.main.output
@@ -135,6 +145,8 @@ sourceSets.test.compileClasspath += sourceSets.priceChartProjectionFixture.outpu
 sourceSets.test.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.uiFrameworkTest.compileClasspath += sourceSets.priceChartProjectionFixture.output
 sourceSets.uiFrameworkTest.runtimeClasspath += sourceSets.priceChartProjectionFixture.output
+sourceSets.uiFrameworkTest.compileClasspath += sourceSets.test.output
+sourceSets.uiFrameworkTest.runtimeClasspath += sourceSets.test.output
 
 // The probe source is conditional so the default build remains independent of the game install.
 // Supplying the API property activates the real Starsector compile probe and its bytecode gate.
@@ -195,6 +207,11 @@ tasks.withType(JavaCompile).configureEach {
   options.encoding = 'UTF-8'
   options.release = 8
   options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+tasks.named('compileJava') {
+  // FlatBuffers 26.12.11 的 vendored runtime 异常类未声明 serialVersionUID。
+  options.compilerArgs += ['-Xlint:-serial']
 }
 
 tasks.named('compileSaveProbeJava') {
@@ -288,6 +305,9 @@ tasks.named('processSaveProbeResources') {
 tasks.named('processResources') {
   duplicatesStrategy = DuplicatesStrategy.FAIL
   filteringCharset = 'UTF-8'
+  from('protocol/sxb_protocol.fbs') {
+    into 'sxb/protocol'
+  }
 }
 
 tasks.named('test') {
@@ -709,6 +729,23 @@ tasks.register('runNativeProbe', JavaExec) {
   args layout.projectDirectory.file('rust/target/release/sector_bourse_core.dll').asFile.absolutePath
   args layout.projectDirectory.file('rust/fixtures/statestore/root-envelope-v1.json').asFile.absolutePath
   args layout.projectDirectory.file('rust/fixtures/save/save-attempt-recovery-v1.json').asFile.absolutePath
+}
+
+tasks.register('liveProtocolPerformanceProbe', JavaExec) {
+  group = 'verification'
+  description = 'Runs the offline JVM/JNI typed frame allocation, latency, and handle lifecycle probe.'
+  onlyIf {
+    starsectorApiJarProperty.isPresent()
+        && providers.gradleProperty('sxbNativeLibrary').isPresent()
+  }
+  dependsOn tasks.named('nativeProbeClasses')
+  classpath = sourceSets.nativeProbe.runtimeClasspath
+  mainClass = 'org.sectorbourse.nativeprobe.LiveProtocolPerformanceProbeV1'
+  systemProperty(
+    'log4j.configuration',
+    layout.projectDirectory.file('tools/native_probe/log4j.properties').asFile.toURI()
+  )
+  args providers.gradleProperty('sxbNativeLibrary').orElse('').get()
 }
 
 tasks.named('rustCheck') {

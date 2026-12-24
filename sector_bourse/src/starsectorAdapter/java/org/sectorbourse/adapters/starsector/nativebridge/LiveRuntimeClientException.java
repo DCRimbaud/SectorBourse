@@ -8,7 +8,7 @@ package org.sectorbourse.adapters.starsector.nativebridge;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeClientV1.ObservationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1.ObservationV1;
 import org.sectorbourse.contracts.order.OrderReasonCode;
 
 /** 强类型 live-runtime 客户端抛出的 fail-closed 错误。 */
@@ -131,7 +131,7 @@ public final class LiveRuntimeClientException extends RuntimeException {
   }
 
   private static LiveRuntimeOperationContextV1 inferContext(LiveRuntimeErrorContractV1 contract) {
-    LiveRuntimeOperationContextV1 current = LiveOperationProtocolV1.current();
+    LiveRuntimeOperationContextV1 current = LiveRuntimeOperationContextV1.current();
     if (current != null && current.operationId().equals(contract.operationId())) {
       return current;
     }

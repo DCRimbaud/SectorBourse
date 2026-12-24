@@ -13,6 +13,7 @@ use sxb_orders::{
 use sxb_types::{Money, OrderSide, Price, Quantity, RateBps};
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const FALLBACK_INVALID: &str = "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"minimumQuantityUnits\":null,\"quantityStepUnits\":null,\"requestedQuantityValid\":null,\"normalizedQuantityUnits\":null,\"boundedMaximumBuyQuantityUnits\":null,\"cashReservation\":null,\"maximumAffordableCashBuyQuantityUnits\":null,\"diagnosticCode\":\"SXB-ORDER-TICKET-SERIALIZE\"}";
 
 #[derive(Deserialize)]
@@ -85,6 +86,15 @@ impl OrderTicketQuantityResponse {
     }
 }
 
+fn project_typed(request: OrderTicketQuantityRequest) -> OrderTicketQuantityResponse {
+    let serialize = |value: OrderTicketQuantityResponse| value;
+    match project(&request) {
+        Ok(response) => serialize(response),
+        Err(diagnostic_code) => serialize(OrderTicketQuantityResponse::invalid(diagnostic_code)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(OrderTicketQuantityResponse::invalid(
@@ -225,9 +235,17 @@ fn project(
     })
 }
 
+#[cfg(test)]
 fn serialize(response: OrderTicketQuantityResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| FALLBACK_INVALID.to_owned())
 }
+
+// @sxb-wire-bindings-begin live_runtime_order_ticket_quantity.rs
+#[path = "wire_generated/live_runtime_order_ticket_quantity.rs"]
+mod _sxb_wire_generated_live_runtime_order_ticket_quantity;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_order_ticket_quantity::*;
+// @sxb-wire-bindings-end live_runtime_order_ticket_quantity.rs
 
 #[cfg(test)]
 mod tests {

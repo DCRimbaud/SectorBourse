@@ -7,21 +7,27 @@
 package org.sectorbourse.modules.participant;
 
 import java.util.Objects;
-import java.util.function.UnaryOperator;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp137BootstrapParticipantMarketDayRequestV1T;
 
 /** 参与者市场日初 bootstrap 的无状态原生传输端口。 */
 public final class ParticipantMarketBootstrapTransportV1 {
-  private static volatile UnaryOperator<String> nativeCall;
+  @FunctionalInterface
+  public interface Call {
+    ResponseEnvelopeV1T invoke(SxbOp137BootstrapParticipantMarketDayRequestV1T request);
+  }
+
+  private static volatile Call nativeCall;
 
   private ParticipantMarketBootstrapTransportV1() {}
 
   /** 绑定实际执行 ABI137 的原生调用函数。 */
-  public static void bind(UnaryOperator<String> call) {
+  public static void bind(Call call) {
     nativeCall = Objects.requireNonNull(call, "call");
   }
 
-  static UnaryOperator<String> requiredCall() {
-    UnaryOperator<String> call = nativeCall;
+  static Call requiredCall() {
+    Call call = nativeCall;
     if (call == null) {
       throw new IllegalStateException("participant market bootstrap native transport is not bound");
     }
@@ -29,7 +35,8 @@ public final class ParticipantMarketBootstrapTransportV1 {
   }
 
   /** 在调用现场解析当前进程绑定，供无参服务延迟到真实请求时失败关闭。 */
-  static String invokeRequired(String request) {
-    return requiredCall().apply(request);
+  static ResponseEnvelopeV1T invokeRequired(
+      SxbOp137BootstrapParticipantMarketDayRequestV1T request) {
+    return requiredCall().invoke(request);
   }
 }

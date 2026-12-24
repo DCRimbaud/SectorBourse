@@ -28,10 +28,11 @@ use crate::error::MachineError;
 use crate::hash::digest_parts;
 use std::collections::BTreeMap;
 use sxb_application::{
-    advance_live_market_session, decode_live_cash_stock_snapshot, decode_live_market_state,
-    encode_live_cash_stock_snapshot, encode_live_market_state, LiveCashStockRuntimeV1,
-    LiveCashStockSnapshotV1, LiveMarketAdvanceOutcomeV1, LiveMarketAdvancePlanV1,
-    LiveMarketSideDomainStateV1, LiveMarketStateV1,
+    advance_live_market_session, decode_live_cash_stock_snapshot_binary,
+    decode_live_market_state_binary, encode_live_cash_stock_snapshot_binary,
+    encode_live_market_state_binary, LiveCashStockRuntimeV1, LiveCashStockSnapshotV1,
+    LiveMarketAdvanceOutcomeV1, LiveMarketAdvancePlanV1, LiveMarketSideDomainStateV1,
+    LiveMarketStateV1,
 };
 use sxb_market::{
     validate_market_lane_state_v1, FillImpactTransitionPolicyV1, FillStagedCommitMarketStateV1,
@@ -667,10 +668,10 @@ pub(crate) fn prove_live_owners(
     Ok(snapshot)
 }
 
-/// 从两类 owner 的规范 JSON 恢复完整仿真组合，并强制复核 canonical 编码与跨 owner 闭包。
+/// 从两类 owner 的版本化二进制快照恢复完整仿真组合，并强制复核规范编码与跨 owner 闭包。
 pub(crate) fn decode_live_owners(
-    market_json: &str,
-    runtime_json: &str,
+    market_snapshot: &[u8],
+    runtime_snapshot: &[u8],
 ) -> Result<
     (
         LiveCashStockRuntimeV1,
@@ -679,24 +680,24 @@ pub(crate) fn decode_live_owners(
     ),
     MachineError,
 > {
-    let market = decode_live_market_state(market_json)
+    let market = decode_live_market_state_binary(market_snapshot)
         .map_err(|error| market_failure("market snapshot decode", error))?;
-    let snapshot = decode_live_cash_stock_snapshot(runtime_json)
+    let snapshot = decode_live_cash_stock_snapshot_binary(runtime_snapshot)
         .map_err(|error| market_failure("runtime snapshot decode", error))?;
     let runtime = LiveCashStockRuntimeV1::restore(snapshot.clone(), market.view())
         .map_err(|error| market_failure("runtime snapshot restore", error))?;
-    if encode_live_market_state(&market)
+    if encode_live_market_state_binary(&market)
         .map_err(|error| market_failure("market canonical encode", error))?
-        != market_json
+        != market_snapshot
     {
         return Err(MachineError::new(
             "non_canonical_market_state",
             "decoded market state did not re-encode canonically",
         ));
     }
-    if encode_live_cash_stock_snapshot(&snapshot)
+    if encode_live_cash_stock_snapshot_binary(&snapshot)
         .map_err(|error| market_failure("runtime canonical encode", error))?
-        != runtime_json
+        != runtime_snapshot
     {
         return Err(MachineError::new(
             "non_canonical_runtime_state",

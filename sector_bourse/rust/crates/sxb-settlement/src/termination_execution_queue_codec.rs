@@ -14,6 +14,10 @@
 //! 最近修改：2026-12-19 15:26:51 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::Quantity;
 
 use super::{
@@ -39,6 +43,65 @@ pub fn decode_termination_execution_queue(
     let dto: QueueDto = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("execution-queue JSON decoding failed: {failure}"))
     })?;
+    let queue = decode_queue_dto(dto, plan, record)?;
+    if encode_termination_execution_queue(&queue)? != source {
+        return Err(SettlementError::new(
+            "termination execution queue is not canonical JSON",
+        ));
+    }
+    Ok(queue)
+}
+
+/// 把终止执行队列编码为版本化二进制快照。
+pub fn encode_termination_execution_queue_binary(
+    queue: &TerminationExecutionQueueV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionQueue,
+        &QueueDto::from(queue),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("execution-queue binary encoding failed: {failure}"))
+    })
+}
+
+/// 严格解码版本化二进制终止执行队列并复核计划、价格记录与队列哈希。
+pub fn decode_termination_execution_queue_binary(
+    source: &[u8],
+    plan: &TerminationExecutionPlanRefV1,
+    record: &TerminationPriceRecordV1,
+) -> Result<TerminationExecutionQueueV1, SettlementError> {
+    let dto: QueueDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionQueue,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("execution-queue binary decoding failed: {failure}"))
+    })?;
+    decode_queue_dto(dto, plan, record)
+}
+
+pub(crate) fn binary_reference(source: &[u8]) -> Result<(String, String), SettlementError> {
+    let dto: QueueDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationExecutionQueue,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "execution-queue binary reference decoding failed: {failure}"
+        ))
+    })?;
+    Ok((dto.plan_id, dto.price_record_id))
+}
+
+fn decode_queue_dto(
+    dto: QueueDto,
+    plan: &TerminationExecutionPlanRefV1,
+    record: &TerminationPriceRecordV1,
+) -> Result<TerminationExecutionQueueV1, SettlementError> {
     if dto.plan_id != plan.plan_id() || dto.price_record_id != record.record_id() {
         return Err(SettlementError::new(
             "execution queue references do not close",
@@ -64,11 +127,6 @@ pub fn decode_termination_execution_queue(
     )?;
     if queue.queue_hash() != dto.queue_hash {
         return Err(SettlementError::new("termination queue hash mismatch"));
-    }
-    if encode_termination_execution_queue(&queue)? != source {
-        return Err(SettlementError::new(
-            "termination execution queue is not canonical JSON",
-        ));
     }
     Ok(queue)
 }

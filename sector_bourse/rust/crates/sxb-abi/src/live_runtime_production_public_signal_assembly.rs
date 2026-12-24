@@ -17,14 +17,18 @@ use sxb_application::{
     PublicMarketPriceUpdateInputV1, PublicMarketSignalSourcesErrorV1, PublicPriceUpdateStateV1,
 };
 
+#[cfg(test)]
+use super::live_runtime_handle::public_market_signal_sources::serialize_invalid;
 use super::live_runtime_handle::public_market_signal_sources::{
-    deserialize_present_nullable, into_application_classification, into_application_company,
-    into_application_market, require_present, serialize_batch_response, serialize_invalid,
-    ClassificationRequest, CompanyRequest, MarketRequest, PresentNullable,
+    batch_response, deserialize_present_nullable, into_application_classification,
+    into_application_company, into_application_market, invalid_response, require_present,
+    ClassificationRequest, CompanyRequest, MarketRequest, PresentNullable, Response,
 };
 
+#[cfg(test)]
 const REQUEST_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-REQUEST";
 const EVENT_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-EVENT";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PUBLIC-SIGNAL-SOURCE-CAPACITY";
 const PERSISTED_UNAVAILABLE_DIAGNOSTIC: &str =
     "SXB-PUBLIC-SIGNAL-SOURCE-PERSISTED-EVENTS-UNAVAILABLE";
@@ -73,6 +77,14 @@ struct PriceUpdateRequest {
 }
 
 /// 执行一次 ABI139 无状态生产公开信号组合并返回严格 JSON。
+fn assemble_typed(request: Request) -> Response {
+    match assemble_request(request) {
+        Ok(response) => response,
+        Err(diagnostic) => invalid_response(diagnostic),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn assemble_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_invalid(CAPACITY_DIAGNOSTIC);
@@ -81,13 +93,11 @@ pub(crate) fn assemble_json(source: &str) -> String {
         Ok(request) => request,
         Err(_) => return serialize_invalid(REQUEST_DIAGNOSTIC),
     };
-    match assemble_request(request) {
-        Ok(response) => response,
-        Err(diagnostic) => serialize_invalid(diagnostic),
-    }
+    serde_json::to_string(&assemble_typed(request))
+        .unwrap_or_else(|_| serialize_invalid("SXB-PUBLIC-SIGNAL-SOURCE-SERIALIZE"))
 }
 
-fn assemble_request(request: Request) -> Result<String, &'static str> {
+fn assemble_request(request: Request) -> Result<Response, &'static str> {
     let Request {
         current_day,
         markets,
@@ -140,11 +150,7 @@ fn assemble_request(request: Request) -> Result<String, &'static str> {
             ("ADAPTED_DEGRADED", Some(PERSISTED_UNAVAILABLE_DIAGNOSTIC))
         }
     };
-    Ok(serialize_batch_response(
-        status,
-        diagnostic_code,
-        &projection.batches,
-    ))
+    Ok(batch_response(status, diagnostic_code, &projection.batches))
 }
 
 fn into_public_event(
@@ -246,6 +252,13 @@ fn into_public_event(
         price_updates,
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_production_public_signal_assembly.rs
+#[path = "wire_generated/live_runtime_production_public_signal_assembly.rs"]
+mod _sxb_wire_generated_live_runtime_production_public_signal_assembly;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_production_public_signal_assembly::*;
+// @sxb-wire-bindings-end live_runtime_production_public_signal_assembly.rs
 
 #[cfg(test)]
 mod tests {

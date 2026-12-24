@@ -8,6 +8,7 @@
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
+import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
 import org.sectorbourse.adapters.starsector.persistence.StarsectorSingleKeySnapshotStoreV1;
@@ -38,7 +39,7 @@ public final class RustHostRuntimePersistenceV1 {
   private final StarsectorSingleKeySnapshotStoreV1 store;
 
   /** 仅包内测试使用的注入传输；生产为 {@code null} 并走默认 native transport。 */
-  private final LiveRuntimeClientV1.Transport injectedTransport;
+  private final LiveRuntimeTypedClientV1.Transport injectedTransport;
 
   /** 构造时绑定的游戏主线程。 */
   private final Thread ownerThread;
@@ -68,13 +69,14 @@ public final class RustHostRuntimePersistenceV1 {
 
   /** 绑定注入传输，供同包契约测试使用。 */
   RustHostRuntimePersistenceV1(
-      StarsectorSingleKeySnapshotStoreV1 store, LiveRuntimeClientV1.Transport injectedTransport) {
+      StarsectorSingleKeySnapshotStoreV1 store,
+      LiveRuntimeTypedClientV1.Transport injectedTransport) {
     this(store, injectedTransport, 0L);
   }
 
   RustHostRuntimePersistenceV1(
       StarsectorSingleKeySnapshotStoreV1 store,
-      LiveRuntimeClientV1.Transport injectedTransport,
+      LiveRuntimeTypedClientV1.Transport injectedTransport,
       long diagnosticSessionHandleId) {
     if (diagnosticSessionHandleId < 0L) {
       throw new IllegalArgumentException("diagnosticSessionHandleId must be non-negative");
@@ -88,18 +90,19 @@ public final class RustHostRuntimePersistenceV1 {
   /**
    * 用 ABI114 原始宿主请求创建一个新的 committed live handle。
    *
-   * @param requestJson 严格 JSON 的 ABI114 宿主 bootstrap 请求
+   * @param request 生成的 ABI114 宿主 bootstrap 请求
    * @return 启动成功或稳定拒绝结果
    */
-  public BootstrapResultV1 bootstrap(String requestJson) {
+  public BootstrapResultV1 bootstrap(sxb.protocol.SxbOp114BootstrapHostRuntimeRequestV1T request) {
     requireOwnerThread();
+    Objects.requireNonNull(request, "request");
     try {
-      LiveRuntimeClientV1 client =
+      LiveRuntimeTypedClientV1 core =
           injectedTransport == null
-              ? LiveRuntimeClientV1.bootstrapHostRuntimeClient(
-                  requestJson, diagnosticSessionHandleId)
-              : LiveRuntimeClientV1.bootstrapHostRuntimeClient(
-                  requestJson, injectedTransport, diagnosticSessionHandleId);
+              ? LiveRuntimeTypedClientV1.bootstrap(request, diagnosticSessionHandleId)
+              : LiveRuntimeTypedClientV1.bootstrap(
+                  request, injectedTransport, diagnosticSessionHandleId);
+      LiveRuntimeDomainAdapterV1 client = LiveRuntimeDomainAdapterV1.fromTypedCore(core);
       return BootstrapResultV1.bootstrapped(client, client.observation());
     } catch (LiveRuntimeClientException failure) {
       return BootstrapResultV1.rejected(
@@ -126,18 +129,22 @@ public final class RustHostRuntimePersistenceV1 {
           loaded.diagnosticCode().orElse(RESTORE_FAILED_DIAGNOSTIC),
           loaded.diagnostic().orElse("sector_bourse.save was rejected before restore"));
     }
-    String snapshotText =
+    String snapshotStorageText =
         loaded
             .snapshotText()
             .orElseThrow(
                 () -> new IllegalStateException("loaded single-key snapshot text is missing"));
     try {
-      LiveRuntimeClientV1 client =
+      byte[] snapshotBinary = Base64.getDecoder().decode(snapshotStorageText);
+      sxb.protocol.SxbOp121RestoreCommittedSnapshotRequestV1T request =
+          new sxb.protocol.SxbOp121RestoreCommittedSnapshotRequestV1T();
+      request.setSnapshotEnvelope(toUnsignedInts(snapshotBinary));
+      LiveRuntimeTypedClientV1 core =
           injectedTransport == null
-              ? LiveRuntimeClientV1.restoreCommittedSnapshot(
-                  snapshotText, diagnosticSessionHandleId)
-              : LiveRuntimeClientV1.restoreCommittedSnapshot(
-                  snapshotText, injectedTransport, diagnosticSessionHandleId);
+              ? LiveRuntimeTypedClientV1.restore(request, diagnosticSessionHandleId)
+              : LiveRuntimeTypedClientV1.restore(
+                  request, injectedTransport, diagnosticSessionHandleId);
+      LiveRuntimeDomainAdapterV1 client = LiveRuntimeDomainAdapterV1.fromTypedCore(core);
       return RestoreResultV1.restored(client, client.observation());
     } catch (LiveRuntimeClientException failure) {
       return RestoreResultV1.rejected(
@@ -154,10 +161,10 @@ public final class RustHostRuntimePersistenceV1 {
    * @param client 当前 owner 线程持有的 live handle
    * @return 已保存或稳定拒绝结果
    */
-  public SaveOutcomeV1 save(LiveRuntimeClientV1 client) {
+  public SaveOutcomeV1 save(LiveRuntimeDomainAdapterV1 client) {
     requireOwnerThread();
     Objects.requireNonNull(client, "client");
-    final LiveRuntimeClientV1.CommittedSnapshotExportResultV1 exported;
+    final LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1 exported;
     try {
       exported = client.exportCommittedSnapshot();
     } catch (LiveRuntimeClientException failure) {
@@ -171,7 +178,8 @@ public final class RustHostRuntimePersistenceV1 {
           SAVE_FAILED_DIAGNOSTIC,
           "committed snapshot key differs from " + StarsectorSingleKeySnapshotStoreV1.SNAPSHOT_KEY);
     }
-    SaveResultV1 saved = store.save(exported.singleKeySnapshot());
+    SaveResultV1 saved =
+        store.save(Base64.getEncoder().encodeToString(exported.snapshotEnvelope()));
     if (saved.status() == StarsectorSingleKeySnapshotStoreV1.SaveStatusV1.REJECTED) {
       return SaveOutcomeV1.rejected(
           saved.diagnosticCode().orElse(SAVE_FAILED_DIAGNOSTIC),
@@ -208,6 +216,14 @@ public final class RustHostRuntimePersistenceV1 {
         + (message == null || message.trim().isEmpty() ? "" : ": " + message.trim());
   }
 
+  private static int[] toUnsignedInts(byte[] source) {
+    int[] output = new int[source.length];
+    for (int index = 0; index < source.length; index++) {
+      output[index] = source[index] & 0xff;
+    }
+    return output;
+  }
+
   /** ABI114 宿主启动结果状态。 */
   public enum BootstrapStatusV1 {
     /** 已创建且全部元数据校验通过。 */
@@ -219,15 +235,15 @@ public final class RustHostRuntimePersistenceV1 {
   /** ABI114 启动结果；成功时必须携带客户端与 observation。 */
   public static final class BootstrapResultV1 {
     private final BootstrapStatusV1 status;
-    private final LiveRuntimeClientV1 client;
-    private final LiveRuntimeClientV1.ObservationV1 observation;
+    private final LiveRuntimeDomainAdapterV1 client;
+    private final LiveRuntimeDomainAdapterV1.ObservationV1 observation;
     private final String diagnosticCode;
     private final String diagnostic;
 
     private BootstrapResultV1(
         BootstrapStatusV1 status,
-        LiveRuntimeClientV1 client,
-        LiveRuntimeClientV1.ObservationV1 observation,
+        LiveRuntimeDomainAdapterV1 client,
+        LiveRuntimeDomainAdapterV1.ObservationV1 observation,
         String diagnosticCode,
         String diagnostic) {
       this.status = Objects.requireNonNull(status, "status");
@@ -238,7 +254,7 @@ public final class RustHostRuntimePersistenceV1 {
     }
 
     private static BootstrapResultV1 bootstrapped(
-        LiveRuntimeClientV1 client, LiveRuntimeClientV1.ObservationV1 observation) {
+        LiveRuntimeDomainAdapterV1 client, LiveRuntimeDomainAdapterV1.ObservationV1 observation) {
       return new BootstrapResultV1(
           BootstrapStatusV1.BOOTSTRAPPED,
           Objects.requireNonNull(client, "client"),
@@ -262,12 +278,12 @@ public final class RustHostRuntimePersistenceV1 {
     }
 
     /** 成功时返回新 live 客户端。 */
-    public Optional<LiveRuntimeClientV1> client() {
+    public Optional<LiveRuntimeDomainAdapterV1> client() {
       return Optional.ofNullable(client);
     }
 
     /** 成功时返回已校验 observation。 */
-    public Optional<LiveRuntimeClientV1.ObservationV1> observation() {
+    public Optional<LiveRuntimeDomainAdapterV1.ObservationV1> observation() {
       return Optional.ofNullable(observation);
     }
 
@@ -295,15 +311,15 @@ public final class RustHostRuntimePersistenceV1 {
   /** ABI121 恢复结果；成功时必须携带客户端与 observation。 */
   public static final class RestoreResultV1 {
     private final RestoreStatusV1 status;
-    private final LiveRuntimeClientV1 client;
-    private final LiveRuntimeClientV1.ObservationV1 observation;
+    private final LiveRuntimeDomainAdapterV1 client;
+    private final LiveRuntimeDomainAdapterV1.ObservationV1 observation;
     private final String diagnosticCode;
     private final String diagnostic;
 
     private RestoreResultV1(
         RestoreStatusV1 status,
-        LiveRuntimeClientV1 client,
-        LiveRuntimeClientV1.ObservationV1 observation,
+        LiveRuntimeDomainAdapterV1 client,
+        LiveRuntimeDomainAdapterV1.ObservationV1 observation,
         String diagnosticCode,
         String diagnostic) {
       this.status = Objects.requireNonNull(status, "status");
@@ -314,7 +330,7 @@ public final class RustHostRuntimePersistenceV1 {
     }
 
     private static RestoreResultV1 restored(
-        LiveRuntimeClientV1 client, LiveRuntimeClientV1.ObservationV1 observation) {
+        LiveRuntimeDomainAdapterV1 client, LiveRuntimeDomainAdapterV1.ObservationV1 observation) {
       return new RestoreResultV1(
           RestoreStatusV1.RESTORED,
           Objects.requireNonNull(client, "client"),
@@ -342,12 +358,12 @@ public final class RustHostRuntimePersistenceV1 {
     }
 
     /** 恢复成功时返回 live 客户端。 */
-    public Optional<LiveRuntimeClientV1> client() {
+    public Optional<LiveRuntimeDomainAdapterV1> client() {
       return Optional.ofNullable(client);
     }
 
     /** 恢复成功时返回已校验 observation。 */
-    public Optional<LiveRuntimeClientV1.ObservationV1> observation() {
+    public Optional<LiveRuntimeDomainAdapterV1.ObservationV1> observation() {
       return Optional.ofNullable(observation);
     }
 
@@ -373,13 +389,13 @@ public final class RustHostRuntimePersistenceV1 {
   /** 单 key 保存结果；成功时携带原始导出元数据。 */
   public static final class SaveOutcomeV1 {
     private final SaveStatusV1 status;
-    private final LiveRuntimeClientV1.CommittedSnapshotExportResultV1 exported;
+    private final LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1 exported;
     private final String diagnosticCode;
     private final String diagnostic;
 
     private SaveOutcomeV1(
         SaveStatusV1 status,
-        LiveRuntimeClientV1.CommittedSnapshotExportResultV1 exported,
+        LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1 exported,
         String diagnosticCode,
         String diagnostic) {
       this.status = Objects.requireNonNull(status, "status");
@@ -389,7 +405,7 @@ public final class RustHostRuntimePersistenceV1 {
     }
 
     private static SaveOutcomeV1 saved(
-        LiveRuntimeClientV1.CommittedSnapshotExportResultV1 exported) {
+        LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1 exported) {
       return new SaveOutcomeV1(
           SaveStatusV1.SAVED, Objects.requireNonNull(exported, "exported"), null, null);
     }
@@ -408,7 +424,7 @@ public final class RustHostRuntimePersistenceV1 {
     }
 
     /** 成功时返回 ABI120 导出结果。 */
-    public Optional<LiveRuntimeClientV1.CommittedSnapshotExportResultV1> exported() {
+    public Optional<LiveRuntimeDomainAdapterV1.CommittedSnapshotExportResultV1> exported() {
       return Optional.ofNullable(exported);
     }
 

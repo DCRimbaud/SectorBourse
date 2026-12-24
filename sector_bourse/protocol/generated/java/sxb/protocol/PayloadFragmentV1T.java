@@ -26,6 +26,9 @@ public class PayloadFragmentV1T {
   private long chunkCount;
   private int[] payloadSha256;
   private int[] chunk;
+  private int operation;
+  private int direction;
+  private long schemaVersion;
 
   public String getTransferId() { return transferId; }
 
@@ -55,6 +58,18 @@ public class PayloadFragmentV1T {
 
   public void setChunk(int[] chunk) { this.chunk = chunk; }
 
+  public int getOperation() { return operation; }
+
+  public void setOperation(int operation) { this.operation = operation; }
+
+  public int getDirection() { return direction; }
+
+  public void setDirection(int direction) { this.direction = direction; }
+
+  public long getSchemaVersion() { return schemaVersion; }
+
+  public void setSchemaVersion(long schemaVersion) { this.schemaVersion = schemaVersion; }
+
 
   public PayloadFragmentV1T() {
     this.transferId = null;
@@ -64,6 +79,8 @@ public class PayloadFragmentV1T {
     this.chunkCount = 0L;
     this.payloadSha256 = null;
     this.chunk = null;
+    this.operation = 0;
+    this.direction = 0;
+    this.schemaVersion = 1L;
   }
 }
-

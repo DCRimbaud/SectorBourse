@@ -10,8 +10,10 @@ use sxb_application::{
 };
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const REQUEST_DIAGNOSTIC: &str = "SXB-WALLET-CREDIT-LIMIT-REQUEST";
 const POLICY_DIAGNOSTIC: &str = "SXB-WALLET-CREDIT-LIMIT-POLICY";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-WALLET-CREDIT-LIMIT-CAPACITY";
 
 #[derive(Deserialize)]
@@ -41,6 +43,7 @@ struct ResolveResponse {
 }
 
 impl ResolveResponse {
+    #[cfg(test)]
     fn invalid(diagnostic_code: &'static str) -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
@@ -76,6 +79,20 @@ impl EvaluateResponse {
 }
 
 /// 解析钱包信用额度策略并返回严格 JSON。
+fn resolve_typed(request: ResolveRequest) -> ResolveResponse {
+    let serialize_resolve = |value: ResolveResponse| value;
+    let policy = resolve_wallet_credit_limit_policy(request.configured_extended);
+    serialize_resolve(ResolveResponse {
+        schema_version: SCHEMA_VERSION,
+        status: "RESOLVED",
+        policy_version: Some(WALLET_CREDIT_LIMIT_POLICY_VERSION_V1),
+        extended: Some(policy.is_extended()),
+        maximum_balance_minor_units: Some(policy.maximum_balance_minor_units()),
+        diagnostic_code: None,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn resolve_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_resolve(ResolveResponse::invalid(CAPACITY_DIAGNOSTIC));
@@ -96,6 +113,25 @@ pub(crate) fn resolve_json(source: &str) -> String {
 }
 
 /// 判定一个余额是否符合冻结的钱包信用额度策略，并返回严格 JSON。
+fn evaluate_typed(request: EvaluateRequest) -> EvaluateResponse {
+    let serialize_evaluate = |value: EvaluateResponse| value;
+    if request.policy_version != WALLET_CREDIT_LIMIT_POLICY_VERSION_V1 {
+        return serialize_evaluate(EvaluateResponse::invalid(POLICY_DIAGNOSTIC));
+    }
+    let policy = resolve_wallet_credit_limit_policy(Some(request.extended));
+    serialize_evaluate(EvaluateResponse {
+        schema_version: SCHEMA_VERSION,
+        status: "EVALUATED",
+        policy_version: Some(WALLET_CREDIT_LIMIT_POLICY_VERSION_V1),
+        allowed: Some(wallet_credit_limit_allows(
+            &policy,
+            request.balance_minor_units,
+        )),
+        diagnostic_code: None,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_evaluate(EvaluateResponse::invalid(CAPACITY_DIAGNOSTIC));
@@ -120,17 +156,26 @@ pub(crate) fn evaluate_json(source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 fn serialize_resolve(response: ResolveResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"policyVersion\":null,\"extended\":null,\"maximumBalanceMinorUnits\":null,\"diagnosticCode\":\"SXB-WALLET-CREDIT-LIMIT-REQUEST\"}".to_owned()
     })
 }
 
+#[cfg(test)]
 fn serialize_evaluate(response: EvaluateResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"policyVersion\":null,\"allowed\":null,\"diagnosticCode\":\"SXB-WALLET-CREDIT-LIMIT-REQUEST\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_wallet_credit_limit_policy.rs
+#[path = "wire_generated/live_runtime_wallet_credit_limit_policy.rs"]
+mod _sxb_wire_generated_live_runtime_wallet_credit_limit_policy;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_wallet_credit_limit_policy::*;
+// @sxb-wire-bindings-end live_runtime_wallet_credit_limit_policy.rs
 
 #[cfg(test)]
 mod tests {

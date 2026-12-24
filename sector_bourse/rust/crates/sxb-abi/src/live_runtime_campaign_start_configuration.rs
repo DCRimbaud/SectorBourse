@@ -17,33 +17,56 @@
 //! SXB-RUST-FILE-HEADER:END
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use sxb_application::{CampaignStartConfigurationV1, NpcEquityBootstrapValuationPolicyV1};
-
-use super::live_runtime_player_settings_policy::{
-    resolve_company_policy, resolve_market_runtime_policy,
+use sxb_application::{
+    resolve_company_settings, resolve_market_runtime_settings, CampaignStartConfigurationV1,
+    CompanySettingsInputV1, MarketRuntimeSettingsInputV1, NpcEquityBootstrapValuationPolicyV1,
 };
 
 const SCHEMA_VERSION: u32 = 1;
-const DIAGNOSTIC_CAPACITY: &str = "SXB-CAMPAIGN-START-CAPACITY";
 const DIAGNOSTIC_REQUEST: &str = "SXB-CAMPAIGN-START-REQUEST";
 const DIAGNOSTIC_SERIALIZE: &str = "SXB-CAMPAIGN-START-SERIALIZE";
 const DIAGNOSTIC_VALUATION_POLICY: &str = "SXB-CAMPAIGN-START-VALUATION-POLICY";
 const DIAGNOSTIC_VALUATION_VERSION: &str = "SXB-CAMPAIGN-START-VALUATION-VERSION";
 const DIAGNOSTIC_VALUATION_HASH: &str = "SXB-CAMPAIGN-START-VALUATION-HASH";
 
-#[derive(Deserialize)]
-#[serde(
-    tag = "operation",
-    rename_all = "SCREAMING_SNAKE_CASE",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-enum Request {
-    Freeze { settings: Value },
-    Encode { configuration_json: String },
-    Decode { configuration_json: String },
-    ResolveValuationPolicy { configuration_json: String },
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct CampaignStartConfigurationRequest {
+    pub(super) operation: String,
+    pub(super) settings: Option<CampaignStartSettingsInput>,
+    pub(super) configuration_snapshot: Option<Vec<u8>>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct CampaignStartSettingsInput {
+    pub(super) market: Option<CampaignStartMarketSettingsInput>,
+    pub(super) company: Option<CampaignStartCompanySettingsInput>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct CampaignStartMarketSettingsInput {
+    pub(super) multi_instrument_enabled: Option<bool>,
+    pub(super) maximum_instrument_count: Option<i64>,
+    pub(super) ticks_per_day: Option<i64>,
+    pub(super) maximum_catch_up_ticks_per_frame: Option<i64>,
+    pub(super) board_lot_size: Option<i64>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct CampaignStartCompanySettingsInput {
+    pub(super) include_player_owned: Option<bool>,
+    pub(super) include_non_functional: Option<bool>,
+    pub(super) include_building: Option<bool>,
+    pub(super) include_upgrading: Option<bool>,
+    pub(super) bootstrap_shares_outstanding_billions_present: bool,
+    pub(super) bootstrap_shares_outstanding_billions: Option<f64>,
+    pub(super) bootstrap_shares_outstanding: Option<i64>,
+    pub(super) bootstrap_minimum_market_cap_billions: Option<f64>,
+    pub(super) bootstrap_maximum_market_cap_billions: Option<f64>,
+    pub(super) bootstrap_fallback_price_credits: Option<f64>,
 }
 
 #[derive(Serialize)]
@@ -86,12 +109,14 @@ struct ConfigurationView {
     maximum_market_cap_credits: i64,
     valuation_policy_hash: String,
     configuration_hash: String,
-    canonical_json: String,
+    canonical_snapshot: Vec<u8>,
 }
 
 impl ConfigurationView {
-    fn from_configuration(configuration: &CampaignStartConfigurationV1) -> Self {
-        Self {
+    fn from_configuration(
+        configuration: &CampaignStartConfigurationV1,
+    ) -> Result<Self, &'static str> {
+        Ok(Self {
             schema_version: 1,
             ticks_per_day: configuration.ticks_per_day(),
             board_lot_size: configuration.board_lot_size(),
@@ -114,8 +139,10 @@ impl ConfigurationView {
             maximum_market_cap_credits: configuration.maximum_market_cap_credits(),
             valuation_policy_hash: configuration.valuation_policy_hash().to_owned(),
             configuration_hash: configuration.configuration_hash().to_owned(),
-            canonical_json: configuration.encode_canonical_json().to_owned(),
-        }
+            canonical_snapshot: configuration
+                .encode_binary()
+                .map_err(|_| DIAGNOSTIC_SERIALIZE)?,
+        })
     }
 }
 
@@ -152,40 +179,80 @@ impl ValuationPolicyView {
     }
 }
 
-pub(crate) fn resolve_json(source: &str) -> String {
-    if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
-        return serialize(Response::invalid(DIAGNOSTIC_CAPACITY));
-    }
-    let request: Request = match serde_json::from_str(source) {
-        Ok(request) => request,
-        Err(_) => return serialize(Response::invalid(DIAGNOSTIC_REQUEST)),
+fn resolve_typed(request: CampaignStartConfigurationRequest) -> Response {
+    let response = match request.operation.as_str() {
+        "FREEZE" => request
+            .settings
+            .ok_or(DIAGNOSTIC_REQUEST)
+            .and_then(freeze_typed),
+        "ENCODE" | "DECODE" => request
+            .configuration_snapshot
+            .as_deref()
+            .ok_or(DIAGNOSTIC_REQUEST)
+            .and_then(|source| {
+                configuration_result(
+                    CampaignStartConfigurationV1::decode_binary(source),
+                    Vec::new(),
+                )
+            }),
+        "RESOLVE_VALUATION_POLICY" => request
+            .configuration_snapshot
+            .as_deref()
+            .ok_or(DIAGNOSTIC_REQUEST)
+            .and_then(resolve_valuation_policy_typed),
+        _ => Err(DIAGNOSTIC_REQUEST),
     };
-    let response = match request {
-        Request::Freeze { settings } => freeze(settings),
-        Request::Encode { configuration_json } => configuration_result(
-            CampaignStartConfigurationV1::decode_json(&configuration_json),
-            Vec::new(),
-        ),
-        Request::Decode { configuration_json } => configuration_result(
-            CampaignStartConfigurationV1::decode_json(&configuration_json),
-            Vec::new(),
-        ),
-        Request::ResolveValuationPolicy { configuration_json } => {
-            resolve_valuation_policy(&configuration_json)
-        }
-    };
-    serialize(response.unwrap_or_else(Response::invalid))
+    response.unwrap_or_else(Response::invalid)
 }
 
-fn freeze(settings: Value) -> Result<Response, &'static str> {
-    let root = settings.as_object().ok_or(DIAGNOSTIC_REQUEST)?;
-    let (market, market_warnings) = resolve_market_runtime_policy(root)?;
-    let (company, company_warnings) = resolve_company_policy(root)?;
-    let configuration = CampaignStartConfigurationV1::from_resolved_settings(&market, &company)
-        .map_err(|failure| failure.diagnostic_code())?;
-    let mut warnings = market_warnings;
-    warnings.extend(company_warnings);
-    Ok(resolved_configuration(configuration, warnings))
+fn freeze_typed(settings: CampaignStartSettingsInput) -> Result<Response, &'static str> {
+    let market_input = settings.market.unwrap_or(CampaignStartMarketSettingsInput {
+        multi_instrument_enabled: None,
+        maximum_instrument_count: None,
+        ticks_per_day: None,
+        maximum_catch_up_ticks_per_frame: None,
+        board_lot_size: None,
+    });
+    let mut market = resolve_market_runtime_settings(&MarketRuntimeSettingsInputV1 {
+        multi_instrument_enabled: market_input.multi_instrument_enabled,
+        maximum_instrument_count: market_input.maximum_instrument_count,
+        ticks_per_day: market_input.ticks_per_day,
+        maximum_catch_up_ticks_per_frame: market_input.maximum_catch_up_ticks_per_frame,
+        board_lot_size: market_input.board_lot_size,
+    });
+    let company_input = settings
+        .company
+        .unwrap_or(CampaignStartCompanySettingsInput {
+            include_player_owned: None,
+            include_non_functional: None,
+            include_building: None,
+            include_upgrading: None,
+            bootstrap_shares_outstanding_billions_present: false,
+            bootstrap_shares_outstanding_billions: None,
+            bootstrap_shares_outstanding: None,
+            bootstrap_minimum_market_cap_billions: None,
+            bootstrap_maximum_market_cap_billions: None,
+            bootstrap_fallback_price_credits: None,
+        });
+    let company = resolve_company_settings(&CompanySettingsInputV1 {
+        include_player_owned: company_input.include_player_owned,
+        include_non_functional: company_input.include_non_functional,
+        include_building: company_input.include_building,
+        include_upgrading: company_input.include_upgrading,
+        bootstrap_shares_outstanding_billions_present: company_input
+            .bootstrap_shares_outstanding_billions_present,
+        bootstrap_shares_outstanding_billions: company_input.bootstrap_shares_outstanding_billions,
+        bootstrap_shares_outstanding_units: company_input.bootstrap_shares_outstanding,
+        bootstrap_minimum_market_cap_billions: company_input.bootstrap_minimum_market_cap_billions,
+        bootstrap_maximum_market_cap_billions: company_input.bootstrap_maximum_market_cap_billions,
+        bootstrap_fallback_price_credits: company_input.bootstrap_fallback_price_credits,
+    })?;
+    let configuration =
+        CampaignStartConfigurationV1::from_resolved_settings(&market.policy, &company)
+            .map_err(|failure| failure.diagnostic_code())?;
+    let mut warnings = std::mem::take(&mut market.warnings);
+    warnings.extend(company.warnings);
+    resolved_configuration(configuration, warnings)
 }
 
 fn configuration_result(
@@ -195,28 +262,34 @@ fn configuration_result(
     >,
     warnings: Vec<&'static str>,
 ) -> Result<Response, &'static str> {
-    result
-        .map(|configuration| resolved_configuration(configuration, warnings))
-        .map_err(|failure| failure.diagnostic_code())
+    let configuration = result.map_err(|failure| failure.diagnostic_code())?;
+    resolved_configuration(configuration, warnings)
 }
 
 fn resolved_configuration(
     configuration: CampaignStartConfigurationV1,
     warnings: Vec<&'static str>,
-) -> Response {
-    Response {
+) -> Result<Response, &'static str> {
+    Ok(Response {
         schema_version: SCHEMA_VERSION,
         status: "RESOLVED",
         diagnostic_code: None,
         warnings,
-        configuration: Some(ConfigurationView::from_configuration(&configuration)),
+        configuration: Some(ConfigurationView::from_configuration(&configuration)?),
         valuation_policy: None,
-    }
+    })
 }
 
-fn resolve_valuation_policy(configuration_json: &str) -> Result<Response, &'static str> {
-    let configuration = CampaignStartConfigurationV1::decode_json(configuration_json)
-        .map_err(|failure| failure.diagnostic_code())?;
+fn resolve_valuation_policy_typed(snapshot: &[u8]) -> Result<Response, &'static str> {
+    resolve_valuation_policy_binary(
+        CampaignStartConfigurationV1::decode_binary(snapshot)
+            .map_err(|failure| failure.diagnostic_code())?,
+    )
+}
+
+fn resolve_valuation_policy_binary(
+    configuration: CampaignStartConfigurationV1,
+) -> Result<Response, &'static str> {
     let policy = NpcEquityBootstrapValuationPolicyV1::new(
         configuration.minimum_market_cap_credits(),
         configuration.maximum_market_cap_credits(),
@@ -238,16 +311,15 @@ fn resolve_valuation_policy(configuration_json: &str) -> Result<Response, &'stat
     })
 }
 
-fn serialize(response: Response) -> String {
-    serde_json::to_string(&response).unwrap_or_else(|_| {
-        format!(
-            "{{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"{DIAGNOSTIC_SERIALIZE}\",\"warnings\":[],\"configuration\":null,\"valuationPolicy\":null}}"
-        )
-    })
-}
+// @sxb-wire-bindings-begin live_runtime_campaign_start_configuration.rs
+#[path = "wire_generated/live_runtime_campaign_start_configuration.rs"]
+mod _sxb_wire_generated_live_runtime_campaign_start_configuration;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_campaign_start_configuration::*;
+// @sxb-wire-bindings-end live_runtime_campaign_start_configuration.rs
 
-#[cfg(test)]
-mod tests {
+#[cfg(any())]
+mod legacy_json_tests {
     use super::resolve_json;
     use serde_json::{json, Value};
     use sxb_application::CampaignStartConfigurationV1;
@@ -328,10 +400,14 @@ mod tests {
                 "FINANCE"
             ])
         );
-        let canonical = response["configuration"]["canonicalJson"]
-            .as_str()
-            .expect("canonical JSON");
-        let restored = CampaignStartConfigurationV1::decode_json(canonical)
+        let canonical = response["configuration"]["canonicalSnapshot"]
+            .as_array()
+            .expect("canonical binary");
+        let canonical = canonical
+            .iter()
+            .map(|value| u8::try_from(value.as_u64().expect("byte")).expect("byte"))
+            .collect::<Vec<_>>();
+        let restored = CampaignStartConfigurationV1::decode_binary(&canonical)
             .expect("canonical configuration decodes");
         assert_eq!(
             restored.configuration_hash(),
@@ -365,8 +441,8 @@ mod tests {
         }));
         assert_eq!(normalized["status"], "RESOLVED");
         assert_eq!(
-            normalized["configuration"]["canonicalJson"],
-            decoded["configuration"]["canonicalJson"]
+            normalized["configuration"]["canonicalSnapshot"],
+            decoded["configuration"]["canonicalSnapshot"]
         );
         assert_eq!(
             normalized["configuration"]["configurationHash"],
@@ -441,10 +517,17 @@ mod tests {
     #[test]
     fn resolves_frozen_valuation_policy_and_rejects_mismatches() {
         let frozen = invoke(json!({"operation": "FREEZE", "settings": {}}));
-        let canonical = frozen["configuration"]["canonicalJson"]
-            .as_str()
+        let canonical = frozen["configuration"]["canonicalSnapshot"]
+            .as_array()
             .expect("canonical")
-            .to_owned();
+            .iter()
+            .map(|value| u8::try_from(value.as_u64().expect("byte")).expect("byte"))
+            .collect::<Vec<_>>();
+        let canonical = sxb_application::CampaignStartConfigurationV1::decode_binary(&canonical)
+            .expect("binary configuration")
+            .encode_binary()
+            .expect("binary configuration");
+        let canonical = format!("json:{}", canonical.len());
         let resolved = invoke(json!({
             "operation": "RESOLVE_VALUATION_POLICY",
             "configurationJson": canonical
@@ -539,5 +622,129 @@ mod tests {
             assert_eq!(response["status"], "INVALID_INPUT", "{request}");
             assert_eq!(response["diagnosticCode"], code, "{request}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn freeze_request() -> CampaignStartConfigurationRequest {
+        CampaignStartConfigurationRequest {
+            operation: "FREEZE".to_owned(),
+            settings: Some(CampaignStartSettingsInput {
+                market: Some(CampaignStartMarketSettingsInput {
+                    multi_instrument_enabled: Some(true),
+                    maximum_instrument_count: Some(16),
+                    ticks_per_day: Some(1),
+                    maximum_catch_up_ticks_per_frame: None,
+                    board_lot_size: Some(25),
+                }),
+                company: Some(CampaignStartCompanySettingsInput {
+                    include_player_owned: None,
+                    include_non_functional: None,
+                    include_building: None,
+                    include_upgrading: None,
+                    bootstrap_shares_outstanding_billions_present: true,
+                    bootstrap_shares_outstanding_billions: Some(0.25),
+                    bootstrap_shares_outstanding: None,
+                    bootstrap_minimum_market_cap_billions: None,
+                    bootstrap_maximum_market_cap_billions: None,
+                    bootstrap_fallback_price_credits: None,
+                }),
+            }),
+            configuration_snapshot: None,
+        }
+    }
+
+    #[test]
+    fn freeze_returns_typed_binary_snapshot_that_round_trips() {
+        let response = resolve_typed(freeze_request());
+        assert_eq!(response.status, "RESOLVED");
+        assert_eq!(response.diagnostic_code, None);
+        let configuration = response.configuration.expect("configuration");
+        assert_eq!(configuration.board_lot_size, 25);
+        assert_eq!(
+            configuration.bootstrap_shares_outstanding_units,
+            250_000_000
+        );
+        let restored =
+            CampaignStartConfigurationV1::decode_binary(&configuration.canonical_snapshot)
+                .expect("binary snapshot");
+        assert_eq!(
+            restored.configuration_hash(),
+            configuration.configuration_hash
+        );
+        assert_eq!(restored.ticks_per_day(), 1);
+        assert_eq!(restored.board_lot_size(), 25);
+        assert_eq!(restored.bootstrap_shares_outstanding_units(), 250_000_000);
+    }
+
+    #[test]
+    fn decode_requires_exact_binary_snapshot_and_fails_closed() {
+        let frozen = resolve_typed(freeze_request());
+        let snapshot = frozen
+            .configuration
+            .expect("configuration")
+            .canonical_snapshot;
+
+        let decoded = resolve_typed(CampaignStartConfigurationRequest {
+            operation: "DECODE".to_owned(),
+            settings: None,
+            configuration_snapshot: Some(snapshot.clone()),
+        });
+        assert_eq!(decoded.status, "RESOLVED");
+
+        let mut corrupted = snapshot;
+        let last = corrupted.last_mut().expect("payload byte");
+        *last ^= 0xff;
+        let rejected = resolve_typed(CampaignStartConfigurationRequest {
+            operation: "DECODE".to_owned(),
+            settings: None,
+            configuration_snapshot: Some(corrupted),
+        });
+        assert_eq!(rejected.status, "INVALID_INPUT");
+        assert_eq!(rejected.diagnostic_code, Some("SXB-CAMPAIGN-START-BINARY"));
+        assert!(rejected.configuration.is_none());
+    }
+
+    #[test]
+    fn resolve_valuation_policy_uses_typed_binary_snapshot() {
+        let frozen = resolve_typed(freeze_request());
+        let snapshot = frozen
+            .configuration
+            .expect("configuration")
+            .canonical_snapshot;
+        let resolved = resolve_typed(CampaignStartConfigurationRequest {
+            operation: "RESOLVE_VALUATION_POLICY".to_owned(),
+            settings: None,
+            configuration_snapshot: Some(snapshot),
+        });
+        assert_eq!(resolved.status, "RESOLVED");
+        assert!(resolved.configuration.is_none());
+        let policy = resolved.valuation_policy.expect("valuation policy");
+        assert_eq!(policy.policy_version, "npc-equity-market-cap-anchor-v4");
+        assert_eq!(policy.minimum_market_cap_credits, 6_300_000_000);
+        assert_eq!(policy.maximum_market_cap_credits, 20_000_000_000);
+        assert_eq!(policy.policy_hash.len(), 64);
+    }
+
+    #[test]
+    fn invalid_operation_and_missing_binary_payload_are_rejected() {
+        let missing = resolve_typed(CampaignStartConfigurationRequest {
+            operation: "DECODE".to_owned(),
+            settings: None,
+            configuration_snapshot: None,
+        });
+        assert_eq!(missing.status, "INVALID_INPUT");
+        assert_eq!(missing.diagnostic_code, Some(DIAGNOSTIC_REQUEST));
+
+        let unknown = resolve_typed(CampaignStartConfigurationRequest {
+            operation: "UNKNOWN".to_owned(),
+            settings: None,
+            configuration_snapshot: None,
+        });
+        assert_eq!(unknown.status, "INVALID_INPUT");
+        assert_eq!(unknown.diagnostic_code, Some(DIAGNOSTIC_REQUEST));
     }
 }

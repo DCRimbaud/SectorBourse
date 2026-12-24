@@ -14,6 +14,10 @@
 //! 最近修改：2026-12-22 23:11:17 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 
 use super::{
     SettlementError, TerminationSettlementReasonCodeV1, TerminationSettlementResultV1,
@@ -36,6 +40,49 @@ pub fn decode_termination_settlement_result(
     let dto: ResultDto = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("settlement-result JSON decoding failed: {failure}"))
     })?;
+    let result = decode_result_dto(dto)?;
+    if encode_termination_settlement_result(&result)? != source {
+        return Err(SettlementError::new(
+            "termination settlement result is not canonical JSON",
+        ));
+    }
+    Ok(result)
+}
+
+/// 把终止结算结果编码为版本化二进制快照。
+pub fn encode_termination_settlement_result_binary(
+    result: &TerminationSettlementResultV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementResult,
+        &ResultDto::from(result),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-result binary encoding failed: {failure}"
+        ))
+    })
+}
+
+/// 严格解码版本化二进制终止结算结果并验证状态与载荷闭合。
+pub fn decode_termination_settlement_result_binary(
+    source: &[u8],
+) -> Result<TerminationSettlementResultV1, SettlementError> {
+    let dto: ResultDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationSettlementResult,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "settlement-result binary decoding failed: {failure}"
+        ))
+    })?;
+    decode_result_dto(dto)
+}
+
+fn decode_result_dto(dto: ResultDto) -> Result<TerminationSettlementResultV1, SettlementError> {
     let status = parse_status(&dto.status)?;
     let result = match status {
         TerminationSettlementStatusV1::Applied | TerminationSettlementStatusV1::Replayed => {
@@ -71,11 +118,6 @@ pub fn decode_termination_settlement_result(
             decode_failure(status, dto.reason_code, dto.recovery_evidence)?
         }
     };
-    if encode_termination_settlement_result(&result)? != source {
-        return Err(SettlementError::new(
-            "termination settlement result is not canonical JSON",
-        ));
-    }
     Ok(result)
 }
 

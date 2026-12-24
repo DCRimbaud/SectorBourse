@@ -18,6 +18,10 @@ use super::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::RatePpm;
 
 static NEXT_ENGINE_ID: AtomicU64 = AtomicU64::new(1);
@@ -354,6 +358,66 @@ pub fn encode_company_catalog(catalog: &CompanyCatalogV1) -> Result<String, Comp
 pub fn decode_company_catalog(source: &str) -> Result<CompanyCatalogV1, CompanyError> {
     let raw: CompanyCatalogJsonV1 = serde_json::from_str(source).map_err(|failure| {
         CompanyError::new(format!("company catalog decoding failed: {failure}"))
+    })?;
+    let mut entries = Vec::with_capacity(raw.entries.len());
+    for item in raw.entries {
+        let entry = CompanyCatalogEntryV1::new(
+            item.company_id,
+            item.profile_id,
+            item.source_mod_id,
+            item.faction_id,
+            item.category_id,
+            item.chinese_name,
+            item.english_name,
+            item.ticker,
+            item.catalog_source,
+            item.runtime_state,
+        )?;
+        entries.push(entry.with_display_name_override(item.display_name_override)?);
+    }
+    CompanyCatalogV1::of(entries)
+}
+
+/// 把运行时公司目录编码为版本化二进制快照。
+pub fn encode_company_catalog_binary(catalog: &CompanyCatalogV1) -> Result<Vec<u8>, CompanyError> {
+    let document = CompanyCatalogJsonV1 {
+        entries: catalog
+            .entries()
+            .iter()
+            .map(|entry| CompanyCatalogEntryJsonV1 {
+                company_id: entry.company_id().to_owned(),
+                profile_id: entry.profile_id().to_owned(),
+                source_mod_id: entry.source_mod_id().to_owned(),
+                faction_id: entry.faction_id().to_owned(),
+                category_id: entry.category_id().to_owned(),
+                chinese_name: entry.chinese_name().to_owned(),
+                english_name: entry.english_name().to_owned(),
+                ticker: entry.ticker().to_owned(),
+                catalog_source: entry.catalog_source().to_owned(),
+                runtime_state: entry.runtime_state().to_owned(),
+                display_name_override: entry.display_name_override().map(str::to_owned),
+            })
+            .collect(),
+    };
+    encode_binary_snapshot(
+        BinarySnapshotKind::CompanyCatalog,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        CompanyError::new(format!("company catalog binary encoding failed: {failure}"))
+    })
+}
+
+/// 严格解码版本化二进制运行时公司目录并逐项重建索引。
+pub fn decode_company_catalog_binary(source: &[u8]) -> Result<CompanyCatalogV1, CompanyError> {
+    let raw: CompanyCatalogJsonV1 = decode_binary_snapshot(
+        BinarySnapshotKind::CompanyCatalog,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        CompanyError::new(format!("company catalog binary decoding failed: {failure}"))
     })?;
     let mut entries = Vec::with_capacity(raw.entries.len());
     for item in raw.entries {

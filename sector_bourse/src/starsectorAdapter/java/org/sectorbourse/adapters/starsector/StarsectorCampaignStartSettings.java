@@ -42,20 +42,20 @@ public final class StarsectorCampaignStartSettings {
    * 编码随 committed 快照冻结的开局配置。
    *
    * @param configuration 已校验的开局配置
-   * @return Rust 生成的规范 JSON 文本
+   * @return Rust 生成的版本化二进制快照
    */
-  public static String encodeFrozen(CampaignStartConfigurationV1 configuration) {
+  public static byte[] encodeFrozen(CampaignStartConfigurationV1 configuration) {
     return encodeFrozen(configuration, PROJECTION);
   }
 
   /**
    * 解码并严格校验 committed 快照中的冻结开局配置。
    *
-   * @param source 严格 JSON 对象文本
+   * @param source Rust 生成的版本化二进制快照
    * @return Rust 重建且摘要一致的配置
-   * @throws IllegalArgumentException JSON 结构、范围或摘要不一致时抛出
+   * @throws IllegalArgumentException 快照结构、范围或摘要不一致时抛出
    */
-  public static CampaignStartConfigurationV1 decodeFrozen(String source) {
+  public static CampaignStartConfigurationV1 decodeFrozen(byte[] source) {
     return decodeFrozen(source, PROJECTION);
   }
 
@@ -77,14 +77,14 @@ public final class StarsectorCampaignStartSettings {
     return Objects.requireNonNull(projection, "projection").resolveValuationPolicy(configuration);
   }
 
-  static String encodeFrozen(
+  static byte[] encodeFrozen(
       CampaignStartConfigurationV1 configuration,
       StarsectorCampaignStartConfigurationProjectionV1 projection) {
     return Objects.requireNonNull(projection, "projection").encodeFrozen(configuration);
   }
 
   static CampaignStartConfigurationV1 decodeFrozen(
-      String source, StarsectorCampaignStartConfigurationProjectionV1 projection) {
+      byte[] source, StarsectorCampaignStartConfigurationProjectionV1 projection) {
     return Objects.requireNonNull(projection, "projection").decodeFrozen(source);
   }
 

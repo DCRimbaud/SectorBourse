@@ -1,5 +1,5 @@
 /*
- * 职责：验证信用点格式化端口的模式转发、只显示缓存和 fail-closed 协议解析。
+ * 职责：验证信用点格式化端口的 typed 模式转发、只显示缓存和 fail-closed 结果校验。
  * 边界：使用内存调用替身，不加载 DLL、启动游戏或访问存档。
  */
 package org.sectorbourse.adapters.starsector.ui;
@@ -11,13 +11,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.SxbOp063FormatCreditAmountRequestV1T;
+import sxb.protocol.SxbOp063FormatCreditAmountResultV1T;
 
 class StarsectorCreditAmountFormatterPortV1Test {
   @Test
   void forwardsModeAndCachesOnlyDisplayResult() {
     AtomicInteger calls = new AtomicInteger();
-    AtomicReference<String> request = new AtomicReference<String>("");
+    AtomicReference<SxbOp063FormatCreditAmountRequestV1T> request =
+        new AtomicReference<SxbOp063FormatCreditAmountRequestV1T>();
     StarsectorCreditAmountFormatterPortV1 port =
         new StarsectorCreditAmountFormatterPortV1(
             true,
@@ -31,15 +34,16 @@ class StarsectorCreditAmountFormatterPortV1Test {
     assertEquals("2.15B cr", port.compactCredits(21_500_000_000_000L));
 
     assertEquals(1, calls.get());
-    assertTrue(request.get().contains("\"minorUnits\":21500000000000"));
-    assertTrue(request.get().contains("\"abbreviateLargeAmounts\":true"));
-    assertTrue(request.get().contains("\"mode\":\"COMPACT_CREDITS\""));
-    assertEquals(63, SectorBourseNativeBridge.LIVE_OPERATION_FORMAT_CREDIT_AMOUNT);
+    assertEquals(21_500_000_000_000L, request.get().getMinorUnits());
+    assertTrue(request.get().getAbbreviateLargeAmounts());
+    assertEquals("COMPACT_CREDITS", request.get().getMode());
+    assertEquals(63, LiveOperation.FORMAT_CREDIT_AMOUNT);
   }
 
   @Test
   void compactAndFullUseDistinctCacheKeysAndModes() {
-    AtomicReference<String> lastRequest = new AtomicReference<String>("");
+    AtomicReference<SxbOp063FormatCreditAmountRequestV1T> lastRequest =
+        new AtomicReference<SxbOp063FormatCreditAmountRequestV1T>();
     StarsectorCreditAmountFormatterPortV1 port =
         new StarsectorCreditAmountFormatterPortV1(
             false,
@@ -49,27 +53,21 @@ class StarsectorCreditAmountFormatterPortV1Test {
             });
 
     assertEquals("1000.0000", port.compact(10_000_000L));
-    assertTrue(lastRequest.get().contains("\"mode\":\"COMPACT\""));
+    assertEquals("COMPACT", lastRequest.get().getMode());
     assertEquals("1000.0000", port.full(10_000_000L));
-    assertTrue(lastRequest.get().contains("\"mode\":\"FULL\""));
+    assertEquals("FULL", lastRequest.get().getMode());
   }
 
   @Test
   void malformedOrFailurePayloadFailsClosed() {
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            StarsectorCreditAmountFormatterPortV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                    + "\"text\":null,\"diagnosticCode\":\"SXB-FORMAT-MODE\"}"));
-    assertThrows(
-        IllegalStateException.class,
-        () -> StarsectorCreditAmountFormatterPortV1.parseResponse("{}"));
+    StarsectorCreditAmountFormatterPortV1 malformed =
+        new StarsectorCreditAmountFormatterPortV1(false, request -> response(""));
+    assertThrows(IllegalStateException.class, () -> malformed.compact(10_000_000L));
   }
 
-  private static String response(String text) {
-    return "{\"schemaVersion\":1,\"status\":\"FORMATTED\",\"text\":\""
-        + text
-        + "\",\"diagnosticCode\":null}";
+  private static SxbOp063FormatCreditAmountResultV1T response(String text) {
+    SxbOp063FormatCreditAmountResultV1T result = new SxbOp063FormatCreditAmountResultV1T();
+    result.setText(text);
+    return result;
   }
 }

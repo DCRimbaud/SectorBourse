@@ -363,12 +363,24 @@ mod tests {
     use flatbuffers::InvalidFlatbuffer;
 
     fn sample_small_frame() -> SmallFrame {
+        let body = crate::OperationRequestLowT::SxbOp008CloseRequestV1(Box::default());
         SmallFrame {
             message_id: 0x0102_0304_0506_0708,
             correlation_id: 0x1112_1314_1516_1718,
             kind: 7,
             flags: 0,
-            payload: vec![0x5a; 37],
+            operation: crate::LiveOperation::CLOSE,
+            direction: crate::FrameDirection::Request,
+            schema_version: u32::from(crate::SCHEMA_VERSION),
+            request: Some(Box::new(crate::RequestEnvelopeV1T {
+                schema_version: u32::from(crate::SCHEMA_VERSION),
+                operation: crate::LiveOperation::CLOSE,
+                operation_context: None,
+                diagnostic_session_handle_id: 0,
+                body,
+                high_body: crate::OperationRequestHighT::NONE,
+            })),
+            response: None,
         }
     }
 
@@ -397,13 +409,16 @@ mod tests {
             chunk_count: 1,
             payload_sha256: [0x44; 32],
             chunk: vec![0x33; 37],
+            operation: crate::LiveOperation::CLOSE,
+            direction: crate::FrameDirection::Request,
+            schema_version: u32::from(crate::SCHEMA_VERSION),
         }
     }
 
     fn sample_envelopes() -> Vec<Envelope> {
         vec![
             Envelope::Handshake(Handshake::fixed()),
-            Envelope::SmallFrame(sample_small_frame()),
+            Envelope::SmallFrame(Box::new(sample_small_frame())),
             Envelope::PayloadFragment(sample_fragment()),
             Envelope::ReadOnlyMarketQuote(sample_quote()),
         ]
@@ -539,7 +554,7 @@ mod tests {
 
     #[test]
     fn caller_input_and_decoder_buffers_are_reusable() {
-        let envelope = Envelope::SmallFrame(sample_small_frame());
+        let envelope = Envelope::SmallFrame(Box::new(sample_small_frame()));
         let stream = encoded_stream(&envelope);
         let mut decoder = StreamDecoder::new(stream.len());
         let mut decoded = Vec::new();
@@ -667,7 +682,7 @@ mod tests {
 
     #[test]
     fn corrupt_envelopes_and_trailing_data_fail_closed() {
-        let envelope = Envelope::SmallFrame(sample_small_frame());
+        let envelope = Envelope::SmallFrame(Box::new(sample_small_frame()));
         let stream = encoded_stream(&envelope);
         let maximum = stream.len();
 
@@ -738,7 +753,7 @@ mod tests {
         }
         assert!(matches!(
             decode_stream_frame(&unreferenced, unreferenced.len()),
-            Err(ProtocolError::UnexpectedNonZeroByte { .. })
+            Err(ProtocolError::NonCanonicalFlatBufferEncoding)
         ));
     }
 
@@ -767,7 +782,7 @@ mod tests {
             ))
         ));
 
-        let small_frame = Envelope::SmallFrame(sample_small_frame());
+        let small_frame = Envelope::SmallFrame(Box::new(sample_small_frame()));
         let mut unknown_union = encoded_stream(&small_frame);
         let Some(payload) = unknown_union.get(payload_start..) else {
             return;
@@ -787,7 +802,7 @@ mod tests {
 
     #[test]
     fn write_stream_frame_appends_complete_frame_and_is_atomic_on_error() {
-        let envelope = Envelope::SmallFrame(sample_small_frame());
+        let envelope = Envelope::SmallFrame(Box::new(sample_small_frame()));
         let expected = encoded_stream(&envelope);
         let mut output = vec![0xaa, 0xbb];
         let original = output.clone();
@@ -797,10 +812,10 @@ mod tests {
         assert_eq!(output.get(2..), Some(expected.as_slice()));
 
         let content_before = output.clone();
-        let invalid = Envelope::SmallFrame(SmallFrame {
+        let invalid = Envelope::SmallFrame(Box::new(SmallFrame {
             flags: 1,
             ..sample_small_frame()
-        });
+        }));
         assert!(matches!(
             write_stream_frame(&invalid, &mut output),
             Err(ProtocolError::SmallFrameFlagsNotZero { actual: 1 })

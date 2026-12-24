@@ -12,9 +12,12 @@ use sxb_market::{
 use sxb_types::{Price, Quantity, RateBps, RatePpm};
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const REQUEST_DIAGNOSTIC: &str = "SXB-MARKET-LANE-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-MARKET-LANE-CAPACITY";
 const INPUT_DIAGNOSTIC: &str = "SXB-MARKET-LANE-INPUT";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-MARKET-LANE-SERIALIZE";
 
 type Diagnostic = &'static str;
@@ -478,6 +481,16 @@ impl Response {
     }
 }
 
+fn evaluate_typed(request: RequestJson) -> Response {
+    let serialize = |value: Response| value;
+    match evaluate(request) {
+        Ok(Some(next)) => serialize(Response::transitioned(&next)),
+        Ok(None) => serialize(Response::no_transition()),
+        Err(diagnostic) => serialize(Response::invalid(diagnostic)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(CAPACITY_DIAGNOSTIC));
@@ -506,6 +519,7 @@ fn evaluate(request: RequestJson) -> ApiResult<Option<FillStagedCommitMarketStat
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -525,6 +539,13 @@ fn rate(minor_units: i64) -> ApiResult<RateBps> {
 fn quantity(units: i64) -> ApiResult<Quantity> {
     Quantity::from_units(units).map_err(|_| INPUT_DIAGNOSTIC)
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_lane_transition.rs
+#[path = "wire_generated/live_runtime_market_lane_transition.rs"]
+mod _sxb_wire_generated_live_runtime_market_lane_transition;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_lane_transition::*;
+// @sxb-wire-bindings-end live_runtime_market_lane_transition.rs
 
 #[cfg(test)]
 mod tests {

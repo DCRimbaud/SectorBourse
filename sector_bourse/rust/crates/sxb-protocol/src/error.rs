@@ -112,6 +112,16 @@ pub enum ProtocolError {
     SmallFrameFlagsNotZero { actual: u16 },
     /// 小帧 payload 超过单帧边界。
     SmallFramePayloadTooLarge { actual: usize, maximum: usize },
+    /// 小帧内部 schema 版本与当前构建不一致。
+    SmallFrameSchemaMismatch { expected: u32, actual: u32 },
+    /// 小帧方向与请求/响应 body 不一致或同时存在多个 body。
+    SmallFrameBodyDirectionMismatch,
+    /// 小帧外层操作码与内部 envelope 操作码不一致。
+    SmallFrameOperationMismatch,
+    /// 未知 LiveOperation 枚举值。
+    UnknownLiveOperation(u16),
+    /// 未知 FrameDirection 枚举值。
+    UnknownFrameDirection(u8),
     /// 只读行情模型的 instrument ID 为空或超过边界。
     InvalidInstrumentIdLength {
         actual: usize,
@@ -297,6 +307,22 @@ impl Display for ProtocolError {
                 formatter,
                 "small-frame payload exceeds {maximum} bytes: {actual}"
             ),
+            Self::SmallFrameSchemaMismatch { expected, actual } => write!(
+                formatter,
+                "small-frame schema mismatch: expected {expected}, actual {actual}"
+            ),
+            Self::SmallFrameBodyDirectionMismatch => {
+                formatter.write_str("small-frame body does not match its declared direction")
+            }
+            Self::SmallFrameOperationMismatch => {
+                formatter.write_str("small-frame operation does not match its body envelope")
+            }
+            Self::UnknownLiveOperation(operation) => {
+                write!(formatter, "unknown live operation {operation}")
+            }
+            Self::UnknownFrameDirection(direction) => {
+                write!(formatter, "unknown frame direction {direction}")
+            }
             Self::InvalidInstrumentIdLength {
                 actual,
                 minimum,

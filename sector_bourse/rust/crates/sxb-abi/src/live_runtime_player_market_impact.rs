@@ -37,6 +37,23 @@ impl ImpactResult {
     }
 }
 
+fn project_typed(request: ImpactRequest) -> ImpactResult {
+    let serialize = |value: ImpactResult| value;
+    let pressure = match RateBps::from_minor_units(request.inventory_pressure_bps_minor_units) {
+        Ok(value) => value,
+        Err(_) => return serialize(ImpactResult::invalid("SXB-MARKET-IMPACT-INPUT")),
+    };
+    let projection = project_player_market_impact(pressure);
+    serialize(ImpactResult {
+        schema_version: SCHEMA_VERSION,
+        status: "PROJECTED",
+        open_price_move_raw_bps: Some(projection.open_price_move_raw_bps()),
+        open_price_move_bps: Some(projection.open_price_move_bps()),
+        diagnostic_code: None,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ImpactResult::invalid("SXB-MARKET-IMPACT-CAPACITY"));
@@ -59,11 +76,19 @@ pub(crate) fn project_json(source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 fn serialize(result: ImpactResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"openPriceMoveRawBps\":null,\"openPriceMoveBps\":null,\"diagnosticCode\":\"SXB-MARKET-IMPACT-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_player_market_impact.rs
+#[path = "wire_generated/live_runtime_player_market_impact.rs"]
+mod _sxb_wire_generated_live_runtime_player_market_impact;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_player_market_impact::*;
+// @sxb-wire-bindings-end live_runtime_player_market_impact.rs
 
 #[cfg(test)]
 mod tests {

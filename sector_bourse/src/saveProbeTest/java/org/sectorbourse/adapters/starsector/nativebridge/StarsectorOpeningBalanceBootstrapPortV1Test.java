@@ -1,6 +1,6 @@
 /*
- * 职责：验证 ABI94 请求编码、期初交易与 journal 原文保持，并确认结果可装配全新 runtime。
- * 边界：使用假原生响应与内存夹具，不加载 DLL、不读取游戏或正式存档。
+ * 职责：验证 ABI94 typed 请求、期初交易与 journal 原文保持，并确认结果闭合。
+ * 边界：使用假 typed 响应与内存夹具，不加载 DLL、不读取游戏或正式存档。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
@@ -8,14 +8,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.sectorbourse.bootstrap.runtime.OpeningBalanceBootstrapResultV1;
 import org.sectorbourse.contracts.opening.OpeningBalanceClaimApplyStatusV1;
 import org.sectorbourse.contracts.wallet.GameWalletObservation;
 import org.sectorbourse.contracts.wallet.WalletFloatConverter;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp094PrepareOpeningBalanceBootstrapRequestV1T;
+import sxb.protocol.SxbOp094PrepareOpeningBalanceBootstrapResultV1T;
+import sxb.protocol.SxbOpeningBalanceBootstrapBootstrapViewV1T;
+import sxb.protocol.SxbOpeningBalanceBootstrapTransactionViewV1T;
 
 class StarsectorOpeningBalanceBootstrapPortV1Test {
   private static final String JOURNAL_TEXT =
@@ -39,7 +45,8 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
 
   @Test
   void serializesWalletAndBuildsOpeningTransactions() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp094PrepareOpeningBalanceBootstrapRequestV1T> captured =
+        new AtomicReference<SxbOp094PrepareOpeningBalanceBootstrapRequestV1T>();
     StarsectorOpeningBalanceBootstrapPortV1 port =
         new StarsectorOpeningBalanceBootstrapPortV1(
             request -> {
@@ -56,75 +63,89 @@ class StarsectorOpeningBalanceBootstrapPortV1Test {
     OpeningBalanceBootstrapResultV1 opening =
         port.prepare("campaign-lineage", "opening-basis-stage1b", "player", wallet);
 
-    assertTrue(captured.get().contains("\"lineageId\":\"campaign-lineage\""));
-    assertTrue(captured.get().contains("\"openingBasisId\":\"opening-basis-stage1b\""));
-    assertTrue(captured.get().contains("\"walletMinorUnits\":100000000"));
-    assertTrue(captured.get().contains("\"gameDay\":100"));
+    assertEquals("campaign-lineage", captured.get().getLineageId());
+    assertEquals("opening-basis-stage1b", captured.get().getOpeningBasisId());
+    assertEquals("player", captured.get().getAccountId());
+    assertEquals(100_000_000L, captured.get().getWalletMinorUnits());
+    assertEquals(100L, captured.get().getGameDay());
     assertEquals(OpeningBalanceClaimApplyStatusV1.POSTED, opening.status());
     assertEquals(1, opening.transactions().size());
     assertEquals(JOURNAL_TEXT, opening.journalText());
-    assertEquals(94, SectorBourseNativeBridge.LIVE_OPERATION_PREPARE_OPENING_BALANCE_BOOTSTRAP);
+    assertEquals(94, LiveOperation.PREPARE_OPENING_BALANCE_BOOTSTRAP);
   }
 
   @Test
-  void zeroWalletReturnsNoTransactionAndRejectsBrokenPayloads() {
+  void zeroWalletReturnsNoTransactionAndRejectsBrokenTypedPayloads() {
     OpeningBalanceBootstrapResultV1 zero =
-        StarsectorOpeningBalanceBootstrapPortV1.parseResponse(zeroResponse());
+        StarsectorOpeningBalanceBootstrapPortV1.mapResponse(zeroResponse());
     assertEquals(OpeningBalanceClaimApplyStatusV1.POSTED_ZERO, zero.status());
     assertTrue(zero.transactions().isEmpty());
 
+    ResponseEnvelopeV1T rejected =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.PREPARE_OPENING_BALANCE_BOOTSTRAP,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp094PrepareOpeningBalanceBootstrapResultV1T());
+    rejected.setDiagnosticCode("SXB-OPENING-BALANCE-INPUT");
     IllegalArgumentException diagnostic =
         assertThrows(
             IllegalArgumentException.class,
-            () ->
-                StarsectorOpeningBalanceBootstrapPortV1.parseResponse(
-                    "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                        + "\"diagnosticCode\":\"SXB-OPENING-BALANCE-INPUT\",\"result\":null}"));
+            () -> StarsectorOpeningBalanceBootstrapPortV1.mapResponse(rejected));
     assertEquals("SXB-OPENING-BALANCE-INPUT", diagnostic.getMessage());
+
+    ResponseEnvelopeV1T missing =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.PREPARE_OPENING_BALANCE_BOOTSTRAP,
+            LiveStatus.PREPARED,
+            null,
+            new SxbOp094PrepareOpeningBalanceBootstrapResultV1T());
     assertThrows(
         IllegalStateException.class,
-        () ->
-            StarsectorOpeningBalanceBootstrapPortV1.parseResponse(
-                positiveResponse().replace("\"result\":", "\"extra\":true,\"result\":")));
+        () -> StarsectorOpeningBalanceBootstrapPortV1.mapResponse(missing));
+
+    ResponseEnvelopeV1T postedWithoutTransaction = positiveResponse();
+    postedWithoutTransaction
+        .getResult()
+        .asSxbOp094PrepareOpeningBalanceBootstrapResultV1()
+        .getResult()
+        .setTransaction(null);
     assertThrows(
         IllegalStateException.class,
-        () ->
-            StarsectorOpeningBalanceBootstrapPortV1.parseResponse(
-                positiveResponse()
-                    .replace("\"transaction\":{", "\"transaction\":null,\"ignored\":{")));
+        () -> StarsectorOpeningBalanceBootstrapPortV1.mapResponse(postedWithoutTransaction));
   }
 
-  private static String positiveResponse() {
-    Map<String, Object> transaction = new LinkedHashMap<String, Object>();
-    transaction.put(
-        "transactionId",
+  private static ResponseEnvelopeV1T positiveResponse() {
+    SxbOpeningBalanceBootstrapTransactionViewV1T transaction =
+        new SxbOpeningBalanceBootstrapTransactionViewV1T();
+    transaction.setTransactionId(
         "opening-fbc86d1f7d7c66918461bbb87a04028a3ba80bef43dc76614213917baf57ad65");
-    transaction.put("accountId", "player");
-    transaction.put(
-        "idempotencyKey",
+    transaction.setAccountId("player");
+    transaction.setIdempotencyKey(
         "opening-balance:fbc86d1f7d7c66918461bbb87a04028a3ba80bef43dc76614213917baf57ad65");
-    transaction.put("amountMinorUnits", Long.valueOf(100_000_000L));
-    transaction.put(
-        "sourceBusinessKey",
+    transaction.setAmountMinorUnits(100_000_000L);
+    transaction.setSourceBusinessKey(
         "sector_bourse.opening-balance/fbc86d1f7d7c66918461bbb87a04028a3ba80bef43dc76614213917baf57ad65");
     return response("POSTED", transaction, JOURNAL_TEXT);
   }
 
-  private static String zeroResponse() {
+  private static ResponseEnvelopeV1T zeroResponse() {
     return response("POSTED_ZERO", null, "{\"schema\":\"sector_bourse.journal.v1\"}");
   }
 
-  private static String response(
-      String claimStatus, Map<String, Object> transaction, String journalText) {
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    result.put("claimStatus", claimStatus);
-    result.put("transaction", transaction);
-    result.put("journalText", journalText);
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("schemaVersion", Long.valueOf(1L));
-    root.put("status", "PREPARED");
-    root.put("diagnosticCode", null);
-    root.put("result", result);
-    return LiveRuntimeJsonWriteV1.write(root);
+  private static ResponseEnvelopeV1T response(
+      String claimStatus,
+      SxbOpeningBalanceBootstrapTransactionViewV1T transaction,
+      String journalText) {
+    SxbOpeningBalanceBootstrapBootstrapViewV1T result =
+        new SxbOpeningBalanceBootstrapBootstrapViewV1T();
+    result.setClaimStatus(claimStatus);
+    result.setTransaction(transaction);
+    result.setJournalText(journalText);
+    SxbOp094PrepareOpeningBalanceBootstrapResultV1T envelope =
+        new SxbOp094PrepareOpeningBalanceBootstrapResultV1T();
+    envelope.setResult(result);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.PREPARE_OPENING_BALANCE_BOOTSTRAP, LiveStatus.PREPARED, null, envelope);
   }
 }

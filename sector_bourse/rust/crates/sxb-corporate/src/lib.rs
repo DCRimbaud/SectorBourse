@@ -16,7 +16,9 @@ use serde::de::Error as DeError;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_types::{DomainError, RatePpm};
 
 mod company_day;
@@ -29,17 +31,18 @@ mod shutdown_baseline;
 mod state_parts;
 
 pub use company_day::{
-    decode_company_day_snapshot, encode_company_day_snapshot, CompanyDayCandidateV1,
-    CompanyDayDomainV1, CompanyDayError, CompanyDayErrorCodeV1, CompanyDayMutationResultV1,
-    CompanyDayMutationStatusV1, CompanyDayObservationV1, CompanyDayReasonCodeV1,
-    CompanyDaySnapshotV1, ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
+    decode_company_day_snapshot, decode_company_day_snapshot_binary, encode_company_day_snapshot,
+    encode_company_day_snapshot_binary, CompanyDayCandidateV1, CompanyDayDomainV1, CompanyDayError,
+    CompanyDayErrorCodeV1, CompanyDayMutationResultV1, CompanyDayMutationStatusV1,
+    CompanyDayObservationV1, CompanyDayReasonCodeV1, CompanyDaySnapshotV1,
+    ShutdownBaselineDispositionV1, ShutdownBaselineObservationV1,
 };
 pub use company_lifecycle_engine::{
     company_lifecycle_event_id, company_lifecycle_event_key, company_market_fingerprint_set_hash,
-    company_ownership_evidence_hash, decode_company_catalog, encode_company_catalog,
-    CompanyCatalogEntryV1, CompanyCatalogV1, CompanyLifecycleEngineV1,
-    CompanyLifecycleMutationResultV1, CompanyLifecycleMutationStatusV1, CompanyLifecyclePolicyV1,
-    CompanySettlementCandidateV1,
+    company_ownership_evidence_hash, decode_company_catalog, decode_company_catalog_binary,
+    encode_company_catalog, encode_company_catalog_binary, CompanyCatalogEntryV1, CompanyCatalogV1,
+    CompanyLifecycleEngineV1, CompanyLifecycleMutationResultV1, CompanyLifecycleMutationStatusV1,
+    CompanyLifecyclePolicyV1, CompanySettlementCandidateV1,
 };
 pub use dividend::{
     DividendActionStatusV1, DividendActionV1, DividendClaimStatusV1, DividendClaimV1,
@@ -57,7 +60,8 @@ pub use dividend_runtime::{
     EXPLICIT_DIVIDEND_DOMAIN_POLICY_VERSION_V1, MONTHLY_REPORT_DIVIDEND_DOMAIN_OWNER_V1,
 };
 pub use dividend_runtime_codec::{
-    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
+    decode_dividend_runtime_snapshot, decode_dividend_runtime_snapshot_binary,
+    encode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot_binary,
 };
 pub use ipo::ipo_codec::{
     decode_ipo_application_book_snapshot, encode_ipo_application_book_snapshot,
@@ -75,7 +79,8 @@ pub use ipo::{
     IpoTransitionStatusV1, IpoUnlockBlockerV1, IpoUnlockEvidenceV1, PlayerIpoApplicationV1,
 };
 pub use shutdown_baseline::{
-    decode_industry_disruption_ledger, encode_industry_disruption_ledger,
+    decode_industry_disruption_ledger, decode_industry_disruption_ledger_binary,
+    encode_industry_disruption_ledger, encode_industry_disruption_ledger_binary,
     IndustryDisruptionFacilityEvidenceV1, IndustryDisruptionLedgerSnapshotV1,
     EMPTY_INDUSTRY_DISRUPTION_GAME_DAY_V1,
 };
@@ -1880,6 +1885,55 @@ pub fn decode_company_lifecycle_snapshot(
     let document: SnapshotJson = serde_json::from_str(source).map_err(|failure| {
         CompanyError::new(format!("company snapshot decoding failed: {failure}"))
     })?;
+    let snapshot = decode_company_lifecycle_document(&document)?;
+    let canonical = encode_company_lifecycle_snapshot_with_event_order(&snapshot, false)?;
+    let legacy_sorted = encode_company_lifecycle_snapshot_with_event_order(&snapshot, true)?;
+    if canonical != source && legacy_sorted != source {
+        return Err(CompanyError::new(
+            "company snapshot hash or canonical JSON mismatch",
+        ));
+    }
+    Ok(snapshot)
+}
+
+/// 把公司生命周期快照编码为版本化二进制快照。
+pub fn encode_company_lifecycle_snapshot_binary(
+    snapshot: &CompanyLifecycleSnapshotV1,
+) -> Result<Vec<u8>, CompanyError> {
+    let document = SnapshotBinaryJson::from(company_lifecycle_snapshot_document(snapshot, false));
+    encode_binary_snapshot(
+        BinarySnapshotKind::CompanyLifecycle,
+        &document,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        CompanyError::new(format!(
+            "company lifecycle binary encoding failed: {failure}"
+        ))
+    })
+}
+
+/// 严格解码版本化二进制公司生命周期快照。
+pub fn decode_company_lifecycle_snapshot_binary(
+    source: &[u8],
+) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
+    let document: SnapshotBinaryJson = decode_binary_snapshot(
+        BinarySnapshotKind::CompanyLifecycle,
+        source,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        CompanyError::new(format!(
+            "company lifecycle binary decoding failed: {failure}"
+        ))
+    })?;
+    let document = document.into_json();
+    decode_company_lifecycle_document(&document)
+}
+
+fn decode_company_lifecycle_document(
+    document: &SnapshotJson,
+) -> Result<CompanyLifecycleSnapshotV1, CompanyError> {
     if document.schema_version != 1 || document.canonical_encoding_version != 1 {
         return Err(CompanyError::new(
             "company snapshot schema version mismatch",
@@ -1933,14 +1987,8 @@ pub fn decode_company_lifecycle_snapshot(
     }
     let snapshot =
         CompanyLifecycleSnapshotV1::new(states, events, batches, document.environment_generation)?;
-    let canonical = encode_company_lifecycle_snapshot_with_event_order(&snapshot, false)?;
-    let legacy_sorted = encode_company_lifecycle_snapshot_with_event_order(&snapshot, true)?;
-    if snapshot.state_hash != document.state_hash
-        || (canonical != source && legacy_sorted != source)
-    {
-        return Err(CompanyError::new(
-            "company snapshot hash or canonical JSON mismatch",
-        ));
+    if snapshot.state_hash != document.state_hash {
+        return Err(CompanyError::new("company snapshot hash mismatch"));
     }
     Ok(snapshot)
 }
@@ -1949,6 +1997,18 @@ fn encode_company_lifecycle_snapshot_with_event_order(
     snapshot: &CompanyLifecycleSnapshotV1,
     sort_batch_event_ids: bool,
 ) -> Result<String, CompanyError> {
+    let document = company_lifecycle_snapshot_document(snapshot, sort_batch_event_ids);
+    let encoded = serde_json::to_string(&document).map_err(|failure| {
+        CompanyError::new(format!("company snapshot encoding failed: {failure}"))
+    })?;
+    check_canonical_size(&encoded)?;
+    Ok(encoded)
+}
+
+fn company_lifecycle_snapshot_document(
+    snapshot: &CompanyLifecycleSnapshotV1,
+    sort_batch_event_ids: bool,
+) -> SnapshotJson {
     let mut document = SnapshotJson {
         schema_version: 1,
         canonical_encoding_version: 1,
@@ -1971,11 +2031,7 @@ fn encode_company_lifecycle_snapshot_with_event_order(
             record.event_ids.sort();
         }
     }
-    let encoded = serde_json::to_string(&document).map_err(|failure| {
-        CompanyError::new(format!("company snapshot encoding failed: {failure}"))
-    })?;
-    check_canonical_size(&encoded)?;
-    Ok(encoded)
+    document
 }
 
 fn rebuild_identity(raw: &CompanyIdentityJson) -> Result<CompanyIdentityV1, CompanyError> {
@@ -2452,6 +2508,238 @@ impl From<&CompanyLifecycleBatchRecordV1> for BatchRecordJson {
                 .collect(),
             batch_hash: value.batch_hash.clone(),
             record_hash: value.record_hash.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct SnapshotBinaryJson {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    environment_generation: i64,
+    states: Vec<CompanyLifecycleStateBinaryJson>,
+    events: Vec<CompanyLifecycleEventBinaryJson>,
+    batches: Vec<BatchRecordJson>,
+    state_hash: String,
+}
+
+impl From<SnapshotJson> for SnapshotBinaryJson {
+    fn from(value: SnapshotJson) -> Self {
+        Self {
+            schema_version: value.schema_version,
+            canonical_encoding_version: value.canonical_encoding_version,
+            environment_generation: value.environment_generation,
+            states: value.states.into_iter().map(Into::into).collect(),
+            events: value.events.into_iter().map(Into::into).collect(),
+            batches: value.batches,
+            state_hash: value.state_hash,
+        }
+    }
+}
+
+impl SnapshotBinaryJson {
+    fn into_json(self) -> SnapshotJson {
+        SnapshotJson {
+            schema_version: self.schema_version,
+            canonical_encoding_version: self.canonical_encoding_version,
+            environment_generation: self.environment_generation,
+            states: self.states.into_iter().map(Into::into).collect(),
+            events: self.events.into_iter().map(Into::into).collect(),
+            batches: self.batches,
+            state_hash: self.state_hash,
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct CompanyIdentityBinaryJson {
+    company_id: String,
+    aggregation_kind: CompanyAggregationKindV1,
+    faction_id: String,
+    normalized_sector: String,
+    independent_market_id: Option<String>,
+    generation: u64,
+    display_name_key: String,
+    catalog_origin: Option<CompanyCatalogOriginJson>,
+}
+
+impl From<CompanyIdentityJson> for CompanyIdentityBinaryJson {
+    fn from(value: CompanyIdentityJson) -> Self {
+        Self {
+            company_id: value.company_id,
+            aggregation_kind: value.aggregation_kind,
+            faction_id: value.faction_id,
+            normalized_sector: value.normalized_sector,
+            independent_market_id: value.independent_market_id,
+            generation: value.generation,
+            display_name_key: value.display_name_key,
+            catalog_origin: value.catalog_origin,
+        }
+    }
+}
+
+impl From<CompanyIdentityBinaryJson> for CompanyIdentityJson {
+    fn from(value: CompanyIdentityBinaryJson) -> Self {
+        Self {
+            company_id: value.company_id,
+            aggregation_kind: value.aggregation_kind,
+            faction_id: value.faction_id,
+            normalized_sector: value.normalized_sector,
+            independent_market_id: value.independent_market_id,
+            generation: value.generation,
+            display_name_key: value.display_name_key,
+            catalog_origin: value.catalog_origin,
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct CompanyLifecycleStateBinaryJson {
+    identity: CompanyIdentityBinaryJson,
+    market_existence: MarketExistence,
+    observation_quality: ObservationQuality,
+    history_maturity: HistoryMaturity,
+    ownership_review: OwnershipReview,
+    instrument_lifecycle: InstrumentLifecycle,
+    listed: bool,
+    lifecycle_version: u64,
+    valid_observation_windows: u32,
+    consecutive_complete_present_scans: u32,
+    consecutive_complete_missing_scans: u32,
+    consecutive_rebirth_scans: u32,
+    consecutive_ownership_stable_scans: u32,
+    consecutive_below_delist_scans: u32,
+    last_valid_observation_game_day: i64,
+    last_source_observation_hash: Option<String>,
+    market_fingerprint_set_hash: String,
+    ownership_evidence_hash: String,
+    #[serde(
+        serialize_with = "serialize_rate_ppm",
+        deserialize_with = "deserialize_rate_ppm"
+    )]
+    coverage: RatePpm,
+    economic_flow_proxy: u64,
+    asset_proxy: u64,
+    covered_market_ids: Vec<String>,
+    market_observations: Vec<CompanyMarketObservationJson>,
+    missing_market_ids: Vec<String>,
+    blockers: Vec<CompanyLifecycleBlockerV1>,
+    policy_hash: String,
+    state_hash: String,
+}
+
+impl From<CompanyLifecycleStateJson> for CompanyLifecycleStateBinaryJson {
+    fn from(value: CompanyLifecycleStateJson) -> Self {
+        Self {
+            identity: value.identity.into(),
+            market_existence: value.market_existence,
+            observation_quality: value.observation_quality,
+            history_maturity: value.history_maturity,
+            ownership_review: value.ownership_review,
+            instrument_lifecycle: value.instrument_lifecycle,
+            listed: value.listed,
+            lifecycle_version: value.lifecycle_version,
+            valid_observation_windows: value.valid_observation_windows,
+            consecutive_complete_present_scans: value.consecutive_complete_present_scans,
+            consecutive_complete_missing_scans: value.consecutive_complete_missing_scans,
+            consecutive_rebirth_scans: value.consecutive_rebirth_scans,
+            consecutive_ownership_stable_scans: value.consecutive_ownership_stable_scans,
+            consecutive_below_delist_scans: value.consecutive_below_delist_scans,
+            last_valid_observation_game_day: value.last_valid_observation_game_day,
+            last_source_observation_hash: value.last_source_observation_hash,
+            market_fingerprint_set_hash: value.market_fingerprint_set_hash,
+            ownership_evidence_hash: value.ownership_evidence_hash,
+            coverage: value.coverage,
+            economic_flow_proxy: value.economic_flow_proxy,
+            asset_proxy: value.asset_proxy,
+            covered_market_ids: value.covered_market_ids,
+            market_observations: value.market_observations,
+            missing_market_ids: value.missing_market_ids,
+            blockers: value.blockers,
+            policy_hash: value.policy_hash,
+            state_hash: value.state_hash,
+        }
+    }
+}
+
+impl From<CompanyLifecycleStateBinaryJson> for CompanyLifecycleStateJson {
+    fn from(value: CompanyLifecycleStateBinaryJson) -> Self {
+        Self {
+            identity: value.identity.into(),
+            market_existence: value.market_existence,
+            observation_quality: value.observation_quality,
+            history_maturity: value.history_maturity,
+            ownership_review: value.ownership_review,
+            instrument_lifecycle: value.instrument_lifecycle,
+            listed: value.listed,
+            lifecycle_version: value.lifecycle_version,
+            valid_observation_windows: value.valid_observation_windows,
+            consecutive_complete_present_scans: value.consecutive_complete_present_scans,
+            consecutive_complete_missing_scans: value.consecutive_complete_missing_scans,
+            consecutive_rebirth_scans: value.consecutive_rebirth_scans,
+            consecutive_ownership_stable_scans: value.consecutive_ownership_stable_scans,
+            consecutive_below_delist_scans: value.consecutive_below_delist_scans,
+            last_valid_observation_game_day: value.last_valid_observation_game_day,
+            last_source_observation_hash: value.last_source_observation_hash,
+            market_fingerprint_set_hash: value.market_fingerprint_set_hash,
+            ownership_evidence_hash: value.ownership_evidence_hash,
+            coverage: value.coverage,
+            economic_flow_proxy: value.economic_flow_proxy,
+            asset_proxy: value.asset_proxy,
+            covered_market_ids: value.covered_market_ids,
+            market_observations: value.market_observations,
+            missing_market_ids: value.missing_market_ids,
+            blockers: value.blockers,
+            policy_hash: value.policy_hash,
+            state_hash: value.state_hash,
+        }
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct CompanyLifecycleEventBinaryJson {
+    event_id: String,
+    idempotency_key: String,
+    company_id: String,
+    before_state: Option<CompanyLifecycleStateBinaryJson>,
+    after_state: CompanyLifecycleStateBinaryJson,
+    game_day: u64,
+    source_observation_hash: String,
+    reason_code: CompanyLifecycleReasonCodeV1,
+    policy_hash: String,
+    event_hash: String,
+}
+
+impl From<CompanyLifecycleEventJson> for CompanyLifecycleEventBinaryJson {
+    fn from(value: CompanyLifecycleEventJson) -> Self {
+        Self {
+            event_id: value.event_id,
+            idempotency_key: value.idempotency_key,
+            company_id: value.company_id,
+            before_state: value.before_state.map(Into::into),
+            after_state: value.after_state.into(),
+            game_day: value.game_day,
+            source_observation_hash: value.source_observation_hash,
+            reason_code: value.reason_code,
+            policy_hash: value.policy_hash,
+            event_hash: value.event_hash,
+        }
+    }
+}
+
+impl From<CompanyLifecycleEventBinaryJson> for CompanyLifecycleEventJson {
+    fn from(value: CompanyLifecycleEventBinaryJson) -> Self {
+        Self {
+            event_id: value.event_id,
+            idempotency_key: value.idempotency_key,
+            company_id: value.company_id,
+            before_state: value.before_state.map(Into::into),
+            after_state: value.after_state.into(),
+            game_day: value.game_day,
+            source_observation_hash: value.source_observation_hash,
+            reason_code: value.reason_code,
+            policy_hash: value.policy_hash,
+            event_hash: value.event_hash,
         }
     }
 }

@@ -14,6 +14,7 @@ use sxb_market::decode_participant_market_context_v1;
 
 const SCHEMA_VERSION: u32 = 1;
 const REQUEST_DIAGNOSTIC: &str = "SXB-PARTICIPANT-DERIVED-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PARTICIPANT-DERIVED-CAPACITY";
 const CONTEXT_DIAGNOSTIC: &str = "SXB-PARTICIPANT-DERIVED-CONTEXT";
 
@@ -139,6 +140,33 @@ impl From<ParticipantFlowMetricsV1> for FlowMetricsView {
     }
 }
 
+fn project_typed(request: DerivedTickRequest) -> DerivedTickResponse {
+    let serialize = |value: DerivedTickResponse| value;
+    let Some(PresentNullable(payload)) = request.participant_context_payload else {
+        return serialize(DerivedTickResponse::invalid(REQUEST_DIAGNOSTIC));
+    };
+    let Some(payload) = payload else {
+        return serialize(DerivedTickResponse::unavailable());
+    };
+    let context = match decode_participant_market_context_v1(&payload) {
+        Ok(context) => context,
+        Err(_) => return serialize(DerivedTickResponse::invalid(CONTEXT_DIAGNOSTIC)),
+    };
+    let context = ParticipantDerivedTickContextFactV1::from_market_context(&context);
+    match project_participant_derived_tick(
+        &context,
+        &request.market_base_snapshot_hash,
+        &request.previous_liquidity_snapshot_hash,
+        request.synthetic_activity_units,
+        request.tick,
+    ) {
+        Ok(Some(result)) => serialize(DerivedTickResponse::projected(result.into())),
+        Ok(None) => serialize(DerivedTickResponse::unavailable()),
+        Err(error) => serialize(DerivedTickResponse::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(DerivedTickResponse::invalid(CAPACITY_DIAGNOSTIC));
@@ -171,11 +199,19 @@ pub(crate) fn project_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: DerivedTickResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PARTICIPANT-DERIVED-SERIALIZE\",\"result\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_derived_tick.rs
+#[path = "wire_generated/live_runtime_participant_derived_tick.rs"]
+mod _sxb_wire_generated_live_runtime_participant_derived_tick;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_derived_tick::*;
+// @sxb-wire-bindings-end live_runtime_participant_derived_tick.rs
 
 #[cfg(test)]
 mod tests {

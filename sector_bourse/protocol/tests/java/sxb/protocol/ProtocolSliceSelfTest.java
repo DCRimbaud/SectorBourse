@@ -19,9 +19,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
 public final class ProtocolSliceSelfTest {
-  private static final int ABI_VERSION = 1;
+  private static final int ABI_VERSION = 40;
   private static final int CORE_VERSION = 1;
-  private static final String BUILD_ID = "wp3-protocol-spike-v1";
+  private static final String BUILD_ID = "sector-bourse-core-0.1.0-protocol-v1";
   private static final int SCHEMA_VERSION = 1;
   private static final int MIN_SUPPORTED_SCHEMA_VERSION = 1;
   private static final int MAX_SUPPORTED_SCHEMA_VERSION = 1;

@@ -17,9 +17,11 @@
 //! 最近修改：2026-12-18
 //! SXB-RUST-FILE-HEADER:END
 use super::read_view::{fills_view, realized_pnl_view, FillSummary, RealizedPnlView};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
 use super::{
-    attach_observation, checked_local_tick, checked_long, fence, guarded, parse_request,
-    reservation_view, run_handle, LiveFailure, LiveHandleResponse, Observation, ReservationView,
+    checked_local_tick, checked_long, fence, reservation_view, run_handle, LiveFailure,
+    Observation, ReservationView,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,7 +59,7 @@ pub(super) struct LifecycleMarketRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AccountSnapshotResult {
+pub(super) struct AccountSnapshotResult {
     account_id: String,
     cash: CashBucketsView,
     positions: Vec<AccountPositionView>,
@@ -168,6 +170,37 @@ struct LifecycleTerminalStatusView {
     settled: bool,
 }
 
+pub(crate) fn account_snapshot_live_typed(
+    handle_id: u64,
+    request: AccountSnapshotRequest,
+) -> Result<(Observation, &'static str, AccountSnapshotResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        if !entry
+            .committed
+            .runtime
+            .account_ids()
+            .contains(&request.account_id)
+        {
+            return Err(read_failure("SXB-LIVE-ACCOUNT-UNKNOWN", &observation));
+        }
+        let result = build_result(
+            &entry.committed.runtime,
+            entry.committed.market.view(),
+            &request,
+            &observation,
+        )?;
+        Ok((observation, "ACCOUNT_SNAPSHOT", result))
+    })
+}
+
+#[cfg(test)]
 pub(super) fn account_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -266,24 +299,20 @@ fn build_result(
     })
 }
 
-pub(super) fn committed_account_json(
+pub(super) fn committed_account_result(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
     market: LiveMarketViewV1<'_>,
     account_id: &str,
     lifecycle_markets: Vec<LifecycleMarketRequest>,
     observation: &Observation,
-) -> Result<serde_json::Value, LiveFailure> {
+) -> Result<AccountSnapshotResult, LiveFailure> {
     let request = AccountSnapshotRequest {
         expected_generation: observation.generation.clone(),
         expected_sequence: observation.sequence,
         account_id: account_id.to_owned(),
         lifecycle_markets,
     };
-    let result = build_result(runtime, market, &request, observation)?;
-    serde_json::to_value(result).map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-ACCOUNT-SERIALIZE", observation.clone())
-            .diagnostic_with(error.to_string())
-    })
+    build_result(runtime, market, &request, observation)
 }
 
 fn lifecycle_terminal_statuses(
@@ -731,3 +760,10 @@ fn positions_view(
 fn read_failure(code: &'static str, observation: &Observation) -> LiveFailure {
     LiveFailure::with_observation(code, observation.clone())
 }
+
+// @sxb-wire-bindings-begin live_runtime_account_snapshot.rs
+#[path = "wire_generated/live_runtime_account_snapshot.rs"]
+mod _sxb_wire_generated_live_runtime_account_snapshot;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_account_snapshot::*;
+// @sxb-wire-bindings-end live_runtime_account_snapshot.rs

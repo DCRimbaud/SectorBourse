@@ -20,6 +20,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 
 use crate::dividend::{
     DividendActionStatusV1, DividendActionV1, DividendClaimV1, DividendEntitlementDirectionV1,
@@ -37,7 +41,38 @@ pub fn encode_dividend_runtime_snapshot(
     owner: &DividendRuntimeOwnerV1,
 ) -> Result<String, DividendRuntimeError> {
     owner.validate()?;
-    let document = DividendRuntimeDocument {
+    let document = dividend_runtime_document(owner);
+    serde_json::to_string(&document).map_err(|failure| {
+        DividendRuntimeError::new(
+            DividendRuntimeErrorCodeV1::CanonicalEncoding,
+            "dividendRuntimeSnapshot",
+            format!("dividend runtime encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 把分红运行时编码为版本化二进制快照。
+pub fn encode_dividend_runtime_snapshot_binary(
+    owner: &DividendRuntimeOwnerV1,
+) -> Result<Vec<u8>, DividendRuntimeError> {
+    owner.validate()?;
+    let document = dividend_runtime_document(owner);
+    encode_binary_snapshot(
+        BinarySnapshotKind::DividendRuntime,
+        &document,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        DividendRuntimeError::new(
+            DividendRuntimeErrorCodeV1::CanonicalEncoding,
+            "dividendRuntimeSnapshot",
+            format!("dividend runtime binary encoding failed: {failure}"),
+        )
+    })
+}
+
+fn dividend_runtime_document(owner: &DividendRuntimeOwnerV1) -> DividendRuntimeDocument<'_> {
+    DividendRuntimeDocument {
         schema_version: owner.schema_version(),
         runtime_id: owner.runtime_id(),
         service_day: owner.service_day(),
@@ -73,14 +108,7 @@ pub fn encode_dividend_runtime_snapshot(
                 .collect(),
         ),
         state_hash: owner.state_hash(),
-    };
-    serde_json::to_string(&document).map_err(|failure| {
-        DividendRuntimeError::new(
-            DividendRuntimeErrorCodeV1::CanonicalEncoding,
-            "dividendRuntimeSnapshot",
-            format!("dividend runtime encoding failed: {failure}"),
-        )
-    })
+    }
 }
 
 /// 解码分红 runtime 快照。
@@ -93,6 +121,51 @@ pub fn decode_dividend_runtime_snapshot(
     let document: DividendRuntimeDecodeDto = serde_json::from_str(source).map_err(|failure| {
         non_canonical(format!("dividend runtime JSON decoding failed: {failure}"))
     })?;
+    let is_legacy = validate_dividend_runtime_header(&document)?;
+    if is_legacy {
+        let canonical_legacy = serde_json::to_string(&document).map_err(|failure| {
+            non_canonical(format!(
+                "legacy dividend runtime snapshot serialization failed: {failure}"
+            ))
+        })?;
+        if canonical_legacy != source {
+            return Err(non_canonical(
+                "legacy dividend runtime snapshot is not in canonical byte form",
+            ));
+        }
+    }
+    let owner = rebuild_dividend_runtime_document(document, is_legacy)?;
+    if !is_legacy && encode_dividend_runtime_snapshot(&owner)? != source {
+        return Err(non_canonical(
+            "dividend runtime snapshot is not in canonical byte form",
+        ));
+    }
+    Ok(owner)
+}
+
+/// 严格解码版本化二进制分红运行时快照。
+pub fn decode_dividend_runtime_snapshot_binary(
+    source: &[u8],
+) -> Result<DividendRuntimeOwnerV1, DividendRuntimeError> {
+    let document: DividendRuntimeDecodeDto = decode_binary_snapshot(
+        BinarySnapshotKind::DividendRuntime,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        DividendRuntimeError::new(
+            DividendRuntimeErrorCodeV1::CorruptedSnapshot,
+            "dividendRuntimeSnapshot",
+            format!("dividend runtime binary decoding failed: {failure}"),
+        )
+    })?;
+    let is_legacy = validate_dividend_runtime_header(&document)?;
+    rebuild_dividend_runtime_document(document, is_legacy)
+}
+
+fn validate_dividend_runtime_header(
+    document: &DividendRuntimeDecodeDto,
+) -> Result<bool, DividendRuntimeError> {
     let is_legacy = document.schema_version == LEGACY_DIVIDEND_RUNTIME_SCHEMA_VERSION;
     if document.schema_version != DIVIDEND_RUNTIME_SCHEMA_VERSION && !is_legacy {
         return Err(DividendRuntimeError::new(
@@ -111,18 +184,13 @@ pub fn decode_dividend_runtime_snapshot(
             "current dividend runtime snapshot requires domainClaims",
         ));
     }
-    if is_legacy {
-        let canonical_legacy = serde_json::to_string(&document).map_err(|failure| {
-            non_canonical(format!(
-                "legacy dividend runtime snapshot serialization failed: {failure}"
-            ))
-        })?;
-        if canonical_legacy != source {
-            return Err(non_canonical(
-                "legacy dividend runtime snapshot is not in canonical byte form",
-            ));
-        }
-    }
+    Ok(is_legacy)
+}
+
+fn rebuild_dividend_runtime_document(
+    document: DividendRuntimeDecodeDto,
+    is_legacy: bool,
+) -> Result<DividendRuntimeOwnerV1, DividendRuntimeError> {
     let registry = decode_registry(document.actions, document.claims)?;
     let record_receipts = decode_record_receipts(document.record_receipts)?;
     let payment_receipts = decode_payment_receipts(document.payment_receipts)?;
@@ -143,7 +211,7 @@ pub fn decode_dividend_runtime_snapshot(
             .domain_claims
             .ok_or_else(|| non_canonical("current dividend runtime requires domainClaims"))?,
     )?;
-    let owner = DividendRuntimeOwnerV1::from_parts(
+    DividendRuntimeOwnerV1::from_parts(
         document.schema_version,
         document.runtime_id,
         registry,
@@ -154,13 +222,7 @@ pub fn decode_dividend_runtime_snapshot(
         payment_receipts,
         domain_claims,
         document.state_hash,
-    )?;
-    if encode_dividend_runtime_snapshot(&owner)? != source {
-        return Err(non_canonical(
-            "dividend runtime snapshot is not in canonical byte form",
-        ));
-    }
-    Ok(owner)
+    )
 }
 
 #[derive(Serialize)]

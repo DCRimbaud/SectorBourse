@@ -13,21 +13,29 @@
 //! 最近修改：2026-12-23
 //! SXB-RUST-FILE-HEADER:END
 
+#[cfg(test)]
 use serde::de::{DeserializeSeed, MapAccess, Visitor};
+#[cfg(test)]
 use serde::{Deserialize, Deserializer};
+#[cfg(test)]
 use serde_json::value::RawValue;
+#[cfg(test)]
 use std::borrow::Cow;
 use std::cell::RefCell;
+#[cfg(test)]
 use std::collections::HashSet;
 use std::fmt;
 use sxb_operation_context::{AttemptId, IncidentId, OperationContextV1, OperationId, Origin};
+use sxb_protocol::generated::sxb::protocol as wire;
 
 pub(crate) const OPERATION_CONTEXT_SCHEMA_VERSION: u32 = 1;
 pub(crate) const REQUEST_DIAGNOSTIC: &str = "SXB-LIVE-OPERATION-CONTEXT-REQUEST";
 pub(crate) const VERSION_DIAGNOSTIC: &str = "SXB-LIVE-OPERATION-CONTEXT-VERSION";
 pub(crate) const ATTEMPT_DIAGNOSTIC: &str = "SXB-LIVE-OPERATION-CONTEXT-ATTEMPT";
 
+#[cfg(test)]
 const CONTEXT_MARKER: &str = "\"operationContext\"";
+#[cfg(test)]
 const DIAGNOSTICS_HANDLE_MARKER: &str = "\"diagnosticSessionHandleId\"";
 const REQUEST_INCIDENT_CODE: &str = "SXB-LIVE-REQUEST";
 
@@ -76,6 +84,55 @@ impl OperationIdentity {
         })
     }
 
+    pub(crate) fn from_wire(
+        source: &wire::OperationContextV1T,
+    ) -> Result<Self, OperationContextRequestError> {
+        if source.schema_version != OPERATION_CONTEXT_SCHEMA_VERSION {
+            return Err(OperationContextRequestError::new(
+                VERSION_DIAGNOSTIC,
+                "operationContext schemaVersion is unsupported",
+            ));
+        }
+        let origin_name = source.origin.variant_name().ok_or_else(|| {
+            OperationContextRequestError::new(
+                REQUEST_DIAGNOSTIC,
+                "operationContext origin is invalid",
+            )
+        })?;
+        let origin = Origin::parse(origin_name).map_err(|_| {
+            OperationContextRequestError::new(
+                REQUEST_DIAGNOSTIC,
+                "operationContext origin is invalid",
+            )
+        })?;
+        let operation_id = source.operation_id.as_deref().ok_or_else(|| {
+            OperationContextRequestError::new(
+                REQUEST_DIAGNOSTIC,
+                "operationContext operationId is missing",
+            )
+        })?;
+        let attempt_id = source.attempt_id.as_deref().ok_or_else(|| {
+            OperationContextRequestError::new(
+                REQUEST_DIAGNOSTIC,
+                "operationContext attemptId is missing",
+            )
+        })?;
+        let attempt_id = AttemptId::parse(attempt_id).map_err(|_| {
+            OperationContextRequestError::new(
+                REQUEST_DIAGNOSTIC,
+                "operationContext attemptId is invalid",
+            )
+        })?;
+        let identity = Self::from_parts(origin, operation_id, source.attempt_number)?;
+        if identity.attempt_id != attempt_id {
+            return Err(OperationContextRequestError::new(
+                ATTEMPT_DIAGNOSTIC,
+                "operationContext attemptId does not match operationId and attemptNumber",
+            ));
+        }
+        Ok(identity)
+    }
+
     pub(crate) fn operation_id(&self) -> &OperationId {
         &self.operation_id
     }
@@ -95,6 +152,23 @@ impl OperationIdentity {
     }
 }
 
+pub(crate) fn operation_context_view_to_wire(
+    source: &OperationContextView,
+) -> wire::OperationContextV1T {
+    let mut output = wire::OperationContextV1T::default();
+    output.schema_version = source.schema_version;
+    output.origin = wire::OperationOrigin::ENUM_VALUES
+        .iter()
+        .copied()
+        .find(|value| value.variant_name() == Some(source.origin))
+        .unwrap_or(wire::OperationOrigin::UNSPECIFIED);
+    output.operation_id = Some(source.operation_id.clone());
+    output.attempt_number = source.attempt_number;
+    output.attempt_id = Some(source.attempt_id.clone());
+    output.incident_id = Some(source.incident_id.clone());
+    output
+}
+
 /// 响应与后续边界记录共享的完整上下文视图。
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -109,6 +183,7 @@ pub(crate) struct OperationContextView {
 
 /// 请求解析结果；`context` 为空表示旧客户端兼容请求，`payload` 保持原请求内容。
 #[derive(Debug)]
+#[cfg(test)]
 pub(crate) struct ExtractedOperationRequest<'a> {
     pub(crate) context: Option<OperationIdentity>,
     pub(crate) diagnostics_handle_id: Option<u64>,
@@ -170,6 +245,7 @@ pub(crate) fn current_response_view(result_code: &str) -> Option<OperationContex
 }
 
 /// 解析并从顶层对象移除 `operationContext`，其余字段按原始 JSON 值保留。
+#[cfg(test)]
 pub(crate) fn extract_request<'a>(
     source: &'a str,
 ) -> Result<ExtractedOperationRequest<'a>, OperationContextRequestError> {
@@ -232,6 +308,7 @@ pub(crate) fn extract_request<'a>(
     })
 }
 
+#[cfg(test)]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct WireOperationContextV1 {
@@ -242,6 +319,7 @@ struct WireOperationContextV1 {
     attempt_id: String,
 }
 
+#[cfg(test)]
 fn validate(
     wire: WireOperationContextV1,
 ) -> Result<OperationIdentity, OperationContextRequestError> {
@@ -276,6 +354,7 @@ fn validate(
     Ok(identity)
 }
 
+#[cfg(test)]
 struct ParsedMembers {
     retained: Vec<(String, Box<RawValue>)>,
     context: Option<Box<RawValue>>,
@@ -283,6 +362,7 @@ struct ParsedMembers {
     duplicate: bool,
 }
 
+#[cfg(test)]
 fn parse_top_level_object(source: &str) -> Result<ParsedMembers, serde_json::Error> {
     let mut deserializer = serde_json::Deserializer::from_str(source);
     let parsed = TopLevelSeed.deserialize(&mut deserializer)?;
@@ -290,8 +370,10 @@ fn parse_top_level_object(source: &str) -> Result<ParsedMembers, serde_json::Err
     Ok(parsed)
 }
 
+#[cfg(test)]
 struct TopLevelSeed;
 
+#[cfg(test)]
 impl<'de> DeserializeSeed<'de> for TopLevelSeed {
     type Value = ParsedMembers;
 
@@ -303,8 +385,10 @@ impl<'de> DeserializeSeed<'de> for TopLevelSeed {
     }
 }
 
+#[cfg(test)]
 struct TopLevelVisitor;
 
+#[cfg(test)]
 impl<'de> Visitor<'de> for TopLevelVisitor {
     type Value = ParsedMembers;
 
@@ -351,6 +435,7 @@ impl<'de> Visitor<'de> for TopLevelVisitor {
     }
 }
 
+#[cfg(test)]
 fn reconstruct_payload(members: &[(String, Box<RawValue>)]) -> String {
     if members.is_empty() {
         return "{}".to_owned();
@@ -369,6 +454,13 @@ fn reconstruct_payload(members: &[(String, Box<RawValue>)]) -> String {
     output.push('}');
     output
 }
+
+// @sxb-wire-bindings-begin live_runtime_operation_context.rs
+#[path = "wire_generated/live_runtime_operation_context.rs"]
+mod _sxb_wire_generated_live_runtime_operation_context;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_operation_context::*;
+// @sxb-wire-bindings-end live_runtime_operation_context.rs
 
 #[cfg(test)]
 mod tests {

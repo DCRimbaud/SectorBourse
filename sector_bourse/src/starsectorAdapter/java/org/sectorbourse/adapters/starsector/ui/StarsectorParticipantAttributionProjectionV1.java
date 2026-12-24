@@ -1,321 +1,192 @@
 /*
- * 职责：把已提交参与者上下文转发给无状态 Rust ABI65，并严格解析不可变归因视图。
- * 边界：只序列化原始字段、解析协议和映射 DTO，不筛选活动来源、不排序、不计算加权压力。
+ * 职责：把已提交参与者上下文转发给无状态 Rust ABI65 typed 操作，并消费不可变归因视图。
+ * 边界：只映射原始字段、校验生成结果和映射 DTO，不筛选活动来源、不排序、不计算加权压力。
  * 失败语义：原生调用或畸形协议直接失败，禁止在本地重算排序、取整或返回部分视图。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.contracts.market.ParticipantOpenInput;
 import org.sectorbourse.contracts.participant.ConflictAdaptationStateV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
 import org.sectorbourse.contracts.participant.ParticipantMarketContextV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp065ProjectParticipantAttributionRequestV1T;
+import sxb.protocol.SxbParticipantAttributionModelViewV1T;
+import sxb.protocol.SxbParticipantAttributionSignalRequestV1T;
+import sxb.protocol.SxbParticipantAttributionSourceViewV1T;
 
 /** 参与者市场归因投影的 Starsector Rust 端口。 */
 final class StarsectorParticipantAttributionProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
   private static final int EXPIRES_AFTER_DAYS_MAX = 30;
-
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList("schemaVersion", "status", "model", "diagnosticCode")));
-
-  private static final Set<String> MODEL_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "instrumentId",
-                  "gameDay",
-                  "retailFlowPpm",
-                  "institutionFlowPpm",
-                  "factionFlowPpm",
-                  "retailParticipationPpm",
-                  "institutionParticipationPpm",
-                  "factionParticipationPpm",
-                  "externalFlowPressureBps",
-                  "attentionPpm",
-                  "liquidityStressPpm",
-                  "borrowSupplyHintUnits",
-                  "retailSentimentPpm",
-                  "institutionValuationGapPpm",
-                  "institutionTargetExposurePpm",
-                  "factionStrategicPressureBps",
-                  "warIntensityPpm",
-                  "expectedWarRiskBps",
-                  "warAdaptationPpm",
-                  "warFatiguePpm",
-                  "materialDamageSurpriseBps",
-                  "activeSourceCount",
-                  "sources")));
-
-  private static final Set<String> SOURCE_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "kind",
-                  "sourceDay",
-                  "marketId",
-                  "relatedCommodityId",
-                  "pressureDeltaBps",
-                  "effectivePressureDeltaBps",
-                  "attentionDeltaPpm",
-                  "sourceWeightPpm",
-                  "expiresAfterDays")));
 
   static final StarsectorParticipantAttributionProjectionV1 INSTANCE =
       new StarsectorParticipantAttributionProjectionV1(
-          SectorBourseNativeBridge::projectParticipantAttribution);
+          StarsectorParticipantAttributionProjectionV1::invokeTyped);
 
-  private final UnaryOperator<String> nativeCall;
+  private final Function<
+          SxbOp065ProjectParticipantAttributionRequestV1T, SxbParticipantAttributionModelViewV1T>
+      nativeCall;
 
-  StarsectorParticipantAttributionProjectionV1(UnaryOperator<String> nativeCall) {
+  StarsectorParticipantAttributionProjectionV1(
+      Function<
+              SxbOp065ProjectParticipantAttributionRequestV1T,
+              SxbParticipantAttributionModelViewV1T>
+          nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
   ViewV1 project(ParticipantMarketContextV1 context, long gameDay) {
     Objects.requireNonNull(context, "context");
-    return parseResponse(nativeCall.apply(requestJson(context, gameDay)));
+    return validate(nativeCall.apply(request(context, gameDay)));
   }
 
-  static String requestJson(ParticipantMarketContextV1 context, long gameDay) {
+  static SxbOp065ProjectParticipantAttributionRequestV1T request(
+      ParticipantMarketContextV1 context, long gameDay) {
     Objects.requireNonNull(context, "context");
     ParticipantOpenInput open = context.openInput();
     ParticipantFlowStateV1 flow = context.flowState();
     ConflictAdaptationStateV1 conflict = context.conflictState();
-    StringBuilder request =
-        new StringBuilder(1_024)
-            .append("{\"instrumentId\":")
-            .append(quoted(open.instrumentId()))
-            .append(",\"gameDay\":")
-            .append(gameDay)
-            .append(",\"retailFlowPpm\":")
-            .append(open.retailActivityDeltaPpm().ppm())
-            .append(",\"institutionFlowPpm\":")
-            .append(open.institutionActivityDeltaPpm().ppm())
-            .append(",\"factionFlowPpm\":")
-            .append(open.factionActivityDeltaPpm().ppm())
-            .append(",\"retailParticipationPpm\":")
-            .append(open.retailParticipationPpm().ppm())
-            .append(",\"institutionParticipationPpm\":")
-            .append(open.institutionParticipationPpm().ppm())
-            .append(",\"factionParticipationPpm\":")
-            .append(open.factionParticipationPpm().ppm())
-            .append(",\"externalFlowPressureBps\":")
-            .append(open.externalFlowPressureBps().minorUnits())
-            .append(",\"attentionPpm\":")
-            .append(open.attentionPpm().ppm())
-            .append(",\"liquidityStressPpm\":")
-            .append(open.liquidityStressPpm().ppm())
-            .append(",\"borrowSupplyHintUnits\":")
-            .append(open.borrowSupplyHintUnits().units())
-            .append(",\"retailSentimentPpm\":")
-            .append(flow.retailSentimentPpm().ppm())
-            .append(",\"institutionValuationGapPpm\":")
-            .append(flow.institutionValuationGapPpm().ppm())
-            .append(",\"institutionTargetExposurePpm\":")
-            .append(flow.institutionTargetExposurePpm().ppm())
-            .append(",\"factionStrategicPressureBps\":")
-            .append(flow.factionStrategicPressureBps().minorUnits())
-            .append(",\"warIntensityPpm\":")
-            .append(conflict.warIntensityPpm().ppm())
-            .append(",\"expectedWarRiskBps\":")
-            .append(conflict.expectedWarRiskBps().minorUnits())
-            .append(",\"warAdaptationPpm\":")
-            .append(conflict.warAdaptationPpm().ppm())
-            .append(",\"warFatiguePpm\":")
-            .append(conflict.warFatiguePpm().ppm())
-            .append(",\"materialDamageSurpriseBps\":")
-            .append(conflict.materialDamageSurpriseBps().minorUnits())
-            .append(",\"sourceSignals\":[");
     List<PublicMarketSignalV1> signals = context.sourceSignals();
+    SxbParticipantAttributionSignalRequestV1T[] signalValues =
+        new SxbParticipantAttributionSignalRequestV1T[signals.size()];
     for (int index = 0; index < signals.size(); index++) {
-      if (index > 0) {
-        request.append(',');
-      }
-      appendSignal(request, signals.get(index));
+      PublicMarketSignalV1 signal = signals.get(index);
+      SxbParticipantAttributionSignalRequestV1T target =
+          new SxbParticipantAttributionSignalRequestV1T();
+      target.setKind(signal.kind().name());
+      target.setSourceDay(signal.sourceDay());
+      target.setMarketId(signal.marketId());
+      target.setRelatedCommodityId(signal.relatedCommodityId().orElse(null));
+      target.setPressureDeltaBps(signal.pressureDeltaBps().minorUnits());
+      target.setAttentionDeltaPpm(signal.attentionDeltaPpm().ppm());
+      target.setSourceWeightPpm(signal.sourceWeightPpm().ppm());
+      target.setExpiresAfterDays(signal.expiresAfterDays());
+      target.setSourceHash(signal.sourceHash());
+      signalValues[index] = target;
     }
-    return request.append("]}").toString();
+    SxbOp065ProjectParticipantAttributionRequestV1T request =
+        new SxbOp065ProjectParticipantAttributionRequestV1T();
+    request.setInstrumentId(open.instrumentId());
+    request.setGameDay(gameDay);
+    request.setRetailFlowPpm(open.retailActivityDeltaPpm().ppm());
+    request.setInstitutionFlowPpm(open.institutionActivityDeltaPpm().ppm());
+    request.setFactionFlowPpm(open.factionActivityDeltaPpm().ppm());
+    request.setRetailParticipationPpm(open.retailParticipationPpm().ppm());
+    request.setInstitutionParticipationPpm(open.institutionParticipationPpm().ppm());
+    request.setFactionParticipationPpm(open.factionParticipationPpm().ppm());
+    request.setExternalFlowPressureBps(open.externalFlowPressureBps().minorUnits());
+    request.setAttentionPpm(open.attentionPpm().ppm());
+    request.setLiquidityStressPpm(open.liquidityStressPpm().ppm());
+    request.setBorrowSupplyHintUnits(open.borrowSupplyHintUnits().units());
+    request.setRetailSentimentPpm(flow.retailSentimentPpm().ppm());
+    request.setInstitutionValuationGapPpm(flow.institutionValuationGapPpm().ppm());
+    request.setInstitutionTargetExposurePpm(flow.institutionTargetExposurePpm().ppm());
+    request.setFactionStrategicPressureBps(flow.factionStrategicPressureBps().minorUnits());
+    request.setWarIntensityPpm(conflict.warIntensityPpm().ppm());
+    request.setExpectedWarRiskBps(conflict.expectedWarRiskBps().minorUnits());
+    request.setWarAdaptationPpm(conflict.warAdaptationPpm().ppm());
+    request.setWarFatiguePpm(conflict.warFatiguePpm().ppm());
+    request.setMaterialDamageSurpriseBps(conflict.materialDamageSurpriseBps().minorUnits());
+    request.setSourceSignals(signalValues);
+    return request;
   }
 
-  private static void appendSignal(StringBuilder request, PublicMarketSignalV1 signal) {
-    request
-        .append("{\"kind\":")
-        .append(quoted(signal.kind().name()))
-        .append(",\"sourceDay\":")
-        .append(signal.sourceDay())
-        .append(",\"marketId\":")
-        .append(quoted(signal.marketId()))
-        .append(",\"relatedCommodityId\":")
-        .append(
-            signal.relatedCommodityId().isPresent()
-                ? quoted(signal.relatedCommodityId().get())
-                : "null")
-        .append(",\"pressureDeltaBps\":")
-        .append(signal.pressureDeltaBps().minorUnits())
-        .append(",\"attentionDeltaPpm\":")
-        .append(signal.attentionDeltaPpm().ppm())
-        .append(",\"sourceWeightPpm\":")
-        .append(signal.sourceWeightPpm().ppm())
-        .append(",\"expiresAfterDays\":")
-        .append(signal.expiresAfterDays())
-        .append(",\"sourceHash\":")
-        .append(quoted(signal.sourceHash()))
-        .append('}');
-  }
-
-  static ViewV1 parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("participant attribution response is null");
+  static ViewV1 validate(SxbParticipantAttributionModelViewV1T model) {
+    if (model == null) {
+      throw new IllegalStateException("participant attribution model is null");
     }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "participant attribution response is not strict JSON", failure);
+    String instrumentId = requiredNonEmptyString(model.getInstrumentId(), "instrumentId");
+    long gameDay = requiredNonNegativeLong(model.getGameDay(), "gameDay");
+    long activeSourceCount =
+        requiredNonNegativeLong(model.getActiveSourceCount(), "activeSourceCount");
+    SxbParticipantAttributionSourceViewV1T[] rawSources = model.getSources();
+    if (rawSources == null) {
+      throw new IllegalStateException("participant attribution sources are missing");
     }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("participant attribution response fields are not canonical");
+    List<SourceV1> sources = new ArrayList<SourceV1>(rawSources.length);
+    for (SxbParticipantAttributionSourceViewV1T rawSource : rawSources) {
+      sources.add(validateSource(rawSource));
     }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("participant attribution response schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    Object model = root.get("model");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty() || model != null) {
-        throw new IllegalStateException("participant attribution failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if (!"PROJECTED".equals(status) || diagnostic != null || !(model instanceof Map)) {
-      throw new IllegalStateException("participant attribution success payload is inconsistent");
-    }
-    return parseModel(copyObject(model, "model"));
-  }
-
-  private static ViewV1 parseModel(Map<String, Object> model) {
-    if (!model.keySet().equals(MODEL_FIELDS)) {
-      throw new IllegalStateException("participant attribution model fields are not canonical");
-    }
-    String instrumentId = requiredNonEmptyString(model, "instrumentId");
-    long gameDay = requiredNonNegativeLong(model, "gameDay");
-    long activeSourceCount = requiredNonNegativeLong(model, "activeSourceCount");
-    Object rawSources = model.get("sources");
-    if (!(rawSources instanceof List)) {
-      throw new IllegalStateException("participant attribution sources are not a list");
-    }
-    List<SourceV1> sources = new ArrayList<SourceV1>();
-    for (Object rawSource : (List<?>) rawSources) {
-      sources.add(parseSource(copyObject(rawSource, "source")));
-    }
-    if (activeSourceCount < sources.size()) {
+    if (activeSourceCount < rawSources.length) {
       throw new IllegalStateException(
           "participant attribution active count is smaller than visible sources");
     }
     return new ViewV1(
         instrumentId,
         gameDay,
-        requiredLong(model, "retailFlowPpm"),
-        requiredLong(model, "institutionFlowPpm"),
-        requiredLong(model, "factionFlowPpm"),
-        requiredLong(model, "retailParticipationPpm"),
-        requiredLong(model, "institutionParticipationPpm"),
-        requiredLong(model, "factionParticipationPpm"),
-        requiredLong(model, "externalFlowPressureBps"),
-        requiredLong(model, "attentionPpm"),
-        requiredLong(model, "liquidityStressPpm"),
-        requiredNonNegativeLong(model, "borrowSupplyHintUnits"),
-        requiredLong(model, "retailSentimentPpm"),
-        requiredLong(model, "institutionValuationGapPpm"),
-        requiredLong(model, "institutionTargetExposurePpm"),
-        requiredLong(model, "factionStrategicPressureBps"),
-        requiredLong(model, "warIntensityPpm"),
-        requiredNonNegativeLong(model, "expectedWarRiskBps"),
-        requiredLong(model, "warAdaptationPpm"),
-        requiredLong(model, "warFatiguePpm"),
-        requiredNonNegativeLong(model, "materialDamageSurpriseBps"),
+        model.getRetailFlowPpm(),
+        model.getInstitutionFlowPpm(),
+        model.getFactionFlowPpm(),
+        model.getRetailParticipationPpm(),
+        model.getInstitutionParticipationPpm(),
+        model.getFactionParticipationPpm(),
+        model.getExternalFlowPressureBps(),
+        model.getAttentionPpm(),
+        model.getLiquidityStressPpm(),
+        model.getBorrowSupplyHintUnits(),
+        model.getRetailSentimentPpm(),
+        model.getInstitutionValuationGapPpm(),
+        model.getInstitutionTargetExposurePpm(),
+        model.getFactionStrategicPressureBps(),
+        model.getWarIntensityPpm(),
+        model.getExpectedWarRiskBps(),
+        model.getWarAdaptationPpm(),
+        model.getWarFatiguePpm(),
+        model.getMaterialDamageSurpriseBps(),
         activeSourceCount,
         sources);
   }
 
-  private static SourceV1 parseSource(Map<String, Object> source) {
-    if (!source.keySet().equals(SOURCE_FIELDS)) {
-      throw new IllegalStateException("participant attribution source fields are not canonical");
+  private static SourceV1 validateSource(SxbParticipantAttributionSourceViewV1T source) {
+    if (source == null) {
+      throw new IllegalStateException("participant attribution source is null");
     }
-    String kindText = requiredNonEmptyString(source, "kind");
+    String kindText = requiredNonEmptyString(source.getKind(), "kind");
     PublicMarketSignalKindV1 kind;
     try {
       kind = PublicMarketSignalKindV1.valueOf(kindText);
     } catch (IllegalArgumentException failure) {
       throw new IllegalStateException("participant attribution source kind is unknown", failure);
     }
-    Object related = source.get("relatedCommodityId");
+    String related = source.getRelatedCommodityId();
     String relatedCommodityId;
     if (related == null) {
       relatedCommodityId = "";
-    } else if (related instanceof String && !((String) related).isEmpty()) {
-      relatedCommodityId = (String) related;
+    } else if (!related.isEmpty()) {
+      relatedCommodityId = related;
     } else {
       throw new IllegalStateException("participant attribution related commodity id is malformed");
     }
-    long expiresAfterDays = requiredLong(source, "expiresAfterDays");
+    long expiresAfterDays = source.getExpiresAfterDays();
     if (expiresAfterDays < 0L || expiresAfterDays > EXPIRES_AFTER_DAYS_MAX) {
       throw new IllegalStateException("participant attribution expiry is outside supported range");
     }
     return new SourceV1(
         kind,
-        requiredNonNegativeLong(source, "sourceDay"),
-        requiredNonEmptyString(source, "marketId"),
+        requiredNonNegativeLong(source.getSourceDay(), "sourceDay"),
+        requiredNonEmptyString(source.getMarketId(), "marketId"),
         relatedCommodityId,
-        requiredLong(source, "pressureDeltaBps"),
-        requiredLong(source, "effectivePressureDeltaBps"),
-        requiredLong(source, "attentionDeltaPpm"),
-        requiredLong(source, "sourceWeightPpm"),
+        source.getPressureDeltaBps(),
+        source.getEffectivePressureDeltaBps(),
+        source.getAttentionDeltaPpm(),
+        source.getSourceWeightPpm(),
         (int) expiresAfterDays);
   }
 
-  private static Map<String, Object> copyObject(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException("participant attribution " + label + " is not an object");
-    }
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    for (Map.Entry<?, ?> entry : ((Map<?, ?>) value).entrySet()) {
-      if (!(entry.getKey() instanceof String)) {
-        throw new IllegalStateException(
-            "participant attribution " + label + " contains a non-string key");
-      }
-      result.put((String) entry.getKey(), entry.getValue());
-    }
-    return result;
-  }
-
-  private static long requiredLong(Map<String, Object> object, String field) {
-    Object value = object.get(field);
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException("participant attribution field is not a long: " + field);
-    }
-    return ((Long) value).longValue();
-  }
-
-  private static long requiredNonNegativeLong(Map<String, Object> object, String field) {
-    long value = requiredLong(object, field);
+  private static long requiredNonNegativeLong(long value, String field) {
     if (value < 0L) {
       throw new IllegalStateException(
           "participant attribution field must be non-negative: " + field);
@@ -323,51 +194,24 @@ final class StarsectorParticipantAttributionProjectionV1 {
     return value;
   }
 
-  private static String requiredNonEmptyString(Map<String, Object> object, String field) {
-    Object value = object.get(field);
-    if (!(value instanceof String) || ((String) value).isEmpty()) {
+  private static String requiredNonEmptyString(String value, String field) {
+    if (value == null || value.isEmpty()) {
       throw new IllegalStateException(
           "participant attribution field is not a non-empty string: " + field);
     }
-    return (String) value;
+    return value;
   }
 
-  private static String quoted(String value) {
-    StringBuilder output = new StringBuilder(value.length() + 2).append('"');
-    for (int index = 0; index < value.length(); index++) {
-      char character = value.charAt(index);
-      switch (character) {
-        case '"':
-          output.append("\\\"");
-          break;
-        case '\\':
-          output.append("\\\\");
-          break;
-        case '\b':
-          output.append("\\b");
-          break;
-        case '\f':
-          output.append("\\f");
-          break;
-        case '\n':
-          output.append("\\n");
-          break;
-        case '\r':
-          output.append("\\r");
-          break;
-        case '\t':
-          output.append("\\t");
-          break;
-        default:
-          if (character < 0x20) {
-            output.append(
-                String.format(java.util.Locale.ROOT, "\\u%04x", Integer.valueOf(character)));
-          } else {
-            output.append(character);
-          }
-      }
-    }
-    return output.append('"').toString();
+  private static SxbParticipantAttributionModelViewV1T invokeTyped(
+      SxbOp065ProjectParticipantAttributionRequestV1T request) {
+    ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            LiveOperation.PROJECT_PARTICIPANT_ATTRIBUTION,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "participant-attribution:" + request.getInstrumentId() + ":" + request.getGameDay());
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+    return GeneratedLiveOperationBindingsV1.requireResultOp065(response).getModel();
   }
 
   /** Rust committed context 对应的不可变归因视图。 */

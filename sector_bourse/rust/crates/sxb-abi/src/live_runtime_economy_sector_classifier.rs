@@ -110,6 +110,61 @@ struct SectorView {
     role: &'static str,
 }
 
+fn classify_typed(request: ClassificationRequest) -> ClassificationResponse {
+    let serialize_typed = |value: ClassificationResponse| value;
+    let providers = match request
+        .providers
+        .into_iter()
+        .map(prepare_provider)
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(providers) => providers,
+        Err(error) => {
+            return serialize_typed(ClassificationResponse::invalid(error.diagnostic_code()))
+        }
+    };
+    let observations = match request
+        .observations
+        .into_iter()
+        .map(prepare_observation)
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(observations) => observations,
+        Err(error) => {
+            return serialize_typed(ClassificationResponse::invalid(error.diagnostic_code()))
+        }
+    };
+    let decisions =
+        match classify_economy_sectors(request.include_vanilla_defaults, &providers, &observations)
+        {
+            Ok(decisions) => decisions,
+            Err(error) => {
+                return serialize_typed(ClassificationResponse::invalid(error.diagnostic_code()))
+            }
+        };
+    let views = decisions
+        .into_iter()
+        .map(|decision| DecisionView {
+            status: decision.status.as_str(),
+            sector: decision.sector.map(|sector| SectorView {
+                sector_id: sector.sector_id,
+                role: sector.role.as_str(),
+            }),
+            selected_rule_key: decision.selected_rule_key,
+            candidate_rule_keys: decision.candidate_rule_keys,
+            aggregation_kind: decision.aggregation_kind.as_str(),
+            aggregation_identity: decision.aggregation_identity,
+        })
+        .collect();
+    serialize_typed(ClassificationResponse {
+        schema_version: SCHEMA_VERSION,
+        status: "PROJECTED",
+        diagnostic_code: None,
+        decisions: Some(views),
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn classify_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize_typed(ClassificationResponse::invalid(
@@ -232,11 +287,19 @@ fn prepare_observation(
     })
 }
 
+#[cfg(test)]
 fn serialize_typed(response: ClassificationResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-ECONOMY-CLASSIFIER-SERIALIZE\",\"decisions\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_economy_sector_classifier.rs
+#[path = "wire_generated/live_runtime_economy_sector_classifier.rs"]
+mod _sxb_wire_generated_live_runtime_economy_sector_classifier;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_economy_sector_classifier::*;
+// @sxb-wire-bindings-end live_runtime_economy_sector_classifier.rs
 
 #[cfg(test)]
 mod tests {

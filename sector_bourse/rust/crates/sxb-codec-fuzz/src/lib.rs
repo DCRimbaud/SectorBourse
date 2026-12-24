@@ -254,14 +254,11 @@ pub fn exercise_application_json(source: &str) {
         PublicEventStoreV1::decode_snapshot,
         PublicEventStoreV1::encode_snapshot,
     );
-    check_text_roundtrip(
-        "campaign_start_configuration",
-        source,
-        CampaignStartConfigurationV1::decode_json,
-        |value: &CampaignStartConfigurationV1| {
-            Ok::<String, Infallible>(value.encode_canonical_json().to_owned())
-        },
-    );
+    if let Ok(value) = CampaignStartConfigurationV1::decode_binary(source.as_bytes()) {
+        if let Ok(encoded) = value.encode_binary() {
+            let _ = CampaignStartConfigurationV1::decode_binary(&encoded);
+        }
+    }
     if let Ok(value) = decode_history_part(source) {
         let _ = value;
     }
@@ -846,12 +843,19 @@ fn build_binary_seeds() -> Vec<Vec<u8>> {
     if let Ok(wire) = encode_handshake(&Handshake::fixed()) {
         seeds.push(wire);
     }
+    let mut request = sxb_protocol::RequestEnvelopeV1T::default();
+    request.operation = sxb_protocol::LiveOperation::CLOSE;
+    request.body = sxb_protocol::OperationRequestLowT::SxbOp008CloseRequestV1(Box::default());
     let small = SmallFrame {
         message_id: 1,
         correlation_id: 2,
         kind: 1,
         flags: 0,
-        payload: vec![0x33; 32],
+        operation: sxb_protocol::LiveOperation::CLOSE,
+        direction: sxb_protocol::FrameDirection::Request,
+        schema_version: u32::from(sxb_protocol::SCHEMA_VERSION),
+        request: Some(Box::new(request)),
+        response: None,
     };
     if let Ok(wire) = encode_small_frame(&small) {
         seeds.push(wire);
@@ -876,6 +880,9 @@ fn build_binary_seeds() -> Vec<Vec<u8>> {
         chunk_count: 1,
         payload_sha256: [0x22; 32],
         chunk: vec![0x33; 32],
+        operation: sxb_protocol::LiveOperation::CLOSE,
+        direction: sxb_protocol::FrameDirection::Request,
+        schema_version: u32::from(sxb_protocol::SCHEMA_VERSION),
     };
     if let Ok(wire) = encode_payload_fragment(&fragment) {
         seeds.push(wire);

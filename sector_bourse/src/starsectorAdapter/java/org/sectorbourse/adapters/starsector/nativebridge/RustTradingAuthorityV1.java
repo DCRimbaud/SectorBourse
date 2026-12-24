@@ -120,80 +120,14 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     this.ownerThread = Thread.currentThread();
   }
 
-  /** 使用 ABI114 host bootstrap 创建唯一 Rust 交易权威。 */
-  public static RustTradingAuthorityV1 bootstrapHostRuntimeClient(
-      String requestJson,
-      String accountId,
-      SessionRuntimeIdentityV1 identity,
-      String riskPolicyId,
-      MarketDayOpenSourceV1 dayOpenSource) {
-    RustAuthoritativeCashSessionV1 cashSession =
-        RustAuthoritativeCashSessionV1.bootstrapHostRuntimeClient(requestJson);
-    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
-  }
-
-  /** 使用 ABI114 host bootstrap 创建不预绑日开源的 Rust 交易权威。 */
-  public static RustTradingAuthorityV1 bootstrapHostRuntimeClient(
-      String requestJson,
-      String accountId,
-      SessionRuntimeIdentityV1 identity,
-      String riskPolicyId) {
-    return bootstrapHostRuntimeClient(requestJson, accountId, identity, riskPolicyId, null);
-  }
-
-  static RustTradingAuthorityV1 bootstrapHostRuntimeClient(
-      String requestJson,
-      String accountId,
-      SessionRuntimeIdentityV1 identity,
-      String riskPolicyId,
-      MarketDayOpenSourceV1 dayOpenSource,
-      LiveRuntimeClientV1.Transport transport) {
-    RustAuthoritativeCashSessionV1 cashSession =
-        RustAuthoritativeCashSessionV1.bootstrapHostRuntimeClient(requestJson, transport);
-    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
-  }
-
-  /** 使用 ABI121 单 key committed snapshot 恢复唯一 Rust 交易权威。 */
-  public static RustTradingAuthorityV1 restoreCommittedSnapshot(
-      String singleKeySnapshot,
-      String accountId,
-      SessionRuntimeIdentityV1 identity,
-      String riskPolicyId,
-      MarketDayOpenSourceV1 dayOpenSource) {
-    RustAuthoritativeCashSessionV1 cashSession =
-        RustAuthoritativeCashSessionV1.restoreCommittedSnapshot(singleKeySnapshot);
-    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
-  }
-
-  /** 使用 ABI121 单 key committed snapshot 恢复不预绑日开源的 Rust 交易权威。 */
-  public static RustTradingAuthorityV1 restoreCommittedSnapshot(
-      String singleKeySnapshot,
-      String accountId,
-      SessionRuntimeIdentityV1 identity,
-      String riskPolicyId) {
-    return restoreCommittedSnapshot(singleKeySnapshot, accountId, identity, riskPolicyId, null);
-  }
-
-  static RustTradingAuthorityV1 restoreCommittedSnapshot(
-      String singleKeySnapshot,
-      String accountId,
-      SessionRuntimeIdentityV1 identity,
-      String riskPolicyId,
-      MarketDayOpenSourceV1 dayOpenSource,
-      LiveRuntimeClientV1.Transport transport) {
-    RustAuthoritativeCashSessionV1 cashSession =
-        RustAuthoritativeCashSessionV1.restoreCommittedSnapshot(singleKeySnapshot, transport);
-    return createValidated(cashSession, accountId, identity, riskPolicyId, dayOpenSource);
-  }
-
   /** 包装调用方已经通过 ABI114/121 创建的同一 live client，不再次创建 handle。 */
   public static RustTradingAuthorityV1 fromLiveRuntimeClient(
-      LiveRuntimeClientV1 client,
+      LiveRuntimeDomainAdapterV1 client,
       String accountId,
       String riskPolicyId,
       MarketDayOpenSourceV1 dayOpenSource) {
     Objects.requireNonNull(client, "client");
-    LiveRuntimeClientV1.ObservationV1 observation = client.observation();
+    LiveRuntimeDomainAdapterV1.ObservationV1 observation = client.observation();
     SessionRuntimeIdentityV1 identity =
         SessionRuntimeIdentityV1.committedHost(observation.generation(), observation.stateHash());
     RustAuthoritativeCashSessionV1 cashSession =
@@ -203,7 +137,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 包装调用方已创建 live client 且暂不绑定日开源的权威。 */
   public static RustTradingAuthorityV1 fromLiveRuntimeClient(
-      LiveRuntimeClientV1 client, String accountId, String riskPolicyId) {
+      LiveRuntimeDomainAdapterV1 client, String accountId, String riskPolicyId) {
     return fromLiveRuntimeClient(client, accountId, riskPolicyId, null);
   }
 
@@ -258,7 +192,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /** 供同包宿主持久化适配器读取同一 live client，不暴露给 UI。 */
-  LiveRuntimeClientV1 liveRuntimeClient() {
+  LiveRuntimeDomainAdapterV1 liveRuntimeClient() {
     requireOpen();
     return cashSession.liveRuntimeClient();
   }
@@ -356,7 +290,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return Rust typed 召回结果
    */
-  public LiveRuntimeClientV1.BorrowRecallResultV1 recallBorrow(
+  public LiveRuntimeDomainAdapterV1.BorrowRecallResultV1 recallBorrow(
       String accountId, String borrowId, long recallTick, long buyInWindowTicks) {
     requireTradingOpen();
     return cashSession.recallBorrow(accountId, borrowId, recallTick, buyInWindowTicks);
@@ -367,7 +301,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return Rust typed 强制买券结果
    */
-  public LiveRuntimeClientV1.BuyInResultV1 executeBuyIn(
+  public LiveRuntimeDomainAdapterV1.BuyInResultV1 executeBuyIn(
       String accountId, String borrowId, String evidenceHash, long executionTick) {
     requireTradingOpen();
     return cashSession.executeBuyIn(accountId, borrowId, evidenceHash, executionTick);
@@ -378,7 +312,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return Rust typed 借券费计提结果
    */
-  public LiveRuntimeClientV1.BorrowFeeAccrualResultV1 accrueBorrowFee(
+  public LiveRuntimeDomainAdapterV1.BorrowFeeAccrualResultV1 accrueBorrowFee(
       String accountId, String borrowId, long gameDay) {
     requireTradingOpen();
     return cashSession.accrueBorrowFee(accountId, borrowId, gameDay);
@@ -389,7 +323,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return Rust typed 债务偿还结果
    */
-  public LiveRuntimeClientV1.DebtRepaymentResultV1 repayDebt(
+  public LiveRuntimeDomainAdapterV1.DebtRepaymentResultV1 repayDebt(
       String accountId, Money amount, String idempotencyKey) {
     requireOpen();
     return cashSession.repayDebt(accountId, amount, idempotencyKey);
@@ -441,7 +375,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       long requestedDay,
       int requestedTick,
       int maximumSteps,
-      LongFunction<String> companyDaySource) {
+      LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
     requireTradingOpen();
     requireOwnerThread();
     if (maximumSteps < 1 || maximumSteps > 32) {
@@ -480,7 +414,9 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 使用轻量日观察回调追赶 campaign day。 */
   public boolean advanceToCampaignDay(
-      long campaignDay, int maximumSteps, LongFunction<String> companyDaySource) {
+      long campaignDay,
+      int maximumSteps,
+      LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
     requireTradingOpen();
     requireOwnerThread();
     long currentDay = cashSession.observation().dayId();
@@ -490,20 +426,25 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return advanceMarketClockTo(Math.addExact(currentDay, 1L), 0, maximumSteps, companyDaySource);
   }
 
-  private LiveRuntimeClientV1.AdvanceMarketSessionResultV1 executeMarketAdvance(
+  private LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 executeMarketAdvance(
       CashTradingObservationV1 observation,
       long targetDay,
       int targetTick,
       int ticksPerDay,
-      LongFunction<String> companyDaySource) {
+      LongFunction<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyDaySource) {
     try {
-      String factsJson = "[]";
+      sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] dayOpenFacts =
+          new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[0];
       if (targetDay > observation.dayId()) {
         StarsectorMarketDayOpenSource.RawDayOpenPlanV1 raw =
             planRawDayOpenObservation(observation.dayId(), targetDay);
-        factsJson = "[" + raw.dayJson() + "]";
+        dayOpenFacts =
+            new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[] {
+              raw.advanceObservation()
+            };
       }
-      List<String> companyObservations = new ArrayList<String>();
+      List<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T> companyObservations =
+          new ArrayList<sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T>();
       if (targetDay > observation.dayId()) {
         if (companyDaySource == null) {
           throw new IllegalStateException("company day observation source is not bound");
@@ -512,29 +453,26 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
             closedDay < targetDay;
             closedDay = Math.addExact(closedDay, 1L)) {
           companyObservations.add(
-              requireRawJsonObject(
+              Objects.requireNonNull(
                   companyDaySource.apply(closedDay), "company day observation " + closedDay));
         }
       }
-      String companyJson = "[" + String.join(",", companyObservations) + "]";
-      StringBuilder request =
-          new StringBuilder(factsJson.length() + companyJson.length() + 384)
-              .append("{\"schemaVersion\":1,\"expectedGeneration\":")
-              .append(LiveRuntimeClientV1.JsonWrite.write(observation.generationId().value()))
-              .append(",\"expectedSequence\":")
-              .append(observation.sequence())
-              .append(",\"target\":{\"dayId\":")
-              .append(targetDay)
-              .append(",\"localTick\":")
-              .append(targetTick)
-              .append("},\"dayOpenFacts\":")
-              .append(factsJson);
-      if (!companyObservations.isEmpty()) {
-        request.append(",\"companyDayObservations\":").append(companyJson);
-      }
-      request.append('}');
-      LiveRuntimeClientV1.AdvanceMarketSessionResultV1 result =
-          cashSession.advanceMarketSession(request.toString());
+      sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T target =
+          new sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T();
+      target.setDayId(targetDay);
+      target.setLocalTick(targetTick);
+      sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request =
+          new sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T();
+      request.setSchemaVersion(1L);
+      request.setExpectedGeneration(observation.generationId().value());
+      request.setExpectedSequence(observation.sequence());
+      request.setTarget(target);
+      request.setDayOpenFacts(dayOpenFacts);
+      request.setCompanyDayObservations(
+          companyObservations.toArray(
+              new sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T[0]));
+      LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result =
+          cashSession.advanceMarketSession(request);
       if (result.rejected()) {
         throw new IllegalStateException(
             "Rust market advance rejected: "
@@ -585,14 +523,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return planned;
   }
 
-  private static String requireRawJsonObject(String source, String label) {
-    String checked = requireText(source, label);
-    if (checked.charAt(0) != '{' || checked.charAt(checked.length() - 1) != '}') {
-      throw new IllegalArgumentException(label + " must be one JSON object");
-    }
-    return checked;
-  }
-
   /** 在 ABI117 跨日提交后执行商品 mark 和到期结算。 */
   public void processCommodityDayEndAfterQuoteRefresh(long previousDay) {
     requireTradingOpen();
@@ -612,7 +542,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
       if (observation.dayId() <= previousDay) {
         return;
       }
-      LiveRuntimeClientV1.CommodityBookViewV1 book = cashSession.commodityBook(null, null);
+      LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book = cashSession.commodityBook(null, null);
       List<String> contractIds = commodityMarkContractIds(book);
       List<String> expiringContractIds = commodityExpiringContractIds(book, observation.dayId());
       if (!contractIds.isEmpty()) {
@@ -635,9 +565,10 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /** 返回当前仍有多头持仓、需要日终 mark 的合约，按稳定 ID 排序。 */
-  static List<String> commodityMarkContractIds(LiveRuntimeClientV1.CommodityBookViewV1 book) {
+  static List<String> commodityMarkContractIds(
+      LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book) {
     TreeSet<String> contractIds = new TreeSet<String>();
-    for (LiveRuntimeClientV1.CommodityBookPositionV1 position : book.positions()) {
+    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position : book.positions()) {
       if (position.quantity().units() > 0L) {
         contractIds.add(position.contract().contractInstrumentId());
       }
@@ -647,12 +578,12 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 返回当前游戏日已经到期且仍有多头持仓的合约。 */
   static List<String> commodityExpiringContractIds(
-      LiveRuntimeClientV1.CommodityBookViewV1 book, long currentDay) {
+      LiveRuntimeDomainAdapterV1.CommodityBookViewV1 book, long currentDay) {
     if (currentDay < 0L) {
       throw new IllegalArgumentException("currentDay must be non-negative");
     }
     TreeSet<String> contractIds = new TreeSet<String>();
-    for (LiveRuntimeClientV1.CommodityBookPositionV1 position : book.positions()) {
+    for (LiveRuntimeDomainAdapterV1.CommodityBookPositionV1 position : book.positions()) {
       if (position.quantity().units() > 0L && position.contract().expiryGameDay() <= currentDay) {
         contractIds.add(position.contract().contractInstrumentId());
       }
@@ -732,28 +663,28 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
   /** 返回 Rust market owner 派生并提交的基金服务时钟，不在 Java 侧计算公式。 */
   private FundClockPointV1 committedFundServiceClock() {
-    Optional<LiveRuntimeClientV1.FundSnapshotViewV1> snapshot = cashSession.fundRuntimeSnapshot();
+    Optional<LiveRuntimeDomainAdapterV1.FundSnapshotViewV1> snapshot =
+        cashSession.fundRuntimeSnapshot();
     if (snapshot.isPresent()) {
       return new FundClockPointV1(snapshot.get().serviceTick(), snapshot.get().serviceDay());
     }
     CashTradingObservationV1 observation = cashSession.observation();
-    String request =
-        "{\"schemaVersion\":1,\"requestId\":"
-            + LiveRuntimeClientV1.JsonWrite.write(
-                "sxb-service-clock-"
-                    + observation.generationId().value()
-                    + "-"
-                    + observation.sequence())
-            + ",\"expectedGeneration\":"
-            + LiveRuntimeClientV1.JsonWrite.write(observation.generationId().value())
-            + ",\"expectedSequence\":"
-            + observation.sequence()
-            + ",\"target\":{\"dayId\":"
-            + observation.dayId()
-            + ",\"localTick\":"
-            + observation.tick()
-            + "},\"dayOpenFacts\":[]}";
-    LiveRuntimeClientV1.AdvanceMarketSessionResultV1 result =
+    sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T target =
+        new sxb.protocol.SxbMarketAdvanceMarketTargetDtoV1T();
+    target.setDayId(observation.dayId());
+    target.setLocalTick(observation.tick());
+    sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T request =
+        new sxb.protocol.SxbOp117AdvanceMarketSessionRequestV1T();
+    request.setSchemaVersion(1L);
+    request.setRequestId(
+        "sxb-service-clock-" + observation.generationId().value() + "-" + observation.sequence());
+    request.setExpectedGeneration(observation.generationId().value());
+    request.setExpectedSequence(observation.sequence());
+    request.setTarget(target);
+    request.setDayOpenFacts(new sxb.protocol.SxbMarketAdvanceRawDayOpenObservationDtoV1T[0]);
+    request.setCompanyDayObservations(
+        new sxb.protocol.SxbMarketAdvanceCompanyDayObservationDtoV1T[0]);
+    LiveRuntimeDomainAdapterV1.AdvanceMarketSessionResultV1 result =
         cashSession.advanceMarketSession(request);
     if (result.rejected()
         || !result.fundServiceAfterTick().isPresent()
@@ -792,30 +723,6 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /**
-   * 返回 Rust canonical snapshot，供持久化桥在 Save 回调中读取。
-   *
-   * @return 已验证 Rust 快照
-   */
-  public String canonicalSnapshotJson() {
-    requireTradingOpen();
-    requireOwnerThread();
-    requireCurrentFence();
-    return cashSession.snapshot().snapshotJson();
-  }
-
-  /**
-   * 返回同一 sequence 下的核心与全部可选侧域快照，供保存桥原子组装 HISTORY。
-   *
-   * @return 已验证的统一 committed snapshot
-   */
-  public LiveRuntimeClientV1.SnapshotResultV1 committedSnapshot() {
-    requireTradingOpen();
-    requireOwnerThread();
-    requireCurrentFence();
-    return cashSession.committedSnapshot();
-  }
-
-  /**
    * 判断恢复失败是否会在同一 Rust 与宿主市场状态对上重复发生。
    *
    * <p>跨代和不可对齐的陈旧快照只有在重新读档或重建运行时代际后才可能改变。调用方可据此停止 UI 周期重绑，避免反复解压、解析和创建必然失败的 native 会话。
@@ -842,86 +749,66 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return false;
   }
 
-  /**
-   * 返回 Rust canonical 产品目录，供同一 Save 代际持久化。
-   *
-   * @return canonical 产品目录；尚未安装时为 {@code null}
-   */
-  public String canonicalProductCatalogJson() {
+  /** 把主线程 EconomyAPI 当前事实送入 Rust 增量产品目录。 */
+  public LiveRuntimeDomainAdapterV1.ProductCatalogMutationResultV1 observeProductCatalog(
+      sxb.protocol.SxbOp031ObserveProductCatalogRequestV1T request) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    return cashSession.productCatalog().map(value -> value.catalogJson()).orElse(null);
+    return cashSession.observeProductCatalog(request);
   }
 
-  /**
-   * 安装或替换当前交易权威的 canonical 产品目录。
-   *
-   * @param productCatalogJson canonical 产品目录
-   * @return 强类型安装结果
-   */
-  public LiveRuntimeClientV1.ProductCatalogMutationResultV1 installProductCatalog(
-      String productCatalogJson) {
-    requireTradingOpen();
-    requireOwnerThread();
-    requireCurrentFence();
-    return cashSession.installProductCatalog(productCatalogJson);
+  /** 当前同代是否存在已提交产品目录。 */
+  public boolean hasProductCatalog() {
+    return productCatalog().isPresent();
   }
 
-  /**
-   * 把主线程 EconomyAPI 当前事实送入 Rust 增量产品目录。
-   *
-   * @param observationBodyJson 严格产品目录观测对象
-   * @return 强类型观测更新结果
-   */
-  public LiveRuntimeClientV1.ProductCatalogMutationResultV1 observeProductCatalog(
-      String observationBodyJson) {
+  /** 读取当前已提交产品目录；不存在时为空。 */
+  public Optional<LiveRuntimeDomainAdapterV1.ProductCatalogViewV1> productCatalog() {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    return cashSession.observeProductCatalog(observationBodyJson);
+    return cashSession.productCatalog();
   }
 
-  /**
-   * 把公司生命周期投影生成的指数定义送入 Rust 产品权威。
-   *
-   * @param replacementBodyJson 严格指数定义替换对象
-   * @return 强类型替换结果
-   */
-  public LiveRuntimeClientV1.ProductCatalogMutationResultV1 replaceProductIndices(
-      String replacementBodyJson) {
+  /** 把 ABI90 生成的 typed 指数替换体送入 Rust 产品权威。 */
+  public LiveRuntimeDomainAdapterV1.ProductCatalogMutationResultV1 replaceProductIndices(
+      sxb.protocol.SxbProductIndexDefinitionPlannerReplacementBodyV1T replacementBody) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    return cashSession.replaceProductIndices(replacementBodyJson);
+    return cashSession.replaceProductIndices(replacementBody);
   }
 
-  /**
-   * 读取当前商品主力合约派生视图。
-   *
-   * @param policyJson 严格 canonical 商品合约周期策略
-   * @return 目录存在时的强类型合约视图
-   */
-  public Optional<LiveRuntimeClientV1.CurrentCommodityContractsViewV1> currentCommodityContracts(
-      String policyJson) {
+  /** 以 typed 商品合约策略读取当前合约。 */
+  public Optional<LiveRuntimeDomainAdapterV1.CurrentCommodityContractsViewV1>
+      currentCommodityContracts(sxb.protocol.SxbHandleCommodityContractPolicyDtoV1T policy) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    return cashSession.currentCommodityContracts(policyJson);
+    return cashSession.currentCommodityContracts(policy);
   }
 
-  /**
-   * 把主线程 EconomyAPI 商品公开报价送入 Rust 聚合。
-   *
-   * @param observationBodyJson 严格商品报价观测对象
-   * @return 强类型报价更新结果
-   */
-  public LiveRuntimeClientV1.ProductQuoteMutationResultV1 observeProductQuotes(
-      String observationBodyJson) {
+  /** 把主线程 EconomyAPI 商品公开报价送入 Rust 聚合。 */
+  public LiveRuntimeDomainAdapterV1.ProductQuoteMutationResultV1 observeProductQuotes(
+      sxb.protocol.SxbOp034ObserveProductQuotesRequestV1T request) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    return cashSession.observeProductQuotes(observationBodyJson);
+    return cashSession.observeProductQuotes(request);
+  }
+
+  /** 当前同代是否存在已提交商品报价。 */
+  public boolean hasProductQuotes() {
+    return productQuoteSnapshot().isPresent();
+  }
+
+  /** 读取当前商品报价二进制快照；不存在时为空。 */
+  public Optional<LiveRuntimeDomainAdapterV1.ProductQuoteSnapshotViewV1> productQuoteSnapshot() {
+    requireTradingOpen();
+    requireOwnerThread();
+    requireCurrentFence();
+    return cashSession.productQuoteSnapshot();
   }
 
   /**
@@ -929,7 +816,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return 报价存在时的强类型视图
    */
-  public Optional<LiveRuntimeClientV1.ProductQuotesViewV1> productQuotes() {
+  public Optional<LiveRuntimeDomainAdapterV1.ProductQuotesViewV1> productQuotes() {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
@@ -944,7 +831,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    * @param historyDays 日线数量
    * @return 报价存在时的强类型视图
    */
-  public Optional<LiveRuntimeClientV1.ProductQuotesViewV1> productQuoteHistory(
+  public Optional<LiveRuntimeDomainAdapterV1.ProductQuotesViewV1> productQuoteHistory(
       String sourceModId, String commodityId, int historyDays) {
     requireTradingOpen();
     requireOwnerThread();
@@ -953,23 +840,11 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /**
-   * 返回 canonical 商品报价快照供同一 Save 代际持久化。
-   *
-   * @return canonical 商品报价快照；尚未产生报价时为 {@code null}
-   */
-  public String canonicalProductQuoteJson() {
-    requireTradingOpen();
-    requireOwnerThread();
-    requireCurrentFence();
-    return cashSession.productQuoteSnapshot().map(value -> value.quoteJson()).orElse(null);
-  }
-
-  /**
    * 使用当前已提交股票报价读取产品目录指数水平。
    *
    * @return 产品目录存在时的强类型指数水平视图
    */
-  public Optional<LiveRuntimeClientV1.ProductIndexLevelsViewV1> productIndexLevels() {
+  public Optional<LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1> productIndexLevels() {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
@@ -977,7 +852,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /** 读取指定标的的已认证官方日收盘历史。 */
-  public LiveRuntimeClientV1.OfficialCloseHistoryViewV1 officialCloseHistory(
+  public LiveRuntimeDomainAdapterV1.OfficialCloseHistoryViewV1 officialCloseHistory(
       String instrumentId, long throughGameDay, int targetWindowDays) {
     requireTradingOpen();
     requireOwnerThread();
@@ -985,34 +860,36 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     return cashSession.officialCloseHistory(instrumentId, throughGameDay, targetWindowDays);
   }
 
-  /** 将公开事件事实原子写入同一 Rust committed 状态。 */
-  public LiveRuntimeClientV1.PublicEventRecordResultV1 recordPublicEvent(String requestJson) {
+  /** 将生成 typed ABI132 公开事件事实原子写入同一 Rust committed 状态。 */
+  public LiveRuntimeDomainAdapterV1.PublicEventRecordResultV1 recordPublicEvent(
+      sxb.protocol.SxbOp132RecordPublicEventRequestV1T request) {
     requireOpen();
-    return liveRuntimeClient().recordPublicEvent(requestJson);
+    return liveRuntimeClient().recordPublicEvent(request);
   }
 
   /** 只读查询当前与前一游戏日仍可参与市场信号的公开事件。 */
-  public LiveRuntimeClientV1.PublicEventsReadResultV1 readPendingPublicEvents(long currentDay) {
+  public LiveRuntimeDomainAdapterV1.PublicEventsReadResultV1 readPendingPublicEvents(
+      long currentDay) {
     requireOpen();
     return liveRuntimeClient().readPendingPublicEvents(currentDay);
   }
 
   /** 预览玩家账户的商品 LONG 开仓。 */
-  public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityOpen(
+  public LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 previewCommodityOpen(
       String sourceModId, String commodityId, long quantityUnits) {
     requireTradingOpen();
     return cashSession.previewCommodityOpen(accountId, sourceModId, commodityId, quantityUnits);
   }
 
   /** 预览玩家账户的商品 LONG FIFO 平仓。 */
-  public LiveRuntimeClientV1.CommodityTradePreviewV1 previewCommodityClose(
+  public LiveRuntimeDomainAdapterV1.CommodityTradePreviewV1 previewCommodityClose(
       String contractInstrumentId, long quantityUnits) {
     requireTradingOpen();
     return cashSession.previewCommodityClose(accountId, contractInstrumentId, quantityUnits);
   }
 
   /** 开立玩家账户的商品 LONG 全额现金仓位。 */
-  public LiveRuntimeClientV1.CommodityTradeResultV1 openCommodityPosition(
+  public LiveRuntimeDomainAdapterV1.CommodityTradeResultV1 openCommodityPosition(
       String requestId, String sourceModId, String commodityId, long quantityUnits) {
     requireTradingOpen();
     return cashSession.openCommodityPosition(
@@ -1020,7 +897,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /** 按 FIFO 平掉玩家账户的商品 LONG 仓位。 */
-  public LiveRuntimeClientV1.CommodityTradeResultV1 closeCommodityPosition(
+  public LiveRuntimeDomainAdapterV1.CommodityTradeResultV1 closeCommodityPosition(
       String requestId, String contractInstrumentId, long quantityUnits) {
     requireTradingOpen();
     return cashSession.closeCommodityPosition(
@@ -1028,21 +905,21 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   }
 
   /** 使用当前 handle 报价标记商品合约。 */
-  public LiveRuntimeClientV1.CommodityMarkResultV1 markCommodityContracts(
+  public LiveRuntimeDomainAdapterV1.CommodityMarkResultV1 markCommodityContracts(
       java.util.List<String> contractInstrumentIds) {
     requireTradingOpen();
     return cashSession.markCommodityContracts(contractInstrumentIds);
   }
 
   /** 结算一个到期商品合约的全部账户。 */
-  public LiveRuntimeClientV1.CommodityExpiryResultV1 settleCommodityExpiry(
+  public LiveRuntimeDomainAdapterV1.CommodityExpiryResultV1 settleCommodityExpiry(
       String requestId, String contractInstrumentId) {
     requireTradingOpen();
     return cashSession.settleCommodityExpiry(requestId, contractInstrumentId);
   }
 
   /** 读取玩家账户商品 book，可按 contract 过滤。 */
-  public LiveRuntimeClientV1.CommodityBookViewV1 commodityBook(String contractInstrumentId) {
+  public LiveRuntimeDomainAdapterV1.CommodityBookViewV1 commodityBook(String contractInstrumentId) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
@@ -1052,56 +929,63 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /**
    * 执行一条基金命令。
    *
-   * @param commandBodyJson canonical 基金命令体
+   * @param request 生成 typed 基金命令请求
    * @return 强类型命令结果
    */
-  public LiveRuntimeClientV1.FundCommandResultV1 executeFundCommand(String commandBodyJson) {
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 executeFundCommand(
+      sxb.protocol.SxbOp039FundCommandRequestV1T request) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    return cashSession.executeFundCommand(commandBodyJson);
+    return cashSession.executeFundCommand(request);
   }
 
   /** 提交基金申购命令。 */
-  public LiveRuntimeClientV1.FundCommandResultV1 submitFundSubscription(
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 submitFundSubscription(
       String fundId, String accountId, String clientRequestId, long amountMinorUnits) {
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "SUBMIT_ORDER");
-    body.put("accountId", Objects.requireNonNull(accountId, "accountId"));
-    body.put("fundId", Objects.requireNonNull(fundId, "fundId"));
-    body.put("clientRequestId", Objects.requireNonNull(clientRequestId, "clientRequestId"));
-    body.put("amountMinorUnits", Long.valueOf(amountMinorUnits));
-    return executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("SUBMIT_ORDER");
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setFundId(Objects.requireNonNull(fundId, "fundId"));
+    request.setClientRequestId(Objects.requireNonNull(clientRequestId, "clientRequestId"));
+    request.setHasAmountMinorUnits(true);
+    request.setAmountMinorUnits(amountMinorUnits);
+    return executeFundCommand(request);
   }
 
   /** 提交基金赎回命令。 */
-  public LiveRuntimeClientV1.FundCommandResultV1 submitFundRedemption(
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 submitFundRedemption(
       String fundId, String accountId, String clientRequestId, long units) {
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "SUBMIT_ORDER");
-    body.put("accountId", Objects.requireNonNull(accountId, "accountId"));
-    body.put("fundId", Objects.requireNonNull(fundId, "fundId"));
-    body.put("clientRequestId", Objects.requireNonNull(clientRequestId, "clientRequestId"));
-    body.put("units", Long.valueOf(units));
-    return executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("SUBMIT_ORDER");
+    request.setAccountId(Objects.requireNonNull(accountId, "accountId"));
+    request.setFundId(Objects.requireNonNull(fundId, "fundId"));
+    request.setClientRequestId(Objects.requireNonNull(clientRequestId, "clientRequestId"));
+    request.setHasUnits(true);
+    request.setUnits(units);
+    return executeFundCommand(request);
   }
 
   /** 撤销基金订单。 */
-  public LiveRuntimeClientV1.FundCommandResultV1 cancelFundOrder(
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 cancelFundOrder(
       String orderId, String reasonCode) {
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "CANCEL_ORDER");
-    body.put("orderId", Objects.requireNonNull(orderId, "orderId"));
-    body.put("reasonCode", Objects.requireNonNull(reasonCode, "reasonCode"));
-    return executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("CANCEL_ORDER");
+    request.setOrderId(Objects.requireNonNull(orderId, "orderId"));
+    request.setReasonCode(Objects.requireNonNull(reasonCode, "reasonCode"));
+    return executeFundCommand(request);
   }
 
   /** 准备基金结算 intent，不提交账本或钱包。 */
-  public LiveRuntimeClientV1.FundCommandResultV1 prepareFundSettlement(String orderId) {
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "PREPARE_SETTLEMENT");
-    body.put("orderId", Objects.requireNonNull(orderId, "orderId"));
-    return executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 prepareFundSettlement(String orderId) {
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("PREPARE_SETTLEMENT");
+    request.setOrderId(Objects.requireNonNull(orderId, "orderId"));
+    return executeFundCommand(request);
   }
 
   /**
@@ -1110,7 +994,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    * @param orderId 可选订单过滤
    * @return 尚未注册基金时为空
    */
-  public Optional<LiveRuntimeClientV1.FundViewV1> fundView(String orderId) {
+  public Optional<LiveRuntimeDomainAdapterV1.FundViewV1> fundView(String orderId) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
@@ -1122,7 +1006,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return 尚未安装基金状态时为空
    */
-  public Optional<LiveRuntimeClientV1.FundSnapshotViewV1> fundSnapshot() {
+  public Optional<LiveRuntimeDomainAdapterV1.FundSnapshotViewV1> fundSnapshot() {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
@@ -1134,7 +1018,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    *
    * @return 尚未安装分红状态时为空
    */
-  public Optional<LiveRuntimeClientV1.DividendSnapshotViewV1> dividendSnapshot() {
+  public Optional<LiveRuntimeDomainAdapterV1.DividendSnapshotViewV1> dividendSnapshot() {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
@@ -1144,15 +1028,16 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /**
    * 安装 HISTORY v6 中的 canonical 分红 runtime。
    *
-   * @param runtimeJson canonical 分红 runtime 快照
+   * @param runtimeSnapshot 版本化二进制分红 runtime 快照
    * @return 安装或未变化结果
    */
-  public LiveRuntimeClientV1.DividendRuntimeMutationV1 installDividendRuntime(String runtimeJson) {
+  public LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 installDividendRuntime(
+      byte[] runtimeSnapshot) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    LiveRuntimeClientV1.DividendRuntimeMutationV1 result =
-        cashSession.installDividendRuntimeSnapshot(runtimeJson);
+    LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 result =
+        cashSession.installDividendRuntimeSnapshot(runtimeSnapshot);
     return result;
   }
 
@@ -1163,7 +1048,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    * @param serviceDay 初始服务日
    * @return 初始化结果
    */
-  public LiveRuntimeClientV1.DividendRuntimeMutationV1 initializeDividendRuntime(
+  public LiveRuntimeDomainAdapterV1.DividendRuntimeMutationV1 initializeDividendRuntime(
       String runtimeId, long serviceDay) {
     requireTradingOpen();
     requireOwnerThread();
@@ -1174,19 +1059,14 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   /**
    * 安装 HISTORY v5 中的 canonical 基金 runtime。
    *
-   * @param runtimeJson canonical 基金 runtime 快照
+   * @param runtimeSnapshot 版本化二进制基金 runtime 快照
    * @return 安装或未变化结果
    */
-  public LiveRuntimeClientV1.FundCommandResultV1 installFundRuntime(String runtimeJson) {
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 installFundRuntime(byte[] runtimeSnapshot) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "INSTALL_RUNTIME_SNAPSHOT");
-    body.put("runtimeJson", Objects.requireNonNull(runtimeJson, "runtimeJson"));
-    LiveRuntimeClientV1.FundCommandResultV1 result =
-        executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
-    return result;
+    return cashSession.installFundRuntimeSnapshot(runtimeSnapshot);
   }
 
   /**
@@ -1195,21 +1075,23 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
    * @param runtimeId 稳定基金 runtime 身份
    * @return 初始化或未变化结果
    */
-  public LiveRuntimeClientV1.FundCommandResultV1 initializeStage5FundRuntime(String runtimeId) {
+  public LiveRuntimeDomainAdapterV1.FundCommandResultV1 initializeStage5FundRuntime(
+      String runtimeId) {
     requireTradingOpen();
     requireOwnerThread();
     requireCurrentFence();
-    Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-    body.put("kind", "INITIALIZE_STAGE5_RUNTIME");
-    body.put("runtimeId", Objects.requireNonNull(runtimeId, "runtimeId"));
+    sxb.protocol.SxbOp039FundCommandRequestV1T request =
+        new sxb.protocol.SxbOp039FundCommandRequestV1T();
+    request.setKind("INITIALIZE_STAGE5_RUNTIME");
+    request.setRuntimeId(Objects.requireNonNull(runtimeId, "runtimeId"));
     FundClockPointV1 fundClock = committedFundServiceClock();
-    body.put("serviceTick", Long.valueOf(fundClock.serviceTick()));
-    body.put("serviceDay", Long.valueOf(fundClock.serviceDay()));
-    body.put("indexId", COMPOSITE_INDEX_ID);
-    body.put("moneyMarketPolicyId", MONEY_MARKET_POLICY_ID);
-    LiveRuntimeClientV1.FundCommandResultV1 result =
-        executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body));
-    return result;
+    request.setHasServiceTick(true);
+    request.setServiceTick(fundClock.serviceTick());
+    request.setHasServiceDay(true);
+    request.setServiceDay(fundClock.serviceDay());
+    request.setIndexId(COMPOSITE_INDEX_ID);
+    request.setMoneyMarketPolicyId(MONEY_MARKET_POLICY_ID);
+    return executeFundCommand(request);
   }
 
   /** 生产 NAV 端口只读取已提交状态，并通过既有基金命令 ABI 写入认证 NAV。 */
@@ -1222,7 +1104,8 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
 
     @Override
     public CompositeNavSourceV1 loadCompositeNav(long cutoffTick, long serviceDay) {
-      Optional<LiveRuntimeClientV1.ProductIndexLevelsViewV1> maybeLevels = productIndexLevels();
+      Optional<LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1> maybeLevels =
+          productIndexLevels();
       if (!maybeLevels.isPresent()) {
         throw new IllegalStateException("composite index levels are unavailable");
       }
@@ -1235,37 +1118,44 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     }
 
     @Override
-    public LiveRuntimeClientV1.MutationStatusV1 publishComposite(
+    public LiveRuntimeDomainAdapterV1.MutationStatusV1 publishComposite(
         long cutoffTick, long publishedTick, CompositeNavSourceV1 source) {
-      Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-      body.put("kind", "PUBLISH_NAV");
-      body.put("fundId", "fund-composite-index-v1");
-      body.put("cutoffTick", Long.valueOf(cutoffTick));
-      body.put("publishedTick", Long.valueOf(publishedTick));
-      body.put("navRaw", Long.valueOf(source.navRaw()));
-      body.put("sourceKind", "COMPOSITE_INDEX_CLOSE");
-      body.put("sourceIndexId", source.sourceIndexId());
-      body.put("certifiedSnapshotId", source.certifiedSnapshotId());
-      body.put("sourceVersion", source.sourceVersion());
-      return executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body)).status();
+      sxb.protocol.SxbOp039FundCommandRequestV1T request =
+          new sxb.protocol.SxbOp039FundCommandRequestV1T();
+      request.setKind("PUBLISH_NAV");
+      request.setFundId("fund-composite-index-v1");
+      request.setHasCutoffTick(true);
+      request.setCutoffTick(cutoffTick);
+      request.setHasPublishedTick(true);
+      request.setPublishedTick(publishedTick);
+      request.setHasNavRaw(true);
+      request.setNavRaw(source.navRaw());
+      request.setSourceKind("COMPOSITE_INDEX_CLOSE");
+      request.setSourceIndexId(source.sourceIndexId());
+      request.setCertifiedSnapshotId(source.certifiedSnapshotId());
+      request.setSourceVersion(source.sourceVersion());
+      return executeFundCommand(request).status();
     }
 
     @Override
-    public LiveRuntimeClientV1.MutationStatusV1 publishMoneyMarket(
+    public LiveRuntimeDomainAdapterV1.MutationStatusV1 publishMoneyMarket(
         long cutoffTick, long publishedTick, long serviceDay, long navRaw) {
-      Map<String, Object> body = new java.util.LinkedHashMap<String, Object>();
-      body.put("kind", "PUBLISH_NAV");
-      body.put("fundId", "fund-money-market-v1");
-      body.put("cutoffTick", Long.valueOf(cutoffTick));
-      body.put("publishedTick", Long.valueOf(publishedTick));
-      body.put("navRaw", Long.valueOf(navRaw));
-      body.put("sourceKind", "MONEY_MARKET_VALUATION");
-      body.put("sourcePolicyId", MONEY_MARKET_POLICY_ID);
-      body.put(
-          "valuationId",
+      sxb.protocol.SxbOp039FundCommandRequestV1T request =
+          new sxb.protocol.SxbOp039FundCommandRequestV1T();
+      request.setKind("PUBLISH_NAV");
+      request.setFundId("fund-money-market-v1");
+      request.setHasCutoffTick(true);
+      request.setCutoffTick(cutoffTick);
+      request.setHasPublishedTick(true);
+      request.setPublishedTick(publishedTick);
+      request.setHasNavRaw(true);
+      request.setNavRaw(navRaw);
+      request.setSourceKind("MONEY_MARKET_VALUATION");
+      request.setSourcePolicyId(MONEY_MARKET_POLICY_ID);
+      request.setValuationId(
           MONEY_MARKET_POLICY_ID + "-d" + serviceDay + "-t" + cutoffTick + "-n" + navRaw);
-      body.put("sourceVersion", MONEY_MARKET_NAV_SOURCE_VERSION);
-      return executeFundCommand(LiveRuntimeClientV1.JsonWrite.write(body)).status();
+      request.setSourceVersion(MONEY_MARKET_NAV_SOURCE_VERSION);
+      return executeFundCommand(request).status();
     }
   }
 
@@ -1273,16 +1163,16 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   interface FundNavPortV1 {
     CompositeNavSourceV1 loadCompositeNav(long cutoffTick, long serviceDay);
 
-    LiveRuntimeClientV1.MutationStatusV1 publishComposite(
+    LiveRuntimeDomainAdapterV1.MutationStatusV1 publishComposite(
         long cutoffTick, long publishedTick, CompositeNavSourceV1 source);
 
-    LiveRuntimeClientV1.MutationStatusV1 publishMoneyMarket(
+    LiveRuntimeDomainAdapterV1.MutationStatusV1 publishMoneyMarket(
         long cutoffTick, long publishedTick, long serviceDay, long navRaw);
   }
 
   /** 从强类型指数视图选择唯一综合指数，并拒绝陈旧、缺失或重复来源。 */
   static CompositeNavSourceV1 selectCompositeNavSource(
-      LiveRuntimeClientV1.ProductIndexLevelsViewV1 levels,
+      LiveRuntimeDomainAdapterV1.ProductIndexLevelsViewV1 levels,
       String expectedGeneration,
       long expectedDay,
       long expectedTick,
@@ -1292,15 +1182,15 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     if (expectedDay < 0L || expectedTick < 0L || cutoffTick < 0L) {
       throw new IllegalArgumentException("composite index fence must be non-negative");
     }
-    LiveRuntimeClientV1.ObservationV1 readObservation = levels.observation();
+    LiveRuntimeDomainAdapterV1.ObservationV1 readObservation = levels.observation();
     if (!generation.equals(readObservation.generation().value())
         || expectedDay != readObservation.dayId()
         || expectedTick != readObservation.tick()
         || levels.gameDay() != expectedDay) {
       throw new IllegalStateException("composite index read crossed the fund clock fence");
     }
-    LiveRuntimeClientV1.ProductIndexLevelViewV1 selected = null;
-    for (LiveRuntimeClientV1.ProductIndexLevelViewV1 candidate : levels.indices()) {
+    LiveRuntimeDomainAdapterV1.ProductIndexLevelViewV1 selected = null;
+    for (LiveRuntimeDomainAdapterV1.ProductIndexLevelViewV1 candidate : levels.indices()) {
       if (COMPOSITE_INDEX_ID.equals(candidate.indexId())) {
         if (selected != null) {
           throw new IllegalStateException("composite index identity is duplicated");
@@ -1411,7 +1301,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
     }
 
     private static void requireSuccessfulStatus(
-        LiveRuntimeClientV1.MutationStatusV1 status, String operation) {
+        LiveRuntimeDomainAdapterV1.MutationStatusV1 status, String operation) {
       Objects.requireNonNull(status, operation);
     }
   }
@@ -1466,7 +1356,7 @@ public final class RustTradingAuthorityV1 implements AutoCloseable {
   private void requireOwnerThread() {
     if (Thread.currentThread() != ownerThread) {
       throw new LiveRuntimeClientException(
-          LiveRuntimeClientV1.THREAD_DIAGNOSTIC,
+          LiveRuntimeDomainAdapterV1.THREAD_DIAGNOSTIC,
           "",
           "Rust trading authority is owner-thread only",
           null,

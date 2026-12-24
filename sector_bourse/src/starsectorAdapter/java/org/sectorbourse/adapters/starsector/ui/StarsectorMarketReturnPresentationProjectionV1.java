@@ -1,43 +1,39 @@
 /*
- * 职责：把行情周期收益展示状态和价格转发给无状态 Rust ABI74，并缓存返回的 changePpm。
- * 边界：只编码三个原始字段、严格解析协议和暴露不可变 ViewV1，不执行任何收益公式。
+ * 职责：把行情周期收益展示状态和价格转发给无状态 Rust ABI74 typed 操作。
+ * 边界：只映射三个原始字段、校验生成结果和暴露不可变 ViewV1，不执行任何收益公式。
  * 失败语义：畸形协议、未知状态或非法字段组合 fail-closed，禁止回退到 Java 或零涨跌。
  */
 package org.sectorbourse.adapters.starsector.ui;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp074ProjectMarketReturnPresentationRequestV1T;
+import sxb.protocol.SxbOp074ProjectMarketReturnPresentationResultV1T;
 
 /** 行情周期收益展示投影的 Starsector Rust 端口。 */
 final class StarsectorMarketReturnPresentationProjectionV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "schemaVersion",
-                  "status",
-                  "presentationStatus",
-                  "displayPriceRaw",
-                  "referencePriceRaw",
-                  "changePpm",
-                  "diagnosticCode")));
-
   static final StarsectorMarketReturnPresentationProjectionV1 INSTANCE =
       new StarsectorMarketReturnPresentationProjectionV1(
-          SectorBourseNativeBridge::projectMarketReturnPresentation);
+          StarsectorMarketReturnPresentationProjectionV1::invokeTyped);
 
-  private final UnaryOperator<String> nativeCall;
+  private final Function<
+          SxbOp074ProjectMarketReturnPresentationRequestV1T,
+          SxbOp074ProjectMarketReturnPresentationResultV1T>
+      nativeCall;
 
-  StarsectorMarketReturnPresentationProjectionV1(UnaryOperator<String> nativeCall) {
+  StarsectorMarketReturnPresentationProjectionV1(
+      Function<
+              SxbOp074ProjectMarketReturnPresentationRequestV1T,
+              SxbOp074ProjectMarketReturnPresentationResultV1T>
+          nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
@@ -55,101 +51,60 @@ final class StarsectorMarketReturnPresentationProjectionV1 {
 
   private ViewV1 project(
       long displayPriceRaw, OptionalLong referencePriceRaw, StatusV1 presentationStatus) {
-    String response;
+    SxbOp074ProjectMarketReturnPresentationRequestV1T request =
+        new SxbOp074ProjectMarketReturnPresentationRequestV1T();
+    request.setDisplayPriceRaw(displayPriceRaw);
+    request.setHasReferencePriceRaw(referencePriceRaw.isPresent());
+    request.setReferencePriceRaw(referencePriceRaw.orElse(0L));
+    request.setPresentationStatus(presentationStatus.name());
+    SxbOp074ProjectMarketReturnPresentationResultV1T result;
     try {
-      response =
-          nativeCall.apply(
-              requestJson(displayPriceRaw, referencePriceRaw, presentationStatus.name()));
+      result = nativeCall.apply(request);
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("market return presentation native call failed", failure);
     }
-    return parseResponse(response);
-  }
-
-  static String requestJson(
-      long displayPriceRaw, OptionalLong referencePriceRaw, String presentationStatus) {
-    Objects.requireNonNull(referencePriceRaw, "referencePriceRaw");
-    Objects.requireNonNull(presentationStatus, "presentationStatus");
-    return "{\"displayPriceRaw\":"
-        + displayPriceRaw
-        + ",\"referencePriceRaw\":"
-        + (referencePriceRaw.isPresent() ? Long.toString(referencePriceRaw.getAsLong()) : "null")
-        + ",\"presentationStatus\":\""
-        + presentationStatus
-        + "\"}";
-  }
-
-  static ViewV1 parseResponse(String response) {
-    if (response == null) {
-      throw new IllegalStateException("market return presentation response is null");
+    if (result == null) {
+      throw new IllegalStateException("market return presentation result is null");
     }
-    Map<String, Object> root;
-    try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "market return presentation response is not strict JSON", failure);
-    }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException(
-          "market return presentation response fields are not canonical");
-    }
-    Object schema = root.get("schemaVersion");
-    if (!(schema instanceof Long) || ((Long) schema).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("market return presentation schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object diagnostic = root.get("diagnosticCode");
-    if ("INVALID_INPUT".equals(status)) {
-      requireFailureNull(root);
-      if (!(diagnostic instanceof String) || ((String) diagnostic).isEmpty()) {
-        throw new IllegalStateException(
-            "market return presentation failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    if (!"PROJECTED".equals(status) || diagnostic != null) {
-      throw new IllegalStateException("market return presentation response status is unknown");
-    }
-    Object presentationStatus = root.get("presentationStatus");
     StatusV1 parsedStatus;
     try {
-      parsedStatus = StatusV1.valueOf((String) presentationStatus);
+      parsedStatus = StatusV1.valueOf(result.getPresentationStatus());
     } catch (RuntimeException failure) {
       throw new IllegalStateException("market return presentation status is invalid", failure);
     }
-    Object displayPrice = root.get("displayPriceRaw");
-    if (!(displayPrice instanceof Long) || ((Long) displayPrice).longValue() <= 0L) {
+    if (!result.getHasDisplayPriceRaw() || result.getDisplayPriceRaw() <= 0L) {
       throw new IllegalStateException("market return presentation display price is invalid");
     }
-    Object referencePrice = root.get("referencePriceRaw");
-    Object changePpm = root.get("changePpm");
     if (parsedStatus == StatusV1.AVAILABLE) {
-      if (!(referencePrice instanceof Long)
-          || ((Long) referencePrice).longValue() <= 0L
-          || !(changePpm instanceof Long)) {
+      if (!result.getHasReferencePriceRaw()
+          || result.getReferencePriceRaw() <= 0L
+          || !result.getHasChangePpm()) {
         throw new IllegalStateException(
             "available market return presentation payload is inconsistent");
       }
       return ViewV1.available(
-          ((Long) displayPrice).longValue(),
-          ((Long) referencePrice).longValue(),
-          ((Long) changePpm).longValue());
+          result.getDisplayPriceRaw(), result.getReferencePriceRaw(), result.getChangePpm());
     }
-    if (referencePrice != null || changePpm != null) {
+    if (result.getHasReferencePriceRaw() || result.getHasChangePpm()) {
       throw new IllegalStateException(
           "unavailable market return presentation carries a numeric result");
     }
-    return ViewV1.unavailable(((Long) displayPrice).longValue(), parsedStatus);
+    return ViewV1.unavailable(result.getDisplayPriceRaw(), parsedStatus);
   }
 
-  private static void requireFailureNull(Map<String, Object> root) {
-    if (root.get("presentationStatus") != null
-        || root.get("displayPriceRaw") != null
-        || root.get("referencePriceRaw") != null
-        || root.get("changePpm") != null) {
-      throw new IllegalStateException("market return presentation failure payload is inconsistent");
-    }
+  private static SxbOp074ProjectMarketReturnPresentationResultV1T invokeTyped(
+      SxbOp074ProjectMarketReturnPresentationRequestV1T request) {
+    ResponseEnvelopeV1T response =
+        LiveRuntimeTypedInvocationV1.invoke(
+            LiveOperation.PROJECT_MARKET_RETURN_PRESENTATION,
+            request,
+            LiveRuntimeOperationContextV1.Origin.OBSERVER,
+            "market-return-presentation:"
+                + request.getDisplayPriceRaw()
+                + ":"
+                + request.getPresentationStatus());
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.PROJECTED);
+    return GeneratedLiveOperationBindingsV1.requireResultOp074(response);
   }
 
   /** 收益证据状态；值名与 Rust 投影保持一致。 */

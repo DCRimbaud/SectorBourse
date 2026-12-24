@@ -14,10 +14,9 @@
 //!
 //! 最近修改：2026-12-11
 //! SXB-RUST-FILE-HEADER:END
-use super::{
-    attach_observation, checked_local_tick, checked_long, fence, guarded, parse_request,
-    run_handle, LiveFailure, LiveHandleResponse, Observation,
-};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{checked_local_tick, checked_long, fence, run_handle, LiveFailure, Observation};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use sxb_application::LiveMarketViewV1;
@@ -117,6 +116,24 @@ pub(super) struct RealizedPnlView {
     unavailable_reason: Option<&'static str>,
 }
 
+fn read_view_live_typed(
+    handle_id: u64,
+    request: ReadViewRequest,
+) -> Result<(Observation, &'static str, ReadViewResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let result = build_result(entry, request, &observation)?;
+        Ok((observation, "READ_VIEW", result))
+    })
+}
+
+#[cfg(test)]
 pub(super) fn read_view(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -511,3 +528,10 @@ pub(super) fn realized_pnl_view(
 fn read_failure(code: &'static str, observation: &Observation) -> LiveFailure {
     LiveFailure::with_observation(code, observation.clone())
 }
+
+// @sxb-wire-bindings-begin live_runtime_read_view.rs
+#[path = "wire_generated/live_runtime_read_view.rs"]
+mod _sxb_wire_generated_live_runtime_read_view;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_read_view::*;
+// @sxb-wire-bindings-end live_runtime_read_view.rs

@@ -26,8 +26,11 @@ use sxb_application::{
 };
 
 const SCHEMA_VERSION: u32 = 1;
+#[cfg(test)]
 const REQUEST_DIAGNOSTIC: &str = "SXB-PRICE-CHART-REQUEST";
+#[cfg(test)]
 const CAPACITY_DIAGNOSTIC: &str = "SXB-PRICE-CHART-CAPACITY";
+#[cfg(test)]
 const SERIALIZE_DIAGNOSTIC: &str = "SXB-PRICE-CHART-SERIALIZE";
 
 #[derive(Debug, Deserialize)]
@@ -152,6 +155,103 @@ struct AxisModelTickView {
 }
 
 /// 执行一次无状态图表核心计算并返回严格 JSON。
+fn calculate_typed(request: Request) -> Response {
+    let serialize = |value: Response| value;
+    let response = match request {
+        Request::MovingAverage { values, period } => {
+            match calculate_price_chart_moving_average(&values, period) {
+                Ok(values) => {
+                    Response::calculated("MOVING_AVERAGE", ResultView::MovingAverage { values })
+                }
+                Err(error) => Response::invalid(Some("MOVING_AVERAGE"), error.diagnostic_code()),
+            }
+        }
+        Request::Macd { closes } => match calculate_price_chart_macd(&closes) {
+            Ok(series) => Response::calculated("MACD", macd_view(series)),
+            Err(error) => Response::invalid(Some("MACD"), error.diagnostic_code()),
+        },
+        Request::Kdj { closes } => match calculate_price_chart_kdj(&closes) {
+            Ok(series) => Response::calculated(
+                "KDJ",
+                ResultView::Kdj {
+                    k: series.k,
+                    d: series.d,
+                    j: series.j,
+                },
+            ),
+            Err(error) => Response::invalid(Some("KDJ"), error.diagnostic_code()),
+        },
+        Request::AxisNiceStep {
+            minimum_raw,
+            maximum_raw,
+            maximum_ticks,
+        } => match price_chart_nice_step(minimum_raw, maximum_raw, maximum_ticks) {
+            Ok(step_raw) => {
+                Response::calculated("AXIS_NICE_STEP", ResultView::AxisNiceStep { step_raw })
+            }
+            Err(error) => Response::invalid(Some("AXIS_NICE_STEP"), error.diagnostic_code()),
+        },
+        Request::AxisTicks {
+            minimum_raw,
+            maximum_raw,
+            maximum_ticks,
+        } => match calculate_price_chart_axis_ticks(minimum_raw, maximum_raw, maximum_ticks) {
+            Ok(ticks) => Response::calculated(
+                "AXIS_TICKS",
+                ResultView::AxisTicks {
+                    ticks: ticks
+                        .into_iter()
+                        .map(|tick| AxisTickView {
+                            price_raw: tick.price_raw,
+                            ratio_bits: tick.ratio.to_bits(),
+                        })
+                        .collect(),
+                },
+            ),
+            Err(error) => Response::invalid(Some("AXIS_TICKS"), error.diagnostic_code()),
+        },
+        Request::AxisModel {
+            candles,
+            start_index,
+            end_exclusive,
+            maximum_ticks,
+        } => {
+            let candles = candles
+                .into_iter()
+                .map(|candle| {
+                    candle.map(|candle| PriceChartAxisModelCandleV1 {
+                        day_id: candle.day_id,
+                        tick: candle.tick,
+                    })
+                })
+                .collect::<Vec<_>>();
+            match project_price_chart_axis_model(
+                &candles,
+                start_index,
+                end_exclusive,
+                maximum_ticks,
+            ) {
+                Ok(ticks) => Response::calculated(
+                    "AXIS_MODEL",
+                    ResultView::AxisModel {
+                        ticks: ticks
+                            .into_iter()
+                            .map(|tick| AxisModelTickView {
+                                candle_index: tick.candle_index,
+                                day_id: tick.day_id,
+                                tick: tick.tick,
+                            })
+                            .collect(),
+                    },
+                ),
+                Err(error) => Response::invalid(Some("AXIS_MODEL"), error.diagnostic_code()),
+            }
+        }
+    };
+    serialize(response)
+}
+
+#[cfg(test)]
 pub(crate) fn calculate_json(source: &str) -> String {
     if source.len() > super::live_runtime_handle::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(Response::invalid(None, CAPACITY_DIAGNOSTIC));
@@ -262,6 +362,7 @@ fn macd_view(series: PriceChartMacdSeriesV1) -> ResultView {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: Response) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         format!(
@@ -269,6 +370,13 @@ fn serialize(response: Response) -> String {
         )
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_price_chart_calculations.rs
+#[path = "wire_generated/live_runtime_price_chart_calculations.rs"]
+mod _sxb_wire_generated_live_runtime_price_chart_calculations;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_price_chart_calculations::*;
+// @sxb-wire-bindings-end live_runtime_price_chart_calculations.rs
 
 #[cfg(test)]
 mod tests {

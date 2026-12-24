@@ -17,11 +17,13 @@
 //!
 //! 最近修改：2026-12-19。
 
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use sxb_canonical::CanonicalWriter;
 use sxb_ledger::{
-    AccountCode, AtomicTransactionRequest, InMemoryStagedLedger, LedgerError,
-    LedgerPartitionVersion, LedgerPosting, LedgerStatus, LedgerTransaction, LedgerTransactionKind,
+    encode_transaction_binary, AccountCode, AtomicTransactionRequest, InMemoryStagedLedger,
+    LedgerError, LedgerPartitionVersion, LedgerPosting, LedgerStatus, LedgerTransaction,
+    LedgerTransactionKind,
 };
 use sxb_math::{checked_multiply, mul_div_ceiling, mul_div_half_away};
 use sxb_orders::{InMemoryOrderOwner, PositionLotV1};
@@ -36,7 +38,7 @@ use crate::{CompanyCatalogRustRekeyV1, LiveRuntimeError, LiveRuntimeErrorCode};
 
 const TERMINATION_CASHFLOW_VERSION: u32 = 1;
 const TERMINATION_TERMS_HASH_DOMAIN: &str = "LIVE_TERMINATION_CASH_SETTLEMENT_TERMS_V1";
-const TERMINATION_RECEIPT_HASH_DOMAIN: &str = "LIVE_TERMINATION_SETTLEMENT_RECEIPT_V1";
+const TERMINATION_RECEIPT_HASH_DOMAIN: &str = "LIVE_TERMINATION_SETTLEMENT_RECEIPT_V2";
 const TERMINATION_RECEIPT_EVENT_PREFIX: &str = "term-receipt-";
 const ABI6_LEGACY_TERMINATION_EVENT_PREFIX: &str = "term-event-";
 
@@ -228,7 +230,7 @@ pub(crate) struct LiveTerminationSettlementRecordV1 {
     command: LiveTerminationSettlementCommandV1,
     terms_hash: String,
     transaction_id: String,
-    ledger_transaction_json: String,
+    ledger_transaction: LedgerTransaction,
     settled_quantity: Quantity,
     gross_notional: Money,
     explicit_haircut: Money,
@@ -256,7 +258,7 @@ impl LiveTerminationSettlementRecordV1 {
         command: LiveTerminationSettlementCommandV1,
         terms_hash: String,
         transaction_id: String,
-        ledger_transaction_json: String,
+        ledger_transaction: LedgerTransaction,
         settled_quantity: Quantity,
         gross_notional: Money,
         explicit_haircut: Money,
@@ -291,12 +293,7 @@ impl LiveTerminationSettlementRecordV1 {
                 "termination record transaction identity does not derive from audit batch",
             ));
         }
-        let transaction =
-            sxb_ledger::decode_transaction_json(&ledger_transaction_json).map_err(|error| {
-                record_failure(format!(
-                    "termination record ledger transaction is invalid: {error}"
-                ))
-            })?;
+        let transaction = ledger_transaction;
         if transaction.transaction_id() != transaction_id
             || transaction.account_id() != command.settlement().account_id()
             || transaction.idempotency_key() != command.settlement().idempotency_key()
@@ -358,7 +355,7 @@ impl LiveTerminationSettlementRecordV1 {
             command,
             terms_hash,
             transaction_id,
-            ledger_transaction_json,
+            ledger_transaction: transaction,
             settled_quantity,
             gross_notional,
             explicit_haircut,
@@ -383,21 +380,7 @@ impl LiveTerminationSettlementRecordV1 {
         &self,
         transaction: &LedgerTransaction,
     ) -> Result<(), LiveRuntimeError> {
-        let encoded = sxb_ledger::encode_transaction_json(transaction).map_err(|error| {
-            record_failure(format!(
-                "termination ledger transaction re-encoding failed: {error}"
-            ))
-        })?;
-        if transaction
-            != &sxb_ledger::decode_transaction_json(&self.ledger_transaction_json).map_err(
-                |error| {
-                    record_failure(format!(
-                        "termination record transaction decoding failed: {error}"
-                    ))
-                },
-            )?
-            || encoded != self.ledger_transaction_json
-        {
+        if transaction != &self.ledger_transaction {
             return Err(record_failure(
                 "termination record differs from the committed ledger transaction",
             ));
@@ -441,9 +424,9 @@ impl LiveTerminationSettlementRecordV1 {
         &self.transaction_id
     }
 
-    /// 返回终止账本交易的精确 canonical JSON。
-    pub(crate) fn ledger_transaction_json(&self) -> &str {
-        &self.ledger_transaction_json
+    /// 返回终止账本交易的强类型值。
+    pub(crate) fn ledger_transaction(&self) -> &LedgerTransaction {
+        &self.ledger_transaction
     }
 
     /// 返回已结算多头数量。
@@ -543,7 +526,6 @@ impl LiveTerminationSettlementRecordV1 {
             settlement.command_hash().to_owned(),
             self.terms_hash.clone(),
             self.transaction_id.clone(),
-            self.ledger_transaction_json.clone(),
             settlement.account_id().to_owned(),
             settlement.company_id().to_owned(),
             settlement.instrument_id().to_owned(),
@@ -571,6 +553,16 @@ impl LiveTerminationSettlementRecordV1 {
             self.after_position_version.to_string(),
             self.after_position_hash.clone(),
         ];
+        let transaction_snapshot =
+            encode_transaction_binary(&self.ledger_transaction).map_err(|error| {
+                record_failure(format!(
+                    "termination record transaction encoding failed: {error}"
+                ))
+            })?;
+        let transaction_snapshot_hash = hex_sha256(&transaction_snapshot);
+        writer
+            .hash_reference("ledgerTransactionSnapshotHash", &transaction_snapshot_hash)
+            .map_err(record_canonical_error)?;
         if self.loan_increase.minor_units() > 0 {
             values.push("loanIncrease:present".to_owned());
             values.push(self.loan_increase.minor_units().to_string());
@@ -591,13 +583,8 @@ impl LiveTerminationSettlementRecordV1 {
     ) -> Result<Self, LiveRuntimeError> {
         let command = self.command.rekey_company_catalog(rekey)?;
         let terms_hash = compute_terms_hash(&command)?;
-        let legacy_transaction = sxb_ledger::decode_transaction_json(&self.ledger_transaction_json)
-            .map_err(|error| {
-                record_failure(format!(
-                    "termination receipt ledger transaction decoding failed: {error}"
-                ))
-            })?;
-        let mapped_transaction = legacy_transaction
+        let mapped_transaction = self
+            .ledger_transaction
             .rekey_company_catalog(
                 &rekey.instrument_ids,
                 &rekey.termination_batch_identity_hashes,
@@ -607,17 +594,11 @@ impl LiveTerminationSettlementRecordV1 {
                     "termination receipt ledger transaction rekey failed: {error}"
                 ))
             })?;
-        let ledger_transaction_json = sxb_ledger::encode_transaction_json(&mapped_transaction)
-            .map_err(|error| {
-                record_failure(format!(
-                    "termination receipt ledger transaction encoding failed: {error}"
-                ))
-            })?;
         Self::new(
             command,
             terms_hash,
             mapped_transaction.transaction_id().to_owned(),
-            ledger_transaction_json,
+            mapped_transaction,
             self.settled_quantity,
             self.gross_notional,
             self.explicit_haircut,
@@ -843,10 +824,10 @@ impl LiveTerminationSettlementReceiptV1 {
         self.record.transaction_id()
     }
 
-    /// 返回终止账本交易的精确 canonical JSON。
+    /// 返回终止账本交易的强类型值。
     #[must_use]
-    pub fn ledger_transaction_json(&self) -> &str {
-        self.record.ledger_transaction_json()
+    pub fn ledger_transaction(&self) -> &LedgerTransaction {
+        self.record.ledger_transaction()
     }
 
     /// 判断本次调用是否精确重放既有交易。
@@ -1279,12 +1260,7 @@ pub(crate) fn execute_termination_cash_settlement_with_loan_capacity(
         command.clone(),
         terms_hash,
         transaction_id,
-        sxb_ledger::encode_transaction_json(&transaction).map_err(|error| {
-            failure(
-                LiveRuntimeErrorCode::LedgerRejected,
-                format!("termination transaction encoding failed: {error}"),
-            )
-        })?,
+        transaction.clone(),
         settled_quantity,
         economics.gross_notional,
         economics.explicit_haircut,
@@ -1964,6 +1940,16 @@ fn is_lower_hex_64(value: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
+fn hex_sha256(source: &[u8]) -> String {
+    let digest = Sha256::digest(source);
+    let mut output = String::with_capacity(64);
+    for byte in digest {
+        output.push(char::from_digit(u32::from(byte >> 4), 16).unwrap_or('0'));
+        output.push(char::from_digit(u32::from(byte & 0x0f), 16).unwrap_or('0'));
+    }
+    output
+}
+
 fn is_abi6_legacy_termination_transaction(transaction: &LedgerTransaction) -> bool {
     transaction.kind() == LedgerTransactionKind::TerminationSettlement
         && transaction
@@ -2123,8 +2109,7 @@ mod tests {
                 .unwrap_or_default(),
             64
         );
-        let encoded_transaction =
-            sxb_ledger::decode_transaction_json(first_receipt.ledger_transaction_json())?;
+        let encoded_transaction = first_receipt.ledger_transaction();
         assert_eq!(
             encoded_transaction.transaction_id(),
             first_receipt.transaction_id()
@@ -2603,8 +2588,7 @@ mod tests {
                 migrated.transaction_id(),
                 format!("term-tx-{}", migrated.audit_batch_identity_hash()?)
             );
-            let transaction =
-                sxb_ledger::decode_transaction_json(migrated.ledger_transaction_json())?;
+            let transaction = migrated.ledger_transaction();
             assert_eq!(transaction.transaction_id(), migrated.transaction_id());
             assert_eq!(
                 transaction.termination_batch_identity_hash(),

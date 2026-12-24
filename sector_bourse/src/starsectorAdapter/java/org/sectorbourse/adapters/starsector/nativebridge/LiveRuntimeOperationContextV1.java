@@ -14,6 +14,8 @@ import java.util.Optional;
 
 /** 生产 live 请求的 operationId/attemptId 不可变上下文。 */
 public final class LiveRuntimeOperationContextV1 {
+  private static final ThreadLocal<LiveRuntimeOperationContextV1> CURRENT =
+      new ThreadLocal<LiveRuntimeOperationContextV1>();
   private static final String OPERATION_DOMAIN = "SXB_OPERATION_ID_V1";
   private static final String ATTEMPT_DOMAIN = "SXB_ATTEMPT_ID_V1";
   private static final String INCIDENT_DOMAIN = "SXB_INCIDENT_ID_V1";
@@ -26,6 +28,18 @@ public final class LiveRuntimeOperationContextV1 {
   private static final int MAX_INCIDENT_BYTES = 160;
   private static final int MAX_LOGICAL_KEY_BYTES = 256;
   private static final int MAX_FAILURE_CODE_BYTES = 96;
+
+  static void setCurrent(LiveRuntimeOperationContextV1 context) {
+    CURRENT.set(Objects.requireNonNull(context, "context"));
+  }
+
+  static void clearCurrent() {
+    CURRENT.remove();
+  }
+
+  static LiveRuntimeOperationContextV1 current() {
+    return CURRENT.get();
+  }
 
   /** 稳定协议来源名称。 */
   public enum Origin {

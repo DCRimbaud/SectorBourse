@@ -193,6 +193,38 @@ impl From<ConflictAdaptationProjectionV1> for StateView {
     }
 }
 
+fn project_typed(request: ConflictAdaptationRequest) -> ConflictAdaptationResponse {
+    let serialize = |value: ConflictAdaptationResponse| value;
+    let result = match request {
+        ConflictAdaptationRequest::Initialize {
+            policy,
+            instrument_id,
+            day_id,
+            signals,
+        } => {
+            let policy = policy.into();
+            let signals = signals.into_iter().map(Into::into).collect::<Vec<_>>();
+            initialize_conflict_adaptation(&policy, &instrument_id, day_id, &signals)
+        }
+        ConflictAdaptationRequest::Advance {
+            previous,
+            policy,
+            day_id,
+            signals,
+        } => {
+            let previous = previous.into();
+            let policy = policy.into();
+            let signals = signals.into_iter().map(Into::into).collect::<Vec<_>>();
+            advance_conflict_adaptation(&previous, &policy, day_id, &signals)
+        }
+    };
+    match result {
+        Ok(state) => serialize(ConflictAdaptationResponse::projected(state.into())),
+        Err(error) => serialize(ConflictAdaptationResponse::invalid(diagnostic_code(error))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ConflictAdaptationResponse::invalid("SXB-CONFLICT-CAPACITY"));
@@ -236,11 +268,19 @@ fn diagnostic_code(error: ConflictAdaptationErrorV1) -> &'static str {
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize(response: ConflictAdaptationResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-CONFLICT-SERIALIZE\",\"state\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_conflict_adaptation.rs
+#[path = "wire_generated/live_runtime_conflict_adaptation.rs"]
+mod _sxb_wire_generated_live_runtime_conflict_adaptation;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_conflict_adaptation::*;
+// @sxb-wire-bindings-end live_runtime_conflict_adaptation.rs
 
 #[cfg(test)]
 mod tests {

@@ -1,6 +1,7 @@
-# WP3 协议最小 spike
+# Sector Bourse 生产协议与生成
 
-本目录是 WP3 生成式协议的独立竖切片，不接入生产 ABI、JNI 或存档路径。
+本目录是 Java/JNI/Rust live 生产链路的唯一协议源。`sxb_protocol.fbs` 同时生成 Rust 与
+Java 类型；生产命令、只读模型、握手和大载荷分片不再经过手写 JSON、动态字段树或字符串键协议。
 
 ## 唯一 schema
 
@@ -9,6 +10,8 @@
 - Root：`sxb.protocol.ProtocolEnvelope`
 - File identifier：`SXPB`
 - 消息族：`HandshakeV1`、`SmallFrameV1`、`PayloadFragmentV1`、`ReadOnlyMarketQuoteV1`
+- 操作族：`LiveOperation` 0–147 共 148 个操作；`OperationRequestLow/High` 与
+  `OperationResultLow/High` 拆分保证 Java `ubyte` union 上限内的完整强类型覆盖
 
 外层帧头固定为 16 字节小端格式：
 
@@ -29,8 +32,10 @@ build ID、schema 支持范围和 32 字节协议指纹。协议指纹是域分�
 根标识、union 标签、每张表的 vtable 槽位数、字段范围、字符串终止符和向量边界必须符合当前
 schema；任何额外 vtable 槽位、未知 union 标签或无法归属的非零字节都会被拒绝。
 
-大载荷分片显式携带 `total_bytes`、`payload_offset`、`chunk_index`、`chunk_count` 和整包
-SHA-256。重组器要求元数据一致、下标不重复、区间连续且无重叠，并在完整后校验整包摘要。
+小帧 payload 上限为 64 KiB。更大的逻辑帧使用 `PayloadFragmentV1` 显式分片，分片携带
+`total_bytes`、`payload_offset`、`chunk_index`、`chunk_count`、操作码、方向、schema 版本与
+整包 SHA-256。重组器要求元数据一致、下标不重复、偏移与长度连续且无重叠，并在完整后校验
+整包摘要。
 
 `ReadOnlyMarketQuoteV1` 是具名只读模型，外层 `MessageKind.ReadOnlyMarketQuote = 4`，union
 标签为 4。模型携带 `instrument_id`、`game_day`、`state_generation`、最优买卖价、最近成交价和
@@ -61,6 +66,14 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 `CARGO_TARGET_DIR` 时放到 `%LOCALAPPDATA%\sector-bourse-tools\wp3-protocol`。也可通过
 `-FlatcPath` 或 `FLATC` 指定本机已安装的同一版本 `flatc`。
 
+生成流程依次执行：
+
+1. `flatc` 生成 Rust 与 Java FlatBuffers 类型。
+2. `normalize_generated.py` 规范化 Java 生成物。
+3. `generate_java_operation_bindings.py` 生成 148 个操作的 Java typed 请求/结果绑定。
+4. `generate_wire_bindings.py` 根据 `derive_schema.py` 的可达类型分析生成 90 个 wire
+   binding 文件，当前覆盖 678 个可达记录。
+
 生成物：
 
 - Rust：`sector_bourse/rust/crates/sxb-protocol/src/generated/sxb_protocol_generated.rs`
@@ -73,19 +86,36 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/generate.ps
 ## Java 8/17 编译与运行验证
 
 Maven Central 的 `com.google.flatbuffers:flatbuffers-java` 当前最高发布为 `25.2.10`，没有
-`26.12.11` 制品。因此验证脚本下载官方 `v26.12.11` 源码包（SHA-256
-`7eefcb763e8bb200a92559334f6b508eb1635332a1caab9bc8f5aba94d438db7`），把其中 24 个
-Java runtime 源文件、13 个生成类和 1 个协议自检类一起编译：
+`26.12.11` 制品。因此仓库在 `protocol/runtime/java` 内置官方 `v26.12.11` 的 24 个 Java
+runtime 源文件，并随附 `protocol/runtime/LICENSE`（Apache License 2.0）。这些源文件与生成
+类型一起进入核心 JAR，生产运行不依赖额外安装 FlatBuffers。
+
+验证脚本下载官方 `v26.12.11` 源码包（SHA-256
+`7eefcb763e8bb200a92559334f6b508eb1635332a1caab9bc8f5aba94d438db7`），分别编译 Java 8
+与 Java 17 字节码并运行协议自检：
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File sector_bourse/protocol/verify-java.ps1
 ```
 
 脚本显式使用 UTF-8 源编码，分别运行 `javac --release 8` 和 `javac --release 17`，断言自检
-class major version 为 52 和 61，再用当前 JVM 运行两套 class。自检按同一域分隔规则从 `.fbs`
-计算协议指纹，验证固定握手字段、拒绝错误 ABI/schema/kind/build ID/指纹，并用生成 Java 类型
-编码和解码只读行情模型。当前本机只有 JDK 17.0.2，因此 `--release 8` 证明 Java 8 字节码兼容，
-不冒充真实 JRE 8 运行或 JNI 互操作验证。
+class major version 为 52 和 61，再用当前 JVM 运行两套 class。当前验证基线为 24 个 runtime
+源文件、2,103 个生成源和 1 个协议自检类，release 8/17 各生成 3,172 个 class。
+
+## 生产接线
+
+- Rust `sxb-protocol` 负责握手、小帧、分片、严格校验和协议指纹。
+- Rust `sxb-abi` 的 `live_protocol_jni`、`live_protocol_dispatch` 与
+  `live_protocol_typed_arms` 执行 148 个操作的二进制分派，保留 operationContext、诊断会话
+  句柄、generation/sequence 栅栏、错误契约和旧 ABI fail-closed。
+- Java `GeneratedLiveOperationBindingsV1`、`ProtocolWireFrameCodecV1`、
+  `LiveProtocolFrameTransportV1`、`LiveRuntimeTypedClientV1` 与
+  `LiveRuntimeDomainAdapterV1` 构成生产 typed 客户端。
+- 旧 `LiveRuntimeClientV1`、`LiveRuntimeReadSchemaV1`、`LiveRuntimeJsonWriteV1`、
+  `LiveRuntimeEnvelopeV1`、`LiveOperationProtocolV1`、`LiveOperationTransportV1` 与
+  `LiveRuntimeNativeTransportV1` 已删除；生产源码不再引用手写 live JSON codec/parser。
+- 测试、影子探针和历史兼容导入仍可使用受控 JSON，但不在生产 live 调用链上，不构成双生产
+  回退。
 
 ## 跨语言 golden vector
 
@@ -95,13 +125,10 @@ class major version 为 52 和 61，再用当前 JVM 运行两套 class。自检
 Rust 测试校验本端编码与上述 hex 逐字节一致，并从同一输入严格解码；Java 自检同样对 golden
 执行编码比对和解码字段校验。两端任一编码布局或固定字段变化都会使定向测试失败。
 
-## 本次环境证据
+## 当前验证基线
 
-- 初始 PATH 中没有 `flatc` 或 `protoc`。
-- 本机已有 `protoc 35.1`（`grpc.tools 2.84.0`）与 `protoc 3.19.1`（MATLAB R2022b），但优先
-  选择 FlatBuffers。
-- 从官方 release 下载并运行 `flatc 26.12.11` 成功；生成命令和版本检查由 `generate.ps1`
-  固化。
-- Rust `cargo test -p sxb-protocol` 覆盖 16 个单元测试、1 个分配采样测试和 2 个 golden 测试。
-- Java 自检在 `--release 8`（major 52）与 `--release 17`（major 61）两套字节码上均通过，
-  协议指纹为 `ec18c98ffea7a6de9028f1707e7cc68e35a224e68d79f6222718de8109acb8c0`。
+- `flatc 26.12.11`；90 个 wire binding 文件、678 个可达记录、148 个操作绑定。
+- 协议指纹：`e9dbf38a4872a74deaf72b6a2ac455cf93949b16d44dc5601397b48d268b72c1`。
+- Java release 8/17 自检通过；Rust 协议、ABI、应用、领域、仿真与属性测试通过。
+- 离线 JVM/JNI 探针覆盖分配、GC、P50/P95/P99 与 handle 生命周期；结果不代表 Starsector
+  游戏实机帧时、宿主回调时序或真实 Campaign 存档路径。

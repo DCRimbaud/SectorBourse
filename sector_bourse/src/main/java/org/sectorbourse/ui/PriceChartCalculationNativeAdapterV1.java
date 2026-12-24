@@ -1,41 +1,31 @@
 /*
- * 文件职责：序列化图表核心计算请求、调用无状态 ABI135、严格解析响应并重建既有不可变 DTO。
- * 边界与不变量：移动平均、MACD、KDJ、整档轴刻度与轴模型选择全部由 Rust 计算；本类不包含公式、
- * 回退算法或 BigDecimal 运算，只维护固定 JSON 字段和集合形状。响应必须拒绝重复、未知、缺失字段、
- * 浮点文本、错误操作名和不一致状态；所有成功集合均返回不可变副本。
- * 失败语义：原生不可用、连接错误或畸形响应抛出 IllegalStateException；Rust 领域拒绝映射为
- * IllegalArgumentException、NullPointerException 或 ArithmeticException，绝不返回部分结果。
- * 线程与生命周期：每次调用局部构造请求与解析树，不保存游戏对象、状态或缓存。
- * 最近修改：2026-12-22。
+ * 文件职责：把图表核心计算输入映射为生成 ABI135 typed DTO，并重建既有不可变结果。
+ * 边界与不变量：移动平均、MACD、KDJ、整档刻度与轴模型全部由 Rust 计算，本类不包含公式。
+ * 失败语义：原生失败或畸形响应 fail closed；Rust 领域拒绝映射为 IllegalArgumentException/NullPointerException/ArithmeticException。
+ * 线程与生命周期：每次调用局部构造请求，不保存游戏对象、状态或缓存。
  */
 package org.sectorbourse.ui;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
-import java.util.Set;
-import java.util.function.UnaryOperator;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp135CalculatePriceChartRequestV1T;
+import sxb.protocol.SxbOptionalLongV1T;
+import sxb.protocol.SxbOptionalPriceChartCalculationsAxisCandleRequestV1T;
+import sxb.protocol.SxbPriceChartCalculationsAxisCandleRequestV1T;
+import sxb.protocol.SxbPriceChartCalculationsAxisModelTickViewV1T;
+import sxb.protocol.SxbPriceChartCalculationsAxisTickViewV1T;
+import sxb.protocol.SxbPriceChartCalculationsRequestV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1KindV1;
+import sxb.protocol.SxbPriceChartCalculationsResultViewV1T;
 
 /** 图表纯计算的严格 ABI135 协议适配器。 */
 final class PriceChartCalculationNativeAdapterV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final int MAX_JSON_DEPTH = 64;
-  private static final Set<String> RESPONSE_FIELDS =
-      fields("schemaVersion", "status", "operation", "diagnosticCode", "result");
-  private static final Set<String> MOVING_AVERAGE_FIELDS = fields("kind", "values");
-  private static final Set<String> MACD_FIELDS = fields("kind", "dif", "dea", "histogram");
-  private static final Set<String> KDJ_FIELDS = fields("kind", "k", "d", "j");
-  private static final Set<String> AXIS_STEP_FIELDS = fields("kind", "stepRaw");
-  private static final Set<String> AXIS_TICKS_FIELDS = fields("kind", "ticks");
-  private static final Set<String> AXIS_TICK_FIELDS = fields("priceRaw", "ratioBits");
-  private static final Set<String> AXIS_MODEL_FIELDS = fields("kind", "ticks");
-  private static final Set<String> AXIS_MODEL_TICK_FIELDS = fields("candleIndex", "dayId", "tick");
   private static final int MAX_RATIO_BITS = Float.floatToRawIntBits(1f);
 
   private PriceChartCalculationNativeAdapterV1() {}
@@ -45,17 +35,13 @@ final class PriceChartCalculationNativeAdapterV1 {
   }
 
   static List<OptionalLong> movingAverage(
-      List<Long> values, int period, UnaryOperator<String> nativeCall) {
-    String request = movingAverageRequest(values, period);
+      List<Long> values, int period, PriceChartCalculationTransportV1.Call nativeCall) {
     return execute(
-        request,
+        movingAverageRequest(values, period),
         "MOVING_AVERAGE",
-        "MOVING_AVERAGE",
+        SxbPriceChartCalculationsResultViewV1KindV1.MovingAverage,
         nativeCall,
-        result -> {
-          requireExactFields(result, MOVING_AVERAGE_FIELDS, "moving-average result");
-          return optionalLongList(result.get("values"), "moving-average values");
-        });
+        result -> numberList(result.getValues(), "moving-average values"));
   }
 
   static PriceChartTechnicalIndicatorsV1.MacdSeries macd(List<Long> closes) {
@@ -63,20 +49,17 @@ final class PriceChartCalculationNativeAdapterV1 {
   }
 
   static PriceChartTechnicalIndicatorsV1.MacdSeries macd(
-      List<Long> closes, UnaryOperator<String> nativeCall) {
-    String request = technicalRequest("MACD", closes);
+      List<Long> closes, PriceChartCalculationTransportV1.Call nativeCall) {
     return execute(
-        request,
+        technicalRequest("MACD", closes),
         "MACD",
-        "MACD",
+        SxbPriceChartCalculationsResultViewV1KindV1.Macd,
         nativeCall,
-        result -> {
-          requireExactFields(result, MACD_FIELDS, "MACD result");
-          return new PriceChartTechnicalIndicatorsV1.MacdSeries(
-              optionalLongList(result.get("dif"), "MACD dif"),
-              optionalLongList(result.get("dea"), "MACD dea"),
-              optionalLongList(result.get("histogram"), "MACD histogram"));
-        });
+        result ->
+            new PriceChartTechnicalIndicatorsV1.MacdSeries(
+                numberList(result.getDif(), "MACD dif"),
+                numberList(result.getDea(), "MACD dea"),
+                numberList(result.getHistogram(), "MACD histogram")));
   }
 
   static PriceChartTechnicalIndicatorsV1.KdjSeries kdj(List<Long> closes) {
@@ -84,20 +67,17 @@ final class PriceChartCalculationNativeAdapterV1 {
   }
 
   static PriceChartTechnicalIndicatorsV1.KdjSeries kdj(
-      List<Long> closes, UnaryOperator<String> nativeCall) {
-    String request = technicalRequest("KDJ", closes);
+      List<Long> closes, PriceChartCalculationTransportV1.Call nativeCall) {
     return execute(
-        request,
+        technicalRequest("KDJ", closes),
         "KDJ",
-        "KDJ",
+        SxbPriceChartCalculationsResultViewV1KindV1.Kdj,
         nativeCall,
-        result -> {
-          requireExactFields(result, KDJ_FIELDS, "KDJ result");
-          return new PriceChartTechnicalIndicatorsV1.KdjSeries(
-              optionalLongList(result.get("k"), "KDJ k"),
-              optionalLongList(result.get("d"), "KDJ d"),
-              optionalLongList(result.get("j"), "KDJ j"));
-        });
+        result ->
+            new PriceChartTechnicalIndicatorsV1.KdjSeries(
+                numberList(result.getK(), "KDJ k"),
+                numberList(result.getD(), "KDJ d"),
+                numberList(result.getJ(), "KDJ j")));
   }
 
   static long niceStep(long minimumRaw, long maximumRaw, int maximumTicks) {
@@ -106,17 +86,16 @@ final class PriceChartCalculationNativeAdapterV1 {
   }
 
   static long niceStep(
-      long minimumRaw, long maximumRaw, int maximumTicks, UnaryOperator<String> nativeCall) {
-    String request = axisRequest("AXIS_NICE_STEP", minimumRaw, maximumRaw, maximumTicks);
+      long minimumRaw,
+      long maximumRaw,
+      int maximumTicks,
+      PriceChartCalculationTransportV1.Call nativeCall) {
     return execute(
-        request,
+        axisRequest("AXIS_NICE_STEP", minimumRaw, maximumRaw, maximumTicks),
         "AXIS_NICE_STEP",
-        "AXIS_NICE_STEP",
+        SxbPriceChartCalculationsResultViewV1KindV1.AxisNiceStep,
         nativeCall,
-        result -> {
-          requireExactFields(result, AXIS_STEP_FIELDS, "axis step result");
-          return requireLong(result.get("stepRaw"), "stepRaw");
-        });
+        SxbPriceChartCalculationsResultViewV1T::getStepRaw);
   }
 
   static List<PriceChartAxisScaleV1.TickV1> ticks(
@@ -126,30 +105,31 @@ final class PriceChartCalculationNativeAdapterV1 {
   }
 
   static List<PriceChartAxisScaleV1.TickV1> ticks(
-      long minimumRaw, long maximumRaw, int maximumTicks, UnaryOperator<String> nativeCall) {
-    String request = axisRequest("AXIS_TICKS", minimumRaw, maximumRaw, maximumTicks);
+      long minimumRaw,
+      long maximumRaw,
+      int maximumTicks,
+      PriceChartCalculationTransportV1.Call nativeCall) {
     return execute(
-        request,
+        axisRequest("AXIS_TICKS", minimumRaw, maximumRaw, maximumTicks),
         "AXIS_TICKS",
-        "AXIS_TICKS",
+        SxbPriceChartCalculationsResultViewV1KindV1.AxisTicks,
         nativeCall,
         result -> {
-          requireExactFields(result, AXIS_TICKS_FIELDS, "axis ticks result");
-          Object rawTicks = result.get("ticks");
-          requireList(rawTicks, "axis ticks");
-          List<PriceChartAxisScaleV1.TickV1> ticks =
-              new ArrayList<PriceChartAxisScaleV1.TickV1>(((List<?>) rawTicks).size());
-          for (Object rawTick : (List<?>) rawTicks) {
-            Map<String, Object> tick = requireMap(rawTick, "axis tick");
-            requireExactFields(tick, AXIS_TICK_FIELDS, "axis tick");
-            long priceRaw = requireLong(tick.get("priceRaw"), "priceRaw");
-            int ratioBits = requireInt(tick.get("ratioBits"), "ratioBits");
-            if (ratioBits < 0 || ratioBits > MAX_RATIO_BITS) {
+          SxbPriceChartCalculationsAxisTickViewV1T[] ticks = result.getAxisTicksTicks();
+          if (ticks == null) {
+            throw new IllegalStateException("axis ticks are missing");
+          }
+          List<PriceChartAxisScaleV1.TickV1> output =
+              new ArrayList<PriceChartAxisScaleV1.TickV1>(ticks.length);
+          for (SxbPriceChartCalculationsAxisTickViewV1T tick : ticks) {
+            if (tick == null || tick.getRatioBits() < 0L || tick.getRatioBits() > MAX_RATIO_BITS) {
               throw new IllegalStateException("axis tick ratioBits is outside [0, 1]");
             }
-            ticks.add(new PriceChartAxisScaleV1.TickV1(priceRaw, Float.intBitsToFloat(ratioBits)));
+            output.add(
+                new PriceChartAxisScaleV1.TickV1(
+                    tick.getPriceRaw(), Float.intBitsToFloat((int) tick.getRatioBits())));
           }
-          return unmodifiableList(ticks);
+          return unmodifiableList(output);
         });
   }
 
@@ -171,172 +151,149 @@ final class PriceChartCalculationNativeAdapterV1 {
       int startIndex,
       int endExclusive,
       int maximumTicks,
-      UnaryOperator<String> nativeCall) {
-    String request = axisModelRequest(candles, startIndex, endExclusive, maximumTicks);
+      PriceChartCalculationTransportV1.Call nativeCall) {
     return execute(
-        request,
+        axisModelRequest(candles, startIndex, endExclusive, maximumTicks),
         "AXIS_MODEL",
-        "AXIS_MODEL",
+        SxbPriceChartCalculationsResultViewV1KindV1.AxisModel,
         nativeCall,
         result -> {
-          requireExactFields(result, AXIS_MODEL_FIELDS, "axis model result");
-          Object rawTicks = result.get("ticks");
-          requireList(rawTicks, "axis model ticks");
-          List<PriceChartAxisModelV1.AxisTickV1> ticks =
-              new ArrayList<PriceChartAxisModelV1.AxisTickV1>(((List<?>) rawTicks).size());
-          for (Object rawTick : (List<?>) rawTicks) {
-            Map<String, Object> tick = requireMap(rawTick, "axis model tick");
-            requireExactFields(tick, AXIS_MODEL_TICK_FIELDS, "axis model tick");
-            ticks.add(
-                new PriceChartAxisModelV1.AxisTickV1(
-                    requireInt(tick.get("candleIndex"), "candleIndex"),
-                    requireLong(tick.get("dayId"), "dayId"),
-                    requireLong(tick.get("tick"), "tick")));
+          SxbPriceChartCalculationsAxisModelTickViewV1T[] ticks = result.getAxisModelTicks();
+          if (ticks == null) {
+            throw new IllegalStateException("axis model ticks are missing");
           }
-          return unmodifiableList(ticks);
+          List<PriceChartAxisModelV1.AxisTickV1> output =
+              new ArrayList<PriceChartAxisModelV1.AxisTickV1>(ticks.length);
+          for (SxbPriceChartCalculationsAxisModelTickViewV1T tick : ticks) {
+            if (tick == null) {
+              throw new IllegalStateException("axis model tick is missing");
+            }
+            output.add(
+                new PriceChartAxisModelV1.AxisTickV1(
+                    tick.getCandleIndex(), tick.getDayId(), tick.getTick()));
+          }
+          return unmodifiableList(output);
         });
   }
 
-  static String movingAverageRequest(List<Long> values, int period) {
+  static SxbOp135CalculatePriceChartRequestV1T movingAverageRequest(List<Long> values, int period) {
     Objects.requireNonNull(values, "values");
-    StringBuilder request = new StringBuilder();
-    request.append("{\"operation\":\"MOVING_AVERAGE\",\"values\":");
-    appendNullableLongList(request, values);
-    request.append(",\"period\":").append(period).append('}');
-    return request.toString();
+    SxbOp135CalculatePriceChartRequestV1T request = new SxbOp135CalculatePriceChartRequestV1T();
+    request.setTag(SxbPriceChartCalculationsRequestV1KindV1.MovingAverage);
+    request.setValues(optionalLongArray(values));
+    request.setPeriod(period);
+    return request;
   }
 
-  static String technicalRequest(String operation, List<Long> closes) {
+  static SxbOp135CalculatePriceChartRequestV1T technicalRequest(
+      String operation, List<Long> closes) {
     Objects.requireNonNull(operation, "operation");
     Objects.requireNonNull(closes, "closes");
-    StringBuilder request = new StringBuilder();
-    request.append("{\"operation\":\"").append(operation).append("\",\"closes\":");
-    appendNullableLongList(request, closes);
-    request.append('}');
-    return request.toString();
+    SxbOp135CalculatePriceChartRequestV1T request = new SxbOp135CalculatePriceChartRequestV1T();
+    request.setTag(
+        "MACD".equals(operation)
+            ? SxbPriceChartCalculationsRequestV1KindV1.Macd
+            : "KDJ".equals(operation)
+                ? SxbPriceChartCalculationsRequestV1KindV1.Kdj
+                : throwUnsupportedOperation(operation));
+    request.setCloses(optionalLongArray(closes));
+    return request;
   }
 
-  static String axisRequest(String operation, long minimumRaw, long maximumRaw, int maximumTicks) {
+  static SxbOp135CalculatePriceChartRequestV1T axisRequest(
+      String operation, long minimumRaw, long maximumRaw, int maximumTicks) {
     Objects.requireNonNull(operation, "operation");
-    return "{\"operation\":\""
-        + operation
-        + "\",\"minimumRaw\":"
-        + minimumRaw
-        + ",\"maximumRaw\":"
-        + maximumRaw
-        + ",\"maximumTicks\":"
-        + maximumTicks
-        + '}';
+    SxbOp135CalculatePriceChartRequestV1T request = new SxbOp135CalculatePriceChartRequestV1T();
+    switch (operation) {
+      case "AXIS_NICE_STEP":
+        request.setTag(SxbPriceChartCalculationsRequestV1KindV1.AxisNiceStep);
+        break;
+      case "AXIS_TICKS":
+        request.setTag(SxbPriceChartCalculationsRequestV1KindV1.AxisTicks);
+        break;
+      default:
+        throw new IllegalArgumentException("unsupported price chart axis operation");
+    }
+    request.setMinimumRaw(minimumRaw);
+    request.setMaximumRaw(maximumRaw);
+    request.setMaximumTicks(maximumTicks);
+    return request;
   }
 
-  static String axisModelRequest(
+  static SxbOp135CalculatePriceChartRequestV1T axisModelRequest(
       List<PriceChartProjectedSeriesV1.CandleV1> candles,
       int startIndex,
       int endExclusive,
       int maximumTicks) {
     Objects.requireNonNull(candles, "candles");
-    StringBuilder request = new StringBuilder();
-    request.append("{\"operation\":\"AXIS_MODEL\",\"candles\":[");
-    for (int index = 0; index < candles.size(); index++) {
-      if (index > 0) {
-        request.append(',');
-      }
+    SxbOp135CalculatePriceChartRequestV1T request = new SxbOp135CalculatePriceChartRequestV1T();
+    request.setTag(SxbPriceChartCalculationsRequestV1KindV1.AxisModel);
+    SxbOptionalPriceChartCalculationsAxisCandleRequestV1T[] encoded =
+        new SxbOptionalPriceChartCalculationsAxisCandleRequestV1T[candles.size()];
+    for (int index = 0; index < encoded.length; index++) {
       PriceChartProjectedSeriesV1.CandleV1 candle = candles.get(index);
-      if (candle == null) {
-        request.append("null");
+      SxbOptionalPriceChartCalculationsAxisCandleRequestV1T wrapper =
+          new SxbOptionalPriceChartCalculationsAxisCandleRequestV1T();
+      if (candle != null) {
+        wrapper.setHasValue(true);
+        SxbPriceChartCalculationsAxisCandleRequestV1T value =
+            new SxbPriceChartCalculationsAxisCandleRequestV1T();
+        value.setDayId(candle.endDayId());
+        value.setTick(candle.endTick());
+        wrapper.setValue(value);
       } else {
-        request
-            .append("{\"dayId\":")
-            .append(candle.endDayId())
-            .append(",\"tick\":")
-            .append(candle.endTick())
-            .append('}');
+        wrapper.setHasValue(false);
       }
+      encoded[index] = wrapper;
     }
-    request
-        .append("],\"startIndex\":")
-        .append(startIndex)
-        .append(",\"endExclusive\":")
-        .append(endExclusive)
-        .append(",\"maximumTicks\":")
-        .append(maximumTicks)
-        .append('}');
-    return request.toString();
-  }
-
-  private static void appendNullableLongList(StringBuilder output, List<Long> values) {
-    output.append('[');
-    for (int index = 0; index < values.size(); index++) {
-      if (index > 0) {
-        output.append(',');
-      }
-      Long value = values.get(index);
-      if (value == null) {
-        output.append("null");
-      } else {
-        output.append(value.longValue());
-      }
-    }
-    output.append(']');
+    request.setCandles(encoded);
+    request.setStartIndex(startIndex);
+    request.setEndExclusive(endExclusive);
+    request.setMaximumTicks(maximumTicks);
+    return request;
   }
 
   private static <T> T execute(
-      String request,
+      SxbOp135CalculatePriceChartRequestV1T request,
       String expectedOperation,
-      String expectedKind,
-      UnaryOperator<String> nativeCall,
+      int expectedKind,
+      PriceChartCalculationTransportV1.Call nativeCall,
       ResultDecoder<T> decoder) {
     Objects.requireNonNull(nativeCall, "nativeCall");
-    String response;
+    final ResponseEnvelopeV1T response;
     try {
-      response = nativeCall.apply(request);
+      response =
+          Objects.requireNonNull(nativeCall.invoke(request), "price chart calculation response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("price chart calculation native call failed", failure);
     }
-    if (response == null) {
-      throw new IllegalStateException("price chart calculation response is null");
-    }
-    Map<String, Object> root;
-    try {
-      root = StrictJsonParser.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException(
-          "price chart calculation response is not strict JSON", failure);
-    }
-    requireExactFields(root, RESPONSE_FIELDS, "price chart calculation response");
-    if (requireLong(root.get("schemaVersion"), "schemaVersion") != SCHEMA_VERSION) {
-      throw new IllegalStateException("price chart calculation schema is unsupported");
-    }
-    Object status = root.get("status");
-    Object operation = root.get("operation");
-    Object diagnostic = root.get("diagnosticCode");
-    Object result = root.get("result");
-    if ("INVALID_INPUT".equals(status)) {
-      if (!(diagnostic instanceof String) || ((String) diagnostic).trim().isEmpty()) {
+    if (response.getStatus() == LiveStatus.INVALID_INPUT) {
+      String diagnostic = response.getDiagnosticCode();
+      if (diagnostic == null || diagnostic.trim().isEmpty()) {
         throw new IllegalStateException("price chart calculation failure payload is inconsistent");
       }
-      if (operation != null && !expectedOperation.equals(operation)) {
-        throw new IllegalStateException(
-            "price chart calculation failure operation is inconsistent");
-      }
-      if (result != null) {
-        throw new IllegalStateException(
-            "price chart calculation failure response contains a result");
-      }
-      throw domainFailure((String) diagnostic);
+      throw domainFailure(diagnostic);
     }
-    if (!"CALCULATED".equals(status)
-        || diagnostic != null
-        || !expectedOperation.equals(operation)
-        || !(result instanceof Map)) {
+    if (response.getStatus() != LiveStatus.CALCULATED) {
       throw new IllegalStateException("price chart calculation success payload is inconsistent");
     }
-    Map<String, Object> resultMap = requireMap(result, "price chart calculation result");
-    Object kind = resultMap.get("kind");
-    if (!expectedKind.equals(kind)) {
+    if (response.getSchemaVersion() != 1L) {
+      throw new IllegalStateException("price chart calculation schemaVersion is unsupported");
+    }
+    final sxb.protocol.SxbOp135CalculatePriceChartResultV1T payload;
+    try {
+      payload = GeneratedLiveOperationBindingsV1.requireResultOp135(response);
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("price chart calculation result is invalid", failure);
+    }
+    if (!expectedOperation.equals(payload.getOperation())) {
+      throw new IllegalStateException("price chart calculation operation is inconsistent");
+    }
+    SxbPriceChartCalculationsResultViewV1T result = payload.getResult();
+    if (result == null || result.getKind() != expectedKind) {
       throw new IllegalStateException("price chart calculation result kind is inconsistent");
     }
-    return decoder.decode(resultMap);
+    return decoder.decode(result);
   }
 
   private static RuntimeException domainFailure(String diagnosticCode) {
@@ -374,377 +331,43 @@ final class PriceChartCalculationNativeAdapterV1 {
     }
   }
 
-  private static List<OptionalLong> optionalLongList(Object value, String label) {
-    requireList(value, label);
-    List<?> raw = (List<?>) value;
-    List<OptionalLong> result = new ArrayList<OptionalLong>(raw.size());
-    for (Object element : raw) {
-      if (element == null) {
-        result.add(OptionalLong.empty());
-      } else if (element instanceof Long) {
-        result.add(OptionalLong.of(((Long) element).longValue()));
-      } else {
-        throw new IllegalStateException(label + " contains a non-integer element");
+  private static List<OptionalLong> numberList(SxbOptionalLongV1T[] values, String label) {
+    if (values == null) {
+      throw new IllegalStateException(label + " are missing");
+    }
+    List<OptionalLong> result = new ArrayList<OptionalLong>(values.length);
+    for (SxbOptionalLongV1T value : values) {
+      if (value == null) {
+        throw new IllegalStateException(label + " contains a null element");
       }
+      result.add(value.getHasValue() ? OptionalLong.of(value.getValue()) : OptionalLong.empty());
     }
     return unmodifiableList(result);
   }
 
-  private static Map<String, Object> requireMap(Object value, String label) {
-    if (!(value instanceof Map)) {
-      throw new IllegalStateException(label + " must be an object");
-    }
-    Map<?, ?> raw = (Map<?, ?>) value;
-    Map<String, Object> result = new LinkedHashMap<String, Object>();
-    for (Map.Entry<?, ?> entry : raw.entrySet()) {
-      if (!(entry.getKey() instanceof String)) {
-        throw new IllegalStateException(label + " has a non-string field");
+  private static SxbOptionalLongV1T[] optionalLongArray(List<Long> values) {
+    SxbOptionalLongV1T[] output = new SxbOptionalLongV1T[values.size()];
+    for (int index = 0; index < output.length; index++) {
+      Long value = values.get(index);
+      SxbOptionalLongV1T encoded = new SxbOptionalLongV1T();
+      encoded.setHasValue(value != null);
+      if (value != null) {
+        encoded.setValue(value.longValue());
       }
-      result.put((String) entry.getKey(), entry.getValue());
+      output[index] = encoded;
     }
-    return result;
+    return output;
   }
 
-  private static void requireList(Object value, String label) {
-    if (!(value instanceof List)) {
-      throw new IllegalStateException(label + " must be an array");
-    }
-  }
-
-  private static void requireExactFields(
-      Map<String, Object> values, Set<String> expected, String label) {
-    if (!values.keySet().equals(expected)) {
-      throw new IllegalStateException(label + " fields are not canonical");
-    }
-  }
-
-  private static long requireLong(Object value, String label) {
-    if (!(value instanceof Long)) {
-      throw new IllegalStateException(label + " must be an integer");
-    }
-    return ((Long) value).longValue();
-  }
-
-  private static int requireInt(Object value, String label) {
-    long parsed = requireLong(value, label);
-    if (parsed < Integer.MIN_VALUE || parsed > Integer.MAX_VALUE) {
-      throw new IllegalStateException(label + " is outside int range");
-    }
-    return (int) parsed;
+  private static int throwUnsupportedOperation(String operation) {
+    throw new IllegalArgumentException("unsupported price chart technical operation: " + operation);
   }
 
   private static <T> List<T> unmodifiableList(List<T> values) {
     return Collections.unmodifiableList(new ArrayList<T>(values));
   }
 
-  private static Set<String> fields(String... names) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
-  }
-
   private interface ResultDecoder<T> {
-    T decode(Map<String, Object> result);
-  }
-
-  /** 仅解析响应对象树的严格 JSON 递归下降 parser；拒绝重复字段浮点数和非法转义。 */
-  private static final class StrictJsonParser {
-    private final String source;
-    private int index;
-    private int depth;
-
-    private StrictJsonParser(String source) {
-      this.source = source;
-    }
-
-    static Map<String, Object> parseObject(String source) {
-      if (source == null) {
-        throw new NullPointerException("source");
-      }
-      StrictJsonParser parser = new StrictJsonParser(source);
-      Object value = parser.parseValue();
-      parser.skipWhitespace();
-      if (!parser.atEnd()) {
-        throw parser.failure("trailing content");
-      }
-      if (!(value instanceof Map)) {
-        throw parser.failure("document must be a JSON object");
-      }
-      @SuppressWarnings("unchecked")
-      Map<String, Object> object = (Map<String, Object>) value;
-      return object;
-    }
-
-    private Object parseValue() {
-      skipWhitespace();
-      if (atEnd()) {
-        throw failure("expected value");
-      }
-      char current = source.charAt(index);
-      if (current == '{') {
-        return parseObjectValue();
-      }
-      if (current == '[') {
-        return parseArrayValue();
-      }
-      if (current == '"') {
-        return parseStringValue();
-      }
-      if (current == 't') {
-        parseLiteral("true");
-        return Boolean.TRUE;
-      }
-      if (current == 'f') {
-        parseLiteral("false");
-        return Boolean.FALSE;
-      }
-      if (current == 'n') {
-        parseLiteral("null");
-        return null;
-      }
-      if (current == '-' || (current >= '0' && current <= '9')) {
-        return Long.valueOf(parseInteger());
-      }
-      throw failure("unsupported value");
-    }
-
-    private Map<String, Object> parseObjectValue() {
-      enterDepth();
-      expect('{');
-      LinkedHashMap<String, Object> result = new LinkedHashMap<String, Object>();
-      skipWhitespace();
-      if (consume('}')) {
-        depth--;
-        return result;
-      }
-      while (true) {
-        skipWhitespace();
-        if (atEnd() || source.charAt(index) != '"') {
-          throw failure("expected object key");
-        }
-        String key = parseStringValue();
-        if (result.containsKey(key)) {
-          throw failure("duplicate object key: " + key);
-        }
-        skipWhitespace();
-        expect(':');
-        result.put(key, parseValue());
-        skipWhitespace();
-        if (consume('}')) {
-          depth--;
-          return result;
-        }
-        expect(',');
-      }
-    }
-
-    private List<Object> parseArrayValue() {
-      enterDepth();
-      expect('[');
-      List<Object> result = new ArrayList<Object>();
-      skipWhitespace();
-      if (consume(']')) {
-        depth--;
-        return result;
-      }
-      while (true) {
-        result.add(parseValue());
-        skipWhitespace();
-        if (consume(']')) {
-          depth--;
-          return result;
-        }
-        expect(',');
-      }
-    }
-
-    private void enterDepth() {
-      depth++;
-      if (depth > MAX_JSON_DEPTH) {
-        throw failure("maximum JSON nesting depth exceeded");
-      }
-    }
-
-    private String parseStringValue() {
-      expect('"');
-      StringBuilder result = new StringBuilder();
-      while (!atEnd()) {
-        char current = source.charAt(index++);
-        if (current == '"') {
-          return result.toString();
-        }
-        if (current == '\\') {
-          result.append(parseEscapeValue());
-        } else {
-          if (current < 0x20) {
-            throw failure("unescaped control character in string");
-          }
-          if (Character.isHighSurrogate(current)) {
-            if (atEnd() || !Character.isLowSurrogate(source.charAt(index))) {
-              throw failure("unpaired high surrogate in string");
-            }
-            result.append(current);
-            result.append(source.charAt(index++));
-            continue;
-          }
-          if (Character.isLowSurrogate(current)) {
-            throw failure("unpaired low surrogate in string");
-          }
-          result.append(current);
-        }
-      }
-      throw failure("unterminated string");
-    }
-
-    private String parseEscapeValue() {
-      if (atEnd()) {
-        throw failure("unterminated escape");
-      }
-      char escaped = source.charAt(index++);
-      switch (escaped) {
-        case '"':
-          return "\"";
-        case '\\':
-          return "\\";
-        case '/':
-          return "/";
-        case 'b':
-          return "\b";
-        case 'f':
-          return "\f";
-        case 'n':
-          return "\n";
-        case 'r':
-          return "\r";
-        case 't':
-          return "\t";
-        case 'u':
-          return parseUnicodeEscape();
-        default:
-          throw failure("invalid string escape");
-      }
-    }
-
-    private String parseUnicodeEscape() {
-      char first = parseUnicodeCodeUnit();
-      if (Character.isHighSurrogate(first)) {
-        if (index + 1 >= source.length()
-            || source.charAt(index) != '\\'
-            || source.charAt(index + 1) != 'u') {
-          throw failure("high surrogate must be followed by a unicode low surrogate");
-        }
-        index += 2;
-        char second = parseUnicodeCodeUnit();
-        if (!Character.isLowSurrogate(second)) {
-          throw failure("unpaired high surrogate in unicode escape");
-        }
-        return new String(new char[] {first, second});
-      }
-      if (Character.isLowSurrogate(first)) {
-        throw failure("unpaired low surrogate in unicode escape");
-      }
-      return String.valueOf(first);
-    }
-
-    private char parseUnicodeCodeUnit() {
-      if (index + 4 > source.length()) {
-        throw failure("truncated unicode escape");
-      }
-      int value = 0;
-      for (int digit = 0; digit < 4; digit++) {
-        int hex = asciiHexValue(source.charAt(index++));
-        if (hex < 0) {
-          throw failure("invalid unicode escape");
-        }
-        value = (value << 4) | hex;
-      }
-      return (char) value;
-    }
-
-    private static int asciiHexValue(char value) {
-      if (value >= '0' && value <= '9') {
-        return value - '0';
-      }
-      if (value >= 'a' && value <= 'f') {
-        return value - 'a' + 10;
-      }
-      if (value >= 'A' && value <= 'F') {
-        return value - 'A' + 10;
-      }
-      return -1;
-    }
-
-    private long parseInteger() {
-      int start = index;
-      if (source.charAt(index) == '-') {
-        index++;
-        if (atEnd()) {
-          throw failure("truncated integer");
-        }
-      }
-      if (source.charAt(index) == '0') {
-        index++;
-        if (!atEnd() && Character.isDigit(source.charAt(index))) {
-          throw failure("leading zero in integer");
-        }
-      } else {
-        if (source.charAt(index) < '1' || source.charAt(index) > '9') {
-          throw failure("invalid integer");
-        }
-        while (!atEnd() && Character.isDigit(source.charAt(index))) {
-          index++;
-        }
-      }
-      if (!atEnd()
-          && (source.charAt(index) == '.'
-              || source.charAt(index) == 'e'
-              || source.charAt(index) == 'E')) {
-        throw failure("chart protocol requires integer numbers");
-      }
-      try {
-        return Long.parseLong(source.substring(start, index));
-      } catch (NumberFormatException exception) {
-        throw failure("integer is outside long range");
-      }
-    }
-
-    private void parseLiteral(String literal) {
-      if (!source.startsWith(literal, index)) {
-        throw failure("expected " + literal);
-      }
-      index += literal.length();
-    }
-
-    private void expect(char expected) {
-      skipWhitespace();
-      if (atEnd() || source.charAt(index) != expected) {
-        throw failure("expected '" + expected + "'");
-      }
-      index++;
-    }
-
-    private boolean consume(char expected) {
-      if (!atEnd() && source.charAt(index) == expected) {
-        index++;
-        return true;
-      }
-      return false;
-    }
-
-    private void skipWhitespace() {
-      while (!atEnd()) {
-        char current = source.charAt(index);
-        if (current != ' ' && current != '\n' && current != '\r' && current != '\t') {
-          return;
-        }
-        index++;
-      }
-    }
-
-    private boolean atEnd() {
-      return index >= source.length();
-    }
-
-    private IllegalArgumentException failure(String message) {
-      return new IllegalArgumentException(message + " at JSON index " + index);
-    }
+    T decode(SxbPriceChartCalculationsResultViewV1T result);
   }
 }

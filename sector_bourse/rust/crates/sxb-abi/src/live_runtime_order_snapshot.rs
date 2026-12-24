@@ -14,11 +14,13 @@
 //!
 //! 最近修改：2026-12-11
 //! SXB-RUST-FILE-HEADER:END
+use super::attach_observation;
 use super::{
-    attach_observation, event_view, fence, guarded, order_view, parse_request, reservation_view,
-    run_handle, LiveFailure, LiveHandleResponse, Observation, OrderEventView, OrderView,
-    ReservationView,
+    event_view, fence, order_view, reservation_view, run_handle, LiveFailure, Observation,
+    OrderEventView, OrderView, ReservationView,
 };
+#[cfg(test)]
+use super::{guarded, parse_request, LiveHandleResponse};
 use serde::{Deserialize, Serialize};
 use sxb_application::LiveMarketViewV1;
 
@@ -35,7 +37,7 @@ struct OrderSnapshotRequest {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct OrderSnapshotResult {
+pub(super) struct OrderSnapshotResult {
     account_id: String,
     instrument_id: Option<String>,
     order_id: Option<String>,
@@ -85,6 +87,63 @@ impl OrderScope {
     }
 }
 
+fn order_snapshot_live_typed(
+    handle_id: u64,
+    request: OrderSnapshotRequest,
+) -> Result<(Observation, &'static str, OrderSnapshotResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let scope = OrderScope::parse(request.scope.as_deref())
+            .map_err(|failure| attach_observation(failure, &observation))?;
+        if !entry
+            .committed
+            .runtime
+            .account_ids()
+            .contains(&request.account_id)
+        {
+            return Err(read_failure("SXB-LIVE-ORDER-ACCOUNT", &observation));
+        }
+        if request.instrument_id.as_ref().is_some_and(|instrument| {
+            !entry
+                .committed
+                .market
+                .view()
+                .contains_instrument(instrument)
+        }) {
+            return Err(read_failure("SXB-LIVE-ORDER-INSTRUMENT", &observation));
+        }
+        if request.order_id.as_ref().is_some_and(|order_id| {
+            !entry
+                .committed
+                .runtime
+                .orders()
+                .snapshot()
+                .orders()
+                .iter()
+                .any(|order| {
+                    order.account_id() == request.account_id && order.order_id() == order_id
+                })
+        }) {
+            return Err(read_failure("SXB-LIVE-ORDER-UNKNOWN", &observation));
+        }
+        let result = build_result(
+            &entry.committed.runtime,
+            entry.committed.market.view(),
+            request,
+            scope,
+            &observation,
+        )?;
+        Ok((observation, "ORDER_SNAPSHOT", result))
+    })
+}
+
+#[cfg(test)]
 pub(super) fn order_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -215,12 +274,12 @@ fn build_result(
     })
 }
 
-pub(super) fn committed_order_json(
+pub(super) fn committed_order_result(
     runtime: &sxb_application::LiveCashStockRuntimeV1,
     market: LiveMarketViewV1<'_>,
     account_id: &str,
     observation: &Observation,
-) -> Result<serde_json::Value, LiveFailure> {
+) -> Result<OrderSnapshotResult, LiveFailure> {
     let request = OrderSnapshotRequest {
         expected_generation: observation.generation.clone(),
         expected_sequence: observation.sequence,
@@ -229,13 +288,16 @@ pub(super) fn committed_order_json(
         order_id: None,
         scope: Some("ALL".to_owned()),
     };
-    let result = build_result(runtime, market, request, OrderScope::All, observation)?;
-    serde_json::to_value(result).map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-ORDER-SERIALIZE", observation.clone())
-            .diagnostic_with(error.to_string())
-    })
+    build_result(runtime, market, request, OrderScope::All, observation)
 }
 
 fn read_failure(code: &'static str, observation: &Observation) -> LiveFailure {
     LiveFailure::with_observation(code, observation.clone())
 }
+
+// @sxb-wire-bindings-begin live_runtime_order_snapshot.rs
+#[path = "wire_generated/live_runtime_order_snapshot.rs"]
+mod _sxb_wire_generated_live_runtime_order_snapshot;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_order_snapshot::*;
+// @sxb-wire-bindings-end live_runtime_order_snapshot.rs

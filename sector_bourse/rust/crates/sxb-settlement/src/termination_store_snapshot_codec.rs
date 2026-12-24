@@ -16,20 +16,29 @@
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 
 use super::{
-    decode_termination_execution_batch, decode_termination_execution_plan,
-    decode_termination_execution_queue, decode_termination_liquidity_quote,
-    decode_termination_price_record, decode_termination_settlement_cashflow,
-    decode_termination_settlement_command, decode_termination_settlement_result,
-    encode_termination_execution_batch, encode_termination_execution_plan,
-    encode_termination_execution_queue, encode_termination_liquidity_quote,
-    encode_termination_price_record, encode_termination_settlement_cashflow,
-    encode_termination_settlement_command, encode_termination_settlement_result, SettlementError,
-    TerminationBatchQuoteRefV1, TerminationCashflowQuoteRefV1, TerminationExecutionBatchV1,
-    TerminationExecutionPlanV1, TerminationExecutionQueueV1, TerminationLiquidityQuoteV1,
-    TerminationPriceRecordV1, TerminationSettlementCashflowV1, TerminationStoreSettlementEntryV1,
-    TerminationStoreSnapshotV1,
+    decode_termination_execution_batch, decode_termination_execution_batch_binary,
+    decode_termination_execution_plan, decode_termination_execution_plan_binary,
+    decode_termination_execution_queue, decode_termination_execution_queue_binary,
+    decode_termination_liquidity_quote, decode_termination_liquidity_quote_binary,
+    decode_termination_price_record, decode_termination_price_record_binary,
+    decode_termination_settlement_cashflow, decode_termination_settlement_cashflow_binary,
+    decode_termination_settlement_command, decode_termination_settlement_command_binary,
+    decode_termination_settlement_result, decode_termination_settlement_result_binary,
+    encode_termination_execution_batch, encode_termination_execution_batch_binary,
+    encode_termination_execution_plan, encode_termination_execution_plan_binary,
+    encode_termination_execution_queue, encode_termination_execution_queue_binary,
+    encode_termination_liquidity_quote, encode_termination_liquidity_quote_binary,
+    encode_termination_price_record, encode_termination_price_record_binary,
+    encode_termination_settlement_cashflow, encode_termination_settlement_cashflow_binary,
+    encode_termination_settlement_command, encode_termination_settlement_command_binary,
+    encode_termination_settlement_result, encode_termination_settlement_result_binary,
+    SettlementError, TerminationBatchQuoteRefV1, TerminationCashflowQuoteRefV1,
+    TerminationExecutionBatchV1, TerminationExecutionPlanV1, TerminationExecutionQueueV1,
+    TerminationLiquidityQuoteV1, TerminationPriceRecordV1, TerminationSettlementCashflowV1,
+    TerminationStoreSettlementEntryV1, TerminationStoreSnapshotV1,
 };
 
 const SCHEMA_VERSION: u32 = 1;
@@ -179,6 +188,178 @@ pub fn decode_termination_store_snapshot(
     if encode_termination_store_snapshot(&snapshot)? != source {
         return Err(SettlementError::new(
             "termination store snapshot is not canonical JSON",
+        ));
+    }
+    Ok(snapshot)
+}
+
+/// 把完整 termination-store 快照编码为版本化二进制快照。
+pub fn encode_termination_store_snapshot_binary(
+    snapshot: &TerminationStoreSnapshotV1,
+) -> Result<Vec<u8>, SettlementError> {
+    let mut dto = StoreSnapshotBinaryDto {
+        schema_version: SCHEMA_VERSION,
+        canonical_encoding_version: CANONICAL_ENCODING_VERSION,
+        quotes: Vec::with_capacity(snapshot.quotes().len()),
+        price_records: Vec::with_capacity(snapshot.price_records().len()),
+        plans: Vec::with_capacity(snapshot.plans().len()),
+        queues: Vec::with_capacity(snapshot.queues().len()),
+        batches: Vec::with_capacity(snapshot.batches().len()),
+        cashflows: Vec::with_capacity(snapshot.cashflows().len()),
+        settlement_entries: Vec::with_capacity(snapshot.settlement_entries().len()),
+        state_hash: snapshot.state_hash().to_owned(),
+    };
+    for value in snapshot.quotes() {
+        dto.quotes
+            .push(encode_termination_liquidity_quote_binary(value)?);
+    }
+    for value in snapshot.price_records() {
+        dto.price_records
+            .push(encode_termination_price_record_binary(value)?);
+    }
+    for value in snapshot.plans() {
+        dto.plans
+            .push(encode_termination_execution_plan_binary(value)?);
+    }
+    for value in snapshot.queues() {
+        dto.queues
+            .push(encode_termination_execution_queue_binary(value)?);
+    }
+    for value in snapshot.batches() {
+        dto.batches
+            .push(encode_termination_execution_batch_binary(value)?);
+    }
+    for value in snapshot.cashflows() {
+        dto.cashflows
+            .push(encode_termination_settlement_cashflow_binary(value)?);
+    }
+    for value in snapshot.settlement_entries() {
+        dto.settlement_entries.push(SettlementEntryBinaryDto {
+            command: encode_termination_settlement_command_binary(value.command())?,
+            result: encode_termination_settlement_result_binary(value.result())?,
+        });
+    }
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationStore,
+        &dto,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "termination-store binary snapshot encoding failed: {failure}"
+        ))
+    })
+}
+
+/// 严格解码版本化二进制 termination-store 快照并复核全部子对象引用和根哈希。
+pub fn decode_termination_store_snapshot_binary(
+    source: &[u8],
+) -> Result<TerminationStoreSnapshotV1, SettlementError> {
+    let dto: StoreSnapshotBinaryDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationStore,
+        source,
+        MAX_CANONICAL_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!(
+            "termination-store binary snapshot decoding failed: {failure}"
+        ))
+    })?;
+    if dto.schema_version != SCHEMA_VERSION
+        || dto.canonical_encoding_version != CANONICAL_ENCODING_VERSION
+    {
+        return Err(SettlementError::new(
+            "termination-store snapshot schema version mismatch",
+        ));
+    }
+    let quotes = dto
+        .quotes
+        .iter()
+        .map(|value| decode_termination_liquidity_quote_binary(value))
+        .collect::<Result<Vec<_>, _>>()?;
+    let quote_by_id = index_quotes(&quotes)?;
+    let price_records = dto
+        .price_records
+        .iter()
+        .map(|value| decode_termination_price_record_binary(value))
+        .collect::<Result<Vec<_>, _>>()?;
+    let record_by_id = index_records(&price_records)?;
+    let plans = dto
+        .plans
+        .iter()
+        .map(|value| {
+            let record_id = super::termination_execution_plan_codec::binary_price_record_id(value)?;
+            let record = required(&record_by_id, &record_id, "price record")?;
+            decode_termination_execution_plan_binary(value, record)
+        })
+        .collect::<Result<Vec<_>, SettlementError>>()?;
+    let plan_by_id = index_plans(&plans)?;
+    validate_quote_references(&quotes, &plan_by_id, &record_by_id)?;
+    let queues = dto
+        .queues
+        .iter()
+        .map(|value| {
+            let (plan_id, record_id) =
+                super::termination_execution_queue_codec::binary_reference(value)?;
+            let plan = required(&plan_by_id, &plan_id, "execution plan")?;
+            let record = required(&record_by_id, &record_id, "price record")?;
+            decode_termination_execution_queue_binary(value, &plan.reference()?, record)
+        })
+        .collect::<Result<Vec<_>, SettlementError>>()?;
+    let batches = dto
+        .batches
+        .iter()
+        .map(|value| {
+            let (plan_id, quote_id) =
+                super::termination_execution_batch_codec::binary_reference(value)?;
+            let plan = required(&plan_by_id, &plan_id, "execution plan")?;
+            let quote = required(&quote_by_id, &quote_id, "liquidity quote")?;
+            decode_termination_execution_batch_binary(
+                value,
+                &plan.reference()?,
+                &TerminationBatchQuoteRefV1::from_quote(quote)?,
+            )
+        })
+        .collect::<Result<Vec<_>, SettlementError>>()?;
+    let cashflows = dto
+        .cashflows
+        .iter()
+        .map(|value| {
+            let (plan_id, record_id, quote_id) =
+                super::termination_settlement_cashflow_codec::binary_reference(value)?;
+            let plan = required(&plan_by_id, &plan_id, "execution plan")?;
+            let record = required(&record_by_id, &record_id, "price record")?;
+            let quote = required(&quote_by_id, &quote_id, "liquidity quote")?;
+            decode_termination_settlement_cashflow_binary(
+                value,
+                &plan.reference()?,
+                record,
+                &TerminationCashflowQuoteRefV1::from_quote(quote)?,
+            )
+        })
+        .collect::<Result<Vec<_>, SettlementError>>()?;
+    let settlement_entries = dto
+        .settlement_entries
+        .iter()
+        .map(|value| {
+            Ok(TerminationStoreSettlementEntryV1::new(
+                decode_termination_settlement_command_binary(&value.command)?,
+                decode_termination_settlement_result_binary(&value.result)?,
+            ))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let snapshot = TerminationStoreSnapshotV1::new(
+        price_records,
+        plans,
+        settlement_entries,
+        queues,
+        batches,
+        cashflows,
+        quotes,
+    )?;
+    if snapshot.state_hash() != dto.state_hash {
+        return Err(SettlementError::new(
+            "termination store snapshot hash mismatch",
         ));
     }
     Ok(snapshot)
@@ -388,6 +569,28 @@ struct StoreSnapshotDto {
 struct SettlementEntryDto {
     command: String,
     result: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoreSnapshotBinaryDto {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    quotes: Vec<Vec<u8>>,
+    price_records: Vec<Vec<u8>>,
+    plans: Vec<Vec<u8>>,
+    queues: Vec<Vec<u8>>,
+    batches: Vec<Vec<u8>>,
+    cashflows: Vec<Vec<u8>>,
+    settlement_entries: Vec<SettlementEntryBinaryDto>,
+    state_hash: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SettlementEntryBinaryDto {
+    command: Vec<u8>,
+    result: Vec<u8>,
 }
 
 #[cfg(test)]

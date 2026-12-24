@@ -15,9 +15,9 @@
 //! 最近修改：2026-12-18
 //! SXB-RUST-FILE-HEADER:END
 
-use super::{
-    attach_observation, fence, guarded, parse_request, run_handle, LiveFailure, LiveHandleResponse,
-};
+#[cfg(test)]
+use super::{attach_observation, guarded, parse_request, LiveHandleResponse};
+use super::{fence, run_handle, LiveFailure};
 use serde::{Deserialize, Serialize};
 use sxb_application::{
     company_financial_projection, company_signal_balance, company_valuation_gap,
@@ -136,6 +136,7 @@ struct SignalBalanceView {
     valuation_contribution_raw: i64,
 }
 
+#[cfg(test)]
 pub(super) fn read_company_valuation(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -172,8 +173,13 @@ pub(super) fn read_company_valuation(handle_id: u64, source: &str) -> String {
             let signal_balance =
                 company_signal_balance(request.game_day, &signals, one_day_convergence_move_ppm)
                     .map_err(|error| signal_failure(error, &observation))?;
-            let result = result_view(request.instrument_id, financial, gap, signal_balance)
-                .map_err(|failure| attach_observation(failure, &observation))?;
+            let result = result_model(request.instrument_id, financial, gap, signal_balance);
+            let result = serde_json::to_value(result).map_err(|error| {
+                attach_observation(
+                    LiveFailure::diagnostic("SXB-LIVE-SERIALIZE", error.to_string()),
+                    &observation,
+                )
+            })?;
             Ok((observation, result))
         }) {
             Ok((observation, result)) => LiveHandleResponse::success(
@@ -185,6 +191,46 @@ pub(super) fn read_company_valuation(handle_id: u64, source: &str) -> String {
             ),
             Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
         }
+    })
+}
+
+fn read_company_valuation_live_typed(
+    handle_id: u64,
+    request: CompanyValuationRequest,
+) -> Result<(super::Observation, &'static str, CompanyValuationResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        if u64::try_from(request.game_day).ok() != Some(observation.day_id) {
+            return Err(LiveFailure::with_observation(
+                "SXB-SIGNAL-BALANCE-INVALID-INPUT",
+                observation,
+            )
+            .diagnostic_with("gameDay differs from the committed handle day"));
+        }
+        let input = build_input(&request).map_err(|error| value_failure(error, &observation))?;
+        let financial = company_financial_projection(&input);
+        let gap =
+            company_valuation_gap(&input).map_err(|error| value_failure(error, &observation))?;
+        let signals =
+            build_signals(&request.signals).map_err(|error| signal_failure(error, &observation))?;
+        let one_day_convergence_move_ppm = match gap {
+            CompanyValuationGapOutcomeV1::Available {
+                one_day_convergence_move_ppm,
+                ..
+            } => Some(one_day_convergence_move_ppm),
+            CompanyValuationGapOutcomeV1::Unavailable { .. } => None,
+        };
+        let signal_balance =
+            company_signal_balance(request.game_day, &signals, one_day_convergence_move_ppm)
+                .map_err(|error| signal_failure(error, &observation))?;
+        let result = result_model(request.instrument_id, financial, gap, signal_balance);
+        Ok((observation, "COMPANY_VALUATION", result))
     })
 }
 
@@ -282,12 +328,12 @@ fn parse_role(role: &str) -> Result<CompanyValuationSectorRoleV1, CompanyValuati
     }
 }
 
-fn result_view(
+fn result_model(
     instrument_id: String,
     financial: CompanyFinancialProjectionV1,
     outcome: CompanyValuationGapOutcomeV1,
     signal_balance: CompanySignalBalanceV1,
-) -> Result<serde_json::Value, LiveFailure> {
+) -> CompanyValuationResult {
     let valuation_gap = match outcome {
         CompanyValuationGapOutcomeV1::Available {
             fundamental_reference_price_raw,
@@ -308,13 +354,12 @@ fn result_view(
             unavailable_reason: Some(reason),
         },
     };
-    let result = CompanyValuationResult {
+    CompanyValuationResult {
         instrument_id,
         financial: financial_view(financial),
         valuation_gap,
         signal_balance: signal_balance_view(signal_balance),
-    };
-    serde_json::to_value(result).map_err(|_| LiveFailure::new("SXB-LIVE-SERIALIZE"))
+    }
 }
 
 fn signal_balance_view(signal_balance: CompanySignalBalanceV1) -> SignalBalanceView {
@@ -359,3 +404,10 @@ fn metric_view(metric: CompanyFinancialMetricV1) -> FinancialMetricView {
         complete_sum_minor_units: metric.complete_sum_minor_units(),
     }
 }
+
+// @sxb-wire-bindings-begin live_runtime_company_valuation.rs
+#[path = "wire_generated/live_runtime_company_valuation.rs"]
+mod _sxb_wire_generated_live_runtime_company_valuation;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_valuation::*;
+// @sxb-wire-bindings-end live_runtime_company_valuation.rs

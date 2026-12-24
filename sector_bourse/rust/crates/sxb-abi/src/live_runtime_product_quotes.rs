@@ -22,28 +22,38 @@
 //! 最近修改：2026-12-19
 //! SXB-RUST-FILE-HEADER:END
 
+use super::attach_observation;
+#[cfg(test)]
+use super::{commit_committed_candidate, guarded, parse_request, LiveHandleResponse};
 use super::{
-    attach_observation, commit_committed_candidate, fence, fence_generation, guarded,
-    parse_request, run_handle, HandleEntry, LiveFailure, LiveHandleResponse, Observation,
-    SharedProductQuoteSnapshot, MAX_ACTIVE_PRODUCT_QUOTE_BYTES,
+    commit_committed_candidate_typed, fence, fence_generation, run_handle, HandleEntry,
+    LiveFailure, Observation, SharedProductQuoteSnapshot, MAX_ACTIVE_PRODUCT_QUOTE_BYTES,
 };
-use serde::Deserialize;
+use crate::live_protocol_result_models::{
+    CommodityKeyViewModel, CommodityQuoteViewModel, ProductIndexLevelViewModel,
+    ProductIndexLevelsResultModel, ProductQuoteMutationResultModel, ProductQuoteReadResultModel,
+    QuoteDailyBarViewModel, QuoteHistorySeriesModel,
+};
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use sxb_products::{
-    decode_commodity_quotes, encode_commodity_quotes, CommodityKeyV1, CommodityMarketQuoteV1,
-    CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1, CommodityQuoteV1, IndexComponentPriceV1,
+    decode_commodity_quotes_binary, encode_commodity_quotes_binary, CommodityKeyV1,
+    CommodityMarketQuoteV1, CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1, CommodityQuoteV1,
+    IndexComponentPriceV1,
 };
 use sxb_types::{Price, Quantity};
 
-const MAX_PRODUCT_QUOTE_JSON_CHARACTERS: usize = 64 * 1024 * 1024;
+const MAX_PRODUCT_QUOTE_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
 
 static PRODUCT_QUOTE_SNAPSHOTS: OnceLock<
     Mutex<std::collections::BTreeMap<String, Weak<SharedProductQuoteSnapshot>>>,
 > = OnceLock::new();
 
 /// 安装一个从 HISTORY 恢复的 canonical 商品报价快照。
+#[cfg(test)]
 pub(crate) fn install_product_quotes(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -58,16 +68,17 @@ pub(crate) fn install_product_quotes(handle_id: u64, source: &str) -> String {
                     before,
                 ));
             }
-            if request.quote_json.len() > MAX_PRODUCT_QUOTE_JSON_CHARACTERS {
+            if request.quote_snapshot.len() > MAX_PRODUCT_QUOTE_SNAPSHOT_BYTES {
                 return Err(
                     LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before)
-                        .diagnostic_with("quote JSON exceeds 64 MiB characters"),
+                        .diagnostic_with("quote snapshot exceeds 64 MiB bytes"),
                 );
             }
-            let snapshot = decode_commodity_quotes(&request.quote_json).map_err(|error| {
-                LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
-                    .diagnostic_with(error.to_string())
-            })?;
+            let snapshot =
+                decode_commodity_quotes_binary(&request.quote_snapshot).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
             require_catalog_members(catalog.snapshot.catalog(), snapshot.registry(), &before)?;
             publish_product_quotes(
                 handle_id,
@@ -85,6 +96,7 @@ pub(crate) fn install_product_quotes(handle_id: u64, source: &str) -> String {
 }
 
 /// 读取当前 canonical 商品报价快照，供 Save 绑定 HISTORY owner。
+#[cfg(test)]
 pub(crate) fn read_product_quote_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -106,16 +118,17 @@ pub(crate) fn read_product_quote_snapshot(handle_id: u64, source: &str) -> Strin
                     None,
                 ));
             };
-            let quote_json = encode_commodity_quotes(&quotes.snapshot).map_err(|error| {
-                LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
-                    .diagnostic_with(error.to_string())
-            })?;
+            let quote_snapshot =
+                encode_commodity_quotes_binary(&quotes.snapshot).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
             Ok(LiveHandleResponse::success(
                 "PRODUCT_QUOTE_SNAPSHOT",
                 handle_id,
                 before,
                 Some(json!({
-                    "quoteJson": quote_json,
+                    "quoteSnapshot": quote_snapshot,
                     "quoteStateHash": quotes.snapshot.registry().state_hash(),
                 })),
                 None,
@@ -127,7 +140,45 @@ pub(crate) fn read_product_quote_snapshot(handle_id: u64, source: &str) -> Strin
     })
 }
 
+fn read_product_quote_snapshot_live_typed(
+    handle_id: u64,
+    request: FencedProductQuoteSnapshotReadRequest,
+) -> Result<(Observation, &'static str, ProductQuoteSnapshotReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(quotes) = entry.committed.product_quotes.as_ref() else {
+            return Ok((
+                before,
+                "NO_PRODUCT_QUOTES",
+                ProductQuoteSnapshotReadResult {
+                    quote_snapshot: Vec::new(),
+                    quote_state_hash: String::new(),
+                },
+            ));
+        };
+        let quote_snapshot = encode_commodity_quotes_binary(&quotes.snapshot).map_err(|error| {
+            LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                .diagnostic_with(error.to_string())
+        })?;
+        Ok((
+            before,
+            "PRODUCT_QUOTE_SNAPSHOT",
+            ProductQuoteSnapshotReadResult {
+                quote_snapshot,
+                quote_state_hash: quotes.snapshot.registry().state_hash().to_owned(),
+            },
+        ))
+    })
+}
+
 /// 原子观测一批主线程读取的逐市场公开供需报价。
+#[cfg(test)]
 pub(crate) fn observe_product_quotes(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -188,6 +239,7 @@ pub(crate) fn observe_product_quotes(handle_id: u64, source: &str) -> String {
 }
 
 /// 读取最新报价列表，并可为一个商品返回有界日线尾部。
+#[cfg(test)]
 pub(crate) fn read_product_quotes(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -247,6 +299,7 @@ pub(crate) fn read_product_quotes(handle_id: u64, source: &str) -> String {
 }
 
 /// 使用当前已提交股票报价计算产品目录中的全部指数水平。
+#[cfg(test)]
 pub(crate) fn read_product_index_levels(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -326,6 +379,312 @@ pub(crate) fn read_product_index_levels(handle_id: u64, source: &str) -> String 
     })
 }
 
+#[allow(clippy::too_many_arguments)]
+fn publish_product_quotes_typed(
+    entry: &mut HandleEntry,
+    before: Observation,
+    snapshot: CommodityQuoteSnapshotV1,
+    expected_sequence: u64,
+    applied_status: &'static str,
+    changed_count: u64,
+    matched_count: u64,
+    quotes: Vec<CommodityQuoteViewModel>,
+) -> Result<(Observation, &'static str, ProductQuoteMutationResultModel), LiveFailure> {
+    let quote_snapshot = encode_commodity_quotes_binary(&snapshot).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+            .diagnostic_with(error.to_string())
+    })?;
+    let quote_state_hash = snapshot.registry().state_hash().to_owned();
+    let same_snapshot = entry
+        .committed
+        .product_quotes
+        .as_ref()
+        .is_some_and(|existing| existing.snapshot == snapshot);
+    if changed_count == 0 || same_snapshot {
+        let retry_after_lost_response = expected_sequence != entry.sequence
+            && expected_sequence.checked_add(1) == Some(entry.sequence);
+        if expected_sequence != entry.sequence && !retry_after_lost_response {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        return Ok((
+            before,
+            "UNCHANGED",
+            ProductQuoteMutationResultModel {
+                changed_count: 0,
+                matched_count,
+                quotes,
+                quote_state_hash,
+                changed: false,
+            },
+        ));
+    }
+    if expected_sequence != entry.sequence {
+        return Err(LiveFailure::with_observation(
+            "SXB-LIVE-HANDLE-SEQUENCE",
+            before,
+        ));
+    }
+    let shared = share_product_quotes(
+        snapshot,
+        quote_snapshot.len(),
+        entry.committed.product_quotes.as_ref(),
+    )
+    .map_err(|failure| attach_observation(failure, &before))?;
+    let mut candidate = entry.committed.clone();
+    candidate.product_quotes = Some(shared);
+    commit_committed_candidate_typed(
+        entry,
+        candidate,
+        before,
+        applied_status,
+        ProductQuoteMutationResultModel {
+            changed_count,
+            matched_count,
+            quotes,
+            quote_state_hash,
+            changed: true,
+        },
+    )
+}
+
+fn op_034_observe_product_quotes_live_typed(
+    handle_id: u64,
+    request: FencedProductQuoteObservationRequest,
+) -> Result<(Observation, &'static str, ProductQuoteMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let catalog = require_catalog(entry, &before)?;
+        if catalog.snapshot.state_hash() != request.catalog_state_hash {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-PRODUCT-QUOTE-CATALOG",
+                before,
+            ));
+        }
+        let observations = request
+            .observations
+            .iter()
+            .map(ProductMarketQuoteDto::to_domain)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|failure| attach_observation(failure, &before))?
+            .into_iter()
+            .filter(|observation| {
+                catalog
+                    .snapshot
+                    .catalog()
+                    .registry()
+                    .record(observation.commodity())
+                    .is_some()
+            })
+            .collect::<Vec<_>>();
+        require_sorted_unique_market_quotes(&observations, &before)?;
+        let mut registry = entry
+            .committed
+            .product_quotes
+            .as_ref()
+            .map(|value| value.snapshot.registry().clone())
+            .unwrap_or(CommodityQuoteRegistryV1::empty().map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?);
+        let result = registry
+            .observe(catalog.snapshot.catalog(), &observations)
+            .map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        let snapshot = CommodityQuoteSnapshotV1::new(registry);
+        publish_product_quotes_typed(
+            entry,
+            before,
+            snapshot,
+            request.expected_sequence,
+            "PRODUCT_QUOTES_UPDATED",
+            u64::from(result.changed_count()),
+            u64::from(result.matched_count()),
+            result
+                .quotes()
+                .iter()
+                .map(commodity_key_quote_model)
+                .collect(),
+        )
+    })
+}
+
+fn op_035_read_product_quotes_live_typed(
+    handle_id: u64,
+    request: FencedProductQuoteReadRequest,
+) -> Result<(Observation, &'static str, ProductQuoteReadResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(snapshot) = entry.committed.product_quotes.as_ref() else {
+            return Ok((
+                before,
+                "NO_PRODUCT_QUOTES",
+                ProductQuoteReadResultModel {
+                    quote_state_hash: String::new(),
+                    quotes: Vec::new(),
+                    history: Vec::new(),
+                },
+            ));
+        };
+        let key = request
+            .key
+            .as_ref()
+            .map(CommodityKeyDto::to_domain)
+            .transpose()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let selected = selected_quotes(snapshot.snapshot.registry(), key.as_ref(), &before)?;
+        let history = match key.as_ref() {
+            Some(key) if request.history_days > 0 => snapshot
+                .snapshot
+                .registry()
+                .history(key)
+                .map(|bars| {
+                    let requested = usize::try_from(request.history_days).unwrap_or(usize::MAX);
+                    let start = bars.len().saturating_sub(requested);
+                    vec![QuoteHistorySeriesModel {
+                        instrument_id: format!("{}:{}", key.source_mod_id(), key.commodity_id()),
+                        bars: bars[start..].iter().map(commodity_bar_model).collect(),
+                    }]
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        Ok((
+            before,
+            "PRODUCT_QUOTES",
+            ProductQuoteReadResultModel {
+                quote_state_hash: snapshot.snapshot.registry().state_hash().to_owned(),
+                quotes: selected
+                    .iter()
+                    .map(|value| commodity_key_quote_model(value))
+                    .collect(),
+                history,
+            },
+        ))
+    })
+}
+
+fn op_036_install_product_quotes_live_typed(
+    handle_id: u64,
+    request: FencedProductQuoteInstallRequest,
+) -> Result<(Observation, &'static str, ProductQuoteMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let catalog = require_catalog(entry, &before)?;
+        if catalog.snapshot.state_hash() != request.catalog_state_hash {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-PRODUCT-QUOTE-CATALOG",
+                before,
+            ));
+        }
+        if request.quote_snapshot.len() > MAX_PRODUCT_QUOTE_SNAPSHOT_BYTES {
+            return Err(
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before)
+                    .diagnostic_with("quote snapshot exceeds 64 MiB bytes"),
+            );
+        }
+        let snapshot =
+            decode_commodity_quotes_binary(&request.quote_snapshot).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        require_catalog_members(catalog.snapshot.catalog(), snapshot.registry(), &before)?;
+        publish_product_quotes_typed(
+            entry,
+            before,
+            snapshot,
+            request.expected_sequence,
+            "PRODUCT_QUOTES_INSTALLED",
+            1,
+            0,
+            Vec::new(),
+        )
+    })
+}
+
+fn op_038_read_product_index_levels_live_typed(
+    handle_id: u64,
+    request: FencedProductIndexLevelReadRequest,
+) -> Result<(Observation, &'static str, ProductIndexLevelsResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let catalog = require_catalog(entry, &before)?;
+        let market = entry.committed.market.view();
+        let game_day = market.day_id();
+        let mut indices = Vec::with_capacity(catalog.snapshot.catalog().indices().len());
+        for definition in catalog.snapshot.catalog().indices().values() {
+            let mut prices = Vec::with_capacity(definition.components().len());
+            let mut missing = Vec::new();
+            for component in definition.components() {
+                match market.quote(component.instrument_id()) {
+                    Some(quote) => prices.push(
+                        IndexComponentPriceV1::new(
+                            component.instrument_id().to_owned(),
+                            quote.clean_mark(),
+                        )
+                        .map_err(|error| {
+                            LiveFailure::with_observation("SXB-LIVE-PRODUCT-INDEX", before.clone())
+                                .diagnostic_with(error.to_string())
+                        })?,
+                    ),
+                    None => missing.push(component.instrument_id().to_owned()),
+                }
+            }
+            if missing.is_empty() {
+                let level = definition.calculate_level(&prices).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-INDEX", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
+                indices.push(ProductIndexLevelViewModel {
+                    index_id: definition.index_id().to_owned(),
+                    kind: definition.kind().persisted_name().to_owned(),
+                    definition_hash: definition.definition_hash().to_owned(),
+                    status: "AVAILABLE".to_owned(),
+                    level_raw: Some(level.raw()),
+                    missing_component_ids: Vec::new(),
+                });
+            } else {
+                indices.push(ProductIndexLevelViewModel {
+                    index_id: definition.index_id().to_owned(),
+                    kind: definition.kind().persisted_name().to_owned(),
+                    definition_hash: definition.definition_hash().to_owned(),
+                    status: "UNAVAILABLE".to_owned(),
+                    level_raw: None,
+                    missing_component_ids: missing,
+                });
+            }
+        }
+        Ok((
+            before,
+            "PRODUCT_INDEX_LEVELS",
+            ProductIndexLevelsResultModel {
+                catalog_state_hash: catalog.snapshot.state_hash().to_owned(),
+                game_day,
+                indices,
+            },
+        ))
+    })
+}
+
+#[cfg(test)]
 fn publish_product_quotes(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -351,6 +710,7 @@ fn publish_product_quotes(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg(test)]
 fn publish_product_quotes_with_result(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -361,7 +721,7 @@ fn publish_product_quotes_with_result(
     changed_count: u32,
     mut result: Value,
 ) -> Result<LiveHandleResponse, LiveFailure> {
-    let quote_json = encode_commodity_quotes(&snapshot).map_err(|error| {
+    let quote_snapshot = encode_commodity_quotes_binary(&snapshot).map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-PRODUCT-QUOTE", before.clone())
             .diagnostic_with(error.to_string())
     })?;
@@ -382,7 +742,7 @@ fn publish_product_quotes_with_result(
         if let Some(object) = result.as_object_mut() {
             object.insert("changedCount".to_owned(), json!(0));
         }
-        add_product_quote_result_fields(&mut result, &snapshot, &quote_json, false)?;
+        add_product_quote_result_fields(&mut result, &snapshot, &quote_snapshot, false)?;
         return Ok(LiveHandleResponse::success(
             "UNCHANGED",
             handle_id,
@@ -399,7 +759,7 @@ fn publish_product_quotes_with_result(
     }
     let shared = share_product_quotes(
         snapshot,
-        quote_json.len(),
+        quote_snapshot.len(),
         entry.committed.product_quotes.as_ref(),
     )
     .map_err(|failure| attach_observation(failure, &before))?;
@@ -412,7 +772,7 @@ fn publish_product_quotes_with_result(
             .as_ref()
             .ok_or_else(|| LiveFailure::new("SXB-LIVE-PRODUCT-QUOTE"))?
             .snapshot,
-        &quote_json,
+        &quote_snapshot,
         true,
     )?;
     commit_committed_candidate(
@@ -426,10 +786,11 @@ fn publish_product_quotes_with_result(
     )
 }
 
+#[cfg(test)]
 fn add_product_quote_result_fields(
     result: &mut Value,
     snapshot: &CommodityQuoteSnapshotV1,
-    quote_json: &str,
+    quote_snapshot: &[u8],
     changed: bool,
 ) -> Result<(), LiveFailure> {
     let object = result.as_object_mut().ok_or_else(|| {
@@ -438,7 +799,7 @@ fn add_product_quote_result_fields(
             "product quote result must be an object",
         )
     })?;
-    object.insert("quoteJson".to_owned(), Value::String(quote_json.to_owned()));
+    object.insert("quoteSnapshot".to_owned(), json!(quote_snapshot));
     object.insert(
         "quoteStateHash".to_owned(),
         Value::String(snapshot.registry().state_hash().to_owned()),
@@ -576,35 +937,49 @@ fn product_quote_snapshots(
     PRODUCT_QUOTE_SNAPSHOTS.get_or_init(|| Mutex::new(std::collections::BTreeMap::new()))
 }
 
+#[cfg(test)]
 fn quote_json(value: &CommodityQuoteV1) -> Value {
-    json!({
-        "commodityKey": {
-            "sourceModId": value.commodity().source_mod_id(),
-            "commodityId": value.commodity().commodity_id(),
-        },
-        "gameDay": value.game_day(),
-        "tick": value.tick(),
-        "bidRaw": value.bid().map(Price::raw),
-        "askRaw": value.ask().map(Price::raw),
-        "midRaw": value.mid().raw(),
-        "supplyUnits": value.supply_units().units(),
-        "demandUnits": value.demand_units().units(),
-        "marketCount": value.market_count(),
-        "sourceHash": value.source_hash(),
-    })
+    serde_json::to_value(commodity_key_quote_model(value)).unwrap_or(Value::Null)
 }
 
+#[cfg(test)]
 fn bar_json(value: &sxb_products::CommodityDailyBarV1) -> Value {
-    json!({
-        "gameDay": value.game_day(),
-        "openRaw": value.open().raw(),
-        "highRaw": value.high().raw(),
-        "lowRaw": value.low().raw(),
-        "closeRaw": value.close().raw(),
-        "firstTick": value.first_tick(),
-        "lastTick": value.last_tick(),
-        "observationCount": value.observation_count(),
-    })
+    serde_json::to_value(commodity_bar_model(value)).unwrap_or(Value::Null)
+}
+
+fn commodity_key_model(key: &CommodityKeyV1) -> CommodityKeyViewModel {
+    CommodityKeyViewModel {
+        source_mod_id: key.source_mod_id().to_owned(),
+        commodity_id: key.commodity_id().to_owned(),
+    }
+}
+
+fn commodity_key_quote_model(value: &CommodityQuoteV1) -> CommodityQuoteViewModel {
+    CommodityQuoteViewModel {
+        commodity_key: commodity_key_model(value.commodity()),
+        game_day: value.game_day(),
+        tick: value.tick(),
+        bid_raw: value.bid().map(Price::raw),
+        ask_raw: value.ask().map(Price::raw),
+        mid_raw: value.mid().raw(),
+        supply_units: value.supply_units().units(),
+        demand_units: value.demand_units().units(),
+        market_count: u64::from(value.market_count()),
+        source_hash: value.source_hash().to_owned(),
+    }
+}
+
+fn commodity_bar_model(value: &sxb_products::CommodityDailyBarV1) -> QuoteDailyBarViewModel {
+    QuoteDailyBarViewModel {
+        game_day: value.game_day(),
+        open_raw: value.open().raw(),
+        high_raw: value.high().raw(),
+        low_raw: value.low().raw(),
+        close_raw: value.close().raw(),
+        first_tick: value.first_tick(),
+        last_tick: value.last_tick(),
+        observation_count: u64::from(value.observation_count()),
+    }
 }
 
 #[derive(Deserialize)]
@@ -613,7 +988,7 @@ struct FencedProductQuoteInstallRequest {
     expected_generation: String,
     expected_sequence: u64,
     catalog_state_hash: String,
-    quote_json: String,
+    quote_snapshot: Vec<u8>,
 }
 
 #[derive(Deserialize)]
@@ -621,6 +996,13 @@ struct FencedProductQuoteInstallRequest {
 struct FencedProductQuoteSnapshotReadRequest {
     expected_generation: String,
     expected_sequence: u64,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ProductQuoteSnapshotReadResult {
+    pub(super) quote_snapshot: Vec<u8>,
+    pub(super) quote_state_hash: String,
 }
 
 #[derive(Deserialize)]
@@ -705,6 +1087,13 @@ fn product_quote_failure(error: impl std::fmt::Display) -> LiveFailure {
     LiveFailure::diagnostic("SXB-LIVE-PRODUCT-QUOTE", error.to_string())
 }
 
+// @sxb-wire-bindings-begin live_runtime_product_quotes.rs
+#[path = "wire_generated/live_runtime_product_quotes.rs"]
+mod _sxb_wire_generated_live_runtime_product_quotes;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_product_quotes::*;
+// @sxb-wire-bindings-end live_runtime_product_quotes.rs
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -713,8 +1102,8 @@ mod tests {
     };
     use serde_json::{json, Value};
     use sxb_products::{
-        encode_product_catalog, CommodityKeyV1, CommodityListingPolicyV1, CommodityObservationV1,
-        CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
+        encode_product_catalog_binary, CommodityKeyV1, CommodityListingPolicyV1,
+        CommodityObservationV1, CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
     };
 
     fn response(source: &str) -> Result<Value, Box<dyn std::error::Error>> {
@@ -727,7 +1116,7 @@ mod tests {
             .ok_or_else(|| "handleId is missing".into())
     }
 
-    fn catalog_json() -> Result<String, Box<dyn std::error::Error>> {
+    fn catalog_snapshot() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
         let policy =
             CommodityListingPolicyV1::new("commodity-listing-test".to_owned(), 1, 1, 1, 1, 1)?;
         let venue =
@@ -749,7 +1138,7 @@ mod tests {
             false,
             false,
         )?)?;
-        Ok(encode_product_catalog(&ProductCatalogV1::new(
+        Ok(encode_product_catalog_binary(&ProductCatalogV1::new(
             registry,
             Vec::new(),
         )?)?)
@@ -759,14 +1148,14 @@ mod tests {
         handle_id: u64,
         generation: &str,
         sequence: u64,
-        catalog: &str,
+        catalog: &[u8],
     ) -> Result<Value, Box<dyn std::error::Error>> {
         response(&super::super::install_product_catalog(
             handle_id,
             &json!({
                 "expectedGeneration": generation,
                 "expectedSequence": sequence,
-                "catalogJson": catalog,
+                "catalogSnapshot": catalog,
             })
             .to_string(),
         ))
@@ -805,7 +1194,7 @@ mod tests {
         let generation = initialized["generation"]
             .as_str()
             .ok_or("generation is missing")?;
-        let catalog = catalog_json()?;
+        let catalog = catalog_snapshot()?;
         let installed = install_catalog(handle_id, generation, 0, &catalog)?;
         assert_eq!(installed["status"], "PRODUCT_CATALOG_INSTALLED");
         let catalog_state_hash = installed["result"]["catalogStateHash"]
@@ -857,16 +1246,15 @@ mod tests {
             .to_string(),
         ))?;
         assert_eq!(snapshot["status"], "PRODUCT_QUOTE_SNAPSHOT");
-        let quote_json = snapshot["result"]["quoteJson"]
-            .as_str()
-            .ok_or("quote JSON is missing")?;
+        let quote_snapshot: Vec<u8> =
+            serde_json::from_value(snapshot["result"]["quoteSnapshot"].clone())?;
         let installed_quotes = response(&install_product_quotes(
             handle_id,
             &json!({
                 "expectedGeneration": generation,
                 "expectedSequence": 2,
                 "catalogStateHash": catalog_state_hash,
-                "quoteJson": quote_json
+                "quoteSnapshot": quote_snapshot
             })
             .to_string(),
         ))?;

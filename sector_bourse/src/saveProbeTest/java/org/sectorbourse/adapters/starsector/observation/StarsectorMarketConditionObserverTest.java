@@ -6,7 +6,6 @@ package org.sectorbourse.adapters.starsector.observation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fs.starfarer.api.ModSpecAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
@@ -24,6 +23,15 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedCallV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyObservationConditionRequestV1T;
+import sxb.protocol.SxbEconomyObservationAssemblyProjectedHashViewV1T;
+import sxb.protocol.SxbEconomyObservationAssemblySourceProjectionViewV1T;
+import sxb.protocol.SxbOp138AssembleEconomyObservationResultV1T;
 
 /** 市场条件公开观察器测试。 */
 class StarsectorMarketConditionObserverTest {
@@ -100,11 +108,14 @@ class StarsectorMarketConditionObserverTest {
             .observe(
                 proxy(MarketAPI.class, values("getConditions", Collections.singletonList(first))))
             .get(0);
-    AtomicReference<String> secondRequest = new AtomicReference<String>();
+    AtomicReference<SxbEconomyObservationAssemblyObservationConditionRequestV1T> secondRequest =
+        new AtomicReference<SxbEconomyObservationAssemblyObservationConditionRequestV1T>();
     GameObservationSourceProjectionV1 projector =
         new GameObservationSourceProjectionV1(
-            request -> {
-              secondRequest.set(request);
+            (operation, typedBody, origin, key) -> {
+              secondRequest.set(
+                  ((sxb.protocol.SxbOp138AssembleEconomyObservationRequestV1T) typedBody)
+                      .getConditions()[0]);
               return conditionProjectionResponse(fixtureHash(4));
             });
     GameMarketConditionObservation secondObservation =
@@ -114,12 +125,15 @@ class StarsectorMarketConditionObserverTest {
             .get(0);
 
     assertNotEquals(firstObservation.sourceHash(), secondObservation.sourceHash());
-    assertTrue(secondRequest.get().contains("\"relatedCommodityIds\":[\"fuel\"]"));
+    assertEquals(
+        Collections.singletonList("fuel"),
+        Arrays.asList(secondRequest.get().getRelatedCommodityIds()));
   }
 
   private static GameObservationSourceProjectionV1 projectionReturning(String sourceHash) {
-    return new GameObservationSourceProjectionV1(
-        request -> conditionProjectionResponse(sourceHash));
+    LiveRuntimeTypedCallV1 call =
+        (operation, typedBody, origin, key) -> conditionProjectionResponse(sourceHash);
+    return new GameObservationSourceProjectionV1(call);
   }
 
   private static String fixtureHash(int seed) {
@@ -129,13 +143,22 @@ class StarsectorMarketConditionObserverTest {
     return new String(characters);
   }
 
-  private static String conditionProjectionResponse(String sourceHash) {
-    return "{\"schemaVersion\":1,\"status\":\"PROJECTED\",\"diagnosticCode\":null,"
-        + "\"classification\":null,\"companyDayObservation\":null,"
-        + "\"sourceProjection\":{\"industries\":[],\"commodities\":[],"
-        + "\"conditions\":[{\"sourceHash\":\""
-        + sourceHash
-        + "\"}],\"priceUpdates\":[],\"markets\":[]}}";
+  private static ResponseEnvelopeV1T conditionProjectionResponse(String sourceHash) {
+    SxbEconomyObservationAssemblyProjectedHashViewV1T condition =
+        new SxbEconomyObservationAssemblyProjectedHashViewV1T();
+    condition.setSourceHash(sourceHash);
+    SxbEconomyObservationAssemblySourceProjectionViewV1T source =
+        new SxbEconomyObservationAssemblySourceProjectionViewV1T();
+    source.setIndustries(new sxb.protocol.SxbEconomyObservationAssemblyProjectedIndustryViewV1T[0]);
+    source.setCommodities(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    source.setConditions(new SxbEconomyObservationAssemblyProjectedHashViewV1T[] {condition});
+    source.setPriceUpdates(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    source.setMarkets(new SxbEconomyObservationAssemblyProjectedHashViewV1T[0]);
+    SxbOp138AssembleEconomyObservationResultV1T result =
+        new SxbOp138AssembleEconomyObservationResultV1T();
+    result.setSourceProjection(source);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.ASSEMBLE_ECONOMY_OBSERVATION, LiveStatus.PROJECTED, null, result);
   }
 
   private static MarketConditionAPI condition(

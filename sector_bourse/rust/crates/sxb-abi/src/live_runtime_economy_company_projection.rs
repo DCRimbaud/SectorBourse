@@ -576,6 +576,15 @@ impl InstrumentSpecView {
     }
 }
 
+fn evaluate_typed(request: ProjectionRequest) -> ProjectionResponse {
+    let serialize = |value: ProjectionResponse| value;
+    match evaluate(request) {
+        Ok(response) => serialize(response),
+        Err(error) => serialize(ProjectionResponse::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn evaluate_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ProjectionResponse::invalid(
@@ -917,11 +926,19 @@ fn settlement_mode_name(mode: SettlementMode) -> &'static str {
     }
 }
 
+#[cfg(test)]
 fn serialize(response: ProjectionResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-EQUITY-PROJECTION-SERIALIZE\",\"policy\":null,\"batch\":null,\"instrumentLink\":null,\"selectedIndices\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_economy_company_projection.rs
+#[path = "wire_generated/live_runtime_economy_company_projection.rs"]
+mod _sxb_wire_generated_live_runtime_economy_company_projection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_economy_company_projection::*;
+// @sxb-wire-bindings-end live_runtime_economy_company_projection.rs
 
 #[cfg(test)]
 mod tests {

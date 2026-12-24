@@ -125,4 +125,3 @@ public final class HandshakeV1 extends com.google.flatbuffers.Table {
       _protocolFingerprint);
   }
 }
-

@@ -21,18 +21,21 @@
 //! 最近修改：2026-12-19
 //! SXB-RUST-FILE-HEADER:END
 
+use super::attach_observation;
+#[cfg(test)]
+use super::{commit_committed_candidate, guarded, parse_request, LiveHandleResponse};
 use super::{
-    attach_observation, commit_committed_candidate, fence, fence_generation, guarded,
-    parse_request, run_handle, HandleEntry, LiveFailure, LiveHandleResponse, Observation,
-    SharedFundRuntime, MAX_ACTIVE_FUND_RUNTIME_BYTES,
+    commit_committed_candidate_typed, fence, fence_generation, run_handle, HandleEntry,
+    LiveFailure, Observation, SharedFundRuntime, MAX_ACTIVE_FUND_RUNTIME_BYTES,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use sxb_funds::{
-    decode_fund_runtime_snapshot, encode_fund_runtime_snapshot, FundCalendarPolicyV1,
+    decode_fund_runtime_snapshot_binary, encode_fund_runtime_snapshot_binary, FundCalendarPolicyV1,
     FundDefinitionV1, FundFeePolicyV1, FundMutationOutcomeV1, FundNavSourceV1, FundOrderRequestV1,
-    FundOrderV1, FundQuotaPolicyV1, FundRuntimeOwnerV1, FundServiceAdvanceV1,
+    FundOrderV1, FundQuotaPolicyV1, FundRuntimeOwnerV1, FundServiceAdvanceV1, FundUnderlyingV1,
 };
 use sxb_types::{Money, Price, Quantity};
 
@@ -41,6 +44,7 @@ static FUND_RUNTIMES: OnceLock<Mutex<std::collections::BTreeMap<String, Weak<Sha
     OnceLock::new();
 
 /// 安装或执行一条基金 runtime 命令。
+#[cfg(test)]
 pub(crate) fn fund_command(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -59,11 +63,11 @@ pub(crate) fn fund_command(handle_id: u64, source: &str) -> String {
             }
 
             if request.kind == "INSTALL_RUNTIME_SNAPSHOT" {
-                let source = request.runtime_json.ok_or_else(|| {
+                let source = request.runtime_snapshot.ok_or_else(|| {
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
-                        .diagnostic_with("INSTALL_RUNTIME_SNAPSHOT requires runtimeJson")
+                        .diagnostic_with("INSTALL_RUNTIME_SNAPSHOT requires runtimeSnapshot")
                 })?;
-                let runtime = decode_fund_runtime_snapshot(&source).map_err(|error| {
+                let runtime = decode_fund_runtime_snapshot_binary(&source).map_err(|error| {
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
@@ -75,16 +79,20 @@ pub(crate) fn fund_command(handle_id: u64, source: &str) -> String {
                     runtime,
                     expected_sequence,
                     "FUND_RUNTIME_INSTALLED",
-                    json!({
-                        "currentTick": null,
-                        "serviceDay": null
-                    }),
+                    FundCommandResult {
+                        kind: request.kind.clone(),
+                        ..FundCommandResult::default()
+                    },
                 );
             }
 
             if request.kind == "INITIALIZE_STAGE5_RUNTIME" {
                 let runtime = initialize_stage5_runtime(&request, &before)?;
-                let service = runtime_service_view(&runtime)?;
+                let mut result = FundCommandResult {
+                    kind: request.kind.clone(),
+                    ..FundCommandResult::default()
+                };
+                result.current_tick = runtime.service_tick();
                 return publish_fund_runtime(
                     handle_id,
                     entry,
@@ -92,7 +100,7 @@ pub(crate) fn fund_command(handle_id: u64, source: &str) -> String {
                     runtime,
                     expected_sequence,
                     "FUND_RUNTIME_INITIALIZED",
-                    service,
+                    result,
                 );
             }
 
@@ -122,7 +130,84 @@ pub(crate) fn fund_command(handle_id: u64, source: &str) -> String {
     })
 }
 
+/// 执行一条已解码的基金命令并返回生成结果表。
+fn fund_command_live_typed(
+    handle_id: u64,
+    request: FencedFundCommandRequest,
+) -> Result<(Observation, &'static str, FundCommandResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let expected_sequence = request.expected_sequence;
+        if expected_sequence != entry.sequence
+            && expected_sequence.checked_add(1) != Some(entry.sequence)
+        {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        if request.kind == "INSTALL_RUNTIME_SNAPSHOT" {
+            let source = request.runtime_snapshot.clone().ok_or_else(|| {
+                LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
+                    .diagnostic_with("INSTALL_RUNTIME_SNAPSHOT requires runtimeSnapshot")
+            })?;
+            let runtime = decode_fund_runtime_snapshot_binary(&source).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+            require_initialized_runtime(&runtime, &before)?;
+            return publish_fund_runtime_typed(
+                entry,
+                before,
+                runtime,
+                expected_sequence,
+                "FUND_RUNTIME_INSTALLED",
+                FundCommandResult {
+                    kind: request.kind.clone(),
+                    ..FundCommandResult::default()
+                },
+            );
+        }
+        if request.kind == "INITIALIZE_STAGE5_RUNTIME" {
+            let runtime = initialize_stage5_runtime(&request, &before)?;
+            let mut result = FundCommandResult {
+                kind: request.kind.clone(),
+                ..FundCommandResult::default()
+            };
+            result.current_tick = runtime.service_tick();
+            return publish_fund_runtime_typed(
+                entry,
+                before,
+                runtime,
+                expected_sequence,
+                "FUND_RUNTIME_INITIALIZED",
+                result,
+            );
+        }
+        let mut candidate = entry
+            .committed
+            .fund_runtime
+            .as_ref()
+            .map(|shared| shared.owner.clone())
+            .ok_or_else(|| {
+                LiveFailure::with_observation("SXB-LIVE-FUND-RUNTIME-REQUIRED", before.clone())
+                    .diagnostic_with("fund runtime must be initialized or installed first")
+            })?;
+        let result = apply_command(&mut candidate, &request, &before)?;
+        publish_fund_runtime_typed(
+            entry,
+            before,
+            candidate,
+            expected_sequence,
+            "FUND_COMMAND_APPLIED",
+            result,
+        )
+    })
+}
+
 /// 读取 canonical 基金 runtime 快照。
+#[cfg(test)]
 pub(crate) fn read_fund_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -144,17 +229,18 @@ pub(crate) fn read_fund_snapshot(handle_id: u64, source: &str) -> String {
                     None,
                 ));
             };
-            let runtime_json = encode_fund_runtime_snapshot(&shared.owner).map_err(|error| {
-                LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
-                    .diagnostic_with(error.to_string())
-            })?;
-            require_fund_payload_size(&runtime_json, &before)?;
+            let runtime_snapshot =
+                encode_fund_runtime_snapshot_binary(&shared.owner).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
+            require_fund_payload_size(&runtime_snapshot, &before)?;
             Ok(LiveHandleResponse::success(
                 "FUND_RUNTIME_SNAPSHOT",
                 handle_id,
                 before,
                 Some(json!({
-                    "runtimeJson": runtime_json,
+                    "runtimeSnapshot": runtime_snapshot,
                     "runtimeStateHash": shared.owner.state_hash(),
                     "bookStateHash": shared.owner.book().state_hash(),
                     "runtimeSchemaVersion": shared.owner.schema_version(),
@@ -170,7 +256,55 @@ pub(crate) fn read_fund_snapshot(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn read_fund_snapshot_live_typed(
+    handle_id: u64,
+    request: FencedFundReadRequest,
+) -> Result<(Observation, &'static str, FundSnapshotReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(shared) = entry.committed.fund_runtime.as_ref() else {
+            return Ok((
+                before,
+                "NO_FUND_RUNTIME",
+                FundSnapshotReadResult {
+                    runtime_snapshot: Vec::new(),
+                    runtime_state_hash: String::new(),
+                    book_state_hash: String::new(),
+                    runtime_schema_version: 0,
+                    service_tick: None,
+                    service_day: None,
+                },
+            ));
+        };
+        let runtime_snapshot =
+            encode_fund_runtime_snapshot_binary(&shared.owner).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        require_fund_payload_size(&runtime_snapshot, &before)?;
+        Ok((
+            before,
+            "FUND_RUNTIME_SNAPSHOT",
+            FundSnapshotReadResult {
+                runtime_snapshot,
+                runtime_state_hash: shared.owner.state_hash().to_owned(),
+                book_state_hash: shared.owner.book().state_hash().to_owned(),
+                runtime_schema_version: shared.owner.schema_version(),
+                service_tick: shared.owner.service_tick(),
+                service_day: shared.owner.service_day(),
+            },
+        ))
+    })
+}
+
 /// 读取基金定义、订单、服务时钟、NAV 游标和终止状态的只读视图。
+#[cfg(test)]
 pub(crate) fn read_fund_view(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -267,6 +401,84 @@ pub(crate) fn read_fund_view(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn read_fund_view_live_typed(
+    handle_id: u64,
+    request: FencedFundViewRequest,
+) -> Result<(Observation, &'static str, FundViewReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(shared) = entry.committed.fund_runtime.as_ref() else {
+            return Ok((
+                before,
+                "NO_FUND_RUNTIME",
+                FundViewReadResult {
+                    book_state_hash: String::new(),
+                    runtime_state_hash: String::new(),
+                    runtime_schema_version: 0,
+                    service_tick: None,
+                    service_day: None,
+                    nav_cursors: Vec::new(),
+                    definitions: Vec::new(),
+                    orders: Vec::new(),
+                    runtime: Vec::new(),
+                },
+            ));
+        };
+        let owner = &shared.owner;
+        let book = owner.book();
+        let definitions = book
+            .definitions()
+            .values()
+            .map(definition_view_typed)
+            .collect();
+        let orders = book
+            .orders()
+            .values()
+            .filter(|order| {
+                request
+                    .order_id
+                    .as_deref()
+                    .is_none_or(|id| id == order.order_id())
+            })
+            .map(order_view_typed)
+            .collect();
+        let runtime = book
+            .definitions()
+            .keys()
+            .filter_map(|fund_id| {
+                book.runtime(fund_id)
+                    .map(|value| runtime_view_typed(fund_id, value))
+            })
+            .collect();
+        let nav_cursors = owner
+            .nav_cursors()
+            .values()
+            .map(nav_cursor_view_typed)
+            .collect();
+        Ok((
+            before,
+            "FUND_VIEW",
+            FundViewReadResult {
+                book_state_hash: book.state_hash().to_owned(),
+                runtime_state_hash: owner.state_hash().to_owned(),
+                runtime_schema_version: owner.schema_version(),
+                service_tick: owner.service_tick(),
+                service_day: owner.service_day(),
+                nav_cursors,
+                definitions,
+                orders,
+                runtime,
+            },
+        ))
+    })
+}
+
 fn initialize_stage5_runtime(
     request: &FencedFundCommandRequest,
     before: &Observation,
@@ -336,7 +548,11 @@ fn apply_command(
     runtime: &mut FundRuntimeOwnerV1,
     request: &FencedFundCommandRequest,
     before: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<FundCommandResult, LiveFailure> {
+    let mut output = FundCommandResult {
+        kind: request.kind.clone(),
+        ..FundCommandResult::default()
+    };
     match request.kind.as_str() {
         "ADVANCE_SERVICE_CLOCK" => {
             let service_tick = required_i64(request.service_tick, "serviceTick", before)?;
@@ -347,7 +563,8 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(service_advance_view(&result))
+            apply_service_advance(&mut output, &result);
+            Ok(output)
         }
         "PUBLISH_NAV" => {
             let fund_id = required(request.fund_id.clone(), "fundId", before)?;
@@ -367,12 +584,11 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "fundId": fund_id,
-                "navSnapshotId": result.value().snapshot_id(),
-                "navRaw": nav.raw(),
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.fund_id = Some(fund_id);
+            output.nav_snapshot_id = Some(result.value().snapshot_id().to_owned());
+            output.nav_raw = Some(nav.raw());
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "SUBMIT_ORDER" => {
             guard_optional_command_tick(request.submitted_tick, runtime, before, "submittedTick")?;
@@ -401,10 +617,9 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "order": order_view(result.order())?,
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.order = Some(order_view_typed(result.order()));
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "CANCEL_ORDER" => {
             guard_optional_command_tick(request.current_tick, runtime, before, "currentTick")?;
@@ -417,10 +632,9 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "order": order_view(result.order())?,
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.order = Some(order_view_typed(result.order()));
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "CONFIRM_WINDOW" => {
             guard_optional_command_tick(request.current_tick, runtime, before, "currentTick")?;
@@ -453,7 +667,8 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(service_advance_view(&result))
+            apply_service_advance(&mut output, &result);
+            Ok(output)
         }
         "PREPARE_SETTLEMENT" => {
             guard_optional_command_tick(request.current_tick, runtime, before, "currentTick")?;
@@ -463,17 +678,22 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "intentId": result.intent_id(),
-                "intentHash": result.intent().intent_hash(),
-                "orderId": result.intent().order_id(),
-                "accountId": result.intent().account_id(),
-                "fundId": result.intent().fund_id(),
-                "navSnapshotId": result.intent().nav_snapshot_id(),
-                "cashDeltaMinorUnits": result.intent().cash_delta().map_err(fund_failure)?.minor_units(),
-                "unitDelta": result.intent().unit_delta().map_err(fund_failure)?,
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.intent_id = Some(result.intent_id().to_owned());
+            output.intent_hash = Some(result.intent().intent_hash().to_owned());
+            output.order_id = Some(result.intent().order_id().to_owned());
+            output.account_id = Some(result.intent().account_id().to_owned());
+            output.fund_id = Some(result.intent().fund_id().to_owned());
+            output.nav_snapshot_id = Some(result.intent().nav_snapshot_id().to_owned());
+            output.cash_delta_minor_units = Some(
+                result
+                    .intent()
+                    .cash_delta()
+                    .map_err(fund_failure)?
+                    .minor_units(),
+            );
+            output.unit_delta = Some(result.intent().unit_delta().map_err(fund_failure)?);
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "MARK_SETTLED" => {
             guard_optional_command_tick(request.current_tick, runtime, before, "currentTick")?;
@@ -490,10 +710,9 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "order": order_view(result.order())?,
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.order = Some(order_view_typed(result.order()));
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "BEGIN_TERMINATION" => {
             guard_optional_command_tick(request.current_tick, runtime, before, "currentTick")?;
@@ -507,11 +726,10 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "fundId": fund_id,
-                "status": result.runtime().status().persisted_name(),
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.fund_id = Some(fund_id);
+            output.status = Some(result.runtime().status().persisted_name().to_owned());
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "COMPLETE_TERMINATION" => {
             guard_optional_command_tick(request.current_tick, runtime, before, "currentTick")?;
@@ -529,12 +747,11 @@ fn apply_command(
                     LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
-            Ok(json!({
-                "terminationId": result.record().record_id(),
-                "fundId": result.record().fund_id(),
-                "finalNavSnapshotId": result.record().final_nav_snapshot_id(),
-                "mutationOutcome": mutation_outcome_name(result.outcome()),
-            }))
+            output.termination_id = Some(result.record().record_id().to_owned());
+            output.fund_id = Some(result.record().fund_id().to_owned());
+            output.final_nav_snapshot_id = Some(result.record().final_nav_snapshot_id().to_owned());
+            output.mutation_outcome = Some(mutation_outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "INSTALL_RUNTIME_SNAPSHOT" | "INITIALIZE_STAGE5_RUNTIME" => Err(
             LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
@@ -545,6 +762,21 @@ fn apply_command(
                 .diagnostic_with("unknown fund command"),
         ),
     }
+}
+
+fn apply_service_advance(output: &mut FundCommandResult, result: &FundServiceAdvanceV1) {
+    output.previous_tick = result.previous_tick();
+    output.current_tick = Some(result.current_tick());
+    output.service_day = Some(result.service_day());
+    output.waiting_nav = result.waiting_nav().to_vec();
+    output.queued = result.queued().to_vec();
+    output.confirmed = result.confirmed().to_vec();
+    output.pending_settlement = result.pending_settlement().to_vec();
+    output.settled = result.settled().to_vec();
+    output.cancelled = result.cancelled().to_vec();
+    output.rejected = result.rejected().to_vec();
+    output.newly_confirmed = result.newly_confirmed().to_vec();
+    output.newly_pending_settlement = result.newly_pending_settlement().to_vec();
 }
 
 fn guard_optional_command_tick(
@@ -606,53 +838,15 @@ fn nav_source(
     }
 }
 
-fn service_advance_view(result: &FundServiceAdvanceV1) -> Value {
-    json!({
-        "previousTick": result.previous_tick(),
-        "currentTick": result.current_tick(),
-        "serviceDay": result.service_day(),
-        "waitingNav": result.waiting_nav(),
-        "queued": result.queued(),
-        "confirmed": result.confirmed(),
-        "pendingSettlement": result.pending_settlement(),
-        "settled": result.settled(),
-        "cancelled": result.cancelled(),
-        "rejected": result.rejected(),
-        "newlyConfirmed": result.newly_confirmed(),
-        "newlyPendingSettlement": result.newly_pending_settlement(),
-    })
-}
-
-fn runtime_service_view(runtime: &FundRuntimeOwnerV1) -> Result<Value, LiveFailure> {
-    let service_tick = runtime.service_tick().ok_or_else(|| {
-        LiveFailure::diagnostic("SXB-LIVE-FUND-RUNTIME-REQUIRED", "serviceTick is missing")
-    })?;
-    let service_day = runtime.service_day().ok_or_else(|| {
-        LiveFailure::diagnostic("SXB-LIVE-FUND-RUNTIME-REQUIRED", "serviceDay is missing")
-    })?;
-    Ok(json!({
-        "previousTick": null,
-        "currentTick": service_tick,
-        "serviceDay": service_day,
-        "waitingNav": [],
-        "queued": [],
-        "confirmed": [],
-        "pendingSettlement": [],
-        "settled": [],
-        "cancelled": [],
-        "rejected": [],
-        "newlyConfirmed": [],
-        "newlyPendingSettlement": [],
-    }))
-}
-
+#[cfg(test)]
 fn definition_view(definition: &FundDefinitionV1) -> Result<Value, LiveFailure> {
-    serde_json::to_value(definition)
+    serde_json::to_value(definition_view_typed(definition))
         .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-FUND", error.to_string()))
 }
 
+#[cfg(test)]
 fn order_view(order: &FundOrderV1) -> Result<Value, LiveFailure> {
-    serde_json::to_value(order)
+    serde_json::to_value(order_view_typed(order))
         .map_err(|error| LiveFailure::diagnostic("SXB-LIVE-FUND", error.to_string()))
 }
 
@@ -700,7 +894,7 @@ fn mutation_outcome_name(outcome: FundMutationOutcomeV1) -> &'static str {
     }
 }
 
-fn require_fund_payload_size(source: &str, before: &Observation) -> Result<(), LiveFailure> {
+fn require_fund_payload_size(source: &[u8], before: &Observation) -> Result<(), LiveFailure> {
     if source.len() > MAX_FUND_RUNTIME_JSON_CHARACTERS {
         return Err(
             LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
@@ -710,6 +904,7 @@ fn require_fund_payload_size(source: &str, before: &Observation) -> Result<(), L
     Ok(())
 }
 
+#[cfg(test)]
 fn publish_fund_runtime(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -717,9 +912,9 @@ fn publish_fund_runtime(
     runtime: FundRuntimeOwnerV1,
     expected_sequence: u64,
     status: &'static str,
-    mut result: Value,
+    mut result: FundCommandResult,
 ) -> Result<LiveHandleResponse, LiveFailure> {
-    let encoded = encode_fund_runtime_snapshot(&runtime).map_err(|error| {
+    let encoded = encode_fund_runtime_snapshot_binary(&runtime).map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
             .diagnostic_with(error.to_string())
     })?;
@@ -739,11 +934,13 @@ fn publish_fund_runtime(
                 before,
             ));
         }
+        let output =
+            serde_json::to_value(&result).map_err(|error| fund_failure(error.to_string()))?;
         return Ok(LiveHandleResponse::success(
             "UNCHANGED",
             handle_id,
             before,
-            Some(result),
+            Some(output),
             None,
         ));
     }
@@ -761,22 +958,168 @@ fn publish_fund_runtime(
     .map_err(|failure| attach_observation(failure, &before))?;
     let mut candidate = entry.committed.clone();
     candidate.fund_runtime = Some(shared);
-    commit_committed_candidate(handle_id, entry, candidate, before, status, result, None)
+    let output = serde_json::to_value(&result).map_err(|error| fund_failure(error.to_string()))?;
+    commit_committed_candidate(handle_id, entry, candidate, before, status, output, None)
 }
 
-fn add_runtime_fields(runtime: &FundRuntimeOwnerV1, result: &mut Value) {
-    if let Some(object) = result.as_object_mut() {
-        object.insert(
-            "bookStateHash".to_owned(),
-            json!(runtime.book().state_hash()),
-        );
-        object.insert("runtimeStateHash".to_owned(), json!(runtime.state_hash()));
-        object.insert(
-            "runtimeSchemaVersion".to_owned(),
-            json!(runtime.schema_version()),
-        );
-        object.insert("serviceTick".to_owned(), json!(runtime.service_tick()));
-        object.insert("serviceDay".to_owned(), json!(runtime.service_day()));
+fn publish_fund_runtime_typed(
+    entry: &mut HandleEntry,
+    before: Observation,
+    runtime: FundRuntimeOwnerV1,
+    expected_sequence: u64,
+    status: &'static str,
+    mut result: FundCommandResult,
+) -> Result<(Observation, &'static str, FundCommandResult), LiveFailure> {
+    let encoded = encode_fund_runtime_snapshot_binary(&runtime).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-FUND", before.clone())
+            .diagnostic_with(error.to_string())
+    })?;
+    require_fund_payload_size(&encoded, &before)?;
+    add_runtime_fields(&runtime, &mut result);
+    let same = entry
+        .committed
+        .fund_runtime
+        .as_ref()
+        .is_some_and(|existing| existing.owner == runtime);
+    if same {
+        if expected_sequence != entry.sequence
+            && expected_sequence.checked_add(1) != Some(entry.sequence)
+        {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        return Ok((before, "UNCHANGED", result));
+    }
+    if expected_sequence != entry.sequence {
+        return Err(LiveFailure::with_observation(
+            "SXB-LIVE-HANDLE-SEQUENCE",
+            before,
+        ));
+    }
+    let shared = share_fund_runtime(
+        runtime,
+        encoded.len(),
+        entry.committed.fund_runtime.as_ref(),
+    )
+    .map_err(|failure| attach_observation(failure, &before))?;
+    let mut candidate = entry.committed.clone();
+    candidate.fund_runtime = Some(shared);
+    commit_committed_candidate_typed(entry, candidate, before, status, result)
+}
+
+fn add_runtime_fields(runtime: &FundRuntimeOwnerV1, result: &mut FundCommandResult) {
+    result.book_state_hash = runtime.book().state_hash().to_owned();
+    result.runtime_state_hash = runtime.state_hash().to_owned();
+    result.runtime_schema_version = runtime.schema_version();
+    result.service_tick = runtime.service_tick();
+    result.service_day = runtime.service_day();
+}
+
+fn definition_view_typed(definition: &FundDefinitionV1) -> FundDefinitionView {
+    let (underlying_kind, underlying_reference_id) = match definition.underlying() {
+        FundUnderlyingV1::CompositeIndex { index_id } => ("COMPOSITE_INDEX", index_id.as_str()),
+        FundUnderlyingV1::MoneyMarket { policy_id } => ("MONEY_MARKET", policy_id.as_str()),
+    };
+    let fee = definition.fee_policy();
+    let calendar = definition.calendar_policy();
+    let quota = definition.quota_policy();
+    FundDefinitionView {
+        schema_version: definition.schema_version(),
+        fund_id: definition.fund_id().to_owned(),
+        fund_kind: definition.fund_kind().persisted_name().to_owned(),
+        underlying: FundUnderlyingView {
+            kind: underlying_kind.to_owned(),
+            reference_id: underlying_reference_id.to_owned(),
+        },
+        display_name_key: definition.display_name_key().to_owned(),
+        base_currency: definition.base_currency().to_owned(),
+        nav_policy_id: definition.nav_policy_id().to_owned(),
+        subscription_policy_id: definition.subscription_policy_id().to_owned(),
+        redemption_policy_id: definition.redemption_policy_id().to_owned(),
+        termination_policy_id: definition.termination_policy_id().to_owned(),
+        fee_policy: FundFeePolicyView {
+            management_fee_ppm_per_day: fee.management_fee_ppm_per_day(),
+            subscription_fee_ppm: fee.subscription_fee_ppm(),
+            redemption_fee_ppm: fee.redemption_fee_ppm(),
+        },
+        calendar_policy: FundCalendarPolicyView {
+            ticks_per_day: calendar.ticks_per_day(),
+            window_interval_ticks: calendar.window_interval_ticks(),
+            submission_cutoff_offset_ticks: calendar.submission_cutoff_offset_ticks(),
+            confirmation_delay_ticks: calendar.confirmation_delay_ticks(),
+            settlement_delay_ticks: calendar.settlement_delay_ticks(),
+        },
+        quota_policy: FundQuotaPolicyView {
+            daily_subscription_amount_minor_units: quota.daily_subscription_amount().minor_units(),
+            daily_redemption_units: quota.daily_redemption_units(),
+        },
+        definition_hash: definition.definition_hash().to_owned(),
+    }
+}
+
+fn order_view_typed(order: &FundOrderV1) -> FundOrderView {
+    FundOrderView {
+        schema_version: 1,
+        order_id: order.order_id().to_owned(),
+        client_request_id: order.client_request_id().to_owned(),
+        account_id: order.account_id().to_owned(),
+        fund_id: order.fund_id().to_owned(),
+        side: order.side().persisted_name().to_owned(),
+        requested_amount_minor_units: order.requested_amount().map(Money::minor_units),
+        requested_units: order.requested_units().map(Quantity::units),
+        accepted_amount_minor_units: order.accepted_amount().map(Money::minor_units),
+        accepted_units: order.accepted_units().map(Quantity::units),
+        queued_amount_minor_units: order.queued_amount().map(Money::minor_units),
+        queued_units: order.queued_units().map(Quantity::units),
+        submitted_tick: order.submitted_tick(),
+        submission_sequence: order.submission_sequence(),
+        nav_cutoff_tick: order.nav_cutoff_tick(),
+        confirmation_tick: order.confirmation_tick(),
+        settlement_tick: order.settlement_tick(),
+        quota_day: order.quota_day(),
+        confirmed_nav_raw: order.confirmed_nav().map(Price::raw),
+        nav_snapshot_id: order.nav_snapshot_id().map(str::to_owned),
+        confirmation_processed_tick: order.confirmation_processed_tick(),
+        confirmed_units: order.confirmed_units().map(Quantity::units),
+        gross_cashflow_minor_units: order.gross_cashflow().map(Money::minor_units),
+        net_cashflow_minor_units: order.net_cashflow().map(Money::minor_units),
+        subscription_fee_minor_units: order.subscription_fee().map(Money::minor_units),
+        redemption_fee_minor_units: order.redemption_fee().map(Money::minor_units),
+        queue_position: order.queue_position(),
+        settlement_prepared_tick: order.settlement_prepared_tick(),
+        settled_tick: order.settled_tick(),
+        ledger_transaction_id: order.ledger_transaction_id().map(str::to_owned),
+        reason_code: order.reason_code().map(str::to_owned),
+        status: order.status().persisted_name().to_owned(),
+        order_hash: order.order_hash().to_owned(),
+    }
+}
+
+fn runtime_view_typed(
+    fund_id: &str,
+    value: &sxb_funds::FundRuntimeStateV1,
+) -> FundRuntimeStatusView {
+    FundRuntimeStatusView {
+        fund_id: fund_id.to_owned(),
+        status: value.status().persisted_name().to_owned(),
+        termination_id: value.termination_id().map(str::to_owned),
+        termination_started_tick: value.termination_started_tick(),
+        termination_completed_tick: value.termination_completed_tick(),
+        final_nav_snapshot_id: value.final_nav_snapshot_id().map(str::to_owned),
+        final_nav_raw: value.final_nav().map(Price::raw),
+    }
+}
+
+fn nav_cursor_view_typed(cursor: &sxb_funds::FundNavCursorV1) -> FundNavCursorView {
+    FundNavCursorView {
+        fund_id: cursor.fund_id().to_owned(),
+        last_cutoff_tick: cursor.last_cutoff_tick(),
+        last_published_tick: cursor.last_published_tick(),
+        last_snapshot_id: cursor.last_snapshot_id().to_owned(),
+        last_snapshot_hash: cursor.last_snapshot_hash().to_owned(),
+        cursor_hash: cursor.cursor_hash().to_owned(),
     }
 }
 
@@ -836,7 +1179,7 @@ struct FencedFundCommandRequest {
     expected_generation: String,
     expected_sequence: u64,
     kind: String,
-    runtime_json: Option<String>,
+    runtime_snapshot: Option<Vec<u8>>,
     runtime_id: Option<String>,
     index_id: Option<String>,
     money_market_policy_id: Option<String>,
@@ -882,6 +1225,186 @@ struct FencedFundViewRequest {
     expected_sequence: u64,
     order_id: Option<String>,
 }
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundCommandResult {
+    pub(super) kind: String,
+    pub(super) mutation_outcome: Option<String>,
+    pub(super) book_state_hash: String,
+    pub(super) runtime_state_hash: String,
+    pub(super) runtime_schema_version: u32,
+    pub(super) service_tick: Option<i64>,
+    pub(super) service_day: Option<u64>,
+    pub(super) previous_tick: Option<i64>,
+    pub(super) current_tick: Option<i64>,
+    pub(super) waiting_nav: Vec<String>,
+    pub(super) queued: Vec<String>,
+    pub(super) confirmed: Vec<String>,
+    pub(super) pending_settlement: Vec<String>,
+    pub(super) settled: Vec<String>,
+    pub(super) cancelled: Vec<String>,
+    pub(super) rejected: Vec<String>,
+    pub(super) newly_confirmed: Vec<String>,
+    pub(super) newly_pending_settlement: Vec<String>,
+    pub(super) fund_id: Option<String>,
+    pub(super) nav_snapshot_id: Option<String>,
+    pub(super) nav_raw: Option<i64>,
+    pub(super) order: Option<FundOrderView>,
+    pub(super) intent_id: Option<String>,
+    pub(super) intent_hash: Option<String>,
+    pub(super) order_id: Option<String>,
+    pub(super) account_id: Option<String>,
+    pub(super) cash_delta_minor_units: Option<i64>,
+    pub(super) unit_delta: Option<i64>,
+    pub(super) status: Option<String>,
+    pub(super) termination_id: Option<String>,
+    pub(super) final_nav_snapshot_id: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundSnapshotReadResult {
+    pub(super) runtime_snapshot: Vec<u8>,
+    pub(super) runtime_state_hash: String,
+    pub(super) book_state_hash: String,
+    pub(super) runtime_schema_version: u32,
+    pub(super) service_tick: Option<i64>,
+    pub(super) service_day: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundNavCursorView {
+    pub(super) fund_id: String,
+    pub(super) last_cutoff_tick: i64,
+    pub(super) last_published_tick: i64,
+    pub(super) last_snapshot_id: String,
+    pub(super) last_snapshot_hash: String,
+    pub(super) cursor_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundRuntimeStatusView {
+    pub(super) fund_id: String,
+    pub(super) status: String,
+    pub(super) termination_id: Option<String>,
+    pub(super) termination_started_tick: Option<i64>,
+    pub(super) termination_completed_tick: Option<i64>,
+    pub(super) final_nav_snapshot_id: Option<String>,
+    pub(super) final_nav_raw: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundViewReadResult {
+    pub(super) book_state_hash: String,
+    pub(super) runtime_state_hash: String,
+    pub(super) runtime_schema_version: u32,
+    pub(super) service_tick: Option<i64>,
+    pub(super) service_day: Option<u64>,
+    pub(super) nav_cursors: Vec<FundNavCursorView>,
+    pub(super) definitions: Vec<FundDefinitionView>,
+    pub(super) orders: Vec<FundOrderView>,
+    pub(super) runtime: Vec<FundRuntimeStatusView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundUnderlyingView {
+    pub(super) kind: String,
+    pub(super) reference_id: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundFeePolicyView {
+    pub(super) management_fee_ppm_per_day: i64,
+    pub(super) subscription_fee_ppm: i64,
+    pub(super) redemption_fee_ppm: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundCalendarPolicyView {
+    pub(super) ticks_per_day: i64,
+    pub(super) window_interval_ticks: i64,
+    pub(super) submission_cutoff_offset_ticks: i64,
+    pub(super) confirmation_delay_ticks: i64,
+    pub(super) settlement_delay_ticks: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundQuotaPolicyView {
+    pub(super) daily_subscription_amount_minor_units: i64,
+    pub(super) daily_redemption_units: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundDefinitionView {
+    pub(super) schema_version: u32,
+    pub(super) fund_id: String,
+    pub(super) fund_kind: String,
+    pub(super) underlying: FundUnderlyingView,
+    pub(super) display_name_key: String,
+    pub(super) base_currency: String,
+    pub(super) nav_policy_id: String,
+    pub(super) subscription_policy_id: String,
+    pub(super) redemption_policy_id: String,
+    pub(super) termination_policy_id: String,
+    pub(super) fee_policy: FundFeePolicyView,
+    pub(super) calendar_policy: FundCalendarPolicyView,
+    pub(super) quota_policy: FundQuotaPolicyView,
+    pub(super) definition_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct FundOrderView {
+    pub(super) schema_version: u32,
+    pub(super) order_id: String,
+    pub(super) client_request_id: String,
+    pub(super) account_id: String,
+    pub(super) fund_id: String,
+    pub(super) side: String,
+    pub(super) requested_amount_minor_units: Option<i64>,
+    pub(super) requested_units: Option<i64>,
+    pub(super) accepted_amount_minor_units: Option<i64>,
+    pub(super) accepted_units: Option<i64>,
+    pub(super) queued_amount_minor_units: Option<i64>,
+    pub(super) queued_units: Option<i64>,
+    pub(super) submitted_tick: i64,
+    pub(super) submission_sequence: u64,
+    pub(super) nav_cutoff_tick: i64,
+    pub(super) confirmation_tick: i64,
+    pub(super) settlement_tick: i64,
+    pub(super) quota_day: u64,
+    pub(super) confirmed_nav_raw: Option<i64>,
+    pub(super) nav_snapshot_id: Option<String>,
+    pub(super) confirmation_processed_tick: Option<i64>,
+    pub(super) confirmed_units: Option<i64>,
+    pub(super) gross_cashflow_minor_units: Option<i64>,
+    pub(super) net_cashflow_minor_units: Option<i64>,
+    pub(super) subscription_fee_minor_units: Option<i64>,
+    pub(super) redemption_fee_minor_units: Option<i64>,
+    pub(super) queue_position: Option<u32>,
+    pub(super) settlement_prepared_tick: Option<i64>,
+    pub(super) settled_tick: Option<i64>,
+    pub(super) ledger_transaction_id: Option<String>,
+    pub(super) reason_code: Option<String>,
+    pub(super) status: String,
+    pub(super) order_hash: String,
+}
+
+// @sxb-wire-bindings-begin live_runtime_funds.rs
+#[path = "wire_generated/live_runtime_funds.rs"]
+mod _sxb_wire_generated_live_runtime_funds;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_funds::*;
+// @sxb-wire-bindings-end live_runtime_funds.rs
 
 #[cfg(test)]
 mod tests {
@@ -1071,10 +1594,8 @@ mod tests {
         assert_eq!(snapshot["status"], "FUND_RUNTIME_SNAPSHOT");
         assert_eq!(snapshot["result"]["serviceTick"], 14);
         assert_eq!(snapshot["result"]["serviceDay"], 7);
-        let runtime_json = snapshot["result"]["runtimeJson"]
-            .as_str()
-            .ok_or("runtimeJson is missing")?
-            .to_owned();
+        let runtime_snapshot: Vec<u8> =
+            serde_json::from_value(snapshot["result"]["runtimeSnapshot"].clone())?;
         assert_eq!(
             response(&super::super::close(handle_id))?["status"],
             "CLOSED"
@@ -1089,7 +1610,7 @@ mod tests {
                 "expectedGeneration": restored_generation,
                 "expectedSequence": 0,
                 "kind": "INSTALL_RUNTIME_SNAPSHOT",
-                "runtimeJson": runtime_json
+                "runtimeSnapshot": runtime_snapshot
             })
             .to_string(),
         ))?;
@@ -1104,8 +1625,8 @@ mod tests {
             .to_string(),
         ))?;
         assert_eq!(
-            restored_snapshot["result"]["runtimeJson"],
-            snapshot["result"]["runtimeJson"]
+            restored_snapshot["result"]["runtimeSnapshot"],
+            snapshot["result"]["runtimeSnapshot"]
         );
         assert_eq!(
             response(&fund_command(
@@ -1178,11 +1699,13 @@ mod tests {
             })
             .to_string(),
         ))?;
-        let runtime_json = snapshot["result"]["runtimeJson"]
-            .as_str()
-            .ok_or("runtimeJson is missing")?;
-        let tampered = runtime_json.replacen("\"serviceTick\":1", "\"serviceTick\":2", 1);
-        assert_ne!(runtime_json, tampered);
+        let mut runtime_snapshot: Vec<u8> =
+            serde_json::from_value(snapshot["result"]["runtimeSnapshot"].clone())?;
+        let tampered_index = runtime_snapshot
+            .len()
+            .checked_sub(1)
+            .ok_or("runtimeSnapshot is empty")?;
+        runtime_snapshot[tampered_index] ^= 0x01;
         assert_eq!(
             response(&super::super::close(handle_id))?["status"],
             "CLOSED"
@@ -1197,7 +1720,7 @@ mod tests {
                 "expectedGeneration": target_generation,
                 "expectedSequence": 0,
                 "kind": "INSTALL_RUNTIME_SNAPSHOT",
-                "runtimeJson": tampered
+                "runtimeSnapshot": runtime_snapshot
             })
             .to_string(),
         ))?;

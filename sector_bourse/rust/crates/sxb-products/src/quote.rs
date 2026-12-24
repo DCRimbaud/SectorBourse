@@ -22,7 +22,9 @@ use crate::commodity::CommodityKeyV1;
 use crate::{error, map_canonical, ProductCatalogV1, ProductErrorCode, ProductResult};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_types::{Price, Quantity, MAX_QUANTITY_UNITS};
 
 const QUOTE_REGISTRY_JSON_SCHEMA_VERSION: u32 = 1;
@@ -781,6 +783,70 @@ pub fn decode_commodity_quotes(source: &str) -> ProductResult<CommodityQuoteSnap
         ));
     }
     Ok(snapshot)
+}
+
+/// 把商品报价状态编码为版本化二进制快照。
+pub fn encode_commodity_quotes_binary(
+    snapshot: &CommodityQuoteSnapshotV1,
+) -> ProductResult<Vec<u8>> {
+    if snapshot.schema_version != crate::COMMODITY_QUOTE_SCHEMA_VERSION {
+        return Err(error(
+            ProductErrorCode::InvalidState,
+            "commodity quote snapshot schema mismatch",
+        ));
+    }
+    let document = QuoteRegistryJson {
+        schema_version: snapshot.schema_version,
+        json_schema_version: QUOTE_REGISTRY_JSON_SCHEMA_VERSION,
+        series: snapshot
+            .registry
+            .series
+            .values()
+            .map(QuoteSeriesJson::from_domain)
+            .collect(),
+        state_hash: snapshot.registry.state_hash.clone(),
+    };
+    encode_binary_snapshot(
+        BinarySnapshotKind::CommodityQuotes,
+        &document,
+        MAX_QUOTE_REGISTRY_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            ProductErrorCode::HashEncoding,
+            format!("commodity quotes binary encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 严格解码版本化二进制商品报价快照并重算报价状态哈希。
+pub fn decode_commodity_quotes_binary(source: &[u8]) -> ProductResult<CommodityQuoteSnapshotV1> {
+    let document: QuoteRegistryJson = decode_binary_snapshot(
+        BinarySnapshotKind::CommodityQuotes,
+        source,
+        MAX_QUOTE_REGISTRY_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            ProductErrorCode::InvalidState,
+            format!("commodity quotes binary decoding failed: {failure}"),
+        )
+    })?;
+    if document.schema_version != crate::COMMODITY_QUOTE_SCHEMA_VERSION
+        || document.json_schema_version != QUOTE_REGISTRY_JSON_SCHEMA_VERSION
+    {
+        return Err(error(
+            ProductErrorCode::InvalidState,
+            "commodity quote registry binary schema mismatch",
+        ));
+    }
+    let series = document
+        .series
+        .into_iter()
+        .map(QuoteSeriesJson::into_domain)
+        .collect::<Result<Vec<_>, _>>()?;
+    let registry = CommodityQuoteRegistryV1::from_parts(series, document.state_hash)?;
+    Ok(CommodityQuoteSnapshotV1::new(registry))
 }
 
 fn aggregate_market_quotes(

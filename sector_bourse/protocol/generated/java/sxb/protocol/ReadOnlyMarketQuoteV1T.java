@@ -66,4 +66,3 @@ public class ReadOnlyMarketQuoteV1T {
     this.quoteHash = null;
   }
 }
-

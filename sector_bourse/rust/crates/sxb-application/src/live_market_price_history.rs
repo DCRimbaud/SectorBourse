@@ -11,7 +11,10 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::Price;
 
 /// 单次价格历史读取允许返回的最大样本数；不是持久化历史容量。
@@ -364,6 +367,54 @@ impl LiveMarketPriceHistoryV1 {
     pub fn decode_canonical(source: &str) -> Result<Self, ApplicationError> {
         let document: PriceHistoryDocument = serde_json::from_str(source)
             .map_err(|error| codec_error(format!("price history decoding failed: {error}")))?;
+        let decoded = Self::decode_document(document)?;
+        if decoded.encode_canonical()? != source {
+            return Err(codec_error("price history JSON is not canonical"));
+        }
+        Ok(decoded)
+    }
+
+    /// 将价格历史编码为版本化强类型二进制快照。
+    pub fn encode_binary(&self) -> Result<Vec<u8>, ApplicationError> {
+        let document = PriceHistoryBinaryDocument {
+            codec_version: PRICE_HISTORY_CODEC_VERSION,
+            instruments: self
+                .instruments
+                .iter()
+                .map(
+                    |(instrument_id, history)| PriceHistoryBinaryInstrumentDocument {
+                        instrument_id: instrument_id.clone(),
+                        samples: history
+                            .samples
+                            .iter()
+                            .copied()
+                            .map(SampleBinaryDocument::from)
+                            .collect(),
+                    },
+                )
+                .collect(),
+            state_hash: self.state_hash.clone(),
+        };
+        encode_binary_snapshot(
+            BinarySnapshotKind::MarketPriceHistory,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| codec_error(format!("price history binary encoding failed: {error}")))
+    }
+
+    /// 从版本化强类型二进制快照恢复价格历史。
+    pub fn decode_binary(source: &[u8]) -> Result<Self, ApplicationError> {
+        let document: PriceHistoryBinaryDocument = decode_binary_snapshot(
+            BinarySnapshotKind::MarketPriceHistory,
+            source,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|error| codec_error(format!("price history binary decoding failed: {error}")))?;
+        Self::decode_document(document.into_json_document())
+    }
+
+    fn decode_document(document: PriceHistoryDocument) -> Result<Self, ApplicationError> {
         if document.codec_version != PRICE_HISTORY_CODEC_VERSION {
             return Err(codec_error("price history codec version is unsupported"));
         }
@@ -401,9 +452,6 @@ impl LiveMarketPriceHistoryV1 {
             return Err(codec_error("price history state hash mismatch"));
         }
         decoded.refresh_hash()?;
-        if decoded.encode_canonical()? != source {
-            return Err(codec_error("price history JSON is not canonical"));
-        }
         Ok(decoded)
     }
 
@@ -619,6 +667,36 @@ struct PriceHistoryDocument {
 }
 
 #[derive(Serialize, Deserialize)]
+struct PriceHistoryBinaryDocument {
+    codec_version: u32,
+    instruments: Vec<PriceHistoryBinaryInstrumentDocument>,
+    state_hash: String,
+}
+
+impl PriceHistoryBinaryDocument {
+    fn into_json_document(self) -> PriceHistoryDocument {
+        PriceHistoryDocument {
+            codec_version: self.codec_version,
+            instruments: self
+                .instruments
+                .into_iter()
+                .map(|entry| PriceHistoryInstrumentDocument {
+                    instrument_id: entry.instrument_id,
+                    samples: entry.samples.into_iter().map(Into::into).collect(),
+                })
+                .collect(),
+            state_hash: self.state_hash,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct PriceHistoryBinaryInstrumentDocument {
+    instrument_id: String,
+    samples: Vec<SampleBinaryDocument>,
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PriceHistoryInstrumentDocument {
     instrument_id: String,
@@ -635,6 +713,16 @@ struct SampleDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     session_high_raw: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    session_low_raw: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SampleBinaryDocument {
+    day_id: u64,
+    tick: u64,
+    price_raw: i64,
+    market_activity_volume_units: u64,
+    session_high_raw: Option<i64>,
     session_low_raw: Option<i64>,
 }
 
@@ -673,6 +761,32 @@ impl SampleDocument {
             _ => Err(codec_error(
                 "price history session high and low must be provided together",
             )),
+        }
+    }
+}
+
+impl From<LiveMarketPriceSampleV1> for SampleBinaryDocument {
+    fn from(value: LiveMarketPriceSampleV1) -> Self {
+        Self {
+            day_id: value.day_id,
+            tick: value.tick,
+            price_raw: value.price_raw,
+            market_activity_volume_units: value.market_activity_volume_units,
+            session_high_raw: value.session_high_raw,
+            session_low_raw: value.session_low_raw,
+        }
+    }
+}
+
+impl From<SampleBinaryDocument> for SampleDocument {
+    fn from(value: SampleBinaryDocument) -> Self {
+        Self {
+            day_id: value.day_id,
+            tick: value.tick,
+            price_raw: value.price_raw,
+            market_activity_volume_units: value.market_activity_volume_units,
+            session_high_raw: value.session_high_raw,
+            session_low_raw: value.session_low_raw,
         }
     }
 }

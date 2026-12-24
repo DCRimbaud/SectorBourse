@@ -133,6 +133,35 @@ impl From<PriceChartTradeSummaryV1> for SummaryResult {
     }
 }
 
+fn project_typed(request: ProjectionRequest) -> ProjectionResult {
+    let serialize = |value: ProjectionResult| value;
+    let inputs = request
+        .inputs
+        .into_iter()
+        .map(|input| PriceChartTradeInputV1 {
+            fill_id: input.fill_id,
+            instrument_id: input.instrument_id,
+            side: input.side.into(),
+            game_day: input.game_day,
+            transaction_tick: input.transaction_tick,
+            quantity_units: input.quantity_units,
+            fill_price_raw: input.fill_price_raw,
+            realized_pnl_minor_units: input.realized_pnl_minor_units,
+            effect: input.effect.into(),
+        })
+        .collect::<Vec<_>>();
+    match price_chart_trade_summaries(&request.instrument_id, &inputs) {
+        Ok(summaries) => serialize(ProjectionResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            summaries: summaries.into_iter().map(SummaryResult::from).collect(),
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(ProjectionResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ProjectionResult::invalid("SXB-TRADE-SUMMARY-CAPACITY"));
@@ -167,11 +196,19 @@ pub(crate) fn project_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: ProjectionResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"summaries\":[],\"diagnosticCode\":\"SXB-TRADE-SUMMARY-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_price_chart_trade_summary_projection.rs
+#[path = "wire_generated/live_runtime_price_chart_trade_summary_projection.rs"]
+mod _sxb_wire_generated_live_runtime_price_chart_trade_summary_projection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_price_chart_trade_summary_projection::*;
+// @sxb-wire-bindings-end live_runtime_price_chart_trade_summary_projection.rs
 
 #[cfg(test)]
 mod tests {

@@ -55,21 +55,25 @@ impl AllocationMeter for ProcessAllocationMeter {
 fn sampler_records_real_allocations_and_percentiles() {
     let meter = ProcessAllocationMeter;
     let mut sampler = ProtocolSampler::new();
+    let mut request = sxb_protocol::RequestEnvelopeV1T::default();
+    request.operation = sxb_protocol::LiveOperation::CLOSE;
+    request.body = sxb_protocol::OperationRequestLowT::SxbOp008CloseRequestV1(Box::default());
     let frame = SmallFrame {
         message_id: 41,
         correlation_id: 42,
         kind: 7,
         flags: 0,
-        payload: vec![0x5a; 16 * 1024],
+        operation: sxb_protocol::LiveOperation::CLOSE,
+        direction: sxb_protocol::FrameDirection::Request,
+        schema_version: u32::from(sxb_protocol::SCHEMA_VERSION),
+        request: Some(Box::new(request)),
+        response: None,
     };
 
     for _ in 0..32 {
-        let encoded = sampler.measure(
-            ProtocolOperation::EncodeSmallFrame,
-            frame.payload.len(),
-            &meter,
-            || encode_small_frame(&frame),
-        );
+        let encoded = sampler.measure(ProtocolOperation::EncodeSmallFrame, 37, &meter, || {
+            encode_small_frame(&frame)
+        });
         assert!(encoded.is_ok());
         let Ok(wire) = encoded else {
             return;

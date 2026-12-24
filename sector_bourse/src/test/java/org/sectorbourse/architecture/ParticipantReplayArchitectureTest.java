@@ -40,7 +40,10 @@ class ParticipantReplayArchitectureTest {
           .should()
           .onlyDependOnClassesThat()
           .resideInAnyPackage(
-              "java..", "org.sectorbourse.contracts..", "org.sectorbourse.modules.participant..");
+              "java..",
+              "sxb.protocol..",
+              "org.sectorbourse.contracts..",
+              "org.sectorbourse.modules.participant..");
 
   @ArchTest
   static final ArchRule REPLAY_MODULE_DEPENDS_ON_CONTRACTS_ONLY =

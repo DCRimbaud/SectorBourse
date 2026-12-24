@@ -87,13 +87,20 @@ impl DeterministicRng {
     }
 }
 
-fn sample_small_frame(payload_len: usize) -> SmallFrame {
+fn sample_small_frame(_payload_len: usize) -> SmallFrame {
+    let mut request = sxb_protocol::RequestEnvelopeV1T::default();
+    request.operation = sxb_protocol::LiveOperation::CLOSE;
+    request.body = sxb_protocol::OperationRequestLowT::SxbOp008CloseRequestV1(Box::default());
     SmallFrame {
         message_id: 0x0102_0304_0506_0708,
         correlation_id: 0x1112_1314_1516_1718,
         kind: 7,
         flags: 0,
-        payload: vec![0x5a; payload_len],
+        operation: sxb_protocol::LiveOperation::CLOSE,
+        direction: sxb_protocol::FrameDirection::Request,
+        schema_version: u32::from(sxb_protocol::SCHEMA_VERSION),
+        request: Some(Box::new(request)),
+        response: None,
     }
 }
 
@@ -122,13 +129,16 @@ fn sample_fragment() -> PayloadFragment {
         chunk_count: 1,
         payload_sha256: [0x44; 32],
         chunk: vec![0x33; 73],
+        operation: sxb_protocol::LiveOperation::CLOSE,
+        direction: sxb_protocol::FrameDirection::Request,
+        schema_version: u32::from(sxb_protocol::SCHEMA_VERSION),
     }
 }
 
 fn sample_frames() -> Vec<Envelope> {
     vec![
         Envelope::Handshake(Handshake::fixed()),
-        Envelope::SmallFrame(sample_small_frame(37)),
+        Envelope::SmallFrame(Box::new(sample_small_frame(37))),
         Envelope::PayloadFragment(sample_fragment()),
         Envelope::ReadOnlyMarketQuote(sample_quote()),
     ]
@@ -401,7 +411,7 @@ fn fixed_seed_incremental_chunking_preserves_all_frames() -> TestResult<()> {
 
 #[test]
 fn direct_single_frame_decoder_rejects_truncated_length_prefix_and_tail() -> TestResult<()> {
-    let frame = Envelope::SmallFrame(sample_small_frame(31));
+    let frame = Envelope::SmallFrame(Box::new(sample_small_frame(31)));
     let stream = encode_stream_frame(&frame)?;
     for end in 0..stream.len() {
         let prefix = stream

@@ -1,49 +1,55 @@
 /*
- * 职责：把市场开日和离线重放的基本面锚收敛请求转发给无状态 Rust ABI。
- * 边界：只构造数值请求、严格解析版本化响应和映射正价格，不计算收敛公式。
+ * 职责：把市场开日和离线重放的基本面锚收敛请求转发给无状态 Rust ABI58。
+ * 边界：只构造生成 typed 请求并映射具名结果，不计算收敛公式或解释字符串键。
  * 失败语义：输入或原生语义拒绝抛出 IllegalArgumentException；畸形协议拒绝为
  * IllegalStateException，禁止回退到 Java 算法。
  */
 package org.sectorbourse.adapters.starsector.market;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
-import java.util.function.UnaryOperator;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
+import java.util.function.Function;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeOperationContextV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedInvocationV1;
+import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeTypedOperationV1;
 import org.sectorbourse.contracts.market.FundamentalPriceAnchorPortV1;
 import org.sectorbourse.contracts.market.Price;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp058ConvergeFundamentalPriceRequestV1T;
+import sxb.protocol.SxbOp058ConvergeFundamentalPriceResultV1T;
 
 /** Starsector 宿主的基本面价格锚 Rust 端口。 */
 public final class StarsectorFundamentalPriceAnchorPortV1 implements FundamentalPriceAnchorPortV1 {
-  private static final long SCHEMA_VERSION = 1L;
-  private static final Set<String> RESULT_FIELDS =
-      Collections.unmodifiableSet(
-          new LinkedHashSet<String>(
-              Arrays.asList(
-                  "schemaVersion",
-                  "status",
-                  "priceRaw",
-                  "appliedConvergencePpm",
-                  "diagnosticCode")));
+  private final Function<SxbOp058ConvergeFundamentalPriceRequestV1T, ResponseEnvelopeV1T>
+      nativeCall;
 
-  private final UnaryOperator<String> nativeCall;
-
-  /** 创建使用生产 JNI 边界的基本面锚端口。 */
+  /** 创建使用生产 typed JNI 边界的基本面锚端口。 */
   public StarsectorFundamentalPriceAnchorPortV1() {
-    this(SectorBourseNativeBridge::convergeFundamentalPrice);
+    this(
+        request ->
+            LiveRuntimeTypedInvocationV1.invoke(
+                LiveOperation.CONVERGE_FUNDAMENTAL_PRICE,
+                request,
+                LiveRuntimeOperationContextV1.Origin.OBSERVER,
+                "fundamental-anchor:"
+                    + request.getObservedPriceRaw()
+                    + ":"
+                    + request.getFundamentalPriceRaw()
+                    + ":"
+                    + (request.getHasConvergencePpm()
+                        ? Long.toString(request.getConvergencePpm())
+                        : "default")));
   }
 
   /**
-   * 使用显式原生调用函数创建端口，供不加载 DLL 的协议测试使用。
+   * 使用显式 typed 原生调用函数创建端口，供不加载 DLL 的协议测试使用。
    *
-   * @param nativeCall 只接收严格请求 JSON 的无状态原生调用
+   * @param nativeCall 接收生成 ABI58 请求并返回生成响应信封
    */
-  StarsectorFundamentalPriceAnchorPortV1(UnaryOperator<String> nativeCall) {
+  StarsectorFundamentalPriceAnchorPortV1(
+      Function<SxbOp058ConvergeFundamentalPriceRequestV1T, ResponseEnvelopeV1T> nativeCall) {
     this.nativeCall = Objects.requireNonNull(nativeCall, "nativeCall");
   }
 
@@ -60,64 +66,40 @@ public final class StarsectorFundamentalPriceAnchorPortV1 implements Fundamental
   private Price invoke(Price observedPrice, Price fundamentalPrice, Long convergencePpm) {
     Objects.requireNonNull(observedPrice, "observedPrice");
     Objects.requireNonNull(fundamentalPrice, "fundamentalPrice");
-    StringBuilder request =
-        new StringBuilder(96)
-            .append("{\"observedPriceRaw\":")
-            .append(observedPrice.raw())
-            .append(",\"fundamentalPriceRaw\":")
-            .append(fundamentalPrice.raw());
+    SxbOp058ConvergeFundamentalPriceRequestV1T request =
+        new SxbOp058ConvergeFundamentalPriceRequestV1T();
+    request.setObservedPriceRaw(observedPrice.raw());
+    request.setFundamentalPriceRaw(fundamentalPrice.raw());
     if (convergencePpm != null) {
-      request.append(",\"convergencePpm\":").append(convergencePpm.longValue());
+      request.setHasConvergencePpm(true);
+      request.setConvergencePpm(convergencePpm.longValue());
     }
-    request.append('}');
-    String response;
+    ResponseEnvelopeV1T response;
     try {
-      response = nativeCall.apply(request.toString());
+      response = Objects.requireNonNull(nativeCall.apply(request), "fundamental anchor response");
     } catch (RuntimeException | LinkageError failure) {
       throw new IllegalStateException("fundamental anchor native call failed", failure);
     }
-    return parseResponse(response, convergencePpm);
+    return mapResponse(response, convergencePpm);
   }
 
-  static Price parseResponse(String response, Long expectedConvergencePpm) {
-    Map<String, Object> root;
+  static Price mapResponse(ResponseEnvelopeV1T response, Long expectedConvergencePpm) {
+    LiveRuntimeTypedOperationV1.requireStatus(response, LiveStatus.CONVERGED);
+    SxbOp058ConvergeFundamentalPriceResultV1T result =
+        GeneratedLiveOperationBindingsV1.requireResultOp058(response);
+    if (!result.getHasPriceRaw() || !result.getHasAppliedConvergencePpm()) {
+      throw new IllegalStateException("fundamental anchor success payload is inconsistent");
+    }
+    long convergence = result.getAppliedConvergencePpm();
+    if (convergence <= 0L
+        || convergence > 1_000_000L
+        || (expectedConvergencePpm != null && convergence != expectedConvergencePpm.longValue())) {
+      throw new IllegalStateException("fundamental anchor applied convergence is invalid");
+    }
     try {
-      root = StrictJson.parseObject(response);
-    } catch (RuntimeException failure) {
-      throw new IllegalStateException("fundamental anchor response is not strict JSON", failure);
+      return Price.ofRaw(result.getPriceRaw());
+    } catch (IllegalArgumentException failure) {
+      throw new IllegalStateException("fundamental anchor returned invalid price", failure);
     }
-    if (!root.keySet().equals(RESULT_FIELDS)) {
-      throw new IllegalStateException("fundamental anchor response fields are not canonical");
-    }
-    if (!(root.get("schemaVersion") instanceof Long)
-        || ((Long) root.get("schemaVersion")).longValue() != SCHEMA_VERSION) {
-      throw new IllegalStateException("fundamental anchor response schema is unsupported");
-    }
-    Object status = root.get("status");
-    if ("CONVERGED".equals(status)) {
-      Object priceRaw = root.get("priceRaw");
-      Object convergence = root.get("appliedConvergencePpm");
-      if (!(priceRaw instanceof Long)
-          || !(convergence instanceof Long)
-          || ((Long) convergence).longValue() <= 0L
-          || ((Long) convergence).longValue() > 1_000_000L
-          || (expectedConvergencePpm != null
-              && ((Long) convergence).longValue() != expectedConvergencePpm.longValue())
-          || root.get("diagnosticCode") != null) {
-        throw new IllegalStateException("fundamental anchor success payload is inconsistent");
-      }
-      return Price.ofRaw(((Long) priceRaw).longValue());
-    }
-    if ("INVALID_INPUT".equals(status)) {
-      Object diagnostic = root.get("diagnosticCode");
-      if (!(diagnostic instanceof String)
-          || ((String) diagnostic).isEmpty()
-          || root.get("priceRaw") != null
-          || root.get("appliedConvergencePpm") != null) {
-        throw new IllegalStateException("fundamental anchor failure payload is inconsistent");
-      }
-      throw new IllegalArgumentException((String) diagnostic);
-    }
-    throw new IllegalStateException("fundamental anchor response status is unknown");
   }
 }

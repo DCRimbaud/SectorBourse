@@ -1,6 +1,6 @@
 /*
  * 职责：承载 Rust 已校验并规范编码的战役开局冻结配置只读字段，不计算摘要或重新执行领域校验。
- * 边界：只接受 Rust 严格 wire 投影出的字段、规范 JSON 与摘要，不读取设置、游戏 API 或持久化。
+ * 边界：只接受 Rust 严格 wire 投影出的字段、版本化二进制快照与摘要，不读取设置、游戏 API 或持久化。
  * 失败语义：缺失字段或空摘要拒绝构造；范围、枚举与摘要一致性由 Rust 在边界侧 fail closed。
  */
 package org.sectorbourse.contracts.runtime;
@@ -26,7 +26,7 @@ public final class CampaignStartConfigurationV1 {
   private final long maximumMarketCapCredits;
   private final String valuationPolicyHash;
   private final String configurationHash;
-  private final String canonicalJson;
+  private final byte[] canonicalSnapshot;
 
   private CampaignStartConfigurationV1(
       int ticksPerDay,
@@ -41,7 +41,7 @@ public final class CampaignStartConfigurationV1 {
       long maximumMarketCapCredits,
       String valuationPolicyHash,
       String configurationHash,
-      String canonicalJson) {
+      byte[] canonicalSnapshot) {
     this.ticksPerDay = ticksPerDay;
     this.boardLotSize = boardLotSize;
     this.bootstrapSharesOutstandingUnits = bootstrapSharesOutstandingUnits;
@@ -56,7 +56,11 @@ public final class CampaignStartConfigurationV1 {
     this.maximumMarketCapCredits = maximumMarketCapCredits;
     this.valuationPolicyHash = requirePresent(valuationPolicyHash, "valuationPolicyHash");
     this.configurationHash = requirePresent(configurationHash, "configurationHash");
-    this.canonicalJson = requirePresent(canonicalJson, "canonicalJson");
+    Objects.requireNonNull(canonicalSnapshot, "canonicalSnapshot");
+    if (canonicalSnapshot.length == 0) {
+      throw new IllegalArgumentException("canonicalSnapshot must not be empty");
+    }
+    this.canonicalSnapshot = canonicalSnapshot.clone();
   }
 
   /**
@@ -74,7 +78,7 @@ public final class CampaignStartConfigurationV1 {
    * @param maximumMarketCapCredits 模型市值上限
    * @param valuationPolicyHash 已核对的估值模型规范哈希
    * @param configurationHash Rust 计算的配置规范哈希
-   * @param canonicalJson Rust 生成的规范 JSON
+   * @param canonicalSnapshot Rust 生成的版本化二进制快照
    * @return 不可变且只可转发回 Rust 的已校验配置
    */
   public static CampaignStartConfigurationV1 fromRustValidated(
@@ -90,7 +94,7 @@ public final class CampaignStartConfigurationV1 {
       long maximumMarketCapCredits,
       String valuationPolicyHash,
       String configurationHash,
-      String canonicalJson) {
+      byte[] canonicalSnapshot) {
     return new CampaignStartConfigurationV1(
         ticksPerDay,
         boardLotSize,
@@ -104,7 +108,7 @@ public final class CampaignStartConfigurationV1 {
         maximumMarketCapCredits,
         valuationPolicyHash,
         configurationHash,
-        canonicalJson);
+        canonicalSnapshot);
   }
 
   /** 返回每游戏日同步 tick 数。 */
@@ -167,9 +171,9 @@ public final class CampaignStartConfigurationV1 {
     return configurationHash;
   }
 
-  /** 返回 Rust 编码且可再次交给 Rust 严格校验的规范 JSON。 */
-  public String canonicalJson() {
-    return canonicalJson;
+  /** 返回 Rust 编码且可再次交给 Rust 严格校验的版本化二进制快照。 */
+  public byte[] canonicalSnapshot() {
+    return canonicalSnapshot.clone();
   }
 
   /** 构造以指定主工具为入口的冻结市场范围配置。 */

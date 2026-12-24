@@ -91,6 +91,8 @@ mod holding_price_display;
 mod host_snapshot;
 #[path = "live_runtime_host_view.rs"]
 mod host_view;
+#[path = "live_protocol_dispatch.rs"]
+pub(crate) mod live_protocol_dispatch;
 #[path = "live_runtime_market_advance.rs"]
 mod market_advance;
 #[path = "live_runtime_market_day_open_quote.rs"]
@@ -168,90 +170,165 @@ mod termination;
 #[path = "live_runtime_wallet_short_transaction.rs"]
 mod wallet_short_transaction;
 
+use crate::live_protocol_result_models::{
+    CurrentCommodityContractsResultModel, DayConsumedEntryModel, DayConsumedResultModel,
+    MarginCapacityEntryModel, MarginCapacityMutationResultModel, MarginLongPreviewModel,
+    OrderCommandResultModel, OrderPreviewResultModel, ProductCatalogMutationResultModel,
+    TerminationSettlementResultModel, TransactionStatusResultModel,
+};
+use crate::live_runtime_ledger_wire::LedgerTransactionWireV1;
+#[cfg(test)]
 use crate::live_runtime_operation_context::{
     current_response_view, enter, extract_request, OperationContextView,
 };
+#[cfg(test)]
 pub(super) use borrow::{accrue_borrow_fee, execute_buy_in, read_borrow_pools, recall_borrow};
+#[cfg(test)]
 pub(crate) use cash_sellable_quantity::sellable_json as cash_sellable_long_units_json;
+#[cfg(test)]
 pub(crate) use committed_snapshot::{export_committed_snapshot, restore_committed_snapshot};
+#[cfg(test)]
 pub(crate) use committed_stock_risk::evaluate_committed_stock_risk_json;
+#[cfg(test)]
 pub(super) use commodities::{
     close_commodity_position, mark_commodity_contracts, open_commodity_position,
     preview_commodity_order, read_commodity_book, settle_commodity_expiry,
 };
+#[cfg(test)]
 pub(crate) use company_catalog_candidate::project_json as project_company_candidates_json;
+#[cfg(test)]
 pub(crate) use company_catalog_instrument_eligibility::project_json as project_company_catalog_eligibility_json;
+#[cfg(test)]
 pub(crate) use company_catalog_lifecycle_migration::evaluate_json as migrate_company_catalog_lifecycle_json;
+#[cfg(test)]
 pub(crate) use company_day::observe_company_day;
+#[cfg(test)]
 pub(crate) use company_lifecycle::{company_lifecycle_command, read_company_lifecycle_snapshot};
+#[cfg(test)]
 pub(crate) use company_news_projection::{
     project_condition_rows_json as project_company_condition_news_rows_json,
     project_feed_json as project_company_news_feed_json,
 };
+#[cfg(test)]
 pub(crate) use company_rekey::rekey_company_catalog_history;
+#[cfg(test)]
 pub(crate) use conflict_adaptation::project_json as project_conflict_adaptation_json;
+#[cfg(test)]
 pub(crate) use credit_amount_format::format_json;
+#[cfg(test)]
 pub(super) use debt::repay_debt;
+#[cfg(test)]
 pub(crate) use dividend_ui_projection::project_json as project_dividend_ui_json;
+#[cfg(test)]
 pub(crate) use dividend_ui_view_projection::project_json as project_dividend_ui_view_json;
+#[cfg(test)]
 pub(super) use dividends::{dividend_command, read_dividend_snapshot, read_dividend_view};
+#[cfg(test)]
 pub(crate) use economy_company_projection::evaluate_json as project_economy_company_json;
+#[cfg(test)]
 pub(crate) use economy_metric_allocation::allocate_json as allocate_economy_metric_json;
+#[cfg(test)]
 pub(crate) use economy_sector_classifier::classify_json as classify_economy_sectors_json;
 use error_contract::attach_error_contract;
+#[cfg(test)]
 pub(crate) use fundamental_price_anchor::converge_fundamental_price_json;
+#[cfg(test)]
 pub(super) use funds::{fund_command, read_fund_snapshot, read_fund_view};
+#[cfg(test)]
 pub(crate) use holding_price_display::format_json as format_holding_price_json;
+#[cfg(test)]
 pub(crate) use market_advance::advance_market_session;
+#[cfg(test)]
 pub(crate) use market_day_open_quote::evaluate_json as calculate_market_day_open_quote_json;
+#[cfg(test)]
 pub(crate) use market_liquidity_bootstrap::calculate_json as calculate_market_liquidity_bootstrap_json;
+#[cfg(test)]
 pub(crate) use market_performance_period::project_json as project_market_performance_period_json;
+#[cfg(test)]
 pub(crate) use market_performance_period_profile::project_profile_json as project_market_performance_period_profile_json;
+#[cfg(test)]
 pub(crate) use market_period_return::reference_price_json;
+#[cfg(test)]
 pub(crate) use market_price_transition::evaluate_json as transition_market_price_json;
+#[cfg(test)]
 pub(crate) use market_return_presentation::project_json as project_market_return_presentation_json;
+#[cfg(test)]
 pub(crate) use monthly_dividend_income_projection::project_json as project_monthly_dividend_income_json;
+#[cfg(test)]
 pub(crate) use order_ticket_quantity::project_json as project_order_ticket_quantity_json;
+#[cfg(test)]
 pub(crate) use participant_attribution::project_json as project_participant_attribution_json;
+#[cfg(test)]
 pub(crate) use participant_day_accumulator::accumulate_json as accumulate_participant_day_json;
+#[cfg(test)]
 pub(crate) use participant_deterministic_signal::project_json as project_participant_signal_json;
+#[cfg(test)]
 pub(crate) use participant_flow_engine::project_json as project_participant_flow_json;
+#[cfg(test)]
 pub(crate) use participant_flow_policy::default_json as default_participant_flow_policy_json;
+#[cfg(test)]
 pub(crate) use participant_market_day_plan::prepare_json as prepare_participant_market_day_plan_json;
+#[cfg(test)]
 pub(crate) use participant_signal_selection::select_json as select_participant_market_signals_json;
+#[cfg(test)]
 pub(crate) use player_market_impact::project_json as project_player_market_impact_json;
+#[cfg(test)]
 pub(crate) use player_numeric_input::parse_json as parse_player_numeric_input_json;
+#[cfg(test)]
 pub(crate) use price_chart_trade_summary_projection::project_json as project_price_chart_trade_summary_json;
+#[cfg(test)]
 pub(crate) use price_direction_color::parse_convention_json;
+#[cfg(test)]
 pub(crate) use product_index_definition_planner::plan_json as plan_product_indices_json;
+#[cfg(test)]
 pub(super) use product_quotes::{
     install_product_quotes, observe_product_quotes, read_product_index_levels,
     read_product_quote_snapshot, read_product_quotes,
 };
+#[cfg(test)]
 pub(super) use public_events::{read_pending_public_events, record_public_event};
+#[cfg(test)]
 pub(crate) use public_market_signal_interpreter::interpret_json as interpret_public_market_signal_json;
+#[cfg(test)]
 pub(crate) use public_market_signal_sources::adapt_json as adapt_public_market_signal_sources_json;
+#[cfg(test)]
 pub(crate) use risk_event_timeline_projection::project_json as project_risk_event_timeline_json;
+#[cfg(test)]
 pub(super) use short::preview_open_short;
+use short::preview_open_short_live_typed;
+#[cfg(test)]
 pub(crate) use stock_liquidation_price::estimate_json as estimate_stock_liquidation_price_json;
+#[cfg(test)]
 pub(crate) use terminal_acceptance_report::{normalize_check_json, project_report_json};
+#[cfg(test)]
 pub(crate) use terminal_display_settings_policy::resolve_json as resolve_terminal_display_settings_json;
+#[cfg(test)]
 pub(crate) use termination::{
     execute_npc_termination, read_termination_state, termination_command,
 };
+#[cfg(test)]
 pub(crate) use wallet_short_transaction::wallet_short_transaction;
 
 use serde::{Deserialize, Deserializer, Serialize};
+#[cfg(test)]
 use serde_json::value::RawValue;
+#[cfg(test)]
 use serde_json::{json, Value};
+#[cfg(test)]
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::{self, ThreadId};
+#[cfg(test)]
 use sxb_application::{
-    decode_host_runtime_bootstrap_json, decode_live_market_state, encode_live_market_state,
+    decode_host_runtime_bootstrap_json, decode_live_cash_stock_snapshot, decode_live_market_state,
+    encode_live_cash_stock_snapshot_binary, encode_live_market_state,
+    encode_live_market_state_binary,
+};
+use sxb_application::{
+    decode_host_runtime_bootstrap_protocol, decode_live_market_state_binary,
     live_committed_state_hash_v3, live_committed_state_hash_v4, live_committed_state_hash_v5,
     pending_public_events::PublicEventStoreV1, validate_live_market_side_domain_clock_state,
     CampaignStartConfigurationV1, HostRuntimeBootstrapResultV1, LiveCashStockRuntimeV1,
@@ -259,23 +336,39 @@ use sxb_application::{
     LiveRuntimeError, LiveRuntimeErrorCode, LiveTerminationSettlementCommandV1,
     LiveTerminationSettlementReceiptV1, WalletShortTransactionOwnerV1,
 };
+#[cfg(test)]
 use sxb_corporate::{
     decode_company_catalog, decode_company_day_snapshot, decode_company_lifecycle_snapshot,
-    decode_dividend_runtime_snapshot, encode_company_catalog, encode_company_day_snapshot,
-    encode_company_lifecycle_snapshot, encode_dividend_runtime_snapshot, CompanyDayDomainV1,
-    CompanyDaySnapshotV1, CompanySettlementCandidateV1, DividendRuntimeOwnerV1,
+    decode_dividend_runtime_snapshot, encode_company_catalog, encode_company_catalog_binary,
+    encode_company_day_snapshot, encode_company_lifecycle_snapshot,
+    encode_dividend_runtime_snapshot, CompanyDaySnapshotV1,
 };
+use sxb_corporate::{
+    decode_company_catalog_binary, decode_company_day_snapshot_binary,
+    decode_dividend_runtime_snapshot_binary, encode_company_day_snapshot_binary,
+    encode_dividend_runtime_snapshot_binary, CompanyDayDomainV1, CompanySettlementCandidateV1,
+    DividendRuntimeOwnerV1,
+};
+#[cfg(test)]
 use sxb_funds::{decode_fund_runtime_snapshot, encode_fund_runtime_snapshot};
-use sxb_ledger::{decode_transaction_json, CommitResult};
+use sxb_funds::{decode_fund_runtime_snapshot_binary, encode_fund_runtime_snapshot_binary};
+#[cfg(test)]
+use sxb_ledger::decode_transaction_json;
+use sxb_ledger::{decode_transaction_binary, CommitResult};
 use sxb_orders::{
     AdvancedOrderKindV1, AdvancedOrderSpecV1, OrderCancelCommandV1, OrderCommandStatus,
     OrderEventV1, OrderFillPolicy, OrderReasonCode, OrderSide, OrderStatus,
     OrderSubmissionCommandV1, OrderType, OrderV2, ReservationV1, TimeInForce,
     TrailingStopParametersV1,
 };
+#[cfg(test)]
 use sxb_products::{
     decode_commodity_quotes, decode_product_catalog, encode_commodity_quotes,
-    encode_product_catalog, CommodityCatalogObservationV1, CommodityContractPolicyV1,
+    encode_product_catalog,
+};
+use sxb_products::{
+    decode_commodity_quotes_binary, decode_product_catalog_binary, encode_commodity_quotes_binary,
+    encode_product_catalog_binary, CommodityCatalogObservationV1, CommodityContractPolicyV1,
     CommodityKeyV1, CommodityListingPolicyV1, CommodityQuoteSnapshotV1, ExchangeVenuePolicyV1,
     IndexComponentV1, IndexDefinitionV1, IndexKindV1, ProductCatalogSnapshotV1, ProductCatalogV1,
 };
@@ -283,16 +376,23 @@ use sxb_risk::{
     MarginCapacityEntryV1, MarginCapacityReserveStatusV1, MarginCapacitySettleStatusV1,
     ReserveRequestV1, SettleCommandV1,
 };
+#[cfg(test)]
 use sxb_settlement::{
     decode_termination_event_snapshot, decode_termination_store_snapshot,
-    encode_termination_event_snapshot, encode_termination_store_snapshot, NpcTerminationWorkflowV1,
-    TerminationEventSnapshotV1, TerminationSettlementCommandV1, TerminationStoreSnapshotV1,
+    encode_termination_event_snapshot, encode_termination_store_snapshot,
+};
+use sxb_settlement::{
+    decode_termination_event_snapshot_binary, decode_termination_store_snapshot_binary,
+    encode_termination_event_snapshot_binary, encode_termination_store_snapshot_binary,
+    NpcTerminationWorkflowV1, TerminationEventSnapshotV1, TerminationSettlementCommandV1,
+    TerminationStoreSnapshotV1,
 };
 use sxb_types::{
     GenerationId, MarginLeverageV1, Money, Price, Quantity, RateBps, RatePpm,
     DEFAULT_LEVERAGE_HALF_UNITS,
 };
 
+#[cfg(test)]
 pub(crate) const MAX_LIVE_RUNTIME_REQUEST_BYTES: usize = 96 * 1024 * 1024;
 const MAX_ACTIVE_PRODUCT_CATALOG_BYTES: usize = 64 * 1024 * 1024;
 const MAX_ACTIVE_PRODUCT_QUOTE_BYTES: usize = 128 * 1024 * 1024;
@@ -418,6 +518,7 @@ impl LiveCommittedStateV1 {
         })
     }
 
+    #[cfg(test)]
     fn snapshot_metadata(
         &self,
         runtime_state_hash: &str,
@@ -556,7 +657,10 @@ impl LiveCommittedStateV1 {
             "terminationStoreJson": termination_store_json,
         });
         if let Some(configuration) = self.campaign_start_configuration.as_ref() {
-            metadata["campaignStartConfigurationJson"] = json!(configuration.canonical_json());
+            metadata["campaignStartConfigurationSnapshot"] =
+                json!(configuration.encode_binary().map_err(|error| {
+                    LiveFailure::diagnostic("SXB-LIVE-CANONICAL", error.to_string())
+                })?);
         }
         Ok(metadata)
     }
@@ -631,7 +735,7 @@ fn share_company_day_domain(
     })?;
     let state_hash = snapshot.state_hash().to_owned();
     let lifecycle_state_hash = snapshot.lifecycle().state_hash().to_owned();
-    let encoded_day = encode_company_day_snapshot(&snapshot).map_err(|error| {
+    let encoded_day = encode_company_day_snapshot_binary(&snapshot).map_err(|error| {
         LiveFailure::diagnostic(
             "SXB-LIVE-COMPANY-DAY",
             format!("company day encoding: {error}"),
@@ -656,7 +760,7 @@ fn share_termination_workflow(
     snapshot: TerminationStoreSnapshotV1,
 ) -> Result<Arc<SharedTerminationWorkflow>, LiveFailure> {
     let expected_hash = snapshot.state_hash().to_owned();
-    encode_termination_store_snapshot(&snapshot).map_err(|error| {
+    encode_termination_store_snapshot_binary(&snapshot).map_err(|error| {
         LiveFailure::diagnostic(
             "SXB-LIVE-TERMINATION",
             format!("termination store encoding: {error}"),
@@ -693,6 +797,7 @@ pub(crate) struct Observation {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg(test)]
 pub(crate) struct CapturedLiveResponse {
     pub(crate) status: &'static str,
     pub(crate) diagnostic_code: Option<&'static str>,
@@ -700,6 +805,7 @@ pub(crate) struct CapturedLiveResponse {
 }
 
 /// 一次 live 原生缓冲分派的完整元数据。
+#[cfg(test)]
 pub(crate) struct LiveDispatchOutcome {
     pub(crate) output: Result<String, i32>,
     pub(crate) diagnostics_handle_id: Option<u64>,
@@ -709,20 +815,24 @@ pub(crate) struct LiveDispatchOutcome {
     pub(crate) response: Option<CapturedLiveResponse>,
 }
 
+#[cfg(test)]
 thread_local! {
     static CAPTURED_RESPONSE: RefCell<Option<CapturedLiveResponse>> = const { RefCell::new(None) };
 }
 
+#[cfg(test)]
 fn clear_captured_response() {
     CAPTURED_RESPONSE.with(|capture| {
         capture.borrow_mut().take();
     });
 }
 
+#[cfg(test)]
 fn take_captured_response() -> Option<CapturedLiveResponse> {
     CAPTURED_RESPONSE.with(|capture| capture.borrow_mut().take())
 }
 
+#[cfg(test)]
 fn capture_response(response: &LiveHandleResponse) {
     let observation = match (
         response.sequence,
@@ -758,6 +868,7 @@ fn capture_response(response: &LiveHandleResponse) {
     });
 }
 
+#[cfg(test)]
 pub(crate) fn diagnostic_error_contract(
     code: &str,
 ) -> (&'static str, &'static str, bool, &'static str) {
@@ -767,6 +878,28 @@ pub(crate) fn diagnostic_error_contract(
         contract.recoverability().as_str(),
         contract.retryable(),
         contract.player_message_key(),
+    )
+}
+
+pub(crate) fn typed_error_contract(
+    code: &'static str,
+) -> (
+    &'static str,
+    &'static str,
+    bool,
+    &'static str,
+    Option<&'static str>,
+    String,
+) {
+    let contract = error_contract::live_error_contract(code);
+    let (_, operation_id) = attach_error_contract(code);
+    (
+        contract.severity().as_str(),
+        contract.recoverability().as_str(),
+        contract.retryable(),
+        contract.player_message_key(),
+        contract.domain_reason_code(),
+        operation_id,
     )
 }
 
@@ -783,14 +916,14 @@ impl HandleEntry {
     }
 }
 
-struct LiveFailure {
-    code: &'static str,
-    diagnostic: Option<String>,
-    observation: Option<Observation>,
+pub(crate) struct LiveFailure {
+    pub(crate) code: &'static str,
+    pub(crate) diagnostic: Option<String>,
+    pub(crate) observation: Option<Observation>,
 }
 
 impl LiveFailure {
-    fn new(code: &'static str) -> Self {
+    pub(crate) fn new(code: &'static str) -> Self {
         Self {
             code,
             diagnostic: None,
@@ -806,7 +939,7 @@ impl LiveFailure {
         }
     }
 
-    fn diagnostic(code: &'static str, diagnostic: impl Into<String>) -> Self {
+    pub(crate) fn diagnostic(code: &'static str, diagnostic: impl Into<String>) -> Self {
         Self {
             code,
             diagnostic: Some(diagnostic.into()),
@@ -818,10 +951,15 @@ impl LiveFailure {
         self.diagnostic = Some(diagnostic.into());
         self
     }
+
+    pub(crate) fn into_parts(self) -> (&'static str, Option<String>, Option<Observation>) {
+        (self.code, self.diagnostic, self.observation)
+    }
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg(test)]
 struct LiveHandleResponse {
     status: &'static str,
     diagnostic_code: Option<&'static str>,
@@ -851,6 +989,7 @@ struct LiveHandleResponse {
     operation_context: Option<OperationContextView>,
 }
 
+#[cfg(test)]
 impl LiveHandleResponse {
     fn success(
         status: &'static str,
@@ -943,6 +1082,11 @@ fn lock_registry() -> MutexGuard<'static, BTreeMap<u64, HandleSlot>> {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     }
+}
+
+/// 返回当前仍活动的 live handle 数量，供生命周期与泄漏探针核验。
+pub(crate) fn active_handle_count() -> usize {
+    lock_registry().len()
 }
 
 fn product_catalogs() -> &'static Mutex<BTreeMap<String, Weak<SharedProductCatalog>>> {
@@ -1093,6 +1237,7 @@ fn run_handle<T>(
     }
 }
 
+#[cfg(test)]
 fn serialize_response(response: &LiveHandleResponse) -> String {
     capture_response(response);
     match serde_json::to_string(response) {
@@ -1101,6 +1246,7 @@ fn serialize_response(response: &LiveHandleResponse) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialization_failure_response() -> String {
     let failure = LiveHandleResponse::failure(None, LiveFailure::new("SXB-LIVE-SERIALIZE"));
     match serde_json::to_string(&failure) {
@@ -1120,6 +1266,7 @@ fn serialization_failure_response() -> String {
     }
 }
 
+#[cfg(test)]
 fn guarded(handle_id: Option<u64>, operation: impl FnOnce() -> LiveHandleResponse) -> String {
     let response = match catch_unwind(AssertUnwindSafe(operation)) {
         Ok(response) => response,
@@ -1128,6 +1275,7 @@ fn guarded(handle_id: Option<u64>, operation: impl FnOnce() -> LiveHandleRespons
     serialize_response(&response)
 }
 
+#[cfg(test)]
 pub(crate) fn dispatch_with_operation_context(
     handle_id: u64,
     operation: i32,
@@ -1220,6 +1368,7 @@ pub(crate) fn dispatch_with_operation_context(
     }
 }
 
+#[cfg(test)]
 fn removed_market_operation(handle_id: u64, source: &str, reason: &'static str) -> String {
     let _ = source;
     guarded(Some(handle_id), || {
@@ -1237,6 +1386,7 @@ fn removed_market_operation(handle_id: u64, source: &str, reason: &'static str) 
     })
 }
 
+#[cfg(test)]
 fn parse_request<T: for<'de> Deserialize<'de>>(source: &str) -> Result<T, LiveFailure> {
     if source.len() > MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return Err(LiveFailure::new("SXB-LIVE-CAPACITY"));
@@ -1320,6 +1470,7 @@ fn create_restored_committed_handle(
     insert_open_committed_handle(committed, actual)
 }
 
+#[cfg(test)]
 pub(crate) fn initialize(source: &str) -> String {
     guarded(None, || {
         let _ = source;
@@ -1492,6 +1643,13 @@ pub(crate) fn committed_restore_request_from_snapshot(
             None => Ok("null".to_owned()),
         }
     };
+    let snapshot_or_null = |key: &str| -> Result<String, String> {
+        match metadata.get(key) {
+            Some(value) => serde_json::to_string(value)
+                .map_err(|error| format!("snapshot metadata {key}: {error}")),
+            None => Ok("null".to_owned()),
+        }
+    };
     Ok(format!(
         concat!(
             "{{\"committedSnapshotVersion\":2,",
@@ -1504,7 +1662,7 @@ pub(crate) fn committed_restore_request_from_snapshot(
             "\"productQuoteJson\":{},",
             "\"fundRuntimeJson\":{},",
             "\"dividendRuntimeJson\":{},",
-            "\"campaignStartConfigurationJson\":{},",
+            "\"campaignStartConfigurationSnapshot\":{},",
             "\"companyDayJson\":{},",
             "\"companyLifecycleJson\":{},",
             "\"companyCatalogJson\":{},",
@@ -1521,7 +1679,7 @@ pub(crate) fn committed_restore_request_from_snapshot(
         raw_json_or_null("productQuoteJson")?,
         raw_json_or_null("fundRuntimeJson")?,
         raw_json_or_null("dividendRuntimeJson")?,
-        raw_json_or_null("campaignStartConfigurationJson")?,
+        snapshot_or_null("campaignStartConfigurationSnapshot")?,
         string_or_null("companyDayJson")?,
         string_or_null("companyLifecycleJson")?,
         string_or_null("companyCatalogJson")?,
@@ -1712,6 +1870,7 @@ pub(crate) fn seed_long_price_history_for_test(handle_id: u64) -> Result<(), Str
     })
 }
 
+#[cfg(test)]
 pub(crate) fn bootstrap_host_runtime(source: &str) -> String {
     guarded(None, || {
         let HostRuntimeBootstrapResultV1 {
@@ -1903,8 +2062,170 @@ pub(crate) fn bootstrap_host_runtime(source: &str) -> String {
     })
 }
 
+fn install_host_runtime_bootstrap(
+    input: HostRuntimeBootstrapResultV1,
+) -> Result<(u64, Observation, BootstrapHostRuntimeResult), LiveFailure> {
+    let HostRuntimeBootstrapResultV1 {
+        runtime,
+        market_state,
+        primary_instrument_id,
+        product_catalog,
+        product_quotes,
+        fund_runtime,
+        dividend_runtime,
+        company_day,
+        campaign_start_configuration,
+        termination_events,
+        termination_store,
+        configuration_hash,
+        composition_hash,
+        bootstrap_hash,
+        market_count,
+        account_count,
+    } = input;
+    let product_catalog = product_catalog
+        .map(|snapshot| {
+            let encoded = encode_product_catalog_binary(snapshot.catalog()).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-PRODUCT-CATALOG",
+                    format!("host bootstrap catalog encoding: {error}"),
+                )
+            })?;
+            share_product_catalog(snapshot, encoded.len(), None)
+        })
+        .transpose()?;
+    let product_quotes = product_quotes
+        .map(|snapshot| {
+            let encoded = encode_commodity_quotes_binary(&snapshot).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-PRODUCT-QUOTE",
+                    format!("host bootstrap product quote encoding: {error}"),
+                )
+            })?;
+            product_quotes::share_product_quotes(snapshot, encoded.len(), None)
+        })
+        .transpose()?;
+    let fund_runtime = fund_runtime
+        .map(|owner| {
+            let encoded = encode_fund_runtime_snapshot_binary(&owner).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-FUND",
+                    format!("host bootstrap fund encoding: {error}"),
+                )
+            })?;
+            funds::share_fund_runtime(owner, encoded.len(), None)
+        })
+        .transpose()?;
+    let dividend_runtime = dividend_runtime
+        .map(|owner| {
+            let encoded = encode_dividend_runtime_snapshot_binary(&owner).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-DIVIDEND",
+                    format!("host bootstrap dividend encoding: {error}"),
+                )
+            })?;
+            dividends::share_dividend_runtime(owner, encoded.len(), None)
+        })
+        .transpose()?;
+    let company_day = company_day.map(share_company_day_domain).transpose()?;
+    let termination_events = termination_events
+        .map(|snapshot| {
+            encode_termination_event_snapshot_binary(&snapshot).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-TERMINATION",
+                    format!("host bootstrap termination event encoding: {error}"),
+                )
+            })?;
+            Ok(Arc::new(SharedTerminationEvents { snapshot }))
+        })
+        .transpose()?;
+    let termination_store = termination_store
+        .map(share_termination_workflow)
+        .transpose()?;
+    if let Some(store) = termination_store.as_deref() {
+        termination::validate_runtime_workflow_closure(&runtime, &store.workflow)?;
+    }
+    let committed = LiveCommittedStateV1 {
+        runtime,
+        market: Arc::new(market_state),
+        primary_instrument_id: Some(primary_instrument_id.clone()),
+        bootstrap_hash: Some(bootstrap_hash.clone()),
+        product_catalog,
+        product_quotes,
+        fund_runtime,
+        dividend_runtime,
+        company_day,
+        campaign_start_configuration,
+        termination_events,
+        termination_store,
+        public_events: None,
+    };
+    let (handle_id, observation) = create_committed_handle(committed)?;
+    let result = BootstrapHostRuntimeResult {
+        bootstrap_version: 1,
+        primary_instrument_id,
+        market_count: u64::try_from(market_count).map_err(|_| {
+            LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "market count exceeds u64")
+        })?,
+        account_count: u64::try_from(account_count).map_err(|_| {
+            LiveFailure::diagnostic("SXB-LIVE-OVERFLOW", "account count exceeds u64")
+        })?,
+        configuration_hash,
+        composition_hash,
+        bootstrap_hash,
+    };
+    Ok((handle_id, observation, result))
+}
+
+pub(crate) fn op_114_bootstrap_host_runtime_wire_typed(
+    handle_id: u64,
+    request: &sxb_protocol::generated::sxb::protocol::SxbOp114BootstrapHostRuntimeRequestV1T,
+) -> Result<
+    crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess,
+    crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    if handle_id != 0 {
+        return Err(
+            crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request(
+                "operation 114 requires handleId 0",
+            ),
+        );
+    }
+    let input = decode_host_runtime_bootstrap_protocol(request).map_err(|failure| {
+        crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure {
+            code: failure.diagnostic_code(),
+            detail: Some(failure.diagnostic().to_owned()),
+            handle_id: None,
+            observation: None,
+        }
+    })?;
+    let (handle_id, observation, result) =
+        install_host_runtime_bootstrap(input).map_err(|failure| {
+            crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::from_live_failure(0, failure)
+        })?;
+    let result = encode_op_114_result(result).map_err(
+        crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request,
+    )?;
+    Ok(
+        crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status: sxb_protocol::generated::sxb::protocol::LiveStatus::BOOTSTRAPPED,
+            diagnostic_code: None,
+            diagnostic: None,
+            handle_id: Some(handle_id),
+            observation: Some(
+                crate::live_runtime_handle::live_protocol_dispatch::wire_observation(&observation),
+            ),
+            result: sxb_protocol::OperationResultLowT::NONE,
+            high_result: sxb_protocol::OperationResultHighT::SxbOp114BootstrapHostRuntimeResultV1(
+                Box::new(result),
+            ),
+        },
+    )
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg(test)]
 struct CommittedRestoreRequest {
     committed_snapshot_version: u32,
     runtime_snapshot_json: Box<RawValue>,
@@ -1931,30 +2252,30 @@ struct CommittedRestoreRequest {
     #[serde(default)]
     termination_store_json: Option<String>,
     #[serde(default)]
-    campaign_start_configuration_json: Option<Box<RawValue>>,
+    campaign_start_configuration_snapshot: Option<Vec<u8>>,
     #[serde(default)]
     public_events_json: Option<Box<RawValue>>,
 }
 
-struct CommittedStateRestoreParts<'a> {
-    runtime_snapshot_json: &'a str,
-    market_state_json: Option<&'a str>,
+struct CommittedStateBinaryRestoreParts<'a> {
+    runtime_snapshot: &'a [u8],
+    market_state_snapshot: &'a [u8],
     primary_instrument_id: Option<&'a str>,
     bootstrap_hash: Option<&'a str>,
     committed_state_hash: Option<&'a str>,
-    product_catalog_json: Option<&'a str>,
-    product_quote_json: Option<&'a str>,
-    fund_runtime_json: Option<&'a str>,
-    dividend_runtime_json: Option<&'a str>,
-    company_day_json: Option<&'a str>,
-    company_lifecycle_json: Option<&'a str>,
-    company_catalog_json: Option<&'a str>,
-    termination_events_json: Option<&'a str>,
-    termination_store_json: Option<&'a str>,
-    campaign_start_configuration_json: Option<&'a str>,
-    public_events_json: Option<&'a str>,
+    product_catalog_snapshot: Option<&'a [u8]>,
+    product_quote_snapshot: Option<&'a [u8]>,
+    fund_runtime_snapshot: Option<&'a [u8]>,
+    dividend_runtime_snapshot: Option<&'a [u8]>,
+    company_day_snapshot: Option<&'a [u8]>,
+    company_catalog_snapshot: Option<&'a [u8]>,
+    termination_events_snapshot: Option<&'a [u8]>,
+    termination_store_snapshot: Option<&'a [u8]>,
+    campaign_start_configuration_snapshot: Option<&'a [u8]>,
+    public_events_snapshot: Option<&'a [u8]>,
 }
 
+#[cfg(test)]
 fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFailure> {
     let request: CommittedRestoreRequest = parse_request(source)?;
     if request.committed_snapshot_version == 1 {
@@ -1975,69 +2296,245 @@ fn restore_committed_state(source: &str) -> Result<LiveCommittedStateV1, LiveFai
             "committed snapshot v2 requires committedStateHash",
         ));
     }
-    let parts = CommittedStateRestoreParts {
-        runtime_snapshot_json: request.runtime_snapshot_json.get(),
-        market_state_json: request.market_state_json.as_deref(),
+    let runtime_snapshot = decode_live_cash_stock_snapshot(request.runtime_snapshot_json.get())
+        .and_then(|snapshot| encode_live_cash_stock_snapshot_binary(&snapshot))
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-CANONICAL",
+                format!("legacy restore runtime snapshot: {error}"),
+            )
+        })?;
+    let market_source = request.market_state_json.as_deref().ok_or_else(|| {
+        LiveFailure::diagnostic(
+            "SXB-LIVE-CANONICAL",
+            "committed snapshot v2 requires marketStateJson",
+        )
+    })?;
+    let market_state_snapshot = decode_live_market_state(market_source)
+        .and_then(|market| encode_live_market_state_binary(&market))
+        .map_err(|error| {
+            LiveFailure::diagnostic(
+                "SXB-LIVE-MARKET",
+                format!("legacy restore market state: {error}"),
+            )
+        })?;
+    let product_catalog_snapshot = request
+        .product_catalog_json
+        .as_deref()
+        .map(|source| {
+            decode_product_catalog(source.get())
+                .and_then(|snapshot| encode_product_catalog_binary(snapshot.catalog()))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-PRODUCT-CATALOG",
+                        format!("legacy restore catalog: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let product_quote_snapshot = request
+        .product_quote_json
+        .as_deref()
+        .map(|source| {
+            decode_commodity_quotes(source.get())
+                .and_then(|snapshot| encode_commodity_quotes_binary(&snapshot))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-PRODUCT-QUOTE",
+                        format!("legacy restore quotes: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let fund_runtime_snapshot = request
+        .fund_runtime_json
+        .as_deref()
+        .map(|source| {
+            decode_fund_runtime_snapshot(source.get())
+                .and_then(|runtime| encode_fund_runtime_snapshot_binary(&runtime))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-FUND",
+                        format!("legacy restore fund runtime: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let dividend_runtime_snapshot = request
+        .dividend_runtime_json
+        .as_deref()
+        .map(|source| {
+            decode_dividend_runtime_snapshot(source.get())
+                .and_then(|runtime| encode_dividend_runtime_snapshot_binary(&runtime))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-DIVIDEND",
+                        format!("legacy restore dividend runtime: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let company_day_snapshot = match (
+        request.company_day_json.as_deref(),
+        request.company_lifecycle_json.as_deref(),
+    ) {
+        (Some(day), legacy) => {
+            let day = decode_company_day_snapshot(day).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("legacy restore company day: {error}"),
+                )
+            })?;
+            if let Some(legacy) = legacy {
+                let legacy = decode_company_lifecycle_snapshot(legacy).map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-LIFECYCLE",
+                        format!("legacy restore company lifecycle: {error}"),
+                    )
+                })?;
+                if &legacy != day.lifecycle() {
+                    return Err(LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-DAY",
+                        "legacy company day and lifecycle snapshot disagree",
+                    ));
+                }
+            }
+            Some(encode_company_day_snapshot_binary(&day).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("legacy restore company day encoding: {error}"),
+                )
+            })?)
+        }
+        (None, Some(legacy)) => {
+            let legacy = decode_company_lifecycle_snapshot(legacy).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-LIFECYCLE",
+                    format!("legacy restore company lifecycle: {error}"),
+                )
+            })?;
+            let day =
+                CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(legacy).map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-DAY",
+                        format!("legacy restore company day wrap: {error}"),
+                    )
+                })?;
+            Some(encode_company_day_snapshot_binary(&day).map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("legacy restore company day encoding: {error}"),
+                )
+            })?)
+        }
+        (None, None) => None,
+    };
+    let company_catalog_snapshot = request
+        .company_catalog_json
+        .as_deref()
+        .map(|source| {
+            decode_company_catalog(source)
+                .and_then(|catalog| encode_company_catalog_binary(&catalog))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-COMPANY-LIFECYCLE",
+                        format!("legacy restore company catalog: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let termination_events_snapshot = request
+        .termination_events_json
+        .as_deref()
+        .map(|source| {
+            decode_termination_event_snapshot(source)
+                .and_then(|snapshot| encode_termination_event_snapshot_binary(&snapshot))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-TERMINATION",
+                        format!("legacy restore termination events: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let termination_store_snapshot = request
+        .termination_store_json
+        .as_deref()
+        .map(|source| {
+            decode_termination_store_snapshot(source)
+                .and_then(|snapshot| encode_termination_store_snapshot_binary(&snapshot))
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-TERMINATION",
+                        format!("legacy restore termination store: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let public_events_snapshot = request
+        .public_events_json
+        .as_deref()
+        .map(|source| {
+            PublicEventStoreV1::decode_snapshot(source.get())
+                .and_then(|store| store.encode_binary())
+                .map_err(|error| {
+                    LiveFailure::diagnostic(
+                        "SXB-LIVE-PUBLIC-EVENT",
+                        format!("legacy restore public events: {error}"),
+                    )
+                })
+        })
+        .transpose()?;
+    let parts = CommittedStateBinaryRestoreParts {
+        runtime_snapshot: &runtime_snapshot,
+        market_state_snapshot: &market_state_snapshot,
         primary_instrument_id: request.primary_instrument_id.as_deref(),
         bootstrap_hash: request.bootstrap_hash.as_deref(),
         committed_state_hash: request.committed_state_hash.as_deref(),
-        product_catalog_json: request.product_catalog_json.as_deref().map(RawValue::get),
-        product_quote_json: request.product_quote_json.as_deref().map(RawValue::get),
-        fund_runtime_json: request.fund_runtime_json.as_deref().map(RawValue::get),
-        dividend_runtime_json: request.dividend_runtime_json.as_deref().map(RawValue::get),
-        company_day_json: request.company_day_json.as_deref(),
-        company_lifecycle_json: request.company_lifecycle_json.as_deref(),
-        company_catalog_json: request.company_catalog_json.as_deref(),
-        termination_events_json: request.termination_events_json.as_deref(),
-        termination_store_json: request.termination_store_json.as_deref(),
-        campaign_start_configuration_json: request
-            .campaign_start_configuration_json
-            .as_deref()
-            .map(RawValue::get),
-        public_events_json: request.public_events_json.as_deref().map(RawValue::get),
+        product_catalog_snapshot: product_catalog_snapshot.as_deref(),
+        product_quote_snapshot: product_quote_snapshot.as_deref(),
+        fund_runtime_snapshot: fund_runtime_snapshot.as_deref(),
+        dividend_runtime_snapshot: dividend_runtime_snapshot.as_deref(),
+        company_day_snapshot: company_day_snapshot.as_deref(),
+        company_catalog_snapshot: company_catalog_snapshot.as_deref(),
+        termination_events_snapshot: termination_events_snapshot.as_deref(),
+        termination_store_snapshot: termination_store_snapshot.as_deref(),
+        campaign_start_configuration_snapshot: request
+            .campaign_start_configuration_snapshot
+            .as_deref(),
+        public_events_snapshot: public_events_snapshot.as_deref(),
     };
-    restore_committed_state_parts(&parts)
+    restore_committed_state_binary_parts(&parts)
 }
 
-fn restore_committed_state_parts(
-    parts: &CommittedStateRestoreParts<'_>,
+fn restore_committed_state_binary_parts(
+    parts: &CommittedStateBinaryRestoreParts<'_>,
 ) -> Result<LiveCommittedStateV1, LiveFailure> {
-    let market_state = parts
-        .market_state_json
-        .ok_or_else(|| {
+    let market_state =
+        decode_live_market_state_binary(parts.market_state_snapshot).map_err(|error| {
             LiveFailure::diagnostic(
-                "SXB-LIVE-CANONICAL",
-                "committed snapshot v2 requires marketStateJson",
+                "SXB-LIVE-MARKET",
+                format!("committed restore market state: {error}"),
             )
-        })
-        .and_then(|source| {
-            decode_live_market_state(source).map_err(|error| {
-                LiveFailure::diagnostic(
-                    "SXB-LIVE-MARKET",
-                    format!("committed restore market state: {error}"),
-                )
-            })
         })?;
     let market = Arc::new(market_state);
-    if (parts.product_quote_json.is_some() || parts.fund_runtime_json.is_some())
-        && parts.product_catalog_json.is_none()
+    if (parts.product_quote_snapshot.is_some() || parts.fund_runtime_snapshot.is_some())
+        && parts.product_catalog_snapshot.is_none()
     {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
             "committed snapshot product quotes or fund runtime require a product catalog",
         ));
     }
-    if parts.fund_runtime_json.is_some() && parts.product_quote_json.is_none() {
+    if parts.fund_runtime_snapshot.is_some() && parts.product_quote_snapshot.is_none() {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
             "committed fund runtime requires product quotes",
         ));
     }
-    let runtime = LiveCashStockRuntimeV1::restore_canonical_snapshot(
-        parts.runtime_snapshot_json,
-        market.view(),
-    )
-    .map_err(|error| runtime_failure(error, None))?;
+    let runtime =
+        LiveCashStockRuntimeV1::restore_binary_snapshot(parts.runtime_snapshot, market.view())
+            .map_err(|error| runtime_failure(error, None))?;
     if parts.primary_instrument_id.is_some() != parts.bootstrap_hash.is_some() {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-CANONICAL",
@@ -2060,9 +2557,9 @@ fn restore_committed_state_parts(
         ));
     }
     let catalog = parts
-        .product_catalog_json
-        .map(|raw| {
-            decode_product_catalog(raw).map_err(|error| {
+        .product_catalog_snapshot
+        .map(|source| {
+            decode_product_catalog_binary(source).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-PRODUCT-CATALOG",
                     format!("committed restore catalog: {error}"),
@@ -2071,9 +2568,9 @@ fn restore_committed_state_parts(
         })
         .transpose()?;
     let quotes = parts
-        .product_quote_json
-        .map(|raw| {
-            decode_commodity_quotes(raw).map_err(|error| {
+        .product_quote_snapshot
+        .map(|source| {
+            decode_commodity_quotes_binary(source).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-PRODUCT-QUOTE",
                     format!("committed restore quotes: {error}"),
@@ -2082,9 +2579,9 @@ fn restore_committed_state_parts(
         })
         .transpose()?;
     let fund = parts
-        .fund_runtime_json
-        .map(|raw| {
-            decode_fund_runtime_snapshot(raw).map_err(|error| {
+        .fund_runtime_snapshot
+        .map(|source| {
+            decode_fund_runtime_snapshot_binary(source).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-FUND",
                     format!("committed restore fund runtime: {error}"),
@@ -2093,9 +2590,9 @@ fn restore_committed_state_parts(
         })
         .transpose()?;
     let dividend = parts
-        .dividend_runtime_json
-        .map(|raw| {
-            decode_dividend_runtime_snapshot(raw).map_err(|error| {
+        .dividend_runtime_snapshot
+        .map(|source| {
+            decode_dividend_runtime_snapshot_binary(source).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-DIVIDEND",
                     format!("committed restore dividend runtime: {error}"),
@@ -2145,83 +2642,47 @@ fn restore_committed_state_parts(
             format!("committed side-domain clock closure: {error}"),
         )
     })?;
-    let has_company_input =
-        parts.company_day_json.is_some() || parts.company_lifecycle_json.is_some();
-    if has_company_input != parts.company_catalog_json.is_some() {
+    let has_company_input = parts.company_day_snapshot.is_some();
+    if has_company_input != parts.company_catalog_snapshot.is_some() {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-COMPANY-DAY",
-            "committed company day or legacy lifecycle snapshot and company catalog must be paired",
+            "committed company day snapshot and company catalog must be paired",
         ));
     }
-    if parts.termination_events_json.is_some() != parts.termination_store_json.is_some() {
+    if parts.termination_events_snapshot.is_some() != parts.termination_store_snapshot.is_some() {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-TERMINATION",
             "committed termination events and store snapshots must be paired",
         ));
     }
-    if parts.termination_events_json.is_some() && !has_company_input {
+    if parts.termination_events_snapshot.is_some() && !has_company_input {
         return Err(LiveFailure::diagnostic(
             "SXB-LIVE-TERMINATION",
-            "committed termination domains require company day or legacy lifecycle and catalog",
+            "committed termination domains require company day and catalog",
         ));
     }
-    let company_day = match parts.company_catalog_json {
-        Some(catalog_json) => {
-            let catalog = decode_company_catalog(catalog_json).map_err(|error| {
+    let company_day = match parts.company_catalog_snapshot {
+        Some(catalog_snapshot) => {
+            let catalog = decode_company_catalog_binary(catalog_snapshot).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-COMPANY-LIFECYCLE",
                     format!("committed restore company catalog: {error}"),
                 )
             })?;
-            let snapshot = match (parts.company_day_json, parts.company_lifecycle_json) {
-                (Some(day_json), legacy_json) => {
-                    let day = decode_company_day_snapshot(day_json).map_err(|error| {
-                        LiveFailure::diagnostic(
-                            "SXB-LIVE-COMPANY-DAY",
-                            format!("committed restore company day: {error}"),
-                        )
-                    })?;
-                    if let Some(legacy_json) = legacy_json {
-                        let legacy =
-                            decode_company_lifecycle_snapshot(legacy_json).map_err(|error| {
-                                LiveFailure::diagnostic(
-                                    "SXB-LIVE-COMPANY-LIFECYCLE",
-                                    format!("committed restore company lifecycle: {error}"),
-                                )
-                            })?;
-                        if &legacy != day.lifecycle() {
-                            return Err(LiveFailure::diagnostic(
-                                "SXB-LIVE-COMPANY-DAY",
-                                "committed company day and legacy lifecycle snapshot disagree",
-                            ));
-                        }
-                    }
-                    day
-                }
-                (None, Some(legacy_json)) => {
-                    let legacy =
-                        decode_company_lifecycle_snapshot(legacy_json).map_err(|error| {
-                            LiveFailure::diagnostic(
-                                "SXB-LIVE-COMPANY-LIFECYCLE",
-                                format!("committed restore company lifecycle: {error}"),
-                            )
-                        })?;
-                    CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(legacy).map_err(
-                        |error| {
-                            LiveFailure::diagnostic(
-                                "SXB-LIVE-COMPANY-DAY",
-                                format!("committed restore legacy lifecycle wrap: {error}"),
-                            )
-                        },
-                    )?
-                }
-                (None, None) => {
-                    return Err(LiveFailure::diagnostic(
+            let snapshot = decode_company_day_snapshot_binary(
+                parts.company_day_snapshot.ok_or_else(|| {
+                    LiveFailure::diagnostic(
                         "SXB-LIVE-COMPANY-DAY",
-                        "committed company catalog requires company day or legacy lifecycle snapshot",
-                    ));
-                }
-            };
+                        "committed company catalog requires company day snapshot",
+                    )
+                })?,
+            )
+            .map_err(|error| {
+                LiveFailure::diagnostic(
+                    "SXB-LIVE-COMPANY-DAY",
+                    format!("committed restore company day: {error}"),
+                )
+            })?;
             let domain = CompanyDayDomainV1::restore(snapshot, catalog).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-COMPANY-DAY",
@@ -2233,9 +2694,9 @@ fn restore_committed_state_parts(
         None => None,
     };
     let termination_events_decoded = parts
-        .termination_events_json
+        .termination_events_snapshot
         .map(|source| {
-            decode_termination_event_snapshot(source).map_err(|error| {
+            decode_termination_event_snapshot_binary(source).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-TERMINATION",
                     format!("committed restore termination events: {error}"),
@@ -2244,9 +2705,9 @@ fn restore_committed_state_parts(
         })
         .transpose()?;
     let termination_store_decoded = parts
-        .termination_store_json
+        .termination_store_snapshot
         .map(|source| {
-            decode_termination_store_snapshot(source).map_err(|error| {
+            decode_termination_store_snapshot_binary(source).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-TERMINATION",
                     format!("committed restore termination store: {error}"),
@@ -2317,7 +2778,7 @@ fn restore_committed_state_parts(
 
     let product_catalog = catalog
         .map(|snapshot| {
-            let encoded = encode_product_catalog(snapshot.catalog()).map_err(|error| {
+            let encoded = encode_product_catalog_binary(snapshot.catalog()).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-PRODUCT-CATALOG",
                     format!("committed restore catalog encoding: {error}"),
@@ -2328,7 +2789,7 @@ fn restore_committed_state_parts(
         .transpose()?;
     let product_quotes = quotes
         .map(|snapshot| {
-            let encoded = encode_commodity_quotes(&snapshot).map_err(|error| {
+            let encoded = encode_commodity_quotes_binary(&snapshot).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-PRODUCT-QUOTE",
                     format!("committed restore quote encoding: {error}"),
@@ -2339,7 +2800,7 @@ fn restore_committed_state_parts(
         .transpose()?;
     let fund_runtime = fund
         .map(|owner| {
-            let encoded = encode_fund_runtime_snapshot(&owner).map_err(|error| {
+            let encoded = encode_fund_runtime_snapshot_binary(&owner).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-FUND",
                     format!("committed restore fund encoding: {error}"),
@@ -2350,7 +2811,7 @@ fn restore_committed_state_parts(
         .transpose()?;
     let dividend_runtime = dividend
         .map(|owner| {
-            let encoded = encode_dividend_runtime_snapshot(&owner).map_err(|error| {
+            let encoded = encode_dividend_runtime_snapshot_binary(&owner).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-DIVIDEND",
                     format!("committed restore dividend encoding: {error}"),
@@ -2361,7 +2822,7 @@ fn restore_committed_state_parts(
         .transpose()?;
     let termination_events = termination_events_decoded
         .map(|snapshot| {
-            encode_termination_event_snapshot(&snapshot).map_err(|error| {
+            encode_termination_event_snapshot_binary(&snapshot).map_err(|error| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-TERMINATION",
                     format!("committed restore termination event encoding: {error}"),
@@ -2374,9 +2835,9 @@ fn restore_committed_state_parts(
         .map(share_termination_workflow)
         .transpose()?;
     let campaign_start_configuration = parts
-        .campaign_start_configuration_json
+        .campaign_start_configuration_snapshot
         .map(|source| {
-            CampaignStartConfigurationV1::decode_json(source).map_err(|failure| {
+            CampaignStartConfigurationV1::decode_binary(source).map_err(|failure| {
                 LiveFailure::diagnostic(
                     "SXB-LIVE-CANONICAL",
                     format!("committed restore campaign start configuration: {failure}"),
@@ -2385,9 +2846,9 @@ fn restore_committed_state_parts(
         })
         .transpose()?;
     let public_events = parts
-        .public_events_json
+        .public_events_snapshot
         .map(|source| {
-            PublicEventStoreV1::decode_snapshot(source)
+            PublicEventStoreV1::decode_binary(source)
                 .map(Arc::new)
                 .map_err(|error| {
                     LiveFailure::diagnostic(
@@ -2437,6 +2898,7 @@ fn restore_committed_state_parts(
     Ok(committed)
 }
 
+#[cfg(test)]
 pub(crate) fn restore(source: &str) -> String {
     guarded(None, || {
         let has_committed_envelope =
@@ -2469,18 +2931,22 @@ pub(crate) fn restore(source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn preview(handle_id: u64, source: &str) -> String {
     preview_with_intent(handle_id, source, SubmissionIntent::Cash)
 }
 
+#[cfg(test)]
 pub(crate) fn preview_margin_long(handle_id: u64, source: &str) -> String {
     preview_with_intent(handle_id, source, SubmissionIntent::MarginLong)
 }
 
+#[cfg(test)]
 pub(crate) fn preview_close_short(handle_id: u64, source: &str) -> String {
     preview_with_intent(handle_id, source, SubmissionIntent::CloseShort)
 }
 
+#[cfg(test)]
 fn preview_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2536,22 +3002,27 @@ fn preview_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) -
     })
 }
 
+#[cfg(test)]
 pub(crate) fn submit(handle_id: u64, source: &str) -> String {
     submit_with_intent(handle_id, source, SubmissionIntent::Cash)
 }
 
+#[cfg(test)]
 pub(crate) fn submit_margin_long(handle_id: u64, source: &str) -> String {
     submit_with_intent(handle_id, source, SubmissionIntent::MarginLong)
 }
 
+#[cfg(test)]
 pub(crate) fn submit_close_short(handle_id: u64, source: &str) -> String {
     submit_with_intent(handle_id, source, SubmissionIntent::CloseShort)
 }
 
+#[cfg(test)]
 pub(crate) fn submit_open_short(handle_id: u64, source: &str) -> String {
     short::submit_open_short(handle_id, source)
 }
 
+#[cfg(test)]
 fn submit_with_intent(handle_id: u64, source: &str, intent: SubmissionIntent) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2632,6 +3103,7 @@ enum SubmissionIntent {
     CloseShort,
 }
 
+#[cfg(test)]
 pub(crate) fn cancel(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2701,14 +3173,199 @@ pub(crate) fn cancel(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn preview_with_intent_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+    intent: SubmissionIntent,
+) -> Result<(Observation, &'static str, OrderPreviewResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let command = request
+            .command
+            .into_command(entry.committed.market.view())?;
+        let market_view = entry.committed.market.view();
+        let (preview, reservation) = match intent {
+            SubmissionIntent::Cash => entry
+                .committed
+                .runtime
+                .preview_with_reservation(&command, market_view),
+            SubmissionIntent::MarginLong => entry
+                .committed
+                .runtime
+                .preview_margin_long(&command, market_view),
+            SubmissionIntent::CloseShort => entry
+                .committed
+                .runtime
+                .preview_close_short(&command, market_view),
+        }
+        .map_err(|error| runtime_failure(error, Some(observation.clone())))?;
+        let reservation = reservation_view(
+            &reservation,
+            &observation,
+            entry.committed.market.clock().ticks_per_day(),
+        )?;
+        Ok((
+            observation,
+            "PREVIEWED",
+            preview_result_model(&preview, reservation),
+        ))
+    })
+}
+
+fn submit_with_intent_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+    intent: SubmissionIntent,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let command = request
+            .command
+            .into_command(entry.committed.market.view())?;
+        let mut candidate = entry.committed.runtime.clone();
+        let market_view = entry.committed.market.view();
+        let result = match intent {
+            SubmissionIntent::Cash => candidate.submit(&command, market_view),
+            SubmissionIntent::MarginLong => candidate.submit_margin_long(&command, market_view),
+            SubmissionIntent::CloseShort => candidate.submit_close_short(&command, market_view),
+        }
+        .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let ticks_per_day = entry.committed.market.clock().ticks_per_day();
+        match result.status() {
+            OrderCommandStatus::Accepted => {
+                let model = full_order_result_model(&candidate, &result, &before, ticks_per_day)?;
+                commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", model)
+            }
+            OrderCommandStatus::Replayed => Ok((
+                before.clone(),
+                "REPLAYED",
+                full_order_result_model(&entry.committed.runtime, &result, &before, ticks_per_day)?,
+            )),
+            OrderCommandStatus::Rejected => {
+                Ok((before, "REJECTED", rejected_order_result_model(&result)))
+            }
+            _ => Err(LiveFailure::with_observation("SXB-LIVE-INTERNAL", before)),
+        }
+    })
+}
+
+fn cancel_live_typed(
+    handle_id: u64,
+    request: FencedCancelRequest,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let command = request
+            .command
+            .into_command(entry.committed.market.view())?;
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .cancel(&command, entry.committed.market.view())
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let ticks_per_day = entry.committed.market.clock().ticks_per_day();
+        match result.status() {
+            OrderCommandStatus::Cancelled | OrderCommandStatus::Expired => {
+                let model = full_order_result_model(&candidate, &result, &before, ticks_per_day)?;
+                commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", model)
+            }
+            OrderCommandStatus::Replayed => Ok((
+                before.clone(),
+                "REPLAYED",
+                full_order_result_model(&entry.committed.runtime, &result, &before, ticks_per_day)?,
+            )),
+            OrderCommandStatus::Rejected => {
+                Ok((before, "REJECTED", rejected_order_result_model(&result)))
+            }
+            _ => Err(LiveFailure::with_observation("SXB-LIVE-INTERNAL", before)),
+        }
+    })
+}
+
+fn op_002_preview_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderPreviewResultModel), LiveFailure> {
+    preview_with_intent_live_typed(handle_id, request, SubmissionIntent::Cash)
+}
+
+fn op_003_submit_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    submit_with_intent_live_typed(handle_id, request, SubmissionIntent::Cash)
+}
+
+fn op_004_cancel_live_typed(
+    handle_id: u64,
+    request: FencedCancelRequest,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    cancel_live_typed(handle_id, request)
+}
+
+fn op_018_preview_margin_long_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderPreviewResultModel), LiveFailure> {
+    preview_with_intent_live_typed(handle_id, request, SubmissionIntent::MarginLong)
+}
+
+fn op_019_submit_margin_long_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    submit_with_intent_live_typed(handle_id, request, SubmissionIntent::MarginLong)
+}
+
+fn op_022_submit_open_short_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    short::submit_open_short_live_typed(handle_id, request)
+}
+
+fn op_023_preview_close_short_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderPreviewResultModel), LiveFailure> {
+    preview_with_intent_live_typed(handle_id, request, SubmissionIntent::CloseShort)
+}
+
+fn op_024_submit_close_short_live_typed(
+    handle_id: u64,
+    request: FencedSubmissionRequest,
+) -> Result<(Observation, &'static str, OrderCommandResultModel), LiveFailure> {
+    submit_with_intent_live_typed(handle_id, request, SubmissionIntent::CloseShort)
+}
+
+#[cfg(test)]
 pub(crate) fn set_quotes(handle_id: u64, source: &str) -> String {
     removed_market_operation(handle_id, source, "SXB-LIVE-OP-REMOVED-SET-QUOTES")
 }
 
+#[cfg(test)]
 pub(crate) fn set_external_quotes(handle_id: u64, source: &str) -> String {
     removed_market_operation(handle_id, source, "SXB-LIVE-OP-REMOVED-SET-EXTERNAL-QUOTES")
 }
 
+#[cfg(test)]
 pub(crate) fn commit_ledger(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2766,6 +3423,7 @@ pub(crate) fn commit_ledger(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn install_product_catalog(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2773,10 +3431,11 @@ pub(crate) fn install_product_catalog(handle_id: u64, source: &str) -> String {
             let request: FencedProductCatalogInstallRequest =
                 parse_request(source).map_err(|failure| attach_observation(failure, &before))?;
             fence_generation(entry, &request.expected_generation, &before)?;
-            let catalog = decode_product_catalog(&request.catalog_json).map_err(|error| {
-                LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
-                    .diagnostic_with(error.to_string())
-            })?;
+            let catalog =
+                decode_product_catalog_binary(&request.catalog_snapshot).map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
             publish_product_catalog(
                 handle_id,
                 entry,
@@ -2792,6 +3451,7 @@ pub(crate) fn install_product_catalog(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 fn publish_product_catalog(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -2800,7 +3460,7 @@ fn publish_product_catalog(
     expected_sequence: u64,
     applied_status: &'static str,
 ) -> Result<LiveHandleResponse, LiveFailure> {
-    let catalog_json = encode_product_catalog(catalog.catalog()).map_err(|error| {
+    let catalog_snapshot = encode_product_catalog_binary(catalog.catalog()).map_err(|error| {
         LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
             .diagnostic_with(error.to_string())
     })?;
@@ -2823,7 +3483,7 @@ fn publish_product_catalog(
             handle_id,
             before,
             Some(json!({
-                "catalogJson": catalog_json,
+                "catalogSnapshot": catalog_snapshot,
                 "catalogStateHash": catalog.state_hash(),
                 "changed": false,
             })),
@@ -2839,7 +3499,7 @@ fn publish_product_catalog(
     let catalog_state_hash = catalog.state_hash().to_owned();
     let shared_catalog = share_product_catalog(
         catalog,
-        catalog_json.len(),
+        catalog_snapshot.len(),
         entry.committed.product_catalog.as_ref(),
     )
     .map_err(|failure| attach_observation(failure, &before))?;
@@ -2852,7 +3512,7 @@ fn publish_product_catalog(
         before,
         applied_status,
         json!({
-            "catalogJson": catalog_json,
+            "catalogSnapshot": catalog_snapshot,
             "catalogStateHash": catalog_state_hash,
             "changed": true,
         }),
@@ -2860,6 +3520,215 @@ fn publish_product_catalog(
     )
 }
 
+fn publish_product_catalog_typed(
+    entry: &mut HandleEntry,
+    before: Observation,
+    catalog: ProductCatalogSnapshotV1,
+    expected_sequence: u64,
+    applied_status: &'static str,
+) -> Result<(Observation, &'static str, ProductCatalogMutationResultModel), LiveFailure> {
+    let catalog_snapshot = encode_product_catalog_binary(catalog.catalog()).map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
+            .diagnostic_with(error.to_string())
+    })?;
+    let same_catalog = entry
+        .committed
+        .product_catalog
+        .as_ref()
+        .is_some_and(|existing| existing.snapshot == catalog);
+    if same_catalog {
+        let retry_after_lost_response = expected_sequence != entry.sequence
+            && expected_sequence.checked_add(1) == Some(entry.sequence);
+        if expected_sequence != entry.sequence && !retry_after_lost_response {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        return Ok((
+            before,
+            "UNCHANGED",
+            ProductCatalogMutationResultModel {
+                changed: false,
+                catalog_state_hash: catalog.state_hash().to_owned(),
+            },
+        ));
+    }
+    if expected_sequence != entry.sequence {
+        return Err(LiveFailure::with_observation(
+            "SXB-LIVE-HANDLE-SEQUENCE",
+            before,
+        ));
+    }
+    let result = ProductCatalogMutationResultModel {
+        changed: true,
+        catalog_state_hash: catalog.state_hash().to_owned(),
+    };
+    let shared_catalog = share_product_catalog(
+        catalog,
+        catalog_snapshot.len(),
+        entry.committed.product_catalog.as_ref(),
+    )
+    .map_err(|failure| attach_observation(failure, &before))?;
+    let mut candidate = entry.committed.clone();
+    candidate.product_catalog = Some(shared_catalog);
+    commit_committed_candidate_typed(entry, candidate, before, applied_status, result)
+}
+
+fn op_029_install_product_catalog_live_typed(
+    handle_id: u64,
+    request: FencedProductCatalogInstallRequest,
+) -> Result<(Observation, &'static str, ProductCatalogMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let catalog =
+            decode_product_catalog_binary(&request.catalog_snapshot).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        publish_product_catalog_typed(
+            entry,
+            before,
+            catalog,
+            request.expected_sequence,
+            "PRODUCT_CATALOG_INSTALLED",
+        )
+    })
+}
+
+fn op_031_observe_product_catalog_live_typed(
+    handle_id: u64,
+    request: FencedProductCatalogObservationRequest,
+) -> Result<(Observation, &'static str, ProductCatalogMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let policy = request
+            .policy
+            .into_policy()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let venue = request
+            .venue
+            .into_policy()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let observations = request
+            .observations
+            .iter()
+            .map(ProductCatalogObservationDto::to_domain)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let explicit_missing_keys = request
+            .source_missing_commodity_keys
+            .iter()
+            .map(CommodityKeyDto::to_domain)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let existing_catalog = entry.committed.product_catalog.as_ref();
+        let missing_keys = if explicit_missing_keys.is_empty() {
+            existing_catalog
+                .map(|existing| {
+                    let observed = observations
+                        .iter()
+                        .map(|observation| observation.key().clone())
+                        .collect::<std::collections::BTreeSet<_>>();
+                    existing
+                        .snapshot
+                        .catalog()
+                        .registry()
+                        .records()
+                        .keys()
+                        .filter(|key| !observed.contains(*key))
+                        .cloned()
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        } else {
+            explicit_missing_keys
+        };
+        let catalog = if let Some(existing) = existing_catalog {
+            if existing.snapshot.catalog().registry().policy() != &policy
+                || existing.snapshot.catalog().registry().venue() != &venue
+            {
+                return Err(LiveFailure::with_observation(
+                    "SXB-LIVE-PRODUCT-CATALOG-POLICY",
+                    before,
+                ));
+            }
+            existing
+                .snapshot
+                .catalog()
+                .with_catalog_observations(&observations)
+        } else {
+            ProductCatalogV1::from_catalog_observations(policy, venue, &observations)
+        }
+        .map_err(|error| product_catalog_failure(error.to_string(), &before))?;
+        let catalog = if missing_keys.is_empty() {
+            catalog
+        } else {
+            let missing_day = request.source_missing_as_of_game_day.ok_or_else(|| {
+                LiveFailure::with_observation(
+                    "SXB-LIVE-PRODUCT-CATALOG-OBSERVATION",
+                    before.clone(),
+                )
+                .diagnostic_with("source-missing day is required")
+            })?;
+            catalog
+                .with_source_missing(&missing_keys, missing_day)
+                .map_err(|error| product_catalog_failure(error.to_string(), &before))?
+        };
+        let snapshot = ProductCatalogSnapshotV1::new(catalog)
+            .map_err(|error| product_catalog_failure(error.to_string(), &before))?;
+        publish_product_catalog_typed(
+            entry,
+            before,
+            snapshot,
+            request.expected_sequence,
+            "PRODUCT_CATALOG_UPDATED",
+        )
+    })
+}
+
+fn op_032_replace_product_indices_live_typed(
+    handle_id: u64,
+    request: FencedProductIndexReplacementRequest,
+) -> Result<(Observation, &'static str, ProductCatalogMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let Some(existing) = entry.committed.product_catalog.as_ref() else {
+            return Err(
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-INDEX", before)
+                    .diagnostic_with("product catalog is unavailable"),
+            );
+        };
+        let indices = request
+            .indices
+            .into_iter()
+            .map(ProductIndexDefinitionInputDto::into_domain)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let catalog =
+            ProductCatalogV1::new(existing.snapshot.catalog().registry().clone(), indices)
+                .map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-PRODUCT-INDEX", before.clone())
+                        .diagnostic_with(error.to_string())
+                })?;
+        let snapshot = ProductCatalogSnapshotV1::new(catalog).map_err(|error| {
+            LiveFailure::with_observation("SXB-LIVE-PRODUCT-INDEX", before.clone())
+                .diagnostic_with(error.to_string())
+        })?;
+        publish_product_catalog_typed(
+            entry,
+            before,
+            snapshot,
+            request.expected_sequence,
+            "PRODUCT_INDICES_REPLACED",
+        )
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn read_product_catalog(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2881,8 +3750,8 @@ pub(crate) fn read_product_catalog(handle_id: u64, source: &str) -> String {
                     None,
                 ));
             };
-            let catalog_json =
-                encode_product_catalog(catalog.snapshot.catalog()).map_err(|error| {
+            let catalog_snapshot = encode_product_catalog_binary(catalog.snapshot.catalog())
+                .map_err(|error| {
                     LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
                         .diagnostic_with(error.to_string())
                 })?;
@@ -2891,7 +3760,7 @@ pub(crate) fn read_product_catalog(handle_id: u64, source: &str) -> String {
                 handle_id,
                 before,
                 Some(json!({
-                    "catalogJson": catalog_json,
+                    "catalogSnapshot": catalog_snapshot,
                     "catalogStateHash": catalog.snapshot.state_hash(),
                 })),
                 None,
@@ -2903,6 +3772,45 @@ pub(crate) fn read_product_catalog(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn read_product_catalog_live_typed(
+    handle_id: u64,
+    request: FencedProductCatalogReadRequest,
+) -> Result<(Observation, &'static str, ProductCatalogReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(catalog) = entry.committed.product_catalog.as_ref() else {
+            return Ok((
+                before,
+                "NO_PRODUCT_CATALOG",
+                ProductCatalogReadResult {
+                    catalog_snapshot: Vec::new(),
+                    catalog_state_hash: String::new(),
+                },
+            ));
+        };
+        let catalog_snapshot =
+            encode_product_catalog_binary(catalog.snapshot.catalog()).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-CATALOG", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        Ok((
+            before,
+            "PRODUCT_CATALOG",
+            ProductCatalogReadResult {
+                catalog_snapshot,
+                catalog_state_hash: catalog.snapshot.state_hash().to_owned(),
+            },
+        ))
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn observe_product_catalog(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -2978,6 +3886,7 @@ pub(crate) fn observe_product_catalog(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn replace_product_indices(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3022,6 +3931,7 @@ pub(crate) fn replace_product_indices(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn read_current_commodity_contracts(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3082,19 +3992,90 @@ pub(crate) fn read_current_commodity_contracts(handle_id: u64, source: &str) -> 
     })
 }
 
-fn commodity_contract_json(contract: &sxb_products::CommodityContractV1) -> Value {
-    json!({
-        "commodityKey": {
-            "sourceModId": contract.commodity().source_mod_id(),
-            "commodityId": contract.commodity().commodity_id(),
-        },
-        "seriesId": contract.series_id(),
-        "contractInstrumentId": contract.contract_instrument_id(),
-        "lastTradeGameDay": contract.last_trade_game_day(),
-        "expiryGameDay": contract.expiry_game_day(),
-        "multiplierUnits": contract.multiplier_units().units(),
-        "marginPolicyId": contract.margin_policy_id(),
+fn op_033_read_current_commodity_contracts_live_typed(
+    handle_id: u64,
+    request: FencedCommodityContractReadRequest,
+) -> Result<
+    (
+        Observation,
+        &'static str,
+        CurrentCommodityContractsResultModel,
+    ),
+    LiveFailure,
+> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        if request.game_day != before.day_id {
+            return Err(
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-CONTRACT", before)
+                    .diagnostic_with("commodity contract game day differs from runtime day"),
+            );
+        }
+        let Some(catalog) = entry.committed.product_catalog.as_ref() else {
+            return Ok((
+                before,
+                "NO_PRODUCT_CATALOG",
+                CurrentCommodityContractsResultModel {
+                    catalog_state_hash: String::new(),
+                    contracts: Vec::new(),
+                },
+            ));
+        };
+        let policy = request
+            .policy
+            .into_policy()
+            .map_err(|failure| attach_observation(failure, &before))?;
+        let contracts = catalog
+            .snapshot
+            .catalog()
+            .current_commodity_contracts(&policy, request.game_day)
+            .map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-PRODUCT-CONTRACT", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        Ok((
+            before,
+            "PRODUCT_CONTRACTS",
+            CurrentCommodityContractsResultModel {
+                catalog_state_hash: catalog.snapshot.state_hash().to_owned(),
+                contracts: contracts.values().map(commodity_contract_model).collect(),
+            },
+        ))
     })
+}
+
+#[cfg(test)]
+fn commodity_contract_json(contract: &sxb_products::CommodityContractV1) -> Value {
+    serde_json::to_value(commodity_contract_model(contract)).unwrap_or(Value::Null)
+}
+
+fn commodity_key_model(
+    key: &sxb_products::CommodityKeyV1,
+) -> crate::live_protocol_result_models::CommodityKeyViewModel {
+    crate::live_protocol_result_models::CommodityKeyViewModel {
+        source_mod_id: key.source_mod_id().to_owned(),
+        commodity_id: key.commodity_id().to_owned(),
+    }
+}
+
+fn commodity_contract_model(
+    contract: &sxb_products::CommodityContractV1,
+) -> crate::live_protocol_result_models::CommodityContractViewModel {
+    crate::live_protocol_result_models::CommodityContractViewModel {
+        commodity_key: commodity_key_model(contract.commodity()),
+        series_id: contract.series_id().to_owned(),
+        contract_instrument_id: contract.contract_instrument_id().to_owned(),
+        last_trade_game_day: i64::try_from(contract.last_trade_game_day()).unwrap_or(i64::MAX),
+        expiry_game_day: i64::try_from(contract.expiry_game_day()).unwrap_or(i64::MAX),
+        multiplier_units: contract.multiplier_units().units(),
+        margin_policy_id: contract.margin_policy_id().to_owned(),
+    }
 }
 
 fn product_catalog_failure(diagnostic: String, observation: &Observation) -> LiveFailure {
@@ -3102,6 +4083,7 @@ fn product_catalog_failure(diagnostic: String, observation: &Observation) -> Liv
         .diagnostic_with(diagnostic)
 }
 
+#[cfg(test)]
 pub(crate) fn settle_termination(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3155,6 +4137,7 @@ pub(crate) fn settle_termination(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn reserve_margin_capacity(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3214,6 +4197,7 @@ pub(crate) fn reserve_margin_capacity(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn settle_margin_capacity(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3273,6 +4257,7 @@ pub(crate) fn settle_margin_capacity(handle_id: u64, source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn read_termination_receipt(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3335,10 +4320,177 @@ pub(crate) fn read_termination_receipt(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn op_014_settle_termination_live_typed(
+    handle_id: u64,
+    request: FencedTerminationSettlementRequest,
+) -> Result<(Observation, &'static str, TerminationSettlementResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        if termination::has_committed_state(entry) {
+            return Err(LiveFailure::with_observation("SXB-LIVE-COMMAND", before).diagnostic_with(
+                "legacy termination settlement cannot modify a handle with committed termination workflow state",
+            ));
+        }
+        let command = request.command.into_command()?;
+        let mut candidate = entry.committed.runtime.clone();
+        let receipt = candidate
+            .settle_termination(&command, entry.committed.market.view())
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let audit_batch_identity_hash = receipt
+            .audit_batch_identity_hash()
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let result = termination_settlement_model(&receipt, &audit_batch_identity_hash, &before)?;
+        if receipt.replayed() {
+            if request.expected_sequence > before.sequence {
+                return Err(LiveFailure::with_observation(
+                    "SXB-LIVE-HANDLE-SEQUENCE",
+                    before,
+                ));
+            }
+            Ok((before, "REPLAYED", result))
+        } else {
+            fence(
+                entry,
+                &request.expected_generation,
+                request.expected_sequence,
+                &before,
+            )?;
+            commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", result)
+        }
+    })
+}
+
+fn op_015_read_termination_receipt_live_typed(
+    handle_id: u64,
+    request: FencedTerminationReceiptLookupRequest,
+) -> Result<
+    (
+        Observation,
+        &'static str,
+        Option<TerminationSettlementResultModel>,
+    ),
+    LiveFailure,
+> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        if request.expected_sequence > entry.sequence {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        let receipt = match (
+            request.idempotency_key.as_deref(),
+            request.transaction_id.as_deref(),
+        ) {
+            (Some(idempotency_key), None) => entry
+                .committed
+                .runtime
+                .termination_receipt_by_idempotency_key(&request.account_id, idempotency_key)
+                .map_err(|error| runtime_failure(error, Some(before.clone())))?,
+            (None, Some(transaction_id)) => entry
+                .committed
+                .runtime
+                .termination_receipt_by_transaction_id(&request.account_id, transaction_id)
+                .map_err(|error| runtime_failure(error, Some(before.clone())))?,
+            _ => {
+                return Err(LiveFailure::with_observation("SXB-LIVE-REQUEST", before)
+                    .diagnostic_with("termination receipt lookup requires exactly one identity"));
+            }
+        };
+        let Some(receipt) = receipt else {
+            return Ok((before, "NOT_FOUND", None));
+        };
+        let audit_batch_identity_hash = receipt
+            .audit_batch_identity_hash()
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let result = termination_settlement_model(&receipt, &audit_batch_identity_hash, &before)?;
+        Ok((before, "TERMINATION_RECEIPT", Some(result)))
+    })
+}
+
+fn op_016_reserve_margin_capacity_live_typed(
+    handle_id: u64,
+    request: FencedMarginCapacityReserveRequest,
+) -> Result<(Observation, &'static str, MarginCapacityMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let account_id = request.account_id;
+        let command = request.command.into_command()?;
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .reserve_margin_capacity(&account_id, &command, entry.committed.market.view())
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let replayed = result.status() == MarginCapacityReserveStatusV1::Replayed;
+        let total_held = candidate.margin_capacity().total_held(&account_id);
+        let model = margin_capacity_reserve_result_model(&result, &account_id, total_held);
+        if replayed {
+            ensure_replay_did_not_change_runtime(&entry.committed.runtime, &candidate, &before)?;
+            if request.expected_sequence > before.sequence {
+                return Err(LiveFailure::with_observation(
+                    "SXB-LIVE-HANDLE-SEQUENCE",
+                    before,
+                ));
+            }
+            Ok((before, "REPLAYED", model))
+        } else {
+            fence(
+                entry,
+                &request.expected_generation,
+                request.expected_sequence,
+                &before,
+            )?;
+            commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", model)
+        }
+    })
+}
+
+fn op_017_settle_margin_capacity_live_typed(
+    handle_id: u64,
+    request: FencedMarginCapacitySettleRequest,
+) -> Result<(Observation, &'static str, MarginCapacityMutationResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let account_id = request.account_id;
+        let command = request.command.into_command()?;
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .settle_margin_capacity(&account_id, &command)
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let replayed = result.status() == MarginCapacitySettleStatusV1::Replayed;
+        let total_held = candidate.margin_capacity().total_held(&account_id);
+        let model = margin_capacity_settle_result_model(&result, &account_id, total_held);
+        if replayed {
+            ensure_replay_did_not_change_runtime(&entry.committed.runtime, &candidate, &before)?;
+            if request.expected_sequence > before.sequence {
+                return Err(LiveFailure::with_observation(
+                    "SXB-LIVE-HANDLE-SEQUENCE",
+                    before,
+                ));
+            }
+            Ok((before, "REPLAYED", model))
+        } else {
+            fence(
+                entry,
+                &request.expected_generation,
+                request.expected_sequence,
+                &before,
+            )?;
+            commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", model)
+        }
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn advance_tick(handle_id: u64, source: &str) -> String {
     removed_market_operation(handle_id, source, "SXB-LIVE-OP-REMOVED-ADVANCE-TICK")
 }
 
+#[cfg(test)]
 pub(crate) fn advance_and_set_external_quotes(handle_id: u64, source: &str) -> String {
     removed_market_operation(
         handle_id,
@@ -3347,6 +4499,7 @@ pub(crate) fn advance_and_set_external_quotes(handle_id: u64, source: &str) -> S
     )
 }
 
+#[cfg(test)]
 pub(crate) fn snapshot(handle_id: u64) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3379,6 +4532,7 @@ pub(crate) fn snapshot(handle_id: u64) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn close(handle_id: u64) -> String {
     guarded(Some(handle_id), || {
         let entry = match acquire_handle(handle_id) {
@@ -3398,42 +4552,52 @@ pub(crate) fn close(handle_id: u64) -> String {
     })
 }
 
+#[cfg(test)]
 pub(crate) fn read_view(handle_id: u64, source: &str) -> String {
     read_view::read_view(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn committed_host_view(handle_id: u64, source: &str) -> String {
     host_view::committed_host_view(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn read_host_runtime_snapshot(handle_id: u64, source: &str) -> String {
     host_snapshot::read_host_runtime_snapshot(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> String {
     host_snapshot::read_host_runtime_price_history(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn account_snapshot(handle_id: u64, source: &str) -> String {
     account_snapshot::account_snapshot(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn order_snapshot(handle_id: u64, source: &str) -> String {
     order_snapshot::order_snapshot(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn read_risk(handle_id: u64, source: &str) -> String {
     risk::read_risk(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn read_official_close_history(handle_id: u64, source: &str) -> String {
     official_close::read_official_close_history(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn prepare_opening_balance_bootstrap_json(source: &str) -> String {
     opening_balance_bootstrap::prepare_json(source)
 }
 
+#[cfg(test)]
 pub(crate) fn read_day_consumed(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3476,10 +4640,59 @@ pub(crate) fn read_day_consumed(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn op_052_read_day_consumed_live_typed(
+    handle_id: u64,
+    request: FencedDayConsumedReadRequest,
+) -> Result<(Observation, &'static str, DayConsumedResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let market = entry.committed.market.view();
+        let consumed = market
+            .clock()
+            .lanes()
+            .markets()
+            .keys()
+            .map(|instrument_id| {
+                market
+                    .day_consumed(instrument_id)
+                    .map(|value| (instrument_id.clone(), value))
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| runtime_failure(error, Some(observation.clone())))?;
+        let day_consumed = consumed
+            .into_iter()
+            .map(|(instrument_id, consumed_units)| {
+                i64::try_from(consumed_units)
+                    .map(|consumed_units| DayConsumedEntryModel {
+                        instrument_id,
+                        consumed_units,
+                    })
+                    .map_err(|_| {
+                        LiveFailure::with_observation("SXB-LIVE-OVERFLOW", observation.clone())
+                            .diagnostic_with("dayConsumed exceeds signed Java long")
+                    })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok((
+            observation,
+            "DAY_CONSUMED",
+            DayConsumedResultModel { day_consumed },
+        ))
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn read_company_valuation(handle_id: u64, source: &str) -> String {
     company_valuation::read_company_valuation(handle_id, source)
 }
 
+#[cfg(test)]
 pub(crate) fn has_committed_transaction(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -3515,6 +4728,35 @@ pub(crate) fn has_committed_transaction(handle_id: u64, source: &str) -> String 
             ),
             Err(failure) => LiveHandleResponse::failure(Some(handle_id), failure),
         }
+    })
+}
+
+fn op_054_has_committed_transaction_live_typed(
+    handle_id: u64,
+    request: FencedTransactionLookupRequest,
+) -> Result<(Observation, &'static str, TransactionStatusResultModel), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let committed = entry
+            .committed
+            .runtime
+            .has_committed_transaction(&request.account_id, &request.transaction_id)
+            .map_err(|error| runtime_failure(error, Some(observation.clone())))?;
+        Ok((
+            observation,
+            "TRANSACTION_STATUS",
+            TransactionStatusResultModel {
+                account_id: request.account_id,
+                transaction_id: request.transaction_id,
+                committed,
+            },
+        ))
     })
 }
 
@@ -3571,6 +4813,7 @@ fn ensure_replay_did_not_change_runtime(
     Ok(())
 }
 
+#[cfg(test)]
 fn commit_candidate(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -3593,6 +4836,7 @@ fn commit_candidate(
     )
 }
 
+#[cfg(test)]
 fn commit_committed_candidate(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -3602,6 +4846,23 @@ fn commit_committed_candidate(
     result: Value,
     snapshot_json: Option<String>,
 ) -> Result<LiveHandleResponse, LiveFailure> {
+    let (observation, result) =
+        commit_committed_candidate_payload(entry, candidate, before, result)?;
+    Ok(LiveHandleResponse::success(
+        status,
+        handle_id,
+        observation,
+        Some(result),
+        snapshot_json,
+    ))
+}
+
+fn commit_committed_candidate_payload<T>(
+    entry: &mut HandleEntry,
+    candidate: LiveCommittedStateV1,
+    before: Observation,
+    result: T,
+) -> Result<(Observation, T), LiveFailure> {
     let next_sequence = entry
         .sequence
         .checked_add(1)
@@ -3628,13 +4889,232 @@ fn commit_committed_candidate(
     entry.sequence = next_sequence;
     entry.state_hash = observation.state_hash.clone();
     entry.committed = candidate;
-    Ok(LiveHandleResponse::success(
-        status,
-        handle_id,
-        observation,
-        Some(result),
-        snapshot_json,
+    Ok((observation, result))
+}
+
+fn commit_candidate_typed<T>(
+    _handle_id: u64,
+    entry: &mut HandleEntry,
+    candidate: LiveCashStockRuntimeV1,
+    before: Observation,
+    status: &'static str,
+    result: T,
+) -> Result<(Observation, &'static str, T), LiveFailure> {
+    let mut committed = entry.committed.clone();
+    committed.runtime = candidate;
+    let (observation, result) =
+        commit_committed_candidate_payload(entry, committed, before, result)?;
+    Ok((observation, status, result))
+}
+
+fn commit_committed_candidate_typed<T>(
+    entry: &mut HandleEntry,
+    candidate: LiveCommittedStateV1,
+    before: Observation,
+    status: &'static str,
+    result: T,
+) -> Result<(Observation, &'static str, T), LiveFailure> {
+    let (observation, result) =
+        commit_committed_candidate_payload(entry, candidate, before, result)?;
+    Ok((observation, status, result))
+}
+
+fn command_removed_live_typed(
+    handle_id: u64,
+    _reason: &'static str,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        Ok((entry.observation()?, "REJECTED", EmptyTypedResult {}))
+    })
+}
+
+pub(crate) fn op_000_initialize_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    Err(LiveFailure::diagnostic(
+        "SXB-LIVE-MIGRATION-REQUIRED",
+        "legacy initialize lacks a reconstructible market session clock; use host bootstrap",
     ))
+}
+
+pub(crate) fn op_001_restore_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    Err(LiveFailure::diagnostic(
+        "SXB-LIVE-MIGRATION-REQUIRED",
+        "legacy restore lacks a typed committed snapshot; use restore committed snapshot",
+    ))
+}
+
+pub(crate) fn op_005_set_quotes_live_typed(
+    handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    command_removed_live_typed(handle_id, "SXB-LIVE-OP-REMOVED-SET-QUOTES")
+}
+
+pub(crate) fn op_006_advance_tick_live_typed(
+    handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    command_removed_live_typed(handle_id, "SXB-LIVE-OP-REMOVED-ADVANCE-TICK")
+}
+
+pub(crate) fn op_007_snapshot_live_typed(
+    handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        Err(
+            LiveFailure::with_observation("SXB-LIVE-MIGRATION-REQUIRED", before).diagnostic_with(
+                "legacy JSON snapshot is retired; use typed committed snapshot export",
+            ),
+        )
+    })
+}
+
+pub(crate) fn op_008_close_live_typed(
+    handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    let entry = acquire_handle(handle_id)?;
+    let observation = match entry.observation() {
+        Ok(observation) => observation,
+        Err(failure) => {
+            mark_handle_closed(handle_id);
+            drop(entry);
+            return Err(failure);
+        }
+    };
+    mark_handle_closed(handle_id);
+    drop(entry);
+    Ok((observation, "CLOSED", EmptyTypedResult {}))
+}
+
+pub(crate) fn op_013_commit_ledger_live_typed(
+    handle_id: u64,
+    request: FencedLedgerCommitTypedRequest,
+) -> Result<(Observation, &'static str, LedgerCommitTypedResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let transaction =
+            decode_transaction_binary(&request.ledger_transaction_binary).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-LEDGER", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+        let account_id = transaction.account_id().to_owned();
+        let transaction_id = transaction.transaction_id().to_owned();
+        let mut candidate = entry.committed.runtime.clone();
+        let result = candidate
+            .commit_ledger_transaction(transaction, entry.committed.market.view())
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let cash = candidate
+            .cash_buckets(&account_id)
+            .map_err(|error| runtime_failure(error, Some(before.clone())))?;
+        let cash_minor_units =
+            cash.first()
+                .map(|bucket| bucket.minor_units())
+                .ok_or_else(|| {
+                    LiveFailure::with_observation("SXB-LIVE-INTERNAL", before.clone())
+                        .diagnostic_with("cash bucket projection is empty")
+                })?;
+        let result = LedgerCommitTypedResult {
+            transaction_id,
+            replayed: result == CommitResult::Replayed,
+            cash_minor_units,
+        };
+        if result.replayed {
+            Ok((before, "REPLAYED", result))
+        } else {
+            commit_candidate_typed(handle_id, entry, candidate, before, "APPLIED", result)
+        }
+    })
+}
+
+pub(crate) fn op_053_set_external_quotes_live_typed(
+    handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    command_removed_live_typed(handle_id, "SXB-LIVE-OP-REMOVED-SET-EXTERNAL-QUOTES")
+}
+
+pub(crate) fn op_055_advance_and_set_external_quotes_live_typed(
+    handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    command_removed_live_typed(handle_id, "SXB-LIVE-OP-REMOVED-ADVANCE-EXTERNAL-QUOTES")
+}
+
+fn retired_live_typed<T>(operation: u16) -> Result<(Observation, &'static str, T), LiveFailure> {
+    Err(LiveFailure::diagnostic(
+        "SXB-LIVE-OPERATION-RETIRED",
+        format!("operation {operation} is retired and has no production handler"),
+    ))
+}
+
+pub(crate) fn op_059_retired_equity_bootstrap_valuation_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(59)
+}
+
+pub(crate) fn op_060_retired_equity_bootstrap_projection_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(60)
+}
+
+pub(crate) fn op_089_retired_equity_bootstrap_action_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(89)
+}
+
+pub(crate) fn op_091_reserved_091_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(91)
+}
+
+pub(crate) fn op_105_retired_liquidity_catalyst_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(105)
+}
+
+pub(crate) fn op_112_retired_ledger_snapshot_live_typed(
+    _handle_id: u64,
+    _request: EmptyTypedRequest,
+) -> Result<(Observation, &'static str, EmptyTypedResult), LiveFailure> {
+    retired_live_typed(112)
+}
+
+fn op_120_export_committed_snapshot_live_typed(
+    handle_id: u64,
+    request: EmptyTypedRequest,
+) -> Result<
+    (
+        Observation,
+        &'static str,
+        committed_snapshot::CommittedSnapshotExportResult,
+    ),
+    LiveFailure,
+> {
+    committed_snapshot::op_120_export_committed_snapshot_live_typed(handle_id, request)
 }
 
 fn runtime_failure(error: LiveRuntimeError, observation: Option<Observation>) -> LiveFailure {
@@ -3674,6 +5154,7 @@ fn runtime_code(code: LiveRuntimeErrorCode) -> &'static str {
     }
 }
 
+#[cfg(test)]
 fn preview_json(preview: &LiveOrderPreviewV1) -> Value {
     let margin_long = preview.margin_long().map(|value| {
         json!({
@@ -3704,9 +5185,40 @@ fn preview_json(preview: &LiveOrderPreviewV1) -> Value {
     })
 }
 
+fn preview_result_model(
+    preview: &LiveOrderPreviewV1,
+    reservation: ReservationView,
+) -> OrderPreviewResultModel {
+    OrderPreviewResultModel {
+        order_id: preview.order_id().to_owned(),
+        account_id: preview.account_id().to_owned(),
+        instrument_id: preview.instrument_id().to_owned(),
+        side: preview.side().persisted_name().to_owned(),
+        order_type: preview.order_type().persisted_name().to_owned(),
+        requested_quantity_units: preview.requested_quantity().units(),
+        limit_price_raw: preview.limit_price().map(Price::raw),
+        reference_price_raw: preview.reference_price().raw(),
+        expected_fill_price_raw: preview.expected_fill_price().raw(),
+        estimated_notional_minor_units: preview.estimated_notional().minor_units(),
+        estimated_fee_minor_units: preview.estimated_fee().minor_units(),
+        reserved_cash_minor_units: preview.reserved_cash().minor_units(),
+        limit_satisfied: preview.limit_satisfied(),
+        margin_long: preview.margin_long().map(|value| MarginLongPreviewModel {
+            leverage_half_units: value.leverage().half_units(),
+            estimated_initial_margin_minor_units: value.estimated_initial_margin().minor_units(),
+            estimated_maintenance_margin_minor_units: value
+                .estimated_maintenance_margin()
+                .minor_units(),
+            max_buy_quantity_units: value.max_buy_quantity().units(),
+            estimated_liquidation_price_raw: value.estimated_liquidation_price().map(Price::raw),
+        }),
+        reservation: Some(reservation),
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ReservationView {
+pub(crate) struct ReservationView {
     reservation_id: String,
     account_id: String,
     generation_id: String,
@@ -3729,7 +5241,7 @@ struct ReservationView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct OrderView {
+pub(crate) struct OrderView {
     account_id: String,
     generation_id: String,
     order_id: String,
@@ -3755,7 +5267,7 @@ struct OrderView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct OrderEventView {
+pub(crate) struct OrderEventView {
     event_id: String,
     order_sequence: i64,
     from_status: Option<&'static str>,
@@ -3874,12 +5386,31 @@ fn event_view(
     })
 }
 
+#[cfg(test)]
 fn full_order_result_json(
     runtime: &LiveCashStockRuntimeV1,
     result: &sxb_orders::OrderResultV1,
     observation: &Observation,
     ticks_per_day: u32,
 ) -> Result<Value, LiveFailure> {
+    serde_json::to_value(full_order_result_model(
+        runtime,
+        result,
+        observation,
+        ticks_per_day,
+    )?)
+    .map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
+            .diagnostic_with(error.to_string())
+    })
+}
+
+fn full_order_result_model(
+    runtime: &LiveCashStockRuntimeV1,
+    result: &sxb_orders::OrderResultV1,
+    observation: &Observation,
+    ticks_per_day: u32,
+) -> Result<OrderCommandResultModel, LiveFailure> {
     let result_order = result.order().ok_or_else(|| {
         LiveFailure::with_observation("SXB-LIVE-ORDER", observation.clone())
             .diagnostic_with("successful order result has no order")
@@ -3909,24 +5440,34 @@ fn full_order_result_json(
         .map(|event| event_view(event, observation, ticks_per_day))
         .collect::<Result<Vec<_>, _>>()?;
     events.sort_by_key(|event| event.order_sequence);
-    serde_json::to_value(OrderCommandPayload {
-        order_status: result.status().persisted_name(),
-        reason_code: result.reason_code().map(OrderReasonCode::persisted_name),
-        order: order_view(order, observation, ticks_per_day)?,
+    Ok(OrderCommandResultModel {
+        order_status: result.status().persisted_name().to_owned(),
+        reason_code: result
+            .reason_code()
+            .map(OrderReasonCode::persisted_name)
+            .map(str::to_owned),
+        order: Some(order_view(order, observation, ticks_per_day)?),
         reservation,
         events,
     })
-    .map_err(|error| {
-        LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
-            .diagnostic_with(error.to_string())
-    })
 }
 
+#[cfg(test)]
 fn rejected_order_result_json(result: &sxb_orders::OrderResultV1) -> Value {
-    json!({
-        "orderStatus": result.status().persisted_name(),
-        "reasonCode": result.reason_code().map(OrderReasonCode::persisted_name)
-    })
+    serde_json::to_value(rejected_order_result_model(result)).unwrap_or(Value::Null)
+}
+
+fn rejected_order_result_model(result: &sxb_orders::OrderResultV1) -> OrderCommandResultModel {
+    OrderCommandResultModel {
+        order_status: result.status().persisted_name().to_owned(),
+        reason_code: result
+            .reason_code()
+            .map(OrderReasonCode::persisted_name)
+            .map(str::to_owned),
+        order: None,
+        reservation: None,
+        events: Vec::new(),
+    }
 }
 
 fn checked_long(value: u64, field: &str, observation: &Observation) -> Result<i64, LiveFailure> {
@@ -3956,102 +5497,149 @@ fn checked_local_tick(
     checked_long(local, field, observation)
 }
 
+#[cfg(test)]
 fn margin_capacity_reserve_result_json(
     result: &sxb_risk::MarginCapacityReserveResultV1,
     account_id: &str,
     total_held: Money,
 ) -> Value {
+    serde_json::to_value(margin_capacity_reserve_result_model(
+        result, account_id, total_held,
+    ))
+    .unwrap_or(Value::Null)
+}
+
+fn margin_capacity_reserve_result_model(
+    result: &sxb_risk::MarginCapacityReserveResultV1,
+    account_id: &str,
+    total_held: Money,
+) -> MarginCapacityMutationResultModel {
     let status = match result.status() {
         MarginCapacityReserveStatusV1::Reserved => "RESERVED",
         MarginCapacityReserveStatusV1::Replayed => "REPLAYED",
     };
-    json!({
-        "accountId": account_id,
-        "status": status,
-        "entry": margin_capacity_entry_json(result.entry()),
-        "totalHeldMinorUnits": total_held.minor_units(),
-        "journalStateHash": result.state_hash(),
-    })
+    MarginCapacityMutationResultModel {
+        account_id: account_id.to_owned(),
+        status: status.to_owned(),
+        entry: Some(margin_capacity_entry_model(result.entry())),
+        total_held_minor_units: total_held.minor_units(),
+        journal_state_hash: result.state_hash().to_owned(),
+    }
 }
 
+#[cfg(test)]
 fn margin_capacity_settle_result_json(
     result: &sxb_risk::MarginCapacitySettleResultV1,
     account_id: &str,
     total_held: Money,
 ) -> Value {
+    serde_json::to_value(margin_capacity_settle_result_model(
+        result, account_id, total_held,
+    ))
+    .unwrap_or(Value::Null)
+}
+
+fn margin_capacity_settle_result_model(
+    result: &sxb_risk::MarginCapacitySettleResultV1,
+    account_id: &str,
+    total_held: Money,
+) -> MarginCapacityMutationResultModel {
     let status = match result.status() {
         MarginCapacitySettleStatusV1::Released => "RELEASED",
         MarginCapacitySettleStatusV1::Consumed => "CONSUMED",
         MarginCapacitySettleStatusV1::Replayed => "REPLAYED",
     };
-    json!({
-        "accountId": account_id,
-        "status": status,
-        "entry": margin_capacity_entry_json(result.entry()),
-        "totalHeldMinorUnits": total_held.minor_units(),
-        "journalStateHash": result.state_hash(),
-    })
+    MarginCapacityMutationResultModel {
+        account_id: account_id.to_owned(),
+        status: status.to_owned(),
+        entry: Some(margin_capacity_entry_model(result.entry())),
+        total_held_minor_units: total_held.minor_units(),
+        journal_state_hash: result.state_hash().to_owned(),
+    }
 }
 
-fn margin_capacity_entry_json(entry: &MarginCapacityEntryV1) -> Value {
-    json!({
-        "reservationId": entry.reservation_id(),
-        "orderId": entry.order_id(),
-        "instrumentId": entry.instrument_id(),
-        "amountMinorUnits": entry.amount().minor_units(),
-        "accountLedgerVersion": entry.account_ledger_version(),
-        "createdTick": entry.created_tick(),
-        "status": entry.status().persisted_name(),
-        "consumedAmountMinorUnits": entry.consumed_amount().minor_units(),
-        "releasedAmountMinorUnits": entry.released_amount().minor_units(),
-        "settlementTick": entry.settlement_tick(),
-        "version": entry.version(),
-        "reserveCommandId": entry.reserve_command_id(),
-        "settleCommandId": entry.settle_command_id(),
-    })
+fn margin_capacity_entry_model(entry: &MarginCapacityEntryV1) -> MarginCapacityEntryModel {
+    MarginCapacityEntryModel {
+        reservation_id: entry.reservation_id().to_owned(),
+        order_id: entry.order_id().to_owned(),
+        instrument_id: entry.instrument_id().to_owned(),
+        amount_minor_units: entry.amount().minor_units(),
+        account_ledger_version: entry.account_ledger_version(),
+        created_tick: entry.created_tick(),
+        status: entry.status().persisted_name().to_owned(),
+        consumed_amount_minor_units: entry.consumed_amount().minor_units(),
+        released_amount_minor_units: entry.released_amount().minor_units(),
+        settlement_tick: entry.settlement_tick(),
+        version: entry.version(),
+        reserve_command_id: entry.reserve_command_id().to_owned(),
+        settle_command_id: entry.settle_command_id().map(str::to_owned),
+    }
 }
 
 /// 组装终止结算回执。
 ///
 /// `ledgerTransaction` 是 Rust 权威交易的 typed camelCase 投影，金额为 minor units、数量为 units，
 /// 可选字段为 null。回执内部值或 JSON 转换失败时必须返回带 observation 的失败，不能发布半响应。
+#[cfg(test)]
 fn termination_settlement_json(
     receipt: &LiveTerminationSettlementReceiptV1,
     audit_batch_identity_hash: &str,
     before: &Observation,
 ) -> Result<Value, LiveFailure> {
-    let transaction =
-        decode_transaction_json(receipt.ledger_transaction_json()).map_err(|error| {
-            LiveFailure::with_observation("SXB-LIVE-LEDGER", before.clone())
-                .diagnostic_with(error.to_string())
-        })?;
-    let transaction_json =
-        super::live_runtime_ledger_wire::to_json_value(&transaction).map_err(|error| {
-            LiveFailure::with_observation("SXB-LIVE-SERIALIZE", before.clone())
-                .diagnostic_with(error.to_string())
-        })?;
-    Ok(json!({
-        "auditBatchIdentityHash": audit_batch_identity_hash,
-        "transactionId": receipt.transaction_id(),
-        "ledgerTransaction": transaction_json,
-        "replayed": receipt.replayed(),
-        "settledQuantityUnits": receipt.settled_quantity().units(),
-        "referencePriceRaw": receipt.reference_price().raw(),
-        "grossNotionalMinorUnits": receipt.gross_notional().minor_units(),
-        "explicitHaircutMinorUnits": receipt.explicit_haircut().minor_units(),
-        "grossCashflowMinorUnits": receipt.gross_cashflow().minor_units(),
-        "carryingAmountMinorUnits": receipt.carrying_amount().minor_units(),
-        "terminationFeeMinorUnits": receipt.termination_fee().minor_units(),
-        "netCashflowMinorUnits": receipt.net_cashflow().minor_units(),
-        "cashIncreaseMinorUnits": receipt.cash_increase().minor_units(),
-        "cashDecreaseMinorUnits": receipt.cash_decrease().minor_units(),
-        "debtIncreaseMinorUnits": receipt.debt_increase().minor_units(),
-        "realizedPnlMinorUnits": receipt.realized_pnl().minor_units(),
-        "beforePositionVersion": receipt.before_position_version(),
-        "beforePositionHash": receipt.before_position_hash(),
-        "afterPositionVersion": receipt.after_position_version(),
-        "afterPositionHash": receipt.after_position_hash(),
-    }))
+    serde_json::to_value(termination_settlement_model(
+        receipt,
+        audit_batch_identity_hash,
+        before,
+    )?)
+    .map_err(|error| {
+        LiveFailure::with_observation("SXB-LIVE-SERIALIZE", before.clone())
+            .diagnostic_with(error.to_string())
+    })
+}
+
+fn termination_settlement_model(
+    receipt: &LiveTerminationSettlementReceiptV1,
+    audit_batch_identity_hash: &str,
+    before: &Observation,
+) -> Result<TerminationSettlementResultModel, LiveFailure> {
+    Ok(TerminationSettlementResultModel {
+        audit_batch_identity_hash: audit_batch_identity_hash.to_owned(),
+        transaction_id: receipt.transaction_id().to_owned(),
+        ledger_transaction: Some(LedgerTransactionWireV1::from(receipt.ledger_transaction())),
+        replayed: receipt.replayed(),
+        settled_quantity_units: receipt.settled_quantity().units(),
+        reference_price_raw: receipt.reference_price().raw(),
+        gross_notional_minor_units: receipt.gross_notional().minor_units(),
+        explicit_haircut_minor_units: receipt.explicit_haircut().minor_units(),
+        gross_cashflow_minor_units: receipt.gross_cashflow().minor_units(),
+        carrying_amount_minor_units: receipt.carrying_amount().minor_units(),
+        termination_fee_minor_units: receipt.termination_fee().minor_units(),
+        net_cashflow_minor_units: receipt.net_cashflow().minor_units(),
+        cash_increase_minor_units: receipt.cash_increase().minor_units(),
+        cash_decrease_minor_units: receipt.cash_decrease().minor_units(),
+        debt_increase_minor_units: receipt.debt_increase().minor_units(),
+        realized_pnl_minor_units: receipt.realized_pnl().minor_units(),
+        before_position_version: receipt
+            .before_position_version()
+            .map(|value| {
+                i64::try_from(value).map_err(|_| {
+                    LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
+                        .diagnostic_with("beforePositionVersion exceeds signed long")
+                })
+            })
+            .transpose()?,
+        before_position_hash: receipt.before_position_hash().map(str::to_owned),
+        after_position_version: receipt
+            .after_position_version()
+            .map(|value| {
+                i64::try_from(value).map_err(|_| {
+                    LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
+                        .diagnostic_with("afterPositionVersion exceeds signed long")
+                })
+            })
+            .transpose()?,
+        after_position_hash: receipt.after_position_hash().map(str::to_owned),
+    })
 }
 
 #[derive(Deserialize)]
@@ -4295,10 +5883,27 @@ impl CancelCommandDto {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg(test)]
 struct FencedLedgerCommitRequest {
     expected_generation: String,
     expected_sequence: u64,
     transaction: Box<RawValue>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct FencedLedgerCommitTypedRequest {
+    expected_generation: String,
+    expected_sequence: u64,
+    ledger_transaction_binary: Vec<u8>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LedgerCommitTypedResult {
+    transaction_id: String,
+    replayed: bool,
+    cash_minor_units: i64,
 }
 
 #[derive(Deserialize)]
@@ -4306,7 +5911,7 @@ struct FencedLedgerCommitRequest {
 struct FencedProductCatalogInstallRequest {
     expected_generation: String,
     expected_sequence: u64,
-    catalog_json: String,
+    catalog_snapshot: Vec<u8>,
 }
 
 #[derive(Deserialize)]
@@ -4314,6 +5919,33 @@ struct FencedProductCatalogInstallRequest {
 struct FencedProductCatalogReadRequest {
     expected_generation: String,
     expected_sequence: u64,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct ProductCatalogReadResult {
+    pub(super) catalog_snapshot: Vec<u8>,
+    pub(super) catalog_state_hash: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct EmptyTypedRequest {}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct EmptyTypedResult {}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct BootstrapHostRuntimeResult {
+    pub(super) bootstrap_version: u32,
+    pub(super) primary_instrument_id: String,
+    pub(super) market_count: u64,
+    pub(super) account_count: u64,
+    pub(super) configuration_hash: String,
+    pub(super) composition_hash: String,
+    pub(super) bootstrap_hash: String,
 }
 
 #[derive(Deserialize)]
@@ -4711,6 +6343,13 @@ fn cancel_reason(value: &str) -> Result<OrderReasonCode, LiveFailure> {
     }
 }
 
+// @sxb-wire-bindings-begin live_runtime_handle.rs
+#[path = "wire_generated/live_runtime_handle.rs"]
+mod _sxb_wire_generated_live_runtime_handle;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_handle::*;
+// @sxb-wire-bindings-end live_runtime_handle.rs
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -4733,9 +6372,11 @@ mod tests {
         LedgerTransactionKind,
     };
     use sxb_products::{
-        decode_product_catalog, encode_commodity_quotes, encode_product_catalog, CommodityKeyV1,
-        CommodityListingPolicyV1, CommodityObservationV1, CommodityQuoteRegistryV1,
-        CommodityQuoteSnapshotV1, CommodityRegistryV1, ExchangeVenuePolicyV1, ProductCatalogV1,
+        decode_product_catalog, decode_product_catalog_binary, encode_commodity_quotes_binary,
+        encode_product_catalog, encode_product_catalog_binary, CommodityKeyV1,
+        CommodityListingPolicyV1, CommodityListingStateV1, CommodityObservationV1,
+        CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1, CommodityRegistryV1,
+        ExchangeVenuePolicyV1, ProductCatalogSnapshotV1, ProductCatalogV1,
     };
     use sxb_types::Money;
 
@@ -4758,7 +6399,7 @@ mod tests {
         let catalog_json = product_catalog_json()?;
         let installed = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(0, &catalog_json),
+            &product_catalog_install_request(0, &catalog_json)?,
         ))?;
         let catalog_hash = installed["result"]["catalogStateHash"]
             .as_str()
@@ -4766,15 +6407,15 @@ mod tests {
         let empty_quotes = CommodityQuoteSnapshotV1::new(
             CommodityQuoteRegistryV1::empty().map_err(|error| error.to_string())?,
         );
-        let quote_json =
-            encode_commodity_quotes(&empty_quotes).map_err(|error| error.to_string())?;
+        let quote_snapshot =
+            encode_commodity_quotes_binary(&empty_quotes).map_err(|error| error.to_string())?;
         let quotes = response(&super::product_quotes::install_product_quotes(
             handle_id,
             &json!({
                 "expectedGeneration": generation,
                 "expectedSequence": 1,
                 "catalogStateHash": catalog_hash,
-                "quoteJson": quote_json,
+                "quoteSnapshot": quote_snapshot,
             })
             .to_string(),
         ))?;
@@ -5185,13 +6826,18 @@ mod tests {
         )?)?)
     }
 
-    fn product_catalog_install_request(sequence: u64, catalog_json: &str) -> String {
-        json!({
+    fn product_catalog_install_request(
+        sequence: u64,
+        catalog_json: &str,
+    ) -> Result<String, Box<dyn std::error::Error>> {
+        let catalog = decode_product_catalog(catalog_json)?;
+        let catalog_snapshot = encode_product_catalog_binary(catalog.catalog())?;
+        Ok(json!({
             "expectedGeneration": "0000000001",
             "expectedSequence": sequence,
-            "catalogJson": catalog_json
+            "catalogSnapshot": catalog_snapshot
         })
-        .to_string()
+        .to_string())
     }
 
     fn product_catalog_read_request(generation: &str, sequence: u64) -> String {
@@ -5200,6 +6846,18 @@ mod tests {
             "expectedSequence": sequence
         })
         .to_string()
+    }
+
+    fn read_product_catalog_snapshot(
+        handle_id: u64,
+        sequence: u64,
+    ) -> Result<ProductCatalogSnapshotV1, Box<dyn std::error::Error>> {
+        let read = response(&read_product_catalog(
+            handle_id,
+            &product_catalog_read_request("0000000001", sequence),
+        ))?;
+        let snapshot: Vec<u8> = serde_json::from_value(read["result"]["catalogSnapshot"].clone())?;
+        Ok(decode_product_catalog_binary(&snapshot)?)
     }
 
     fn product_index_replacement_request(sequence: u64) -> String {
@@ -5396,7 +7054,7 @@ mod tests {
 
         let mismatched_generation = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(0, &product_catalog_json()?).replacen(
+            &product_catalog_install_request(0, &product_catalog_json()?)?.replacen(
                 "0000000001",
                 "0000000002",
                 1,
@@ -5410,7 +7068,7 @@ mod tests {
 
         let mismatched_sequence = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(1, &product_catalog_json()?),
+            &product_catalog_install_request(1, &product_catalog_json()?)?,
         ))?;
         assert_eq!(
             mismatched_sequence["diagnosticCode"],
@@ -5419,17 +7077,20 @@ mod tests {
         assert_eq!(mismatched_sequence["sequence"], 0);
 
         let catalog_json = product_catalog_json()?;
-        let noncanonical = format!("{catalog_json}\n");
-        let rejected = response(&install_product_catalog(
-            handle_id,
-            &product_catalog_install_request(0, &noncanonical),
-        ))?;
+        let mut noncanonical_request: Value =
+            serde_json::from_str(&product_catalog_install_request(0, &catalog_json)?)?;
+        noncanonical_request["catalogSnapshot"]
+            .as_array_mut()
+            .ok_or("catalogSnapshot is missing")?
+            .push(Value::from(0));
+        let noncanonical = noncanonical_request.to_string();
+        let rejected = response(&install_product_catalog(handle_id, &noncanonical))?;
         assert_eq!(rejected["diagnosticCode"], "SXB-LIVE-PRODUCT-CATALOG");
         assert_eq!(rejected["sequence"], 0);
 
         let installed = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(0, &catalog_json),
+            &product_catalog_install_request(0, &catalog_json)?,
         ))?;
         assert_eq!(installed["status"], "PRODUCT_CATALOG_INSTALLED");
         assert_eq!(installed["sequence"], 1);
@@ -5466,7 +7127,7 @@ mod tests {
             |value| value.contains(&format!("\"state_hash\":\"{snapshot_runtime_hash}\""))
         ));
         assert_eq!(installed["result"]["changed"], true);
-        assert_eq!(installed["result"]["catalogJson"], catalog_json);
+        assert!(installed["result"].get("catalogJson").is_none());
         let catalog_hash = installed["result"]["catalogStateHash"]
             .as_str()
             .ok_or("catalogStateHash is missing")?
@@ -5475,7 +7136,7 @@ mod tests {
 
         let lost_response_retry = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(0, &catalog_json),
+            &product_catalog_install_request(0, &catalog_json)?,
         ))?;
         assert_eq!(lost_response_retry["status"], "UNCHANGED");
         assert_eq!(lost_response_retry["sequence"], 1);
@@ -5489,12 +7150,18 @@ mod tests {
         assert_eq!(read["status"], "PRODUCT_CATALOG");
         assert_eq!(read["sequence"], 1);
         assert_eq!(read["stateHash"], installed_state_hash);
-        assert_eq!(read["result"]["catalogJson"], catalog_json);
+        let read_snapshot: Vec<u8> =
+            serde_json::from_value(read["result"]["catalogSnapshot"].clone())?;
+        let read_catalog = decode_product_catalog_binary(&read_snapshot)?;
+        assert_eq!(
+            read_catalog.catalog(),
+            decode_product_catalog(&catalog_json)?.catalog()
+        );
         assert_eq!(read["result"]["catalogStateHash"], catalog_hash);
 
         let repeated = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(1, &catalog_json),
+            &product_catalog_install_request(1, &catalog_json)?,
         ))?;
         assert_eq!(repeated["status"], "UNCHANGED");
         assert_eq!(repeated["sequence"], 1);
@@ -5565,7 +7232,7 @@ mod tests {
             .to_owned();
         let installed = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(0, &product_catalog_json()?),
+            &product_catalog_install_request(0, &product_catalog_json()?)?,
         ))?;
         let installed_state_hash = installed["stateHash"]
             .as_str()
@@ -5593,10 +7260,7 @@ mod tests {
             |value| value.contains(&format!("\"state_hash\":\"{runtime_state_hash}\""))
         ));
         assert_eq!(replaced["result"]["changed"], true);
-        let catalog_json = replaced["result"]["catalogJson"]
-            .as_str()
-            .ok_or("replaced catalogJson is missing")?;
-        let catalog = decode_product_catalog(catalog_json)?;
+        let catalog = read_product_catalog_snapshot(handle_id, 2)?;
         assert_eq!(catalog.catalog().indices().len(), 2);
         assert_eq!(
             catalog
@@ -5646,7 +7310,7 @@ mod tests {
         let handle_id = handle(&initialized)?;
         let installed = response(&install_product_catalog(
             handle_id,
-            &product_catalog_install_request(0, &product_catalog_json()?),
+            &product_catalog_install_request(0, &product_catalog_json()?)?,
         ))?;
         let catalog_hash = installed["result"]["catalogStateHash"]
             .as_str()
@@ -5718,13 +7382,15 @@ mod tests {
         ))?;
         assert_eq!(day_zero["status"], "PRODUCT_CATALOG_UPDATED");
         assert_eq!(day_zero["sequence"], 1);
-        let day_zero_catalog: Value = serde_json::from_str(
-            day_zero["result"]["catalogJson"]
-                .as_str()
-                .ok_or("catalog")?,
-        )?;
-        assert_eq!(day_zero_catalog["commodities"][0]["firstSeenGameDay"], 0);
-        assert_eq!(day_zero_catalog["commodities"][0]["activeTradeGameDays"], 1);
+        let key = CommodityKeyV1::new("vanilla".to_owned(), "ore".to_owned())?;
+        let day_zero_catalog = read_product_catalog_snapshot(handle_id, 1)?;
+        let day_zero_record = day_zero_catalog
+            .catalog()
+            .registry()
+            .record(&key)
+            .ok_or("day zero commodity record is missing")?;
+        assert_eq!(day_zero_record.first_seen_game_day(), 0);
+        assert_eq!(day_zero_record.active_trade_game_days(), 1);
 
         let same_day = response(&observe_product_catalog(
             handle_id,
@@ -5739,9 +7405,13 @@ mod tests {
         ))?;
         assert_eq!(day_one["status"], "PRODUCT_CATALOG_UPDATED");
         assert_eq!(day_one["sequence"], 2);
-        let day_one_catalog: Value =
-            serde_json::from_str(day_one["result"]["catalogJson"].as_str().ok_or("catalog")?)?;
-        assert_eq!(day_one_catalog["commodities"][0]["activeTradeGameDays"], 2);
+        let day_one_catalog = read_product_catalog_snapshot(handle_id, 2)?;
+        let day_one_record = day_one_catalog
+            .catalog()
+            .registry()
+            .record(&key)
+            .ok_or("day one commodity record is missing")?;
+        assert_eq!(day_one_record.active_trade_game_days(), 2);
 
         let missing = response(&observe_product_catalog(
             handle_id,
@@ -5749,10 +7419,14 @@ mod tests {
         ))?;
         assert_eq!(missing["status"], "PRODUCT_CATALOG_UPDATED");
         assert_eq!(missing["sequence"], 3);
-        let missing_catalog: Value =
-            serde_json::from_str(missing["result"]["catalogJson"].as_str().ok_or("catalog")?)?;
-        assert_eq!(missing_catalog["commodities"][0]["state"], "SUSPENDED");
-        assert_eq!(missing_catalog["commodities"][0]["activeTradeGameDays"], 2);
+        let missing_catalog = read_product_catalog_snapshot(handle_id, 3)?;
+        let missing_record = missing_catalog
+            .catalog()
+            .registry()
+            .record(&key)
+            .ok_or("missing commodity record is missing")?;
+        assert_eq!(missing_record.state(), CommodityListingStateV1::Suspended);
+        assert_eq!(missing_record.active_trade_game_days(), 2);
 
         let policy_drift = response(&observe_product_catalog(
             handle_id,
@@ -5805,7 +7479,7 @@ mod tests {
             let handle_id = handle(&initialized)?;
             let rejected = response(&install_product_catalog(
                 handle_id,
-                &product_catalog_install_request(0, &product_catalog_json_for("third")?),
+                &product_catalog_install_request(0, &product_catalog_json_for("third")?)?,
             ))?;
             let closed = response(&close(handle_id))?;
             Ok((initialized, rejected, closed))

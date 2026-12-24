@@ -125,4 +125,3 @@ public final class ReadOnlyMarketQuoteV1 extends com.google.flatbuffers.Table {
       _quoteHash);
   }
 }
-

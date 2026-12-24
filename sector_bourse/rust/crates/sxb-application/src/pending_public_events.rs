@@ -8,7 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 
 use crate::game_observation_source_projection::encode_price_update_source_hash_v1;
 
@@ -524,6 +527,59 @@ impl PublicEventStoreV1 {
                 format!("public event snapshot JSON decoding failed: {failure}"),
             )
         })?;
+        let store = Self::decode_document(document)?;
+        let canonical = store.encode_snapshot()?;
+        if canonical != source {
+            return Err(error(
+                PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                "public event snapshot is not canonical",
+            ));
+        }
+        Ok(store)
+    }
+
+    /// 将公开事件集合编码为版本化强类型二进制快照。
+    pub fn encode_binary(&self) -> Result<Vec<u8>, PublicEventStoreErrorV1> {
+        let document = StoreDocument {
+            schema_version: PUBLIC_EVENT_STORE_SCHEMA_VERSION,
+            events: self
+                .facts
+                .values()
+                .cloned()
+                .map(EventDocument::from)
+                .collect(),
+            state_hash: self.state_hash.clone(),
+        };
+        encode_binary_snapshot(
+            BinarySnapshotKind::PublicEvents,
+            &document,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|failure| {
+            error(
+                PublicEventStoreErrorCodeV1::CanonicalHash,
+                format!("public event binary snapshot encoding failed: {failure}"),
+            )
+        })
+    }
+
+    /// 严格解码并校验版本化强类型二进制公开事件快照。
+    pub fn decode_binary(source: &[u8]) -> Result<Self, PublicEventStoreErrorV1> {
+        let document: StoreDocument = decode_binary_snapshot(
+            BinarySnapshotKind::PublicEvents,
+            source,
+            BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+        )
+        .map_err(|failure| {
+            error(
+                PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
+                format!("public event binary snapshot decoding failed: {failure}"),
+            )
+        })?;
+        Self::decode_document(document)
+    }
+
+    fn decode_document(document: StoreDocument) -> Result<Self, PublicEventStoreErrorV1> {
         if document.schema_version != PUBLIC_EVENT_STORE_SCHEMA_VERSION {
             return Err(error(
                 PublicEventStoreErrorCodeV1::UnsupportedSchemaVersion,
@@ -553,13 +609,6 @@ impl PublicEventStoreV1 {
             return Err(error(
                 PublicEventStoreErrorCodeV1::StateHashMismatch,
                 "public event snapshot stateHash does not match payload",
-            ));
-        }
-        let canonical = store.encode_snapshot()?;
-        if canonical != source {
-            return Err(error(
-                PublicEventStoreErrorCodeV1::NonCanonicalSnapshot,
-                "public event snapshot is not canonical",
             ));
         }
         Ok(store)

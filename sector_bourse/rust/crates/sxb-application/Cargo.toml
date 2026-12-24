@@ -17,6 +17,7 @@ sxb-market.workspace = true
 sxb-math.workspace = true
 sxb-orders.workspace = true
 sxb-positions.workspace = true
+sxb-protocol.workspace = true
 sxb-products = { path = "../sxb-products" }
 sxb-risk.workspace = true
 sxb-short.workspace = true

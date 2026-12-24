@@ -3,7 +3,10 @@
 //! 职责：解析 merged settings JSON 中已知显示字段并调用 `sxb-application` 归一策略。
 //! 边界：不读取活体句柄、文件、LunaLib、游戏 API、存档或业务账本。
 
-use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use serde::Deserialize;
+use serde::Serialize;
+#[cfg(test)]
 use serde_json::{Map, Value};
 use sxb_application::{
     resolve_terminal_display_settings, TerminalDisplaySettingsInputV1,
@@ -12,8 +15,17 @@ use sxb_application::{
 
 const SCHEMA_VERSION: u32 = 1;
 
+macro_rules! wire_table {
+    ($ty:path { $($field:ident: $value:expr),* $(,)? }) => {{
+        let mut output = <$ty>::default();
+        $(output.$field = $value;)*
+        output
+    }};
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[cfg(test)]
 struct ResolutionRequest {
     settings: Value,
 }
@@ -91,6 +103,129 @@ impl From<TerminalDisplaySettingsResolutionV1> for ResolutionResult {
     }
 }
 
+pub(crate) fn op_084_resolve_terminal_display_settings_wire_typed(
+    handle_id: u64,
+    request: &sxb_protocol::generated::sxb::protocol::SxbOp084ResolveTerminalDisplaySettingsRequestV1T,
+) -> Result<
+    crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess,
+    crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    if handle_id != 0 {
+        return Err(
+            crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request(
+                "operation 84 requires handleId 0",
+            ),
+        );
+    }
+    let Some(settings) = request.settings.as_deref() else {
+        return resolve_wire_result(ResolutionResult::invalid("SXB-DISPLAY-SETTINGS-REQUEST"));
+    };
+    let input = display_input_from_wire(settings);
+    resolve_wire_result(resolve_terminal_display_settings(&input).into())
+}
+
+pub(crate) fn display_input_from_wire(
+    settings: &sxb_protocol::generated::sxb::protocol::SxbTerminalDisplaySettingsInputV1T,
+) -> TerminalDisplaySettingsInputV1 {
+    TerminalDisplaySettingsInputV1 {
+        abbreviate_large_credit_amounts: settings
+            .has_abbreviate_large_credit_amounts
+            .then_some(settings.abbreviate_large_credit_amounts),
+        direction_color_convention: settings.direction_color_convention.clone(),
+        visible_order_limit: settings
+            .has_visible_order_limit
+            .then_some(settings.visible_order_limit),
+        visible_fill_limit: settings
+            .has_visible_fill_limit
+            .then_some(settings.visible_fill_limit),
+        visible_market_limit: settings
+            .has_visible_market_limit
+            .then_some(settings.visible_market_limit),
+        visible_industry_limit: settings
+            .has_visible_industry_limit
+            .then_some(settings.visible_industry_limit),
+        industry_names_per_market_limit: settings
+            .has_industry_names_per_market_limit
+            .then_some(settings.industry_names_per_market_limit),
+        show_economy_preview: settings
+            .has_show_economy_preview
+            .then_some(settings.show_economy_preview),
+        show_participant_attribution: settings
+            .has_show_participant_attribution
+            .then_some(settings.show_participant_attribution),
+        show_diagnostics_workspace: settings
+            .has_show_diagnostics_workspace
+            .then_some(settings.show_diagnostics_workspace),
+        initial_workspace: settings.initial_workspace.clone(),
+        ui_logging_enabled: settings
+            .has_ui_logging_enabled
+            .then_some(settings.ui_logging_enabled),
+        ui_logging_detailed: settings
+            .has_ui_logging_detailed
+            .then_some(settings.ui_logging_detailed),
+        developer_mode: settings
+            .has_developer_mode
+            .then_some(settings.developer_mode),
+        reduce_motion: settings.has_reduce_motion.then_some(settings.reduce_motion),
+    }
+}
+
+fn resolve_wire_result(
+    result: ResolutionResult,
+) -> Result<
+    crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess,
+    crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure,
+> {
+    let status =
+        crate::live_runtime_handle::live_protocol_dispatch::status_from_name(result.status)
+            .map_err(
+                crate::live_runtime_handle::live_protocol_dispatch::LiveDispatchFailure::request,
+            )?;
+    let settings = result.settings.map(|settings| {
+        Box::new(wire_table!(
+            sxb_protocol::generated::sxb::protocol::SxbTerminalDisplaySettingsPolicySettingsResultV1T {
+                abbreviate_large_credit_amounts: settings.abbreviate_large_credit_amounts,
+                direction_color_convention: Some(
+                    settings.direction_color_convention.to_owned(),
+                ),
+                visible_order_limit: settings.visible_order_limit,
+                visible_fill_limit: settings.visible_fill_limit,
+                visible_market_limit: settings.visible_market_limit,
+                visible_industry_limit: settings.visible_industry_limit,
+                industry_names_per_market_limit: settings.industry_names_per_market_limit,
+                show_economy_preview: settings.show_economy_preview,
+                show_participant_attribution: settings.show_participant_attribution,
+                show_diagnostics_workspace: settings.show_diagnostics_workspace,
+                initial_workspace: Some(settings.initial_workspace.to_owned()),
+                ui_logging_enabled: settings.ui_logging_enabled,
+                ui_logging_detailed: settings.ui_logging_detailed,
+                reduce_motion: settings.reduce_motion,
+            }
+        ))
+    });
+    let body = wire_table!(
+        sxb_protocol::generated::sxb::protocol::SxbOp084ResolveTerminalDisplaySettingsResultV1T {
+            settings: settings,
+            warnings: Some(result.warnings.into_iter().map(str::to_owned).collect(),),
+        }
+    );
+    Ok(
+        crate::live_runtime_handle::live_protocol_dispatch::TypedSuccess {
+            status,
+            diagnostic_code: result.diagnostic_code.map(str::to_owned),
+            diagnostic: None,
+            handle_id: None,
+            observation: None,
+            result:
+                sxb_protocol::OperationResultLowT::SxbOp084ResolveTerminalDisplaySettingsResultV1(
+                    Box::new(body),
+                ),
+            high_result: sxb_protocol::OperationResultHighT::NONE,
+        },
+    )
+}
+
+#[cfg(test)]
 pub(crate) fn resolve_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(ResolutionResult::invalid("SXB-DISPLAY-SETTINGS-CAPACITY"));
@@ -109,6 +244,7 @@ pub(crate) fn resolve_json(source: &str) -> String {
     serialize(resolve_terminal_display_settings(&input(display)).into())
 }
 
+#[cfg(test)]
 fn input(source: &Map<String, Value>) -> TerminalDisplaySettingsInputV1 {
     TerminalDisplaySettingsInputV1 {
         abbreviate_large_credit_amounts: boolean(source, "abbreviateLargeCreditAmounts"),
@@ -129,23 +265,34 @@ fn input(source: &Map<String, Value>) -> TerminalDisplaySettingsInputV1 {
     }
 }
 
+#[cfg(test)]
 fn boolean(source: &Map<String, Value>, key: &str) -> Option<bool> {
     source.get(key).and_then(Value::as_bool)
 }
 
+#[cfg(test)]
 fn integer(source: &Map<String, Value>, key: &str) -> Option<i64> {
     source.get(key).and_then(Value::as_i64)
 }
 
+#[cfg(test)]
 fn text(source: &Map<String, Value>, key: &str) -> Option<String> {
     source.get(key).and_then(Value::as_str).map(str::to_owned)
 }
 
+#[cfg(test)]
 fn serialize(result: ResolutionResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"settings\":null,\"warnings\":[],\"diagnosticCode\":\"SXB-DISPLAY-SETTINGS-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_terminal_display_settings_policy.rs
+#[path = "wire_generated/live_runtime_terminal_display_settings_policy.rs"]
+mod _sxb_wire_generated_live_runtime_terminal_display_settings_policy;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_terminal_display_settings_policy::*;
+// @sxb-wire-bindings-end live_runtime_terminal_display_settings_policy.rs
 
 #[cfg(test)]
 mod tests {

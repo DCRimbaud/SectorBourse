@@ -14,6 +14,10 @@
 //! 最近修改：2026-12-22 23:11:17 +08:00
 //! SXB-RUST-FILE-HEADER:END
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind,
+    BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+};
 use sxb_types::{Price, RatePpm};
 
 use super::{
@@ -37,6 +41,47 @@ pub fn decode_termination_price_record(
     let dto: PriceRecordDto = serde_json::from_str(source).map_err(|failure| {
         SettlementError::new(format!("price-record JSON decoding failed: {failure}"))
     })?;
+    let record = decode_price_record_dto(dto)?;
+    if encode_termination_price_record(&record)? != source {
+        return Err(SettlementError::new(
+            "termination price record is not canonical JSON",
+        ));
+    }
+    Ok(record)
+}
+
+/// 把终止价格记录编码为版本化二进制快照。
+pub fn encode_termination_price_record_binary(
+    record: &TerminationPriceRecordV1,
+) -> Result<Vec<u8>, SettlementError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::TerminationPriceRecord,
+        &PriceRecordDto::from(record),
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("price-record binary encoding failed: {failure}"))
+    })
+}
+
+/// 严格解码版本化二进制终止价格记录并复核样本、身份与记录哈希。
+pub fn decode_termination_price_record_binary(
+    source: &[u8],
+) -> Result<TerminationPriceRecordV1, SettlementError> {
+    let dto: PriceRecordDto = decode_binary_snapshot(
+        BinarySnapshotKind::TerminationPriceRecord,
+        source,
+        BINARY_SNAPSHOT_MAX_PAYLOAD_BYTES,
+    )
+    .map_err(|failure| {
+        SettlementError::new(format!("price-record binary decoding failed: {failure}"))
+    })?;
+    decode_price_record_dto(dto)
+}
+
+fn decode_price_record_dto(
+    dto: PriceRecordDto,
+) -> Result<TerminationPriceRecordV1, SettlementError> {
     if dto.termination_kind != "STOCK_DELIST" {
         return Err(SettlementError::new(
             "unsupported termination kind in price record",
@@ -89,11 +134,6 @@ pub fn decode_termination_price_record(
     if dto.record_hash != record.record_hash() {
         return Err(SettlementError::new(
             "termination price record hash mismatch",
-        ));
-    }
-    if encode_termination_price_record(&record)? != source {
-        return Err(SettlementError::new(
-            "termination price record is not canonical JSON",
         ));
     }
     Ok(record)

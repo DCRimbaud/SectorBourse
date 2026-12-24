@@ -1,10 +1,10 @@
 /*
  * 职责：在主线程只读扫描公共 EconomyAPI，把产品目录中已注册商品的逐市场供需价格和数量
- * 转换为 ABI26 商品报价观测请求体。
+ * 转换为生成 ABI034 typed 商品报价观测请求。
  * 边界与不变量：不读取基础价，不生成成交量，不保留 MarketAPI 引用；商品身份继续使用
  * sourceModId + commodityId，输出按商品和市场稳定排序。价格用四位小数原始单位的半远离零
  * 正数舍入，非有限值按缺失处理。
- * 失败语义：经济 API、目录摘要、市场价格或市场身份不可验证时拒绝整批观测，不用空集合或
+ * 失败语义：经济 API、目录哈希、市场价格或市场身份不可验证时拒绝整批观测，不用空集合或
  * 部分市场伪装完整扫描。
  * 已知风险：引擎价格是可成交模型参考价，不代表真实盘口深度或历史成交量；该适配器尚未
  * 接入正式 HISTORY 保存往返。
@@ -23,15 +23,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import org.apache.log4j.Logger;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
 import org.sectorbourse.adapters.starsector.StarsectorCampaignTime;
 import org.sectorbourse.adapters.starsector.observation.StarsectorStableIdentityV1;
+import sxb.protocol.SxbOp034ObserveProductQuotesRequestV1T;
+import sxb.protocol.SxbProductQuotesCommodityKeyDtoV1T;
+import sxb.protocol.SxbProductQuotesProductMarketQuoteDtoV1T;
 
 /** Starsector EconomyAPI 到商品公开报价观测请求的只读适配器。 */
 public final class StarsectorCommodityQuoteObservationAdapterV1 {
@@ -39,18 +39,18 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
       Logger.getLogger(StarsectorCommodityQuoteObservationAdapterV1.class);
 
   /**
-   * 扫描当前星区并返回严格报价观测请求体。
+   * 扫描当前星区并返回 typed 报价观测请求。
    *
    * @param sector 当前 Campaign 星区
-   * @param catalogJson 当前 canonical 产品目录
+   * @param catalogStateHash 当前 Rust 产品目录状态哈希
    * @param expectedGameDay Rust 权威游戏日
    * @param expectedTick Rust 权威 tick
-   * @return 包含 catalogStateHash 和 observations 的严格 JSON
+   * @return 包含 catalogStateHash 和 observations 的生成 ABI034 请求
    */
-  public String observe(
-      SectorAPI sector, String catalogJson, long expectedGameDay, long expectedTick) {
+  public SxbOp034ObserveProductQuotesRequestV1T observe(
+      SectorAPI sector, String catalogStateHash, long expectedGameDay, long expectedTick) {
     Objects.requireNonNull(sector, "sector");
-    Objects.requireNonNull(catalogJson, "catalogJson");
+    Objects.requireNonNull(catalogStateHash, "catalogStateHash");
     if (expectedGameDay < 0L || expectedTick < 0L) {
       throw new IllegalArgumentException("expected game time must be non-negative");
     }
@@ -66,7 +66,6 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
               + " rust="
               + expectedGameDay);
     }
-    CatalogUniverse universe = CatalogUniverse.parse(catalogJson);
     List<MarketAPI> markets = economy.getMarketsCopy();
     if (markets == null) {
       throw new IllegalStateException("EconomyAPI market enumeration is unavailable");
@@ -103,7 +102,7 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
             sourceMod == null
                 ? StarsectorStableIdentityV1.CORE_SOURCE_MOD_ID
                 : StarsectorStableIdentityV1.sourceModId(sourceMod.getId());
-        if (sourceModId == null || !universe.contains(sourceModId, commodityId)) {
+        if (sourceModId == null) {
           continue;
         }
         long supplyPriceRaw = fixed4(market.getSupplyPrice(commodityId, 1.0d, true));
@@ -128,24 +127,26 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
     }
     Collections.sort(rows, QuoteRow.ORDER);
     Set<String> identities = new HashSet<String>();
-    List<Map<String, Object>> observations = new ArrayList<Map<String, Object>>(rows.size());
+    SxbProductQuotesProductMarketQuoteDtoV1T[] observations =
+        new SxbProductQuotesProductMarketQuoteDtoV1T[rows.size()];
+    int observationIndex = 0;
     for (QuoteRow row : rows) {
       if (!identities.add(row.identity())) {
         throw new IllegalStateException("Commodity quote scan produced a duplicate identity");
       }
-      observations.add(row.toJson());
+      observations[observationIndex++] = row.toTyped();
     }
-    Map<String, Object> body = new LinkedHashMap<String, Object>();
-    body.put("catalogStateHash", universe.stateHash());
-    body.put("observations", observations);
+    SxbOp034ObserveProductQuotesRequestV1T request = new SxbOp034ObserveProductQuotesRequestV1T();
+    request.setCatalogStateHash(catalogStateHash);
+    request.setObservations(observations);
     LOG.info(
         "[SXB][PRODUCT] commodity quote observation prepared: day="
             + expectedGameDay
             + " tick="
             + expectedTick
             + " rows="
-            + observations.size());
-    return LiveRuntimeClientV1.JsonWrite.write(body);
+            + observations.length);
+    return request;
   }
 
   /**
@@ -180,54 +181,6 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
       }
     }
     return trimmed;
-  }
-
-  private static final class CatalogUniverse {
-    private final Set<String> keys;
-    private final String stateHash;
-
-    private CatalogUniverse(Set<String> keys, String stateHash) {
-      this.keys = keys;
-      this.stateHash = stateHash;
-    }
-
-    private static CatalogUniverse parse(String catalogJson) {
-      Map<String, Object> catalog = StrictJson.parseObject(catalogJson);
-      Object hash = catalog.get("stateHash");
-      Object values = catalog.get("commodities");
-      if (!(hash instanceof String) || !(values instanceof List)) {
-        throw new IllegalArgumentException("product catalog identity is malformed");
-      }
-      Set<String> keys = new HashSet<String>();
-      for (Object value : (List<?>) values) {
-        if (!(value instanceof Map)) {
-          throw new IllegalArgumentException("product catalog commodity is not an object");
-        }
-        Object keyValue = ((Map<?, ?>) value).get("key");
-        if (!(keyValue instanceof Map)) {
-          throw new IllegalArgumentException("product catalog commodity key is missing");
-        }
-        Object source = ((Map<?, ?>) keyValue).get("sourceModId");
-        Object commodity = ((Map<?, ?>) keyValue).get("commodityId");
-        if (!(source instanceof String) || !(commodity instanceof String)) {
-          throw new IllegalArgumentException("product catalog commodity identity is invalid");
-        }
-        keys.add(identity((String) source, (String) commodity));
-      }
-      return new CatalogUniverse(Collections.unmodifiableSet(keys), (String) hash);
-    }
-
-    private boolean contains(String sourceModId, String commodityId) {
-      return keys.contains(identity(sourceModId, commodityId));
-    }
-
-    private String stateHash() {
-      return stateHash;
-    }
-
-    private static String identity(String sourceModId, String commodityId) {
-      return sourceModId + '\u0000' + commodityId;
-    }
   }
 
   private static final class QuoteRow {
@@ -271,19 +224,22 @@ public final class StarsectorCommodityQuoteObservationAdapterV1 {
       return sourceModId + '\u0000' + commodityId + '\u0000' + marketId;
     }
 
-    private Map<String, Object> toJson() {
-      Map<String, Object> key = new LinkedHashMap<String, Object>();
-      key.put("sourceModId", sourceModId);
-      key.put("commodityId", commodityId);
-      Map<String, Object> value = new LinkedHashMap<String, Object>();
-      value.put("marketId", marketId);
-      value.put("key", key);
-      value.put("gameDay", Long.valueOf(gameDay));
-      value.put("tick", Long.valueOf(tick));
-      value.put("supplyPriceRaw", supplyPriceRaw);
-      value.put("demandPriceRaw", demandPriceRaw);
-      value.put("supplyUnits", Integer.valueOf(supplyUnits));
-      value.put("demandUnits", Integer.valueOf(demandUnits));
+    private SxbProductQuotesProductMarketQuoteDtoV1T toTyped() {
+      SxbProductQuotesCommodityKeyDtoV1T key = new SxbProductQuotesCommodityKeyDtoV1T();
+      key.setSourceModId(sourceModId);
+      key.setCommodityId(commodityId);
+      SxbProductQuotesProductMarketQuoteDtoV1T value =
+          new SxbProductQuotesProductMarketQuoteDtoV1T();
+      value.setMarketId(marketId);
+      value.setKey(key);
+      value.setGameDay(gameDay);
+      value.setTick(tick);
+      value.setHasSupplyPriceRaw(supplyPriceRaw != null);
+      value.setSupplyPriceRaw(supplyPriceRaw == null ? 0L : supplyPriceRaw.longValue());
+      value.setHasDemandPriceRaw(demandPriceRaw != null);
+      value.setDemandPriceRaw(demandPriceRaw == null ? 0L : demandPriceRaw.longValue());
+      value.setSupplyUnits(supplyUnits);
+      value.setDemandUnits(demandUnits);
       return value;
     }
   }

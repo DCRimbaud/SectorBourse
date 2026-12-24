@@ -138,6 +138,42 @@ impl From<ParticipantMarketDayPlanProjectionV1> for DayPlanView {
     }
 }
 
+fn prepare_typed(request: DayPlanRequest) -> DayPlanResponse {
+    let serialize = |value: DayPlanResponse| value;
+    let fact = ParticipantMarketDayPlanFactV1 {
+        generation_id: request.generation_id,
+        instrument_id: request.instrument_id,
+        day_id: request.day_id,
+        shares_outstanding_units: request.shares_outstanding_units,
+        previous_day_summary_hash: request.previous_day_summary_hash,
+        previous_context: request.previous_context.map(|context| {
+            ParticipantPreviousMarketContextFactV1 {
+                open_day_id: context.open_day_id,
+                instrument_state_version: context.instrument_state_version,
+                context_hash: context.context_hash,
+                state: ParticipantPreviousFlowStateFactV1 {
+                    state_version: context.state_version,
+                    retail_attention_ppm: context.retail_attention_ppm,
+                    retail_sentiment_ppm: context.retail_sentiment_ppm,
+                    institution_valuation_gap_ppm: context.institution_valuation_gap_ppm,
+                    faction_strategic_pressure_bps: context.faction_strategic_pressure_bps,
+                },
+            }
+        }),
+        event: request.event.map(|event| ParticipantMarketEventFactV1 {
+            attention_delta_ppm: event.attention_delta_ppm,
+            pressure_delta_bps: event.pressure_delta_bps,
+            faction_activation_ppm: event.faction_activation_ppm,
+            liquidity_reduction_ppm: event.liquidity_reduction_ppm,
+        }),
+    };
+    match prepare_participant_market_day_plan(&fact) {
+        Ok(plan) => serialize(DayPlanResponse::projected(plan.into())),
+        Err(error) => serialize(DayPlanResponse::invalid(diagnostic_code(error))),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn prepare_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(DayPlanResponse::invalid("SXB-PARTICIPANT-DAY-CAPACITY"));
@@ -185,11 +221,19 @@ fn diagnostic_code(error: ParticipantMarketDayPlanErrorV1) -> &'static str {
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize(response: DayPlanResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PARTICIPANT-DAY-SERIALIZE\",\"plan\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_market_day_plan.rs
+#[path = "wire_generated/live_runtime_participant_market_day_plan.rs"]
+mod _sxb_wire_generated_live_runtime_participant_market_day_plan;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_market_day_plan::*;
+// @sxb-wire-bindings-end live_runtime_participant_market_day_plan.rs
 
 #[cfg(test)]
 mod tests {

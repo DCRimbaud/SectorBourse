@@ -45,7 +45,7 @@ pub struct LiveMarketAdvanceReceiptV1 {
     to_day_id: u64,
     to_local_tick: u32,
     to_ledger_tick: u64,
-    result_json: String,
+    result_snapshot: Vec<u8>,
     result_hash: String,
 }
 
@@ -61,7 +61,7 @@ impl LiveMarketAdvanceReceiptV1 {
         to_day_id: u64,
         to_local_tick: u32,
         to_ledger_tick: u64,
-        result_json: String,
+        result_snapshot: Vec<u8>,
     ) -> Result<Self, LiveRuntimeError> {
         if request_id.is_empty() || !is_lower_hex_64(&request_hash) {
             return Err(failure(
@@ -69,7 +69,7 @@ impl LiveMarketAdvanceReceiptV1 {
                 "market advance receipt request identity is invalid",
             ));
         }
-        let result_hash = sha256_hex(result_json.as_bytes());
+        let result_hash = sha256_hex(&result_snapshot);
         let value = Self {
             request_id,
             request_hash,
@@ -79,7 +79,7 @@ impl LiveMarketAdvanceReceiptV1 {
             to_day_id,
             to_local_tick,
             to_ledger_tick,
-            result_json,
+            result_snapshot,
             result_hash,
         };
         value.validate()?;
@@ -114,10 +114,10 @@ impl LiveMarketAdvanceReceiptV1 {
         (self.to_day_id, self.to_local_tick, self.to_ledger_tick)
     }
 
-    /// 返回已提交结果 JSON。
+    /// 返回已提交结果二进制快照。
     #[must_use]
-    pub fn result_json(&self) -> &str {
-        &self.result_json
+    pub fn result_snapshot(&self) -> &[u8] {
+        &self.result_snapshot
     }
 
     /// 返回结果载荷哈希。
@@ -130,11 +130,9 @@ impl LiveMarketAdvanceReceiptV1 {
     pub fn validate(&self) -> Result<(), LiveRuntimeError> {
         if !is_lower_hex_64(&self.request_hash)
             || !is_lower_hex_64(&self.result_hash)
-            || self.result_hash != sha256_hex(self.result_json.as_bytes())
-            || serde_json::from_str::<serde_json::Value>(&self.result_json)
-                .ok()
-                .and_then(|value| value.as_object().cloned())
-                .is_none()
+            || self.result_snapshot.len() < 44
+            || !self.result_snapshot.starts_with(b"SXBS")
+            || self.result_hash != sha256_hex(&self.result_snapshot)
             || (self.to_day_id, self.to_local_tick, self.to_ledger_tick)
                 < (
                     self.from_day_id,

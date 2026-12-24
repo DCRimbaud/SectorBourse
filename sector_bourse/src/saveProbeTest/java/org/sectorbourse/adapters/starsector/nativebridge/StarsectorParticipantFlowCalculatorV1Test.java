@@ -1,12 +1,12 @@
 /*
- * 职责：验证 ABI95 请求编码、流指标还原、哈希闭合、事件差异和畸形响应拒绝。
- * 边界：使用假原生响应和纯值合约，不加载 DLL、不读取游戏或正式存档。
+ * 职责：验证 ABI95 生成 typed 请求、流指标还原、哈希闭合和失败边界。
+ * 边界：使用假 typed 响应和纯值合约，不加载 DLL、不读取游戏或正式存档。
  */
 package org.sectorbourse.adapters.starsector.nativebridge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -23,11 +23,19 @@ import org.sectorbourse.contracts.participant.ParticipantFlowPolicyV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowProjectionV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowRequestV1;
 import org.sectorbourse.contracts.participant.ParticipantFlowStateV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbOp095ProjectParticipantFlowRequestV1T;
+import sxb.protocol.SxbOp095ProjectParticipantFlowResultV1T;
+import sxb.protocol.SxbParticipantFlowEngineMetricsViewV1T;
 
 class StarsectorParticipantFlowCalculatorV1Test {
   @Test
-  void serializesRawFlowFactsAndClosesBaselineHashes() {
-    AtomicReference<String> captured = new AtomicReference<String>();
+  void serializesTypedFlowFactsAndClosesBaselineHashes() {
+    AtomicReference<SxbOp095ProjectParticipantFlowRequestV1T> captured =
+        new AtomicReference<SxbOp095ProjectParticipantFlowRequestV1T>();
     StarsectorParticipantFlowCalculatorV1 port =
         new StarsectorParticipantFlowCalculatorV1(
             request -> {
@@ -37,14 +45,13 @@ class StarsectorParticipantFlowCalculatorV1Test {
 
     ParticipantFlowProjectionV1 projection = port.project(request(Optional.empty()));
 
-    assertTrue(captured.get().contains("\"instrumentId\":\"stock-001\""));
-    assertTrue(captured.get().contains("\"retailParticipationPpm\":300000"));
-    assertTrue(
-        captured
-            .get()
-            .contains(
-                "\"policyHash\":\"02e6479b5a6bb2235adff698a8fd4c096886a41dd5a0673dc64e6a3d417b0ea3\""));
-    assertTrue(captured.get().contains("\"event\":null"));
+    SxbOp095ProjectParticipantFlowRequestV1T request = captured.get();
+    assertEquals("stock-001", request.getOpen().getInstrumentId());
+    assertEquals(300_000L, request.getOpen().getRetailParticipationPpm());
+    assertEquals(
+        "02e6479b5a6bb2235adff698a8fd4c096886a41dd5a0673dc64e6a3d417b0ea3",
+        request.getPolicy().getPolicyHash());
+    assertNull(request.getEvent());
     assertEquals(179_316L, projection.observation().retailFlowPpm().ppm());
     assertEquals(23_957L, projection.observation().institutionFlowPpm().ppm());
     assertEquals(0L, projection.observation().factionFlowPpm().ppm());
@@ -62,7 +69,7 @@ class StarsectorParticipantFlowCalculatorV1Test {
     assertEquals(
         "5d53cb6d051164164ad9f64e2510dbe018ded5a3e97021e6374376704260e1ca",
         projection.liquidityInput().inputHash());
-    assertEquals(95, SectorBourseNativeBridge.LIVE_OPERATION_PROJECT_PARTICIPANT_FLOW);
+    assertEquals(95, LiveOperation.PROJECT_PARTICIPANT_FLOW);
   }
 
   @Test
@@ -96,38 +103,51 @@ class StarsectorParticipantFlowCalculatorV1Test {
   }
 
   @Test
-  void propagatesDomainAndOverflowFailuresAndRejectsMalformedResponses() {
+  void propagatesTypedDomainAndOverflowFailuresAndRejectsMissingMetrics() {
     ParticipantFlowRequestV1 request = request(Optional.empty());
+    ResponseEnvelopeV1T invalid =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.PROJECT_PARTICIPANT_FLOW,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp095ProjectParticipantFlowResultV1T());
+    invalid.setDiagnosticCode("SXB-PARTICIPANT-FLOW-INPUT");
     IllegalArgumentException diagnostic =
         assertThrows(
             IllegalArgumentException.class,
-            () ->
-                StarsectorParticipantFlowCalculatorV1.parseResponse(
-                    request,
-                    "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                        + "\"diagnosticCode\":\"SXB-PARTICIPANT-FLOW-INPUT\",\"metrics\":null}"));
+            () -> StarsectorParticipantFlowCalculatorV1.parseResponse(request, invalid));
     assertEquals("SXB-PARTICIPANT-FLOW-INPUT", diagnostic.getMessage());
+
+    ResponseEnvelopeV1T overflow =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.PROJECT_PARTICIPANT_FLOW,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp095ProjectParticipantFlowResultV1T());
+    overflow.setDiagnosticCode("SXB-PARTICIPANT-FLOW-OVERFLOW");
     assertThrows(
         ArithmeticException.class,
-        () ->
-            StarsectorParticipantFlowCalculatorV1.parseResponse(
-                request,
-                "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                    + "\"diagnosticCode\":\"SXB-PARTICIPANT-FLOW-OVERFLOW\","
-                    + "\"metrics\":null}"));
+        () -> StarsectorParticipantFlowCalculatorV1.parseResponse(request, overflow));
+
+    ResponseEnvelopeV1T missingMetrics =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.PROJECT_PARTICIPANT_FLOW,
+            LiveStatus.PROJECTED,
+            null,
+            new SxbOp095ProjectParticipantFlowResultV1T());
     assertThrows(
         IllegalStateException.class,
-        () ->
-            StarsectorParticipantFlowCalculatorV1.parseResponse(
-                request,
-                baselineResponse().replace("\"metrics\":", "\"extra\":true,\"metrics\":")));
+        () -> StarsectorParticipantFlowCalculatorV1.parseResponse(request, missingMetrics));
+
+    ResponseEnvelopeV1T invalidMetric = baselineResponse();
+    invalidMetric
+        .getResult()
+        .asSxbOp095ProjectParticipantFlowResultV1()
+        .getMetrics()
+        .setRetailParticipationPpm(1_000_001L);
     assertThrows(
         IllegalStateException.class,
-        () ->
-            StarsectorParticipantFlowCalculatorV1.parseResponse(
-                request,
-                baselineResponse()
-                    .replace("\"flowPressureBps\":993", "\"flowPressureBps\":\"993\"")));
+        () -> StarsectorParticipantFlowCalculatorV1.parseResponse(request, invalidMetric));
   }
 
   private static ParticipantFlowRequestV1 request(Optional<ParticipantEventInputV1> event) {
@@ -236,35 +256,32 @@ class StarsectorParticipantFlowCalculatorV1Test {
         RatePpm.ofUnitInterval(250_000L));
   }
 
-  private static String baselineResponse() {
-    return response(0, 600_629, 91_852);
+  private static ResponseEnvelopeV1T baselineResponse() {
+    return response(0L, 600_629L, 91_852L);
   }
 
-  private static String activeResponse() {
-    return response(876, 650_629, 92_083);
+  private static ResponseEnvelopeV1T activeResponse() {
+    return response(876L, 650_629L, 92_083L);
   }
 
-  private static String response(long factionFlow, long attention, long stress) {
-    return "{"
-        + "\"schemaVersion\":1,\"status\":\"PROJECTED\",\"diagnosticCode\":null,"
-        + "\"metrics\":{"
-        + "\"retailFlowPpm\":179316,\"institutionFlowPpm\":23957,"
-        + "\"factionFlowPpm\":"
-        + factionFlow
-        + ",\"retailParticipationPpm\":308965,"
-        + "\"institutionParticipationPpm\":401197,"
-        + "\"factionParticipationPpm\":"
-        + (factionFlow == 0L ? 100000L : 100043L)
-        + ",\"flowPressureBps\":"
-        + (factionFlow == 0L ? 993L : 10996L)
-        + ",\"attentionPpm\":"
-        + attention
-        + ",\"liquidityStressPpm\":"
-        + stress
-        + ",\"coverageId\":\"coverage-5e321f033676-2\","
-        + "\"eventInputCount\":"
-        + (factionFlow == 0L ? 0 : 1)
-        + "}}";
+  private static ResponseEnvelopeV1T response(long factionFlow, long attention, long stress) {
+    boolean active = factionFlow != 0L;
+    SxbParticipantFlowEngineMetricsViewV1T metrics = new SxbParticipantFlowEngineMetricsViewV1T();
+    metrics.setRetailFlowPpm(179_316L);
+    metrics.setInstitutionFlowPpm(23_957L);
+    metrics.setFactionFlowPpm(factionFlow);
+    metrics.setRetailParticipationPpm(308_965L);
+    metrics.setInstitutionParticipationPpm(401_197L);
+    metrics.setFactionParticipationPpm(active ? 100_043L : 100_000L);
+    metrics.setFlowPressureBps(active ? 10_996L : 993L);
+    metrics.setAttentionPpm(attention);
+    metrics.setLiquidityStressPpm(stress);
+    metrics.setCoverageId("coverage-5e321f033676-2");
+    metrics.setEventInputCount(active ? 1L : 0L);
+    SxbOp095ProjectParticipantFlowResultV1T result = new SxbOp095ProjectParticipantFlowResultV1T();
+    result.setMetrics(metrics);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.PROJECT_PARTICIPANT_FLOW, LiveStatus.PROJECTED, null, result);
   }
 
   private static String repeat(char value) {

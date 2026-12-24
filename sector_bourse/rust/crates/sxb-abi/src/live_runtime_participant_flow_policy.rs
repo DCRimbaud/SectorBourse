@@ -96,6 +96,14 @@ impl From<ParticipantFlowPolicyProjectionV1> for PolicyView {
     }
 }
 
+fn default_typed(_request: DefaultPolicyRequest) -> DefaultPolicyResponse {
+    match default_participant_flow_policy() {
+        Ok(policy) => DefaultPolicyResponse::resolved(policy.into()),
+        Err(error) => DefaultPolicyResponse::invalid(diagnostic_code(error)),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn default_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(DefaultPolicyResponse::invalid(
@@ -122,11 +130,19 @@ fn diagnostic_code(error: ParticipantFlowPolicyErrorV1) -> &'static str {
     error.diagnostic_code()
 }
 
+#[cfg(test)]
 fn serialize(response: DefaultPolicyResponse) -> String {
     serde_json::to_string(&response).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"diagnosticCode\":\"SXB-PARTICIPANT-FLOW-POLICY-SERIALIZE\",\"policy\":null}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_participant_flow_policy.rs
+#[path = "wire_generated/live_runtime_participant_flow_policy.rs"]
+mod _sxb_wire_generated_live_runtime_participant_flow_policy;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_participant_flow_policy::*;
+// @sxb-wire-bindings-end live_runtime_participant_flow_policy.rs
 
 #[cfg(test)]
 mod tests {

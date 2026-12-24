@@ -23,6 +23,18 @@ struct ConventionResult {
     diagnostic_code: Option<&'static str>,
 }
 
+fn parse_convention_typed(request: ConventionRequest) -> ConventionResult {
+    let serialize = |value: ConventionResult| value;
+    let convention = PriceDirectionColorConventionV1::from_setting(request.value.as_deref());
+    serialize(ConventionResult {
+        schema_version: SCHEMA_VERSION,
+        status: "PARSED",
+        convention: convention.persisted_name(),
+        diagnostic_code: None,
+    })
+}
+
+#[cfg(test)]
 pub(crate) fn parse_convention_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return invalid_json();
@@ -40,6 +52,7 @@ pub(crate) fn parse_convention_json(source: &str) -> String {
     })
 }
 
+#[cfg(test)]
 fn invalid_json() -> String {
     serialize(ConventionResult {
         schema_version: SCHEMA_VERSION,
@@ -49,11 +62,19 @@ fn invalid_json() -> String {
     })
 }
 
+#[cfg(test)]
 fn serialize(result: ConventionResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"convention\":\"\",\"diagnosticCode\":\"SXB-COLOR-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_price_direction_color.rs
+#[path = "wire_generated/live_runtime_price_direction_color.rs"]
+mod _sxb_wire_generated_live_runtime_price_direction_color;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_price_direction_color::*;
+// @sxb-wire-bindings-end live_runtime_price_direction_color.rs
 
 #[cfg(test)]
 mod tests {

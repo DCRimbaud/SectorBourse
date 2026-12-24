@@ -69,6 +69,60 @@ impl CandidateResult {
     }
 }
 
+fn project_typed(request: CandidateRequest) -> CandidateResult {
+    let serialize = |value: CandidateResult| value;
+    let catalog = request
+        .catalog_entries
+        .into_iter()
+        .map(|entry| CompanyCandidateCatalogEntryV1 {
+            company_id: entry.company_id,
+            profile_id: entry.profile_id,
+            source_mod_id: entry.source_mod_id,
+            faction_id: entry.faction_id,
+            category_id: entry.category_id,
+            runtime_state: entry.runtime_state,
+        })
+        .collect::<Vec<_>>();
+    let mut identities = Vec::with_capacity(request.identities.len());
+    for identity in request.identities {
+        let aggregation_kind = match identity.aggregation_kind.as_str() {
+            "FACTION_SECTOR_CONSORTIUM" => {
+                CompanyIdentityAggregationKindV1::FactionSectorConsortium
+            }
+            "INDEPENDENT_MARKET_COMPANY" => {
+                CompanyIdentityAggregationKindV1::IndependentMarketCompany
+            }
+            "CATALOG_PORTABLE_COMPANY" => CompanyIdentityAggregationKindV1::CatalogPortableCompany,
+            _ => return serialize(CandidateResult::invalid("SXB-CANDIDATE-AGGREGATION")),
+        };
+        identities.push(CompanyCandidateIdentityV1 {
+            company_id: identity.company_id,
+            aggregation_kind,
+            faction_id: identity.faction_id,
+            normalized_sector: identity.normalized_sector,
+            independent_market_id: identity.independent_market_id,
+            catalog_origin: identity
+                .catalog_origin
+                .map(|origin| CompanyCatalogOriginV1 {
+                    source_mod_id: origin.source_mod_id,
+                    faction_id: origin.faction_id,
+                    category_id: origin.category_id,
+                    profile_id: origin.profile_id,
+                }),
+        });
+    }
+    match company_catalog_candidates(&catalog, &identities) {
+        Ok(company_ids) => serialize(CandidateResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            company_ids,
+            diagnostic_code: None,
+        }),
+        Err(error) => serialize(CandidateResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(CandidateResult::invalid("SXB-CANDIDATE-CAPACITY"));
@@ -128,11 +182,19 @@ pub(crate) fn project_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: CandidateResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"companyIds\":[],\"diagnosticCode\":\"SXB-CANDIDATE-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_company_catalog_candidate.rs
+#[path = "wire_generated/live_runtime_company_catalog_candidate.rs"]
+mod _sxb_wire_generated_live_runtime_company_catalog_candidate;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_catalog_candidate::*;
+// @sxb-wire-bindings-end live_runtime_company_catalog_candidate.rs
 
 #[cfg(test)]
 mod tests {

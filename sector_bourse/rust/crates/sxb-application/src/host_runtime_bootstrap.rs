@@ -30,19 +30,19 @@ use crate::runtime_composition_identity::{
 };
 use crate::{LiveMarketSideDomainStateV1, LiveMarketStateV1};
 use serde::Deserialize;
-use serde_json::value::RawValue;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Display, Formatter};
 use sxb_canonical::CanonicalWriter;
 use sxb_corporate::{
-    decode_company_catalog, decode_company_day_snapshot, decode_company_lifecycle_snapshot,
-    decode_dividend_runtime_snapshot, CompanyDayDomainV1, CompanyDayMutationStatusV1,
-    CompanyDaySnapshotV1, CompanyLifecyclePolicyV1, CompanyMarketObservationV1,
-    CompanyMarketOwnership, CompanyMarketVisibility, CompanyObservationBatchV1, CompanyScanStatus,
-    DividendRuntimeOwnerV1, IndustryDisruptionFacilityEvidenceV1, ShutdownBaselineObservationV1,
+    decode_company_catalog_binary, decode_company_day_snapshot_binary,
+    decode_company_lifecycle_snapshot_binary, decode_dividend_runtime_snapshot_binary,
+    CompanyDayDomainV1, CompanyDayMutationStatusV1, CompanyDaySnapshotV1, CompanyLifecyclePolicyV1,
+    CompanyMarketObservationV1, CompanyMarketOwnership, CompanyMarketVisibility,
+    CompanyObservationBatchV1, CompanyScanStatus, DividendRuntimeOwnerV1,
+    IndustryDisruptionFacilityEvidenceV1, ShutdownBaselineObservationV1,
 };
 use sxb_funds::{
-    decode_fund_runtime_snapshot, FundCalendarPolicyV1, FundDefinitionV1, FundFeePolicyV1,
+    decode_fund_runtime_snapshot_binary, FundCalendarPolicyV1, FundDefinitionV1, FundFeePolicyV1,
     FundQuotaPolicyV1, FundRuntimeOwnerV1,
 };
 use sxb_market::{
@@ -57,13 +57,13 @@ use sxb_market::{
 };
 use sxb_orders::{OrderReservationPolicyV1, PositionLotV1};
 use sxb_products::{
-    decode_commodity_quotes, decode_product_catalog, CommodityKeyV1, CommodityListingPolicyV1,
-    CommodityMarketQuoteV1, CommodityQuoteRegistryV1, CommodityQuoteSnapshotV1,
-    ExchangeVenuePolicyV1, IndexComponentV1, IndexDefinitionV1, IndexKindV1,
-    ProductCatalogSnapshotV1, ProductCatalogV1,
+    decode_commodity_quotes_binary, decode_product_catalog_binary, CommodityKeyV1,
+    CommodityListingPolicyV1, CommodityMarketQuoteV1, CommodityQuoteRegistryV1,
+    CommodityQuoteSnapshotV1, ExchangeVenuePolicyV1, IndexComponentV1, IndexDefinitionV1,
+    IndexKindV1, ProductCatalogSnapshotV1, ProductCatalogV1,
 };
 use sxb_settlement::{
-    decode_termination_event_snapshot, decode_termination_store_snapshot,
+    decode_termination_event_snapshot_binary, decode_termination_store_snapshot_binary,
     TerminationEventSnapshotV1, TerminationStoreSnapshotV1,
 };
 use sxb_types::{GenerationId, Money, Price, Quantity, RateBps, RatePpm};
@@ -206,7 +206,7 @@ struct BootstrapRequestDto {
     #[serde(default)]
     side_domains: SideDomainsDto,
     #[serde(default)]
-    campaign_start_configuration: Option<Box<RawValue>>,
+    campaign_start_configuration_snapshot: Option<Vec<u8>>,
 }
 
 #[derive(Deserialize)]
@@ -402,25 +402,25 @@ struct PositionSeedDto {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SideDomainsDto {
     #[serde(default)]
-    product_catalog_json: Option<String>,
+    product_catalog_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    product_quote_json: Option<String>,
+    product_quote_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    fund_runtime_json: Option<String>,
+    fund_runtime_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    dividend_runtime_json: Option<String>,
+    dividend_runtime_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    company_catalog_json: Option<String>,
+    company_catalog_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    company_day_json: Option<String>,
+    company_day_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    company_lifecycle_json: Option<String>,
+    company_lifecycle_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    termination_events_json: Option<String>,
+    termination_events_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    termination_store_json: Option<String>,
+    termination_store_snapshot: Option<Vec<u8>>,
     #[serde(default)]
-    industry_disruption_json: Option<String>,
+    industry_disruption_snapshot: Option<Vec<u8>>,
     #[serde(default)]
     company_day_initialization: Option<CompanyDayInitializationDto>,
     #[serde(default)]
@@ -437,7 +437,7 @@ struct SideDomainsDto {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CompanyDayInitializationDto {
-    catalog_json: String,
+    catalog_snapshot: Vec<u8>,
     batch: CompanyObservationBatchDto,
     policy: CompanyLifecyclePolicyDto,
     game_day: u64,
@@ -669,6 +669,34 @@ pub fn decode_host_runtime_bootstrap_json(
     }
 }
 
+/// 解码生成 FlatBuffers 请求并构造可发布的完整 stock live runtime。
+pub fn decode_host_runtime_bootstrap_protocol(
+    source: &sxb_protocol::generated::sxb::protocol::SxbOp114BootstrapHostRuntimeRequestV1T,
+) -> Result<HostRuntimeBootstrapResultV1, HostRuntimeBootstrapErrorV1> {
+    let mut dto =
+        sxb_protocol::generated::sxb::protocol::SxbHostRuntimeBootstrapBootstrapRequestDtoV1T::default();
+    dto.schema_version = source.schema_version;
+    dto.runtime_id = source.runtime_id.clone();
+    dto.generation = source.generation.clone();
+    dto.day_id = source.day_id;
+    dto.tick = source.tick;
+    dto.ticks_per_day = source.ticks_per_day;
+    dto.max_active_orders = source.max_active_orders;
+    dto.primary_instrument_id = source.primary_instrument_id.clone();
+    dto.reservation_policy = source.reservation_policy.clone();
+    dto.impact_policy = source.impact_policy.clone();
+    dto.market_configuration = source.market_configuration.clone();
+    dto.markets = source.markets.clone();
+    dto.first_day_observation = source.first_day_observation.clone();
+    dto.accounts = source.accounts.clone();
+    dto.side_domains = source.side_domains.clone();
+    dto.campaign_start_configuration_snapshot =
+        source.campaign_start_configuration_snapshot.clone();
+    let request = decode_sxb_host_runtime_bootstrap_bootstrap_request_dto(&dto)
+        .map_err(|detail| error(HostRuntimeBootstrapErrorCodeV1::InvalidRequest, detail))?;
+    evaluate(request)
+}
+
 fn evaluate(
     request: BootstrapRequestDto,
 ) -> Result<HostRuntimeBootstrapResultV1, HostRuntimeBootstrapErrorV1> {
@@ -688,7 +716,7 @@ fn evaluate(
         first_day_observation,
         accounts: account_inputs,
         side_domains: side_domain_input,
-        campaign_start_configuration: campaign_start_configuration_input,
+        campaign_start_configuration_snapshot: campaign_start_configuration_input,
     } = request;
     if schema_version != BOOTSTRAP_SCHEMA_VERSION {
         return Err(error(
@@ -737,7 +765,7 @@ fn evaluate(
     }
     let campaign_start_configuration = campaign_start_configuration_input
         .map(|source| {
-            CampaignStartConfigurationV1::decode_json(source.get()).map_err(|failure| {
+            CampaignStartConfigurationV1::decode_binary(&source).map_err(|failure| {
                 error(
                     HostRuntimeBootstrapErrorCodeV1::InvalidRequest,
                     format!("campaignStartConfiguration: {failure}"),
@@ -1101,7 +1129,7 @@ fn evaluate(
     let runtime = LiveCashStockRuntimeV1::initialize(config, market_state.view())
         .map_err(map_runtime_error)?;
     runtime
-        .encode_canonical_snapshot()
+        .encode_binary_snapshot()
         .map_err(map_runtime_error)?;
     let runtime_state_hash = runtime
         .capture_snapshot()
@@ -1711,7 +1739,7 @@ impl LegacyTestBootstrapRequestDto {
             first_day_observation: FirstDayObservationDto { day_id, lanes },
             accounts,
             side_domains: SideDomainsDto::default(),
-            campaign_start_configuration: None,
+            campaign_start_configuration_snapshot: None,
         }
     }
 }
@@ -1723,16 +1751,16 @@ fn decode_side_domains(
     market_clock: &MarketSessionClockV1,
 ) -> Result<DecodedSideDomains, HostRuntimeBootstrapErrorV1> {
     let SideDomainsDto {
-        product_catalog_json,
-        product_quote_json,
-        fund_runtime_json,
-        dividend_runtime_json,
-        company_catalog_json,
-        company_day_json,
-        company_lifecycle_json,
-        termination_events_json,
-        termination_store_json,
-        industry_disruption_json,
+        product_catalog_snapshot,
+        product_quote_snapshot,
+        fund_runtime_snapshot,
+        dividend_runtime_snapshot,
+        company_catalog_snapshot,
+        company_day_snapshot,
+        company_lifecycle_snapshot,
+        termination_events_snapshot,
+        termination_store_snapshot,
+        industry_disruption_snapshot,
         company_day_initialization,
         product_catalog_initialization,
         product_quotes_initialization,
@@ -1740,74 +1768,75 @@ fn decode_side_domains(
         dividend_runtime_initialization,
     } = domains;
 
-    if industry_disruption_json.is_some() {
+    if industry_disruption_snapshot.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomain,
-            "standalone industryDisruptionJson is unsupported; submit it inside companyDayJson",
+            "standalone industryDisruptionSnapshot is unsupported; submit it inside companyDaySnapshot",
         ));
     }
-    let has_company_snapshot = company_day_json.is_some() || company_lifecycle_json.is_some();
+    let has_company_snapshot =
+        company_day_snapshot.is_some() || company_lifecycle_snapshot.is_some();
     let has_company_initialization = company_day_initialization.is_some();
     if has_company_snapshot && has_company_initialization {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "companyDayInitialization cannot be combined with companyDayJson or companyLifecycleJson",
+            "companyDayInitialization cannot be combined with companyDaySnapshot or companyLifecycleSnapshot",
         ));
     }
-    if has_company_initialization && company_catalog_json.is_some() {
+    if has_company_initialization && company_catalog_snapshot.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "companyDayInitialization carries its own catalogJson and cannot be paired with companyCatalogJson",
+            "companyDayInitialization carries its own catalog and cannot be paired with companyCatalogSnapshot",
         ));
     }
-    if !has_company_initialization && company_catalog_json.is_some() != has_company_snapshot {
+    if !has_company_initialization && company_catalog_snapshot.is_some() != has_company_snapshot {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "companyCatalogJson must be paired with companyDayJson or companyLifecycleJson",
+            "companyCatalogSnapshot must be paired with companyDaySnapshot or companyLifecycleSnapshot",
         ));
     }
     let has_company_input = has_company_snapshot || has_company_initialization;
-    if termination_events_json.is_some() != termination_store_json.is_some() {
+    if termination_events_snapshot.is_some() != termination_store_snapshot.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "terminationEventsJson and terminationStoreJson must be paired",
+            "terminationEventsSnapshot and terminationStoreSnapshot must be paired",
         ));
     }
-    if termination_events_json.is_some() && !has_company_input {
+    if termination_events_snapshot.is_some() && !has_company_input {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
             "termination side domains require company day or legacy lifecycle and company catalog",
         ));
     }
-    if product_catalog_json.is_some() && product_catalog_initialization.is_some() {
+    if product_catalog_snapshot.is_some() && product_catalog_initialization.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "productCatalogJson and productCatalogInitialization must be mutually exclusive",
+            "productCatalogSnapshot and productCatalogInitialization must be mutually exclusive",
         ));
     }
-    if product_quote_json.is_some() && product_quotes_initialization.is_some() {
+    if product_quote_snapshot.is_some() && product_quotes_initialization.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "productQuoteJson and productQuotesInitialization must be mutually exclusive",
+            "productQuoteSnapshot and productQuotesInitialization must be mutually exclusive",
         ));
     }
-    if fund_runtime_json.is_some() && fund_runtime_initialization.is_some() {
+    if fund_runtime_snapshot.is_some() && fund_runtime_initialization.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "fundRuntimeJson and fundRuntimeInitialization must be mutually exclusive",
+            "fundRuntimeSnapshot and fundRuntimeInitialization must be mutually exclusive",
         ));
     }
-    if dividend_runtime_json.is_some() && dividend_runtime_initialization.is_some() {
+    if dividend_runtime_snapshot.is_some() && dividend_runtime_initialization.is_some() {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-            "dividendRuntimeJson and dividendRuntimeInitialization must be mutually exclusive",
+            "dividendRuntimeSnapshot and dividendRuntimeInitialization must be mutually exclusive",
         ));
     }
     let has_product_catalog =
-        product_catalog_json.is_some() || product_catalog_initialization.is_some();
+        product_catalog_snapshot.is_some() || product_catalog_initialization.is_some();
     let has_product_quotes =
-        product_quote_json.is_some() || product_quotes_initialization.is_some();
-    let has_fund = fund_runtime_json.is_some() || fund_runtime_initialization.is_some();
+        product_quote_snapshot.is_some() || product_quotes_initialization.is_some();
+    let has_fund = fund_runtime_snapshot.is_some() || fund_runtime_initialization.is_some();
     if (has_product_quotes || has_fund) && !has_product_catalog {
         return Err(error(
             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
@@ -1821,13 +1850,15 @@ fn decode_side_domains(
         ));
     }
 
-    let product_catalog = match (product_catalog_json, product_catalog_initialization) {
-        (Some(source), None) => Some(decode_product_catalog(&source).map_err(|failure| {
-            error(
-                HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                format!("productCatalogJson: {failure}"),
-            )
-        })?),
+    let product_catalog = match (product_catalog_snapshot, product_catalog_initialization) {
+        (Some(source), None) => {
+            Some(decode_product_catalog_binary(&source).map_err(|failure| {
+                error(
+                    HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                    format!("productCatalogSnapshot: {failure}"),
+                )
+            })?)
+        }
         (None, Some(initialization)) => {
             Some(build_initial_product_catalog(initialization, market_clock)?)
         }
@@ -1843,13 +1874,15 @@ fn decode_side_domains(
         validate_product_index_market_closure(catalog.catalog(), market_instrument_ids)?;
     }
 
-    let product_quotes = match (product_quote_json, product_quotes_initialization) {
-        (Some(source), None) => Some(decode_commodity_quotes(&source).map_err(|failure| {
-            error(
-                HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                format!("productQuoteJson: {failure}"),
-            )
-        })?),
+    let product_quotes = match (product_quote_snapshot, product_quotes_initialization) {
+        (Some(source), None) => {
+            Some(decode_commodity_quotes_binary(&source).map_err(|failure| {
+                error(
+                    HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                    format!("productQuoteSnapshot: {failure}"),
+                )
+            })?)
+        }
         (None, Some(initialization)) => {
             let catalog = product_catalog.as_ref().ok_or_else(|| {
                 error(
@@ -1882,13 +1915,15 @@ fn decode_side_domains(
         }
     }
 
-    let fund_runtime = match (fund_runtime_json, fund_runtime_initialization) {
-        (Some(source), None) => Some(decode_fund_runtime_snapshot(&source).map_err(|failure| {
-            error(
-                HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                format!("fundRuntimeJson: {failure}"),
-            )
-        })?),
+    let fund_runtime = match (fund_runtime_snapshot, fund_runtime_initialization) {
+        (Some(source), None) => Some(decode_fund_runtime_snapshot_binary(&source).map_err(
+            |failure| {
+                error(
+                    HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                    format!("fundRuntimeSnapshot: {failure}"),
+                )
+            },
+        )?),
         (None, Some(initialization)) => {
             let catalog = product_catalog.as_ref().ok_or_else(|| {
                 error(
@@ -1920,12 +1955,12 @@ fn decode_side_domains(
         ));
     }
 
-    let dividend_runtime = match (dividend_runtime_json, dividend_runtime_initialization) {
-        (Some(source), None) => Some(decode_dividend_runtime_snapshot(&source).map_err(
+    let dividend_runtime = match (dividend_runtime_snapshot, dividend_runtime_initialization) {
+        (Some(source), None) => Some(decode_dividend_runtime_snapshot_binary(&source).map_err(
             |failure| {
                 error(
                     HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                    format!("dividendRuntimeJson: {failure}"),
+                    format!("dividendRuntimeSnapshot: {failure}"),
                 )
             },
         )?),
@@ -1969,52 +2004,51 @@ fn decode_side_domains(
     let company_day = if let Some(initialization) = company_day_initialization {
         Some(build_initial_company_day(initialization, market_clock)?)
     } else {
-        match company_catalog_json.as_deref() {
+        match company_catalog_snapshot.as_deref() {
             Some(catalog_source) => {
-                let catalog = decode_company_catalog(catalog_source).map_err(|failure| {
+                let catalog = decode_company_catalog_binary(catalog_source).map_err(|failure| {
                     error(
                         HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                        format!("companyCatalogJson: {failure}"),
+                        format!("companyCatalogSnapshot: {failure}"),
                     )
                 })?;
                 let snapshot = match (
-                    company_day_json.as_deref(),
-                    company_lifecycle_json.as_deref(),
+                    company_day_snapshot.as_deref(),
+                    company_lifecycle_snapshot.as_deref(),
                 ) {
                     (Some(day_source), legacy_source) => {
-                        let day = decode_company_day_snapshot(day_source).map_err(|failure| {
-                            error(
-                                HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                                format!("companyDayJson: {failure}"),
-                            )
-                        })?;
+                        let day =
+                            decode_company_day_snapshot_binary(day_source).map_err(|failure| {
+                                error(
+                                    HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                                    format!("companyDaySnapshot: {failure}"),
+                                )
+                            })?;
                         if let Some(legacy_source) = legacy_source {
-                            let legacy = decode_company_lifecycle_snapshot(legacy_source).map_err(
-                                |failure| {
+                            let legacy = decode_company_lifecycle_snapshot_binary(legacy_source)
+                                .map_err(|failure| {
                                     error(
                                         HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                                        format!("companyLifecycleJson: {failure}"),
+                                        format!("companyLifecycleSnapshot: {failure}"),
                                     )
-                                },
-                            )?;
+                                })?;
                             if &legacy != day.lifecycle() {
                                 return Err(error(
                                     HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-                                    "companyDayJson and companyLifecycleJson disagree on lifecycle state",
+                                    "companyDaySnapshot and companyLifecycleSnapshot disagree on lifecycle state",
                                 ));
                             }
                         }
                         day
                     }
                     (None, Some(legacy_source)) => {
-                        let legacy = decode_company_lifecycle_snapshot(legacy_source).map_err(
-                            |failure| {
+                        let legacy = decode_company_lifecycle_snapshot_binary(legacy_source)
+                            .map_err(|failure| {
                                 error(
                                     HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                                    format!("companyLifecycleJson: {failure}"),
+                                    format!("companyLifecycleSnapshot: {failure}"),
                                 )
-                            },
-                        )?;
+                            })?;
                         CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(legacy).map_err(
                             |failure| {
                                 error(
@@ -2027,7 +2061,7 @@ fn decode_side_domains(
                     (None, None) => {
                         return Err(error(
                             HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-                            "company catalog requires companyDayJson or companyLifecycleJson",
+                            "company catalog requires companyDaySnapshot or companyLifecycleSnapshot",
                         ));
                     }
                 };
@@ -2044,22 +2078,24 @@ fn decode_side_domains(
     };
 
     let (termination_events, termination_store) = match (
-        termination_events_json.as_deref(),
-        termination_store_json.as_deref(),
+        termination_events_snapshot.as_deref(),
+        termination_store_snapshot.as_deref(),
     ) {
         (Some(events_source), Some(store_source)) => {
-            let events = decode_termination_event_snapshot(events_source).map_err(|failure| {
-                error(
-                    HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                    format!("terminationEventsJson: {failure}"),
-                )
-            })?;
-            let store = decode_termination_store_snapshot(store_source).map_err(|failure| {
-                error(
-                    HostRuntimeBootstrapErrorCodeV1::SideDomain,
-                    format!("terminationStoreJson: {failure}"),
-                )
-            })?;
+            let events =
+                decode_termination_event_snapshot_binary(events_source).map_err(|failure| {
+                    error(
+                        HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                        format!("terminationEventsSnapshot: {failure}"),
+                    )
+                })?;
+            let store =
+                decode_termination_store_snapshot_binary(store_source).map_err(|failure| {
+                    error(
+                        HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                        format!("terminationStoreSnapshot: {failure}"),
+                    )
+                })?;
             let domain = company_day.as_ref().ok_or_else(|| {
                 error(
                     HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
@@ -2096,7 +2132,7 @@ fn decode_side_domains(
         _ => {
             return Err(error(
                 HostRuntimeBootstrapErrorCodeV1::SideDomainClosure,
-                "terminationEventsJson and terminationStoreJson must be paired",
+                "terminationEventsSnapshot and terminationStoreSnapshot must be paired",
             ));
         }
     };
@@ -2450,12 +2486,13 @@ fn build_initial_company_day(
             ),
         ));
     }
-    let catalog = decode_company_catalog(&initialization.catalog_json).map_err(|failure| {
-        error(
-            HostRuntimeBootstrapErrorCodeV1::SideDomain,
-            format!("companyDayInitialization.catalogJson: {failure}"),
-        )
-    })?;
+    let catalog =
+        decode_company_catalog_binary(&initialization.catalog_snapshot).map_err(|failure| {
+            error(
+                HostRuntimeBootstrapErrorCodeV1::SideDomain,
+                format!("companyDayInitialization.catalogSnapshot: {failure}"),
+            )
+        })?;
     let batch = initialization.batch.into_domain()?;
     let policy = initialization.policy.into_domain()?;
     if batch.game_day() != initialization.game_day {
@@ -3009,6 +3046,13 @@ fn error(
     HostRuntimeBootstrapErrorV1::new(code, diagnostic)
 }
 
+// @sxb-wire-bindings-begin host_runtime_bootstrap.rs
+#[path = "wire_generated/host_runtime_bootstrap.rs"]
+mod _sxb_wire_generated_host_runtime_bootstrap;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_host_runtime_bootstrap::*;
+// @sxb-wire-bindings-end host_runtime_bootstrap.rs
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -3022,20 +3066,23 @@ mod tests {
     use serde_json::{json, Value};
     use std::collections::BTreeMap;
     use sxb_corporate::{
-        encode_company_catalog, encode_company_day_snapshot, encode_company_lifecycle_snapshot,
-        encode_dividend_runtime_snapshot, CompanyCatalogV1, CompanyDaySnapshotV1,
-        CompanyLifecycleSnapshotV1,
+        decode_company_lifecycle_snapshot, encode_company_catalog_binary,
+        encode_company_day_snapshot_binary, encode_company_lifecycle_snapshot_binary,
+        encode_dividend_runtime_snapshot_binary, encode_industry_disruption_ledger_binary,
+        CompanyCatalogV1, CompanyDaySnapshotV1, CompanyLifecycleSnapshotV1,
+        IndustryDisruptionLedgerSnapshotV1,
     };
-    use sxb_funds::encode_fund_runtime_snapshot;
+    use sxb_funds::encode_fund_runtime_snapshot_binary;
     use sxb_market::{
         advance_all_snapshots_to_next_tick_v1, build_market_day_open_lane_v1,
         calculate_market_day_open_quote_v1, InstrumentAvailability, InstrumentStatus,
         MarketDayOpenLaneContextV1,
     };
     use sxb_market::{derive_market_tick_allocation_v1, MarketTickAllocationInputV1};
-    use sxb_products::{encode_commodity_quotes, encode_product_catalog};
+    use sxb_products::{encode_commodity_quotes_binary, encode_product_catalog_binary};
     use sxb_settlement::{
-        encode_termination_event_snapshot, encode_termination_store_snapshot,
+        decode_termination_event_snapshot, decode_termination_store_snapshot,
+        encode_termination_event_snapshot_binary, encode_termination_store_snapshot_binary,
         TerminationEventSnapshotV1, TerminationStoreSnapshotV1,
     };
     use sxb_types::{Price, RatePpm};
@@ -3183,24 +3230,20 @@ mod tests {
     fn side_domain_request(with_termination: bool) -> Value {
         let mut value = minimal_request();
         let mut sides = json!({
-            "companyCatalogJson": encode_company_catalog(&CompanyCatalogV1::empty()).expect("catalog"),
-            "companyLifecycleJson": encode_company_lifecycle_snapshot(
+            "companyCatalogSnapshot": encode_company_catalog_binary(&CompanyCatalogV1::empty()).expect("catalog"),
+            "companyLifecycleSnapshot": encode_company_lifecycle_snapshot_binary(
                 &CompanyLifecycleSnapshotV1::empty().expect("lifecycle")
             ).expect("lifecycle encoding")
         });
         if with_termination {
-            sides["terminationEventsJson"] = Value::String(
-                encode_termination_event_snapshot(
-                    &TerminationEventSnapshotV1::empty().expect("events"),
-                )
-                .expect("events encoding"),
-            );
-            sides["terminationStoreJson"] = Value::String(
-                encode_termination_store_snapshot(
-                    &TerminationStoreSnapshotV1::empty().expect("store"),
-                )
-                .expect("store encoding"),
-            );
+            sides["terminationEventsSnapshot"] = json!(encode_termination_event_snapshot_binary(
+                &TerminationEventSnapshotV1::empty().expect("events"),
+            )
+            .expect("events encoding"));
+            sides["terminationStoreSnapshot"] = json!(encode_termination_store_snapshot_binary(
+                &TerminationStoreSnapshotV1::empty().expect("store"),
+            )
+            .expect("store encoding"));
         }
         value["sideDomains"] = sides;
         value
@@ -3208,7 +3251,7 @@ mod tests {
 
     fn company_day_initialization(day: u64, facilities: Vec<Value>) -> Value {
         json!({
-            "catalogJson": encode_company_catalog(&CompanyCatalogV1::empty()).expect("catalog"),
+            "catalogSnapshot": encode_company_catalog_binary(&CompanyCatalogV1::empty()).expect("catalog"),
             "batch": {
                 "scanId": format!("scan-{day}"),
                 "idempotencyKey": format!("batch-{day}"),
@@ -3373,18 +3416,14 @@ mod tests {
             "dividendRuntimeInitialization": dividend_runtime_initialization()
         });
         if include_termination {
-            sides["terminationEventsJson"] = Value::String(
-                encode_termination_event_snapshot(
-                    &TerminationEventSnapshotV1::empty().expect("events"),
-                )
-                .expect("events encoding"),
-            );
-            sides["terminationStoreJson"] = Value::String(
-                encode_termination_store_snapshot(
-                    &TerminationStoreSnapshotV1::empty().expect("store"),
-                )
-                .expect("store encoding"),
-            );
+            sides["terminationEventsSnapshot"] = json!(encode_termination_event_snapshot_binary(
+                &TerminationEventSnapshotV1::empty().expect("events"),
+            )
+            .expect("events encoding"));
+            sides["terminationStoreSnapshot"] = json!(encode_termination_store_snapshot_binary(
+                &TerminationStoreSnapshotV1::empty().expect("store"),
+            )
+            .expect("store encoding"));
         }
         value["sideDomains"] = sides;
         value
@@ -4159,21 +4198,24 @@ mod tests {
     fn bootstrap_accepts_company_day_and_rejects_legacy_lifecycle_mismatch(
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut request = minimal_request();
-        let catalog = encode_company_catalog(&CompanyCatalogV1::empty())?;
+        let catalog = encode_company_catalog_binary(&CompanyCatalogV1::empty())?;
         let empty_lifecycle = CompanyLifecycleSnapshotV1::empty()?;
         let day = CompanyDaySnapshotV1::from_legacy_lifecycle_snapshot(empty_lifecycle.clone())?;
         request["sideDomains"] = json!({
-            "companyCatalogJson": catalog,
-            "companyDayJson": encode_company_day_snapshot(&day)?,
-            "companyLifecycleJson": encode_company_lifecycle_snapshot(&empty_lifecycle)?
+            "companyCatalogSnapshot": catalog,
+            "companyDaySnapshot": encode_company_day_snapshot_binary(&day)?,
+            "companyLifecycleSnapshot": encode_company_lifecycle_snapshot_binary(&empty_lifecycle)?
         });
         let decoded = decode_host_runtime_bootstrap_json(&request.to_string())?;
         assert!(decoded.company_day.is_some());
 
         const NONEMPTY_LIFECYCLE: &str =
             include_str!("../../../fixtures/company/company-lifecycle-snapshot-v1.json");
-        request["sideDomains"]["companyLifecycleJson"] =
-            Value::String(NONEMPTY_LIFECYCLE.trim_end_matches(['\r', '\n']).to_owned());
+        let nonempty_lifecycle =
+            decode_company_lifecycle_snapshot(NONEMPTY_LIFECYCLE.trim_end_matches(['\r', '\n']))?;
+        request["sideDomains"]["companyLifecycleSnapshot"] = json!(
+            encode_company_lifecycle_snapshot_binary(&nonempty_lifecycle)?
+        );
         let failure = decode_host_runtime_bootstrap_json(&request.to_string())
             .err()
             .ok_or("mismatched legacy lifecycle unexpectedly accepted")?;
@@ -4189,7 +4231,7 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let mut missing_pair = minimal_request();
         missing_pair["sideDomains"] = json!({
-            "terminationEventsJson": encode_termination_event_snapshot(
+            "terminationEventsSnapshot": encode_termination_event_snapshot_binary(
                 &TerminationEventSnapshotV1::empty()?
             )?
         });
@@ -4202,8 +4244,9 @@ mod tests {
         );
 
         let mut disruption = minimal_request();
+        let disruption_snapshot = IndustryDisruptionLedgerSnapshotV1::empty()?;
         disruption["sideDomains"] = json!({
-            "industryDisruptionJson": "{}"
+            "industryDisruptionSnapshot": encode_industry_disruption_ledger_binary(&disruption_snapshot)?
         });
         let failure = decode_host_runtime_bootstrap_json(&disruption.to_string())
             .err()
@@ -4220,10 +4263,12 @@ mod tests {
         const STORE: &str =
             include_str!("../../../fixtures/settlement/termination-store-snapshot-v1.json");
         let mut request = side_domain_request(false);
-        request["sideDomains"]["terminationEventsJson"] =
-            Value::String(EVENTS.trim_end_matches(['\r', '\n']).to_owned());
-        request["sideDomains"]["terminationStoreJson"] =
-            Value::String(STORE.trim_end_matches(['\r', '\n']).to_owned());
+        let events = decode_termination_event_snapshot(EVENTS.trim_end_matches(['\r', '\n']))?;
+        let store = decode_termination_store_snapshot(STORE.trim_end_matches(['\r', '\n']))?;
+        request["sideDomains"]["terminationEventsSnapshot"] =
+            json!(encode_termination_event_snapshot_binary(&events)?);
+        request["sideDomains"]["terminationStoreSnapshot"] =
+            json!(encode_termination_store_snapshot_binary(&store)?);
         let failure = decode_host_runtime_bootstrap_json(&request.to_string())
             .err()
             .ok_or("nonempty termination outside company closure unexpectedly accepted")?;
@@ -4265,9 +4310,9 @@ mod tests {
         assert_eq!(snapshot.shutdown_baseline().last_game_day(), 1);
         assert_eq!(snapshot.shutdown_baseline().facilities().len(), 1);
         assert_eq!(snapshot.lifecycle().states().len(), 1);
-        let encoded = encode_company_day_snapshot(&snapshot)?;
+        let encoded = encode_company_day_snapshot_binary(&snapshot)?;
         assert_eq!(
-            sxb_corporate::decode_company_day_snapshot(&encoded)?,
+            sxb_corporate::decode_company_day_snapshot_binary(&encoded)?,
             snapshot
         );
         Ok(())
@@ -4288,14 +4333,14 @@ mod tests {
         assert!(catalog.catalog().registry().record(&ore).is_some());
         assert!(catalog.catalog().indices().contains_key("sxb-composite"));
         assert_eq!(quotes.registry().series().len(), 1);
-        let encoded_catalog = encode_product_catalog(catalog.catalog())?;
+        let encoded_catalog = encode_product_catalog_binary(catalog.catalog())?;
         assert_eq!(
-            sxb_products::decode_product_catalog(&encoded_catalog)?,
+            sxb_products::decode_product_catalog_binary(&encoded_catalog)?,
             catalog
         );
-        let encoded_quotes = encode_commodity_quotes(&quotes)?;
+        let encoded_quotes = encode_commodity_quotes_binary(&quotes)?;
         assert_eq!(
-            sxb_products::decode_commodity_quotes(&encoded_quotes)?,
+            sxb_products::decode_commodity_quotes_binary(&encoded_quotes)?,
             quotes
         );
         Ok(())
@@ -4317,11 +4362,14 @@ mod tests {
         assert_eq!(fund.service_tick(), Some(2));
         assert_eq!(fund.service_day(), Some(1));
         assert_eq!(dividend.service_day(), Some(1));
-        let fund_json = encode_fund_runtime_snapshot(&fund)?;
-        assert_eq!(sxb_funds::decode_fund_runtime_snapshot(&fund_json)?, fund);
-        let dividend_json = encode_dividend_runtime_snapshot(&dividend)?;
+        let fund_snapshot = encode_fund_runtime_snapshot_binary(&fund)?;
         assert_eq!(
-            sxb_corporate::decode_dividend_runtime_snapshot(&dividend_json)?,
+            sxb_funds::decode_fund_runtime_snapshot_binary(&fund_snapshot)?,
+            fund
+        );
+        let dividend_snapshot = encode_dividend_runtime_snapshot_binary(&dividend)?;
+        assert_eq!(
+            sxb_corporate::decode_dividend_runtime_snapshot_binary(&dividend_snapshot)?,
             dividend
         );
         Ok(())
@@ -4340,9 +4388,9 @@ mod tests {
         assert!(result.fund_runtime.is_none());
         let dividend = result.dividend_runtime.ok_or("dividend runtime missing")?;
         assert_eq!(dividend.service_day(), Some(1));
-        let encoded = encode_dividend_runtime_snapshot(&dividend)?;
+        let encoded = encode_dividend_runtime_snapshot_binary(&dividend)?;
         assert_eq!(
-            sxb_corporate::decode_dividend_runtime_snapshot(&encoded)?,
+            sxb_corporate::decode_dividend_runtime_snapshot_binary(&encoded)?,
             dividend
         );
         Ok(())
@@ -4422,14 +4470,14 @@ mod tests {
         assert_eq!(first.bootstrap_hash, second.bootstrap_hash);
         assert_eq!(first.composition_hash, second.composition_hash);
 
-        let first_company = encode_company_day_snapshot(
+        let first_company = encode_company_day_snapshot_binary(
             &first
                 .company_day
                 .as_ref()
                 .ok_or("first company day missing")?
                 .capture_snapshot()?,
         )?;
-        let second_company = encode_company_day_snapshot(
+        let second_company = encode_company_day_snapshot_binary(
             &second
                 .company_day
                 .as_ref()
@@ -4438,14 +4486,14 @@ mod tests {
         )?;
         assert_eq!(first_company, second_company);
         assert_eq!(
-            encode_product_catalog(
+            encode_product_catalog_binary(
                 first
                     .product_catalog
                     .as_ref()
                     .ok_or("first product catalog missing")?
                     .catalog()
             )?,
-            encode_product_catalog(
+            encode_product_catalog_binary(
                 second
                     .product_catalog
                     .as_ref()
@@ -4454,13 +4502,13 @@ mod tests {
             )?
         );
         assert_eq!(
-            encode_commodity_quotes(
+            encode_commodity_quotes_binary(
                 first
                     .product_quotes
                     .as_ref()
                     .ok_or("first product quotes missing")?
             )?,
-            encode_commodity_quotes(
+            encode_commodity_quotes_binary(
                 second
                     .product_quotes
                     .as_ref()
@@ -4468,13 +4516,13 @@ mod tests {
             )?
         );
         assert_eq!(
-            encode_fund_runtime_snapshot(
+            encode_fund_runtime_snapshot_binary(
                 first
                     .fund_runtime
                     .as_ref()
                     .ok_or("first fund runtime missing")?
             )?,
-            encode_fund_runtime_snapshot(
+            encode_fund_runtime_snapshot_binary(
                 second
                     .fund_runtime
                     .as_ref()
@@ -4482,13 +4530,13 @@ mod tests {
             )?
         );
         assert_eq!(
-            encode_dividend_runtime_snapshot(
+            encode_dividend_runtime_snapshot_binary(
                 first
                     .dividend_runtime
                     .as_ref()
                     .ok_or("first dividend runtime missing")?
             )?,
-            encode_dividend_runtime_snapshot(
+            encode_dividend_runtime_snapshot_binary(
                 second
                     .dividend_runtime
                     .as_ref()
@@ -4529,14 +4577,14 @@ mod tests {
 
         let initial =
             decode_host_runtime_bootstrap_json(&initial_side_domains_request(false).to_string())?;
-        let company_snapshot_json = encode_company_day_snapshot(
+        let company_snapshot_binary = encode_company_day_snapshot_binary(
             &initial
                 .company_day
                 .as_ref()
                 .ok_or("company day missing")?
                 .capture_snapshot()?,
         )?;
-        let company_catalog_json = encode_company_catalog(
+        let company_catalog_binary = encode_company_catalog_binary(
             initial
                 .company_day
                 .as_ref()
@@ -4544,26 +4592,26 @@ mod tests {
                 .lifecycle()
                 .catalog(),
         )?;
-        let product_catalog_json = encode_product_catalog(
+        let product_catalog_binary = encode_product_catalog_binary(
             initial
                 .product_catalog
                 .as_ref()
                 .ok_or("product catalog missing")?
                 .catalog(),
         )?;
-        let product_quote_json = encode_commodity_quotes(
+        let product_quote_binary = encode_commodity_quotes_binary(
             initial
                 .product_quotes
                 .as_ref()
                 .ok_or("product quotes missing")?,
         )?;
-        let fund_runtime_json = encode_fund_runtime_snapshot(
+        let fund_runtime_binary = encode_fund_runtime_snapshot_binary(
             initial
                 .fund_runtime
                 .as_ref()
                 .ok_or("fund runtime missing")?,
         )?;
-        let dividend_runtime_json = encode_dividend_runtime_snapshot(
+        let dividend_runtime_binary = encode_dividend_runtime_snapshot_binary(
             initial
                 .dividend_runtime
                 .as_ref()
@@ -4571,12 +4619,12 @@ mod tests {
         )?;
 
         let mutations: Vec<(&str, Value)> = vec![
-            ("companyDayJson", Value::String(company_snapshot_json)),
-            ("companyCatalogJson", Value::String(company_catalog_json)),
-            ("productCatalogJson", Value::String(product_catalog_json)),
-            ("productQuoteJson", Value::String(product_quote_json)),
-            ("fundRuntimeJson", Value::String(fund_runtime_json)),
-            ("dividendRuntimeJson", Value::String(dividend_runtime_json)),
+            ("companyDaySnapshot", json!(company_snapshot_binary)),
+            ("companyCatalogSnapshot", json!(company_catalog_binary)),
+            ("productCatalogSnapshot", json!(product_catalog_binary)),
+            ("productQuoteSnapshot", json!(product_quote_binary)),
+            ("fundRuntimeSnapshot", json!(fund_runtime_binary)),
+            ("dividendRuntimeSnapshot", json!(dividend_runtime_binary)),
         ];
         for (field, value) in mutations {
             let mut mixed = initial_side_domains_request(false);

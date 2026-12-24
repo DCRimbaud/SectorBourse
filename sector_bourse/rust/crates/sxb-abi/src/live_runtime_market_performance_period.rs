@@ -34,6 +34,20 @@ impl PeriodResult {
     }
 }
 
+fn project_typed(request: PeriodRequest) -> PeriodResult {
+    let serialize = |value: PeriodResult| value;
+    match parse_market_performance_period(&request.period) {
+        Some(period) => serialize(PeriodResult {
+            schema_version: SCHEMA_VERSION,
+            status: "PROJECTED",
+            history_sample_limit: Some(period.history_sample_limit()),
+            diagnostic_code: None,
+        }),
+        None => serialize(PeriodResult::invalid("SXB-PERIOD-UNKNOWN")),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(PeriodResult::invalid("SXB-PERIOD-CAPACITY"));
@@ -53,11 +67,19 @@ pub(crate) fn project_json(source: &str) -> String {
     }
 }
 
+#[cfg(test)]
 fn serialize(result: PeriodResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"historySampleLimit\":null,\"diagnosticCode\":\"SXB-PERIOD-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_market_performance_period.rs
+#[path = "wire_generated/live_runtime_market_performance_period.rs"]
+mod _sxb_wire_generated_live_runtime_market_performance_period;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_market_performance_period::*;
+// @sxb-wire-bindings-end live_runtime_market_performance_period.rs
 
 #[cfg(test)]
 mod tests {

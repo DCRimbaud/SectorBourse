@@ -28,8 +28,9 @@ use crate::StockRiskSnapshotV1;
 mod plan_snapshot;
 
 pub use plan_snapshot::{
-    decode_liquidation_plan_snapshot, encode_liquidation_plan_snapshot, LiquidationPlanSnapshotV1,
-    LIQUIDATION_PLAN_SNAPSHOT_SCHEMA_VERSION,
+    decode_liquidation_plan_snapshot, decode_liquidation_plan_snapshot_binary,
+    encode_liquidation_plan_snapshot, encode_liquidation_plan_snapshot_binary,
+    LiquidationPlanSnapshotV1, LIQUIDATION_PLAN_SNAPSHOT_SCHEMA_VERSION,
 };
 
 /// 当前强平计划状态机的 schema 版本。

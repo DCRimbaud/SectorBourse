@@ -64,6 +64,25 @@ public final class ParticipantMarketContextV1 {
         canonicalPayload);
   }
 
+  /** 从已校验的版本化二进制载荷重建只读镜像并计算上下文哈希。 */
+  public static ParticipantMarketContextV1 fromRustBinaryProjection(
+      ParticipantOpenInput openInput,
+      ParticipantFlowStateV1 flowState,
+      ParticipantFlowPolicyV1 flowPolicy,
+      ConflictAdaptationStateV1 conflictState,
+      List<PublicMarketSignalV1> sourceSignals,
+      String canonicalPayload) {
+    return fromRustProjection(
+        openInput,
+        flowState,
+        flowPolicy,
+        conflictState,
+        sourceSignals,
+        CanonicalParticipantHash.context(
+            openInput, flowState, flowPolicy, conflictState, sourceSignals),
+        canonicalPayload);
+  }
+
   public ParticipantOpenInput openInput() {
     return openInput;
   }

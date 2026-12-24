@@ -73,6 +73,37 @@ impl DividendResult {
     }
 }
 
+fn project_typed(request: DividendRequest) -> DividendResult {
+    let serialize = |value: DividendResult| value;
+    let positions = request
+        .signed_units
+        .into_iter()
+        .map(|position| MonthlyDividendPositionInputV1 {
+            instrument_id: position.instrument_id,
+            signed_units: position.signed_units,
+        })
+        .collect::<Vec<_>>();
+    let marks = request
+        .clean_marks
+        .into_iter()
+        .map(|mark| MonthlyDividendMarkInputV1 {
+            instrument_id: mark.instrument_id,
+            price_raw: mark.price_raw,
+        })
+        .collect::<Vec<_>>();
+    let projection = match request.monthly_yield_ppm {
+        Some(monthly_yield_ppm) => {
+            project_monthly_dividend_income(&positions, &marks, monthly_yield_ppm)
+        }
+        None => default_monthly_dividend_income_projection(&positions, &marks),
+    };
+    match projection {
+        Ok(projection) => serialize(project_result(projection)),
+        Err(error) => serialize(DividendResult::invalid(error.diagnostic_code())),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn project_json(source: &str) -> String {
     if source.len() > super::MAX_LIVE_RUNTIME_REQUEST_BYTES {
         return serialize(DividendResult::invalid("SXB-DIVIDEND-INCOME-CAPACITY"));
@@ -133,11 +164,19 @@ fn project_result(projection: MonthlyDividendIncomeProjectionV1) -> DividendResu
     }
 }
 
+#[cfg(test)]
 fn serialize(result: DividendResult) -> String {
     serde_json::to_string(&result).unwrap_or_else(|_| {
         "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\",\"policyVersion\":null,\"monthlyYieldPpm\":null,\"lines\":[],\"totalIncomeMinorUnits\":null,\"totalUpkeepMinorUnits\":null,\"netMinorUnits\":null,\"diagnosticCode\":\"SXB-DIVIDEND-INCOME-SERIALIZE\"}".to_owned()
     })
 }
+
+// @sxb-wire-bindings-begin live_runtime_monthly_dividend_income_projection.rs
+#[path = "wire_generated/live_runtime_monthly_dividend_income_projection.rs"]
+mod _sxb_wire_generated_live_runtime_monthly_dividend_income_projection;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_monthly_dividend_income_projection::*;
+// @sxb-wire-bindings-end live_runtime_monthly_dividend_income_projection.rs
 
 #[cfg(test)]
 mod tests {

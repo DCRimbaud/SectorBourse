@@ -12,7 +12,9 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_types::{Money, Price, Quantity, RatePpm, RATE_PPM_UNIT_DENOMINATOR};
 
 const COMMAND_HASH_DOMAIN: &str = "SXB_COMMODITY_CONTRACT_COMMAND_V1";
@@ -2212,6 +2214,52 @@ pub fn decode_commodity_contract_book(
         ));
     }
     Ok(snapshot)
+}
+
+/// 把商品合约 book 编码为版本化二进制快照。
+pub fn encode_commodity_contract_book_binary(
+    snapshot: &CommodityContractBookSnapshotV1,
+) -> ProductResult<Vec<u8>> {
+    let document = BookSnapshotJson::from_domain(snapshot.book())?;
+    encode_binary_snapshot(
+        BinarySnapshotKind::CommodityContractBook,
+        &document,
+        MAX_COMMODITY_CONTRACT_BOOK_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            ProductErrorCode::InvalidState,
+            format!("commodity contract book binary encoding failed: {failure}"),
+        )
+    })
+}
+
+/// 严格解码版本化二进制商品合约 book 并验证状态哈希与全部引用闭包。
+pub fn decode_commodity_contract_book_binary(
+    source: &[u8],
+) -> ProductResult<CommodityContractBookSnapshotV1> {
+    let document: BookSnapshotJson = decode_binary_snapshot(
+        BinarySnapshotKind::CommodityContractBook,
+        source,
+        MAX_COMMODITY_CONTRACT_BOOK_BYTES,
+    )
+    .map_err(|failure| {
+        error(
+            ProductErrorCode::InvalidState,
+            format!("commodity contract book binary decoding failed: {failure}"),
+        )
+    })?;
+    if document.schema_version != COMMODITY_CONTRACT_BOOK_SCHEMA_VERSION
+        || document.canonical_encoding_version != COMMODITY_CONTRACT_BOOK_CANONICAL_VERSION
+    {
+        return Err(error(
+            ProductErrorCode::InvalidState,
+            "commodity contract book binary schema or canonical version mismatch",
+        ));
+    }
+    Ok(CommodityContractBookSnapshotV1::new(
+        document.into_domain()?,
+    ))
 }
 
 fn validate_mark_command(

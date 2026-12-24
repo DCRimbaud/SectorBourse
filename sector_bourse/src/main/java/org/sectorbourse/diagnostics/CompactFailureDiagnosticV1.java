@@ -1,66 +1,55 @@
 /*
- * 职责：把异常类型链投影给 ABI140，并返回原生生成的紧凑诊断文本与去重指纹。
- * 边界：不读取异常消息或堆栈、不规范化输入、不计算截断或指纹；只遍历 JVM 异常类型链并严格投影结果。
- * 失败语义：空指针异常对象按可空边界编码；原生传输失败或响应非规范立即抛出，由调用点决定是否记录兜底日志。
- * 线程与生命周期：只以固定 5 槽临时数组收集当前调用内的异常类型节点，最多读取 4 条 cause 边，
- * 不缓存 Throwable、类型链或诊断文本。
- * 最近修改：2026-12-22。
+ * 职责：把异常类型链映射给 ABI140 typed 请求，并返回原生生成的紧凑诊断文本与去重指纹。
+ * 边界：不读取异常消息或堆栈，不规范化输入，不计算截断或指纹。
+ * 失败语义：原生传输失败或响应非规范立即抛出，由调用点决定是否记录兜底日志。
+ * 线程与生命周期：只以固定 5 槽临时数组收集当前调用内的异常类型节点，最多读取 4 条 cause 边。
  */
 package org.sectorbourse.diagnostics;
 
+import sxb.protocol.SxbDiagnosticReportFailureChainRequestV1T;
+import sxb.protocol.SxbDiagnosticReportRequestV1KindV1;
+import sxb.protocol.SxbOp140ResolveDiagnosticsRequestV1T;
+
 /** 紧凑失败诊断文本与去重指纹的稳定入口。 */
 public final class CompactFailureDiagnosticV1 {
-  /** 对外保留的紧凑记录长度预算；最终编码与截断规则由原生单源决定。 */
   public static final int MAX_FORMAT_CHARS = 96;
 
   private static final int MAX_FAILURE_TYPE_NODES = 5;
 
   private CompactFailureDiagnosticV1() {}
 
-  /**
-   * 返回由原生单源生成的短诊断文本。
-   *
-   * @param code 可空调用点错误码
-   * @param context 可空阶段或操作码
-   * @param failure 可空异常
-   * @return 单行预编码诊断文本
-   */
   public static String format(String code, String context, Throwable failure) {
     return invokeFailure(code, context, failure).text();
   }
 
-  /**
-   * 返回由原生单源生成的稳定去重指纹。
-   *
-   * @param code 可空调用点错误码
-   * @param context 可空阶段或操作码
-   * @param failure 可空异常
-   * @return 8 位小写十六进制指纹
-   */
   public static String fingerprint(String code, String context, Throwable failure) {
     return invokeFailure(code, context, failure).fingerprint();
   }
 
   private static DiagnosticCommandV1.FailureDiagnosticV1 invokeFailure(
       String code, String context, Throwable failure) {
-    String request =
-        "{"
-            + "\"schemaVersion\":"
-            + DiagnosticReportV1.SCHEMA_VERSION
-            + ",\"operation\":\"FORMAT_FAILURE\",\"code\":"
-            + DiagnosticCommandV1.encodeJsonString(code)
-            + ",\"context\":"
-            + DiagnosticCommandV1.encodeJsonString(context)
-            + ",\"failure\":"
-            + failureJson(failure)
-            + "}";
+    SxbOp140ResolveDiagnosticsRequestV1T request = new SxbOp140ResolveDiagnosticsRequestV1T();
+    request.setTag(SxbDiagnosticReportRequestV1KindV1.FormatFailure);
+    request.setSchemaVersion(DiagnosticReportV1.SCHEMA_VERSION);
+    request.setHasCode(true);
+    request.setCodeIsNull(code == null);
+    if (code != null) {
+      request.setCode(code);
+    }
+    request.setHasContext(true);
+    request.setContextIsNull(context == null);
+    if (context != null) {
+      request.setContext(context);
+    }
+    request.setHasFailure(true);
+    request.setFailureIsNull(failure == null);
+    if (failure != null) {
+      request.setFailure(failureRequest(failure));
+    }
     return DiagnosticCommandV1.invokeNative(request).requireResolvedFailure();
   }
 
-  private static String failureJson(Throwable failure) {
-    if (failure == null) {
-      return "null";
-    }
+  private static SxbDiagnosticReportFailureChainRequestV1T failureRequest(Throwable failure) {
     Throwable[] trail = new Throwable[MAX_FAILURE_TYPE_NODES];
     trail[0] = failure;
     int nodeCount = 1;
@@ -68,10 +57,7 @@ public final class CompactFailureDiagnosticV1 {
     while (nodeCount < MAX_FAILURE_TYPE_NODES) {
       Throwable current = trail[nodeCount - 1];
       Throwable cause = current.getCause();
-      if (cause == current) {
-        break;
-      }
-      if (cause == null) {
+      if (cause == current || cause == null) {
         break;
       }
       int prior = -1;
@@ -88,20 +74,18 @@ public final class CompactFailureDiagnosticV1 {
       trail[nodeCount] = cause;
       nodeCount++;
     }
-    StringBuilder encodedTypes = new StringBuilder(192);
-    encodedTypes.append('[');
+    String[] types = new String[nodeCount];
     for (int index = 0; index < nodeCount; index++) {
-      if (index > 0) {
-        encodedTypes.append(',');
-      }
-      encodedTypes.append(DiagnosticCommandV1.encodeJsonString(trail[index].getClass().getName()));
+      types[index] = trail[index].getClass().getName();
     }
-    encodedTypes.append(']');
-    return "{"
-        + "\"types\":"
-        + encodedTypes
-        + ",\"cycleStart\":"
-        + (cycleStart < 0 ? "null" : Integer.toString(cycleStart))
-        + "}";
+    SxbDiagnosticReportFailureChainRequestV1T output =
+        new SxbDiagnosticReportFailureChainRequestV1T();
+    output.setTypes(types);
+    output.setHasCycleStart(true);
+    output.setCycleStartIsNull(cycleStart < 0);
+    if (cycleStart >= 0) {
+      output.setCycleStart(cycleStart);
+    }
+    return output;
   }
 }

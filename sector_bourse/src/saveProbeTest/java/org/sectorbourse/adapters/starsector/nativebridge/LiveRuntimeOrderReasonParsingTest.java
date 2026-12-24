@@ -15,13 +15,13 @@ class LiveRuntimeOrderReasonParsingTest {
   void takeProfitTriggeredParsesWithoutBreakingOrderSnapshot() {
     assertEquals(
         OrderReasonCode.TAKE_PROFIT_TRIGGERED,
-        LiveRuntimeClientV1.parseOrderReasonOrRecovery("TAKE_PROFIT_TRIGGERED"));
+        LiveRuntimeDomainAdapterV1.parseOrderReasonOrRecovery("TAKE_PROFIT_TRIGGERED"));
   }
 
   @Test
   void unknownFutureReasonFallsBackToRecoveryRequired() {
     assertEquals(
         OrderReasonCode.RECOVERY_REQUIRED,
-        LiveRuntimeClientV1.parseOrderReasonOrRecovery("FUTURE_REASON_FROM_NEWER_NATIVE"));
+        LiveRuntimeDomainAdapterV1.parseOrderReasonOrRecovery("FUTURE_REASON_FROM_NEWER_NATIVE"));
   }
 }

@@ -20,12 +20,15 @@
 //! 最近修改：2026-12-22
 //! SXB-RUST-FILE-HEADER:END
 
+use super::attach_observation;
+#[cfg(test)]
+use super::{commit_committed_candidate, guarded, parse_request, LiveHandleResponse};
 use super::{
-    attach_observation, commit_committed_candidate, fence, fence_generation, guarded,
-    parse_request, run_handle, HandleEntry, LiveFailure, LiveHandleResponse, Observation,
-    SharedDividendRuntime, MAX_ACTIVE_DIVIDEND_RUNTIME_BYTES,
+    commit_committed_candidate_typed, fence, fence_generation, run_handle, HandleEntry,
+    LiveFailure, Observation, SharedDividendRuntime, MAX_ACTIVE_DIVIDEND_RUNTIME_BYTES,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use sxb_application::{
@@ -33,7 +36,7 @@ use sxb_application::{
     LiveCashStockRuntimeV1, MonthlyDividendMarkInputV1, MonthlyDividendPositionInputV1,
 };
 use sxb_corporate::{
-    decode_dividend_runtime_snapshot, encode_dividend_runtime_snapshot,
+    decode_dividend_runtime_snapshot_binary, encode_dividend_runtime_snapshot_binary,
     resolve_monthly_report_period, DividendActionV1, DividendClaimV1,
     DividendMonthlyReportClaimLineV1, DividendPaymentItemV1, DividendPaymentReceiptV1,
     DividendPaymentStatusV1, DividendPositionSnapshotV1, DividendRuntimeOutcomeV1,
@@ -47,6 +50,7 @@ static DIVIDEND_RUNTIMES: OnceLock<
 > = OnceLock::new();
 
 /// 执行一条分红 runtime 命令。
+#[cfg(test)]
 pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -65,14 +69,15 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
             }
 
             if request.kind == "INSTALL_SNAPSHOT" {
-                let source = request.runtime_json.ok_or_else(|| {
+                let source = request.runtime_snapshot.ok_or_else(|| {
                     LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
-                        .diagnostic_with("INSTALL_SNAPSHOT requires runtimeJson")
+                        .diagnostic_with("INSTALL_SNAPSHOT requires runtimeSnapshot")
                 })?;
-                let runtime = decode_dividend_runtime_snapshot(&source).map_err(|error| {
-                    LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
-                        .diagnostic_with(error.to_string())
-                })?;
+                let runtime =
+                    decode_dividend_runtime_snapshot_binary(&source).map_err(|error| {
+                        LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
+                            .diagnostic_with(error.to_string())
+                    })?;
                 require_initialized_runtime(&runtime, &before)?;
                 return publish_dividend_runtime(
                     handle_id,
@@ -82,7 +87,10 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                     expected_sequence,
                     DividendPublishPayload {
                         status: "DIVIDEND_RUNTIME_INSTALLED",
-                        result: json!({}),
+                        result: DividendCommandResult {
+                            kind: request.kind.clone(),
+                            ..DividendCommandResult::default()
+                        },
                         runtime_override: None,
                     },
                 );
@@ -108,7 +116,10 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                     expected_sequence,
                     DividendPublishPayload {
                         status: "DIVIDEND_RUNTIME_INITIALIZED",
-                        result: json!({}),
+                        result: DividendCommandResult {
+                            kind: request.kind.clone(),
+                            ..DividendCommandResult::default()
+                        },
                         runtime_override: None,
                     },
                 );
@@ -152,15 +163,22 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                                 &before,
                             ));
                         }
+                        let result = DividendCommandResult {
+                            kind: request.kind.clone(),
+                            ledger_status: Some("REPLAYED".to_owned()),
+                            claim_id: Some(claim_id),
+                            payment_amount_minor_units: Some(
+                                receipt.payment_amount().minor_units(),
+                            ),
+                            ..DividendCommandResult::default()
+                        };
+                        let output = serde_json::to_value(result)
+                            .map_err(|error| dividend_failure(error, &before))?;
                         return Ok(LiveHandleResponse::success(
                             "DIVIDEND_PAYMENT_SETTLED",
                             handle_id,
                             before,
-                            Some(json!({
-                                "ledgerStatus": "REPLAYED",
-                                "claimId": claim_id,
-                                "paymentAmountMinorUnits": receipt.payment_amount().minor_units(),
-                            })),
+                            Some(output),
                             None,
                         ));
                     }
@@ -185,14 +203,19 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
                     expected_sequence,
                     DividendPublishPayload {
                         status: "DIVIDEND_PAYMENT_SETTLED",
-                        result: json!({
-                            "ledgerStatus": match ledger_result {
-                                sxb_ledger::CommitResult::Committed => "COMMITTED",
-                                sxb_ledger::CommitResult::Replayed => "REPLAYED",
-                            },
-                            "claimId": item.claim_id(),
-                            "paymentAmountMinorUnits": item.remaining_amount().minor_units(),
-                        }),
+                        result: DividendCommandResult {
+                            kind: request.kind.clone(),
+                            ledger_status: Some(
+                                match ledger_result {
+                                    sxb_ledger::CommitResult::Committed => "COMMITTED",
+                                    sxb_ledger::CommitResult::Replayed => "REPLAYED",
+                                }
+                                .to_owned(),
+                            ),
+                            claim_id: Some(item.claim_id().to_owned()),
+                            payment_amount_minor_units: Some(item.remaining_amount().minor_units()),
+                            ..DividendCommandResult::default()
+                        },
                         runtime_override: Some(runtime_candidate),
                     },
                 );
@@ -216,7 +239,174 @@ pub(crate) fn dividend_command(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn dividend_command_live_typed(
+    handle_id: u64,
+    request: FencedDividendCommandRequest,
+) -> Result<(Observation, &'static str, DividendCommandResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        let expected_sequence = request.expected_sequence;
+        if expected_sequence != entry.sequence
+            && expected_sequence.checked_add(1) != Some(entry.sequence)
+        {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        if request.kind == "INSTALL_SNAPSHOT" {
+            let source = request.runtime_snapshot.clone().ok_or_else(|| {
+                LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
+                    .diagnostic_with("INSTALL_SNAPSHOT requires runtimeSnapshot")
+            })?;
+            let runtime = decode_dividend_runtime_snapshot_binary(&source).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+            require_initialized_runtime(&runtime, &before)?;
+            return publish_dividend_runtime_typed(
+                entry,
+                before,
+                runtime,
+                expected_sequence,
+                "DIVIDEND_RUNTIME_INSTALLED",
+                DividendPublishPayload {
+                    status: "DIVIDEND_RUNTIME_INSTALLED",
+                    result: DividendCommandResult {
+                        kind: request.kind.clone(),
+                        ..DividendCommandResult::default()
+                    },
+                    runtime_override: None,
+                },
+            );
+        }
+        if request.kind == "INITIALIZE_RUNTIME" {
+            let mut runtime = DividendRuntimeOwnerV1::new(required(
+                request.runtime_id.clone(),
+                "runtimeId",
+                &before,
+            )?)
+            .map_err(|error| dividend_failure(error, &before))?;
+            if let Some(service_day) = request.service_day {
+                runtime
+                    .advance_to(service_day)
+                    .map_err(|error| dividend_failure(error, &before))?;
+            }
+            return publish_dividend_runtime_typed(
+                entry,
+                before,
+                runtime,
+                expected_sequence,
+                "DIVIDEND_RUNTIME_INITIALIZED",
+                DividendPublishPayload {
+                    status: "DIVIDEND_RUNTIME_INITIALIZED",
+                    result: DividendCommandResult {
+                        kind: request.kind.clone(),
+                        ..DividendCommandResult::default()
+                    },
+                    runtime_override: None,
+                },
+            );
+        }
+        let mut candidate = entry
+            .committed
+            .dividend_runtime
+            .as_ref()
+            .map(|shared| shared.owner.clone())
+            .ok_or_else(|| {
+                LiveFailure::with_observation("SXB-LIVE-DIVIDEND-RUNTIME-REQUIRED", before.clone())
+                    .diagnostic_with("dividend runtime must be initialized first")
+            })?;
+        let result = apply_command(&mut candidate, &request, &before)?;
+        if request.kind == "SETTLE_PAYMENT" {
+            let claim_id = required(request.claim_id.clone(), "claimId", &before)?;
+            if let Some(receipt) = candidate.payment_receipt(&claim_id) {
+                if receipt.status() == DividendPaymentStatusV1::Paid {
+                    let transaction_id = receipt.ledger_transaction_id().ok_or_else(|| {
+                        invalid_request("paid dividend receipt has no ledger transaction", &before)
+                    })?;
+                    let claim = candidate.registry().claim(&claim_id).ok_or_else(|| {
+                        invalid_request("paid dividend claim is missing", &before)
+                    })?;
+                    if entry
+                        .committed
+                        .runtime
+                        .ledger()
+                        .find_committed_transaction(claim.account_id(), transaction_id)
+                        .is_none()
+                    {
+                        return Err(invalid_request(
+                            "paid dividend receipt ledger transaction is missing",
+                            &before,
+                        ));
+                    }
+                    return Ok((
+                        before,
+                        "DIVIDEND_PAYMENT_SETTLED",
+                        DividendCommandResult {
+                            kind: request.kind.clone(),
+                            ledger_status: Some("REPLAYED".to_owned()),
+                            claim_id: Some(claim_id),
+                            payment_amount_minor_units: Some(
+                                receipt.payment_amount().minor_units(),
+                            ),
+                            ..DividendCommandResult::default()
+                        },
+                    ));
+                }
+            }
+            let item = find_payment_item(&candidate, &request, &before)?;
+            let account_id = item.account_id().to_owned();
+            let mut runtime_candidate = entry.committed.runtime.clone();
+            let ledger_result = runtime_candidate
+                .settle_dividend_payment(&mut candidate, &item, entry.committed.market.view())
+                .map_err(|error| {
+                    LiveFailure::with_observation("SXB-LIVE-DIVIDEND-SETTLEMENT", before.clone())
+                        .diagnostic_with(format!("{account_id}: {error}"))
+                })?;
+            return publish_dividend_runtime_typed(
+                entry,
+                before,
+                candidate,
+                expected_sequence,
+                "DIVIDEND_PAYMENT_SETTLED",
+                DividendPublishPayload {
+                    status: "DIVIDEND_PAYMENT_SETTLED",
+                    result: DividendCommandResult {
+                        kind: request.kind.clone(),
+                        ledger_status: Some(
+                            match ledger_result {
+                                sxb_ledger::CommitResult::Committed => "COMMITTED",
+                                sxb_ledger::CommitResult::Replayed => "REPLAYED",
+                            }
+                            .to_owned(),
+                        ),
+                        claim_id: Some(item.claim_id().to_owned()),
+                        payment_amount_minor_units: Some(item.remaining_amount().minor_units()),
+                        ..DividendCommandResult::default()
+                    },
+                    runtime_override: Some(runtime_candidate),
+                },
+            );
+        }
+        publish_dividend_runtime_typed(
+            entry,
+            before,
+            candidate,
+            expected_sequence,
+            "DIVIDEND_COMMAND_APPLIED",
+            DividendPublishPayload {
+                status: "DIVIDEND_COMMAND_APPLIED",
+                result,
+                runtime_override: None,
+            },
+        )
+    })
+}
+
 /// 读取分红 runtime canonical snapshot。
+#[cfg(test)]
 pub(crate) fn read_dividend_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -238,15 +428,15 @@ pub(crate) fn read_dividend_snapshot(handle_id: u64, source: &str) -> String {
                     None,
                 ));
             };
-            let runtime_json = encode_dividend_runtime_snapshot(&shared.owner)
+            let runtime_snapshot = encode_dividend_runtime_snapshot_binary(&shared.owner)
                 .map_err(|error| dividend_failure(error, &before))?;
-            require_payload_size(&runtime_json, &before)?;
+            require_payload_size(&runtime_snapshot, &before)?;
             Ok(LiveHandleResponse::success(
                 "DIVIDEND_RUNTIME_SNAPSHOT",
                 handle_id,
                 before,
                 Some(json!({
-                    "runtimeJson": runtime_json,
+                    "runtimeSnapshot": runtime_snapshot,
                     "runtimeStateHash": shared.owner.state_hash(),
                     "serviceDay": shared.owner.service_day(),
                     "runtimeSchemaVersion": sxb_corporate::DIVIDEND_RUNTIME_SCHEMA_VERSION,
@@ -260,7 +450,48 @@ pub(crate) fn read_dividend_snapshot(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn read_dividend_snapshot_live_typed(
+    handle_id: u64,
+    request: FencedDividendReadRequest,
+) -> Result<(Observation, &'static str, DividendSnapshotReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(shared) = entry.committed.dividend_runtime.as_ref() else {
+            return Ok((
+                before,
+                "NO_DIVIDEND_RUNTIME",
+                DividendSnapshotReadResult {
+                    runtime_snapshot: Vec::new(),
+                    runtime_state_hash: String::new(),
+                    service_day: None,
+                    runtime_schema_version: 0,
+                },
+            ));
+        };
+        let runtime_snapshot = encode_dividend_runtime_snapshot_binary(&shared.owner)
+            .map_err(|error| dividend_failure(error, &before))?;
+        require_payload_size(&runtime_snapshot, &before)?;
+        Ok((
+            before,
+            "DIVIDEND_RUNTIME_SNAPSHOT",
+            DividendSnapshotReadResult {
+                runtime_snapshot,
+                runtime_state_hash: shared.owner.state_hash().to_owned(),
+                service_day: shared.owner.service_day(),
+                runtime_schema_version: sxb_corporate::DIVIDEND_RUNTIME_SCHEMA_VERSION,
+            },
+        ))
+    })
+}
+
 /// 读取公告、claim、支付回执和当前支付批次。
+#[cfg(test)]
 pub(crate) fn read_dividend_view(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -330,11 +561,79 @@ pub(crate) fn read_dividend_view(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn read_dividend_view_live_typed(
+    handle_id: u64,
+    request: FencedDividendViewRequest,
+) -> Result<(Observation, &'static str, DividendViewReadResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &before,
+        )?;
+        let Some(shared) = entry.committed.dividend_runtime.as_ref() else {
+            return Ok((
+                before,
+                "NO_DIVIDEND_RUNTIME",
+                DividendViewReadResult {
+                    runtime_state_hash: String::new(),
+                    service_day: 0,
+                    actions: Vec::new(),
+                    claims: Vec::new(),
+                    payment_receipts: Vec::new(),
+                    payment_items: Vec::new(),
+                    active_scenario: None,
+                },
+            ));
+        };
+        let owner = &shared.owner;
+        let actions = owner
+            .registry()
+            .actions()
+            .values()
+            .map(action_view)
+            .collect();
+        let claims = owner.registry().claims().values().map(claim_view).collect();
+        let payment_receipts = owner
+            .payment_receipts()
+            .values()
+            .map(receipt_view)
+            .collect();
+        let mut payment_items = Vec::new();
+        for action in owner.registry().actions().values() {
+            if let Ok(batch) = owner.prepare_payment_batch(action.action_id()) {
+                for item in batch.items() {
+                    payment_items.push(payment_item_view_typed(item));
+                }
+            }
+        }
+        Ok((
+            before,
+            "DIVIDEND_VIEW",
+            DividendViewReadResult {
+                runtime_state_hash: owner.state_hash().to_owned(),
+                service_day: owner.service_day().unwrap_or_default(),
+                actions,
+                claims,
+                payment_receipts,
+                payment_items,
+                active_scenario: request.active_scenario,
+            },
+        ))
+    })
+}
+
 fn apply_command(
     runtime: &mut DividendRuntimeOwnerV1,
     request: &FencedDividendCommandRequest,
     before: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<DividendCommandResult, LiveFailure> {
+    let mut output = DividendCommandResult {
+        kind: request.kind.clone(),
+        ..DividendCommandResult::default()
+    };
     match request.kind.as_str() {
         "REGISTER_ACTION" => {
             let action = DividendActionV1::new(
@@ -355,11 +654,10 @@ fn apply_command(
             let result = runtime
                 .register_action(action)
                 .map_err(|error| dividend_failure(error, before))?;
-            Ok(json!({
-                "actionId": result.action().action_id(),
-                "status": result.action().status().persisted_name(),
-                "outcome": outcome_name(result.outcome()),
-            }))
+            output.action_id = Some(result.action().action_id().to_owned());
+            output.status = Some(result.action().status().persisted_name().to_owned());
+            output.outcome = Some(outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "CANCEL_ACTION" => {
             let service_day = runtime.service_day().ok_or_else(|| {
@@ -371,21 +669,19 @@ fn apply_command(
                     service_day,
                 )
                 .map_err(|error| dividend_failure(error, before))?;
-            Ok(json!({
-                "actionId": result.action().action_id(),
-                "status": result.action().status().persisted_name(),
-                "outcome": outcome_name(result.outcome()),
-            }))
+            output.action_id = Some(result.action().action_id().to_owned());
+            output.status = Some(result.action().status().persisted_name().to_owned());
+            output.outcome = Some(outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "ADVANCE_TO" => {
             let result = runtime
                 .advance_to(required_u64(request.service_day, "serviceDay", before)?)
                 .map_err(|error| dividend_failure(error, before))?;
-            Ok(json!({
-                "previousDay": result.previous_day(),
-                "currentDay": result.current_day(),
-                "newlyPayableActionIds": result.newly_payable_action_ids(),
-            }))
+            output.previous_day = result.previous_day();
+            output.current_day = Some(result.current_day());
+            output.newly_payable_action_ids = result.newly_payable_action_ids().to_vec();
+            Ok(output)
         }
         "FREEZE_RECORD_DAY" => {
             let positions = request
@@ -399,23 +695,24 @@ fn apply_command(
                     &positions,
                 )
                 .map_err(|error| dividend_failure(error, before))?;
-            Ok(json!({
-                "receiptHash": result.receipt().receipt_hash(),
-                "claimIds": result.receipt().claim_ids(),
-                "outcome": outcome_name(result.outcome()),
-                "claimCount": result.claims().len(),
-            }))
+            output.receipt_hash = Some(result.receipt().receipt_hash().to_owned());
+            output.claim_ids = result.receipt().claim_ids().to_vec();
+            output.outcome = Some(outcome_name(result.outcome()).to_owned());
+            output.claim_count = Some(
+                u64::try_from(result.claims().len())
+                    .map_err(|_| invalid_request("dividend claim count exceeds u64", before))?,
+            );
+            Ok(output)
         }
         "PREPARE_PAYMENT_BATCH" => {
             let batch = runtime
                 .prepare_payment_batch(&required(request.action_id.clone(), "actionId", before)?)
                 .map_err(|error| dividend_failure(error, before))?;
-            Ok(json!({
-                "batchId": batch.batch_id(),
-                "batchHash": batch.batch_hash(),
-                "actionId": batch.action_id(),
-                "items": batch.items().iter().map(payment_item_view).collect::<Vec<_>>(),
-            }))
+            output.batch_id = Some(batch.batch_id().to_owned());
+            output.batch_hash = Some(batch.batch_hash().to_owned());
+            output.action_id = Some(batch.action_id().to_owned());
+            output.items = batch.items().iter().map(payment_item_view_typed).collect();
+            Ok(output)
         }
         "MARK_ACTION_PAID" => {
             let service_day = runtime.service_day().ok_or_else(|| {
@@ -427,15 +724,14 @@ fn apply_command(
                     service_day,
                 )
                 .map_err(|error| dividend_failure(error, before))?;
-            Ok(json!({
-                "actionId": result.action().action_id(),
-                "status": result.action().status().persisted_name(),
-                "outcome": outcome_name(result.outcome()),
-            }))
+            output.action_id = Some(result.action().action_id().to_owned());
+            output.status = Some(result.action().status().persisted_name().to_owned());
+            output.outcome = Some(outcome_name(result.outcome()).to_owned());
+            Ok(output)
         }
         "SETTLE_PAYMENT" => {
             // 本命令只通过校验并返回空响应；实际结算由同一个 handle 在命令返回后执行。
-            Ok(json!({}))
+            Ok(output)
         }
         "CLAIM_MONTHLY_REPORT_INCOME" => apply_monthly_report_claim(runtime, request, before),
         _ => Err(invalid_request("unknown dividend command", before)),
@@ -446,7 +742,7 @@ fn apply_monthly_report_claim(
     runtime: &mut DividendRuntimeOwnerV1,
     request: &FencedDividendCommandRequest,
     before: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<DividendCommandResult, LiveFailure> {
     let reporting_day = required_u64(request.game_day, "gameDay", before)?;
     let month_boundary_observed = request
         .month_boundary_observed
@@ -512,24 +808,30 @@ fn apply_monthly_report_claim(
     } else {
         ("DEFERRED", false)
     };
-    Ok(json!({
-        "reportingDay": reporting_day,
-        "period": resolution.period(),
-        "writeReport": write_report,
-        "outcome": outcome,
-        "policyVersion": projection.policy_version,
-        "monthlyYieldPpm": projection.monthly_yield_ppm,
-        "lines": projection.lines.iter().map(|line| json!({
-            "instrumentId": line.instrument_id,
-            "signedUnits": line.signed_units,
-            "cleanMarkRaw": line.clean_mark_raw,
-            "amountMinorUnits": line.amount_minor_units,
-            "payable": line.payable,
-        })).collect::<Vec<_>>(),
-        "totalIncomeMinorUnits": projection.total_income_minor_units,
-        "totalUpkeepMinorUnits": projection.total_upkeep_minor_units,
-        "netMinorUnits": projection.net_minor_units,
-    }))
+    Ok(DividendCommandResult {
+        kind: request.kind.clone(),
+        reporting_day: Some(reporting_day),
+        period: Some(resolution.period()),
+        write_report: Some(write_report),
+        outcome: Some(outcome.to_owned()),
+        policy_version: Some(projection.policy_version),
+        monthly_yield_ppm: Some(projection.monthly_yield_ppm),
+        lines: projection
+            .lines
+            .iter()
+            .map(|line| MonthlyDividendReportLineView {
+                instrument_id: line.instrument_id.clone(),
+                signed_units: line.signed_units,
+                clean_mark_raw: line.clean_mark_raw,
+                amount_minor_units: line.amount_minor_units,
+                payable: line.payable,
+            })
+            .collect(),
+        total_income_minor_units: Some(projection.total_income_minor_units),
+        total_upkeep_minor_units: Some(projection.total_upkeep_minor_units),
+        net_minor_units: Some(projection.net_minor_units),
+        ..DividendCommandResult::default()
+    })
 }
 
 fn find_payment_item(
@@ -570,71 +872,78 @@ fn require_initialized_runtime(
     Ok(())
 }
 
-fn action_view(value: &DividendActionV1) -> Value {
-    json!({
-        "actionId": value.action_id(),
-        "companyId": value.company_id(),
-        "instrumentId": value.instrument_id(),
-        "announceDay": value.announce_day(),
-        "recordDay": value.record_day(),
-        "exDay": value.ex_day(),
-        "payDay": value.pay_day(),
-        "amountPerShareMinorUnits": value.amount_per_share().minor_units(),
-        "status": value.status().persisted_name(),
-        "actionHash": value.action_hash(),
-    })
+fn action_view(value: &DividendActionV1) -> DividendActionView {
+    DividendActionView {
+        action_id: value.action_id().to_owned(),
+        company_id: value.company_id().to_owned(),
+        instrument_id: value.instrument_id().to_owned(),
+        announce_day: value.announce_day(),
+        record_day: value.record_day(),
+        ex_day: value.ex_day(),
+        pay_day: value.pay_day(),
+        amount_per_share_minor_units: value.amount_per_share().minor_units(),
+        status: value.status().persisted_name().to_owned(),
+        action_hash: value.action_hash().to_owned(),
+    }
 }
 
-fn claim_view(value: &DividendClaimV1) -> Value {
-    json!({
-        "claimId": value.claim_id(),
-        "actionId": value.action_id(),
-        "accountId": value.account_id(),
-        "instrumentId": value.instrument_id(),
-        "quantityUnits": value.quantity_units(),
-        "direction": value.direction().persisted_name(),
-        "amountMinorUnits": value.amount().minor_units(),
-        "recordDay": value.record_day(),
-        "claimHash": value.claim_hash(),
-    })
+fn claim_view(value: &DividendClaimV1) -> DividendClaimView {
+    DividendClaimView {
+        claim_id: value.claim_id().to_owned(),
+        action_id: value.action_id().to_owned(),
+        account_id: value.account_id().to_owned(),
+        instrument_id: value.instrument_id().to_owned(),
+        quantity_units: u64::try_from(value.quantity_units()).unwrap_or_default(),
+        direction: value.direction().persisted_name().to_owned(),
+        amount_minor_units: value.amount().minor_units(),
+        record_day: value.record_day(),
+        claim_hash: value.claim_hash().to_owned(),
+    }
 }
 
-fn receipt_view(value: &DividendPaymentReceiptV1) -> Value {
-    json!({
-        "claimId": value.claim_id(),
-        "actionId": value.action_id(),
-        "ledgerTransactionId": value.ledger_transaction_id(),
-        "status": value.status().persisted_name(),
-        "previousCumulativePaidMinorUnits": value.previous_cumulative_paid_amount().minor_units(),
-        "paymentAmountMinorUnits": value.payment_amount().minor_units(),
-        "cumulativePaidMinorUnits": value.cumulative_paid_amount().minor_units(),
-        "remainingAmountMinorUnits": value.remaining_amount().minor_units(),
-        "observedDay": value.observed_day(),
-        "receiptHash": value.receipt_hash(),
-    })
+fn receipt_view(value: &DividendPaymentReceiptV1) -> DividendPaymentReceiptView {
+    DividendPaymentReceiptView {
+        claim_id: value.claim_id().to_owned(),
+        action_id: value.action_id().to_owned(),
+        ledger_transaction_id: value.ledger_transaction_id().map(str::to_owned),
+        status: value.status().persisted_name().to_owned(),
+        previous_cumulative_paid_minor_units: value.previous_cumulative_paid_amount().minor_units(),
+        payment_amount_minor_units: value.payment_amount().minor_units(),
+        cumulative_paid_minor_units: value.cumulative_paid_amount().minor_units(),
+        remaining_amount_minor_units: value.remaining_amount().minor_units(),
+        observed_day: value.observed_day(),
+        receipt_hash: value.receipt_hash().to_owned(),
+    }
 }
 
+#[cfg(test)]
 fn payment_item_view(value: &DividendPaymentItemV1) -> Value {
-    json!({
-        "claimId": value.claim_id(),
-        "actionId": value.action_id(),
-        "accountId": value.account_id(),
-        "instrumentId": value.instrument_id(),
-        "direction": value.direction().persisted_name(),
-        "claimAmountMinorUnits": value.claim_amount().minor_units(),
-        "cumulativePaidMinorUnits": value.cumulative_paid_amount().minor_units(),
-        "remainingAmountMinorUnits": value.remaining_amount().minor_units(),
-        "ledgerSource": value.ledger_source(),
-        "claimHash": value.claim_hash(),
-    })
+    serde_json::to_value(payment_item_view_typed(value)).unwrap_or_else(|_| Value::Null)
+}
+
+fn payment_item_view_typed(value: &DividendPaymentItemV1) -> DividendPaymentItemView {
+    DividendPaymentItemView {
+        claim_id: value.claim_id().to_owned(),
+        action_id: value.action_id().to_owned(),
+        account_id: value.account_id().to_owned(),
+        instrument_id: value.instrument_id().to_owned(),
+        direction: value.direction().persisted_name().to_owned(),
+        claim_amount_minor_units: value.claim_amount().minor_units(),
+        cumulative_paid_minor_units: value.cumulative_paid_amount().minor_units(),
+        remaining_amount_minor_units: value.remaining_amount().minor_units(),
+        ledger_source: value.ledger_source().to_owned(),
+        claim_hash: value.claim_hash().to_owned(),
+    }
 }
 
 struct DividendPublishPayload {
+    #[allow(dead_code)]
     status: &'static str,
-    result: Value,
+    result: DividendCommandResult,
     runtime_override: Option<LiveCashStockRuntimeV1>,
 }
 
+#[cfg(test)]
 fn publish_dividend_runtime(
     handle_id: u64,
     entry: &mut HandleEntry,
@@ -648,13 +957,10 @@ fn publish_dividend_runtime(
         mut result,
         runtime_override,
     } = payload;
-    let encoded = encode_dividend_runtime_snapshot(&runtime)
+    let encoded = encode_dividend_runtime_snapshot_binary(&runtime)
         .map_err(|error| dividend_failure(error, &before))?;
     require_payload_size(&encoded, &before)?;
-    if let Some(object) = result.as_object_mut() {
-        object.insert("runtimeStateHash".to_owned(), json!(runtime.state_hash()));
-        object.insert("serviceDay".to_owned(), json!(runtime.service_day()));
-    }
+    add_dividend_runtime_fields(&runtime, &mut result);
     let shared = if let Some(existing) = entry
         .committed
         .dividend_runtime
@@ -676,11 +982,13 @@ fn publish_dividend_runtime(
         candidate.runtime = runtime_override;
     }
     if candidate.state_hash()? == before.state_hash {
+        let output =
+            serde_json::to_value(&result).map_err(|error| dividend_failure(error, &before))?;
         return Ok(LiveHandleResponse::success(
             "UNCHANGED",
             handle_id,
             before,
-            Some(result),
+            Some(output),
             None,
         ));
     }
@@ -690,7 +998,65 @@ fn publish_dividend_runtime(
             before,
         ));
     }
-    commit_committed_candidate(handle_id, entry, candidate, before, status, result, None)
+    let output = serde_json::to_value(&result).map_err(|error| dividend_failure(error, &before))?;
+    commit_committed_candidate(handle_id, entry, candidate, before, status, output, None)
+}
+
+fn publish_dividend_runtime_typed(
+    entry: &mut HandleEntry,
+    before: Observation,
+    runtime: DividendRuntimeOwnerV1,
+    expected_sequence: u64,
+    status: &'static str,
+    payload: DividendPublishPayload,
+) -> Result<(Observation, &'static str, DividendCommandResult), LiveFailure> {
+    let DividendPublishPayload {
+        status: _,
+        mut result,
+        runtime_override,
+    } = payload;
+    let encoded = encode_dividend_runtime_snapshot_binary(&runtime)
+        .map_err(|error| dividend_failure(error, &before))?;
+    require_payload_size(&encoded, &before)?;
+    add_dividend_runtime_fields(&runtime, &mut result);
+    let shared = if let Some(existing) = entry
+        .committed
+        .dividend_runtime
+        .as_ref()
+        .filter(|existing| existing.owner == runtime)
+    {
+        existing.clone()
+    } else {
+        share_dividend_runtime(
+            runtime,
+            encoded.len(),
+            entry.committed.dividend_runtime.as_ref(),
+        )
+        .map_err(|failure| attach_observation(failure, &before))?
+    };
+    let mut candidate = entry.committed.clone();
+    candidate.dividend_runtime = Some(shared);
+    if let Some(runtime_override) = runtime_override {
+        candidate.runtime = runtime_override;
+    }
+    if candidate.state_hash()? == before.state_hash {
+        return Ok((before, "UNCHANGED", result));
+    }
+    if expected_sequence != entry.sequence {
+        return Err(LiveFailure::with_observation(
+            "SXB-LIVE-HANDLE-SEQUENCE",
+            before,
+        ));
+    }
+    commit_committed_candidate_typed(entry, candidate, before, status, result)
+}
+
+fn add_dividend_runtime_fields(
+    runtime: &DividendRuntimeOwnerV1,
+    result: &mut DividendCommandResult,
+) {
+    result.runtime_state_hash = runtime.state_hash().to_owned();
+    result.service_day = runtime.service_day();
 }
 
 pub(super) fn share_dividend_runtime(
@@ -777,7 +1143,7 @@ fn invalid_request(message: impl Into<String>, before: &Observation) -> LiveFail
     LiveFailure::with_observation("SXB-LIVE-DIVIDEND", before.clone()).diagnostic_with(message)
 }
 
-fn require_payload_size(source: &str, before: &Observation) -> Result<(), LiveFailure> {
+fn require_payload_size(source: &[u8], before: &Observation) -> Result<(), LiveFailure> {
     if source.len() > MAX_DIVIDEND_RUNTIME_JSON_CHARACTERS {
         return Err(invalid_request("dividend runtime exceeds 64 MiB", before));
     }
@@ -797,7 +1163,7 @@ struct FencedDividendCommandRequest {
     expected_generation: String,
     expected_sequence: u64,
     kind: String,
-    runtime_json: Option<String>,
+    runtime_snapshot: Option<Vec<u8>>,
     runtime_id: Option<String>,
     service_day: Option<u64>,
     action_id: Option<String>,
@@ -846,6 +1212,135 @@ struct FencedDividendViewRequest {
     expected_sequence: u64,
     active_scenario: Option<String>,
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendPaymentItemView {
+    pub(super) claim_id: String,
+    pub(super) action_id: String,
+    pub(super) account_id: String,
+    pub(super) instrument_id: String,
+    pub(super) direction: String,
+    pub(super) claim_amount_minor_units: i64,
+    pub(super) cumulative_paid_minor_units: i64,
+    pub(super) remaining_amount_minor_units: i64,
+    pub(super) ledger_source: String,
+    pub(super) claim_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct MonthlyDividendReportLineView {
+    pub(super) instrument_id: String,
+    pub(super) signed_units: i64,
+    pub(super) clean_mark_raw: i64,
+    pub(super) amount_minor_units: i64,
+    pub(super) payable: bool,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendCommandResult {
+    pub(super) kind: String,
+    pub(super) runtime_state_hash: String,
+    pub(super) service_day: Option<u64>,
+    pub(super) action_id: Option<String>,
+    pub(super) status: Option<String>,
+    pub(super) outcome: Option<String>,
+    pub(super) previous_day: Option<u64>,
+    pub(super) current_day: Option<u64>,
+    pub(super) newly_payable_action_ids: Vec<String>,
+    pub(super) receipt_hash: Option<String>,
+    pub(super) claim_ids: Vec<String>,
+    pub(super) claim_count: Option<u64>,
+    pub(super) batch_id: Option<String>,
+    pub(super) batch_hash: Option<String>,
+    pub(super) items: Vec<DividendPaymentItemView>,
+    pub(super) ledger_status: Option<String>,
+    pub(super) claim_id: Option<String>,
+    pub(super) payment_amount_minor_units: Option<i64>,
+    pub(super) reporting_day: Option<u64>,
+    pub(super) period: Option<u64>,
+    pub(super) write_report: Option<bool>,
+    pub(super) policy_version: Option<String>,
+    pub(super) monthly_yield_ppm: Option<i64>,
+    pub(super) lines: Vec<MonthlyDividendReportLineView>,
+    pub(super) total_income_minor_units: Option<i64>,
+    pub(super) total_upkeep_minor_units: Option<i64>,
+    pub(super) net_minor_units: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendSnapshotReadResult {
+    pub(super) runtime_snapshot: Vec<u8>,
+    pub(super) runtime_state_hash: String,
+    pub(super) service_day: Option<u64>,
+    pub(super) runtime_schema_version: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendActionView {
+    pub(super) action_id: String,
+    pub(super) company_id: String,
+    pub(super) instrument_id: String,
+    pub(super) announce_day: u64,
+    pub(super) record_day: u64,
+    pub(super) ex_day: u64,
+    pub(super) pay_day: u64,
+    pub(super) amount_per_share_minor_units: i64,
+    pub(super) status: String,
+    pub(super) action_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendClaimView {
+    pub(super) claim_id: String,
+    pub(super) action_id: String,
+    pub(super) account_id: String,
+    pub(super) instrument_id: String,
+    pub(super) quantity_units: u64,
+    pub(super) direction: String,
+    pub(super) amount_minor_units: i64,
+    pub(super) record_day: u64,
+    pub(super) claim_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendPaymentReceiptView {
+    pub(super) claim_id: String,
+    pub(super) action_id: String,
+    pub(super) ledger_transaction_id: Option<String>,
+    pub(super) status: String,
+    pub(super) previous_cumulative_paid_minor_units: i64,
+    pub(super) payment_amount_minor_units: i64,
+    pub(super) cumulative_paid_minor_units: i64,
+    pub(super) remaining_amount_minor_units: i64,
+    pub(super) observed_day: u64,
+    pub(super) receipt_hash: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct DividendViewReadResult {
+    pub(super) runtime_state_hash: String,
+    pub(super) service_day: u64,
+    pub(super) actions: Vec<DividendActionView>,
+    pub(super) claims: Vec<DividendClaimView>,
+    pub(super) payment_receipts: Vec<DividendPaymentReceiptView>,
+    pub(super) payment_items: Vec<DividendPaymentItemView>,
+    pub(super) active_scenario: Option<String>,
+}
+
+// @sxb-wire-bindings-begin live_runtime_dividends.rs
+#[path = "wire_generated/live_runtime_dividends.rs"]
+mod _sxb_wire_generated_live_runtime_dividends;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_dividends::*;
+// @sxb-wire-bindings-end live_runtime_dividends.rs
 
 #[cfg(test)]
 mod tests {
@@ -1017,10 +1512,9 @@ mod tests {
         )?;
         assert_eq!(snapshot["status"], "DIVIDEND_RUNTIME_SNAPSHOT");
         assert_eq!(snapshot["stateHash"], settled["stateHash"]);
-        let runtime_json = snapshot["result"]["runtimeJson"]
-            .as_str()
-            .ok_or("dividend runtimeJson is missing")?;
-        let decoded = decode_dividend_runtime_snapshot(runtime_json)?;
+        let runtime_snapshot: Vec<u8> =
+            serde_json::from_value(snapshot["result"]["runtimeSnapshot"].clone())?;
+        let decoded = decode_dividend_runtime_snapshot_binary(&runtime_snapshot)?;
         assert_eq!(decoded.service_day(), Some(1));
         Ok(())
     }
@@ -1125,11 +1619,9 @@ mod tests {
         assert_eq!(snapshot["status"], "DIVIDEND_RUNTIME_SNAPSHOT");
         assert_eq!(snapshot["stateHash"], applied_hash);
         assert_eq!(snapshot["result"]["runtimeSchemaVersion"], 2);
-        let decoded = decode_dividend_runtime_snapshot(
-            snapshot["result"]["runtimeJson"]
-                .as_str()
-                .ok_or("dividend runtimeJson is missing")?,
-        )?;
+        let runtime_snapshot: Vec<u8> =
+            serde_json::from_value(snapshot["result"]["runtimeSnapshot"].clone())?;
+        let decoded = decode_dividend_runtime_snapshot_binary(&runtime_snapshot)?;
         assert_eq!(
             decoded
                 .domain_claim("player", "equity:aaa", 0)
@@ -1157,11 +1649,9 @@ mod tests {
         let restored_handle = handle(&restored)?;
         let restored_snapshot = dispatch(restored_handle, 43, &snapshot_request)?;
         assert_eq!(restored_snapshot["stateHash"], applied_hash);
-        let restored_runtime = decode_dividend_runtime_snapshot(
-            restored_snapshot["result"]["runtimeJson"]
-                .as_str()
-                .ok_or("restored runtimeJson is missing")?,
-        )?;
+        let restored_runtime_snapshot: Vec<u8> =
+            serde_json::from_value(restored_snapshot["result"]["runtimeSnapshot"].clone())?;
+        let restored_runtime = decode_dividend_runtime_snapshot_binary(&restored_runtime_snapshot)?;
         assert_eq!(
             restored_runtime
                 .domain_claim("player", "equity:aaa", 0)
@@ -1266,11 +1756,9 @@ mod tests {
         })
         .to_string();
         let snapshot = dispatch(restored_handle, 43, &snapshot_request)?;
-        let decoded = decode_dividend_runtime_snapshot(
-            snapshot["result"]["runtimeJson"]
-                .as_str()
-                .ok_or("explicit runtimeJson is missing")?,
-        )?;
+        let runtime_snapshot: Vec<u8> =
+            serde_json::from_value(snapshot["result"]["runtimeSnapshot"].clone())?;
+        let decoded = decode_dividend_runtime_snapshot_binary(&runtime_snapshot)?;
         assert_eq!(decoded.domain_claims().len(), 1);
         assert_eq!(
             decoded

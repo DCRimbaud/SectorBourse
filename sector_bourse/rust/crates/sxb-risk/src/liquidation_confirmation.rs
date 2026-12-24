@@ -15,6 +15,7 @@ use std::error::Error;
 use std::fmt::{Display, Formatter};
 
 use serde::{Deserialize, Serialize};
+use sxb_canonical::{decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind};
 
 use crate::{LiquidationRiskEvidenceV1, StockRiskStatusV1};
 use sxb_types::GenerationId;
@@ -568,6 +569,65 @@ pub fn decode_liquidation_confirmation_state(
     if encode_liquidation_confirmation_state(&state)? != source {
         return Err(snapshot_error("snapshot.nonCanonical"));
     }
+    Ok(state)
+}
+
+/// 将强平确认状态编码为版本化强类型二进制快照。
+pub fn encode_liquidation_confirmation_state_binary(
+    state: &LiquidationConfirmationStateV1,
+) -> Result<Vec<u8>, LiquidationConfirmationError> {
+    validate_persisted_state(state)?;
+    encode_binary_snapshot(
+        BinarySnapshotKind::LiquidationConfirmation,
+        &confirmation_state_dto(state),
+        1024 * 1024,
+    )
+    .map_err(|_| snapshot_error("snapshot.binaryEncode"))
+}
+
+/// 从版本化强类型二进制快照恢复强平确认状态。
+pub fn decode_liquidation_confirmation_state_binary(
+    source: &[u8],
+) -> Result<LiquidationConfirmationStateV1, LiquidationConfirmationError> {
+    let value: ConfirmationStateDto = decode_binary_snapshot(
+        BinarySnapshotKind::LiquidationConfirmation,
+        source,
+        1024 * 1024,
+    )
+    .map_err(|_| snapshot_error("snapshot.binaryDecode"))?;
+    if value.schema_version != LIQUIDATION_CONFIRMATION_SCHEMA_VERSION {
+        return Err(snapshot_error("snapshot.schemaVersion"));
+    }
+    let policy = LiquidationConfirmationPolicyV1::new(value.policy.required_valid_ticks)?;
+    let last_evidence = value
+        .last_evidence
+        .map(|evidence| -> Result<_, LiquidationConfirmationError> {
+            let generation = GenerationId::parse(&evidence.state_generation)
+                .map_err(|_| snapshot_error("snapshot.lastEvidence.stateGeneration"))?;
+            LiquidationRiskEvidenceV1::new(evidence.as_of_tick, generation, evidence.snapshot_hash)
+                .map_err(|_| snapshot_error("snapshot.lastEvidence"))
+        })
+        .transpose()?;
+    let last_status = value
+        .last_status
+        .as_deref()
+        .map(parse_stock_risk_status)
+        .transpose()?;
+    let last_result = value.last_result.map(parse_result).transpose()?;
+    let state = LiquidationConfirmationStateV1 {
+        schema_version: LIQUIDATION_CONFIRMATION_SCHEMA_VERSION,
+        account_id: require_identifier(value.account_id, "accountId", 64)?,
+        risk_policy_id: require_identifier(value.risk_policy_id, "riskPolicyId", 96)?,
+        policy,
+        valid_breach_ticks: value.valid_breach_ticks,
+        first_breach_tick: value.first_breach_tick,
+        confirmed_tick: value.confirmed_tick,
+        last_evidence,
+        last_status,
+        last_risk_price_valid: value.last_risk_price_valid,
+        last_result,
+    };
+    validate_persisted_state(&state)?;
     Ok(state)
 }
 

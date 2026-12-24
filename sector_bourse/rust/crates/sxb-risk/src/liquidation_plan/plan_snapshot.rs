@@ -11,7 +11,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use sxb_canonical::CanonicalWriter;
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
 use sxb_types::{GenerationId, Money, Quantity, RateBps, RatePpm, RATE_PPM_UNIT_DENOMINATOR};
 
 use super::{
@@ -112,6 +114,44 @@ pub fn decode_liquidation_plan_snapshot(
         return Err(snapshot_error("snapshot.nonCanonical"));
     }
     Ok(snapshot)
+}
+
+/// 将强平计划快照编码为版本化强类型二进制载荷。
+pub fn encode_liquidation_plan_snapshot_binary(
+    snapshot: &LiquidationPlanSnapshotV1,
+) -> Result<Vec<u8>, LiquidationPlanError> {
+    encode_binary_snapshot(
+        BinarySnapshotKind::LiquidationPlan,
+        &LiquidationPlanSnapshotDto {
+            schema_version: LIQUIDATION_PLAN_SNAPSHOT_SCHEMA_VERSION,
+            plan: plan_to_dto(&snapshot.plan),
+            state_hash: snapshot.state_hash.clone(),
+        },
+        MAX_LIQUIDATION_PLAN_SNAPSHOT_BYTES,
+    )
+    .map_err(|_| snapshot_error("snapshot.binaryEncode"))
+}
+
+/// 解码版本化强类型二进制强平计划快照并复核所有派生字段。
+pub fn decode_liquidation_plan_snapshot_binary(
+    source: &[u8],
+) -> Result<LiquidationPlanSnapshotV1, LiquidationPlanError> {
+    let document: LiquidationPlanSnapshotDto = decode_binary_snapshot(
+        BinarySnapshotKind::LiquidationPlan,
+        source,
+        MAX_LIQUIDATION_PLAN_SNAPSHOT_BYTES,
+    )
+    .map_err(|_| snapshot_error("snapshot.binaryDecode"))?;
+    if document.schema_version != LIQUIDATION_PLAN_SNAPSHOT_SCHEMA_VERSION {
+        return Err(snapshot_error("snapshot.schemaVersion"));
+    }
+    let plan = plan_from_dto(document.plan)?;
+    validate_plan_snapshot(&plan)?;
+    let derived_hash = plan_snapshot_hash(&plan_payload_json(&plan)?)?;
+    if derived_hash != document.state_hash {
+        return Err(snapshot_error("snapshot.stateHash"));
+    }
+    LiquidationPlanSnapshotV1::new(plan)
 }
 
 #[derive(Serialize, Deserialize)]

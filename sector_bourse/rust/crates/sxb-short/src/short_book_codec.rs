@@ -20,8 +20,13 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use sxb_canonical::CanonicalWriter;
-use sxb_ledger::{decode_transaction_json, encode_transaction_json};
+use sxb_canonical::{
+    decode_binary_snapshot, encode_binary_snapshot, BinarySnapshotKind, CanonicalWriter,
+};
+use sxb_ledger::{
+    decode_transaction_binary, decode_transaction_json, encode_transaction_binary,
+    encode_transaction_json,
+};
 use sxb_types::{Money, Price, Quantity};
 
 use crate::{
@@ -68,6 +73,50 @@ pub fn decode_short_position_book_snapshot(
     Ok(book)
 }
 
+/// 把账户空头批次账本编码为版本化强类型二进制载荷。
+pub fn encode_short_position_book_snapshot_binary(
+    book: &ShortPositionBookV1,
+) -> Result<Vec<u8>, ShortBookError> {
+    let canonical = BookWire::from_book(book)?;
+    let document = BinaryBookWire::from_book(book, canonical.state_hash)?;
+    encode_binary_snapshot(
+        BinarySnapshotKind::ShortPositionBook,
+        &document,
+        MAX_SHORT_BOOK_SNAPSHOT_BYTES,
+    )
+    .map_err(|_| error(ShortBookErrorCode::InvalidSnapshot, "shortBook.binary"))
+}
+
+/// 解码并验证版本化强类型二进制空头批次账本。
+pub fn decode_short_position_book_snapshot_binary(
+    source: &[u8],
+) -> Result<ShortPositionBookV1, ShortBookError> {
+    let document: BinaryBookWire = decode_binary_snapshot(
+        BinarySnapshotKind::ShortPositionBook,
+        source,
+        MAX_SHORT_BOOK_SNAPSHOT_BYTES,
+    )
+    .map_err(|_| error(ShortBookErrorCode::InvalidSnapshot, "shortBook.binary"))?;
+    if document.schema_version != crate::SHORT_BOOK_SCHEMA_VERSION
+        || document.canonical_encoding_version != SHORT_BOOK_CANONICAL_ENCODING_VERSION
+    {
+        return Err(error(
+            ShortBookErrorCode::UnsupportedSnapshotVersion,
+            "shortBook.version",
+        ));
+    }
+    let expected_state_hash = document.state_hash.clone();
+    let book = document.into_book()?;
+    let canonical = BookWire::from_book(&book)?;
+    if canonical.state_hash != expected_state_hash {
+        return Err(error(
+            ShortBookErrorCode::ContractMismatch,
+            "shortBook.stateHash",
+        ));
+    }
+    Ok(book)
+}
+
 fn require_size(length: usize) -> Result<(), ShortBookError> {
     if length > MAX_SHORT_BOOK_SNAPSHOT_BYTES {
         return Err(error(
@@ -84,6 +133,191 @@ fn invalid_json(_: serde_json::Error) -> ShortBookError {
 
 fn error(code: ShortBookErrorCode, field: &'static str) -> ShortBookError {
     ShortBookError::new(code, field)
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryBookWire {
+    schema_version: u32,
+    canonical_encoding_version: u32,
+    account_id: String,
+    lots: Vec<LotWire>,
+    known_lot_ids: Vec<String>,
+    open_records: Vec<BinaryOpenRecordWire>,
+    cover_records: Vec<BinaryCoverRecordWire>,
+    state_hash: String,
+}
+
+impl BinaryBookWire {
+    fn from_book(book: &ShortPositionBookV1, state_hash: String) -> Result<Self, ShortBookError> {
+        Ok(Self {
+            schema_version: crate::SHORT_BOOK_SCHEMA_VERSION,
+            canonical_encoding_version: SHORT_BOOK_CANONICAL_ENCODING_VERSION,
+            account_id: book.account_id().to_owned(),
+            lots: book.lots().values().map(LotWire::from_lot).collect(),
+            known_lot_ids: book.known_lot_ids().iter().cloned().collect(),
+            open_records: book
+                .open_records()
+                .values()
+                .map(BinaryOpenRecordWire::from_plan)
+                .collect::<Result<Vec<_>, _>>()?,
+            cover_records: book
+                .cover_records()
+                .values()
+                .map(BinaryCoverRecordWire::from_plan)
+                .collect::<Result<Vec<_>, _>>()?,
+            state_hash,
+        })
+    }
+
+    fn into_book(self) -> Result<ShortPositionBookV1, ShortBookError> {
+        let lots = self
+            .lots
+            .into_iter()
+            .map(|lot| lot.into_lot().map(|lot| (lot.lot_id().to_owned(), lot)))
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
+        let known_lot_ids = self.known_lot_ids.into_iter().collect::<BTreeSet<_>>();
+        let open_records = self
+            .open_records
+            .into_iter()
+            .map(|record| {
+                record
+                    .into_plan()
+                    .map(|plan| (plan.transaction().transaction_id().to_owned(), plan))
+            })
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
+        let cover_records = self
+            .cover_records
+            .into_iter()
+            .map(|record| {
+                record
+                    .into_plan()
+                    .map(|plan| (plan.transaction().transaction_id().to_owned(), plan))
+            })
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
+        ShortPositionBookV1::from_snapshot_parts(
+            self.account_id,
+            lots,
+            known_lot_ids,
+            open_records,
+            cover_records,
+        )
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryOpenRecordWire {
+    transaction_binary: Vec<u8>,
+    lot: LotWire,
+    fee_source: OpenFeeSourceWire,
+    cash_reservation_release_minor_units: i64,
+    restricted_cash_increase_minor_units: i64,
+    fee_minor_units: i64,
+    short_liability_minor_units: i64,
+}
+
+impl BinaryOpenRecordWire {
+    fn from_plan(plan: &ShortOpenFillPlanV1) -> Result<Self, ShortBookError> {
+        Ok(Self {
+            transaction_binary: encode_transaction_binary(plan.transaction()).map_err(|_| {
+                error(
+                    ShortBookErrorCode::ContractMismatch,
+                    "shortBook.open.transaction",
+                )
+            })?,
+            lot: LotWire::from_lot(plan.lot()),
+            fee_source: OpenFeeSourceWire::from_source(plan.fee_source()),
+            cash_reservation_release_minor_units: plan.cash_reservation_release().minor_units(),
+            restricted_cash_increase_minor_units: plan.restricted_cash_increase().minor_units(),
+            fee_minor_units: plan.fee().minor_units(),
+            short_liability_minor_units: plan.short_liability().minor_units(),
+        })
+    }
+
+    fn into_plan(self) -> Result<ShortOpenFillPlanV1, ShortBookError> {
+        let transaction = decode_transaction_binary(&self.transaction_binary).map_err(|_| {
+            error(
+                ShortBookErrorCode::InvalidSnapshot,
+                "shortBook.open.transaction",
+            )
+        })?;
+        ShortOpenFillPlanV1::from_snapshot_parts(
+            transaction,
+            self.lot.into_lot()?,
+            Money::from_minor_units(self.restricted_cash_increase_minor_units),
+            Money::from_minor_units(self.fee_minor_units),
+            Money::from_minor_units(self.short_liability_minor_units),
+            self.fee_source.into_source(),
+            Money::from_minor_units(self.cash_reservation_release_minor_units),
+        )
+        .map_err(ShortBookError::from)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BinaryCoverRecordWire {
+    transaction_binary: Vec<u8>,
+    source_lot: LotWire,
+    remaining_lot: Option<LotWire>,
+    realized_pnl_minor_units: i64,
+    cash_free_delta_minor_units: i64,
+    restricted_cash_release_minor_units: i64,
+    fee_minor_units: i64,
+    cash_reservation_release_minor_units: i64,
+}
+
+impl BinaryCoverRecordWire {
+    fn from_plan(plan: &ShortCoverFillPlanV1) -> Result<Self, ShortBookError> {
+        let source_lot = ShortPositionLotV1::new(
+            plan.source_lot_id().to_owned(),
+            plan.source_account_id().to_owned(),
+            plan.source_instrument_id().to_owned(),
+            plan.source_borrow_id().to_owned(),
+            plan.source_quantity(),
+            plan.source_opened_tick(),
+            source_entry_price(plan)?,
+            plan.source_collateral(),
+            plan.source_fill_id().to_owned(),
+        )
+        .map_err(ShortBookError::from)?;
+        Ok(Self {
+            transaction_binary: encode_transaction_binary(plan.transaction()).map_err(|_| {
+                error(
+                    ShortBookErrorCode::ContractMismatch,
+                    "shortBook.cover.transaction",
+                )
+            })?,
+            source_lot: LotWire::from_lot(&source_lot),
+            remaining_lot: plan.remaining_lot().map(LotWire::from_lot),
+            realized_pnl_minor_units: plan.realized_pnl().minor_units(),
+            cash_free_delta_minor_units: plan.cash_free_delta().minor_units(),
+            restricted_cash_release_minor_units: plan.restricted_cash_release().minor_units(),
+            fee_minor_units: plan.fee().minor_units(),
+            cash_reservation_release_minor_units: plan.cash_reservation_release().minor_units(),
+        })
+    }
+
+    fn into_plan(self) -> Result<ShortCoverFillPlanV1, ShortBookError> {
+        let transaction = decode_transaction_binary(&self.transaction_binary).map_err(|_| {
+            error(
+                ShortBookErrorCode::InvalidSnapshot,
+                "shortBook.cover.transaction",
+            )
+        })?;
+        ShortCoverFillPlanV1::from_snapshot_parts(
+            transaction,
+            self.source_lot.into_lot()?,
+            self.remaining_lot.map(LotWire::into_lot).transpose()?,
+            Money::from_minor_units(self.realized_pnl_minor_units),
+            Money::from_minor_units(self.cash_free_delta_minor_units),
+            Money::from_minor_units(self.restricted_cash_release_minor_units),
+            Money::from_minor_units(self.fee_minor_units),
+            Money::from_minor_units(self.cash_reservation_release_minor_units),
+        )
+        .map_err(ShortBookError::from)
+    }
 }
 
 #[derive(Serialize, Deserialize)]

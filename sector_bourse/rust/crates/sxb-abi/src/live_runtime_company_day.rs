@@ -11,17 +11,22 @@
 use super::company_lifecycle::{
     company_failure, CompanyLifecyclePolicyRequest, CompanyObservationBatchRequest,
 };
+#[cfg(test)]
 use super::{
-    attach_observation, commit_committed_candidate, fence_generation, guarded, parse_request,
-    run_handle, share_company_day_domain, HandleEntry, LiveFailure, LiveHandleResponse,
+    attach_observation, commit_committed_candidate, guarded, parse_request, LiveHandleResponse,
 };
-use serde::Deserialize;
-use serde_json::{json, Value};
+use super::{
+    commit_committed_candidate_typed, fence_generation, run_handle, share_company_day_domain,
+    HandleEntry, LiveFailure,
+};
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use serde_json::Value;
 use sxb_corporate::{
-    decode_company_catalog, encode_company_day_snapshot, encode_company_lifecycle_snapshot,
-    encode_industry_disruption_ledger, CompanyDayDomainV1, CompanyDayError,
-    CompanyDayMutationResultV1, CompanyDayMutationStatusV1, CompanyDayReasonCodeV1,
-    CompanyLifecycleMutationStatusV1, CompanyLifecycleReasonCodeV1,
+    decode_company_catalog_binary, encode_company_day_snapshot_binary,
+    encode_company_lifecycle_snapshot_binary, encode_industry_disruption_ledger_binary,
+    CompanyDayDomainV1, CompanyDayError, CompanyDayMutationResultV1, CompanyDayMutationStatusV1,
+    CompanyDayReasonCodeV1, CompanyLifecycleMutationStatusV1, CompanyLifecycleReasonCodeV1,
     IndustryDisruptionFacilityEvidenceV1, ShutdownBaselineObservationV1,
 };
 
@@ -31,7 +36,7 @@ struct FencedCompanyDayRequest {
     expected_generation: String,
     expected_sequence: u64,
     #[serde(default)]
-    catalog_json: Option<String>,
+    catalog_snapshot: Option<Vec<u8>>,
     batch: Option<CompanyObservationBatchRequest>,
     policy: Option<CompanyLifecyclePolicyRequest>,
     game_day: Option<u64>,
@@ -39,7 +44,7 @@ struct FencedCompanyDayRequest {
     shutdown_evidence: Option<Vec<ShutdownFacilityRequest>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct ShutdownFacilityRequest {
     facility_id: String,
@@ -53,6 +58,25 @@ pub(super) struct ShutdownFacilityRequest {
     restart_cost_minor_units: Option<i64>,
     functional: bool,
     disrupted: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CompanyDayResult {
+    pub(super) status: String,
+    pub(super) reason_code: Option<String>,
+    pub(super) lifecycle_status: Option<String>,
+    pub(super) lifecycle_reason_code: Option<String>,
+    pub(super) shutdown_baseline: String,
+    pub(super) event_keys: Vec<String>,
+    pub(super) snapshot: Vec<u8>,
+    pub(super) snapshot_state_hash: String,
+    pub(super) lifecycle_snapshot: Vec<u8>,
+    pub(super) lifecycle_state_hash: String,
+    pub(super) shutdown_baseline_snapshot: Vec<u8>,
+    pub(super) shutdown_baseline_state_hash: String,
+    pub(super) shutdown_last_game_day: i64,
+    pub(super) shutdown_facility_count: u64,
 }
 
 impl ShutdownFacilityRequest {
@@ -74,6 +98,7 @@ impl ShutdownFacilityRequest {
 }
 
 /// 执行一次原子公司日观察。
+#[cfg(test)]
 pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -101,7 +126,7 @@ pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
                 .game_day
                 .ok_or_else(|| invalid_request("gameDay is required", &before))?;
             let (mut domain, _) =
-                candidate_domain(entry, request.catalog_json.as_deref(), &before)?;
+                candidate_domain(entry, request.catalog_snapshot.as_deref(), &before)?;
             let shutdown_baseline = match request.shutdown_evidence.as_ref() {
                 Some(items) => ShutdownBaselineObservationV1::Complete(
                     items
@@ -144,15 +169,67 @@ pub(crate) fn observe_company_day(handle_id: u64, source: &str) -> String {
     })
 }
 
+fn observe_company_day_live_typed(
+    handle_id: u64,
+    request: FencedCompanyDayRequest,
+) -> Result<(super::Observation, &'static str, CompanyDayResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let before = entry.observation()?;
+        fence_generation(entry, &request.expected_generation, &before)?;
+        if request.expected_sequence != entry.sequence {
+            return Err(LiveFailure::with_observation(
+                "SXB-LIVE-HANDLE-SEQUENCE",
+                before,
+            ));
+        }
+        let batch = request
+            .batch
+            .as_ref()
+            .ok_or_else(|| invalid_request("batch is required", &before))?
+            .to_domain(&before)?;
+        let policy = request
+            .policy
+            .as_ref()
+            .ok_or_else(|| invalid_request("policy is required", &before))?
+            .to_domain(&before)?;
+        let game_day = request
+            .game_day
+            .ok_or_else(|| invalid_request("gameDay is required", &before))?;
+        let (mut domain, _) =
+            candidate_domain(entry, request.catalog_snapshot.as_deref(), &before)?;
+        let shutdown_baseline = match request.shutdown_evidence.as_ref() {
+            Some(items) => ShutdownBaselineObservationV1::Complete(
+                items
+                    .iter()
+                    .map(|item| item.to_domain(&before))
+                    .collect::<Result<Vec<_>, _>>()?,
+            ),
+            None => ShutdownBaselineObservationV1::NotObserved,
+        };
+        let mutation = domain
+            .observe_day(&batch, &policy, game_day, shutdown_baseline)
+            .map_err(|error| company_day_failure(error, &before))?;
+        let result = mutation_result_model(&domain, &mutation, &before)?;
+        if mutation.status() == CompanyDayMutationStatusV1::Applied {
+            let shared = share_company_day_domain(domain)?;
+            let mut committed = entry.committed.clone();
+            committed.company_day = Some(shared);
+            commit_committed_candidate_typed(entry, committed, before, "COMPANY_DAY_RESULT", result)
+        } else {
+            Ok((before, "COMPANY_DAY_RESULT", result))
+        }
+    })
+}
+
 fn candidate_domain(
     entry: &HandleEntry,
-    catalog_json: Option<&str>,
+    catalog_snapshot: Option<&[u8]>,
     before: &super::Observation,
 ) -> Result<(CompanyDayDomainV1, bool), LiveFailure> {
     match entry.committed.company_day.as_deref() {
         Some(shared) => {
-            if let Some(source) = catalog_json {
-                let catalog = decode_company_catalog(source)
+            if let Some(source) = catalog_snapshot {
+                let catalog = decode_company_catalog_binary(source)
                     .map_err(|error| company_failure(error, before))?;
                 if shared.domain.lifecycle().catalog() != &catalog {
                     return Err(invalid_request(
@@ -164,10 +241,10 @@ fn candidate_domain(
             Ok((shared.domain.clone(), true))
         }
         None => {
-            let source =
-                catalog_json.ok_or_else(|| invalid_request("catalogJson is required", before))?;
-            let catalog =
-                decode_company_catalog(source).map_err(|error| company_failure(error, before))?;
+            let source = catalog_snapshot
+                .ok_or_else(|| invalid_request("catalogSnapshot is required", before))?;
+            let catalog = decode_company_catalog_binary(source)
+                .map_err(|error| company_failure(error, before))?;
             let domain = CompanyDayDomainV1::new(catalog)
                 .map_err(|error| company_day_failure(error, before))?;
             Ok((domain, false))
@@ -175,41 +252,71 @@ fn candidate_domain(
     }
 }
 
+#[cfg(test)]
 fn mutation_result_json(
     domain: &CompanyDayDomainV1,
     mutation: &CompanyDayMutationResultV1,
     before: &super::Observation,
 ) -> Result<Value, LiveFailure> {
+    Ok(
+        serde_json::to_value(mutation_result_model(domain, mutation, before)?).map_err(
+            |error| {
+                LiveFailure::with_observation("SXB-LIVE-SERIALIZE", before.clone())
+                    .diagnostic_with(error.to_string())
+            },
+        )?,
+    )
+}
+
+fn mutation_result_model(
+    domain: &CompanyDayDomainV1,
+    mutation: &CompanyDayMutationResultV1,
+    before: &super::Observation,
+) -> Result<CompanyDayResult, LiveFailure> {
     let snapshot = domain
         .capture_snapshot()
         .map_err(|error| company_day_failure(error, before))?;
-    let snapshot_json = encode_company_day_snapshot(&snapshot)
+    let snapshot_json = encode_company_day_snapshot_binary(&snapshot)
         .map_err(|error| company_day_failure(error, before))?;
-    let lifecycle_snapshot_json = encode_company_lifecycle_snapshot(snapshot.lifecycle())
+    let lifecycle_snapshot_json = encode_company_lifecycle_snapshot_binary(snapshot.lifecycle())
         .map_err(|error| company_failure(error, before))?;
-    let shutdown_baseline_json = encode_industry_disruption_ledger(snapshot.shutdown_baseline())
-        .map_err(|error| company_day_failure(error, before))?;
+    let shutdown_baseline_json =
+        encode_industry_disruption_ledger_binary(snapshot.shutdown_baseline())
+            .map_err(|error| company_day_failure(error, before))?;
     let event_keys = mutation
         .events()
         .iter()
         .map(|event| event.idempotency_key().to_owned())
         .collect::<Vec<_>>();
-    Ok(json!({
-        "status": mutation.status().persisted_name(),
-        "reasonCode": mutation.reason_code().map(CompanyDayReasonCodeV1::persisted_name),
-        "lifecycleStatus": mutation.lifecycle_status().map(CompanyLifecycleMutationStatusV1::persisted_name),
-        "lifecycleReasonCode": mutation.lifecycle_reason_code().map(CompanyLifecycleReasonCodeV1::persisted_name),
-        "shutdownBaseline": mutation.shutdown_baseline().persisted_name(),
-        "eventKeys": event_keys,
-        "snapshotJson": snapshot_json,
-        "snapshotStateHash": snapshot.state_hash(),
-        "lifecycleSnapshotJson": lifecycle_snapshot_json,
-        "lifecycleStateHash": snapshot.lifecycle().state_hash(),
-        "shutdownBaselineJson": shutdown_baseline_json,
-        "shutdownBaselineStateHash": snapshot.shutdown_baseline().state_hash(),
-        "shutdownLastGameDay": snapshot.shutdown_baseline().last_game_day(),
-        "shutdownFacilityCount": snapshot.shutdown_baseline().facilities().len(),
-    }))
+    Ok(CompanyDayResult {
+        status: mutation.status().persisted_name().to_owned(),
+        reason_code: mutation
+            .reason_code()
+            .map(CompanyDayReasonCodeV1::persisted_name)
+            .map(str::to_owned),
+        lifecycle_status: mutation
+            .lifecycle_status()
+            .map(CompanyLifecycleMutationStatusV1::persisted_name)
+            .map(str::to_owned),
+        lifecycle_reason_code: mutation
+            .lifecycle_reason_code()
+            .map(CompanyLifecycleReasonCodeV1::persisted_name)
+            .map(str::to_owned),
+        shutdown_baseline: mutation.shutdown_baseline().persisted_name().to_owned(),
+        event_keys,
+        snapshot: snapshot_json,
+        snapshot_state_hash: snapshot.state_hash().to_owned(),
+        lifecycle_snapshot: lifecycle_snapshot_json,
+        lifecycle_state_hash: snapshot.lifecycle().state_hash().to_owned(),
+        shutdown_baseline_snapshot: shutdown_baseline_json,
+        shutdown_baseline_state_hash: snapshot.shutdown_baseline().state_hash().to_owned(),
+        shutdown_last_game_day: snapshot.shutdown_baseline().last_game_day(),
+        shutdown_facility_count: u64::try_from(snapshot.shutdown_baseline().facilities().len())
+            .map_err(|_| {
+                LiveFailure::with_observation("SXB-LIVE-OVERFLOW", before.clone())
+                    .diagnostic_with("shutdown facility count exceeds u64")
+            })?,
+    })
 }
 
 fn company_day_failure(error: CompanyDayError, before: &super::Observation) -> LiveFailure {
@@ -221,6 +328,13 @@ fn invalid_request(message: impl Into<String>, before: &super::Observation) -> L
     LiveFailure::with_observation("SXB-LIVE-COMPANY-DAY", before.clone()).diagnostic_with(message)
 }
 
+// @sxb-wire-bindings-begin live_runtime_company_day.rs
+#[path = "wire_generated/live_runtime_company_day.rs"]
+mod _sxb_wire_generated_live_runtime_company_day;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_company_day::*;
+// @sxb-wire-bindings-end live_runtime_company_day.rs
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,7 +342,7 @@ mod tests {
     use crate::live_runtime_company_lifecycle_wire::CompanyLifecycleSnapshotWireV1;
     use serde_json::json;
     use sxb_corporate::{
-        decode_company_day_snapshot, encode_company_catalog, CompanyCatalogV1,
+        decode_company_day_snapshot_binary, encode_company_catalog_binary, CompanyCatalogV1,
         CompanyLifecycleSnapshotV1,
     };
 
@@ -310,11 +424,11 @@ mod tests {
         })
     }
 
-    fn request(sequence: u64, day: u64, catalog: &str, facility_id: &str) -> String {
+    fn request(sequence: u64, day: u64, catalog: &[u8], facility_id: &str) -> String {
         json!({
             "expectedGeneration": "0000000001",
             "expectedSequence": sequence,
-            "catalogJson": catalog,
+            "catalogSnapshot": catalog,
             "batch": batch_json(day),
             "policy": policy_json(),
             "gameDay": day,
@@ -336,7 +450,7 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let initialized = response(&super::super::initialize_test_fixture())?;
         let initialized_handle = handle_id(&initialized)?;
-        let catalog = encode_company_catalog(&CompanyCatalogV1::empty())?;
+        let catalog = encode_company_catalog_binary(&CompanyCatalogV1::empty())?;
         let operation = crate::LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY;
 
         let first = dispatch(
@@ -348,11 +462,18 @@ mod tests {
         assert_eq!(first["result"]["status"], "APPLIED");
         assert_eq!(first["result"]["shutdownBaseline"], "APPLIED");
         assert_eq!(first["sequence"], 1);
-        let snapshot = decode_company_day_snapshot(
-            first["result"]["snapshotJson"]
-                .as_str()
-                .ok_or("company day snapshot is missing")?,
-        )?;
+        let snapshot_bytes = first["result"]["snapshot"]
+            .as_array()
+            .ok_or("company day snapshot is missing")?
+            .iter()
+            .map(|value| {
+                value
+                    .as_u64()
+                    .and_then(|byte| u8::try_from(byte).ok())
+                    .ok_or_else(|| "company day snapshot byte is invalid".to_owned())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let snapshot = decode_company_day_snapshot_binary(&snapshot_bytes)?;
         assert_eq!(snapshot.shutdown_baseline().last_game_day(), 1);
         assert_eq!(snapshot.shutdown_baseline().facilities().len(), 1);
 
@@ -383,7 +504,7 @@ mod tests {
             "expectedSequence": 1,
             "kind": "INSTALL_SNAPSHOT",
             "snapshot": CompanyLifecycleSnapshotWireV1::from(&empty_lifecycle),
-            "catalogJson": catalog
+            "catalogSnapshot": catalog
         })
         .to_string();
         let rejected = dispatch(
@@ -421,7 +542,7 @@ mod tests {
     ) -> Result<(), Box<dyn std::error::Error>> {
         let initialized = response(&super::super::initialize_test_fixture())?;
         let initialized_handle = handle_id(&initialized)?;
-        let catalog = encode_company_catalog(&CompanyCatalogV1::empty())?;
+        let catalog = encode_company_catalog_binary(&CompanyCatalogV1::empty())?;
         let operation = crate::LIVE_BUFFER_OPERATION_OBSERVE_COMPANY_DAY;
         let applied = dispatch(
             initialized_handle,

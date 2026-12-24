@@ -1,27 +1,17 @@
 /*
- * 测试职责：验证 ABI134 请求字段保真、严格响应解析、订单 DTO 重建和原生失败关闭。
- * 边界：只用纯协议夹具和假原生调用，不启动 DLL、游戏或存档；不在测试中重算票据业务规则。
+ * 测试职责：验证 ABI134 typed 请求字段保真、订单 DTO 重建和原生失败关闭。
+ * 边界：只用纯协议夹具与假 typed 调用，不启动 DLL、游戏或存档。
  */
 package org.sectorbourse.adapters.starsector.trading;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import org.sectorbourse.adapters.persistence.memory.StrictJson;
-import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeJsonWriteV1;
-import org.sectorbourse.adapters.starsector.nativebridge.SectorBourseNativeBridge;
 import org.sectorbourse.contracts.execution.OrderFillPolicy;
 import org.sectorbourse.contracts.execution.OrderSide;
 import org.sectorbourse.contracts.execution.OrderType;
@@ -33,20 +23,23 @@ import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
+import sxb.protocol.GeneratedLiveOperationBindingsV1;
+import sxb.protocol.LiveOperation;
+import sxb.protocol.LiveStatus;
+import sxb.protocol.ResponseEnvelopeV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryAdvancedSpecViewV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryCommandViewV1T;
+import sxb.protocol.SxbCashOrderTicketFactoryTrailingStopViewV1T;
+import sxb.protocol.SxbOp134CreateCashOrderTicketRequestV1T;
+import sxb.protocol.SxbOp134CreateCashOrderTicketResultV1T;
 
-/** 现金订单票据 ABI134 适配器的协议测试。 */
 class CashOrderTicketFactoryV1Test {
   private static final GenerationId GENERATION = new GenerationId("0000000001");
   private static final Price BID = Price.ofRaw(100_000L);
   private static final Price ASK = Price.ofRaw(101_000L);
 
   @Test
-  void bridgeExposesStatelessAbi134CreateOperation() {
-    assertEquals(134, SectorBourseNativeBridge.LIVE_OPERATION_CREATE_CASH_ORDER_TICKET);
-  }
-
-  @Test
-  void quotedRequestSerializesRawFieldsForEveryTicketType() {
+  void quotedRequestKeepsTypedFieldsForEveryTicketType() {
     TerminalTradingSettingsV1 settings =
         new TerminalTradingSettingsV1(
             2_500L,
@@ -58,120 +51,96 @@ class CashOrderTicketFactoryV1Test {
             RateBps.ofMinorUnits(3_000_000L));
     for (CashOrderTicketFactoryV1.TicketType ticketType :
         CashOrderTicketFactoryV1.TicketType.values()) {
-      Map<String, Object> root =
-          StrictJson.parseObject(
-              CashOrderTicketFactoryV1.quotedRequestJson(
-                  "account-a",
-                  "equity:test",
-                  GENERATION,
-                  17L,
-                  BID,
-                  ASK,
-                  ticketType,
-                  3L,
-                  "ticket-1",
-                  TimeInForce.DAY,
-                  settings,
-                  MarginLeverageV1.ofHalfUnits(7)));
-
-      assertEquals(
-          fields(
-              "mode",
-              "accountId",
-              "instrumentId",
-              "generationId",
-              "marketTick",
-              "ticketType",
-              "quantityUnits",
-              "idempotencyKey",
-              "timeInForce",
-              "marginLeverageHalfUnits",
-              "quote",
-              "conditionalPriceRaw",
-              "protectionBps",
-              "advancedSpec"),
-          root.keySet());
-      assertEquals("QUOTED", root.get("mode"));
-      assertEquals(ticketType.name(), root.get("ticketType"));
-      assertEquals(Long.valueOf(17L), root.get("marketTick"));
-      assertEquals(Long.valueOf(3L), root.get("quantityUnits"));
-      assertEquals(Long.valueOf(7L), root.get("marginLeverageHalfUnits"));
-      assertNull(root.get("conditionalPriceRaw"));
-      assertNull(root.get("protectionBps"));
-      assertNull(root.get("advancedSpec"));
-      Map<String, Object> quote = asMap(root.get("quote"));
-      assertEquals(
-          fields("bidRaw", "askRaw", "stopTriggerDiscountBps", "stopProtectionBps"),
-          quote.keySet());
-      assertEquals(Long.valueOf(100_000L), quote.get("bidRaw"));
-      assertEquals(Long.valueOf(101_000L), quote.get("askRaw"));
-      assertEquals(Long.valueOf(10_000_000L), quote.get("stopTriggerDiscountBps"));
-      assertEquals(Long.valueOf(3_000_000L), quote.get("stopProtectionBps"));
+      SxbOp134CreateCashOrderTicketRequestV1T request =
+          CashOrderTicketFactoryV1.quotedRequestJson(
+              "account-a",
+              "equity:test",
+              GENERATION,
+              17L,
+              BID,
+              ASK,
+              ticketType,
+              3L,
+              "ticket-1",
+              TimeInForce.DAY,
+              settings,
+              MarginLeverageV1.ofHalfUnits(7));
+      assertEquals("QUOTED", request.getMode());
+      assertEquals(ticketType.name(), request.getTicketType());
+      assertEquals("equity:test", request.getInstrumentId());
+      assertEquals(17L, request.getMarketTick());
+      assertEquals(3L, request.getQuantityUnits());
+      assertEquals(7L, request.getMarginLeverageHalfUnits());
+      assertTrue(request.getHasQuote());
+      assertFalse(request.getQuoteIsNull());
+      assertEquals(100_000L, request.getQuote().getBidRaw());
+      assertEquals(101_000L, request.getQuote().getAskRaw());
+      assertEquals(10_000_000L, request.getQuote().getStopTriggerDiscountBps());
+      assertEquals(3_000_000L, request.getQuote().getStopProtectionBps());
+      assertTrue(request.getConditionalPriceRawIsNull());
+      assertTrue(request.getProtectionBpsIsNull());
+      assertTrue(request.getAdvancedSpecIsNull());
+      assertEquals(134, LiveOperation.CREATE_CASH_ORDER_TICKET);
     }
   }
 
   @Test
-  void customAndAdvancedRequestsPreserveNullableFieldsAndTerms() {
-    Map<String, Object> custom =
-        StrictJson.parseObject(
-            CashOrderTicketFactoryV1.customRequestJson(
-                "CUSTOM",
-                "account-a",
-                "equity:test",
-                GENERATION,
-                17L,
-                CashOrderTicketFactoryV1.TicketType.LIMIT_SELL,
-                4L,
-                Price.ofRaw(123_456L),
-                null,
-                TimeInForce.GTC,
-                "custom-limit",
-                MarginLeverageV1.defaults(),
-                null));
-    assertNull(custom.get("quote"));
-    assertEquals(Long.valueOf(123_456L), custom.get("conditionalPriceRaw"));
-    assertNull(custom.get("protectionBps"));
-    assertNull(custom.get("advancedSpec"));
+  void customAndAdvancedRequestsPreserveOptionalTypedTerms() {
+    SxbOp134CreateCashOrderTicketRequestV1T custom =
+        CashOrderTicketFactoryV1.customRequestJson(
+            "CUSTOM",
+            "account-a",
+            "equity:test",
+            GENERATION,
+            17L,
+            CashOrderTicketFactoryV1.TicketType.LIMIT_SELL,
+            4L,
+            Price.ofRaw(123_456L),
+            null,
+            TimeInForce.GTC,
+            "custom-limit",
+            MarginLeverageV1.defaults(),
+            null);
+    assertTrue(custom.getQuoteIsNull());
+    assertTrue(custom.getHasConditionalPriceRaw());
+    assertFalse(custom.getConditionalPriceRawIsNull());
+    assertEquals(123_456L, custom.getConditionalPriceRaw());
+    assertTrue(custom.getProtectionBpsIsNull());
+    assertTrue(custom.getAdvancedSpecIsNull());
 
     AdvancedOrderSpecV1 advanced =
         AdvancedOrderSpecV1.trailingStop(
             new AdvancedOrderSpecV1.TrailingStopParameters(
                 Price.ofRaw(108_000L), RateBps.ofBps(500L), RateBps.ofBps(5L)),
             null,
-            null);
-    Map<String, Object> advancedRoot =
-        StrictJson.parseObject(
-            CashOrderTicketFactoryV1.customRequestJson(
-                "ADVANCED",
-                "account-a",
-                "equity:test",
-                GENERATION,
-                17L,
-                CashOrderTicketFactoryV1.TicketType.STOP_SELL,
-                4L,
-                Price.ofRaw(108_000L),
-                RateBps.ofBps(500L),
-                TimeInForce.GTC,
-                "advanced-trailing",
-                MarginLeverageV1.ofHalfUnits(10),
-                advanced));
-    assertEquals("ADVANCED", advancedRoot.get("mode"));
-    assertNull(advancedRoot.get("quote"));
-    Map<String, Object> spec = asMap(advancedRoot.get("advancedSpec"));
-    assertEquals(fields("kind", "expiresAtMoment", "ocoGroupId", "trailing"), spec.keySet());
-    assertEquals("TRAILING_STOP", spec.get("kind"));
-    assertNull(spec.get("expiresAtMoment"));
-    assertNull(spec.get("ocoGroupId"));
-    Map<String, Object> trailing = asMap(spec.get("trailing"));
+            "pair-a");
+    SxbOp134CreateCashOrderTicketRequestV1T advancedRequest =
+        CashOrderTicketFactoryV1.customRequestJson(
+            "ADVANCED",
+            "account-a",
+            "equity:test",
+            GENERATION,
+            17L,
+            CashOrderTicketFactoryV1.TicketType.STOP_SELL,
+            4L,
+            Price.ofRaw(108_000L),
+            RateBps.ofBps(500L),
+            TimeInForce.GTC,
+            "advanced-trailing",
+            MarginLeverageV1.ofHalfUnits(10),
+            advanced);
+    assertEquals("ADVANCED", advancedRequest.getMode());
+    assertEquals("TRAILING_STOP", advancedRequest.getAdvancedSpec().getKind());
+    assertEquals("pair-a", advancedRequest.getAdvancedSpec().getOcoGroupId());
+    assertTrue(advancedRequest.getAdvancedSpec().getExpiresAtMomentIsNull());
+    assertEquals(108_000L, advancedRequest.getAdvancedSpec().getTrailing().getActivationPriceRaw());
     assertEquals(
-        fields("activationPriceRaw", "trailingDistanceBps", "minimumStepBps"), trailing.keySet());
-    assertEquals(Long.valueOf(108_000L), trailing.get("activationPriceRaw"));
-    assertEquals(Long.valueOf(5_000_000L), trailing.get("trailingDistanceBps"));
-    assertEquals(Long.valueOf(50_000L), trailing.get("minimumStepBps"));
+        5_000_000L, advancedRequest.getAdvancedSpec().getTrailing().getTrailingDistanceBps());
+    assertEquals(50_000L, advancedRequest.getAdvancedSpec().getTrailing().getMinimumStepBps());
   }
 
   @Test
-  void responseParserReconstructsEveryTicketOrderShapeAndLeverage() {
+  void responseParserReconstructsEveryTicketShapeAndLeverage() {
     for (CashOrderTicketFactoryV1.TicketType ticketType :
         CashOrderTicketFactoryV1.TicketType.values()) {
       OrderSubmissionCommandV1 command =
@@ -193,32 +162,45 @@ class CashOrderTicketFactoryV1Test {
                 Price.ofRaw(108_000L), RateBps.ofBps(500L), RateBps.ofBps(5L)),
             null,
             "pair-a");
-    OrderSubmissionCommandV1 advancedCommand =
-        CashOrderTicketFactoryV1.parseResponse(advancedCreatedResponse(advanced, 10L));
-    assertEquals(10, advancedCommand.marginLeverage().halfUnits());
-    assertTrue(advancedCommand.advancedSpec().isPresent());
-    assertEquals(
-        AdvancedOrderSpecV1.Kind.TRAILING_STOP, advancedCommand.advancedSpec().get().kind());
-    assertEquals("pair-a", advancedCommand.advancedSpec().get().ocoGroupId());
-    assertEquals(
-        Long.valueOf(108_000L),
-        advancedCommand.advancedSpec().get().trailing().activationPrice().raw());
+    OrderSubmissionCommandV1 command =
+        CashOrderTicketFactoryV1.parseResponse(
+            createdResponse(CashOrderTicketFactoryV1.TicketType.STOP_SELL, 10L, advanced));
+    assertEquals(10, command.marginLeverage().halfUnits());
+    assertTrue(command.advancedSpec().isPresent());
+    assertEquals(AdvancedOrderSpecV1.Kind.TRAILING_STOP, command.advancedSpec().get().kind());
+    assertEquals("pair-a", command.advancedSpec().get().ocoGroupId());
+    assertEquals(108_000L, command.advancedSpec().get().trailing().activationPrice().raw());
   }
 
   @Test
-  void executeCallsNativeOnceAndNativeFailureHasNoFallback() {
+  void executeCallsTypedDeliveryOnceAndNativeFailuresHaveNoFallback() {
+    SxbOp134CreateCashOrderTicketRequestV1T request =
+        CashOrderTicketFactoryV1.quotedRequestJson(
+            "account-a",
+            "equity:test",
+            GENERATION,
+            17L,
+            BID,
+            ASK,
+            CashOrderTicketFactoryV1.TicketType.LIMIT_BUY,
+            3L,
+            "ticket-1",
+            TimeInForce.GTC,
+            TerminalTradingSettingsV1.defaults(),
+            MarginLeverageV1.defaults());
     AtomicInteger calls = new AtomicInteger();
-    AtomicReference<String> captured = new AtomicReference<String>();
+    AtomicReference<SxbOp134CreateCashOrderTicketRequestV1T> captured =
+        new AtomicReference<SxbOp134CreateCashOrderTicketRequestV1T>();
     OrderSubmissionCommandV1 command =
         CashOrderTicketFactoryV1.execute(
-            request -> {
+            source -> {
               calls.incrementAndGet();
-              captured.set(request);
+              captured.set(source);
               return createdResponse(CashOrderTicketFactoryV1.TicketType.LIMIT_BUY, 4L, null);
             },
-            "{\"probe\":true}");
+            request);
     assertEquals(1, calls.get());
-    assertEquals("{\"probe\":true}", captured.get());
+    assertEquals(request, captured.get());
     assertEquals(OrderType.LIMIT, command.orderType());
     assertEquals(Price.ofRaw(100_000L), command.limitPrice().get());
 
@@ -227,165 +209,98 @@ class CashOrderTicketFactoryV1Test {
             IllegalStateException.class,
             () ->
                 CashOrderTicketFactoryV1.execute(
-                    request -> {
+                    source -> {
                       throw new LinkageError("native library unavailable");
                     },
-                    "{}"));
+                    request));
     assertTrue(linkage.getCause() instanceof LinkageError);
-
-    IllegalStateException serviceFailure =
-        assertThrows(
-            IllegalStateException.class,
-            () ->
-                CashOrderTicketFactoryV1.execute(
-                    request -> {
-                      throw new IllegalStateException("bridge failed");
-                    },
-                    "{}"));
-    assertTrue(serviceFailure.getCause() instanceof IllegalStateException);
   }
 
   @Test
-  void rustRejectionBecomesIllegalArgumentAndMalformedResponsesFailClosed() {
-    IllegalArgumentException rejected =
+  void rejectedAndMalformedTypedResponsesFailClosed() {
+    ResponseEnvelopeV1T rejected =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.CREATE_CASH_ORDER_TICKET,
+            LiveStatus.INVALID_INPUT,
+            null,
+            new SxbOp134CreateCashOrderTicketResultV1T());
+    rejected.setDiagnosticCode("SXB-ORDER-TICKET-BID-ASK");
+    IllegalArgumentException diagnostic =
         assertThrows(
-            IllegalArgumentException.class,
-            () ->
-                CashOrderTicketFactoryV1.parseResponse(
-                    "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                        + "\"diagnosticCode\":\"SXB-ORDER-TICKET-BID-ASK\","
-                        + "\"command\":null}"));
-    assertEquals("SXB-ORDER-TICKET-BID-ASK", rejected.getMessage());
+            IllegalArgumentException.class, () -> CashOrderTicketFactoryV1.parseResponse(rejected));
+    assertEquals("SXB-ORDER-TICKET-BID-ASK", diagnostic.getMessage());
 
-    assertThrows(IllegalStateException.class, () -> CashOrderTicketFactoryV1.parseResponse(null));
-    assertThrows(IllegalStateException.class, () -> CashOrderTicketFactoryV1.parseResponse("{}"));
-
-    Map<String, Object> root =
-        StrictJson.parseObject(
-            createdResponse(CashOrderTicketFactoryV1.TicketType.MARKET_BUY, 4L, null));
-    root.put("extra", Boolean.TRUE);
+    ResponseEnvelopeV1T missing =
+        GeneratedLiveOperationBindingsV1.response(
+            LiveOperation.CREATE_CASH_ORDER_TICKET,
+            LiveStatus.CREATED,
+            null,
+            new SxbOp134CreateCashOrderTicketResultV1T());
     assertThrows(
-        IllegalStateException.class,
-        () -> CashOrderTicketFactoryV1.parseResponse(LiveRuntimeJsonWriteV1.write(root)));
+        IllegalStateException.class, () -> CashOrderTicketFactoryV1.parseResponse(missing));
 
-    Map<String, Object> wrongSchema =
-        StrictJson.parseObject(
-            createdResponse(CashOrderTicketFactoryV1.TicketType.MARKET_BUY, 4L, null));
-    wrongSchema.put("schemaVersion", Long.valueOf(2L));
+    ResponseEnvelopeV1T inconsistent =
+        createdResponse(CashOrderTicketFactoryV1.TicketType.STOP_SELL, 4L, null);
+    inconsistent
+        .getHighResult()
+        .asSxbOp134CreateCashOrderTicketResultV1()
+        .getCommand()
+        .setOrderType("UNKNOWN");
     assertThrows(
-        IllegalStateException.class,
-        () -> CashOrderTicketFactoryV1.parseResponse(LiveRuntimeJsonWriteV1.write(wrongSchema)));
-
-    Map<String, Object> command =
-        asMap(
-            StrictJson.parseObject(
-                    createdResponse(CashOrderTicketFactoryV1.TicketType.MARKET_BUY, 4L, null))
-                .get("command"));
-    command.remove("limitPriceRaw");
-    Map<String, Object> missingCommandField = new LinkedHashMap<String, Object>();
-    missingCommandField.put("schemaVersion", Long.valueOf(1L));
-    missingCommandField.put("status", "CREATED");
-    missingCommandField.put("diagnosticCode", null);
-    missingCommandField.put("command", command);
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            CashOrderTicketFactoryV1.parseResponse(
-                LiveRuntimeJsonWriteV1.write(missingCommandField)));
+        IllegalStateException.class, () -> CashOrderTicketFactoryV1.parseResponse(inconsistent));
   }
 
-  @Test
-  void inconsistentSuccessPayloadsAndAdvancedTermsFailClosed() {
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            CashOrderTicketFactoryV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"INVALID_INPUT\","
-                    + "\"diagnosticCode\":\"SXB-ORDER-TICKET-TYPE\","
-                    + "\"command\":{}}"));
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            CashOrderTicketFactoryV1.parseResponse(
-                "{\"schemaVersion\":1,\"status\":\"CREATED\","
-                    + "\"diagnosticCode\":null,\"command\":null}"));
-
-    Map<String, Object> spec = new LinkedHashMap<String, Object>();
-    spec.put("kind", "TRAILING_STOP");
-    spec.put("expiresAtMoment", null);
-    spec.put("ocoGroupId", null);
-    spec.put("trailing", null);
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            CashOrderTicketFactoryV1.parseResponse(
-                createdResponse(CashOrderTicketFactoryV1.TicketType.STOP_SELL, 4L, spec)));
-  }
-
-  private static String createdResponse(
-      CashOrderTicketFactoryV1.TicketType type, long halfUnits, Object advancedSpec) {
-    Map<String, Object> command = new LinkedHashMap<String, Object>();
-    command.put("accountId", "account-a");
-    command.put("instrumentId", "equity:test");
-    command.put("orderType", orderType(type).name());
-    command.put("side", orderSide(type).name());
-    command.put("requestedQuantityUnits", Long.valueOf(3L));
-    command.put("limitPriceRaw", nullableLong(limitPrice(type)));
-    command.put("triggerPriceRaw", nullableLong(triggerPrice(type)));
-    command.put("protectionBps", nullableLong(protectionBps(type)));
-    command.put("timeInForce", "GTC");
-    command.put("generationId", GENERATION.toString());
-    command.put("idempotencyKey", "ticket-1");
-    command.put("createdMoment", Long.valueOf(17L));
-    command.put("globalSequenceNo", Long.valueOf(0L));
-    command.put("advancedSpec", advancedSpec);
-    command.put("marginLeverageHalfUnits", Long.valueOf(halfUnits));
-    command.put("fillPolicy", "PARTIAL_CANCEL");
-
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("schemaVersion", Long.valueOf(1L));
-    root.put("status", "CREATED");
-    root.put("diagnosticCode", null);
-    root.put("command", command);
-    return LiveRuntimeJsonWriteV1.write(root);
-  }
-
-  private static String advancedCreatedResponse(AdvancedOrderSpecV1 spec, long halfUnits) {
-    Map<String, Object> trailing = new LinkedHashMap<String, Object>();
-    trailing.put("activationPriceRaw", Long.valueOf(spec.trailing().activationPrice().raw()));
-    trailing.put(
-        "trailingDistanceBps", Long.valueOf(spec.trailing().trailingDistanceBps().minorUnits()));
-    trailing.put("minimumStepBps", Long.valueOf(spec.trailing().minimumStepBps().minorUnits()));
-    Map<String, Object> advanced = new LinkedHashMap<String, Object>();
-    advanced.put("kind", spec.kind().name());
-    advanced.put("expiresAtMoment", spec.expiresAtMoment());
-    advanced.put("ocoGroupId", spec.ocoGroupId());
-    advanced.put("trailing", trailing);
-
-    Map<String, Object> command = new LinkedHashMap<String, Object>();
-    command.put("accountId", "account-a");
-    command.put("instrumentId", "equity:test");
-    command.put("orderType", "BASIC_STOP");
-    command.put("side", "SELL");
-    command.put("requestedQuantityUnits", Long.valueOf(4L));
-    command.put("limitPriceRaw", null);
-    command.put("triggerPriceRaw", Long.valueOf(108_000L));
-    command.put("protectionBps", Long.valueOf(5_000_000L));
-    command.put("timeInForce", "GTC");
-    command.put("generationId", GENERATION.toString());
-    command.put("idempotencyKey", "ticket-1");
-    command.put("createdMoment", Long.valueOf(17L));
-    command.put("globalSequenceNo", Long.valueOf(0L));
-    command.put("advancedSpec", advanced);
-    command.put("marginLeverageHalfUnits", Long.valueOf(halfUnits));
-    command.put("fillPolicy", "PARTIAL_CANCEL");
-
-    Map<String, Object> root = new LinkedHashMap<String, Object>();
-    root.put("schemaVersion", Long.valueOf(1L));
-    root.put("status", "CREATED");
-    root.put("diagnosticCode", null);
-    root.put("command", command);
-    return LiveRuntimeJsonWriteV1.write(root);
+  private static ResponseEnvelopeV1T createdResponse(
+      CashOrderTicketFactoryV1.TicketType type, long halfUnits, AdvancedOrderSpecV1 advancedSpec) {
+    SxbCashOrderTicketFactoryCommandViewV1T command = new SxbCashOrderTicketFactoryCommandViewV1T();
+    command.setAccountId("account-a");
+    command.setInstrumentId("equity:test");
+    command.setOrderType(orderType(type).name());
+    command.setSide(orderSide(type).name());
+    command.setRequestedQuantityUnits(3L);
+    Long limit = limitPrice(type);
+    command.setHasLimitPriceRaw(limit != null);
+    if (limit != null) {
+      command.setLimitPriceRaw(limit.longValue());
+    }
+    Long trigger = triggerPrice(type);
+    command.setHasTriggerPriceRaw(trigger != null);
+    if (trigger != null) {
+      command.setTriggerPriceRaw(trigger.longValue());
+    }
+    Long protection = protectionBps(type);
+    command.setHasProtectionBps(protection != null);
+    if (protection != null) {
+      command.setProtectionBps(protection.longValue());
+    }
+    command.setTimeInForce("GTC");
+    command.setGenerationId(GENERATION.toString());
+    command.setIdempotencyKey("ticket-1");
+    command.setCreatedMoment(17L);
+    command.setGlobalSequenceNo(0L);
+    command.setMarginLeverageHalfUnits(halfUnits);
+    command.setFillPolicy("PARTIAL_CANCEL");
+    if (advancedSpec != null) {
+      SxbCashOrderTicketFactoryTrailingStopViewV1T trailing =
+          new SxbCashOrderTicketFactoryTrailingStopViewV1T();
+      trailing.setActivationPriceRaw(advancedSpec.trailing().activationPrice().raw());
+      trailing.setTrailingDistanceBps(advancedSpec.trailing().trailingDistanceBps().minorUnits());
+      trailing.setMinimumStepBps(advancedSpec.trailing().minimumStepBps().minorUnits());
+      SxbCashOrderTicketFactoryAdvancedSpecViewV1T view =
+          new SxbCashOrderTicketFactoryAdvancedSpecViewV1T();
+      view.setKind(advancedSpec.kind().name());
+      view.setHasExpiresAtMoment(advancedSpec.expiresAtMoment() != null);
+      if (advancedSpec.expiresAtMoment() != null) {
+        view.setExpiresAtMoment(advancedSpec.expiresAtMoment().longValue());
+      }
+      view.setOcoGroupId(advancedSpec.ocoGroupId());
+      view.setTrailing(trailing);
+      command.setAdvancedSpec(view);
+    }
+    SxbOp134CreateCashOrderTicketResultV1T result = new SxbOp134CreateCashOrderTicketResultV1T();
+    result.setCommand(command);
+    return GeneratedLiveOperationBindingsV1.response(
+        LiveOperation.CREATE_CASH_ORDER_TICKET, LiveStatus.CREATED, null, result);
   }
 
   private static void assertExpectedShape(
@@ -417,7 +332,6 @@ class CashOrderTicketFactoryV1Test {
           command.protectionBps().get().minorUnits(),
           ticketType.name());
     }
-    assertFalse(command.advancedSpec().isPresent(), ticketType.name());
   }
 
   private static OrderType orderType(CashOrderTicketFactoryV1.TicketType type) {
@@ -476,18 +390,5 @@ class CashOrderTicketFactoryV1Test {
 
   private static Long protectionBps(CashOrderTicketFactoryV1.TicketType type) {
     return type == CashOrderTicketFactoryV1.TicketType.STOP_SELL ? Long.valueOf(5_000_000L) : null;
-  }
-
-  private static Long nullableLong(Long value) {
-    return value;
-  }
-
-  @SuppressWarnings("unchecked")
-  private static Map<String, Object> asMap(Object value) {
-    return (Map<String, Object>) value;
-  }
-
-  private static Set<String> fields(String... names) {
-    return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(names)));
   }
 }

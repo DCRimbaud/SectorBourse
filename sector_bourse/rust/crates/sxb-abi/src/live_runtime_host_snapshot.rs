@@ -4,12 +4,14 @@
 //! 订单、风险、公司生命周期、停产基线和新闻投影。所有跨域闭合、哈希复核、排序、去重与
 //! 窗口裁剪均在 Rust 完成；Java 只接收已关闭的只读字段。
 
-use super::{
-    attach_observation, fence, guarded, host_view, parse_request, run_handle, LiveFailure,
-    LiveHandleResponse, Observation,
-};
+use super::account_snapshot::AccountSnapshotResult;
+use super::attach_observation;
+use super::order_snapshot::OrderSnapshotResult;
+use super::risk::RiskReadResult;
+use super::{fence, host_view, run_handle, LiveFailure, Observation};
+#[cfg(test)]
+use super::{guarded, parse_request, LiveHandleResponse};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use sxb_application::{
     LiveMarketPriceHistoryV1, LiveMarketPriceSampleV1, LiveMarketViewV1,
@@ -53,6 +55,61 @@ pub(super) struct HostRuntimePriceHistoryRequest {
     pub(super) before_day_id: Option<u64>,
     #[serde(default)]
     pub(super) before_tick: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostRuntimeSnapshotResult {
+    pub(super) schema_version: u32,
+    pub(super) revision_key: String,
+    pub(super) campaign_start_configuration_snapshot: Option<Vec<u8>>,
+    pub(super) market: HostMarketSnapshotView,
+    pub(super) previous_clean_marks: BTreeMap<String, i64>,
+    pub(super) recent_clean_marks: BTreeMap<String, Vec<i64>>,
+    pub(super) account: AccountSnapshotResult,
+    pub(super) orders: OrderSnapshotResult,
+    pub(super) risk: HostRiskEnvelope,
+    pub(super) account_summary: HostAccountSummary,
+    pub(super) companies: HostCompaniesView,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostMarketSnapshotView {
+    pub(super) state_hash: String,
+    pub(super) primary_instrument_id: String,
+    pub(super) lanes: Vec<HostMarketLaneView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostRiskEnvelope {
+    pub(super) available: bool,
+    pub(super) view: RiskReadResult,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostAccountSummary {
+    pub(super) position_value_minor_units: i64,
+    pub(super) available_to_withdraw_minor_units: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostCompaniesView {
+    pub(super) bound: bool,
+    pub(super) states: Vec<HostCompanyLifecycleStateView>,
+    pub(super) news_entries: Vec<HostCompanyNewsEntryView>,
+    pub(super) industry_disruption: Option<HostIndustryDisruptionLedgerView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct HostRuntimePriceHistoryResult {
+    pub(super) schema_version: u32,
+    pub(super) instrument_id: String,
+    pub(super) samples: Vec<HostPriceSampleView>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -112,6 +169,7 @@ fn recent_clean_marks(
     result
 }
 
+#[cfg(test)]
 pub(super) fn read_host_runtime_snapshot(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -147,7 +205,11 @@ pub(super) fn read_host_runtime_snapshot(handle_id: u64, source: &str) -> String
             }
 
             let result = build_snapshot_result(entry, &request, &observation)?;
-            Ok((observation, result))
+            let value = serde_json::to_value(result).map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+            Ok((observation, value))
         }) {
             Ok((observation, result)) => LiveHandleResponse::success(
                 "HOST_RUNTIME_SNAPSHOT",
@@ -161,6 +223,45 @@ pub(super) fn read_host_runtime_snapshot(handle_id: u64, source: &str) -> String
     })
 }
 
+pub(crate) fn op_122_read_host_runtime_snapshot_live_typed(
+    handle_id: u64,
+    request: HostRuntimeSnapshotRequest,
+) -> Result<(Observation, &'static str, HostRuntimeSnapshotResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        if request.schema_version != SCHEMA_VERSION {
+            return Err(request_failure(&observation, "schemaVersion must be 1"));
+        }
+        if request.account_id.is_empty() || request.risk_policy_id.is_empty() {
+            return Err(request_failure(
+                &observation,
+                "accountId and riskPolicyId must be non-empty",
+            ));
+        }
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        if !entry
+            .committed
+            .runtime
+            .account_ids()
+            .contains(&request.account_id)
+        {
+            return Err(failure(
+                "SXB-LIVE-ACCOUNT-UNKNOWN",
+                &observation,
+                "accountId is absent from the committed runtime",
+            ));
+        }
+        let result = build_snapshot_result(entry, &request, &observation)?;
+        Ok((observation, "HOST_RUNTIME_SNAPSHOT", result))
+    })
+}
+
+#[cfg(test)]
 pub(super) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> String {
     guarded(Some(handle_id), || {
         match run_handle(handle_id, |entry| {
@@ -208,14 +309,16 @@ pub(super) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> S
                 .copied()
                 .map(HostPriceSampleView::from)
                 .collect::<Vec<_>>();
-            Ok((
-                observation,
-                json!({
-                    "schemaVersion": SCHEMA_VERSION,
-                    "instrumentId": request.instrument_id,
-                    "samples": samples,
-                }),
-            ))
+            let result = serde_json::to_value(HostRuntimePriceHistoryResult {
+                schema_version: SCHEMA_VERSION,
+                instrument_id: request.instrument_id,
+                samples,
+            })
+            .map_err(|error| {
+                LiveFailure::with_observation("SXB-LIVE-SERIALIZE", observation.clone())
+                    .diagnostic_with(error.to_string())
+            })?;
+            Ok((observation, result))
         }) {
             Ok((observation, result)) => LiveHandleResponse::success(
                 "HOST_RUNTIME_PRICE_HISTORY",
@@ -229,11 +332,68 @@ pub(super) fn read_host_runtime_price_history(handle_id: u64, source: &str) -> S
     })
 }
 
+pub(crate) fn op_124_read_host_runtime_price_history_live_typed(
+    handle_id: u64,
+    request: HostRuntimePriceHistoryRequest,
+) -> Result<(Observation, &'static str, HostRuntimePriceHistoryResult), LiveFailure> {
+    run_handle(handle_id, |entry| {
+        let observation = entry.observation()?;
+        if request.schema_version != SCHEMA_VERSION {
+            return Err(request_failure(&observation, "schemaVersion must be 1"));
+        }
+        fence(
+            entry,
+            &request.expected_generation,
+            request.expected_sequence,
+            &observation,
+        )?;
+        let maximum = usize::try_from(request.maximum_samples)
+            .ok()
+            .filter(|value| *value > 0 && *value <= MAX_PRICE_HISTORY_READ_SAMPLES)
+            .ok_or_else(|| request_failure(&observation, "maximumSamples 超出单次分页读取范围"))?;
+        let before = match (request.before_day_id, request.before_tick) {
+            (None, None) => None,
+            (Some(day_id), Some(tick)) => Some((day_id, tick)),
+            _ => {
+                return Err(request_failure(
+                    &observation,
+                    "beforeDayId 与 beforeTick 必须成对提供",
+                ));
+            }
+        };
+        let market_state = &entry.committed.market;
+        let market = market_state.view();
+        if !market.contains_instrument(&request.instrument_id) {
+            return Err(request_failure(
+                &observation,
+                "instrumentId is absent from the committed market owner",
+            ));
+        }
+        let samples = market_state
+            .price_history()
+            .read_samples_before(&request.instrument_id, before, maximum)
+            .map_err(|error| request_failure(&observation, &error.to_string()))?
+            .iter()
+            .copied()
+            .map(HostPriceSampleView::from)
+            .collect();
+        Ok((
+            observation,
+            "HOST_RUNTIME_PRICE_HISTORY",
+            HostRuntimePriceHistoryResult {
+                schema_version: SCHEMA_VERSION,
+                instrument_id: request.instrument_id,
+                samples,
+            },
+        ))
+    })
+}
+
 fn build_snapshot_result(
     entry: &super::HandleEntry,
     request: &HostRuntimeSnapshotRequest,
     observation: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<HostRuntimeSnapshotResult, LiveFailure> {
     let committed = &entry.committed;
     let runtime = &committed.runtime;
     let market = committed.market.view();
@@ -263,24 +423,22 @@ fn build_snapshot_result(
     let companies = company_projection(committed, &domains, observation)?;
     let lifecycle_markets = domains.lifecycle_markets;
 
-    let account = super::account_snapshot::committed_account_json(
+    let account = super::account_snapshot::committed_account_result(
         runtime,
         market,
         &request.account_id,
         lifecycle_markets,
         observation,
     )?;
-    let orders = super::order_snapshot::committed_order_json(
+    let orders = super::order_snapshot::committed_order_result(
         runtime,
         market,
         &request.account_id,
         observation,
     )?;
-    let (risk_available, risk_payload) =
-        super::risk::committed_risk_json(runtime, market, &request.account_id, observation)?;
-    if risk_payload.get("riskPolicyId").and_then(Value::as_str) != Some(RISK_POLICY_ID)
-        || request.risk_policy_id != RISK_POLICY_ID
-    {
+    let (risk_available, risk) =
+        super::risk::committed_risk_result(runtime, market, &request.account_id, observation)?;
+    if request.risk_policy_id != RISK_POLICY_ID {
         return Err(failure(
             "SXB-LIVE-RISK-POLICY",
             observation,
@@ -292,7 +450,7 @@ fn build_snapshot_result(
         market,
         &request.account_id,
         risk_available,
-        &risk_payload,
+        risk.available_margin_minor_units(),
         observation,
     )?;
 
@@ -302,15 +460,9 @@ fn build_snapshot_result(
         .markets()
         .iter()
         .map(|(instrument_id, lane)| HostMarketLaneView::from_lane(instrument_id, lane))
-        .collect::<Vec<_>>();
-    let previous_clean_marks = previous_clean_marks(committed.market.price_history(), market)
-        .into_iter()
-        .map(|(instrument_id, price_raw)| (instrument_id, Value::from(price_raw)))
-        .collect::<BTreeMap<_, _>>();
-    let recent_clean_marks = recent_clean_marks(committed.market.price_history(), market)
-        .into_iter()
-        .map(|(instrument_id, values)| (instrument_id, json!(values)))
-        .collect::<BTreeMap<_, _>>();
+        .collect::<Result<Vec<_>, _>>()?;
+    let previous_clean_marks = previous_clean_marks(committed.market.price_history(), market);
+    let recent_clean_marks = recent_clean_marks(committed.market.price_history(), market);
     let revision_key = format!(
         "{}:{}:{}:{}:{}:{}:{}",
         observation.generation,
@@ -322,29 +474,38 @@ fn build_snapshot_result(
         committed.market.state_hash()
     );
 
-    Ok(json!({
-        "schemaVersion": SCHEMA_VERSION,
-        "revisionKey": revision_key,
-        "campaignStartConfigurationJson": committed
-            .campaign_start_configuration
-            .as_ref()
-            .map(|configuration| configuration.canonical_json()),
-        "market": {
-            "stateHash": committed.market.state_hash(),
-            "primaryInstrumentId": primary_instrument_id,
-            "lanes": lanes,
+    let campaign_start_configuration_snapshot = committed
+        .campaign_start_configuration
+        .as_ref()
+        .map(|configuration| configuration.encode_binary())
+        .transpose()
+        .map_err(|error| {
+            failure(
+                "SXB-LIVE-CANONICAL",
+                observation,
+                format!("campaign start configuration encoding: {error}"),
+            )
+        })?;
+    Ok(HostRuntimeSnapshotResult {
+        schema_version: SCHEMA_VERSION,
+        revision_key,
+        campaign_start_configuration_snapshot,
+        market: HostMarketSnapshotView {
+            state_hash: committed.market.state_hash().to_owned(),
+            primary_instrument_id: primary_instrument_id.to_owned(),
+            lanes,
         },
-        "previousCleanMarks": previous_clean_marks,
-        "recentCleanMarks": recent_clean_marks,
-        "account": account,
-        "orders": orders,
-        "risk": {
-            "available": risk_available,
-            "view": risk_payload,
+        previous_clean_marks,
+        recent_clean_marks,
+        account,
+        orders,
+        risk: HostRiskEnvelope {
+            available: risk_available,
+            view: risk,
         },
-        "accountSummary": account_summary,
-        "companies": companies,
-    }))
+        account_summary,
+        companies,
+    })
 }
 
 fn validate_observation_state_hash(
@@ -473,9 +634,9 @@ fn account_summary(
     market: LiveMarketViewV1<'_>,
     account_id: &str,
     risk_available: bool,
-    risk_payload: &Value,
+    risk_available_margin_minor_units: Option<i64>,
     observation: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<HostAccountSummary, LiveFailure> {
     let mut position_value = 0_i64;
     for lot in runtime.positions().lots(account_id) {
         let mark = market
@@ -512,10 +673,7 @@ fn account_summary(
         })?;
     }
     let withdrawable = if risk_available {
-        let available = risk_payload
-            .get("snapshot")
-            .and_then(|value| value.get("availableMarginMinorUnits"))
-            .and_then(Value::as_i64)
+        let available = risk_available_margin_minor_units
             .ok_or_else(|| snapshot_failure(observation, "risk snapshot is incomplete"))?;
         if available <= 0 {
             0
@@ -539,24 +697,24 @@ fn account_summary(
     } else {
         0
     };
-    Ok(json!({
-        "positionValueMinorUnits": position_value,
-        "availableToWithdrawMinorUnits": withdrawable,
-    }))
+    Ok(HostAccountSummary {
+        position_value_minor_units: position_value,
+        available_to_withdraw_minor_units: withdrawable,
+    })
 }
 
 fn company_projection(
     committed: &super::LiveCommittedStateV1,
     domains: &host_view::CompanyDomainViews,
     observation: &Observation,
-) -> Result<Value, LiveFailure> {
+) -> Result<HostCompaniesView, LiveFailure> {
     let Some(shared) = committed.company_day.as_deref() else {
-        return Ok(json!({
-            "bound": false,
-            "states": [],
-            "newsEntries": [],
-            "industryDisruption": null,
-        }));
+        return Ok(HostCompaniesView {
+            bound: false,
+            states: Vec::new(),
+            news_entries: Vec::new(),
+            industry_disruption: None,
+        });
     };
     if !matches!(domains.company_lifecycle.status, "AVAILABLE" | "EMPTY") {
         return Err(snapshot_failure(
@@ -586,12 +744,12 @@ fn company_projection(
             snapshot.shutdown_baseline(),
         ))
     };
-    Ok(json!({
-        "bound": true,
-        "states": states,
-        "newsEntries": news_entries,
-        "industryDisruption": industry_disruption,
-    }))
+    Ok(HostCompaniesView {
+        bound: true,
+        states,
+        news_entries,
+        industry_disruption,
+    })
 }
 
 fn company_news_entries(
@@ -637,7 +795,7 @@ fn company_news_entries(
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostMarketLaneView {
+pub(super) struct HostMarketLaneView {
     instrument_id: String,
     instrument_status: &'static str,
     availability: &'static str,
@@ -646,12 +804,15 @@ struct HostMarketLaneView {
     day_state: HostLiquidityDayStateView,
     impact_state: HostImpactStateView,
     #[serde(skip_serializing_if = "Option::is_none")]
-    participant_context: Option<sxb_market::ParticipantMarketContextV1>,
+    participant_context_snapshot: Option<Vec<u8>>,
 }
 
 impl HostMarketLaneView {
-    fn from_lane(instrument_id: &str, lane: &FillStagedCommitMarketStateV1) -> Self {
-        Self {
+    fn from_lane(
+        instrument_id: &str,
+        lane: &FillStagedCommitMarketStateV1,
+    ) -> Result<Self, LiveFailure> {
+        Ok(Self {
             instrument_id: instrument_id.to_owned(),
             instrument_status: instrument_status_name(lane.instrument_status()),
             availability: availability_name(lane.availability()),
@@ -659,8 +820,14 @@ impl HostMarketLaneView {
             snapshot: HostLiquiditySnapshotView::from(lane.snapshot()),
             day_state: HostLiquidityDayStateView::from(lane.day_state()),
             impact_state: HostImpactStateView::from(lane.impact_state()),
-            participant_context: lane.participant_context().cloned(),
-        }
+            participant_context_snapshot: lane
+                .participant_context()
+                .map(sxb_market::encode_participant_market_context_v1_binary)
+                .transpose()
+                .map_err(|error| {
+                    LiveFailure::diagnostic("SXB-LIVE-HOST-SNAPSHOT", error.to_string())
+                })?,
+        })
     }
 }
 
@@ -860,7 +1027,7 @@ impl From<&ImpactState> for HostImpactStateView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostCompanyLifecycleStateView {
+pub(super) struct HostCompanyLifecycleStateView {
     instrument_id: String,
     identity: HostCompanyIdentityView,
     market_existence: MarketExistence,
@@ -1022,7 +1189,7 @@ impl HostCompanyMarketObservationView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostCompanyNewsEntryView {
+pub(super) struct HostCompanyNewsEntryView {
     company_id: String,
     market_id: Option<String>,
     game_day: u64,
@@ -1037,7 +1204,7 @@ struct HostCompanyNewsEntryView {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct HostIndustryDisruptionLedgerView {
+pub(super) struct HostIndustryDisruptionLedgerView {
     last_game_day: i64,
     facilities: Vec<HostIndustryDisruptionFacilityView>,
 }
@@ -1096,6 +1263,13 @@ fn failure(
 ) -> LiveFailure {
     LiveFailure::with_observation(code, observation.clone()).diagnostic_with(message)
 }
+
+// @sxb-wire-bindings-begin live_runtime_host_snapshot.rs
+#[path = "wire_generated/live_runtime_host_snapshot.rs"]
+mod _sxb_wire_generated_live_runtime_host_snapshot;
+#[allow(unused_imports)]
+pub(crate) use _sxb_wire_generated_live_runtime_host_snapshot::*;
+// @sxb-wire-bindings-end live_runtime_host_snapshot.rs
 
 #[cfg(test)]
 mod tests {
