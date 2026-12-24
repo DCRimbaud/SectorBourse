@@ -10,9 +10,11 @@ import com.fs.starfarer.api.campaign.CustomUIPanelPlugin;
 import com.fs.starfarer.api.campaign.CustomVisualDialogDelegate;
 import com.fs.starfarer.api.campaign.InteractionDialogPlugin;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.sectorbourse.adapters.starsector.observation.GameEconomySnapshot;
 import org.sectorbourse.adapters.starsector.trading.CashOrderTicketFactoryV1;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.NumericInputTarget;
+import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
 import org.sectorbourse.ui.CreditAmountFormatterPortV1;
 import org.sectorbourse.ui.TerminalDisplaySettingsV1;
@@ -24,11 +26,11 @@ public final class TradingTerminalDialogPlugin extends TradingTerminalWorkstatio
   private final TradingTerminalSessionController session;
 
   public TradingTerminalDialogPlugin(
-      TerminalSnapshotProvider snapshotProvider,
+      Supplier<Optional<GameEconomySnapshot>> snapshotProvider,
       Optional<GameEconomySnapshot> initialSnapshot,
       TradingSessionProvider runtimeProvider,
       TradingCommandProvider commandProvider,
-      PersistenceStatusProvider persistenceStatusProvider,
+      Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider,
       CompanyCatalogMigrationUiPort companyCatalogMigrationPort,
       TerminalLocalization localization,
       CreditAmountFormatterPortV1 creditAmountFormatter,

@@ -2857,7 +2857,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
 
   PersistenceStatusSummaryV1 safePersistenceStatus() {
     try {
-      PersistenceStatusSummaryV1 status = persistenceStatusProvider.read();
+      PersistenceStatusSummaryV1 status = persistenceStatusProvider.get();
       return status == null
           ? PersistenceStatusSummaryV1.unavailable("SXB-SAVE-STATUS-UNAVAILABLE")
           : status;

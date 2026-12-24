@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.sectorbourse.adapters.starsector.diagnostics.StarsectorCampaignDiagnosticsV1;
 import org.sectorbourse.adapters.starsector.nativebridge.LiveRuntimeDomainAdapterV1;
@@ -42,6 +43,7 @@ import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
+import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
@@ -362,13 +364,13 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String OPTION_TEST_PREFIX = "sxb.test:";
 
-  TerminalSnapshotProvider snapshotProvider;
+  Supplier<Optional<GameEconomySnapshot>> snapshotProvider;
 
   TradingSessionProvider runtimeProvider;
 
   TradingCommandProvider commandProvider;
 
-  PersistenceStatusProvider persistenceStatusProvider;
+  Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider;
 
   CompanyCatalogMigrationUiPort companyCatalogMigrationPort;
 

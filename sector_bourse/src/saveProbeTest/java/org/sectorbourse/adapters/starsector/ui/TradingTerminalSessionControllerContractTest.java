@@ -47,10 +47,9 @@ class TradingTerminalSessionControllerContractTest {
             .map(Field::getType)
             .anyMatch(
                 type ->
-                    type == TerminalSnapshotProvider.class
-                        || type == TradingSessionProvider.class
+                    type == TradingSessionProvider.class
                         || type == TradingCommandProvider.class
-                        || type == PersistenceStatusProvider.class
+                        || type == java.util.function.Supplier.class
                         || type == CompanyCatalogMigrationUiPort.class
                         || type == TerminalUiRuntimeLog.class));
   }

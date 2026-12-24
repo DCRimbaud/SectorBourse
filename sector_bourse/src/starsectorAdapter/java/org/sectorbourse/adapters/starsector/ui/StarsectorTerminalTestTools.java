@@ -19,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.apache.log4j.Logger;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -68,18 +69,18 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
   private String lastSummary = "";
 
   private final boolean enabled;
-  private final TerminalSnapshotProvider economyProvider;
+  private final Supplier<Optional<GameEconomySnapshot>> economyProvider;
   private final TradingSessionProvider runtimeProvider;
   private final TradingCommandProvider commandProvider;
-  private final java.util.function.Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider;
+  private final Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider;
   private final TerminalLocalization localization;
 
   private StarsectorTerminalTestTools(
       boolean enabled,
-      TerminalSnapshotProvider economyProvider,
+      Supplier<Optional<GameEconomySnapshot>> economyProvider,
       TradingSessionProvider runtimeProvider,
       TradingCommandProvider commandProvider,
-      java.util.function.Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider,
+      Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider,
       TerminalLocalization localization) {
     this.enabled = enabled;
     this.economyProvider = Objects.requireNonNull(economyProvider, "economyProvider");
@@ -92,10 +93,10 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
 
   /** 读取唯一测试开关并绑定只读生产端口。 */
   public static TerminalTestToolHost load(
-      TerminalSnapshotProvider economyProvider,
+      Supplier<Optional<GameEconomySnapshot>> economyProvider,
       TradingSessionProvider runtimeProvider,
       TradingCommandProvider commandProvider,
-      java.util.function.Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider,
+      Supplier<PersistenceStatusSummaryV1> persistenceStatusProvider,
       TerminalLocalization localization) {
     boolean enabled = false;
     try {
@@ -273,7 +274,7 @@ public final class StarsectorTerminalTestTools implements TerminalTestToolHost {
 
   private void inspectEconomy(TerminalAcceptanceReportV1 report) {
     try {
-      Optional<GameEconomySnapshot> economy = economyProvider.read();
+      Optional<GameEconomySnapshot> economy = economyProvider.get();
       if (!economy.isPresent()) {
         report.add("economy", "snapshot", CheckStatusV1.FAIL, "unavailable");
         return;

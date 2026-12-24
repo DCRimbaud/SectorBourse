@@ -1559,7 +1559,7 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
     if (!force && now - lastEconomySnapshotRefreshNanos < ECONOMY_SNAPSHOT_REFRESH_INTERVAL_NANOS) {
       return;
     }
-    snapshot = snapshotProvider.read();
+    snapshot = snapshotProvider.get();
     lastEconomySnapshotRefreshNanos = now;
   }
 
