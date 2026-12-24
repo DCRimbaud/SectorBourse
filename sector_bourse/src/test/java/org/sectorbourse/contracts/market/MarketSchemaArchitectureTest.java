@@ -51,8 +51,7 @@ class MarketSchemaArchitectureTest {
           "RateBps.java",
           "RatePpm.java",
           "SettlementMode.java",
-          "VolatilityState.java",
-          "package-info.java");
+          "VolatilityState.java");
   private static final List<String> SCHEMA_FILES =
       Arrays.asList(
           "InstrumentKind.java",
