@@ -1432,7 +1432,7 @@ abstract class TradingTerminalWorkstationInputV1 extends TradingTerminalWorkstat
         renderCompanyResearch(text, snapshot, runtime);
       }
       if (session().showsOrders()) {
-        renderActiveOrders(text, snapshot.activeOrders());
+        renderActiveOrders(text, snapshot, snapshot.activeOrders());
       }
       if (session().navigation.current() == WorkspaceId.ORDERS) {
         renderRecentFills(text, snapshot.account().recentFills());

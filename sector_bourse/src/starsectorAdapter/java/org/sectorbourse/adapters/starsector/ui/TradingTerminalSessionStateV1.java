@@ -40,7 +40,6 @@ import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.persistence.GenerationId;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
-import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
 import org.sectorbourse.contracts.runtime.CommittedPriceSampleV1;
 import org.sectorbourse.contracts.runtime.CompanyValuationReadViewV1;
 import org.sectorbourse.contracts.runtime.RiskAccountProjectionReadViewV1;
@@ -75,14 +74,8 @@ abstract class TradingTerminalSessionStateV1 {
 
   static final String MARKET_PERIOD_MEMORY_KEY = "$sector_bourse.ui.market_period.v1";
 
-  static final StarsectorStockRiskLiquidationPriceProjectionV1 LIQUIDATION_PRICE_ESTIMATOR =
-      StarsectorStockRiskLiquidationPriceProjectionV1.INSTANCE;
-
   static final StarsectorCashSellableQuantityProjectionV1 CASH_SELLABLE_QUANTITY_PROJECTION =
       StarsectorCashSellableQuantityProjectionV1.INSTANCE;
-
-  static final StarsectorHoldingPriceDisplayProjectionV1 HOLDING_PRICE_DISPLAY_PROJECTION =
-      StarsectorHoldingPriceDisplayProjectionV1.INSTANCE;
 
   static final StarsectorPlayerNumericInputV1 PLAYER_NUMERIC_INPUT =
       StarsectorPlayerNumericInputV1.INSTANCE;
@@ -1053,34 +1046,6 @@ abstract class TradingTerminalSessionStateV1 {
     CommodityDisplayCandidate(String label, long quantity) {
       this.label = label;
       this.quantity = quantity;
-    }
-  }
-
-  /** 账户页使用的按工具聚合持仓摘要。 */
-  static final class PositionAggregate {
-
-    long units;
-
-    long costMinor;
-
-    boolean overflow;
-
-    void add(CashTradingAccountReadViewV1.LotV1 position) {
-      if (overflow) {
-        return;
-      }
-      try {
-        units = Math.addExact(units, position.signedQuantityUnits());
-        costMinor =
-            Math.addExact(
-                costMinor,
-                Math.multiplyExact(
-                    position.costPerUnit().minorUnits(), position.signedQuantityUnits()));
-      } catch (ArithmeticException failure) {
-        overflow = true;
-        units = Long.MIN_VALUE;
-        costMinor = Long.MIN_VALUE;
-      }
     }
   }
 

@@ -438,7 +438,8 @@ class GameEntryContractTest {
     assertTrue(dialog.contains("OPTION_TICKET_PRICE_LAST"));
     assertTrue(dialog.contains("fillConditionalPriceToCurrentMark()"));
     assertTrue(dialog.contains("PriceChartOverlayProjectionV1.Kind.RISK_FILL"));
-    assertTrue(dialog.contains("LIQUIDATION_PRICE_ESTIMATOR.estimate("));
+    assertTrue(dialog.contains("hasSelectedPositionLiquidationPrice"));
+    assertFalse(dialog.contains("LIQUIDATION_PRICE_ESTIMATOR.estimate("));
     assertTrue(dialog.contains("sectorBreadthTickerPages("));
     assertFalse(dialog.contains("drawFilledDiamond("));
     String slider =
@@ -1187,7 +1188,8 @@ class GameEntryContractTest {
     assertTrue(attributionPanel.contains("sxb.ui.attribution.diagnostics.context"));
     assertTrue(dialog.contains("canNavigateTo("));
     assertTrue(dialog.contains("initialWorkspace"));
-    assertTrue(dialog.contains("previousCleanMark("));
+    assertTrue(dialog.contains("hasSelectedPreviousCleanMark"));
+    assertFalse(dialog.contains("previousCleanMark("));
     assertTrue(lunaSettings.contains("sxb_directionColorConvention"));
     assertTrue(lunaSettings.contains("sxb_language"));
     assertTrue(lunaSettings.contains("English,简体中文,Auto"));
@@ -2752,21 +2754,24 @@ class GameEntryContractTest {
             "src/starsectorAdapter/java/org/sectorbourse/adapters/starsector/ui/"
                 + "TradingTerminalDialogPlugin.java");
 
-    assertTrue(dialog.contains("activeAutoBatchOrders("));
+    assertTrue(dialog.contains("activeAutoBatchCount"));
+    assertTrue(dialog.contains("activeAutoBatchOrderIds"));
+    assertFalse(dialog.contains("activeAutoBatchOrders("));
     assertTrue(dialog.contains("rejectDuplicateAutoBatch("));
     assertTrue(dialog.contains("OPTION_TICKET_CANCEL_AUTO_BATCH"));
     assertTrue(dialog.contains("cancelAutoBatchOrdersForSelectedInstrument()"));
     assertTrue(dialog.contains("ticketSubmitText(true)"));
     assertTrue(dialog.contains("ticketSubmitText(false)"));
-    assertTrue(dialog.contains("activeBatches.isEmpty()"));
+    assertTrue(dialog.contains("activeBatchCount == 0"));
     assertTrue(dialog.contains("先撤销再加单"));
     assertTrue(dialog.contains("maximumAffordableCashBuyQuantity("));
-    assertTrue(dialog.contains("boundedMaximumBuyQuantity("));
+    assertTrue(dialog.contains("ticketMarginPreviewBoundedMaxBuyUnits"));
+    assertFalse(dialog.contains("boundedMaximumBuyQuantity("));
     assertTrue(dialog.contains("ticketFinancing == TicketFinancing.MARGIN_LONG"));
-    assertTrue(dialog.contains("ticketMarginPreview.maxBuyQuantity().units()"));
+    assertFalse(dialog.contains("ticketMarginPreview.maxBuyQuantity().units()"));
     assertTrue(dialog.contains("clampTicketQuantityToAffordable("));
     assertTrue(dialog.contains("OrderTicketQuantityProjectionV1.EstimateV1"));
-    assertTrue(dialog.contains("totalMinorUnits()"));
+    assertTrue(dialog.contains("ticketCashReservationShortfallMinorUnits"));
     assertFalse(dialog.contains("CashBuyReservationEstimatorV1"));
     assertTrue(dialog.contains("sessionMarketProjection(snapshot)"));
   }
@@ -3480,10 +3485,11 @@ class GameEntryContractTest {
     assertTrue(readOnlyRisk.contains("ReadOnlyDataContentV1.ToneV1.CRITICAL"));
     assertTrue(companyTone.contains("CompanyRailContentV1.ToneV1.SUCCESS"));
     assertTrue(companyTone.contains("CompanyRailContentV1.ToneV1.CRITICAL"));
-    assertTrue(positionCard.contains("!position.overflow"));
+    assertTrue(positionCard.contains("presenter.selectedPositionHasPosition"));
+    assertTrue(positionCard.contains("presenter.hasSelectedPositionLiquidationPrice"));
     assertTrue(positionCard.contains("sxb.ui.position.liquidation_none"));
     assertTrue(positionCard.contains("sxb.ui.position.liquidation_triggered"));
-    assertTrue(ticket.contains("bidAskSpreadText(market)"));
+    assertTrue(ticket.contains("presenter.hasSelectedSpreadRaw"));
 
     assertTrue(previewHeader.contains("ContextHeaderContentV1.ToneV1.SUCCESS"));
     assertTrue(previewHeader.contains("领涨 晶格材料"));
@@ -4552,7 +4558,7 @@ class GameEntryContractTest {
     assertFalse(account.contains("visibleMarketLimit"));
     assertFalse(account.contains("sxb.ui.risk.more"));
     assertTrue(account.contains("accountUnrealizedPnlSummary(snapshot)"));
-    assertTrue(account.contains("accountPositionRows(pnlSummary)"));
+    assertTrue(account.contains("accountPositionRows(pnlSummary, presenter)"));
     assertTrue(account.contains("accountUnrealizedPnlSummaryText(pnlSummary)"));
     assertTrue(summaryText.contains("sxb.ui.account.unrealized_pl"));
     assertTrue(summaryText.contains("summary.returnPercentText()"));

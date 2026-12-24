@@ -32,7 +32,6 @@ import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.Exi
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSectorAggregate;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.MarketSort;
 import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.OrderFilter;
-import org.sectorbourse.adapters.starsector.ui.TradingTerminalSessionStateV1.PositionAggregate;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyRailViewV1;
 import org.sectorbourse.adapters.starsector.ui.framework.CompanyResearchContentV1;
@@ -55,7 +54,9 @@ import org.sectorbourse.adapters.starsector.ui.framework.UiTextAlignment;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnapshotV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.MarketBreadthViewV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.PositionAggregateV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketProjectionV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionPresenterProjectionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionWorkstationContextV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCategoryResolverV1;
@@ -64,7 +65,6 @@ import org.sectorbourse.contracts.company.CompanyLifecycleReasonCodeV1;
 import org.sectorbourse.contracts.company.CompanyLifecycleStateV1;
 import org.sectorbourse.contracts.economy.IndustryDisruptionProjectionV1;
 import org.sectorbourse.contracts.execution.OrderSide;
-import org.sectorbourse.contracts.execution.OrderType;
 import org.sectorbourse.contracts.execution.fill.FillStagedCommitMarketStateV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveEntryV1;
 import org.sectorbourse.contracts.journal.CompanyNewsArchiveSnapshotV1;
@@ -78,7 +78,6 @@ import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.participant.PublicMarketSignalKindV1;
 import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
-import org.sectorbourse.contracts.risk.StockRiskPositionValuationV1;
 import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.runtime.AccountLedgerEventV1;
 import org.sectorbourse.contracts.runtime.AccountUnrealizedPnlReadViewV1;
@@ -130,9 +129,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   Color marketChangeColor(
       CommittedSnapshotV1 snapshot, String instrumentId, FillStagedCommitMarketStateV1 market) {
     ViewV1 summary = session().marketReturnSummary(snapshot, instrumentId, market);
-    return summary.available()
-        ? directionColor(summary.displayPriceRaw() - summary.referencePriceRaw())
-        : WORKSTATION_TEXT;
+    return summary.available() ? directionColor(summary.changePpm()) : WORKSTATION_TEXT;
   }
 
   static int marketPageCount(List<String> allIds, int pageCapacity) {
@@ -809,10 +806,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
 
   String exitPlanQuantityText() {
     long quantity =
-        TradingTerminalSessionController.closeQuantity(
-            session().sellableQuantity(session().runtimeSnapshot).orElse(0L),
-            session().exitPlanQuantityPercentage,
-            1L);
+        session().runtimeSnapshot.isPresent()
+            ? session()
+                .sessionPresenterProjection(session().runtimeSnapshot.get())
+                .exitPlanCloseQuantityUnits
+            : 0L;
     return session().exitPlanQuantityPercentage
         + "% / "
         + quantity
@@ -838,7 +836,15 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           Locale.ROOT,
           session().label("sxb.ui.exit_plan.percent_help", "保证金收益达到 %s（有效杠杆 %sx）时触发；预计触发价为 %s。"),
           signedPercent,
-          session().selectedEffectiveLeverage().setScale(2, RoundingMode.HALF_UP).toPlainString(),
+          BigDecimal.valueOf(
+                  session().runtimeSnapshot.isPresent()
+                      ? session()
+                          .sessionPresenterProjection(session().runtimeSnapshot.get())
+                          .selectedEffectiveLeverageScaled8
+                      : 100_000_000L,
+                  8)
+              .setScale(2, RoundingMode.HALF_UP)
+              .toPlainString(),
           session().exitPlanPriceDraft.isEmpty() ? "-" : session().exitPlanPriceDraft);
     }
     switch (session().exitPlanMode) {
@@ -1358,11 +1364,11 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     if (!summary.available()) {
       return MarketRailContentV1.ToneV1.TEXT;
     }
-    long delta = summary.displayPriceRaw() - summary.referencePriceRaw();
-    if (delta > 0L) {
+    long change = summary.changePpm();
+    if (change > 0L) {
       return MarketRailContentV1.ToneV1.POSITIVE;
     }
-    if (delta < 0L) {
+    if (change < 0L) {
       return MarketRailContentV1.ToneV1.NEGATIVE;
     }
     return MarketRailContentV1.ToneV1.TEXT;
@@ -1410,6 +1416,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     FillStagedCommitMarketStateV1 market = selected.get();
     String instrumentId = market.snapshot().instrumentId();
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(current);
     ViewV1 sessionReturn = session().currentSessionReturnSummary(current, instrumentId, market);
     ViewV1 period = session().marketReturnSummary(current, instrumentId, market);
     List<ReadOnlyDataContentV1.BlockV1> blocks = new ArrayList<ReadOnlyDataContentV1.BlockV1>();
@@ -1444,14 +1451,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + session().marketPerformancePeriodText(session().marketPerformancePeriod)
                 + " "
                 + session().marketReturnText(period)));
-    String spreadText = "-";
-    try {
-      spreadText =
-          TradingTerminalSessionController.priceDeltaText(
-              Math.subtractExact(market.snapshot().ask().raw(), market.snapshot().bid().raw()));
-    } catch (ArithmeticException ignored) {
-      spreadText = "-";
-    }
+    String spreadText =
+        presenter.hasSelectedSpreadRaw
+            ? TradingTerminalSessionController.priceDeltaText(presenter.selectedSpreadRaw)
+            : "-";
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
@@ -1490,30 +1493,17 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                           + StarsectorCampaignTime.gameDate(
                               company.lastValidObservationGameDay()))));
     }
-    long units = 0L;
-    for (CashTradingAccountReadViewV1.LotV1 position : current.positionLots()) {
-      if (instrumentId.equals(position.instrumentId())) {
-        try {
-          units = Math.addExact(units, position.signedQuantityUnits());
-        } catch (ArithmeticException overflow) {
-          units = Long.MIN_VALUE;
-          break;
-        }
-      }
-    }
-    int activeOrders = 0;
-    for (OrderReadViewV1 order : current.activeOrders()) {
-      if (instrumentId.equals(order.order().instrumentId())) {
-        activeOrders++;
-      }
-    }
+    PositionAggregateV1 position = presenter.positionAggregatesById.get(instrumentId);
+    String unitsText =
+        position == null ? "0" : position.overflow ? "-" : Long.toString(position.signedUnits);
+    int activeOrders = presenter.selectedActiveOrderCount;
     blocks.add(
         ReadOnlyDataContentV1.text(
             ReadOnlyDataContentV1.TextRoleV1.CAPTION,
             ReadOnlyDataContentV1.ToneV1.TEXT,
             session().label("sxb.ui.company.position_units", "当前持仓")
                 + " "
-                + (units == Long.MIN_VALUE ? "-" : units)
+                + unitsText
                 + "   "
                 + session().label("sxb.ui.company.active_orders", "活动委托")
                 + " "
@@ -1991,62 +1981,39 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     }
     FillStagedCommitMarketStateV1 market = selected.get();
     String instrumentId = market.snapshot().instrumentId();
-    Optional<Price> previous = snapshot.previousCleanMark(instrumentId);
-    long delta = 0L;
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
+    long delta = presenter.hasSelectedCleanMarkDelta ? presenter.selectedCleanMarkDeltaRaw : 0L;
     String changeText = "-";
-    if (previous.isPresent()) {
-      try {
-        delta = Math.subtractExact(market.snapshot().cleanMark().raw(), previous.get().raw());
+    if (presenter.hasSelectedPreviousCleanMark && presenter.hasSelectedCleanMarkDelta) {
+      if (presenter.hasSelectedCleanMarkChangePpm) {
         changeText =
             (delta > 0L ? "+" : "")
                 + TradingTerminalSessionController.priceDeltaText(delta)
                 + "  "
-                + TradingTerminalSessionController.priceChangePercent(
-                    previous.get(), market.snapshot().cleanMark());
-      } catch (ArithmeticException ignored) {
-        changeText = "-";
+                + session().signedPercent(presenter.selectedCleanMarkChangePpm);
       }
     }
-    long units = 0L;
-    BigDecimal cost = BigDecimal.ZERO;
-    try {
-      for (CashTradingAccountReadViewV1.LotV1 position : snapshot.positionLots()) {
-        if (instrumentId.equals(position.instrumentId())) {
-          units = Math.addExact(units, position.signedQuantityUnits());
-          cost =
-              cost.add(
-                  position
-                      .costPerUnit()
-                      .toBigDecimal()
-                      .multiply(BigDecimal.valueOf(position.signedQuantityUnits())));
-        }
-      }
-    } catch (ArithmeticException overflow) {
-      units = 0L;
-      cost = BigDecimal.ZERO;
-    }
+    PositionAggregateV1 position = presenter.positionAggregatesById.get(instrumentId);
+    long units = position == null || position.overflow ? 0L : position.signedUnits;
     String positionLine =
-        session().label("sxb.ui.company.position_units", "Position") + " " + units;
-    if (units > 0L) {
-      BigDecimal average =
-          cost.divide(BigDecimal.valueOf(units), Money.DECIMAL_SCALE, RoundingMode.HALF_UP);
+        session().label("sxb.ui.company.position_units", "Position")
+            + " "
+            + (position != null && position.overflow ? "-" : units);
+    if (position != null && !position.overflow && units > 0L) {
       positionLine +=
           "   "
               + session().label("sxb.ui.workstation.average_cost", "Average cost")
               + " "
-              + average.stripTrailingZeros().toPlainString();
+              + position.averageCostText;
     }
     String riskLine =
         session().label("sxb.ui.runtime.risk", "Risk") + " " + session().riskStateText(snapshot);
-    if (snapshot.riskResult().isPresent()
-        && snapshot.riskResult().get().snapshot().isPresent()
-        && snapshot.riskResult().get().snapshot().get().marginRatioPpm().isPresent()) {
+    if (presenter.selectedMarginRatioPresent) {
       riskLine +=
           "   "
               + session().label("sxb.ui.runtime.margin_ratio", "Margin ratio")
               + " "
-              + BigDecimal.valueOf(
-                      snapshot.riskResult().get().snapshot().get().marginRatioPpm().getAsLong(), 4)
+              + BigDecimal.valueOf(presenter.selectedMarginRatioPpm, 4)
                   .stripTrailingZeros()
                   .toPlainString()
               + "%";
@@ -2076,8 +2043,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                     + "   "
                     + session().label("sxb.ui.runtime.spread", "SPREAD")
                     + " "
-                    + TradingTerminalSessionController.rawPriceText(
-                        Math.max(0L, market.snapshot().ask().raw() - market.snapshot().bid().raw()))
+                    + (presenter.hasSelectedSpreadRaw
+                        ? TradingTerminalSessionController.rawPriceText(presenter.selectedSpreadRaw)
+                        : "-")
                     + "   "
                     + session().label("sxb.ui.runtime.cash_balance", "Cash balance")
                     + " "
@@ -2276,6 +2244,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   ContextHeaderContentV1.BuilderV1 accountContextHeaderContent(CommittedSnapshotV1 snapshot) {
     CashTradingAccountReadViewV1 account = snapshot.account();
     SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
     String netAssetsText =
         context != null && context.hasNetAssets
             ? session().money(context.netAssetsMinorUnits)
@@ -2308,9 +2277,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + "   "
                 + session().label("sxb.ui.runtime.margin_ratio", "Margin ratio")
                 + " "
-                + (snapshot.riskResult().flatMap(result -> result.snapshot()).isPresent()
-                    ? session().marginRatioText(snapshot.riskResult().get().snapshot().get())
-                    : "-"),
+                + session().marginRatioText(presenter),
             contextHeaderRiskTone(context));
   }
 
@@ -3870,12 +3837,13 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             ReadOnlyDataContentV1.ToneV1.MUTED,
             session().label("sxb.ui.account.positions", "POSITIONS").toUpperCase(Locale.ROOT)));
     AccountUnrealizedPnlReadViewV1 pnlSummary = accountUnrealizedPnlSummary(snapshot);
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
     blocks.add(
         readOnlyText(
             ReadOnlyDataContentV1.TextRoleV1.BODY,
             accountUnrealizedPnlTone(pnlSummary),
             accountUnrealizedPnlSummaryText(pnlSummary)));
-    List<ReadOnlyDataContentV1.RowV1> positionRows = accountPositionRows(pnlSummary);
+    List<ReadOnlyDataContentV1.RowV1> positionRows = accountPositionRows(pnlSummary, presenter);
     if (positionRows.isEmpty()) {
       blocks.add(
           readOnlyText(
@@ -4096,32 +4064,31 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
           null);
     }
     String instrumentId = selected.get().snapshot().instrumentId();
-    PositionAggregate position =
-        TradingTerminalSessionController.aggregatePositions(current.positionLots())
-            .get(instrumentId);
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(current);
+    PositionAggregateV1 position = presenter.positionAggregatesById.get(instrumentId);
     if (position != null
         && !position.overflow
-        && position.units > 0L
-        && position.costMinor != Long.MIN_VALUE) {
-      String average =
-          TradingTerminalSessionController.HOLDING_PRICE_DISPLAY_PROJECTION.averageCostPriceText(
-              position.costMinor, position.units);
+        && position.signedUnits > 0L
+        && position.signedCostMinor != Long.MIN_VALUE) {
       blocks.add(
           readOnlyText(
               ReadOnlyDataContentV1.TextRoleV1.BODY,
               ReadOnlyDataContentV1.ToneV1.INFO,
               session().label("sxb.ui.company.position_units", "Position")
                   + "  "
-                  + position.units
+                  + position.signedUnits
                   + "  "
                   + session().label("sxb.ui.workstation.average_cost", "Average cost")
                   + " "
-                  + average));
+                  + position.averageCostText));
     }
     List<OrderReadViewV1> active = new ArrayList<OrderReadViewV1>();
-    for (OrderReadViewV1 view : current.activeOrders()) {
-      if (instrumentId.equals(view.order().instrumentId())) {
-        active.add(view);
+    for (String orderId : presenter.selectedActiveOrderIds) {
+      for (OrderReadViewV1 view : current.activeOrders()) {
+        if (orderId.equals(view.order().orderId())) {
+          active.add(view);
+          break;
+        }
       }
     }
     if (!active.isEmpty()) {
@@ -4250,16 +4217,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
         + ")";
   }
 
-  List<ReadOnlyDataContentV1.RowV1> accountPositionRows(AccountUnrealizedPnlReadViewV1 summary) {
+  List<ReadOnlyDataContentV1.RowV1> accountPositionRows(
+      AccountUnrealizedPnlReadViewV1 summary, SessionPresenterProjectionV1 presenter) {
     List<ReadOnlyDataContentV1.RowV1> rows = new ArrayList<ReadOnlyDataContentV1.RowV1>();
     for (AccountUnrealizedPnlReadViewV1.PositionV1 position : summary.positions()) {
-      String average =
-          position.signedCostMinorUnits().isPresent() && position.signedUnits().isPresent()
-              ? TradingTerminalSessionController.HOLDING_PRICE_DISPLAY_PROJECTION
-                  .averageCostPriceText(
-                      position.signedCostMinorUnits().getAsLong(),
-                      position.signedUnits().getAsLong())
-              : "-";
+      PositionAggregateV1 aggregate = presenter.positionAggregatesById.get(position.instrumentId());
+      String average = aggregate == null ? "-" : aggregate.averageCostText;
       boolean valued = position.isComplete();
       long pnl = position.unrealizedPnlMinorUnits().orElse(0L);
       ReadOnlyDataContentV1.ToneV1 tone =
@@ -4331,7 +4294,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 + "   "
                 + session().label("sxb.ui.runtime.margin_ratio", "MARGIN")
                 + " "
-                + session().marginRatioText(risk)
+                + session().marginRatioText(session().sessionPresenterProjection(snapshot))
                 + "   "
                 + session().label("sxb.ui.risk.margin_equity", "EQUITY")
                 + " "
@@ -4773,6 +4736,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   TradingFormContentV1 ordersSidePanelContent(CommittedSnapshotV1 snapshot) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     SessionWorkstationContextV1 context = session().sessionWorkstationContext(snapshot);
+    SessionPresenterProjectionV1 presenter = session().sessionPresenterProjection(snapshot);
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION,
@@ -4815,10 +4779,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   + " "
                   + sells));
     }
-    String marginRatio =
-        snapshot.riskResult().flatMap(result -> result.snapshot()).isPresent()
-            ? session().marginRatioText(snapshot.riskResult().get().snapshot().get())
-            : "-";
+    String marginRatio = session().marginRatioText(presenter);
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.CAPTION,
@@ -4893,13 +4854,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                         session().label("sxb.ui.orders.reason", "REASON")
                             + " "
                             + session().orderReasonText(reason))));
-    long filled;
-    try {
-      filled =
-          Math.subtractExact(order.requestedQuantity().units(), order.remainingQuantity().units());
-    } catch (ArithmeticException overflow) {
-      filled = -1L;
-    }
+    long filled = presenter.hasSelectedOrderFilledUnits ? presenter.selectedOrderFilledUnits : -1L;
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.CAPTION,
@@ -6015,62 +5970,35 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
       String instrumentId,
       int height,
       int cardWidth,
-      PositionAggregate position) {
+      SessionPresenterProjectionV1 presenter) {
     List<TradingFormContentV1.BlockV1> blocks = new ArrayList<TradingFormContentV1.BlockV1>();
     blocks.add(
         TradingFormContentV1.text(
             TradingFormContentV1.TextRoleV1.SECTION,
             TradingFormContentV1.ToneV1.INFO,
             session().label("sxb.ui.position.card", "POSITION").toUpperCase(Locale.ROOT)));
-    List<OrderV2> activeBatches =
-        TradingTerminalSessionController.activeAutoBatchOrders(snapshot, instrumentId);
-    if (!activeBatches.isEmpty() && height >= 190f) {
-      long requested = 0L;
-      long remaining = 0L;
-      for (OrderV2 order : activeBatches) {
-        requested =
-            TradingTerminalSessionController.saturatedAdd(
-                requested, order.requestedQuantity().units());
-        remaining =
-            TradingTerminalSessionController.saturatedAdd(
-                remaining, order.remainingQuantity().units());
-      }
+    int activeBatchCount = presenter.activeAutoBatchCount;
+    if (activeBatchCount > 0 && height >= 190f) {
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
-              activeBatches.size() > 1
+              activeBatchCount > 1
                   ? TradingFormContentV1.ToneV1.NEGATIVE
                   : TradingFormContentV1.ToneV1.ACCENT,
               session().label("sxb.ui.position.auto_batch_progress", "智能委托")
                   + " "
-                  + activeBatches.size()
+                  + activeBatchCount
                   + "  "
-                  + Math.max(0L, requested - remaining)
+                  + presenter.activeAutoBatchFilledUnits
                   + "/"
-                  + requested
+                  + presenter.activeAutoBatchRequestedUnits
                   + " · "
                   + session().label("sxb.ui.position.auto_batch_remaining", "剩余")
                   + " "
-                  + remaining));
+                  + presenter.activeAutoBatchRemainingUnits));
     }
-    boolean hasPosition =
-        position != null
-            && !position.overflow
-            && position.units != 0L
-            && position.units != Long.MIN_VALUE
-            && position.costMinor != Long.MIN_VALUE;
-    boolean longPosition = hasPosition && position.units > 0L;
-    StockRiskPositionValuationV1 riskPosition = null;
-    Optional<StockRiskSnapshotV1> riskSnapshot =
-        snapshot.riskResult().flatMap(result -> result.snapshot());
-    if (riskSnapshot.isPresent()) {
-      for (StockRiskPositionValuationV1 value : riskSnapshot.get().positions()) {
-        if (instrumentId.equals(value.instrumentId())) {
-          riskPosition = value;
-          break;
-        }
-      }
-    }
+    boolean hasPosition = presenter.selectedPositionHasPosition;
+    boolean longPosition = hasPosition && presenter.selectedPositionIsLong;
     if (!hasPosition) {
       blocks.add(
           TradingFormContentV1.text(
@@ -6078,32 +6006,9 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               TradingFormContentV1.ToneV1.MUTED,
               session().label("sxb.ui.position.none", "No open position for this company.")));
     } else {
-      long units = Math.abs(position.units);
-      long mark = market.snapshot().cleanMark().raw();
-      long pnl;
-      try {
-        long value = Math.multiplyExact(mark, units);
-        pnl =
-            longPosition
-                ? Math.subtractExact(value, position.costMinor)
-                : Math.subtractExact(Math.negateExact(position.costMinor), value);
-      } catch (ArithmeticException overflow) {
-        pnl = Long.MIN_VALUE;
-      }
-      long margin =
-          riskPosition == null ? Long.MIN_VALUE : riskPosition.initialMargin().minorUnits();
-      long roiPpm = Long.MIN_VALUE;
-      if (pnl != Long.MIN_VALUE && margin > 0L) {
-        try {
-          roiPpm =
-              java.math.BigInteger.valueOf(pnl)
-                  .multiply(java.math.BigInteger.valueOf(1_000_000L))
-                  .divide(java.math.BigInteger.valueOf(margin))
-                  .longValueExact();
-        } catch (ArithmeticException ignored) {
-          roiPpm = Long.MIN_VALUE;
-        }
-      }
+      long units = presenter.selectedPositionUnits;
+      long pnl = presenter.selectedPositionPnlMinorUnits;
+      long margin = presenter.selectedPositionMarginMinorUnits;
       String side =
           longPosition
               ? session().label("sxb.ui.position.long", "LONG")
@@ -6121,11 +6026,14 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   + "   "
                   + session().label("sxb.ui.position.pnl", "PNL")
                   + " "
-                  + (pnl == Long.MIN_VALUE ? "-" : session().signedMoney(pnl))));
+                  + (presenter.hasSelectedPositionPnl ? session().signedMoney(pnl) : "-")));
+      long roiPpm = presenter.selectedPositionRoiPpm;
       String roiText =
-          roiPpm == Long.MIN_VALUE ? "-" : String.format(Locale.ROOT, "%+.2f%%", roiPpm / 10_000d);
+          presenter.hasSelectedPositionRoi
+              ? String.format(Locale.ROOT, "%+.2f%%", roiPpm / 10_000d)
+              : "-";
       TradingFormContentV1.ToneV1 roiTone =
-          roiPpm == Long.MIN_VALUE || roiPpm == 0L
+          !presenter.hasSelectedPositionRoi || roiPpm == 0L
               ? TradingFormContentV1.ToneV1.MUTED
               : roiPpm > 0L
                   ? TradingFormContentV1.ToneV1.POSITIVE
@@ -6145,54 +6053,34 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               TradingFormContentV1.ToneV1.MUTED,
               session().label("sxb.ui.position.margin", "MARGIN")
                   + " "
-                  + (margin == Long.MIN_VALUE ? "-" : session().money(margin))
+                  + (presenter.hasSelectedPositionMargin ? session().money(margin) : "-")
                   + (cardWidth >= 260
                       ? "   "
                           + session().label("sxb.ui.position.leverage", "LEV")
                           + " "
-                          + (riskPosition == null || margin <= 0L
+                          + (!presenter.hasSelectedPositionLeverage
                               ? "-"
-                              : java.math.BigDecimal.valueOf(
-                                          riskPosition.riskNotional().minorUnits())
-                                      .divide(
-                                          java.math.BigDecimal.valueOf(margin),
-                                          2,
-                                          RoundingMode.HALF_UP)
+                              : BigDecimal.valueOf(presenter.selectedPositionLeverageHundredths, 2)
                                       .toPlainString()
                                   + "x")
                       : "")
                   + "   "
                   + session().label("sxb.ui.position.margin_ratio", "RATIO")
                   + " "
-                  + riskSnapshot
-                      .flatMap(
-                          value ->
-                              value.marginRatioPpm().isPresent()
-                                  ? Optional.of(
-                                      String.format(
-                                          Locale.ROOT,
-                                          "%.2f%%",
-                                          value.marginRatioPpm().getAsLong() / 10_000d))
-                                  : Optional.<String>empty())
-                      .orElse("-")));
-      BigDecimal average =
-          BigDecimal.valueOf(Math.abs(position.costMinor))
-              .divide(BigDecimal.valueOf(units), Money.DECIMAL_SCALE, RoundingMode.HALF_UP)
-              .movePointLeft(4);
-      Optional<Price> liquidation =
-          riskSnapshot.flatMap(
-              value ->
-                  TradingTerminalSessionController.LIQUIDATION_PRICE_ESTIMATOR.estimate(
-                      value, instrumentId));
+                  + (presenter.selectedMarginRatioPresent
+                      ? String.format(
+                          Locale.ROOT, "%.2f%%", presenter.selectedMarginRatioPpm / 10_000d)
+                      : "-")));
+      String average = presenter.selectedPositionAverageCostText;
       String liquidationText = "-";
-      if (riskSnapshot.isPresent() && riskPosition != null) {
+      if (presenter.hasSelectedPositionMargin) {
         liquidationText =
-            liquidation
-                .map(TradingTerminalSessionController::priceText)
-                .orElse(
-                    riskSnapshot.get().requiresLiquidation()
-                        ? session().label("sxb.ui.position.liquidation_triggered", "Triggered")
-                        : session().label("sxb.ui.position.liquidation_none", "None"));
+            presenter.hasSelectedPositionLiquidationPrice
+                ? TradingTerminalSessionController.priceText(
+                    Price.ofRaw(presenter.selectedPositionLiquidationPriceRaw))
+                : presenter.selectedPositionRequiresLiquidation
+                    ? session().label("sxb.ui.position.liquidation_triggered", "Triggered")
+                    : session().label("sxb.ui.position.liquidation_none", "None");
       }
       blocks.add(
           TradingFormContentV1.text(
@@ -6200,7 +6088,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               TradingFormContentV1.ToneV1.MUTED,
               session().label("sxb.ui.position.entry", "ENTRY")
                   + " "
-                  + average.stripTrailingZeros().toPlainString()
+                  + average
                   + "   "
                   + session().label("sxb.ui.position.mark", "MARK")
                   + " "
@@ -6210,8 +6098,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                   + " "
                   + liquidationText));
       if (height >= 200f) {
-        long entryRaw = Math.abs(position.costMinor) / units;
-        appendPositionExitPriceBlocks(blocks, snapshot, instrumentId, entryRaw);
+        appendPositionExitPriceBlocks(blocks, presenter);
       }
     }
     blocks.add(
@@ -6255,7 +6142,7 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
                 1f,
                 80)));
     String leftActionOption =
-        activeBatches.isEmpty()
+        activeBatchCount == 0
             ? TradingTerminalSessionController.OPTION_POSITION_EXIT_PLAN
             : TradingTerminalSessionController.OPTION_TICKET_CANCEL_AUTO_BATCH;
     blocks.add(
@@ -6265,12 +6152,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
             TradingFormContentV1.buttonCell(
                 new TradingFormContentV1.ActionV1(
                     "position-card-left-action",
-                    activeBatches.isEmpty()
+                    activeBatchCount == 0
                         ? session().label("sxb.ui.position.exit_plan", "止盈/止损")
                         : session().label("sxb.ui.position.cancel_auto_batch", "撤销智能单"),
-                    !activeBatches.isEmpty() || longPosition,
+                    activeBatchCount > 0 || longPosition,
                     false,
-                    !activeBatches.isEmpty()
+                    activeBatchCount > 0
                         ? TradingFormContentV1.ToneV1.NEGATIVE
                         : longPosition
                             ? TradingFormContentV1.ToneV1.WARNING
@@ -6292,30 +6179,10 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
   }
 
   void appendPositionExitPriceBlocks(
-      List<TradingFormContentV1.BlockV1> blocks,
-      CommittedSnapshotV1 snapshot,
-      String instrumentId,
-      long entryRaw) {
-    Optional<Price> takeProfit = Optional.empty();
-    Optional<Price> stopLoss = Optional.empty();
-    Optional<Price> trailing = Optional.empty();
-    for (OrderReadViewV1 view : snapshot.activeOrders()) {
-      OrderV2 order = view.order();
-      if (!order.instrumentId().equals(instrumentId)
-          || order.orderType() != OrderType.BASIC_STOP
-          || !order.triggerPrice().isPresent()) {
-        continue;
-      }
-      String key = order.idempotencyKey().toLowerCase(Locale.ROOT);
-      if (key.contains("take_profit")) {
-        takeProfit = order.triggerPrice();
-      } else if (key.contains("trailing_stop")) {
-        trailing = order.triggerPrice();
-      } else if (key.contains("stop_loss") || !stopLoss.isPresent()) {
-        stopLoss = order.triggerPrice();
-      }
-    }
-    if (!takeProfit.isPresent() && !stopLoss.isPresent() && !trailing.isPresent()) {
+      List<TradingFormContentV1.BlockV1> blocks, SessionPresenterProjectionV1 presenter) {
+    if (!presenter.hasSelectedTakeProfit
+        && !presenter.hasSelectedStopLoss
+        && !presenter.hasSelectedTrailingStop) {
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
@@ -6323,35 +6190,38 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
               session().label("sxb.ui.position.exit_prices_empty", "止盈 -- / 止损 --")));
       return;
     }
-    if (takeProfit.isPresent()) {
+    if (presenter.hasSelectedTakeProfit) {
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
-              formToneForColor(directionColor(takeProfit.get().raw() - entryRaw)),
+              formToneForColor(
+                  directionColor(presenter.selectedTakeProfitMarginReturnPercentHundredths)),
               exitPlanPriceSummary(
                   session().label("sxb.ui.exit_plan.mode.take_profit", "固定止盈"),
-                  takeProfit.get(),
-                  entryRaw)));
+                  presenter.selectedTakeProfitRaw,
+                  presenter.selectedTakeProfitMarginReturnPercentHundredths)));
     }
-    if (stopLoss.isPresent()) {
+    if (presenter.hasSelectedStopLoss) {
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
-              formToneForColor(directionColor(stopLoss.get().raw() - entryRaw)),
+              formToneForColor(
+                  directionColor(presenter.selectedStopLossMarginReturnPercentHundredths)),
               exitPlanPriceSummary(
                   session().label("sxb.ui.exit_plan.mode.stop_loss", "固定止损"),
-                  stopLoss.get(),
-                  entryRaw)));
+                  presenter.selectedStopLossRaw,
+                  presenter.selectedStopLossMarginReturnPercentHundredths)));
     }
-    if (trailing.isPresent()) {
+    if (presenter.hasSelectedTrailingStop) {
       blocks.add(
           TradingFormContentV1.text(
               TradingFormContentV1.TextRoleV1.CAPTION,
-              formToneForColor(directionColor(trailing.get().raw() - entryRaw)),
+              formToneForColor(
+                  directionColor(presenter.selectedTrailingStopMarginReturnPercentHundredths)),
               exitPlanPriceSummary(
                   session().label("sxb.ui.exit_plan.mode.trailing", "移动止损"),
-                  trailing.get(),
-                  entryRaw)));
+                  presenter.selectedTrailingStopRaw,
+                  presenter.selectedTrailingStopMarginReturnPercentHundredths)));
     }
   }
 
@@ -6374,18 +6244,12 @@ abstract class TradingTerminalWorkstationPresenterV1 extends TradingTerminalWork
     return TradingFormContentV1.ToneV1.TEXT;
   }
 
-  String exitPlanPriceSummary(String mode, Price trigger, long entryRaw) {
-    java.math.BigDecimal leverage = session().selectedEffectiveLeverage();
-    java.math.BigDecimal marginReturnPercent =
-        java.math.BigDecimal.valueOf(trigger.raw() - entryRaw)
-            .divide(java.math.BigDecimal.valueOf(Math.max(1L, entryRaw)), 8, RoundingMode.HALF_UP)
-            .multiply(leverage)
-            .movePointRight(2);
+  String exitPlanPriceSummary(String mode, long triggerRaw, long marginReturnPercentHundredths) {
     return mode
         + " "
-        + TradingTerminalSessionController.priceText(trigger)
+        + TradingTerminalSessionController.priceText(Price.ofRaw(triggerRaw))
         + " "
-        + String.format(Locale.ROOT, "(%+.2f%%)", marginReturnPercent.doubleValue());
+        + String.format(Locale.ROOT, "(%+.2f%%)", marginReturnPercentHundredths / 100d);
   }
 
   TradingFormContentV1 accountActionTicketContent(CommittedSnapshotV1 current) {

@@ -94,7 +94,6 @@ import org.sectorbourse.contracts.participant.PublicMarketSignalV1;
 import org.sectorbourse.contracts.persistence.PersistenceSaveEventV1;
 import org.sectorbourse.contracts.persistence.PersistenceStatusSummaryV1;
 import org.sectorbourse.contracts.risk.StockRiskReasonCodeV1;
-import org.sectorbourse.contracts.risk.StockRiskSnapshotV1;
 import org.sectorbourse.contracts.risk.StockRiskStatusV1;
 import org.sectorbourse.contracts.runtime.CampaignStartConfigurationV1;
 import org.sectorbourse.contracts.runtime.CashTradingAccountReadViewV1;
@@ -635,8 +634,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     ViewV1 summary = marketReturnSummary(snapshot, instrumentId, market);
     switch (summary.status()) {
       case AVAILABLE:
-        return priceChangePercent(
-            Price.ofRaw(summary.referencePriceRaw()), Price.ofRaw(summary.displayPriceRaw()));
+        return signedPercent(summary.changePpm());
       case INSUFFICIENT_HISTORY:
         return label("sxb.ui.market.return.pending", "待历史");
       case HISTORY_UNAVAILABLE:
@@ -907,6 +905,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     request.exitPlanDistanceBps = 0;
     request.exitPlanQuantityPercentage = exitPlanQuantityPercentage;
     request.stopTriggerDiscountBps = tradingSettings.stopTriggerDiscountBps().minorUnits();
+    request.selectedOrderId = selectedOrderId;
     return request;
   }
 
@@ -950,7 +949,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         + "/"
         + request.exitPlanQuantityPercentage
         + "/"
-        + request.stopTriggerDiscountBps;
+        + request.stopTriggerDiscountBps
+        + "/"
+        + (request.selectedOrderId == null ? "" : request.selectedOrderId);
   }
 
   SessionPresenterProjectionV1 sessionPresenterProjection(CommittedSnapshotV1 snapshot) {
@@ -1881,37 +1882,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return sessionPresenterProjection(current).ticketMaximumMarginBuyQuantityUnits;
   }
 
-  /** “全部”结果必须先夹到可输入上限再向下对齐整手，确保写入草稿后不会被输入解析器重置。 */
-  static long boundedMaximumBuyQuantity(long rawMaximumUnits, long lotSize) {
-    try {
-      Long bounded =
-          ORDER_TICKET_QUANTITY_PROJECTION
-              .project(
-                  OrderSide.BUY, Math.max(1L, lotSize), 0L, Long.valueOf(rawMaximumUnits), null)
-              .boundedMaximumBuyQuantityUnits();
-      return bounded == null ? 0L : bounded.longValue();
-    } catch (RuntimeException | LinkageError failure) {
-      return 0L;
-    }
-  }
-
-  /**
-   * 权威读取失败时保留最后一份已提交画面的只读检查器。
-   *
-   * <p>该方法只读取 display snapshot，不构造命令、不请求 margin preview，也不注册任何按钮； 交易恢复仍必须等待新的 runtime snapshot。
-   */
-  static List<OrderV2> activeAutoBatchOrders(CommittedSnapshotV1 snapshot, String instrumentId) {
-    List<OrderV2> result = new ArrayList<OrderV2>();
-    for (OrderReadViewV1 view : snapshot.activeOrders()) {
-      OrderV2 order = view.order();
-      if (order.instrumentId().equals(instrumentId)
-          && order.fillPolicy() == OrderFillPolicy.REMAINING_ACTIVE) {
-        result.add(order);
-      }
-    }
-    return Collections.unmodifiableList(result);
-  }
-
   String positionClosePercentageText() {
     return label("sxb.ui.position.close_percentage", "平仓比例")
         + " "
@@ -2065,21 +2035,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     }
   }
 
-  /** 将同一工具的多批持仓压成一行玩家可读摘要。 */
-  static Map<String, PositionAggregate> aggregatePositions(
-      List<CashTradingAccountReadViewV1.LotV1> positions) {
-    Map<String, PositionAggregate> result = new TreeMap<String, PositionAggregate>();
-    for (CashTradingAccountReadViewV1.LotV1 position : positions) {
-      PositionAggregate aggregate = result.get(position.instrumentId());
-      if (aggregate == null) {
-        aggregate = new PositionAggregate();
-        result.put(position.instrumentId(), aggregate);
-      }
-      aggregate.add(position);
-    }
-    return result;
-  }
-
   String dividendStateText(DividendUiPresenterV1.StateV1 state) {
     switch (state) {
       case NO_RUNTIME:
@@ -2168,50 +2123,26 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   }
 
   String diagnosticMarketStatusSummary(CommittedSnapshotV1 snapshot) {
-    int active = 0;
-    int suspended = 0;
-    int delisting = 0;
-    int settled = 0;
-    int other = 0;
-    for (FillStagedCommitMarketStateV1 market : snapshot.markets().values()) {
-      switch (market.instrumentStatus()) {
-        case ACTIVE:
-          active++;
-          break;
-        case SUSPENDED:
-          suspended++;
-          break;
-        case DELIST_PENDING:
-        case TERMINATION_PENDING:
-          delisting++;
-          break;
-        case SETTLED:
-          settled++;
-          break;
-        default:
-          other++;
-          break;
-      }
-    }
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(snapshot);
     return label("sxb.ui.company.lifecycle.active_short", "LISTED")
         + " "
-        + active
+        + projected.diagnosticActiveMarketCount
         + "   "
         + label("sxb.ui.company.lifecycle.suspended_short", "HALT")
         + " "
-        + suspended
+        + projected.diagnosticSuspendedMarketCount
         + "   "
         + label("sxb.ui.company.lifecycle.delisting_short", "DELIST")
         + " "
-        + delisting
+        + projected.diagnosticDelistingMarketCount
         + "   "
         + label("sxb.ui.company.lifecycle.settled_short", "DONE")
         + " "
-        + settled
+        + projected.diagnosticSettledMarketCount
         + "   "
         + label("sxb.ui.diagnostic.other", "OTHER")
         + " "
-        + other;
+        + projected.diagnosticOtherMarketCount;
   }
 
   String workstationTradingLine() {
@@ -2229,11 +2160,12 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         new StringBuilder(label("sxb.ui.runtime.risk", "RISK"))
             .append(' ')
             .append(riskStateText(current));
-    if (current.riskResult().isPresent() && current.riskResult().get().snapshot().isPresent()) {
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(current);
+    if (projected.selectedMarginRatioPresent) {
       line.append("   |   ")
           .append(label("sxb.ui.runtime.margin_ratio", "MARGIN"))
           .append(' ')
-          .append(marginRatioText(current.riskResult().get().snapshot().get()));
+          .append(marginRatioText(projected));
     }
     line.append("   |   ")
         .append(
@@ -2957,6 +2889,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
       CommittedSnapshotV1 snapshot, String instrumentId) {
     List<PriceChartOverlayProjectionV1.InputV1> inputs =
         new ArrayList<PriceChartOverlayProjectionV1.InputV1>();
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(snapshot);
     marketForInstrument(snapshot, instrumentId)
         .ifPresent(
             market ->
@@ -2979,20 +2912,17 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
               -1L,
               "position-cost"));
     }
-    snapshot
-        .riskResult()
-        .flatMap(result -> result.snapshot())
-        .flatMap(risk -> LIQUIDATION_PRICE_ESTIMATOR.estimate(risk, instrumentId))
-        .ifPresent(
-            price ->
-                inputs.add(
-                    new PriceChartOverlayProjectionV1.InputV1(
-                        instrumentId,
-                        PriceChartOverlayProjectionV1.Kind.LIQUIDATION,
-                        price.raw(),
-                        -1L,
-                        -1L,
-                        "risk-liquidation-estimate")));
+    if (instrumentId.equals(selectedInstrumentId)
+        && projected.hasSelectedPositionLiquidationPrice) {
+      inputs.add(
+          new PriceChartOverlayProjectionV1.InputV1(
+              instrumentId,
+              PriceChartOverlayProjectionV1.Kind.LIQUIDATION,
+              projected.selectedPositionLiquidationPriceRaw,
+              -1L,
+              -1L,
+              "risk-liquidation-estimate"));
+    }
     for (OrderReadViewV1 active : snapshot.activeOrders()) {
       OrderV2 order = active.order();
       if (!instrumentId.equals(order.instrumentId())) {
@@ -3704,9 +3634,9 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     return creditAmountFormatter.compactCredits(minorUnits);
   }
 
-  String marginRatioText(StockRiskSnapshotV1 risk) {
-    return risk.marginRatioPpm().isPresent()
-        ? BigDecimal.valueOf(risk.marginRatioPpm().getAsLong(), 4)
+  String marginRatioText(SessionPresenterProjectionV1 projected) {
+    return projected != null && projected.selectedMarginRatioPresent
+        ? BigDecimal.valueOf(projected.selectedMarginRatioPpm, 4)
                 .stripTrailingZeros()
                 .toPlainString()
             + "%"
@@ -3729,16 +3659,6 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
   static String priceDeltaText(long delta) {
     BigDecimal value = BigDecimal.valueOf(delta, Money.DECIMAL_SCALE).abs().stripTrailingZeros();
     return (value.scale() < 2 ? value.setScale(2) : value).toPlainString();
-  }
-
-  static String bidAskSpreadText(FillStagedCommitMarketStateV1 market) {
-    try {
-      long spread =
-          Math.subtractExact(market.snapshot().ask().raw(), market.snapshot().bid().raw());
-      return spread < 0L ? "-" : rawPriceText(spread);
-    } catch (ArithmeticException overflow) {
-      return "-";
-    }
   }
 
   static String priceChangePercent(Price previous, Price current) {
@@ -3889,39 +3809,14 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
         : "";
   }
 
-  /** 返回保证金持仓的有效杠杆；现金仓位按 1x 处理。 */
-  java.math.BigDecimal selectedEffectiveLeverage() {
-    if (!runtimeSnapshot.isPresent()) {
-      return java.math.BigDecimal.ONE;
-    }
-    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
-    return java.math.BigDecimal.valueOf(projected.selectedEffectiveLeverageScaled8, 8);
-  }
-
-  OptionalLong selectedAverageEntryRaw() {
-    if (!runtimeSnapshot.isPresent() || selectedInstrumentId == null) {
-      return OptionalLong.empty();
-    }
-    PositionAggregateV1 aggregate =
-        sessionPresenterProjection(runtimeSnapshot.get())
-            .positionAggregatesById
-            .get(selectedInstrumentId);
-    return aggregate != null && aggregate.hasAverageEntryRaw
-        ? OptionalLong.of(aggregate.averageEntryRaw)
-        : OptionalLong.empty();
-  }
-
   Optional<Price> selectedEstimatedLiquidationPrice() {
     if (!runtimeSnapshot.isPresent() || selectedInstrumentId == null) {
       return Optional.empty();
     }
-    return runtimeSnapshot
-        .get()
-        .riskResult()
-        .flatMap(result -> result.snapshot())
-        .flatMap(
-            riskSnapshot ->
-                LIQUIDATION_PRICE_ESTIMATOR.estimate(riskSnapshot, selectedInstrumentId));
+    SessionPresenterProjectionV1 projected = sessionPresenterProjection(runtimeSnapshot.get());
+    return projected.hasSelectedPositionLiquidationPrice
+        ? Optional.of(Price.ofRaw(projected.selectedPositionLiquidationPriceRaw))
+        : Optional.empty();
   }
 
   String exitPlanPriceFromDistance(int distanceBps) {
@@ -4064,7 +3959,7 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     if (!autoBatch || !runtimeSnapshot.isPresent()) {
       return false;
     }
-    int existing = activeAutoBatchOrders(runtimeSnapshot.get(), instrumentId).size();
+    int existing = sessionPresenterProjection(runtimeSnapshot.get()).activeAutoBatchCount;
     if (existing <= 0) {
       return false;
     }

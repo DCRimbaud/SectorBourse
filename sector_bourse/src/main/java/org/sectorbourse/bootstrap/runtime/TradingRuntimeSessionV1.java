@@ -296,6 +296,7 @@ public interface TradingRuntimeSessionV1
     public int exitPlanDistanceBps;
     public int exitPlanQuantityPercentage;
     public long stopTriggerDiscountBps;
+    public String selectedOrderId;
   }
 
   /** 单个标的的已提交持仓聚合与平均成本投影。 */
@@ -312,10 +313,21 @@ public interface TradingRuntimeSessionV1
     public long shortUnits;
   }
 
+  /** 单笔订单在已提交快照中的数量事实。 */
+  final class OrderFactV1 {
+    public String orderId = "";
+    public long requestedUnits;
+    public long remainingUnits;
+    public boolean hasFilledUnits;
+    public long filledUnits;
+  }
+
   /** ABI150 一次返回的会话交易 Presenter 只读投影。 */
   final class SessionPresenterProjectionV1 {
     public List<PositionAggregateV1> positionAggregates = Collections.emptyList();
     public Map<String, PositionAggregateV1> positionAggregatesById = Collections.emptyMap();
+    public List<OrderFactV1> orderFacts = Collections.emptyList();
+    public Map<String, OrderFactV1> orderFactsById = Collections.emptyMap();
     public boolean hasSelectedCleanMark;
     public long selectedCleanMarkRaw;
     public long selectedEffectiveLeverageScaled8 = 100_000_000L;
@@ -342,6 +354,7 @@ public interface TradingRuntimeSessionV1
     public long ticketCashReservationFeeMinorUnits;
     public long ticketCashReservationImpactMinorUnits;
     public long ticketCashReservationTotalMinorUnits;
+    public long ticketCashReservationShortfallMinorUnits;
     public boolean hasTicketMaximumAffordableCashQuantity;
     public long ticketMaximumAffordableCashQuantityUnits;
     public long ticketMaximumMarginBuyQuantityUnits;
@@ -353,6 +366,57 @@ public interface TradingRuntimeSessionV1
     public long ticketMarginPreviewBoundedMaxBuyUnits;
     public boolean hasTicketMarginPreviewLiquidationPrice;
     public long ticketMarginPreviewLiquidationPriceRaw;
+    public boolean hasSelectedPreviousCleanMark;
+    public long selectedPreviousCleanMarkRaw;
+    public boolean hasSelectedCleanMarkDelta;
+    public long selectedCleanMarkDeltaRaw;
+    public boolean hasSelectedCleanMarkChangePpm;
+    public long selectedCleanMarkChangePpm;
+    public boolean hasSelectedSpreadRaw;
+    public long selectedSpreadRaw;
+    public int selectedActiveOrderCount;
+    public List<String> selectedActiveOrderIds = Collections.emptyList();
+    public boolean hasSelectedOrderFilledUnits;
+    public long selectedOrderFilledUnits;
+    public int activeAutoBatchCount;
+    public long activeAutoBatchRequestedUnits;
+    public long activeAutoBatchRemainingUnits;
+    public long activeAutoBatchFilledUnits;
+    public List<String> activeAutoBatchOrderIds = Collections.emptyList();
+    public boolean selectedPositionHasPosition;
+    public boolean selectedPositionIsLong;
+    public long selectedPositionUnits;
+    public long selectedPositionCostMinor;
+    public boolean hasSelectedPositionPnl;
+    public long selectedPositionPnlMinorUnits;
+    public boolean hasSelectedPositionRoi;
+    public long selectedPositionRoiPpm;
+    public boolean hasSelectedPositionMargin;
+    public long selectedPositionMarginMinorUnits;
+    public boolean hasSelectedPositionLeverage;
+    public long selectedPositionLeverageHundredths;
+    public boolean hasSelectedPositionLiquidationPrice;
+    public long selectedPositionLiquidationPriceRaw;
+    public boolean selectedPositionRequiresLiquidation;
+    public String selectedPositionAverageCostText = "";
+    public boolean hasSelectedPositionAverageEntryRaw;
+    public long selectedPositionAverageEntryRaw;
+    public boolean selectedMarginRatioPresent;
+    public long selectedMarginRatioPpm;
+    public boolean hasSelectedTakeProfit;
+    public long selectedTakeProfitRaw;
+    public long selectedTakeProfitMarginReturnPercentHundredths;
+    public boolean hasSelectedStopLoss;
+    public long selectedStopLossRaw;
+    public long selectedStopLossMarginReturnPercentHundredths;
+    public boolean hasSelectedTrailingStop;
+    public long selectedTrailingStopRaw;
+    public long selectedTrailingStopMarginReturnPercentHundredths;
+    public int diagnosticActiveMarketCount;
+    public int diagnosticSuspendedMarketCount;
+    public int diagnosticDelistingMarketCount;
+    public int diagnosticSettledMarketCount;
+    public int diagnosticOtherMarketCount;
   }
 
   /** 单个市场的周期与当日收益、语义色及市值投影。 */

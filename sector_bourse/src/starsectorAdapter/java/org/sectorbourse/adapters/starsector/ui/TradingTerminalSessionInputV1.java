@@ -9,7 +9,6 @@ package org.sectorbourse.adapters.starsector.ui;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
 import java.awt.Color;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -44,7 +43,6 @@ import org.sectorbourse.contracts.order.OrderReasonCode;
 import org.sectorbourse.contracts.order.OrderResultV1;
 import org.sectorbourse.contracts.order.OrderStatus;
 import org.sectorbourse.contracts.order.OrderSubmissionCommandV1;
-import org.sectorbourse.contracts.order.OrderV2;
 import org.sectorbourse.contracts.order.TimeInForce;
 import org.sectorbourse.contracts.risk.StockShortPreviewV1;
 import org.sectorbourse.contracts.runtime.TerminalTradingSettingsV1;
@@ -2809,10 +2807,8 @@ abstract class TradingTerminalSessionInputV1 extends TradingTerminalSessionPrese
       ui().render();
       return;
     }
-    List<String> orderIds = new ArrayList<String>();
-    for (OrderV2 order : activeAutoBatchOrders(runtimeSnapshot.get(), selectedInstrumentId)) {
-      orderIds.add(order.orderId());
-    }
+    List<String> orderIds =
+        sessionPresenterProjection(runtimeSnapshot.get()).activeAutoBatchOrderIds;
     if (orderIds.isEmpty()) {
       setFeedback(label("sxb.ui.ticket.auto_batch_none", "该股票没有智能委托。"), true);
       ui().render();

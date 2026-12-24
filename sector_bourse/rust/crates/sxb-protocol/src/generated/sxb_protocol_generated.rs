@@ -338534,6 +338534,246 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbSessionPresenterOrderFactV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionPresenterOrderFactV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionPresenterOrderFactV1<'a> {
+            type Inner = SxbSessionPresenterOrderFactV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionPresenterOrderFactV1<'a> {
+            pub const VT_ORDER_ID: ::flatbuffers::VOffsetT = 4;
+            pub const VT_REQUESTED_UNITS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_REMAINING_UNITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_HAS_FILLED_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_FILLED_UNITS: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionPresenterOrderFactV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionPresenterOrderFactV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterOrderFactV1<'bldr>> {
+                let mut builder = SxbSessionPresenterOrderFactV1Builder::new(_fbb);
+                builder.add_filled_units(args.filled_units);
+                builder.add_remaining_units(args.remaining_units);
+                builder.add_requested_units(args.requested_units);
+                if let Some(x) = args.order_id { builder.add_order_id(x); }
+                builder.add_has_filled_units(args.has_filled_units);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionPresenterOrderFactV1T {
+                let order_id = self.order_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let requested_units = self.requested_units();
+                let remaining_units = self.remaining_units();
+                let has_filled_units = self.has_filled_units();
+                let filled_units = self.filled_units();
+                SxbSessionPresenterOrderFactV1T {
+                    order_id,
+                    requested_units,
+                    remaining_units,
+                    has_filled_units,
+                    filled_units,
+                }
+            }
+
+            #[inline]
+            pub fn order_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionPresenterOrderFactV1::VT_ORDER_ID, None)}
+            }
+
+            #[inline]
+            pub fn requested_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterOrderFactV1::VT_REQUESTED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn remaining_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterOrderFactV1::VT_REMAINING_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_filled_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionPresenterOrderFactV1::VT_HAS_FILLED_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn filled_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbSessionPresenterOrderFactV1::VT_FILLED_UNITS, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionPresenterOrderFactV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("order_id", Self::VT_ORDER_ID, false)?
+                    .visit_field::<i64>("requested_units", Self::VT_REQUESTED_UNITS, false)?
+                    .visit_field::<i64>("remaining_units", Self::VT_REMAINING_UNITS, false)?
+                    .visit_field::<bool>("has_filled_units", Self::VT_HAS_FILLED_UNITS, false)?
+                    .visit_field::<i64>("filled_units", Self::VT_FILLED_UNITS, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionPresenterOrderFactV1Args<'a> {
+            pub order_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub requested_units: i64,
+            pub remaining_units: i64,
+            pub has_filled_units: bool,
+            pub filled_units: i64,
+        }
+
+        impl<'a> Default for SxbSessionPresenterOrderFactV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionPresenterOrderFactV1Args {
+                    order_id: None,
+                    requested_units: 0,
+                    remaining_units: 0,
+                    has_filled_units: false,
+                    filled_units: 0,
+                }
+            }
+        }
+
+        pub struct SxbSessionPresenterOrderFactV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionPresenterOrderFactV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_order_id(&mut self, order_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionPresenterOrderFactV1::VT_ORDER_ID, order_id);
+            }
+
+            #[inline]
+            pub fn add_requested_units(&mut self, requested_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterOrderFactV1::VT_REQUESTED_UNITS, requested_units, 0);
+            }
+
+            #[inline]
+            pub fn add_remaining_units(&mut self, remaining_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterOrderFactV1::VT_REMAINING_UNITS, remaining_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_filled_units(&mut self, has_filled_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionPresenterOrderFactV1::VT_HAS_FILLED_UNITS, has_filled_units, false);
+            }
+
+            #[inline]
+            pub fn add_filled_units(&mut self, filled_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbSessionPresenterOrderFactV1::VT_FILLED_UNITS, filled_units, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionPresenterOrderFactV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionPresenterOrderFactV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionPresenterOrderFactV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionPresenterOrderFactV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionPresenterOrderFactV1");
+                ds.field("order_id", &self.order_id());
+                ds.field("requested_units", &self.requested_units());
+                ds.field("remaining_units", &self.remaining_units());
+                ds.field("has_filled_units", &self.has_filled_units());
+                ds.field("filled_units", &self.filled_units());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionPresenterOrderFactV1T {
+            pub order_id: Option<alloc::string::String>,
+            pub requested_units: i64,
+            pub remaining_units: i64,
+            pub has_filled_units: bool,
+            pub filled_units: i64,
+        }
+
+        impl Default for SxbSessionPresenterOrderFactV1T {
+            fn default() -> Self {
+                Self {
+                    order_id: None,
+                    requested_units: 0,
+                    remaining_units: 0,
+                    has_filled_units: false,
+                    filled_units: 0,
+                }
+            }
+        }
+
+        impl SxbSessionPresenterOrderFactV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionPresenterOrderFactV1<'b>> {
+                let order_id = self.order_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let requested_units = self.requested_units;
+                let remaining_units = self.remaining_units;
+                let has_filled_units = self.has_filled_units;
+                let filled_units = self.filled_units;
+                SxbSessionPresenterOrderFactV1::create(_fbb, &SxbSessionPresenterOrderFactV1Args{
+                    order_id,
+                    requested_units,
+                    remaining_units,
+                    has_filled_units,
+                    filled_units,
+                })
+            }
+        }
+
         pub enum SxbOp150ProjectSessionPresenterRequestV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -338577,6 +338817,7 @@ pub mod sxb {
             pub const VT_CLOSE_TOTAL_UNITS: ::flatbuffers::VOffsetT = 50;
             pub const VT_CLOSE_PERCENTAGE: ::flatbuffers::VOffsetT = 52;
             pub const VT_CLOSE_STEP: ::flatbuffers::VOffsetT = 54;
+            pub const VT_SELECTED_ORDER_ID: ::flatbuffers::VOffsetT = 56;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -338597,6 +338838,7 @@ pub mod sxb {
                 builder.add_maximum_margin_leverage_half_units(args.maximum_margin_leverage_half_units);
                 builder.add_ticket_margin_leverage_half_units(args.ticket_margin_leverage_half_units);
                 builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.selected_order_id { builder.add_selected_order_id(x); }
                 builder.add_close_percentage(args.close_percentage);
                 builder.add_exit_plan_quantity_percentage(args.exit_plan_quantity_percentage);
                 builder.add_exit_plan_distance_bps(args.exit_plan_distance_bps);
@@ -338663,6 +338905,9 @@ pub mod sxb {
                 let close_total_units = self.close_total_units();
                 let close_percentage = self.close_percentage();
                 let close_step = self.close_step();
+                let selected_order_id = self.selected_order_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbOp150ProjectSessionPresenterRequestV1T {
                     schema_version,
                     expected_generation,
@@ -338690,6 +338935,7 @@ pub mod sxb {
                     close_total_units,
                     close_percentage,
                     close_step,
+                    selected_order_id,
                 }
             }
 
@@ -338900,6 +339146,14 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterRequestV1::VT_CLOSE_STEP, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn selected_order_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterRequestV1::VT_SELECTED_ORDER_ID, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp150ProjectSessionPresenterRequestV1<'_> {
@@ -338934,6 +339188,7 @@ pub mod sxb {
                     .visit_field::<i64>("close_total_units", Self::VT_CLOSE_TOTAL_UNITS, false)?
                     .visit_field::<i32>("close_percentage", Self::VT_CLOSE_PERCENTAGE, false)?
                     .visit_field::<i64>("close_step", Self::VT_CLOSE_STEP, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("selected_order_id", Self::VT_SELECTED_ORDER_ID, false)?
                     .finish();
                 Ok(())
             }
@@ -338966,6 +339221,7 @@ pub mod sxb {
             pub close_total_units: i64,
             pub close_percentage: i32,
             pub close_step: i64,
+            pub selected_order_id: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbOp150ProjectSessionPresenterRequestV1Args<'a> {
@@ -338998,6 +339254,7 @@ pub mod sxb {
                     close_total_units: 0,
                     close_percentage: 0,
                     close_step: 0,
+                    selected_order_id: None,
                 }
             }
         }
@@ -339139,6 +339396,11 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_selected_order_id(&mut self, selected_order_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterRequestV1::VT_SELECTED_ORDER_ID, selected_order_id);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp150ProjectSessionPresenterRequestV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp150ProjectSessionPresenterRequestV1Builder {
@@ -339183,6 +339445,7 @@ pub mod sxb {
                 ds.field("close_total_units", &self.close_total_units());
                 ds.field("close_percentage", &self.close_percentage());
                 ds.field("close_step", &self.close_step());
+                ds.field("selected_order_id", &self.selected_order_id());
                 ds.finish()
             }
         }
@@ -339216,6 +339479,7 @@ pub mod sxb {
             pub close_total_units: i64,
             pub close_percentage: i32,
             pub close_step: i64,
+            pub selected_order_id: Option<alloc::string::String>,
         }
 
         impl Default for SxbOp150ProjectSessionPresenterRequestV1T {
@@ -339247,6 +339511,7 @@ pub mod sxb {
                     close_total_units: 0,
                     close_percentage: 0,
                     close_step: 0,
+                    selected_order_id: None,
                 }
             }
         }
@@ -339300,6 +339565,9 @@ pub mod sxb {
                 let close_total_units = self.close_total_units;
                 let close_percentage = self.close_percentage;
                 let close_step = self.close_step;
+                let selected_order_id = self.selected_order_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbOp150ProjectSessionPresenterRequestV1::create(_fbb, &SxbOp150ProjectSessionPresenterRequestV1Args{
                     schema_version,
                     expected_generation,
@@ -339327,6 +339595,7 @@ pub mod sxb {
                     close_total_units,
                     close_percentage,
                     close_step,
+                    selected_order_id,
                 })
             }
         }
@@ -339386,6 +339655,59 @@ pub mod sxb {
             pub const VT_TICKET_MARGIN_PREVIEW_BOUNDED_MAX_BUY_UNITS: ::flatbuffers::VOffsetT = 74;
             pub const VT_HAS_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE: ::flatbuffers::VOffsetT = 76;
             pub const VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW: ::flatbuffers::VOffsetT = 78;
+            pub const VT_HAS_SELECTED_PREVIOUS_CLEAN_MARK: ::flatbuffers::VOffsetT = 80;
+            pub const VT_SELECTED_PREVIOUS_CLEAN_MARK_RAW: ::flatbuffers::VOffsetT = 82;
+            pub const VT_HAS_SELECTED_CLEAN_MARK_DELTA: ::flatbuffers::VOffsetT = 84;
+            pub const VT_SELECTED_CLEAN_MARK_DELTA_RAW: ::flatbuffers::VOffsetT = 86;
+            pub const VT_HAS_SELECTED_CLEAN_MARK_CHANGE_PPM: ::flatbuffers::VOffsetT = 88;
+            pub const VT_SELECTED_CLEAN_MARK_CHANGE_PPM: ::flatbuffers::VOffsetT = 90;
+            pub const VT_HAS_SELECTED_SPREAD_RAW: ::flatbuffers::VOffsetT = 92;
+            pub const VT_SELECTED_SPREAD_RAW: ::flatbuffers::VOffsetT = 94;
+            pub const VT_SELECTED_ACTIVE_ORDER_COUNT: ::flatbuffers::VOffsetT = 96;
+            pub const VT_HAS_SELECTED_ORDER_FILLED_UNITS: ::flatbuffers::VOffsetT = 98;
+            pub const VT_SELECTED_ORDER_FILLED_UNITS: ::flatbuffers::VOffsetT = 100;
+            pub const VT_ACTIVE_AUTO_BATCH_COUNT: ::flatbuffers::VOffsetT = 102;
+            pub const VT_ACTIVE_AUTO_BATCH_REQUESTED_UNITS: ::flatbuffers::VOffsetT = 104;
+            pub const VT_ACTIVE_AUTO_BATCH_REMAINING_UNITS: ::flatbuffers::VOffsetT = 106;
+            pub const VT_SELECTED_POSITION_HAS_POSITION: ::flatbuffers::VOffsetT = 108;
+            pub const VT_SELECTED_POSITION_IS_LONG: ::flatbuffers::VOffsetT = 110;
+            pub const VT_SELECTED_POSITION_UNITS: ::flatbuffers::VOffsetT = 112;
+            pub const VT_SELECTED_POSITION_COST_MINOR: ::flatbuffers::VOffsetT = 114;
+            pub const VT_HAS_SELECTED_POSITION_PNL: ::flatbuffers::VOffsetT = 116;
+            pub const VT_SELECTED_POSITION_PNL_MINOR_UNITS: ::flatbuffers::VOffsetT = 118;
+            pub const VT_HAS_SELECTED_POSITION_ROI: ::flatbuffers::VOffsetT = 120;
+            pub const VT_SELECTED_POSITION_ROI_PPM: ::flatbuffers::VOffsetT = 122;
+            pub const VT_HAS_SELECTED_POSITION_MARGIN: ::flatbuffers::VOffsetT = 124;
+            pub const VT_SELECTED_POSITION_MARGIN_MINOR_UNITS: ::flatbuffers::VOffsetT = 126;
+            pub const VT_HAS_SELECTED_POSITION_LEVERAGE: ::flatbuffers::VOffsetT = 128;
+            pub const VT_SELECTED_POSITION_LEVERAGE_HUNDREDTHS: ::flatbuffers::VOffsetT = 130;
+            pub const VT_HAS_SELECTED_POSITION_LIQUIDATION_PRICE: ::flatbuffers::VOffsetT = 132;
+            pub const VT_SELECTED_POSITION_LIQUIDATION_PRICE_RAW: ::flatbuffers::VOffsetT = 134;
+            pub const VT_SELECTED_POSITION_REQUIRES_LIQUIDATION: ::flatbuffers::VOffsetT = 136;
+            pub const VT_SELECTED_POSITION_AVERAGE_COST_TEXT: ::flatbuffers::VOffsetT = 138;
+            pub const VT_HAS_SELECTED_POSITION_AVERAGE_ENTRY_RAW: ::flatbuffers::VOffsetT = 140;
+            pub const VT_SELECTED_POSITION_AVERAGE_ENTRY_RAW: ::flatbuffers::VOffsetT = 142;
+            pub const VT_SELECTED_MARGIN_RATIO_PRESENT: ::flatbuffers::VOffsetT = 144;
+            pub const VT_SELECTED_MARGIN_RATIO_PPM: ::flatbuffers::VOffsetT = 146;
+            pub const VT_HAS_SELECTED_TAKE_PROFIT: ::flatbuffers::VOffsetT = 148;
+            pub const VT_SELECTED_TAKE_PROFIT_RAW: ::flatbuffers::VOffsetT = 150;
+            pub const VT_SELECTED_TAKE_PROFIT_MARGIN_RETURN_PERCENT_HUNDREDTHS: ::flatbuffers::VOffsetT = 152;
+            pub const VT_HAS_SELECTED_STOP_LOSS: ::flatbuffers::VOffsetT = 154;
+            pub const VT_SELECTED_STOP_LOSS_RAW: ::flatbuffers::VOffsetT = 156;
+            pub const VT_SELECTED_STOP_LOSS_MARGIN_RETURN_PERCENT_HUNDREDTHS: ::flatbuffers::VOffsetT = 158;
+            pub const VT_HAS_SELECTED_TRAILING_STOP: ::flatbuffers::VOffsetT = 160;
+            pub const VT_SELECTED_TRAILING_STOP_RAW: ::flatbuffers::VOffsetT = 162;
+            pub const VT_SELECTED_TRAILING_STOP_MARGIN_RETURN_PERCENT_HUNDREDTHS: ::flatbuffers::VOffsetT = 164;
+            pub const VT_DIAGNOSTIC_ACTIVE_MARKET_COUNT: ::flatbuffers::VOffsetT = 166;
+            pub const VT_DIAGNOSTIC_SUSPENDED_MARKET_COUNT: ::flatbuffers::VOffsetT = 168;
+            pub const VT_DIAGNOSTIC_DELISTING_MARKET_COUNT: ::flatbuffers::VOffsetT = 170;
+            pub const VT_DIAGNOSTIC_SETTLED_MARKET_COUNT: ::flatbuffers::VOffsetT = 172;
+            pub const VT_DIAGNOSTIC_OTHER_MARKET_COUNT: ::flatbuffers::VOffsetT = 174;
+            pub const VT_ACTIVE_AUTO_BATCH_FILLED_UNITS: ::flatbuffers::VOffsetT = 176;
+            pub const VT_ACTIVE_AUTO_BATCH_ORDER_IDS: ::flatbuffers::VOffsetT = 178;
+            pub const VT_TICKET_CASH_RESERVATION_SHORTFALL_MINOR_UNITS: ::flatbuffers::VOffsetT = 180;
+            pub const VT_ORDER_FACTS: ::flatbuffers::VOffsetT = 182;
+            pub const VT_SELECTED_ACTIVE_ORDER_IDS: ::flatbuffers::VOffsetT = 184;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -339398,6 +339720,30 @@ pub mod sxb {
                 args: &'args SxbOp150ProjectSessionPresenterResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp150ProjectSessionPresenterResultV1<'bldr>> {
                 let mut builder = SxbOp150ProjectSessionPresenterResultV1Builder::new(_fbb);
+                builder.add_ticket_cash_reservation_shortfall_minor_units(args.ticket_cash_reservation_shortfall_minor_units);
+                builder.add_active_auto_batch_filled_units(args.active_auto_batch_filled_units);
+                builder.add_selected_trailing_stop_margin_return_percent_hundredths(args.selected_trailing_stop_margin_return_percent_hundredths);
+                builder.add_selected_trailing_stop_raw(args.selected_trailing_stop_raw);
+                builder.add_selected_stop_loss_margin_return_percent_hundredths(args.selected_stop_loss_margin_return_percent_hundredths);
+                builder.add_selected_stop_loss_raw(args.selected_stop_loss_raw);
+                builder.add_selected_take_profit_margin_return_percent_hundredths(args.selected_take_profit_margin_return_percent_hundredths);
+                builder.add_selected_take_profit_raw(args.selected_take_profit_raw);
+                builder.add_selected_margin_ratio_ppm(args.selected_margin_ratio_ppm);
+                builder.add_selected_position_average_entry_raw(args.selected_position_average_entry_raw);
+                builder.add_selected_position_liquidation_price_raw(args.selected_position_liquidation_price_raw);
+                builder.add_selected_position_leverage_hundredths(args.selected_position_leverage_hundredths);
+                builder.add_selected_position_margin_minor_units(args.selected_position_margin_minor_units);
+                builder.add_selected_position_roi_ppm(args.selected_position_roi_ppm);
+                builder.add_selected_position_pnl_minor_units(args.selected_position_pnl_minor_units);
+                builder.add_selected_position_cost_minor(args.selected_position_cost_minor);
+                builder.add_selected_position_units(args.selected_position_units);
+                builder.add_active_auto_batch_remaining_units(args.active_auto_batch_remaining_units);
+                builder.add_active_auto_batch_requested_units(args.active_auto_batch_requested_units);
+                builder.add_selected_order_filled_units(args.selected_order_filled_units);
+                builder.add_selected_spread_raw(args.selected_spread_raw);
+                builder.add_selected_clean_mark_change_ppm(args.selected_clean_mark_change_ppm);
+                builder.add_selected_clean_mark_delta_raw(args.selected_clean_mark_delta_raw);
+                builder.add_selected_previous_clean_mark_raw(args.selected_previous_clean_mark_raw);
                 builder.add_ticket_margin_preview_liquidation_price_raw(args.ticket_margin_preview_liquidation_price_raw);
                 builder.add_ticket_margin_preview_bounded_max_buy_units(args.ticket_margin_preview_bounded_max_buy_units);
                 builder.add_ticket_margin_preview_max_buy_units(args.ticket_margin_preview_max_buy_units);
@@ -339422,7 +339768,36 @@ pub mod sxb {
                 builder.add_exit_plan_price_from_percent_raw(args.exit_plan_price_from_percent_raw);
                 builder.add_selected_effective_leverage_scaled_8(args.selected_effective_leverage_scaled_8);
                 builder.add_selected_clean_mark_raw(args.selected_clean_mark_raw);
+                if let Some(x) = args.selected_active_order_ids { builder.add_selected_active_order_ids(x); }
+                if let Some(x) = args.order_facts { builder.add_order_facts(x); }
+                if let Some(x) = args.active_auto_batch_order_ids { builder.add_active_auto_batch_order_ids(x); }
+                builder.add_diagnostic_other_market_count(args.diagnostic_other_market_count);
+                builder.add_diagnostic_settled_market_count(args.diagnostic_settled_market_count);
+                builder.add_diagnostic_delisting_market_count(args.diagnostic_delisting_market_count);
+                builder.add_diagnostic_suspended_market_count(args.diagnostic_suspended_market_count);
+                builder.add_diagnostic_active_market_count(args.diagnostic_active_market_count);
+                if let Some(x) = args.selected_position_average_cost_text { builder.add_selected_position_average_cost_text(x); }
+                builder.add_active_auto_batch_count(args.active_auto_batch_count);
+                builder.add_selected_active_order_count(args.selected_active_order_count);
                 if let Some(x) = args.position_aggregates { builder.add_position_aggregates(x); }
+                builder.add_has_selected_trailing_stop(args.has_selected_trailing_stop);
+                builder.add_has_selected_stop_loss(args.has_selected_stop_loss);
+                builder.add_has_selected_take_profit(args.has_selected_take_profit);
+                builder.add_selected_margin_ratio_present(args.selected_margin_ratio_present);
+                builder.add_has_selected_position_average_entry_raw(args.has_selected_position_average_entry_raw);
+                builder.add_selected_position_requires_liquidation(args.selected_position_requires_liquidation);
+                builder.add_has_selected_position_liquidation_price(args.has_selected_position_liquidation_price);
+                builder.add_has_selected_position_leverage(args.has_selected_position_leverage);
+                builder.add_has_selected_position_margin(args.has_selected_position_margin);
+                builder.add_has_selected_position_roi(args.has_selected_position_roi);
+                builder.add_has_selected_position_pnl(args.has_selected_position_pnl);
+                builder.add_selected_position_is_long(args.selected_position_is_long);
+                builder.add_selected_position_has_position(args.selected_position_has_position);
+                builder.add_has_selected_order_filled_units(args.has_selected_order_filled_units);
+                builder.add_has_selected_spread_raw(args.has_selected_spread_raw);
+                builder.add_has_selected_clean_mark_change_ppm(args.has_selected_clean_mark_change_ppm);
+                builder.add_has_selected_clean_mark_delta(args.has_selected_clean_mark_delta);
+                builder.add_has_selected_previous_clean_mark(args.has_selected_previous_clean_mark);
                 builder.add_has_ticket_margin_preview_liquidation_price(args.has_ticket_margin_preview_liquidation_price);
                 builder.add_has_ticket_margin_preview(args.has_ticket_margin_preview);
                 builder.add_has_ticket_maximum_affordable_cash_quantity(args.has_ticket_maximum_affordable_cash_quantity);
@@ -339480,6 +339855,67 @@ pub mod sxb {
                 let ticket_margin_preview_bounded_max_buy_units = self.ticket_margin_preview_bounded_max_buy_units();
                 let has_ticket_margin_preview_liquidation_price = self.has_ticket_margin_preview_liquidation_price();
                 let ticket_margin_preview_liquidation_price_raw = self.ticket_margin_preview_liquidation_price_raw();
+                let has_selected_previous_clean_mark = self.has_selected_previous_clean_mark();
+                let selected_previous_clean_mark_raw = self.selected_previous_clean_mark_raw();
+                let has_selected_clean_mark_delta = self.has_selected_clean_mark_delta();
+                let selected_clean_mark_delta_raw = self.selected_clean_mark_delta_raw();
+                let has_selected_clean_mark_change_ppm = self.has_selected_clean_mark_change_ppm();
+                let selected_clean_mark_change_ppm = self.selected_clean_mark_change_ppm();
+                let has_selected_spread_raw = self.has_selected_spread_raw();
+                let selected_spread_raw = self.selected_spread_raw();
+                let selected_active_order_count = self.selected_active_order_count();
+                let has_selected_order_filled_units = self.has_selected_order_filled_units();
+                let selected_order_filled_units = self.selected_order_filled_units();
+                let active_auto_batch_count = self.active_auto_batch_count();
+                let active_auto_batch_requested_units = self.active_auto_batch_requested_units();
+                let active_auto_batch_remaining_units = self.active_auto_batch_remaining_units();
+                let selected_position_has_position = self.selected_position_has_position();
+                let selected_position_is_long = self.selected_position_is_long();
+                let selected_position_units = self.selected_position_units();
+                let selected_position_cost_minor = self.selected_position_cost_minor();
+                let has_selected_position_pnl = self.has_selected_position_pnl();
+                let selected_position_pnl_minor_units = self.selected_position_pnl_minor_units();
+                let has_selected_position_roi = self.has_selected_position_roi();
+                let selected_position_roi_ppm = self.selected_position_roi_ppm();
+                let has_selected_position_margin = self.has_selected_position_margin();
+                let selected_position_margin_minor_units = self.selected_position_margin_minor_units();
+                let has_selected_position_leverage = self.has_selected_position_leverage();
+                let selected_position_leverage_hundredths = self.selected_position_leverage_hundredths();
+                let has_selected_position_liquidation_price = self.has_selected_position_liquidation_price();
+                let selected_position_liquidation_price_raw = self.selected_position_liquidation_price_raw();
+                let selected_position_requires_liquidation = self.selected_position_requires_liquidation();
+                let selected_position_average_cost_text = self.selected_position_average_cost_text().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_selected_position_average_entry_raw = self.has_selected_position_average_entry_raw();
+                let selected_position_average_entry_raw = self.selected_position_average_entry_raw();
+                let selected_margin_ratio_present = self.selected_margin_ratio_present();
+                let selected_margin_ratio_ppm = self.selected_margin_ratio_ppm();
+                let has_selected_take_profit = self.has_selected_take_profit();
+                let selected_take_profit_raw = self.selected_take_profit_raw();
+                let selected_take_profit_margin_return_percent_hundredths = self.selected_take_profit_margin_return_percent_hundredths();
+                let has_selected_stop_loss = self.has_selected_stop_loss();
+                let selected_stop_loss_raw = self.selected_stop_loss_raw();
+                let selected_stop_loss_margin_return_percent_hundredths = self.selected_stop_loss_margin_return_percent_hundredths();
+                let has_selected_trailing_stop = self.has_selected_trailing_stop();
+                let selected_trailing_stop_raw = self.selected_trailing_stop_raw();
+                let selected_trailing_stop_margin_return_percent_hundredths = self.selected_trailing_stop_margin_return_percent_hundredths();
+                let diagnostic_active_market_count = self.diagnostic_active_market_count();
+                let diagnostic_suspended_market_count = self.diagnostic_suspended_market_count();
+                let diagnostic_delisting_market_count = self.diagnostic_delisting_market_count();
+                let diagnostic_settled_market_count = self.diagnostic_settled_market_count();
+                let diagnostic_other_market_count = self.diagnostic_other_market_count();
+                let active_auto_batch_filled_units = self.active_auto_batch_filled_units();
+                let active_auto_batch_order_ids = self.active_auto_batch_order_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
+                let ticket_cash_reservation_shortfall_minor_units = self.ticket_cash_reservation_shortfall_minor_units();
+                let order_facts = self.order_facts().map(|x| {
+                    x.iter().map(|t| t.unpack()).collect()
+                });
+                let selected_active_order_ids = self.selected_active_order_ids().map(|x| {
+                    x.iter().map(|s| alloc::string::ToString::to_string(s)).collect()
+                });
                 SxbOp150ProjectSessionPresenterResultV1T {
                     position_aggregates,
                     has_selected_clean_mark,
@@ -339519,6 +339955,59 @@ pub mod sxb {
                     ticket_margin_preview_bounded_max_buy_units,
                     has_ticket_margin_preview_liquidation_price,
                     ticket_margin_preview_liquidation_price_raw,
+                    has_selected_previous_clean_mark,
+                    selected_previous_clean_mark_raw,
+                    has_selected_clean_mark_delta,
+                    selected_clean_mark_delta_raw,
+                    has_selected_clean_mark_change_ppm,
+                    selected_clean_mark_change_ppm,
+                    has_selected_spread_raw,
+                    selected_spread_raw,
+                    selected_active_order_count,
+                    has_selected_order_filled_units,
+                    selected_order_filled_units,
+                    active_auto_batch_count,
+                    active_auto_batch_requested_units,
+                    active_auto_batch_remaining_units,
+                    selected_position_has_position,
+                    selected_position_is_long,
+                    selected_position_units,
+                    selected_position_cost_minor,
+                    has_selected_position_pnl,
+                    selected_position_pnl_minor_units,
+                    has_selected_position_roi,
+                    selected_position_roi_ppm,
+                    has_selected_position_margin,
+                    selected_position_margin_minor_units,
+                    has_selected_position_leverage,
+                    selected_position_leverage_hundredths,
+                    has_selected_position_liquidation_price,
+                    selected_position_liquidation_price_raw,
+                    selected_position_requires_liquidation,
+                    selected_position_average_cost_text,
+                    has_selected_position_average_entry_raw,
+                    selected_position_average_entry_raw,
+                    selected_margin_ratio_present,
+                    selected_margin_ratio_ppm,
+                    has_selected_take_profit,
+                    selected_take_profit_raw,
+                    selected_take_profit_margin_return_percent_hundredths,
+                    has_selected_stop_loss,
+                    selected_stop_loss_raw,
+                    selected_stop_loss_margin_return_percent_hundredths,
+                    has_selected_trailing_stop,
+                    selected_trailing_stop_raw,
+                    selected_trailing_stop_margin_return_percent_hundredths,
+                    diagnostic_active_market_count,
+                    diagnostic_suspended_market_count,
+                    diagnostic_delisting_market_count,
+                    diagnostic_settled_market_count,
+                    diagnostic_other_market_count,
+                    active_auto_batch_filled_units,
+                    active_auto_batch_order_ids,
+                    ticket_cash_reservation_shortfall_minor_units,
+                    order_facts,
+                    selected_active_order_ids,
                 }
             }
 
@@ -339825,6 +340314,430 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW, Some(0)).unwrap()}
             }
+
+            #[inline]
+            pub fn has_selected_previous_clean_mark(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_PREVIOUS_CLEAN_MARK, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_previous_clean_mark_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_PREVIOUS_CLEAN_MARK_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_clean_mark_delta(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_CLEAN_MARK_DELTA, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_clean_mark_delta_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_CLEAN_MARK_DELTA_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_clean_mark_change_ppm(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_CLEAN_MARK_CHANGE_PPM, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_clean_mark_change_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_CLEAN_MARK_CHANGE_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_spread_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_SPREAD_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_spread_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_SPREAD_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_active_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ACTIVE_ORDER_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_order_filled_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_ORDER_FILLED_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_order_filled_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ORDER_FILLED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_auto_batch_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_auto_batch_requested_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_REQUESTED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_auto_batch_remaining_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_REMAINING_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_has_position(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_HAS_POSITION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_is_long(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_IS_LONG, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_cost_minor(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_COST_MINOR, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_position_pnl(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_PNL, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_pnl_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_PNL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_position_roi(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_ROI, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_roi_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_ROI_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_position_margin(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_MARGIN, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_margin_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_MARGIN_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_position_leverage(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_LEVERAGE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_leverage_hundredths(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_LEVERAGE_HUNDREDTHS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_position_liquidation_price(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_LIQUIDATION_PRICE, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_liquidation_price_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_LIQUIDATION_PRICE_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_requires_liquidation(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_REQUIRES_LIQUIDATION, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_average_cost_text(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_AVERAGE_COST_TEXT, None)}
+            }
+
+            #[inline]
+            pub fn has_selected_position_average_entry_raw(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_AVERAGE_ENTRY_RAW, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_position_average_entry_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_AVERAGE_ENTRY_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_margin_ratio_present(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_MARGIN_RATIO_PRESENT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_margin_ratio_ppm(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_MARGIN_RATIO_PPM, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_take_profit(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_TAKE_PROFIT, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_take_profit_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TAKE_PROFIT_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_take_profit_margin_return_percent_hundredths(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TAKE_PROFIT_MARGIN_RETURN_PERCENT_HUNDREDTHS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_stop_loss(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_STOP_LOSS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_stop_loss_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_STOP_LOSS_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_stop_loss_margin_return_percent_hundredths(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_STOP_LOSS_MARGIN_RETURN_PERCENT_HUNDREDTHS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_selected_trailing_stop(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_TRAILING_STOP, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_trailing_stop_raw(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TRAILING_STOP_RAW, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn selected_trailing_stop_margin_return_percent_hundredths(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TRAILING_STOP_MARGIN_RETURN_PERCENT_HUNDREDTHS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn diagnostic_active_market_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_ACTIVE_MARKET_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn diagnostic_suspended_market_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_SUSPENDED_MARKET_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn diagnostic_delisting_market_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_DELISTING_MARKET_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn diagnostic_settled_market_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_SETTLED_MARKET_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn diagnostic_other_market_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_OTHER_MARKET_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_auto_batch_filled_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_FILLED_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_auto_batch_order_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_ORDER_IDS, None)}
+            }
+
+            #[inline]
+            pub fn ticket_cash_reservation_shortfall_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_SHORTFALL_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn order_facts(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1<'a>>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1>>>>(SxbOp150ProjectSessionPresenterResultV1::VT_ORDER_FACTS, None)}
+            }
+
+            #[inline]
+            pub fn selected_active_order_ids(&self) -> Option<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ACTIVE_ORDER_IDS, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp150ProjectSessionPresenterResultV1<'_> {
@@ -339871,6 +340784,59 @@ pub mod sxb {
                     .visit_field::<i64>("ticket_margin_preview_bounded_max_buy_units", Self::VT_TICKET_MARGIN_PREVIEW_BOUNDED_MAX_BUY_UNITS, false)?
                     .visit_field::<bool>("has_ticket_margin_preview_liquidation_price", Self::VT_HAS_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE, false)?
                     .visit_field::<i64>("ticket_margin_preview_liquidation_price_raw", Self::VT_TICKET_MARGIN_PREVIEW_LIQUIDATION_PRICE_RAW, false)?
+                    .visit_field::<bool>("has_selected_previous_clean_mark", Self::VT_HAS_SELECTED_PREVIOUS_CLEAN_MARK, false)?
+                    .visit_field::<i64>("selected_previous_clean_mark_raw", Self::VT_SELECTED_PREVIOUS_CLEAN_MARK_RAW, false)?
+                    .visit_field::<bool>("has_selected_clean_mark_delta", Self::VT_HAS_SELECTED_CLEAN_MARK_DELTA, false)?
+                    .visit_field::<i64>("selected_clean_mark_delta_raw", Self::VT_SELECTED_CLEAN_MARK_DELTA_RAW, false)?
+                    .visit_field::<bool>("has_selected_clean_mark_change_ppm", Self::VT_HAS_SELECTED_CLEAN_MARK_CHANGE_PPM, false)?
+                    .visit_field::<i64>("selected_clean_mark_change_ppm", Self::VT_SELECTED_CLEAN_MARK_CHANGE_PPM, false)?
+                    .visit_field::<bool>("has_selected_spread_raw", Self::VT_HAS_SELECTED_SPREAD_RAW, false)?
+                    .visit_field::<i64>("selected_spread_raw", Self::VT_SELECTED_SPREAD_RAW, false)?
+                    .visit_field::<u32>("selected_active_order_count", Self::VT_SELECTED_ACTIVE_ORDER_COUNT, false)?
+                    .visit_field::<bool>("has_selected_order_filled_units", Self::VT_HAS_SELECTED_ORDER_FILLED_UNITS, false)?
+                    .visit_field::<i64>("selected_order_filled_units", Self::VT_SELECTED_ORDER_FILLED_UNITS, false)?
+                    .visit_field::<u32>("active_auto_batch_count", Self::VT_ACTIVE_AUTO_BATCH_COUNT, false)?
+                    .visit_field::<i64>("active_auto_batch_requested_units", Self::VT_ACTIVE_AUTO_BATCH_REQUESTED_UNITS, false)?
+                    .visit_field::<i64>("active_auto_batch_remaining_units", Self::VT_ACTIVE_AUTO_BATCH_REMAINING_UNITS, false)?
+                    .visit_field::<bool>("selected_position_has_position", Self::VT_SELECTED_POSITION_HAS_POSITION, false)?
+                    .visit_field::<bool>("selected_position_is_long", Self::VT_SELECTED_POSITION_IS_LONG, false)?
+                    .visit_field::<i64>("selected_position_units", Self::VT_SELECTED_POSITION_UNITS, false)?
+                    .visit_field::<i64>("selected_position_cost_minor", Self::VT_SELECTED_POSITION_COST_MINOR, false)?
+                    .visit_field::<bool>("has_selected_position_pnl", Self::VT_HAS_SELECTED_POSITION_PNL, false)?
+                    .visit_field::<i64>("selected_position_pnl_minor_units", Self::VT_SELECTED_POSITION_PNL_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_selected_position_roi", Self::VT_HAS_SELECTED_POSITION_ROI, false)?
+                    .visit_field::<i64>("selected_position_roi_ppm", Self::VT_SELECTED_POSITION_ROI_PPM, false)?
+                    .visit_field::<bool>("has_selected_position_margin", Self::VT_HAS_SELECTED_POSITION_MARGIN, false)?
+                    .visit_field::<i64>("selected_position_margin_minor_units", Self::VT_SELECTED_POSITION_MARGIN_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_selected_position_leverage", Self::VT_HAS_SELECTED_POSITION_LEVERAGE, false)?
+                    .visit_field::<i64>("selected_position_leverage_hundredths", Self::VT_SELECTED_POSITION_LEVERAGE_HUNDREDTHS, false)?
+                    .visit_field::<bool>("has_selected_position_liquidation_price", Self::VT_HAS_SELECTED_POSITION_LIQUIDATION_PRICE, false)?
+                    .visit_field::<i64>("selected_position_liquidation_price_raw", Self::VT_SELECTED_POSITION_LIQUIDATION_PRICE_RAW, false)?
+                    .visit_field::<bool>("selected_position_requires_liquidation", Self::VT_SELECTED_POSITION_REQUIRES_LIQUIDATION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("selected_position_average_cost_text", Self::VT_SELECTED_POSITION_AVERAGE_COST_TEXT, false)?
+                    .visit_field::<bool>("has_selected_position_average_entry_raw", Self::VT_HAS_SELECTED_POSITION_AVERAGE_ENTRY_RAW, false)?
+                    .visit_field::<i64>("selected_position_average_entry_raw", Self::VT_SELECTED_POSITION_AVERAGE_ENTRY_RAW, false)?
+                    .visit_field::<bool>("selected_margin_ratio_present", Self::VT_SELECTED_MARGIN_RATIO_PRESENT, false)?
+                    .visit_field::<i64>("selected_margin_ratio_ppm", Self::VT_SELECTED_MARGIN_RATIO_PPM, false)?
+                    .visit_field::<bool>("has_selected_take_profit", Self::VT_HAS_SELECTED_TAKE_PROFIT, false)?
+                    .visit_field::<i64>("selected_take_profit_raw", Self::VT_SELECTED_TAKE_PROFIT_RAW, false)?
+                    .visit_field::<i64>("selected_take_profit_margin_return_percent_hundredths", Self::VT_SELECTED_TAKE_PROFIT_MARGIN_RETURN_PERCENT_HUNDREDTHS, false)?
+                    .visit_field::<bool>("has_selected_stop_loss", Self::VT_HAS_SELECTED_STOP_LOSS, false)?
+                    .visit_field::<i64>("selected_stop_loss_raw", Self::VT_SELECTED_STOP_LOSS_RAW, false)?
+                    .visit_field::<i64>("selected_stop_loss_margin_return_percent_hundredths", Self::VT_SELECTED_STOP_LOSS_MARGIN_RETURN_PERCENT_HUNDREDTHS, false)?
+                    .visit_field::<bool>("has_selected_trailing_stop", Self::VT_HAS_SELECTED_TRAILING_STOP, false)?
+                    .visit_field::<i64>("selected_trailing_stop_raw", Self::VT_SELECTED_TRAILING_STOP_RAW, false)?
+                    .visit_field::<i64>("selected_trailing_stop_margin_return_percent_hundredths", Self::VT_SELECTED_TRAILING_STOP_MARGIN_RETURN_PERCENT_HUNDREDTHS, false)?
+                    .visit_field::<u32>("diagnostic_active_market_count", Self::VT_DIAGNOSTIC_ACTIVE_MARKET_COUNT, false)?
+                    .visit_field::<u32>("diagnostic_suspended_market_count", Self::VT_DIAGNOSTIC_SUSPENDED_MARKET_COUNT, false)?
+                    .visit_field::<u32>("diagnostic_delisting_market_count", Self::VT_DIAGNOSTIC_DELISTING_MARKET_COUNT, false)?
+                    .visit_field::<u32>("diagnostic_settled_market_count", Self::VT_DIAGNOSTIC_SETTLED_MARKET_COUNT, false)?
+                    .visit_field::<u32>("diagnostic_other_market_count", Self::VT_DIAGNOSTIC_OTHER_MARKET_COUNT, false)?
+                    .visit_field::<i64>("active_auto_batch_filled_units", Self::VT_ACTIVE_AUTO_BATCH_FILLED_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("active_auto_batch_order_ids", Self::VT_ACTIVE_AUTO_BATCH_ORDER_IDS, false)?
+                    .visit_field::<i64>("ticket_cash_reservation_shortfall_minor_units", Self::VT_TICKET_CASH_RESERVATION_SHORTFALL_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1>>>>("order_facts", Self::VT_ORDER_FACTS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<&'_ str>>>>("selected_active_order_ids", Self::VT_SELECTED_ACTIVE_ORDER_IDS, false)?
                     .finish();
                 Ok(())
             }
@@ -339915,6 +340881,59 @@ pub mod sxb {
             pub ticket_margin_preview_bounded_max_buy_units: i64,
             pub has_ticket_margin_preview_liquidation_price: bool,
             pub ticket_margin_preview_liquidation_price_raw: i64,
+            pub has_selected_previous_clean_mark: bool,
+            pub selected_previous_clean_mark_raw: i64,
+            pub has_selected_clean_mark_delta: bool,
+            pub selected_clean_mark_delta_raw: i64,
+            pub has_selected_clean_mark_change_ppm: bool,
+            pub selected_clean_mark_change_ppm: i64,
+            pub has_selected_spread_raw: bool,
+            pub selected_spread_raw: i64,
+            pub selected_active_order_count: u32,
+            pub has_selected_order_filled_units: bool,
+            pub selected_order_filled_units: i64,
+            pub active_auto_batch_count: u32,
+            pub active_auto_batch_requested_units: i64,
+            pub active_auto_batch_remaining_units: i64,
+            pub selected_position_has_position: bool,
+            pub selected_position_is_long: bool,
+            pub selected_position_units: i64,
+            pub selected_position_cost_minor: i64,
+            pub has_selected_position_pnl: bool,
+            pub selected_position_pnl_minor_units: i64,
+            pub has_selected_position_roi: bool,
+            pub selected_position_roi_ppm: i64,
+            pub has_selected_position_margin: bool,
+            pub selected_position_margin_minor_units: i64,
+            pub has_selected_position_leverage: bool,
+            pub selected_position_leverage_hundredths: i64,
+            pub has_selected_position_liquidation_price: bool,
+            pub selected_position_liquidation_price_raw: i64,
+            pub selected_position_requires_liquidation: bool,
+            pub selected_position_average_cost_text: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_selected_position_average_entry_raw: bool,
+            pub selected_position_average_entry_raw: i64,
+            pub selected_margin_ratio_present: bool,
+            pub selected_margin_ratio_ppm: i64,
+            pub has_selected_take_profit: bool,
+            pub selected_take_profit_raw: i64,
+            pub selected_take_profit_margin_return_percent_hundredths: i64,
+            pub has_selected_stop_loss: bool,
+            pub selected_stop_loss_raw: i64,
+            pub selected_stop_loss_margin_return_percent_hundredths: i64,
+            pub has_selected_trailing_stop: bool,
+            pub selected_trailing_stop_raw: i64,
+            pub selected_trailing_stop_margin_return_percent_hundredths: i64,
+            pub diagnostic_active_market_count: u32,
+            pub diagnostic_suspended_market_count: u32,
+            pub diagnostic_delisting_market_count: u32,
+            pub diagnostic_settled_market_count: u32,
+            pub diagnostic_other_market_count: u32,
+            pub active_auto_batch_filled_units: i64,
+            pub active_auto_batch_order_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
+            pub ticket_cash_reservation_shortfall_minor_units: i64,
+            pub order_facts: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1<'a>>>>>,
+            pub selected_active_order_ids: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<&'a str>>>>,
         }
 
         impl<'a> Default for SxbOp150ProjectSessionPresenterResultV1Args<'a> {
@@ -339959,6 +340978,59 @@ pub mod sxb {
                     ticket_margin_preview_bounded_max_buy_units: 0,
                     has_ticket_margin_preview_liquidation_price: false,
                     ticket_margin_preview_liquidation_price_raw: 0,
+                    has_selected_previous_clean_mark: false,
+                    selected_previous_clean_mark_raw: 0,
+                    has_selected_clean_mark_delta: false,
+                    selected_clean_mark_delta_raw: 0,
+                    has_selected_clean_mark_change_ppm: false,
+                    selected_clean_mark_change_ppm: 0,
+                    has_selected_spread_raw: false,
+                    selected_spread_raw: 0,
+                    selected_active_order_count: 0,
+                    has_selected_order_filled_units: false,
+                    selected_order_filled_units: 0,
+                    active_auto_batch_count: 0,
+                    active_auto_batch_requested_units: 0,
+                    active_auto_batch_remaining_units: 0,
+                    selected_position_has_position: false,
+                    selected_position_is_long: false,
+                    selected_position_units: 0,
+                    selected_position_cost_minor: 0,
+                    has_selected_position_pnl: false,
+                    selected_position_pnl_minor_units: 0,
+                    has_selected_position_roi: false,
+                    selected_position_roi_ppm: 0,
+                    has_selected_position_margin: false,
+                    selected_position_margin_minor_units: 0,
+                    has_selected_position_leverage: false,
+                    selected_position_leverage_hundredths: 0,
+                    has_selected_position_liquidation_price: false,
+                    selected_position_liquidation_price_raw: 0,
+                    selected_position_requires_liquidation: false,
+                    selected_position_average_cost_text: None,
+                    has_selected_position_average_entry_raw: false,
+                    selected_position_average_entry_raw: 0,
+                    selected_margin_ratio_present: false,
+                    selected_margin_ratio_ppm: 0,
+                    has_selected_take_profit: false,
+                    selected_take_profit_raw: 0,
+                    selected_take_profit_margin_return_percent_hundredths: 0,
+                    has_selected_stop_loss: false,
+                    selected_stop_loss_raw: 0,
+                    selected_stop_loss_margin_return_percent_hundredths: 0,
+                    has_selected_trailing_stop: false,
+                    selected_trailing_stop_raw: 0,
+                    selected_trailing_stop_margin_return_percent_hundredths: 0,
+                    diagnostic_active_market_count: 0,
+                    diagnostic_suspended_market_count: 0,
+                    diagnostic_delisting_market_count: 0,
+                    diagnostic_settled_market_count: 0,
+                    diagnostic_other_market_count: 0,
+                    active_auto_batch_filled_units: 0,
+                    active_auto_batch_order_ids: None,
+                    ticket_cash_reservation_shortfall_minor_units: 0,
+                    order_facts: None,
+                    selected_active_order_ids: None,
                 }
             }
         }
@@ -340160,6 +341232,271 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_has_selected_previous_clean_mark(&mut self, has_selected_previous_clean_mark: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_PREVIOUS_CLEAN_MARK, has_selected_previous_clean_mark, false);
+            }
+
+            #[inline]
+            pub fn add_selected_previous_clean_mark_raw(&mut self, selected_previous_clean_mark_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_PREVIOUS_CLEAN_MARK_RAW, selected_previous_clean_mark_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_clean_mark_delta(&mut self, has_selected_clean_mark_delta: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_CLEAN_MARK_DELTA, has_selected_clean_mark_delta, false);
+            }
+
+            #[inline]
+            pub fn add_selected_clean_mark_delta_raw(&mut self, selected_clean_mark_delta_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_CLEAN_MARK_DELTA_RAW, selected_clean_mark_delta_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_clean_mark_change_ppm(&mut self, has_selected_clean_mark_change_ppm: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_CLEAN_MARK_CHANGE_PPM, has_selected_clean_mark_change_ppm, false);
+            }
+
+            #[inline]
+            pub fn add_selected_clean_mark_change_ppm(&mut self, selected_clean_mark_change_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_CLEAN_MARK_CHANGE_PPM, selected_clean_mark_change_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_spread_raw(&mut self, has_selected_spread_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_SPREAD_RAW, has_selected_spread_raw, false);
+            }
+
+            #[inline]
+            pub fn add_selected_spread_raw(&mut self, selected_spread_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_SPREAD_RAW, selected_spread_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_active_order_count(&mut self, selected_active_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ACTIVE_ORDER_COUNT, selected_active_order_count, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_order_filled_units(&mut self, has_selected_order_filled_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_ORDER_FILLED_UNITS, has_selected_order_filled_units, false);
+            }
+
+            #[inline]
+            pub fn add_selected_order_filled_units(&mut self, selected_order_filled_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ORDER_FILLED_UNITS, selected_order_filled_units, 0);
+            }
+
+            #[inline]
+            pub fn add_active_auto_batch_count(&mut self, active_auto_batch_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_COUNT, active_auto_batch_count, 0);
+            }
+
+            #[inline]
+            pub fn add_active_auto_batch_requested_units(&mut self, active_auto_batch_requested_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_REQUESTED_UNITS, active_auto_batch_requested_units, 0);
+            }
+
+            #[inline]
+            pub fn add_active_auto_batch_remaining_units(&mut self, active_auto_batch_remaining_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_REMAINING_UNITS, active_auto_batch_remaining_units, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_position_has_position(&mut self, selected_position_has_position: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_HAS_POSITION, selected_position_has_position, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_is_long(&mut self, selected_position_is_long: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_IS_LONG, selected_position_is_long, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_units(&mut self, selected_position_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_UNITS, selected_position_units, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_position_cost_minor(&mut self, selected_position_cost_minor: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_COST_MINOR, selected_position_cost_minor, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_position_pnl(&mut self, has_selected_position_pnl: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_PNL, has_selected_position_pnl, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_pnl_minor_units(&mut self, selected_position_pnl_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_PNL_MINOR_UNITS, selected_position_pnl_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_position_roi(&mut self, has_selected_position_roi: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_ROI, has_selected_position_roi, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_roi_ppm(&mut self, selected_position_roi_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_ROI_PPM, selected_position_roi_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_position_margin(&mut self, has_selected_position_margin: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_MARGIN, has_selected_position_margin, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_margin_minor_units(&mut self, selected_position_margin_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_MARGIN_MINOR_UNITS, selected_position_margin_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_position_leverage(&mut self, has_selected_position_leverage: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_LEVERAGE, has_selected_position_leverage, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_leverage_hundredths(&mut self, selected_position_leverage_hundredths: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_LEVERAGE_HUNDREDTHS, selected_position_leverage_hundredths, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_position_liquidation_price(&mut self, has_selected_position_liquidation_price: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_LIQUIDATION_PRICE, has_selected_position_liquidation_price, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_liquidation_price_raw(&mut self, selected_position_liquidation_price_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_LIQUIDATION_PRICE_RAW, selected_position_liquidation_price_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_position_requires_liquidation(&mut self, selected_position_requires_liquidation: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_REQUIRES_LIQUIDATION, selected_position_requires_liquidation, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_average_cost_text(&mut self, selected_position_average_cost_text: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_AVERAGE_COST_TEXT, selected_position_average_cost_text);
+            }
+
+            #[inline]
+            pub fn add_has_selected_position_average_entry_raw(&mut self, has_selected_position_average_entry_raw: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_POSITION_AVERAGE_ENTRY_RAW, has_selected_position_average_entry_raw, false);
+            }
+
+            #[inline]
+            pub fn add_selected_position_average_entry_raw(&mut self, selected_position_average_entry_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_POSITION_AVERAGE_ENTRY_RAW, selected_position_average_entry_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_margin_ratio_present(&mut self, selected_margin_ratio_present: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_MARGIN_RATIO_PRESENT, selected_margin_ratio_present, false);
+            }
+
+            #[inline]
+            pub fn add_selected_margin_ratio_ppm(&mut self, selected_margin_ratio_ppm: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_MARGIN_RATIO_PPM, selected_margin_ratio_ppm, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_take_profit(&mut self, has_selected_take_profit: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_TAKE_PROFIT, has_selected_take_profit, false);
+            }
+
+            #[inline]
+            pub fn add_selected_take_profit_raw(&mut self, selected_take_profit_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TAKE_PROFIT_RAW, selected_take_profit_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_take_profit_margin_return_percent_hundredths(&mut self, selected_take_profit_margin_return_percent_hundredths: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TAKE_PROFIT_MARGIN_RETURN_PERCENT_HUNDREDTHS, selected_take_profit_margin_return_percent_hundredths, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_stop_loss(&mut self, has_selected_stop_loss: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_STOP_LOSS, has_selected_stop_loss, false);
+            }
+
+            #[inline]
+            pub fn add_selected_stop_loss_raw(&mut self, selected_stop_loss_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_STOP_LOSS_RAW, selected_stop_loss_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_stop_loss_margin_return_percent_hundredths(&mut self, selected_stop_loss_margin_return_percent_hundredths: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_STOP_LOSS_MARGIN_RETURN_PERCENT_HUNDREDTHS, selected_stop_loss_margin_return_percent_hundredths, 0);
+            }
+
+            #[inline]
+            pub fn add_has_selected_trailing_stop(&mut self, has_selected_trailing_stop: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp150ProjectSessionPresenterResultV1::VT_HAS_SELECTED_TRAILING_STOP, has_selected_trailing_stop, false);
+            }
+
+            #[inline]
+            pub fn add_selected_trailing_stop_raw(&mut self, selected_trailing_stop_raw: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TRAILING_STOP_RAW, selected_trailing_stop_raw, 0);
+            }
+
+            #[inline]
+            pub fn add_selected_trailing_stop_margin_return_percent_hundredths(&mut self, selected_trailing_stop_margin_return_percent_hundredths: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_TRAILING_STOP_MARGIN_RETURN_PERCENT_HUNDREDTHS, selected_trailing_stop_margin_return_percent_hundredths, 0);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_active_market_count(&mut self, diagnostic_active_market_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_ACTIVE_MARKET_COUNT, diagnostic_active_market_count, 0);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_suspended_market_count(&mut self, diagnostic_suspended_market_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_SUSPENDED_MARKET_COUNT, diagnostic_suspended_market_count, 0);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_delisting_market_count(&mut self, diagnostic_delisting_market_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_DELISTING_MARKET_COUNT, diagnostic_delisting_market_count, 0);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_settled_market_count(&mut self, diagnostic_settled_market_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_SETTLED_MARKET_COUNT, diagnostic_settled_market_count, 0);
+            }
+
+            #[inline]
+            pub fn add_diagnostic_other_market_count(&mut self, diagnostic_other_market_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp150ProjectSessionPresenterResultV1::VT_DIAGNOSTIC_OTHER_MARKET_COUNT, diagnostic_other_market_count, 0);
+            }
+
+            #[inline]
+            pub fn add_active_auto_batch_filled_units(&mut self, active_auto_batch_filled_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_FILLED_UNITS, active_auto_batch_filled_units, 0);
+            }
+
+            #[inline]
+            pub fn add_active_auto_batch_order_ids(&mut self, active_auto_batch_order_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterResultV1::VT_ACTIVE_AUTO_BATCH_ORDER_IDS, active_auto_batch_order_ids);
+            }
+
+            #[inline]
+            pub fn add_ticket_cash_reservation_shortfall_minor_units(&mut self, ticket_cash_reservation_shortfall_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp150ProjectSessionPresenterResultV1::VT_TICKET_CASH_RESERVATION_SHORTFALL_MINOR_UNITS, ticket_cash_reservation_shortfall_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_order_facts(&mut self, order_facts: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<SxbSessionPresenterOrderFactV1<'b >>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterResultV1::VT_ORDER_FACTS, order_facts);
+            }
+
+            #[inline]
+            pub fn add_selected_active_order_ids(&mut self, selected_active_order_ids: ::flatbuffers::WIPOffset<::flatbuffers::Vector<'b , ::flatbuffers::ForwardsUOffset<&'b  str>>>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp150ProjectSessionPresenterResultV1::VT_SELECTED_ACTIVE_ORDER_IDS, selected_active_order_ids);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp150ProjectSessionPresenterResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp150ProjectSessionPresenterResultV1Builder {
@@ -340216,6 +341553,59 @@ pub mod sxb {
                 ds.field("ticket_margin_preview_bounded_max_buy_units", &self.ticket_margin_preview_bounded_max_buy_units());
                 ds.field("has_ticket_margin_preview_liquidation_price", &self.has_ticket_margin_preview_liquidation_price());
                 ds.field("ticket_margin_preview_liquidation_price_raw", &self.ticket_margin_preview_liquidation_price_raw());
+                ds.field("has_selected_previous_clean_mark", &self.has_selected_previous_clean_mark());
+                ds.field("selected_previous_clean_mark_raw", &self.selected_previous_clean_mark_raw());
+                ds.field("has_selected_clean_mark_delta", &self.has_selected_clean_mark_delta());
+                ds.field("selected_clean_mark_delta_raw", &self.selected_clean_mark_delta_raw());
+                ds.field("has_selected_clean_mark_change_ppm", &self.has_selected_clean_mark_change_ppm());
+                ds.field("selected_clean_mark_change_ppm", &self.selected_clean_mark_change_ppm());
+                ds.field("has_selected_spread_raw", &self.has_selected_spread_raw());
+                ds.field("selected_spread_raw", &self.selected_spread_raw());
+                ds.field("selected_active_order_count", &self.selected_active_order_count());
+                ds.field("has_selected_order_filled_units", &self.has_selected_order_filled_units());
+                ds.field("selected_order_filled_units", &self.selected_order_filled_units());
+                ds.field("active_auto_batch_count", &self.active_auto_batch_count());
+                ds.field("active_auto_batch_requested_units", &self.active_auto_batch_requested_units());
+                ds.field("active_auto_batch_remaining_units", &self.active_auto_batch_remaining_units());
+                ds.field("selected_position_has_position", &self.selected_position_has_position());
+                ds.field("selected_position_is_long", &self.selected_position_is_long());
+                ds.field("selected_position_units", &self.selected_position_units());
+                ds.field("selected_position_cost_minor", &self.selected_position_cost_minor());
+                ds.field("has_selected_position_pnl", &self.has_selected_position_pnl());
+                ds.field("selected_position_pnl_minor_units", &self.selected_position_pnl_minor_units());
+                ds.field("has_selected_position_roi", &self.has_selected_position_roi());
+                ds.field("selected_position_roi_ppm", &self.selected_position_roi_ppm());
+                ds.field("has_selected_position_margin", &self.has_selected_position_margin());
+                ds.field("selected_position_margin_minor_units", &self.selected_position_margin_minor_units());
+                ds.field("has_selected_position_leverage", &self.has_selected_position_leverage());
+                ds.field("selected_position_leverage_hundredths", &self.selected_position_leverage_hundredths());
+                ds.field("has_selected_position_liquidation_price", &self.has_selected_position_liquidation_price());
+                ds.field("selected_position_liquidation_price_raw", &self.selected_position_liquidation_price_raw());
+                ds.field("selected_position_requires_liquidation", &self.selected_position_requires_liquidation());
+                ds.field("selected_position_average_cost_text", &self.selected_position_average_cost_text());
+                ds.field("has_selected_position_average_entry_raw", &self.has_selected_position_average_entry_raw());
+                ds.field("selected_position_average_entry_raw", &self.selected_position_average_entry_raw());
+                ds.field("selected_margin_ratio_present", &self.selected_margin_ratio_present());
+                ds.field("selected_margin_ratio_ppm", &self.selected_margin_ratio_ppm());
+                ds.field("has_selected_take_profit", &self.has_selected_take_profit());
+                ds.field("selected_take_profit_raw", &self.selected_take_profit_raw());
+                ds.field("selected_take_profit_margin_return_percent_hundredths", &self.selected_take_profit_margin_return_percent_hundredths());
+                ds.field("has_selected_stop_loss", &self.has_selected_stop_loss());
+                ds.field("selected_stop_loss_raw", &self.selected_stop_loss_raw());
+                ds.field("selected_stop_loss_margin_return_percent_hundredths", &self.selected_stop_loss_margin_return_percent_hundredths());
+                ds.field("has_selected_trailing_stop", &self.has_selected_trailing_stop());
+                ds.field("selected_trailing_stop_raw", &self.selected_trailing_stop_raw());
+                ds.field("selected_trailing_stop_margin_return_percent_hundredths", &self.selected_trailing_stop_margin_return_percent_hundredths());
+                ds.field("diagnostic_active_market_count", &self.diagnostic_active_market_count());
+                ds.field("diagnostic_suspended_market_count", &self.diagnostic_suspended_market_count());
+                ds.field("diagnostic_delisting_market_count", &self.diagnostic_delisting_market_count());
+                ds.field("diagnostic_settled_market_count", &self.diagnostic_settled_market_count());
+                ds.field("diagnostic_other_market_count", &self.diagnostic_other_market_count());
+                ds.field("active_auto_batch_filled_units", &self.active_auto_batch_filled_units());
+                ds.field("active_auto_batch_order_ids", &self.active_auto_batch_order_ids());
+                ds.field("ticket_cash_reservation_shortfall_minor_units", &self.ticket_cash_reservation_shortfall_minor_units());
+                ds.field("order_facts", &self.order_facts());
+                ds.field("selected_active_order_ids", &self.selected_active_order_ids());
                 ds.finish()
             }
         }
@@ -340261,6 +341651,59 @@ pub mod sxb {
             pub ticket_margin_preview_bounded_max_buy_units: i64,
             pub has_ticket_margin_preview_liquidation_price: bool,
             pub ticket_margin_preview_liquidation_price_raw: i64,
+            pub has_selected_previous_clean_mark: bool,
+            pub selected_previous_clean_mark_raw: i64,
+            pub has_selected_clean_mark_delta: bool,
+            pub selected_clean_mark_delta_raw: i64,
+            pub has_selected_clean_mark_change_ppm: bool,
+            pub selected_clean_mark_change_ppm: i64,
+            pub has_selected_spread_raw: bool,
+            pub selected_spread_raw: i64,
+            pub selected_active_order_count: u32,
+            pub has_selected_order_filled_units: bool,
+            pub selected_order_filled_units: i64,
+            pub active_auto_batch_count: u32,
+            pub active_auto_batch_requested_units: i64,
+            pub active_auto_batch_remaining_units: i64,
+            pub selected_position_has_position: bool,
+            pub selected_position_is_long: bool,
+            pub selected_position_units: i64,
+            pub selected_position_cost_minor: i64,
+            pub has_selected_position_pnl: bool,
+            pub selected_position_pnl_minor_units: i64,
+            pub has_selected_position_roi: bool,
+            pub selected_position_roi_ppm: i64,
+            pub has_selected_position_margin: bool,
+            pub selected_position_margin_minor_units: i64,
+            pub has_selected_position_leverage: bool,
+            pub selected_position_leverage_hundredths: i64,
+            pub has_selected_position_liquidation_price: bool,
+            pub selected_position_liquidation_price_raw: i64,
+            pub selected_position_requires_liquidation: bool,
+            pub selected_position_average_cost_text: Option<alloc::string::String>,
+            pub has_selected_position_average_entry_raw: bool,
+            pub selected_position_average_entry_raw: i64,
+            pub selected_margin_ratio_present: bool,
+            pub selected_margin_ratio_ppm: i64,
+            pub has_selected_take_profit: bool,
+            pub selected_take_profit_raw: i64,
+            pub selected_take_profit_margin_return_percent_hundredths: i64,
+            pub has_selected_stop_loss: bool,
+            pub selected_stop_loss_raw: i64,
+            pub selected_stop_loss_margin_return_percent_hundredths: i64,
+            pub has_selected_trailing_stop: bool,
+            pub selected_trailing_stop_raw: i64,
+            pub selected_trailing_stop_margin_return_percent_hundredths: i64,
+            pub diagnostic_active_market_count: u32,
+            pub diagnostic_suspended_market_count: u32,
+            pub diagnostic_delisting_market_count: u32,
+            pub diagnostic_settled_market_count: u32,
+            pub diagnostic_other_market_count: u32,
+            pub active_auto_batch_filled_units: i64,
+            pub active_auto_batch_order_ids: Option<alloc::vec::Vec<alloc::string::String>>,
+            pub ticket_cash_reservation_shortfall_minor_units: i64,
+            pub order_facts: Option<alloc::vec::Vec<SxbSessionPresenterOrderFactV1T>>,
+            pub selected_active_order_ids: Option<alloc::vec::Vec<alloc::string::String>>,
         }
 
         impl Default for SxbOp150ProjectSessionPresenterResultV1T {
@@ -340304,6 +341747,59 @@ pub mod sxb {
                     ticket_margin_preview_bounded_max_buy_units: 0,
                     has_ticket_margin_preview_liquidation_price: false,
                     ticket_margin_preview_liquidation_price_raw: 0,
+                    has_selected_previous_clean_mark: false,
+                    selected_previous_clean_mark_raw: 0,
+                    has_selected_clean_mark_delta: false,
+                    selected_clean_mark_delta_raw: 0,
+                    has_selected_clean_mark_change_ppm: false,
+                    selected_clean_mark_change_ppm: 0,
+                    has_selected_spread_raw: false,
+                    selected_spread_raw: 0,
+                    selected_active_order_count: 0,
+                    has_selected_order_filled_units: false,
+                    selected_order_filled_units: 0,
+                    active_auto_batch_count: 0,
+                    active_auto_batch_requested_units: 0,
+                    active_auto_batch_remaining_units: 0,
+                    selected_position_has_position: false,
+                    selected_position_is_long: false,
+                    selected_position_units: 0,
+                    selected_position_cost_minor: 0,
+                    has_selected_position_pnl: false,
+                    selected_position_pnl_minor_units: 0,
+                    has_selected_position_roi: false,
+                    selected_position_roi_ppm: 0,
+                    has_selected_position_margin: false,
+                    selected_position_margin_minor_units: 0,
+                    has_selected_position_leverage: false,
+                    selected_position_leverage_hundredths: 0,
+                    has_selected_position_liquidation_price: false,
+                    selected_position_liquidation_price_raw: 0,
+                    selected_position_requires_liquidation: false,
+                    selected_position_average_cost_text: None,
+                    has_selected_position_average_entry_raw: false,
+                    selected_position_average_entry_raw: 0,
+                    selected_margin_ratio_present: false,
+                    selected_margin_ratio_ppm: 0,
+                    has_selected_take_profit: false,
+                    selected_take_profit_raw: 0,
+                    selected_take_profit_margin_return_percent_hundredths: 0,
+                    has_selected_stop_loss: false,
+                    selected_stop_loss_raw: 0,
+                    selected_stop_loss_margin_return_percent_hundredths: 0,
+                    has_selected_trailing_stop: false,
+                    selected_trailing_stop_raw: 0,
+                    selected_trailing_stop_margin_return_percent_hundredths: 0,
+                    diagnostic_active_market_count: 0,
+                    diagnostic_suspended_market_count: 0,
+                    diagnostic_delisting_market_count: 0,
+                    diagnostic_settled_market_count: 0,
+                    diagnostic_other_market_count: 0,
+                    active_auto_batch_filled_units: 0,
+                    active_auto_batch_order_ids: None,
+                    ticket_cash_reservation_shortfall_minor_units: 0,
+                    order_facts: None,
+                    selected_active_order_ids: None,
                 }
             }
         }
@@ -340353,6 +341849,67 @@ pub mod sxb {
                 let ticket_margin_preview_bounded_max_buy_units = self.ticket_margin_preview_bounded_max_buy_units;
                 let has_ticket_margin_preview_liquidation_price = self.has_ticket_margin_preview_liquidation_price;
                 let ticket_margin_preview_liquidation_price_raw = self.ticket_margin_preview_liquidation_price_raw;
+                let has_selected_previous_clean_mark = self.has_selected_previous_clean_mark;
+                let selected_previous_clean_mark_raw = self.selected_previous_clean_mark_raw;
+                let has_selected_clean_mark_delta = self.has_selected_clean_mark_delta;
+                let selected_clean_mark_delta_raw = self.selected_clean_mark_delta_raw;
+                let has_selected_clean_mark_change_ppm = self.has_selected_clean_mark_change_ppm;
+                let selected_clean_mark_change_ppm = self.selected_clean_mark_change_ppm;
+                let has_selected_spread_raw = self.has_selected_spread_raw;
+                let selected_spread_raw = self.selected_spread_raw;
+                let selected_active_order_count = self.selected_active_order_count;
+                let has_selected_order_filled_units = self.has_selected_order_filled_units;
+                let selected_order_filled_units = self.selected_order_filled_units;
+                let active_auto_batch_count = self.active_auto_batch_count;
+                let active_auto_batch_requested_units = self.active_auto_batch_requested_units;
+                let active_auto_batch_remaining_units = self.active_auto_batch_remaining_units;
+                let selected_position_has_position = self.selected_position_has_position;
+                let selected_position_is_long = self.selected_position_is_long;
+                let selected_position_units = self.selected_position_units;
+                let selected_position_cost_minor = self.selected_position_cost_minor;
+                let has_selected_position_pnl = self.has_selected_position_pnl;
+                let selected_position_pnl_minor_units = self.selected_position_pnl_minor_units;
+                let has_selected_position_roi = self.has_selected_position_roi;
+                let selected_position_roi_ppm = self.selected_position_roi_ppm;
+                let has_selected_position_margin = self.has_selected_position_margin;
+                let selected_position_margin_minor_units = self.selected_position_margin_minor_units;
+                let has_selected_position_leverage = self.has_selected_position_leverage;
+                let selected_position_leverage_hundredths = self.selected_position_leverage_hundredths;
+                let has_selected_position_liquidation_price = self.has_selected_position_liquidation_price;
+                let selected_position_liquidation_price_raw = self.selected_position_liquidation_price_raw;
+                let selected_position_requires_liquidation = self.selected_position_requires_liquidation;
+                let selected_position_average_cost_text = self.selected_position_average_cost_text.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_selected_position_average_entry_raw = self.has_selected_position_average_entry_raw;
+                let selected_position_average_entry_raw = self.selected_position_average_entry_raw;
+                let selected_margin_ratio_present = self.selected_margin_ratio_present;
+                let selected_margin_ratio_ppm = self.selected_margin_ratio_ppm;
+                let has_selected_take_profit = self.has_selected_take_profit;
+                let selected_take_profit_raw = self.selected_take_profit_raw;
+                let selected_take_profit_margin_return_percent_hundredths = self.selected_take_profit_margin_return_percent_hundredths;
+                let has_selected_stop_loss = self.has_selected_stop_loss;
+                let selected_stop_loss_raw = self.selected_stop_loss_raw;
+                let selected_stop_loss_margin_return_percent_hundredths = self.selected_stop_loss_margin_return_percent_hundredths;
+                let has_selected_trailing_stop = self.has_selected_trailing_stop;
+                let selected_trailing_stop_raw = self.selected_trailing_stop_raw;
+                let selected_trailing_stop_margin_return_percent_hundredths = self.selected_trailing_stop_margin_return_percent_hundredths;
+                let diagnostic_active_market_count = self.diagnostic_active_market_count;
+                let diagnostic_suspended_market_count = self.diagnostic_suspended_market_count;
+                let diagnostic_delisting_market_count = self.diagnostic_delisting_market_count;
+                let diagnostic_settled_market_count = self.diagnostic_settled_market_count;
+                let diagnostic_other_market_count = self.diagnostic_other_market_count;
+                let active_auto_batch_filled_units = self.active_auto_batch_filled_units;
+                let active_auto_batch_order_ids = self.active_auto_batch_order_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
+                let ticket_cash_reservation_shortfall_minor_units = self.ticket_cash_reservation_shortfall_minor_units;
+                let order_facts = self.order_facts.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
+                });
+                let selected_active_order_ids = self.selected_active_order_ids.as_ref().map(|x|{
+                    let w: alloc::vec::Vec<_> = x.iter().map(|s| _fbb.create_string(s)).collect();_fbb.create_vector(&w)
+                });
                 SxbOp150ProjectSessionPresenterResultV1::create(_fbb, &SxbOp150ProjectSessionPresenterResultV1Args{
                     position_aggregates,
                     has_selected_clean_mark,
@@ -340392,6 +341949,59 @@ pub mod sxb {
                     ticket_margin_preview_bounded_max_buy_units,
                     has_ticket_margin_preview_liquidation_price,
                     ticket_margin_preview_liquidation_price_raw,
+                    has_selected_previous_clean_mark,
+                    selected_previous_clean_mark_raw,
+                    has_selected_clean_mark_delta,
+                    selected_clean_mark_delta_raw,
+                    has_selected_clean_mark_change_ppm,
+                    selected_clean_mark_change_ppm,
+                    has_selected_spread_raw,
+                    selected_spread_raw,
+                    selected_active_order_count,
+                    has_selected_order_filled_units,
+                    selected_order_filled_units,
+                    active_auto_batch_count,
+                    active_auto_batch_requested_units,
+                    active_auto_batch_remaining_units,
+                    selected_position_has_position,
+                    selected_position_is_long,
+                    selected_position_units,
+                    selected_position_cost_minor,
+                    has_selected_position_pnl,
+                    selected_position_pnl_minor_units,
+                    has_selected_position_roi,
+                    selected_position_roi_ppm,
+                    has_selected_position_margin,
+                    selected_position_margin_minor_units,
+                    has_selected_position_leverage,
+                    selected_position_leverage_hundredths,
+                    has_selected_position_liquidation_price,
+                    selected_position_liquidation_price_raw,
+                    selected_position_requires_liquidation,
+                    selected_position_average_cost_text,
+                    has_selected_position_average_entry_raw,
+                    selected_position_average_entry_raw,
+                    selected_margin_ratio_present,
+                    selected_margin_ratio_ppm,
+                    has_selected_take_profit,
+                    selected_take_profit_raw,
+                    selected_take_profit_margin_return_percent_hundredths,
+                    has_selected_stop_loss,
+                    selected_stop_loss_raw,
+                    selected_stop_loss_margin_return_percent_hundredths,
+                    has_selected_trailing_stop,
+                    selected_trailing_stop_raw,
+                    selected_trailing_stop_margin_return_percent_hundredths,
+                    diagnostic_active_market_count,
+                    diagnostic_suspended_market_count,
+                    diagnostic_delisting_market_count,
+                    diagnostic_settled_market_count,
+                    diagnostic_other_market_count,
+                    active_auto_batch_filled_units,
+                    active_auto_batch_order_ids,
+                    ticket_cash_reservation_shortfall_minor_units,
+                    order_facts,
+                    selected_active_order_ids,
                 })
             }
         }

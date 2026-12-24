@@ -68,6 +68,71 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
   public long ticketMarginPreviewBoundedMaxBuyUnits() { int o = __offset(74); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
   public boolean hasTicketMarginPreviewLiquidationPrice() { int o = __offset(76); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
   public long ticketMarginPreviewLiquidationPriceRaw() { int o = __offset(78); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedPreviousCleanMark() { int o = __offset(80); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPreviousCleanMarkRaw() { int o = __offset(82); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedCleanMarkDelta() { int o = __offset(84); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedCleanMarkDeltaRaw() { int o = __offset(86); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedCleanMarkChangePpm() { int o = __offset(88); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedCleanMarkChangePpm() { int o = __offset(90); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedSpreadRaw() { int o = __offset(92); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedSpreadRaw() { int o = __offset(94); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long selectedActiveOrderCount() { int o = __offset(96); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public boolean hasSelectedOrderFilledUnits() { int o = __offset(98); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedOrderFilledUnits() { int o = __offset(100); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long activeAutoBatchCount() { int o = __offset(102); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public long activeAutoBatchRequestedUnits() { int o = __offset(104); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long activeAutoBatchRemainingUnits() { int o = __offset(106); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean selectedPositionHasPosition() { int o = __offset(108); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public boolean selectedPositionIsLong() { int o = __offset(110); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionUnits() { int o = __offset(112); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long selectedPositionCostMinor() { int o = __offset(114); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedPositionPnl() { int o = __offset(116); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionPnlMinorUnits() { int o = __offset(118); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedPositionRoi() { int o = __offset(120); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionRoiPpm() { int o = __offset(122); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedPositionMargin() { int o = __offset(124); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionMarginMinorUnits() { int o = __offset(126); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedPositionLeverage() { int o = __offset(128); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionLeverageHundredths() { int o = __offset(130); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedPositionLiquidationPrice() { int o = __offset(132); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionLiquidationPriceRaw() { int o = __offset(134); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean selectedPositionRequiresLiquidation() { int o = __offset(136); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String selectedPositionAverageCostText() { int o = __offset(138); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer selectedPositionAverageCostTextAsByteBuffer() { return __vector_as_bytebuffer(138, 1); }
+  public ByteBuffer selectedPositionAverageCostTextInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 138, 1); }
+  public boolean hasSelectedPositionAverageEntryRaw() { int o = __offset(140); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedPositionAverageEntryRaw() { int o = __offset(142); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean selectedMarginRatioPresent() { int o = __offset(144); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedMarginRatioPpm() { int o = __offset(146); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedTakeProfit() { int o = __offset(148); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedTakeProfitRaw() { int o = __offset(150); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long selectedTakeProfitMarginReturnPercentHundredths() { int o = __offset(152); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedStopLoss() { int o = __offset(154); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedStopLossRaw() { int o = __offset(156); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long selectedStopLossMarginReturnPercentHundredths() { int o = __offset(158); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public boolean hasSelectedTrailingStop() { int o = __offset(160); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public long selectedTrailingStopRaw() { int o = __offset(162); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long selectedTrailingStopMarginReturnPercentHundredths() { int o = __offset(164); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public long diagnosticActiveMarketCount() { int o = __offset(166); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public long diagnosticSuspendedMarketCount() { int o = __offset(168); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public long diagnosticDelistingMarketCount() { int o = __offset(170); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public long diagnosticSettledMarketCount() { int o = __offset(172); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public long diagnosticOtherMarketCount() { int o = __offset(174); return o != 0 ? (long)bb.getInt(o + bb_pos) & 0xFFFFFFFFL : 0L; }
+  public long activeAutoBatchFilledUnits() { int o = __offset(176); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public String activeAutoBatchOrderIds(int j) { int o = __offset(178); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int activeAutoBatchOrderIdsLength() { int o = __offset(178); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector activeAutoBatchOrderIdsVector() { return activeAutoBatchOrderIdsVector(new StringVector()); }
+  public StringVector activeAutoBatchOrderIdsVector(StringVector obj) { int o = __offset(178); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public long ticketCashReservationShortfallMinorUnits() { int o = __offset(180); return o != 0 ? bb.getLong(o + bb_pos) : 0L; }
+  public sxb.protocol.SxbSessionPresenterOrderFactV1 orderFacts(int j) { return orderFacts(new sxb.protocol.SxbSessionPresenterOrderFactV1(), j); }
+  public sxb.protocol.SxbSessionPresenterOrderFactV1 orderFacts(sxb.protocol.SxbSessionPresenterOrderFactV1 obj, int j) { int o = __offset(182); return o != 0 ? obj.__assign(__indirect(__vector(o) + j * 4), bb) : null; }
+  public int orderFactsLength() { int o = __offset(182); return o != 0 ? __vector_len(o) : 0; }
+  public sxb.protocol.SxbSessionPresenterOrderFactV1.Vector orderFactsVector() { return orderFactsVector(new sxb.protocol.SxbSessionPresenterOrderFactV1.Vector()); }
+  public sxb.protocol.SxbSessionPresenterOrderFactV1.Vector orderFactsVector(sxb.protocol.SxbSessionPresenterOrderFactV1.Vector obj) { int o = __offset(182); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public String selectedActiveOrderIds(int j) { int o = __offset(184); return o != 0 ? __string(__vector(o) + j * 4) : null; }
+  public int selectedActiveOrderIdsLength() { int o = __offset(184); return o != 0 ? __vector_len(o) : 0; }
+  public StringVector selectedActiveOrderIdsVector() { return selectedActiveOrderIdsVector(new StringVector()); }
+  public StringVector selectedActiveOrderIdsVector(StringVector obj) { int o = __offset(184); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
 
   public static int createSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder,
       int positionAggregatesOffset,
@@ -107,8 +172,85 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
       long ticketMarginPreviewMaxBuyUnits,
       long ticketMarginPreviewBoundedMaxBuyUnits,
       boolean hasTicketMarginPreviewLiquidationPrice,
-      long ticketMarginPreviewLiquidationPriceRaw) {
-    builder.startTable(38);
+      long ticketMarginPreviewLiquidationPriceRaw,
+      boolean hasSelectedPreviousCleanMark,
+      long selectedPreviousCleanMarkRaw,
+      boolean hasSelectedCleanMarkDelta,
+      long selectedCleanMarkDeltaRaw,
+      boolean hasSelectedCleanMarkChangePpm,
+      long selectedCleanMarkChangePpm,
+      boolean hasSelectedSpreadRaw,
+      long selectedSpreadRaw,
+      long selectedActiveOrderCount,
+      boolean hasSelectedOrderFilledUnits,
+      long selectedOrderFilledUnits,
+      long activeAutoBatchCount,
+      long activeAutoBatchRequestedUnits,
+      long activeAutoBatchRemainingUnits,
+      boolean selectedPositionHasPosition,
+      boolean selectedPositionIsLong,
+      long selectedPositionUnits,
+      long selectedPositionCostMinor,
+      boolean hasSelectedPositionPnl,
+      long selectedPositionPnlMinorUnits,
+      boolean hasSelectedPositionRoi,
+      long selectedPositionRoiPpm,
+      boolean hasSelectedPositionMargin,
+      long selectedPositionMarginMinorUnits,
+      boolean hasSelectedPositionLeverage,
+      long selectedPositionLeverageHundredths,
+      boolean hasSelectedPositionLiquidationPrice,
+      long selectedPositionLiquidationPriceRaw,
+      boolean selectedPositionRequiresLiquidation,
+      int selectedPositionAverageCostTextOffset,
+      boolean hasSelectedPositionAverageEntryRaw,
+      long selectedPositionAverageEntryRaw,
+      boolean selectedMarginRatioPresent,
+      long selectedMarginRatioPpm,
+      boolean hasSelectedTakeProfit,
+      long selectedTakeProfitRaw,
+      long selectedTakeProfitMarginReturnPercentHundredths,
+      boolean hasSelectedStopLoss,
+      long selectedStopLossRaw,
+      long selectedStopLossMarginReturnPercentHundredths,
+      boolean hasSelectedTrailingStop,
+      long selectedTrailingStopRaw,
+      long selectedTrailingStopMarginReturnPercentHundredths,
+      long diagnosticActiveMarketCount,
+      long diagnosticSuspendedMarketCount,
+      long diagnosticDelistingMarketCount,
+      long diagnosticSettledMarketCount,
+      long diagnosticOtherMarketCount,
+      long activeAutoBatchFilledUnits,
+      int activeAutoBatchOrderIdsOffset,
+      long ticketCashReservationShortfallMinorUnits,
+      int orderFactsOffset,
+      int selectedActiveOrderIdsOffset) {
+    builder.startTable(91);
+    SxbOp150ProjectSessionPresenterResultV1.addTicketCashReservationShortfallMinorUnits(builder, ticketCashReservationShortfallMinorUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchFilledUnits(builder, activeAutoBatchFilledUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedTrailingStopMarginReturnPercentHundredths(builder, selectedTrailingStopMarginReturnPercentHundredths);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedTrailingStopRaw(builder, selectedTrailingStopRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedStopLossMarginReturnPercentHundredths(builder, selectedStopLossMarginReturnPercentHundredths);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedStopLossRaw(builder, selectedStopLossRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedTakeProfitMarginReturnPercentHundredths(builder, selectedTakeProfitMarginReturnPercentHundredths);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedTakeProfitRaw(builder, selectedTakeProfitRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedMarginRatioPpm(builder, selectedMarginRatioPpm);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionAverageEntryRaw(builder, selectedPositionAverageEntryRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionLiquidationPriceRaw(builder, selectedPositionLiquidationPriceRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionLeverageHundredths(builder, selectedPositionLeverageHundredths);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionMarginMinorUnits(builder, selectedPositionMarginMinorUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionRoiPpm(builder, selectedPositionRoiPpm);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionPnlMinorUnits(builder, selectedPositionPnlMinorUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionCostMinor(builder, selectedPositionCostMinor);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionUnits(builder, selectedPositionUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchRemainingUnits(builder, activeAutoBatchRemainingUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchRequestedUnits(builder, activeAutoBatchRequestedUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedOrderFilledUnits(builder, selectedOrderFilledUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedSpreadRaw(builder, selectedSpreadRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedCleanMarkChangePpm(builder, selectedCleanMarkChangePpm);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedCleanMarkDeltaRaw(builder, selectedCleanMarkDeltaRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPreviousCleanMarkRaw(builder, selectedPreviousCleanMarkRaw);
     SxbOp150ProjectSessionPresenterResultV1.addTicketMarginPreviewLiquidationPriceRaw(builder, ticketMarginPreviewLiquidationPriceRaw);
     SxbOp150ProjectSessionPresenterResultV1.addTicketMarginPreviewBoundedMaxBuyUnits(builder, ticketMarginPreviewBoundedMaxBuyUnits);
     SxbOp150ProjectSessionPresenterResultV1.addTicketMarginPreviewMaxBuyUnits(builder, ticketMarginPreviewMaxBuyUnits);
@@ -133,7 +275,36 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     SxbOp150ProjectSessionPresenterResultV1.addExitPlanPriceFromPercentRaw(builder, exitPlanPriceFromPercentRaw);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedEffectiveLeverageScaled8(builder, selectedEffectiveLeverageScaled8);
     SxbOp150ProjectSessionPresenterResultV1.addSelectedCleanMarkRaw(builder, selectedCleanMarkRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedActiveOrderIds(builder, selectedActiveOrderIdsOffset);
+    SxbOp150ProjectSessionPresenterResultV1.addOrderFacts(builder, orderFactsOffset);
+    SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchOrderIds(builder, activeAutoBatchOrderIdsOffset);
+    SxbOp150ProjectSessionPresenterResultV1.addDiagnosticOtherMarketCount(builder, diagnosticOtherMarketCount);
+    SxbOp150ProjectSessionPresenterResultV1.addDiagnosticSettledMarketCount(builder, diagnosticSettledMarketCount);
+    SxbOp150ProjectSessionPresenterResultV1.addDiagnosticDelistingMarketCount(builder, diagnosticDelistingMarketCount);
+    SxbOp150ProjectSessionPresenterResultV1.addDiagnosticSuspendedMarketCount(builder, diagnosticSuspendedMarketCount);
+    SxbOp150ProjectSessionPresenterResultV1.addDiagnosticActiveMarketCount(builder, diagnosticActiveMarketCount);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionAverageCostText(builder, selectedPositionAverageCostTextOffset);
+    SxbOp150ProjectSessionPresenterResultV1.addActiveAutoBatchCount(builder, activeAutoBatchCount);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedActiveOrderCount(builder, selectedActiveOrderCount);
     SxbOp150ProjectSessionPresenterResultV1.addPositionAggregates(builder, positionAggregatesOffset);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedTrailingStop(builder, hasSelectedTrailingStop);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedStopLoss(builder, hasSelectedStopLoss);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedTakeProfit(builder, hasSelectedTakeProfit);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedMarginRatioPresent(builder, selectedMarginRatioPresent);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPositionAverageEntryRaw(builder, hasSelectedPositionAverageEntryRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionRequiresLiquidation(builder, selectedPositionRequiresLiquidation);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPositionLiquidationPrice(builder, hasSelectedPositionLiquidationPrice);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPositionLeverage(builder, hasSelectedPositionLeverage);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPositionMargin(builder, hasSelectedPositionMargin);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPositionRoi(builder, hasSelectedPositionRoi);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPositionPnl(builder, hasSelectedPositionPnl);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionIsLong(builder, selectedPositionIsLong);
+    SxbOp150ProjectSessionPresenterResultV1.addSelectedPositionHasPosition(builder, selectedPositionHasPosition);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedOrderFilledUnits(builder, hasSelectedOrderFilledUnits);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedSpreadRaw(builder, hasSelectedSpreadRaw);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedCleanMarkChangePpm(builder, hasSelectedCleanMarkChangePpm);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedCleanMarkDelta(builder, hasSelectedCleanMarkDelta);
+    SxbOp150ProjectSessionPresenterResultV1.addHasSelectedPreviousCleanMark(builder, hasSelectedPreviousCleanMark);
     SxbOp150ProjectSessionPresenterResultV1.addHasTicketMarginPreviewLiquidationPrice(builder, hasTicketMarginPreviewLiquidationPrice);
     SxbOp150ProjectSessionPresenterResultV1.addHasTicketMarginPreview(builder, hasTicketMarginPreview);
     SxbOp150ProjectSessionPresenterResultV1.addHasTicketMaximumAffordableCashQuantity(builder, hasTicketMaximumAffordableCashQuantity);
@@ -150,7 +321,7 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     return SxbOp150ProjectSessionPresenterResultV1.endSxbOp150ProjectSessionPresenterResultV1(builder);
   }
 
-  public static void startSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder) { builder.startTable(38); }
+  public static void startSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder) { builder.startTable(91); }
   public static void addPositionAggregates(FlatBufferBuilder builder, int positionAggregatesOffset) { builder.addOffset(0, positionAggregatesOffset, 0); }
   public static int createPositionAggregatesVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startPositionAggregatesVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
@@ -191,6 +362,65 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
   public static void addTicketMarginPreviewBoundedMaxBuyUnits(FlatBufferBuilder builder, long ticketMarginPreviewBoundedMaxBuyUnits) { builder.addLong(35, ticketMarginPreviewBoundedMaxBuyUnits, 0L); }
   public static void addHasTicketMarginPreviewLiquidationPrice(FlatBufferBuilder builder, boolean hasTicketMarginPreviewLiquidationPrice) { builder.addBoolean(36, hasTicketMarginPreviewLiquidationPrice, false); }
   public static void addTicketMarginPreviewLiquidationPriceRaw(FlatBufferBuilder builder, long ticketMarginPreviewLiquidationPriceRaw) { builder.addLong(37, ticketMarginPreviewLiquidationPriceRaw, 0L); }
+  public static void addHasSelectedPreviousCleanMark(FlatBufferBuilder builder, boolean hasSelectedPreviousCleanMark) { builder.addBoolean(38, hasSelectedPreviousCleanMark, false); }
+  public static void addSelectedPreviousCleanMarkRaw(FlatBufferBuilder builder, long selectedPreviousCleanMarkRaw) { builder.addLong(39, selectedPreviousCleanMarkRaw, 0L); }
+  public static void addHasSelectedCleanMarkDelta(FlatBufferBuilder builder, boolean hasSelectedCleanMarkDelta) { builder.addBoolean(40, hasSelectedCleanMarkDelta, false); }
+  public static void addSelectedCleanMarkDeltaRaw(FlatBufferBuilder builder, long selectedCleanMarkDeltaRaw) { builder.addLong(41, selectedCleanMarkDeltaRaw, 0L); }
+  public static void addHasSelectedCleanMarkChangePpm(FlatBufferBuilder builder, boolean hasSelectedCleanMarkChangePpm) { builder.addBoolean(42, hasSelectedCleanMarkChangePpm, false); }
+  public static void addSelectedCleanMarkChangePpm(FlatBufferBuilder builder, long selectedCleanMarkChangePpm) { builder.addLong(43, selectedCleanMarkChangePpm, 0L); }
+  public static void addHasSelectedSpreadRaw(FlatBufferBuilder builder, boolean hasSelectedSpreadRaw) { builder.addBoolean(44, hasSelectedSpreadRaw, false); }
+  public static void addSelectedSpreadRaw(FlatBufferBuilder builder, long selectedSpreadRaw) { builder.addLong(45, selectedSpreadRaw, 0L); }
+  public static void addSelectedActiveOrderCount(FlatBufferBuilder builder, long selectedActiveOrderCount) { builder.addInt(46, (int) selectedActiveOrderCount, (int) 0L); }
+  public static void addHasSelectedOrderFilledUnits(FlatBufferBuilder builder, boolean hasSelectedOrderFilledUnits) { builder.addBoolean(47, hasSelectedOrderFilledUnits, false); }
+  public static void addSelectedOrderFilledUnits(FlatBufferBuilder builder, long selectedOrderFilledUnits) { builder.addLong(48, selectedOrderFilledUnits, 0L); }
+  public static void addActiveAutoBatchCount(FlatBufferBuilder builder, long activeAutoBatchCount) { builder.addInt(49, (int) activeAutoBatchCount, (int) 0L); }
+  public static void addActiveAutoBatchRequestedUnits(FlatBufferBuilder builder, long activeAutoBatchRequestedUnits) { builder.addLong(50, activeAutoBatchRequestedUnits, 0L); }
+  public static void addActiveAutoBatchRemainingUnits(FlatBufferBuilder builder, long activeAutoBatchRemainingUnits) { builder.addLong(51, activeAutoBatchRemainingUnits, 0L); }
+  public static void addSelectedPositionHasPosition(FlatBufferBuilder builder, boolean selectedPositionHasPosition) { builder.addBoolean(52, selectedPositionHasPosition, false); }
+  public static void addSelectedPositionIsLong(FlatBufferBuilder builder, boolean selectedPositionIsLong) { builder.addBoolean(53, selectedPositionIsLong, false); }
+  public static void addSelectedPositionUnits(FlatBufferBuilder builder, long selectedPositionUnits) { builder.addLong(54, selectedPositionUnits, 0L); }
+  public static void addSelectedPositionCostMinor(FlatBufferBuilder builder, long selectedPositionCostMinor) { builder.addLong(55, selectedPositionCostMinor, 0L); }
+  public static void addHasSelectedPositionPnl(FlatBufferBuilder builder, boolean hasSelectedPositionPnl) { builder.addBoolean(56, hasSelectedPositionPnl, false); }
+  public static void addSelectedPositionPnlMinorUnits(FlatBufferBuilder builder, long selectedPositionPnlMinorUnits) { builder.addLong(57, selectedPositionPnlMinorUnits, 0L); }
+  public static void addHasSelectedPositionRoi(FlatBufferBuilder builder, boolean hasSelectedPositionRoi) { builder.addBoolean(58, hasSelectedPositionRoi, false); }
+  public static void addSelectedPositionRoiPpm(FlatBufferBuilder builder, long selectedPositionRoiPpm) { builder.addLong(59, selectedPositionRoiPpm, 0L); }
+  public static void addHasSelectedPositionMargin(FlatBufferBuilder builder, boolean hasSelectedPositionMargin) { builder.addBoolean(60, hasSelectedPositionMargin, false); }
+  public static void addSelectedPositionMarginMinorUnits(FlatBufferBuilder builder, long selectedPositionMarginMinorUnits) { builder.addLong(61, selectedPositionMarginMinorUnits, 0L); }
+  public static void addHasSelectedPositionLeverage(FlatBufferBuilder builder, boolean hasSelectedPositionLeverage) { builder.addBoolean(62, hasSelectedPositionLeverage, false); }
+  public static void addSelectedPositionLeverageHundredths(FlatBufferBuilder builder, long selectedPositionLeverageHundredths) { builder.addLong(63, selectedPositionLeverageHundredths, 0L); }
+  public static void addHasSelectedPositionLiquidationPrice(FlatBufferBuilder builder, boolean hasSelectedPositionLiquidationPrice) { builder.addBoolean(64, hasSelectedPositionLiquidationPrice, false); }
+  public static void addSelectedPositionLiquidationPriceRaw(FlatBufferBuilder builder, long selectedPositionLiquidationPriceRaw) { builder.addLong(65, selectedPositionLiquidationPriceRaw, 0L); }
+  public static void addSelectedPositionRequiresLiquidation(FlatBufferBuilder builder, boolean selectedPositionRequiresLiquidation) { builder.addBoolean(66, selectedPositionRequiresLiquidation, false); }
+  public static void addSelectedPositionAverageCostText(FlatBufferBuilder builder, int selectedPositionAverageCostTextOffset) { builder.addOffset(67, selectedPositionAverageCostTextOffset, 0); }
+  public static void addHasSelectedPositionAverageEntryRaw(FlatBufferBuilder builder, boolean hasSelectedPositionAverageEntryRaw) { builder.addBoolean(68, hasSelectedPositionAverageEntryRaw, false); }
+  public static void addSelectedPositionAverageEntryRaw(FlatBufferBuilder builder, long selectedPositionAverageEntryRaw) { builder.addLong(69, selectedPositionAverageEntryRaw, 0L); }
+  public static void addSelectedMarginRatioPresent(FlatBufferBuilder builder, boolean selectedMarginRatioPresent) { builder.addBoolean(70, selectedMarginRatioPresent, false); }
+  public static void addSelectedMarginRatioPpm(FlatBufferBuilder builder, long selectedMarginRatioPpm) { builder.addLong(71, selectedMarginRatioPpm, 0L); }
+  public static void addHasSelectedTakeProfit(FlatBufferBuilder builder, boolean hasSelectedTakeProfit) { builder.addBoolean(72, hasSelectedTakeProfit, false); }
+  public static void addSelectedTakeProfitRaw(FlatBufferBuilder builder, long selectedTakeProfitRaw) { builder.addLong(73, selectedTakeProfitRaw, 0L); }
+  public static void addSelectedTakeProfitMarginReturnPercentHundredths(FlatBufferBuilder builder, long selectedTakeProfitMarginReturnPercentHundredths) { builder.addLong(74, selectedTakeProfitMarginReturnPercentHundredths, 0L); }
+  public static void addHasSelectedStopLoss(FlatBufferBuilder builder, boolean hasSelectedStopLoss) { builder.addBoolean(75, hasSelectedStopLoss, false); }
+  public static void addSelectedStopLossRaw(FlatBufferBuilder builder, long selectedStopLossRaw) { builder.addLong(76, selectedStopLossRaw, 0L); }
+  public static void addSelectedStopLossMarginReturnPercentHundredths(FlatBufferBuilder builder, long selectedStopLossMarginReturnPercentHundredths) { builder.addLong(77, selectedStopLossMarginReturnPercentHundredths, 0L); }
+  public static void addHasSelectedTrailingStop(FlatBufferBuilder builder, boolean hasSelectedTrailingStop) { builder.addBoolean(78, hasSelectedTrailingStop, false); }
+  public static void addSelectedTrailingStopRaw(FlatBufferBuilder builder, long selectedTrailingStopRaw) { builder.addLong(79, selectedTrailingStopRaw, 0L); }
+  public static void addSelectedTrailingStopMarginReturnPercentHundredths(FlatBufferBuilder builder, long selectedTrailingStopMarginReturnPercentHundredths) { builder.addLong(80, selectedTrailingStopMarginReturnPercentHundredths, 0L); }
+  public static void addDiagnosticActiveMarketCount(FlatBufferBuilder builder, long diagnosticActiveMarketCount) { builder.addInt(81, (int) diagnosticActiveMarketCount, (int) 0L); }
+  public static void addDiagnosticSuspendedMarketCount(FlatBufferBuilder builder, long diagnosticSuspendedMarketCount) { builder.addInt(82, (int) diagnosticSuspendedMarketCount, (int) 0L); }
+  public static void addDiagnosticDelistingMarketCount(FlatBufferBuilder builder, long diagnosticDelistingMarketCount) { builder.addInt(83, (int) diagnosticDelistingMarketCount, (int) 0L); }
+  public static void addDiagnosticSettledMarketCount(FlatBufferBuilder builder, long diagnosticSettledMarketCount) { builder.addInt(84, (int) diagnosticSettledMarketCount, (int) 0L); }
+  public static void addDiagnosticOtherMarketCount(FlatBufferBuilder builder, long diagnosticOtherMarketCount) { builder.addInt(85, (int) diagnosticOtherMarketCount, (int) 0L); }
+  public static void addActiveAutoBatchFilledUnits(FlatBufferBuilder builder, long activeAutoBatchFilledUnits) { builder.addLong(86, activeAutoBatchFilledUnits, 0L); }
+  public static void addActiveAutoBatchOrderIds(FlatBufferBuilder builder, int activeAutoBatchOrderIdsOffset) { builder.addOffset(87, activeAutoBatchOrderIdsOffset, 0); }
+  public static int createActiveAutoBatchOrderIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startActiveAutoBatchOrderIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addTicketCashReservationShortfallMinorUnits(FlatBufferBuilder builder, long ticketCashReservationShortfallMinorUnits) { builder.addLong(88, ticketCashReservationShortfallMinorUnits, 0L); }
+  public static void addOrderFacts(FlatBufferBuilder builder, int orderFactsOffset) { builder.addOffset(89, orderFactsOffset, 0); }
+  public static int createOrderFactsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startOrderFactsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addSelectedActiveOrderIds(FlatBufferBuilder builder, int selectedActiveOrderIdsOffset) { builder.addOffset(90, selectedActiveOrderIdsOffset, 0); }
+  public static int createSelectedActiveOrderIdsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
+  public static void startSelectedActiveOrderIdsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
   public static int endSxbOp150ProjectSessionPresenterResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -285,15 +515,146 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
     _o.setHasTicketMarginPreviewLiquidationPrice(_oHasTicketMarginPreviewLiquidationPrice);
     long _oTicketMarginPreviewLiquidationPriceRaw = ticketMarginPreviewLiquidationPriceRaw();
     _o.setTicketMarginPreviewLiquidationPriceRaw(_oTicketMarginPreviewLiquidationPriceRaw);
+    boolean _oHasSelectedPreviousCleanMark = hasSelectedPreviousCleanMark();
+    _o.setHasSelectedPreviousCleanMark(_oHasSelectedPreviousCleanMark);
+    long _oSelectedPreviousCleanMarkRaw = selectedPreviousCleanMarkRaw();
+    _o.setSelectedPreviousCleanMarkRaw(_oSelectedPreviousCleanMarkRaw);
+    boolean _oHasSelectedCleanMarkDelta = hasSelectedCleanMarkDelta();
+    _o.setHasSelectedCleanMarkDelta(_oHasSelectedCleanMarkDelta);
+    long _oSelectedCleanMarkDeltaRaw = selectedCleanMarkDeltaRaw();
+    _o.setSelectedCleanMarkDeltaRaw(_oSelectedCleanMarkDeltaRaw);
+    boolean _oHasSelectedCleanMarkChangePpm = hasSelectedCleanMarkChangePpm();
+    _o.setHasSelectedCleanMarkChangePpm(_oHasSelectedCleanMarkChangePpm);
+    long _oSelectedCleanMarkChangePpm = selectedCleanMarkChangePpm();
+    _o.setSelectedCleanMarkChangePpm(_oSelectedCleanMarkChangePpm);
+    boolean _oHasSelectedSpreadRaw = hasSelectedSpreadRaw();
+    _o.setHasSelectedSpreadRaw(_oHasSelectedSpreadRaw);
+    long _oSelectedSpreadRaw = selectedSpreadRaw();
+    _o.setSelectedSpreadRaw(_oSelectedSpreadRaw);
+    long _oSelectedActiveOrderCount = selectedActiveOrderCount();
+    _o.setSelectedActiveOrderCount(_oSelectedActiveOrderCount);
+    boolean _oHasSelectedOrderFilledUnits = hasSelectedOrderFilledUnits();
+    _o.setHasSelectedOrderFilledUnits(_oHasSelectedOrderFilledUnits);
+    long _oSelectedOrderFilledUnits = selectedOrderFilledUnits();
+    _o.setSelectedOrderFilledUnits(_oSelectedOrderFilledUnits);
+    long _oActiveAutoBatchCount = activeAutoBatchCount();
+    _o.setActiveAutoBatchCount(_oActiveAutoBatchCount);
+    long _oActiveAutoBatchRequestedUnits = activeAutoBatchRequestedUnits();
+    _o.setActiveAutoBatchRequestedUnits(_oActiveAutoBatchRequestedUnits);
+    long _oActiveAutoBatchRemainingUnits = activeAutoBatchRemainingUnits();
+    _o.setActiveAutoBatchRemainingUnits(_oActiveAutoBatchRemainingUnits);
+    boolean _oSelectedPositionHasPosition = selectedPositionHasPosition();
+    _o.setSelectedPositionHasPosition(_oSelectedPositionHasPosition);
+    boolean _oSelectedPositionIsLong = selectedPositionIsLong();
+    _o.setSelectedPositionIsLong(_oSelectedPositionIsLong);
+    long _oSelectedPositionUnits = selectedPositionUnits();
+    _o.setSelectedPositionUnits(_oSelectedPositionUnits);
+    long _oSelectedPositionCostMinor = selectedPositionCostMinor();
+    _o.setSelectedPositionCostMinor(_oSelectedPositionCostMinor);
+    boolean _oHasSelectedPositionPnl = hasSelectedPositionPnl();
+    _o.setHasSelectedPositionPnl(_oHasSelectedPositionPnl);
+    long _oSelectedPositionPnlMinorUnits = selectedPositionPnlMinorUnits();
+    _o.setSelectedPositionPnlMinorUnits(_oSelectedPositionPnlMinorUnits);
+    boolean _oHasSelectedPositionRoi = hasSelectedPositionRoi();
+    _o.setHasSelectedPositionRoi(_oHasSelectedPositionRoi);
+    long _oSelectedPositionRoiPpm = selectedPositionRoiPpm();
+    _o.setSelectedPositionRoiPpm(_oSelectedPositionRoiPpm);
+    boolean _oHasSelectedPositionMargin = hasSelectedPositionMargin();
+    _o.setHasSelectedPositionMargin(_oHasSelectedPositionMargin);
+    long _oSelectedPositionMarginMinorUnits = selectedPositionMarginMinorUnits();
+    _o.setSelectedPositionMarginMinorUnits(_oSelectedPositionMarginMinorUnits);
+    boolean _oHasSelectedPositionLeverage = hasSelectedPositionLeverage();
+    _o.setHasSelectedPositionLeverage(_oHasSelectedPositionLeverage);
+    long _oSelectedPositionLeverageHundredths = selectedPositionLeverageHundredths();
+    _o.setSelectedPositionLeverageHundredths(_oSelectedPositionLeverageHundredths);
+    boolean _oHasSelectedPositionLiquidationPrice = hasSelectedPositionLiquidationPrice();
+    _o.setHasSelectedPositionLiquidationPrice(_oHasSelectedPositionLiquidationPrice);
+    long _oSelectedPositionLiquidationPriceRaw = selectedPositionLiquidationPriceRaw();
+    _o.setSelectedPositionLiquidationPriceRaw(_oSelectedPositionLiquidationPriceRaw);
+    boolean _oSelectedPositionRequiresLiquidation = selectedPositionRequiresLiquidation();
+    _o.setSelectedPositionRequiresLiquidation(_oSelectedPositionRequiresLiquidation);
+    String _oSelectedPositionAverageCostText = selectedPositionAverageCostText();
+    _o.setSelectedPositionAverageCostText(_oSelectedPositionAverageCostText);
+    boolean _oHasSelectedPositionAverageEntryRaw = hasSelectedPositionAverageEntryRaw();
+    _o.setHasSelectedPositionAverageEntryRaw(_oHasSelectedPositionAverageEntryRaw);
+    long _oSelectedPositionAverageEntryRaw = selectedPositionAverageEntryRaw();
+    _o.setSelectedPositionAverageEntryRaw(_oSelectedPositionAverageEntryRaw);
+    boolean _oSelectedMarginRatioPresent = selectedMarginRatioPresent();
+    _o.setSelectedMarginRatioPresent(_oSelectedMarginRatioPresent);
+    long _oSelectedMarginRatioPpm = selectedMarginRatioPpm();
+    _o.setSelectedMarginRatioPpm(_oSelectedMarginRatioPpm);
+    boolean _oHasSelectedTakeProfit = hasSelectedTakeProfit();
+    _o.setHasSelectedTakeProfit(_oHasSelectedTakeProfit);
+    long _oSelectedTakeProfitRaw = selectedTakeProfitRaw();
+    _o.setSelectedTakeProfitRaw(_oSelectedTakeProfitRaw);
+    long _oSelectedTakeProfitMarginReturnPercentHundredths = selectedTakeProfitMarginReturnPercentHundredths();
+    _o.setSelectedTakeProfitMarginReturnPercentHundredths(_oSelectedTakeProfitMarginReturnPercentHundredths);
+    boolean _oHasSelectedStopLoss = hasSelectedStopLoss();
+    _o.setHasSelectedStopLoss(_oHasSelectedStopLoss);
+    long _oSelectedStopLossRaw = selectedStopLossRaw();
+    _o.setSelectedStopLossRaw(_oSelectedStopLossRaw);
+    long _oSelectedStopLossMarginReturnPercentHundredths = selectedStopLossMarginReturnPercentHundredths();
+    _o.setSelectedStopLossMarginReturnPercentHundredths(_oSelectedStopLossMarginReturnPercentHundredths);
+    boolean _oHasSelectedTrailingStop = hasSelectedTrailingStop();
+    _o.setHasSelectedTrailingStop(_oHasSelectedTrailingStop);
+    long _oSelectedTrailingStopRaw = selectedTrailingStopRaw();
+    _o.setSelectedTrailingStopRaw(_oSelectedTrailingStopRaw);
+    long _oSelectedTrailingStopMarginReturnPercentHundredths = selectedTrailingStopMarginReturnPercentHundredths();
+    _o.setSelectedTrailingStopMarginReturnPercentHundredths(_oSelectedTrailingStopMarginReturnPercentHundredths);
+    long _oDiagnosticActiveMarketCount = diagnosticActiveMarketCount();
+    _o.setDiagnosticActiveMarketCount(_oDiagnosticActiveMarketCount);
+    long _oDiagnosticSuspendedMarketCount = diagnosticSuspendedMarketCount();
+    _o.setDiagnosticSuspendedMarketCount(_oDiagnosticSuspendedMarketCount);
+    long _oDiagnosticDelistingMarketCount = diagnosticDelistingMarketCount();
+    _o.setDiagnosticDelistingMarketCount(_oDiagnosticDelistingMarketCount);
+    long _oDiagnosticSettledMarketCount = diagnosticSettledMarketCount();
+    _o.setDiagnosticSettledMarketCount(_oDiagnosticSettledMarketCount);
+    long _oDiagnosticOtherMarketCount = diagnosticOtherMarketCount();
+    _o.setDiagnosticOtherMarketCount(_oDiagnosticOtherMarketCount);
+    long _oActiveAutoBatchFilledUnits = activeAutoBatchFilledUnits();
+    _o.setActiveAutoBatchFilledUnits(_oActiveAutoBatchFilledUnits);
+    String[] _oActiveAutoBatchOrderIds = new String[activeAutoBatchOrderIdsLength()];
+    for (int _j = 0; _j < activeAutoBatchOrderIdsLength(); ++_j) {_oActiveAutoBatchOrderIds[_j] = activeAutoBatchOrderIds(_j);}
+    _o.setActiveAutoBatchOrderIds(_oActiveAutoBatchOrderIds);
+    long _oTicketCashReservationShortfallMinorUnits = ticketCashReservationShortfallMinorUnits();
+    _o.setTicketCashReservationShortfallMinorUnits(_oTicketCashReservationShortfallMinorUnits);
+    sxb.protocol.SxbSessionPresenterOrderFactV1T[] _oOrderFacts = new sxb.protocol.SxbSessionPresenterOrderFactV1T[orderFactsLength()];
+    for (int _j = 0; _j < orderFactsLength(); ++_j) {_oOrderFacts[_j] = (orderFacts(_j) != null ? orderFacts(_j).unpack() : null);}
+    _o.setOrderFacts(_oOrderFacts);
+    String[] _oSelectedActiveOrderIds = new String[selectedActiveOrderIdsLength()];
+    for (int _j = 0; _j < selectedActiveOrderIdsLength(); ++_j) {_oSelectedActiveOrderIds[_j] = selectedActiveOrderIds(_j);}
+    _o.setSelectedActiveOrderIds(_oSelectedActiveOrderIds);
   }
   public static int pack(FlatBufferBuilder builder, SxbOp150ProjectSessionPresenterResultV1T _o) {
     if (_o == null) return 0;
     int _positionAggregates = 0;
     if (_o.getPositionAggregates() != null) {
       int[] __positionAggregates = new int[_o.getPositionAggregates().length];
-      int _j = 0;
-      for (sxb.protocol.SxbSessionPresenterPositionAggregateV1T _e : _o.getPositionAggregates()) { __positionAggregates[_j] = sxb.protocol.SxbSessionPresenterPositionAggregateV1.pack(builder, _e); _j++;}
+      int _j_loop1 = 0;
+      for (sxb.protocol.SxbSessionPresenterPositionAggregateV1T _e : _o.getPositionAggregates()) { __positionAggregates[_j_loop1] = sxb.protocol.SxbSessionPresenterPositionAggregateV1.pack(builder, _e); _j_loop1++;}
       _positionAggregates = createPositionAggregatesVector(builder, __positionAggregates);
+    }
+    int _selectedPositionAverageCostText = _o.getSelectedPositionAverageCostText() == null ? 0 : builder.createString(_o.getSelectedPositionAverageCostText());
+    int _activeAutoBatchOrderIds = 0;
+    if (_o.getActiveAutoBatchOrderIds() != null) {
+      int[] __activeAutoBatchOrderIds = new int[_o.getActiveAutoBatchOrderIds().length];
+      int _j_loop2 = 0;
+      for (String _e : _o.getActiveAutoBatchOrderIds()) { __activeAutoBatchOrderIds[_j_loop2] = builder.createString(_e); _j_loop2++;}
+      _activeAutoBatchOrderIds = createActiveAutoBatchOrderIdsVector(builder, __activeAutoBatchOrderIds);
+    }
+    int _orderFacts = 0;
+    if (_o.getOrderFacts() != null) {
+      int[] __orderFacts = new int[_o.getOrderFacts().length];
+      int _j_loop3 = 0;
+      for (sxb.protocol.SxbSessionPresenterOrderFactV1T _e : _o.getOrderFacts()) { __orderFacts[_j_loop3] = sxb.protocol.SxbSessionPresenterOrderFactV1.pack(builder, _e); _j_loop3++;}
+      _orderFacts = createOrderFactsVector(builder, __orderFacts);
+    }
+    int _selectedActiveOrderIds = 0;
+    if (_o.getSelectedActiveOrderIds() != null) {
+      int[] __selectedActiveOrderIds = new int[_o.getSelectedActiveOrderIds().length];
+      int _j_loop4 = 0;
+      for (String _e : _o.getSelectedActiveOrderIds()) { __selectedActiveOrderIds[_j_loop4] = builder.createString(_e); _j_loop4++;}
+      _selectedActiveOrderIds = createSelectedActiveOrderIdsVector(builder, __selectedActiveOrderIds);
     }
     return createSxbOp150ProjectSessionPresenterResultV1(
       builder,
@@ -334,6 +695,59 @@ public final class SxbOp150ProjectSessionPresenterResultV1 extends com.google.fl
       _o.getTicketMarginPreviewMaxBuyUnits(),
       _o.getTicketMarginPreviewBoundedMaxBuyUnits(),
       _o.getHasTicketMarginPreviewLiquidationPrice(),
-      _o.getTicketMarginPreviewLiquidationPriceRaw());
+      _o.getTicketMarginPreviewLiquidationPriceRaw(),
+      _o.getHasSelectedPreviousCleanMark(),
+      _o.getSelectedPreviousCleanMarkRaw(),
+      _o.getHasSelectedCleanMarkDelta(),
+      _o.getSelectedCleanMarkDeltaRaw(),
+      _o.getHasSelectedCleanMarkChangePpm(),
+      _o.getSelectedCleanMarkChangePpm(),
+      _o.getHasSelectedSpreadRaw(),
+      _o.getSelectedSpreadRaw(),
+      _o.getSelectedActiveOrderCount(),
+      _o.getHasSelectedOrderFilledUnits(),
+      _o.getSelectedOrderFilledUnits(),
+      _o.getActiveAutoBatchCount(),
+      _o.getActiveAutoBatchRequestedUnits(),
+      _o.getActiveAutoBatchRemainingUnits(),
+      _o.getSelectedPositionHasPosition(),
+      _o.getSelectedPositionIsLong(),
+      _o.getSelectedPositionUnits(),
+      _o.getSelectedPositionCostMinor(),
+      _o.getHasSelectedPositionPnl(),
+      _o.getSelectedPositionPnlMinorUnits(),
+      _o.getHasSelectedPositionRoi(),
+      _o.getSelectedPositionRoiPpm(),
+      _o.getHasSelectedPositionMargin(),
+      _o.getSelectedPositionMarginMinorUnits(),
+      _o.getHasSelectedPositionLeverage(),
+      _o.getSelectedPositionLeverageHundredths(),
+      _o.getHasSelectedPositionLiquidationPrice(),
+      _o.getSelectedPositionLiquidationPriceRaw(),
+      _o.getSelectedPositionRequiresLiquidation(),
+      _selectedPositionAverageCostText,
+      _o.getHasSelectedPositionAverageEntryRaw(),
+      _o.getSelectedPositionAverageEntryRaw(),
+      _o.getSelectedMarginRatioPresent(),
+      _o.getSelectedMarginRatioPpm(),
+      _o.getHasSelectedTakeProfit(),
+      _o.getSelectedTakeProfitRaw(),
+      _o.getSelectedTakeProfitMarginReturnPercentHundredths(),
+      _o.getHasSelectedStopLoss(),
+      _o.getSelectedStopLossRaw(),
+      _o.getSelectedStopLossMarginReturnPercentHundredths(),
+      _o.getHasSelectedTrailingStop(),
+      _o.getSelectedTrailingStopRaw(),
+      _o.getSelectedTrailingStopMarginReturnPercentHundredths(),
+      _o.getDiagnosticActiveMarketCount(),
+      _o.getDiagnosticSuspendedMarketCount(),
+      _o.getDiagnosticDelistingMarketCount(),
+      _o.getDiagnosticSettledMarketCount(),
+      _o.getDiagnosticOtherMarketCount(),
+      _o.getActiveAutoBatchFilledUnits(),
+      _activeAutoBatchOrderIds,
+      _o.getTicketCashReservationShortfallMinorUnits(),
+      _orderFacts,
+      _selectedActiveOrderIds);
   }
 }
