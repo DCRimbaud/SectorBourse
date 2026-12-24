@@ -36,6 +36,12 @@ public class SxbOp148ProjectSessionMarketViewResultV1T {
   private sxb.protocol.SxbSessionMarketSectorAggregateViewV1T[] sectorAggregates;
   private sxb.protocol.SxbSessionMarketSectorBreadthRowV1T[] sectorBreadthRows;
   private sxb.protocol.SxbSessionMarketMarketReturnViewV1T[] marketReturns;
+  private sxb.protocol.SxbSessionMarketBreadthViewV1T marketBreadth;
+  private sxb.protocol.SxbSessionMarketBreadthViewV1T screenerBreadth;
+  private boolean hasBestPeriodPerformer;
+  private String bestPeriodInstrumentId;
+  private boolean hasWorstPeriodPerformer;
+  private String worstPeriodInstrumentId;
 
   public String[] getSortedMarketIds() { return sortedMarketIds; }
 
@@ -105,6 +111,30 @@ public class SxbOp148ProjectSessionMarketViewResultV1T {
 
   public void setMarketReturns(sxb.protocol.SxbSessionMarketMarketReturnViewV1T[] marketReturns) { this.marketReturns = marketReturns; }
 
+  public sxb.protocol.SxbSessionMarketBreadthViewV1T getMarketBreadth() { return marketBreadth; }
+
+  public void setMarketBreadth(sxb.protocol.SxbSessionMarketBreadthViewV1T marketBreadth) { this.marketBreadth = marketBreadth; }
+
+  public sxb.protocol.SxbSessionMarketBreadthViewV1T getScreenerBreadth() { return screenerBreadth; }
+
+  public void setScreenerBreadth(sxb.protocol.SxbSessionMarketBreadthViewV1T screenerBreadth) { this.screenerBreadth = screenerBreadth; }
+
+  public boolean getHasBestPeriodPerformer() { return hasBestPeriodPerformer; }
+
+  public void setHasBestPeriodPerformer(boolean hasBestPeriodPerformer) { this.hasBestPeriodPerformer = hasBestPeriodPerformer; }
+
+  public String getBestPeriodInstrumentId() { return bestPeriodInstrumentId; }
+
+  public void setBestPeriodInstrumentId(String bestPeriodInstrumentId) { this.bestPeriodInstrumentId = bestPeriodInstrumentId; }
+
+  public boolean getHasWorstPeriodPerformer() { return hasWorstPeriodPerformer; }
+
+  public void setHasWorstPeriodPerformer(boolean hasWorstPeriodPerformer) { this.hasWorstPeriodPerformer = hasWorstPeriodPerformer; }
+
+  public String getWorstPeriodInstrumentId() { return worstPeriodInstrumentId; }
+
+  public void setWorstPeriodInstrumentId(String worstPeriodInstrumentId) { this.worstPeriodInstrumentId = worstPeriodInstrumentId; }
+
 
   public SxbOp148ProjectSessionMarketViewResultV1T() {
     this.sortedMarketIds = null;
@@ -124,5 +154,11 @@ public class SxbOp148ProjectSessionMarketViewResultV1T {
     this.sectorAggregates = null;
     this.sectorBreadthRows = null;
     this.marketReturns = null;
+    this.marketBreadth = null;
+    this.screenerBreadth = null;
+    this.hasBestPeriodPerformer = false;
+    this.bestPeriodInstrumentId = null;
+    this.hasWorstPeriodPerformer = false;
+    this.worstPeriodInstrumentId = null;
   }
 }

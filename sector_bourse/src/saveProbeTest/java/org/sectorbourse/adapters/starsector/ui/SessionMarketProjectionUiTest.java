@@ -5,10 +5,12 @@
 package org.sectorbourse.adapters.starsector.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Collections;
 import org.junit.jupiter.api.Test;
+import org.sectorbourse.adapters.starsector.ui.framework.ContextHeaderContentV1;
 import org.sectorbourse.adapters.starsector.ui.framework.MarketScreenerContentV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1;
 
@@ -51,5 +53,24 @@ class SessionMarketProjectionUiTest {
     assertEquals(
         MarketScreenerContentV1.ToneV1.NEGATIVE,
         TradingTerminalSessionStateV1.screenerTone("NEGATIVE"));
+  }
+
+  @Test
+  void emptyWorkstationContextFailsClosedAndMapsRustRiskTone() {
+    TradingRuntimeSessionV1.SessionMarketProjectionV1 projection =
+        new TradingRuntimeSessionV1.SessionMarketProjectionV1();
+    assertEquals(0, projection.marketBreadth.advancing);
+    assertEquals(0, projection.screenerBreadth.failed);
+    assertFalse(projection.hasBestPeriodPerformer);
+    assertFalse(projection.hasWorstPeriodPerformer);
+    assertEquals(
+        ContextHeaderContentV1.ToneV1.WARNING,
+        TradingTerminalWorkstationPresenterV1.contextHeaderRiskTone(null));
+    TradingRuntimeSessionV1.SessionWorkstationContextV1 context =
+        new TradingRuntimeSessionV1.SessionWorkstationContextV1();
+    context.riskTone = "CRITICAL";
+    assertEquals(
+        ContextHeaderContentV1.ToneV1.CRITICAL,
+        TradingTerminalWorkstationPresenterV1.contextHeaderRiskTone(context));
   }
 }

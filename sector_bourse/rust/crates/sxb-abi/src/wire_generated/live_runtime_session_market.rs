@@ -289,6 +289,23 @@ mod _wire_generated_bindings {
         Ok(output)
     }
 
+    pub(crate) fn encode_sxb_session_market_breadth_view(
+        source: BreadthView,
+    ) -> Result<wire::SxbSessionMarketBreadthViewV1T, String> {
+        let mut output = wire::SxbSessionMarketBreadthViewV1T::default();
+        let value_advancing = source.advancing;
+        output.advancing = value_advancing;
+        let value_declining = source.declining;
+        output.declining = value_declining;
+        let value_unchanged = source.unchanged;
+        output.unchanged = value_unchanged;
+        let value_pending = source.pending;
+        output.pending = value_pending;
+        let value_failed = source.failed;
+        output.failed = value_failed;
+        Ok(output)
+    }
+
     pub(crate) fn encode_sxb_session_market_projection_result(
         source: ProjectionResult,
     ) -> Result<wire::SxbSessionMarketProjectionResultV1T, String> {
@@ -415,6 +432,18 @@ mod _wire_generated_bindings {
         }
         let value_market_returns = value_market_returns_wire;
         output.market_returns = Some(value_market_returns);
+        let value_market_breadth = Box::new(encode_sxb_session_market_breadth_view(source.market_breadth)?);
+        output.market_breadth = Some(value_market_breadth);
+        let value_screener_breadth = Box::new(encode_sxb_session_market_breadth_view(source.screener_breadth)?);
+        output.screener_breadth = Some(value_screener_breadth);
+        let value_has_best_period_performer = source.has_best_period_performer;
+        output.has_best_period_performer = value_has_best_period_performer;
+        let value_best_period_instrument_id = source.best_period_instrument_id.to_owned();
+        output.best_period_instrument_id = Some(value_best_period_instrument_id);
+        let value_has_worst_period_performer = source.has_worst_period_performer;
+        output.has_worst_period_performer = value_has_worst_period_performer;
+        let value_worst_period_instrument_id = source.worst_period_instrument_id.to_owned();
+        output.worst_period_instrument_id = Some(value_worst_period_instrument_id);
         Ok(output)
     }
 
@@ -625,6 +654,18 @@ mod _wire_generated_bindings {
         }
         let value_market_returns = value_market_returns_wire;
         output.market_returns = Some(value_market_returns);
+        let value_market_breadth = Box::new(encode_sxb_session_market_breadth_view(source.market_breadth)?);
+        output.market_breadth = Some(value_market_breadth);
+        let value_screener_breadth = Box::new(encode_sxb_session_market_breadth_view(source.screener_breadth)?);
+        output.screener_breadth = Some(value_screener_breadth);
+        let value_has_best_period_performer = source.has_best_period_performer;
+        output.has_best_period_performer = value_has_best_period_performer;
+        let value_best_period_instrument_id = source.best_period_instrument_id.to_owned();
+        output.best_period_instrument_id = Some(value_best_period_instrument_id);
+        let value_has_worst_period_performer = source.has_worst_period_performer;
+        output.has_worst_period_performer = value_has_worst_period_performer;
+        let value_worst_period_instrument_id = source.worst_period_instrument_id.to_owned();
+        output.worst_period_instrument_id = Some(value_worst_period_instrument_id);
         Ok(output)
     }
 

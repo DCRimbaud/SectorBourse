@@ -1100,11 +1100,11 @@ pub mod sxb {
         pub const ENUM_MIN_LIVE_OPERATION: u16 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_LIVE_OPERATION: u16 = 148;
+        pub const ENUM_MAX_LIVE_OPERATION: u16 = 149;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 149] = [
+        pub const ENUM_VALUES_LIVE_OPERATION: [LiveOperation; 150] = [
             LiveOperation::INITIALIZE,
             LiveOperation::RESTORE,
             LiveOperation::PREVIEW,
@@ -1254,6 +1254,7 @@ pub mod sxb {
             LiveOperation::FLUSH_DIAGNOSTIC_SESSION,
             LiveOperation::CLOSE_DIAGNOSTIC_SESSION,
             LiveOperation::PROJECT_SESSION_MARKET_VIEW,
+            LiveOperation::PROJECT_SESSION_WORKSTATION_CONTEXT,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -1411,9 +1412,10 @@ pub mod sxb {
             pub const FLUSH_DIAGNOSTIC_SESSION: Self = Self(146);
             pub const CLOSE_DIAGNOSTIC_SESSION: Self = Self(147);
             pub const PROJECT_SESSION_MARKET_VIEW: Self = Self(148);
+            pub const PROJECT_SESSION_WORKSTATION_CONTEXT: Self = Self(149);
 
             pub const ENUM_MIN: u16 = 0;
-            pub const ENUM_MAX: u16 = 148;
+            pub const ENUM_MAX: u16 = 149;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::INITIALIZE,
                 Self::RESTORE,
@@ -1564,6 +1566,7 @@ pub mod sxb {
                 Self::FLUSH_DIAGNOSTIC_SESSION,
                 Self::CLOSE_DIAGNOSTIC_SESSION,
                 Self::PROJECT_SESSION_MARKET_VIEW,
+                Self::PROJECT_SESSION_WORKSTATION_CONTEXT,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -1718,6 +1721,7 @@ pub mod sxb {
                     Self::FLUSH_DIAGNOSTIC_SESSION => Some("FLUSH_DIAGNOSTIC_SESSION"),
                     Self::CLOSE_DIAGNOSTIC_SESSION => Some("CLOSE_DIAGNOSTIC_SESSION"),
                     Self::PROJECT_SESSION_MARKET_VIEW => Some("PROJECT_SESSION_MARKET_VIEW"),
+                    Self::PROJECT_SESSION_WORKSTATION_CONTEXT => Some("PROJECT_SESSION_WORKSTATION_CONTEXT"),
                     _ => None,
                 }
             }
@@ -9653,11 +9657,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_REQUEST_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 39;
+        pub const ENUM_MAX_OPERATION_REQUEST_HIGH: u8 = 40;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 40] = [
+        pub const ENUM_VALUES_OPERATION_REQUEST_HIGH: [OperationRequestHigh; 41] = [
             OperationRequestHigh::NONE,
             OperationRequestHigh::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
             OperationRequestHigh::SxbOp111TransitionMarketLaneSetRequestV1,
@@ -9698,6 +9702,7 @@ pub mod sxb {
             OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1,
             OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1,
             OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
+            OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -9746,9 +9751,10 @@ pub mod sxb {
             pub const SxbOp146FlushDiagnosticSessionRequestV1: Self = Self(37);
             pub const SxbOp147CloseDiagnosticSessionRequestV1: Self = Self(38);
             pub const SxbOp148ProjectSessionMarketViewRequestV1: Self = Self(39);
+            pub const SxbOp149ProjectSessionWorkstationContextRequestV1: Self = Self(40);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 39;
+            pub const ENUM_MAX: u8 = 40;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleRequestV1,
@@ -9790,6 +9796,7 @@ pub mod sxb {
                 Self::SxbOp146FlushDiagnosticSessionRequestV1,
                 Self::SxbOp147CloseDiagnosticSessionRequestV1,
                 Self::SxbOp148ProjectSessionMarketViewRequestV1,
+                Self::SxbOp149ProjectSessionWorkstationContextRequestV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -9835,6 +9842,7 @@ pub mod sxb {
                     Self::SxbOp146FlushDiagnosticSessionRequestV1 => Some("SxbOp146FlushDiagnosticSessionRequestV1"),
                     Self::SxbOp147CloseDiagnosticSessionRequestV1 => Some("SxbOp147CloseDiagnosticSessionRequestV1"),
                     Self::SxbOp148ProjectSessionMarketViewRequestV1 => Some("SxbOp148ProjectSessionMarketViewRequestV1"),
+                    Self::SxbOp149ProjectSessionWorkstationContextRequestV1 => Some("SxbOp149ProjectSessionWorkstationContextRequestV1"),
                     _ => None,
                 }
             }
@@ -9942,6 +9950,7 @@ pub mod sxb {
             SxbOp146FlushDiagnosticSessionRequestV1(alloc::boxed::Box<SxbOp146FlushDiagnosticSessionRequestV1T>),
             SxbOp147CloseDiagnosticSessionRequestV1(alloc::boxed::Box<SxbOp147CloseDiagnosticSessionRequestV1T>),
             SxbOp148ProjectSessionMarketViewRequestV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewRequestV1T>),
+            SxbOp149ProjectSessionWorkstationContextRequestV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextRequestV1T>),
         }
 
         impl Default for OperationRequestHighT {
@@ -9993,6 +10002,7 @@ pub mod sxb {
                     Self::SxbOp146FlushDiagnosticSessionRequestV1(_) => OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1,
                     Self::SxbOp147CloseDiagnosticSessionRequestV1(_) => OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1,
                     Self::SxbOp148ProjectSessionMarketViewRequestV1(_) => OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1,
+                    Self::SxbOp149ProjectSessionWorkstationContextRequestV1(_) => OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1,
                 }
             }
 
@@ -10038,6 +10048,7 @@ pub mod sxb {
                     Self::SxbOp146FlushDiagnosticSessionRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp147CloseDiagnosticSessionRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp148ProjectSessionMarketViewRequestV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -10975,6 +10986,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp148ProjectSessionMarketViewRequestV1T.
             pub fn as_sxb_op_148_project_session_market_view_request_v1_mut(&mut self) -> Option<&mut SxbOp148ProjectSessionMarketViewRequestV1T> {
                 if let Self::SxbOp148ProjectSessionMarketViewRequestV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp149ProjectSessionWorkstationContextRequestV1T, setting the union to NONE.
+            pub fn take_sxb_op_149_project_session_workstation_context_request_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextRequestV1T>> {
+                if let Self::SxbOp149ProjectSessionWorkstationContextRequestV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp149ProjectSessionWorkstationContextRequestV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp149ProjectSessionWorkstationContextRequestV1T.
+            pub fn as_sxb_op_149_project_session_workstation_context_request_v1(&self) -> Option<&SxbOp149ProjectSessionWorkstationContextRequestV1T> {
+                if let Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp149ProjectSessionWorkstationContextRequestV1T.
+            pub fn as_sxb_op_149_project_session_workstation_context_request_v1_mut(&mut self) -> Option<&mut SxbOp149ProjectSessionWorkstationContextRequestV1T> {
+                if let Self::SxbOp149ProjectSessionWorkstationContextRequestV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -14514,11 +14549,11 @@ pub mod sxb {
         pub const ENUM_MIN_OPERATION_RESULT_HIGH: u8 = 0;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
-        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 39;
+        pub const ENUM_MAX_OPERATION_RESULT_HIGH: u8 = 40;
 
         #[deprecated(since = "2.0.0", note = "Use associated constants instead. This will no longer be generated in 2021.")]
         #[allow(non_camel_case_types)]
-        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 40] = [
+        pub const ENUM_VALUES_OPERATION_RESULT_HIGH: [OperationResultHigh; 41] = [
             OperationResultHigh::NONE,
             OperationResultHigh::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
             OperationResultHigh::SxbOp111TransitionMarketLaneSetResultV1,
@@ -14559,6 +14594,7 @@ pub mod sxb {
             OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1,
             OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1,
             OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
+            OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
         ];
 
         #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -14607,9 +14643,10 @@ pub mod sxb {
             pub const SxbOp146FlushDiagnosticSessionResultV1: Self = Self(37);
             pub const SxbOp147CloseDiagnosticSessionResultV1: Self = Self(38);
             pub const SxbOp148ProjectSessionMarketViewResultV1: Self = Self(39);
+            pub const SxbOp149ProjectSessionWorkstationContextResultV1: Self = Self(40);
 
             pub const ENUM_MIN: u8 = 0;
-            pub const ENUM_MAX: u8 = 39;
+            pub const ENUM_MAX: u8 = 40;
             pub const ENUM_VALUES: &'static [Self] = &[
                 Self::NONE,
                 Self::SxbOp110MigrateCompanyCatalogLifecycleResultV1,
@@ -14651,6 +14688,7 @@ pub mod sxb {
                 Self::SxbOp146FlushDiagnosticSessionResultV1,
                 Self::SxbOp147CloseDiagnosticSessionResultV1,
                 Self::SxbOp148ProjectSessionMarketViewResultV1,
+                Self::SxbOp149ProjectSessionWorkstationContextResultV1,
             ];
 
             /// Returns the variant's name or "" if unknown.
@@ -14696,6 +14734,7 @@ pub mod sxb {
                     Self::SxbOp146FlushDiagnosticSessionResultV1 => Some("SxbOp146FlushDiagnosticSessionResultV1"),
                     Self::SxbOp147CloseDiagnosticSessionResultV1 => Some("SxbOp147CloseDiagnosticSessionResultV1"),
                     Self::SxbOp148ProjectSessionMarketViewResultV1 => Some("SxbOp148ProjectSessionMarketViewResultV1"),
+                    Self::SxbOp149ProjectSessionWorkstationContextResultV1 => Some("SxbOp149ProjectSessionWorkstationContextResultV1"),
                     _ => None,
                 }
             }
@@ -14803,6 +14842,7 @@ pub mod sxb {
             SxbOp146FlushDiagnosticSessionResultV1(alloc::boxed::Box<SxbOp146FlushDiagnosticSessionResultV1T>),
             SxbOp147CloseDiagnosticSessionResultV1(alloc::boxed::Box<SxbOp147CloseDiagnosticSessionResultV1T>),
             SxbOp148ProjectSessionMarketViewResultV1(alloc::boxed::Box<SxbOp148ProjectSessionMarketViewResultV1T>),
+            SxbOp149ProjectSessionWorkstationContextResultV1(alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextResultV1T>),
         }
 
         impl Default for OperationResultHighT {
@@ -14854,6 +14894,7 @@ pub mod sxb {
                     Self::SxbOp146FlushDiagnosticSessionResultV1(_) => OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1,
                     Self::SxbOp147CloseDiagnosticSessionResultV1(_) => OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1,
                     Self::SxbOp148ProjectSessionMarketViewResultV1(_) => OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1,
+                    Self::SxbOp149ProjectSessionWorkstationContextResultV1(_) => OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1,
                 }
             }
 
@@ -14899,6 +14940,7 @@ pub mod sxb {
                     Self::SxbOp146FlushDiagnosticSessionResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp147CloseDiagnosticSessionResultV1(v) => Some(v.pack(fbb).as_union_value()),
                     Self::SxbOp148ProjectSessionMarketViewResultV1(v) => Some(v.pack(fbb).as_union_value()),
+                    Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) => Some(v.pack(fbb).as_union_value()),
                 }
             }
 
@@ -15836,6 +15878,30 @@ pub mod sxb {
             /// If the union variant matches, return a mutable reference to the SxbOp148ProjectSessionMarketViewResultV1T.
             pub fn as_sxb_op_148_project_session_market_view_result_v1_mut(&mut self) -> Option<&mut SxbOp148ProjectSessionMarketViewResultV1T> {
                 if let Self::SxbOp148ProjectSessionMarketViewResultV1(v) = self { Some(v.as_mut()) } else { None }
+            }
+
+            /// If the union variant matches, return the owned SxbOp149ProjectSessionWorkstationContextResultV1T, setting the union to NONE.
+            pub fn take_sxb_op_149_project_session_workstation_context_result_v1(&mut self) -> Option<alloc::boxed::Box<SxbOp149ProjectSessionWorkstationContextResultV1T>> {
+                if let Self::SxbOp149ProjectSessionWorkstationContextResultV1(_) = self {
+                    let v = ::core::mem::replace(self, Self::NONE);
+                    if let Self::SxbOp149ProjectSessionWorkstationContextResultV1(w) = v {
+                        Some(w)
+                    } else {
+                        unreachable!()
+                    }
+                } else {
+                    None
+                }
+            }
+
+            /// If the union variant matches, return a reference to the SxbOp149ProjectSessionWorkstationContextResultV1T.
+            pub fn as_sxb_op_149_project_session_workstation_context_result_v1(&self) -> Option<&SxbOp149ProjectSessionWorkstationContextResultV1T> {
+                if let Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) = self { Some(v.as_ref()) } else { None }
+            }
+
+            /// If the union variant matches, return a mutable reference to the SxbOp149ProjectSessionWorkstationContextResultV1T.
+            pub fn as_sxb_op_149_project_session_workstation_context_result_v1_mut(&mut self) -> Option<&mut SxbOp149ProjectSessionWorkstationContextResultV1T> {
+                if let Self::SxbOp149ProjectSessionWorkstationContextResultV1(v) = self { Some(v.as_mut()) } else { None }
             }
         }
 
@@ -334902,6 +334968,242 @@ pub mod sxb {
             }
         }
 
+        pub enum SxbSessionMarketBreadthViewV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbSessionMarketBreadthViewV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbSessionMarketBreadthViewV1<'a> {
+            type Inner = SxbSessionMarketBreadthViewV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbSessionMarketBreadthViewV1<'a> {
+            pub const VT_ADVANCING: ::flatbuffers::VOffsetT = 4;
+            pub const VT_DECLINING: ::flatbuffers::VOffsetT = 6;
+            pub const VT_UNCHANGED: ::flatbuffers::VOffsetT = 8;
+            pub const VT_PENDING: ::flatbuffers::VOffsetT = 10;
+            pub const VT_FAILED: ::flatbuffers::VOffsetT = 12;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbSessionMarketBreadthViewV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbSessionMarketBreadthViewV1Args
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'bldr>> {
+                let mut builder = SxbSessionMarketBreadthViewV1Builder::new(_fbb);
+                builder.add_failed(args.failed);
+                builder.add_pending(args.pending);
+                builder.add_unchanged(args.unchanged);
+                builder.add_declining(args.declining);
+                builder.add_advancing(args.advancing);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbSessionMarketBreadthViewV1T {
+                let advancing = self.advancing();
+                let declining = self.declining();
+                let unchanged = self.unchanged();
+                let pending = self.pending();
+                let failed = self.failed();
+                SxbSessionMarketBreadthViewV1T {
+                    advancing,
+                    declining,
+                    unchanged,
+                    pending,
+                    failed,
+                }
+            }
+
+            #[inline]
+            pub fn advancing(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketBreadthViewV1::VT_ADVANCING, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn declining(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketBreadthViewV1::VT_DECLINING, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn unchanged(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketBreadthViewV1::VT_UNCHANGED, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn pending(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketBreadthViewV1::VT_PENDING, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn failed(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbSessionMarketBreadthViewV1::VT_FAILED, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbSessionMarketBreadthViewV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("advancing", Self::VT_ADVANCING, false)?
+                    .visit_field::<u32>("declining", Self::VT_DECLINING, false)?
+                    .visit_field::<u32>("unchanged", Self::VT_UNCHANGED, false)?
+                    .visit_field::<u32>("pending", Self::VT_PENDING, false)?
+                    .visit_field::<u32>("failed", Self::VT_FAILED, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbSessionMarketBreadthViewV1Args {
+            pub advancing: u32,
+            pub declining: u32,
+            pub unchanged: u32,
+            pub pending: u32,
+            pub failed: u32,
+        }
+
+        impl<'a> Default for SxbSessionMarketBreadthViewV1Args {
+            #[inline]
+            fn default() -> Self {
+                SxbSessionMarketBreadthViewV1Args {
+                    advancing: 0,
+                    declining: 0,
+                    unchanged: 0,
+                    pending: 0,
+                    failed: 0,
+                }
+            }
+        }
+
+        pub struct SxbSessionMarketBreadthViewV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbSessionMarketBreadthViewV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_advancing(&mut self, advancing: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketBreadthViewV1::VT_ADVANCING, advancing, 0);
+            }
+
+            #[inline]
+            pub fn add_declining(&mut self, declining: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketBreadthViewV1::VT_DECLINING, declining, 0);
+            }
+
+            #[inline]
+            pub fn add_unchanged(&mut self, unchanged: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketBreadthViewV1::VT_UNCHANGED, unchanged, 0);
+            }
+
+            #[inline]
+            pub fn add_pending(&mut self, pending: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketBreadthViewV1::VT_PENDING, pending, 0);
+            }
+
+            #[inline]
+            pub fn add_failed(&mut self, failed: u32) {
+                self.fbb_.push_slot::<u32>(SxbSessionMarketBreadthViewV1::VT_FAILED, failed, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketBreadthViewV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbSessionMarketBreadthViewV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbSessionMarketBreadthViewV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbSessionMarketBreadthViewV1");
+                ds.field("advancing", &self.advancing());
+                ds.field("declining", &self.declining());
+                ds.field("unchanged", &self.unchanged());
+                ds.field("pending", &self.pending());
+                ds.field("failed", &self.failed());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbSessionMarketBreadthViewV1T {
+            pub advancing: u32,
+            pub declining: u32,
+            pub unchanged: u32,
+            pub pending: u32,
+            pub failed: u32,
+        }
+
+        impl Default for SxbSessionMarketBreadthViewV1T {
+            fn default() -> Self {
+                Self {
+                    advancing: 0,
+                    declining: 0,
+                    unchanged: 0,
+                    pending: 0,
+                    failed: 0,
+                }
+            }
+        }
+
+        impl SxbSessionMarketBreadthViewV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'b>> {
+                let advancing = self.advancing;
+                let declining = self.declining;
+                let unchanged = self.unchanged;
+                let pending = self.pending;
+                let failed = self.failed;
+                SxbSessionMarketBreadthViewV1::create(_fbb, &SxbSessionMarketBreadthViewV1Args{
+                    advancing,
+                    declining,
+                    unchanged,
+                    pending,
+                    failed,
+                })
+            }
+        }
+
         pub enum SxbSessionMarketProjectionResultV1Offset {}
 
         #[derive(Copy, Clone, PartialEq)]
@@ -334939,6 +335241,12 @@ pub mod sxb {
             pub const VT_SECTOR_AGGREGATES: ::flatbuffers::VOffsetT = 38;
             pub const VT_SECTOR_BREADTH_ROWS: ::flatbuffers::VOffsetT = 40;
             pub const VT_MARKET_RETURNS: ::flatbuffers::VOffsetT = 42;
+            pub const VT_MARKET_BREADTH: ::flatbuffers::VOffsetT = 44;
+            pub const VT_SCREENER_BREADTH: ::flatbuffers::VOffsetT = 46;
+            pub const VT_HAS_BEST_PERIOD_PERFORMER: ::flatbuffers::VOffsetT = 48;
+            pub const VT_BEST_PERIOD_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 50;
+            pub const VT_HAS_WORST_PERIOD_PERFORMER: ::flatbuffers::VOffsetT = 52;
+            pub const VT_WORST_PERIOD_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 54;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -334951,6 +335259,10 @@ pub mod sxb {
                 args: &'args SxbSessionMarketProjectionResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbSessionMarketProjectionResultV1<'bldr>> {
                 let mut builder = SxbSessionMarketProjectionResultV1Builder::new(_fbb);
+                if let Some(x) = args.worst_period_instrument_id { builder.add_worst_period_instrument_id(x); }
+                if let Some(x) = args.best_period_instrument_id { builder.add_best_period_instrument_id(x); }
+                if let Some(x) = args.screener_breadth { builder.add_screener_breadth(x); }
+                if let Some(x) = args.market_breadth { builder.add_market_breadth(x); }
                 if let Some(x) = args.market_returns { builder.add_market_returns(x); }
                 if let Some(x) = args.sector_breadth_rows { builder.add_sector_breadth_rows(x); }
                 if let Some(x) = args.sector_aggregates { builder.add_sector_aggregates(x); }
@@ -334970,6 +335282,8 @@ pub mod sxb {
                 if let Some(x) = args.diagnostic_code { builder.add_diagnostic_code(x); }
                 if let Some(x) = args.status { builder.add_status(x); }
                 builder.add_schema_version(args.schema_version);
+                builder.add_has_worst_period_performer(args.has_worst_period_performer);
+                builder.add_has_best_period_performer(args.has_best_period_performer);
                 builder.add_company_filters_active(args.company_filters_active);
                 builder.finish()
             }
@@ -335031,6 +335345,20 @@ pub mod sxb {
                 let market_returns = self.market_returns().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let market_breadth = self.market_breadth().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let screener_breadth = self.screener_breadth().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let has_best_period_performer = self.has_best_period_performer();
+                let best_period_instrument_id = self.best_period_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_worst_period_performer = self.has_worst_period_performer();
+                let worst_period_instrument_id = self.worst_period_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbSessionMarketProjectionResultV1T {
                     schema_version,
                     status,
@@ -335052,6 +335380,12 @@ pub mod sxb {
                     sector_aggregates,
                     sector_breadth_rows,
                     market_returns,
+                    market_breadth,
+                    screener_breadth,
+                    has_best_period_performer,
+                    best_period_instrument_id,
+                    has_worst_period_performer,
+                    worst_period_instrument_id,
                 }
             }
 
@@ -335214,6 +335548,54 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>(SxbSessionMarketProjectionResultV1::VT_MARKET_RETURNS, None)}
             }
+
+            #[inline]
+            pub fn market_breadth(&self) -> Option<SxbSessionMarketBreadthViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>(SxbSessionMarketProjectionResultV1::VT_MARKET_BREADTH, None)}
+            }
+
+            #[inline]
+            pub fn screener_breadth(&self) -> Option<SxbSessionMarketBreadthViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>(SxbSessionMarketProjectionResultV1::VT_SCREENER_BREADTH, None)}
+            }
+
+            #[inline]
+            pub fn has_best_period_performer(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketProjectionResultV1::VT_HAS_BEST_PERIOD_PERFORMER, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn best_period_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionResultV1::VT_BEST_PERIOD_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn has_worst_period_performer(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbSessionMarketProjectionResultV1::VT_HAS_WORST_PERIOD_PERFORMER, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn worst_period_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbSessionMarketProjectionResultV1::VT_WORST_PERIOD_INSTRUMENT_ID, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbSessionMarketProjectionResultV1<'_> {
@@ -335242,6 +335624,12 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1>>>>("sector_aggregates", Self::VT_SECTOR_AGGREGATES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1>>>>("sector_breadth_rows", Self::VT_SECTOR_BREADTH_ROWS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>("market_returns", Self::VT_MARKET_RETURNS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>("market_breadth", Self::VT_MARKET_BREADTH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>("screener_breadth", Self::VT_SCREENER_BREADTH, false)?
+                    .visit_field::<bool>("has_best_period_performer", Self::VT_HAS_BEST_PERIOD_PERFORMER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("best_period_instrument_id", Self::VT_BEST_PERIOD_INSTRUMENT_ID, false)?
+                    .visit_field::<bool>("has_worst_period_performer", Self::VT_HAS_WORST_PERIOD_PERFORMER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("worst_period_instrument_id", Self::VT_WORST_PERIOD_INSTRUMENT_ID, false)?
                     .finish();
                 Ok(())
             }
@@ -335268,6 +335656,12 @@ pub mod sxb {
             pub sector_aggregates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'a>>>>>,
             pub sector_breadth_rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'a>>>>>,
             pub market_returns: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'a>>>>>,
+            pub market_breadth: Option<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'a>>>,
+            pub screener_breadth: Option<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'a>>>,
+            pub has_best_period_performer: bool,
+            pub best_period_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_worst_period_performer: bool,
+            pub worst_period_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbSessionMarketProjectionResultV1Args<'a> {
@@ -335294,6 +335688,12 @@ pub mod sxb {
                     sector_aggregates: None,
                     sector_breadth_rows: None,
                     market_returns: None,
+                    market_breadth: None,
+                    screener_breadth: None,
+                    has_best_period_performer: false,
+                    best_period_instrument_id: None,
+                    has_worst_period_performer: false,
+                    worst_period_instrument_id: None,
                 }
             }
         }
@@ -335405,6 +335805,36 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_market_breadth(&mut self, market_breadth: ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1>>(SxbSessionMarketProjectionResultV1::VT_MARKET_BREADTH, market_breadth);
+            }
+
+            #[inline]
+            pub fn add_screener_breadth(&mut self, screener_breadth: ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1>>(SxbSessionMarketProjectionResultV1::VT_SCREENER_BREADTH, screener_breadth);
+            }
+
+            #[inline]
+            pub fn add_has_best_period_performer(&mut self, has_best_period_performer: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketProjectionResultV1::VT_HAS_BEST_PERIOD_PERFORMER, has_best_period_performer, false);
+            }
+
+            #[inline]
+            pub fn add_best_period_instrument_id(&mut self, best_period_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_BEST_PERIOD_INSTRUMENT_ID, best_period_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_has_worst_period_performer(&mut self, has_worst_period_performer: bool) {
+                self.fbb_.push_slot::<bool>(SxbSessionMarketProjectionResultV1::VT_HAS_WORST_PERIOD_PERFORMER, has_worst_period_performer, false);
+            }
+
+            #[inline]
+            pub fn add_worst_period_instrument_id(&mut self, worst_period_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbSessionMarketProjectionResultV1::VT_WORST_PERIOD_INSTRUMENT_ID, worst_period_instrument_id);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbSessionMarketProjectionResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbSessionMarketProjectionResultV1Builder {
@@ -335443,6 +335873,12 @@ pub mod sxb {
                 ds.field("sector_aggregates", &self.sector_aggregates());
                 ds.field("sector_breadth_rows", &self.sector_breadth_rows());
                 ds.field("market_returns", &self.market_returns());
+                ds.field("market_breadth", &self.market_breadth());
+                ds.field("screener_breadth", &self.screener_breadth());
+                ds.field("has_best_period_performer", &self.has_best_period_performer());
+                ds.field("best_period_instrument_id", &self.best_period_instrument_id());
+                ds.field("has_worst_period_performer", &self.has_worst_period_performer());
+                ds.field("worst_period_instrument_id", &self.worst_period_instrument_id());
                 ds.finish()
             }
         }
@@ -335470,6 +335906,12 @@ pub mod sxb {
             pub sector_aggregates: Option<alloc::vec::Vec<SxbSessionMarketSectorAggregateViewV1T>>,
             pub sector_breadth_rows: Option<alloc::vec::Vec<SxbSessionMarketSectorBreadthRowV1T>>,
             pub market_returns: Option<alloc::vec::Vec<SxbSessionMarketMarketReturnViewV1T>>,
+            pub market_breadth: Option<alloc::boxed::Box<SxbSessionMarketBreadthViewV1T>>,
+            pub screener_breadth: Option<alloc::boxed::Box<SxbSessionMarketBreadthViewV1T>>,
+            pub has_best_period_performer: bool,
+            pub best_period_instrument_id: Option<alloc::string::String>,
+            pub has_worst_period_performer: bool,
+            pub worst_period_instrument_id: Option<alloc::string::String>,
         }
 
         impl Default for SxbSessionMarketProjectionResultV1T {
@@ -335495,6 +335937,12 @@ pub mod sxb {
                     sector_aggregates: None,
                     sector_breadth_rows: None,
                     market_returns: None,
+                    market_breadth: None,
+                    screener_breadth: None,
+                    has_best_period_performer: false,
+                    best_period_instrument_id: None,
+                    has_worst_period_performer: false,
+                    worst_period_instrument_id: None,
                 }
             }
         }
@@ -335560,6 +336008,20 @@ pub mod sxb {
                 let market_returns = self.market_returns.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let market_breadth = self.market_breadth.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let screener_breadth = self.screener_breadth.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let has_best_period_performer = self.has_best_period_performer;
+                let best_period_instrument_id = self.best_period_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_worst_period_performer = self.has_worst_period_performer;
+                let worst_period_instrument_id = self.worst_period_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbSessionMarketProjectionResultV1::create(_fbb, &SxbSessionMarketProjectionResultV1Args{
                     schema_version,
                     status,
@@ -335581,6 +336043,12 @@ pub mod sxb {
                     sector_aggregates,
                     sector_breadth_rows,
                     market_returns,
+                    market_breadth,
+                    screener_breadth,
+                    has_best_period_performer,
+                    best_period_instrument_id,
+                    has_worst_period_performer,
+                    worst_period_instrument_id,
                 })
             }
         }
@@ -336290,6 +336758,12 @@ pub mod sxb {
             pub const VT_SECTOR_AGGREGATES: ::flatbuffers::VOffsetT = 32;
             pub const VT_SECTOR_BREADTH_ROWS: ::flatbuffers::VOffsetT = 34;
             pub const VT_MARKET_RETURNS: ::flatbuffers::VOffsetT = 36;
+            pub const VT_MARKET_BREADTH: ::flatbuffers::VOffsetT = 38;
+            pub const VT_SCREENER_BREADTH: ::flatbuffers::VOffsetT = 40;
+            pub const VT_HAS_BEST_PERIOD_PERFORMER: ::flatbuffers::VOffsetT = 42;
+            pub const VT_BEST_PERIOD_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 44;
+            pub const VT_HAS_WORST_PERIOD_PERFORMER: ::flatbuffers::VOffsetT = 46;
+            pub const VT_WORST_PERIOD_INSTRUMENT_ID: ::flatbuffers::VOffsetT = 48;
 
             #[inline]
             pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
@@ -336302,6 +336776,10 @@ pub mod sxb {
                 args: &'args SxbOp148ProjectSessionMarketViewResultV1Args<'args>
             ) -> ::flatbuffers::WIPOffset<SxbOp148ProjectSessionMarketViewResultV1<'bldr>> {
                 let mut builder = SxbOp148ProjectSessionMarketViewResultV1Builder::new(_fbb);
+                if let Some(x) = args.worst_period_instrument_id { builder.add_worst_period_instrument_id(x); }
+                if let Some(x) = args.best_period_instrument_id { builder.add_best_period_instrument_id(x); }
+                if let Some(x) = args.screener_breadth { builder.add_screener_breadth(x); }
+                if let Some(x) = args.market_breadth { builder.add_market_breadth(x); }
                 if let Some(x) = args.market_returns { builder.add_market_returns(x); }
                 if let Some(x) = args.sector_breadth_rows { builder.add_sector_breadth_rows(x); }
                 if let Some(x) = args.sector_aggregates { builder.add_sector_aggregates(x); }
@@ -336318,6 +336796,8 @@ pub mod sxb {
                 if let Some(x) = args.active_order_instrument_ids { builder.add_active_order_instrument_ids(x); }
                 if let Some(x) = args.held_instrument_ids { builder.add_held_instrument_ids(x); }
                 if let Some(x) = args.sorted_market_ids { builder.add_sorted_market_ids(x); }
+                builder.add_has_worst_period_performer(args.has_worst_period_performer);
+                builder.add_has_best_period_performer(args.has_best_period_performer);
                 builder.add_company_filters_active(args.company_filters_active);
                 builder.finish()
             }
@@ -336372,6 +336852,20 @@ pub mod sxb {
                 let market_returns = self.market_returns().map(|x| {
                     x.iter().map(|t| t.unpack()).collect()
                 });
+                let market_breadth = self.market_breadth().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let screener_breadth = self.screener_breadth().map(|x| {
+                    alloc::boxed::Box::new(x.unpack())
+                });
+                let has_best_period_performer = self.has_best_period_performer();
+                let best_period_instrument_id = self.best_period_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let has_worst_period_performer = self.has_worst_period_performer();
+                let worst_period_instrument_id = self.worst_period_instrument_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
                 SxbOp148ProjectSessionMarketViewResultV1T {
                     sorted_market_ids,
                     held_instrument_ids,
@@ -336390,6 +336884,12 @@ pub mod sxb {
                     sector_aggregates,
                     sector_breadth_rows,
                     market_returns,
+                    market_breadth,
+                    screener_breadth,
+                    has_best_period_performer,
+                    best_period_instrument_id,
+                    has_worst_period_performer,
+                    worst_period_instrument_id,
                 }
             }
 
@@ -336528,6 +337028,54 @@ pub mod sxb {
                 // which contains a valid value in this slot
                 unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>(SxbOp148ProjectSessionMarketViewResultV1::VT_MARKET_RETURNS, None)}
             }
+
+            #[inline]
+            pub fn market_breadth(&self) -> Option<SxbSessionMarketBreadthViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>(SxbOp148ProjectSessionMarketViewResultV1::VT_MARKET_BREADTH, None)}
+            }
+
+            #[inline]
+            pub fn screener_breadth(&self) -> Option<SxbSessionMarketBreadthViewV1<'a>> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SCREENER_BREADTH, None)}
+            }
+
+            #[inline]
+            pub fn has_best_period_performer(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp148ProjectSessionMarketViewResultV1::VT_HAS_BEST_PERIOD_PERFORMER, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn best_period_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewResultV1::VT_BEST_PERIOD_INSTRUMENT_ID, None)}
+            }
+
+            #[inline]
+            pub fn has_worst_period_performer(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp148ProjectSessionMarketViewResultV1::VT_HAS_WORST_PERIOD_PERFORMER, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn worst_period_instrument_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp148ProjectSessionMarketViewResultV1::VT_WORST_PERIOD_INSTRUMENT_ID, None)}
+            }
         }
 
         impl ::flatbuffers::Verifiable for SxbOp148ProjectSessionMarketViewResultV1<'_> {
@@ -336553,6 +337101,12 @@ pub mod sxb {
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1>>>>("sector_aggregates", Self::VT_SECTOR_AGGREGATES, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1>>>>("sector_breadth_rows", Self::VT_SECTOR_BREADTH_ROWS, false)?
                     .visit_field::<::flatbuffers::ForwardsUOffset<::flatbuffers::Vector<'_, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1>>>>("market_returns", Self::VT_MARKET_RETURNS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>("market_breadth", Self::VT_MARKET_BREADTH, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<SxbSessionMarketBreadthViewV1>>("screener_breadth", Self::VT_SCREENER_BREADTH, false)?
+                    .visit_field::<bool>("has_best_period_performer", Self::VT_HAS_BEST_PERIOD_PERFORMER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("best_period_instrument_id", Self::VT_BEST_PERIOD_INSTRUMENT_ID, false)?
+                    .visit_field::<bool>("has_worst_period_performer", Self::VT_HAS_WORST_PERIOD_PERFORMER, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("worst_period_instrument_id", Self::VT_WORST_PERIOD_INSTRUMENT_ID, false)?
                     .finish();
                 Ok(())
             }
@@ -336576,6 +337130,12 @@ pub mod sxb {
             pub sector_aggregates: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorAggregateViewV1<'a>>>>>,
             pub sector_breadth_rows: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketSectorBreadthRowV1<'a>>>>>,
             pub market_returns: Option<::flatbuffers::WIPOffset<::flatbuffers::Vector<'a, ::flatbuffers::ForwardsUOffset<SxbSessionMarketMarketReturnViewV1<'a>>>>>,
+            pub market_breadth: Option<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'a>>>,
+            pub screener_breadth: Option<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'a>>>,
+            pub has_best_period_performer: bool,
+            pub best_period_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub has_worst_period_performer: bool,
+            pub worst_period_instrument_id: Option<::flatbuffers::WIPOffset<&'a str>>,
         }
 
         impl<'a> Default for SxbOp148ProjectSessionMarketViewResultV1Args<'a> {
@@ -336599,6 +337159,12 @@ pub mod sxb {
                     sector_aggregates: None,
                     sector_breadth_rows: None,
                     market_returns: None,
+                    market_breadth: None,
+                    screener_breadth: None,
+                    has_best_period_performer: false,
+                    best_period_instrument_id: None,
+                    has_worst_period_performer: false,
+                    worst_period_instrument_id: None,
                 }
             }
         }
@@ -336695,6 +337261,36 @@ pub mod sxb {
             }
 
             #[inline]
+            pub fn add_market_breadth(&mut self, market_breadth: ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1>>(SxbOp148ProjectSessionMarketViewResultV1::VT_MARKET_BREADTH, market_breadth);
+            }
+
+            #[inline]
+            pub fn add_screener_breadth(&mut self, screener_breadth: ::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1<'b >>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<SxbSessionMarketBreadthViewV1>>(SxbOp148ProjectSessionMarketViewResultV1::VT_SCREENER_BREADTH, screener_breadth);
+            }
+
+            #[inline]
+            pub fn add_has_best_period_performer(&mut self, has_best_period_performer: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp148ProjectSessionMarketViewResultV1::VT_HAS_BEST_PERIOD_PERFORMER, has_best_period_performer, false);
+            }
+
+            #[inline]
+            pub fn add_best_period_instrument_id(&mut self, best_period_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_BEST_PERIOD_INSTRUMENT_ID, best_period_instrument_id);
+            }
+
+            #[inline]
+            pub fn add_has_worst_period_performer(&mut self, has_worst_period_performer: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp148ProjectSessionMarketViewResultV1::VT_HAS_WORST_PERIOD_PERFORMER, has_worst_period_performer, false);
+            }
+
+            #[inline]
+            pub fn add_worst_period_instrument_id(&mut self, worst_period_instrument_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp148ProjectSessionMarketViewResultV1::VT_WORST_PERIOD_INSTRUMENT_ID, worst_period_instrument_id);
+            }
+
+            #[inline]
             pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp148ProjectSessionMarketViewResultV1Builder<'a, 'b, A> {
                 let start = _fbb.start_table();
                 SxbOp148ProjectSessionMarketViewResultV1Builder {
@@ -336730,6 +337326,12 @@ pub mod sxb {
                 ds.field("sector_aggregates", &self.sector_aggregates());
                 ds.field("sector_breadth_rows", &self.sector_breadth_rows());
                 ds.field("market_returns", &self.market_returns());
+                ds.field("market_breadth", &self.market_breadth());
+                ds.field("screener_breadth", &self.screener_breadth());
+                ds.field("has_best_period_performer", &self.has_best_period_performer());
+                ds.field("best_period_instrument_id", &self.best_period_instrument_id());
+                ds.field("has_worst_period_performer", &self.has_worst_period_performer());
+                ds.field("worst_period_instrument_id", &self.worst_period_instrument_id());
                 ds.finish()
             }
         }
@@ -336754,6 +337356,12 @@ pub mod sxb {
             pub sector_aggregates: Option<alloc::vec::Vec<SxbSessionMarketSectorAggregateViewV1T>>,
             pub sector_breadth_rows: Option<alloc::vec::Vec<SxbSessionMarketSectorBreadthRowV1T>>,
             pub market_returns: Option<alloc::vec::Vec<SxbSessionMarketMarketReturnViewV1T>>,
+            pub market_breadth: Option<alloc::boxed::Box<SxbSessionMarketBreadthViewV1T>>,
+            pub screener_breadth: Option<alloc::boxed::Box<SxbSessionMarketBreadthViewV1T>>,
+            pub has_best_period_performer: bool,
+            pub best_period_instrument_id: Option<alloc::string::String>,
+            pub has_worst_period_performer: bool,
+            pub worst_period_instrument_id: Option<alloc::string::String>,
         }
 
         impl Default for SxbOp148ProjectSessionMarketViewResultV1T {
@@ -336776,6 +337384,12 @@ pub mod sxb {
                     sector_aggregates: None,
                     sector_breadth_rows: None,
                     market_returns: None,
+                    market_breadth: None,
+                    screener_breadth: None,
+                    has_best_period_performer: false,
+                    best_period_instrument_id: None,
+                    has_worst_period_performer: false,
+                    worst_period_instrument_id: None,
                 }
             }
         }
@@ -336834,6 +337448,20 @@ pub mod sxb {
                 let market_returns = self.market_returns.as_ref().map(|x|{
                     let w: alloc::vec::Vec<_> = x.iter().map(|t| t.pack(_fbb)).collect();_fbb.create_vector(&w)
                 });
+                let market_breadth = self.market_breadth.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let screener_breadth = self.screener_breadth.as_ref().map(|x|{
+                    x.pack(_fbb)
+                });
+                let has_best_period_performer = self.has_best_period_performer;
+                let best_period_instrument_id = self.best_period_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let has_worst_period_performer = self.has_worst_period_performer;
+                let worst_period_instrument_id = self.worst_period_instrument_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
                 SxbOp148ProjectSessionMarketViewResultV1::create(_fbb, &SxbOp148ProjectSessionMarketViewResultV1Args{
                     sorted_market_ids,
                     held_instrument_ids,
@@ -336852,6 +337480,621 @@ pub mod sxb {
                     sector_aggregates,
                     sector_breadth_rows,
                     market_returns,
+                    market_breadth,
+                    screener_breadth,
+                    has_best_period_performer,
+                    best_period_instrument_id,
+                    has_worst_period_performer,
+                    worst_period_instrument_id,
+                })
+            }
+        }
+
+        pub enum SxbOp149ProjectSessionWorkstationContextRequestV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp149ProjectSessionWorkstationContextRequestV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp149ProjectSessionWorkstationContextRequestV1<'a> {
+            type Inner = SxbOp149ProjectSessionWorkstationContextRequestV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp149ProjectSessionWorkstationContextRequestV1<'a> {
+            pub const VT_SCHEMA_VERSION: ::flatbuffers::VOffsetT = 4;
+            pub const VT_EXPECTED_GENERATION: ::flatbuffers::VOffsetT = 6;
+            pub const VT_EXPECTED_SEQUENCE: ::flatbuffers::VOffsetT = 8;
+            pub const VT_ACCOUNT_ID: ::flatbuffers::VOffsetT = 10;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp149ProjectSessionWorkstationContextRequestV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp149ProjectSessionWorkstationContextRequestV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp149ProjectSessionWorkstationContextRequestV1<'bldr>> {
+                let mut builder = SxbOp149ProjectSessionWorkstationContextRequestV1Builder::new(_fbb);
+                builder.add_expected_sequence(args.expected_sequence);
+                if let Some(x) = args.account_id { builder.add_account_id(x); }
+                if let Some(x) = args.expected_generation { builder.add_expected_generation(x); }
+                builder.add_schema_version(args.schema_version);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp149ProjectSessionWorkstationContextRequestV1T {
+                let schema_version = self.schema_version();
+                let expected_generation = self.expected_generation().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let expected_sequence = self.expected_sequence();
+                let account_id = self.account_id().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                SxbOp149ProjectSessionWorkstationContextRequestV1T {
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                }
+            }
+
+            #[inline]
+            pub fn schema_version(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_SCHEMA_VERSION, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expected_generation(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_EXPECTED_GENERATION, None)}
+            }
+
+            #[inline]
+            pub fn expected_sequence(&self) -> u64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u64>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_EXPECTED_SEQUENCE, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn account_id(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_ACCOUNT_ID, None)}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp149ProjectSessionWorkstationContextRequestV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<u32>("schema_version", Self::VT_SCHEMA_VERSION, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("expected_generation", Self::VT_EXPECTED_GENERATION, false)?
+                    .visit_field::<u64>("expected_sequence", Self::VT_EXPECTED_SEQUENCE, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("account_id", Self::VT_ACCOUNT_ID, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp149ProjectSessionWorkstationContextRequestV1Args<'a> {
+            pub schema_version: u32,
+            pub expected_generation: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub expected_sequence: u64,
+            pub account_id: Option<::flatbuffers::WIPOffset<&'a str>>,
+        }
+
+        impl<'a> Default for SxbOp149ProjectSessionWorkstationContextRequestV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp149ProjectSessionWorkstationContextRequestV1Args {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                }
+            }
+        }
+
+        pub struct SxbOp149ProjectSessionWorkstationContextRequestV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp149ProjectSessionWorkstationContextRequestV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_schema_version(&mut self, schema_version: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_SCHEMA_VERSION, schema_version, 0);
+            }
+
+            #[inline]
+            pub fn add_expected_generation(&mut self, expected_generation: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_EXPECTED_GENERATION, expected_generation);
+            }
+
+            #[inline]
+            pub fn add_expected_sequence(&mut self, expected_sequence: u64) {
+                self.fbb_.push_slot::<u64>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_EXPECTED_SEQUENCE, expected_sequence, 0);
+            }
+
+            #[inline]
+            pub fn add_account_id(&mut self, account_id: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp149ProjectSessionWorkstationContextRequestV1::VT_ACCOUNT_ID, account_id);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp149ProjectSessionWorkstationContextRequestV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp149ProjectSessionWorkstationContextRequestV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp149ProjectSessionWorkstationContextRequestV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp149ProjectSessionWorkstationContextRequestV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp149ProjectSessionWorkstationContextRequestV1");
+                ds.field("schema_version", &self.schema_version());
+                ds.field("expected_generation", &self.expected_generation());
+                ds.field("expected_sequence", &self.expected_sequence());
+                ds.field("account_id", &self.account_id());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp149ProjectSessionWorkstationContextRequestV1T {
+            pub schema_version: u32,
+            pub expected_generation: Option<alloc::string::String>,
+            pub expected_sequence: u64,
+            pub account_id: Option<alloc::string::String>,
+        }
+
+        impl Default for SxbOp149ProjectSessionWorkstationContextRequestV1T {
+            fn default() -> Self {
+                Self {
+                    schema_version: 0,
+                    expected_generation: None,
+                    expected_sequence: 0,
+                    account_id: None,
+                }
+            }
+        }
+
+        impl SxbOp149ProjectSessionWorkstationContextRequestV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp149ProjectSessionWorkstationContextRequestV1<'b>> {
+                let schema_version = self.schema_version;
+                let expected_generation = self.expected_generation.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let expected_sequence = self.expected_sequence;
+                let account_id = self.account_id.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                SxbOp149ProjectSessionWorkstationContextRequestV1::create(_fbb, &SxbOp149ProjectSessionWorkstationContextRequestV1Args{
+                    schema_version,
+                    expected_generation,
+                    expected_sequence,
+                    account_id,
+                })
+            }
+        }
+
+        pub enum SxbOp149ProjectSessionWorkstationContextResultV1Offset {}
+
+        #[derive(Copy, Clone, PartialEq)]
+        pub struct SxbOp149ProjectSessionWorkstationContextResultV1<'a> {
+            pub _tab: ::flatbuffers::Table<'a>,
+        }
+
+        impl<'a> ::flatbuffers::Follow<'a> for SxbOp149ProjectSessionWorkstationContextResultV1<'a> {
+            type Inner = SxbOp149ProjectSessionWorkstationContextResultV1<'a>;
+
+            #[inline]
+            unsafe fn follow(buf: &'a [u8], loc: usize) -> Self::Inner {
+                Self { _tab: unsafe { ::flatbuffers::Table::new(buf, loc) } }
+            }
+        }
+
+        impl<'a> SxbOp149ProjectSessionWorkstationContextResultV1<'a> {
+            pub const VT_HAS_NET_ASSETS: ::flatbuffers::VOffsetT = 4;
+            pub const VT_NET_ASSETS_MINOR_UNITS: ::flatbuffers::VOffsetT = 6;
+            pub const VT_HAS_FROZEN_MINOR_UNITS: ::flatbuffers::VOffsetT = 8;
+            pub const VT_FROZEN_MINOR_UNITS: ::flatbuffers::VOffsetT = 10;
+            pub const VT_RISK_TONE: ::flatbuffers::VOffsetT = 12;
+            pub const VT_COMPLETED_ORDER_COUNT: ::flatbuffers::VOffsetT = 14;
+            pub const VT_CANCELLED_ORDER_COUNT: ::flatbuffers::VOffsetT = 16;
+            pub const VT_EXPIRED_ORDER_COUNT: ::flatbuffers::VOffsetT = 18;
+            pub const VT_REJECTED_ORDER_COUNT: ::flatbuffers::VOffsetT = 20;
+            pub const VT_ACTIVE_BUY_ORDER_COUNT: ::flatbuffers::VOffsetT = 22;
+            pub const VT_ACTIVE_SELL_ORDER_COUNT: ::flatbuffers::VOffsetT = 24;
+
+            #[inline]
+            pub unsafe fn init_from_table(table: ::flatbuffers::Table<'a>) -> Self {
+                SxbOp149ProjectSessionWorkstationContextResultV1 { _tab: table }
+            }
+
+            #[allow(unused_mut)]
+            pub fn create<'bldr: 'args, 'args: 'mut_bldr, 'mut_bldr, A: ::flatbuffers::Allocator + 'bldr>(
+                _fbb: &'mut_bldr mut ::flatbuffers::FlatBufferBuilder<'bldr, A>,
+                args: &'args SxbOp149ProjectSessionWorkstationContextResultV1Args<'args>
+            ) -> ::flatbuffers::WIPOffset<SxbOp149ProjectSessionWorkstationContextResultV1<'bldr>> {
+                let mut builder = SxbOp149ProjectSessionWorkstationContextResultV1Builder::new(_fbb);
+                builder.add_frozen_minor_units(args.frozen_minor_units);
+                builder.add_net_assets_minor_units(args.net_assets_minor_units);
+                builder.add_active_sell_order_count(args.active_sell_order_count);
+                builder.add_active_buy_order_count(args.active_buy_order_count);
+                builder.add_rejected_order_count(args.rejected_order_count);
+                builder.add_expired_order_count(args.expired_order_count);
+                builder.add_cancelled_order_count(args.cancelled_order_count);
+                builder.add_completed_order_count(args.completed_order_count);
+                if let Some(x) = args.risk_tone { builder.add_risk_tone(x); }
+                builder.add_has_frozen_minor_units(args.has_frozen_minor_units);
+                builder.add_has_net_assets(args.has_net_assets);
+                builder.finish()
+            }
+
+            pub fn unpack(&self) -> SxbOp149ProjectSessionWorkstationContextResultV1T {
+                let has_net_assets = self.has_net_assets();
+                let net_assets_minor_units = self.net_assets_minor_units();
+                let has_frozen_minor_units = self.has_frozen_minor_units();
+                let frozen_minor_units = self.frozen_minor_units();
+                let risk_tone = self.risk_tone().map(|x| {
+                    alloc::string::ToString::to_string(x)
+                });
+                let completed_order_count = self.completed_order_count();
+                let cancelled_order_count = self.cancelled_order_count();
+                let expired_order_count = self.expired_order_count();
+                let rejected_order_count = self.rejected_order_count();
+                let active_buy_order_count = self.active_buy_order_count();
+                let active_sell_order_count = self.active_sell_order_count();
+                SxbOp149ProjectSessionWorkstationContextResultV1T {
+                    has_net_assets,
+                    net_assets_minor_units,
+                    has_frozen_minor_units,
+                    frozen_minor_units,
+                    risk_tone,
+                    completed_order_count,
+                    cancelled_order_count,
+                    expired_order_count,
+                    rejected_order_count,
+                    active_buy_order_count,
+                    active_sell_order_count,
+                }
+            }
+
+            #[inline]
+            pub fn has_net_assets(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_HAS_NET_ASSETS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn net_assets_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_NET_ASSETS_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn has_frozen_minor_units(&self) -> bool {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<bool>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_HAS_FROZEN_MINOR_UNITS, Some(false)).unwrap()}
+            }
+
+            #[inline]
+            pub fn frozen_minor_units(&self) -> i64 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<i64>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_FROZEN_MINOR_UNITS, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn risk_tone(&self) -> Option<&'a str> {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<::flatbuffers::ForwardsUOffset<&str>>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_RISK_TONE, None)}
+            }
+
+            #[inline]
+            pub fn completed_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_COMPLETED_ORDER_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn cancelled_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_CANCELLED_ORDER_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn expired_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_EXPIRED_ORDER_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn rejected_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_REJECTED_ORDER_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_buy_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_ACTIVE_BUY_ORDER_COUNT, Some(0)).unwrap()}
+            }
+
+            #[inline]
+            pub fn active_sell_order_count(&self) -> u32 {
+                // Safety:
+                // Created from valid Table for this object
+                // which contains a valid value in this slot
+                unsafe { self._tab.get::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_ACTIVE_SELL_ORDER_COUNT, Some(0)).unwrap()}
+            }
+        }
+
+        impl ::flatbuffers::Verifiable for SxbOp149ProjectSessionWorkstationContextResultV1<'_> {
+            #[inline]
+            fn run_verifier(
+                v: &mut ::flatbuffers::Verifier, pos: usize
+            ) -> Result<(), ::flatbuffers::InvalidFlatbuffer> {
+                v.visit_table(pos)?
+                    .visit_field::<bool>("has_net_assets", Self::VT_HAS_NET_ASSETS, false)?
+                    .visit_field::<i64>("net_assets_minor_units", Self::VT_NET_ASSETS_MINOR_UNITS, false)?
+                    .visit_field::<bool>("has_frozen_minor_units", Self::VT_HAS_FROZEN_MINOR_UNITS, false)?
+                    .visit_field::<i64>("frozen_minor_units", Self::VT_FROZEN_MINOR_UNITS, false)?
+                    .visit_field::<::flatbuffers::ForwardsUOffset<&str>>("risk_tone", Self::VT_RISK_TONE, false)?
+                    .visit_field::<u32>("completed_order_count", Self::VT_COMPLETED_ORDER_COUNT, false)?
+                    .visit_field::<u32>("cancelled_order_count", Self::VT_CANCELLED_ORDER_COUNT, false)?
+                    .visit_field::<u32>("expired_order_count", Self::VT_EXPIRED_ORDER_COUNT, false)?
+                    .visit_field::<u32>("rejected_order_count", Self::VT_REJECTED_ORDER_COUNT, false)?
+                    .visit_field::<u32>("active_buy_order_count", Self::VT_ACTIVE_BUY_ORDER_COUNT, false)?
+                    .visit_field::<u32>("active_sell_order_count", Self::VT_ACTIVE_SELL_ORDER_COUNT, false)?
+                    .finish();
+                Ok(())
+            }
+        }
+
+        pub struct SxbOp149ProjectSessionWorkstationContextResultV1Args<'a> {
+            pub has_net_assets: bool,
+            pub net_assets_minor_units: i64,
+            pub has_frozen_minor_units: bool,
+            pub frozen_minor_units: i64,
+            pub risk_tone: Option<::flatbuffers::WIPOffset<&'a str>>,
+            pub completed_order_count: u32,
+            pub cancelled_order_count: u32,
+            pub expired_order_count: u32,
+            pub rejected_order_count: u32,
+            pub active_buy_order_count: u32,
+            pub active_sell_order_count: u32,
+        }
+
+        impl<'a> Default for SxbOp149ProjectSessionWorkstationContextResultV1Args<'a> {
+            #[inline]
+            fn default() -> Self {
+                SxbOp149ProjectSessionWorkstationContextResultV1Args {
+                    has_net_assets: false,
+                    net_assets_minor_units: 0,
+                    has_frozen_minor_units: false,
+                    frozen_minor_units: 0,
+                    risk_tone: None,
+                    completed_order_count: 0,
+                    cancelled_order_count: 0,
+                    expired_order_count: 0,
+                    rejected_order_count: 0,
+                    active_buy_order_count: 0,
+                    active_sell_order_count: 0,
+                }
+            }
+        }
+
+        pub struct SxbOp149ProjectSessionWorkstationContextResultV1Builder<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> {
+            fbb_: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>,
+            start_: ::flatbuffers::WIPOffset<::flatbuffers::TableUnfinishedWIPOffset>,
+        }
+
+        impl<'a: 'b, 'b, A: ::flatbuffers::Allocator + 'a> SxbOp149ProjectSessionWorkstationContextResultV1Builder<'a, 'b, A> {
+            #[inline]
+            pub fn add_has_net_assets(&mut self, has_net_assets: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_HAS_NET_ASSETS, has_net_assets, false);
+            }
+
+            #[inline]
+            pub fn add_net_assets_minor_units(&mut self, net_assets_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_NET_ASSETS_MINOR_UNITS, net_assets_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_has_frozen_minor_units(&mut self, has_frozen_minor_units: bool) {
+                self.fbb_.push_slot::<bool>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_HAS_FROZEN_MINOR_UNITS, has_frozen_minor_units, false);
+            }
+
+            #[inline]
+            pub fn add_frozen_minor_units(&mut self, frozen_minor_units: i64) {
+                self.fbb_.push_slot::<i64>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_FROZEN_MINOR_UNITS, frozen_minor_units, 0);
+            }
+
+            #[inline]
+            pub fn add_risk_tone(&mut self, risk_tone: ::flatbuffers::WIPOffset<&'b  str>) {
+                self.fbb_.push_slot_always::<::flatbuffers::WIPOffset<_>>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_RISK_TONE, risk_tone);
+            }
+
+            #[inline]
+            pub fn add_completed_order_count(&mut self, completed_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_COMPLETED_ORDER_COUNT, completed_order_count, 0);
+            }
+
+            #[inline]
+            pub fn add_cancelled_order_count(&mut self, cancelled_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_CANCELLED_ORDER_COUNT, cancelled_order_count, 0);
+            }
+
+            #[inline]
+            pub fn add_expired_order_count(&mut self, expired_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_EXPIRED_ORDER_COUNT, expired_order_count, 0);
+            }
+
+            #[inline]
+            pub fn add_rejected_order_count(&mut self, rejected_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_REJECTED_ORDER_COUNT, rejected_order_count, 0);
+            }
+
+            #[inline]
+            pub fn add_active_buy_order_count(&mut self, active_buy_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_ACTIVE_BUY_ORDER_COUNT, active_buy_order_count, 0);
+            }
+
+            #[inline]
+            pub fn add_active_sell_order_count(&mut self, active_sell_order_count: u32) {
+                self.fbb_.push_slot::<u32>(SxbOp149ProjectSessionWorkstationContextResultV1::VT_ACTIVE_SELL_ORDER_COUNT, active_sell_order_count, 0);
+            }
+
+            #[inline]
+            pub fn new(_fbb: &'b mut ::flatbuffers::FlatBufferBuilder<'a, A>) -> SxbOp149ProjectSessionWorkstationContextResultV1Builder<'a, 'b, A> {
+                let start = _fbb.start_table();
+                SxbOp149ProjectSessionWorkstationContextResultV1Builder {
+                    fbb_: _fbb,
+                    start_: start,
+                }
+            }
+
+            #[inline]
+            pub fn finish(self) -> ::flatbuffers::WIPOffset<SxbOp149ProjectSessionWorkstationContextResultV1<'a>> {
+                let o = self.fbb_.end_table(self.start_);
+                ::flatbuffers::WIPOffset::new(o.value())
+            }
+        }
+
+        impl ::core::fmt::Debug for SxbOp149ProjectSessionWorkstationContextResultV1<'_> {
+            fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+                let mut ds = f.debug_struct("SxbOp149ProjectSessionWorkstationContextResultV1");
+                ds.field("has_net_assets", &self.has_net_assets());
+                ds.field("net_assets_minor_units", &self.net_assets_minor_units());
+                ds.field("has_frozen_minor_units", &self.has_frozen_minor_units());
+                ds.field("frozen_minor_units", &self.frozen_minor_units());
+                ds.field("risk_tone", &self.risk_tone());
+                ds.field("completed_order_count", &self.completed_order_count());
+                ds.field("cancelled_order_count", &self.cancelled_order_count());
+                ds.field("expired_order_count", &self.expired_order_count());
+                ds.field("rejected_order_count", &self.rejected_order_count());
+                ds.field("active_buy_order_count", &self.active_buy_order_count());
+                ds.field("active_sell_order_count", &self.active_sell_order_count());
+                ds.finish()
+            }
+        }
+
+        #[non_exhaustive]
+        #[derive(Debug, Clone, PartialEq)]
+        pub struct SxbOp149ProjectSessionWorkstationContextResultV1T {
+            pub has_net_assets: bool,
+            pub net_assets_minor_units: i64,
+            pub has_frozen_minor_units: bool,
+            pub frozen_minor_units: i64,
+            pub risk_tone: Option<alloc::string::String>,
+            pub completed_order_count: u32,
+            pub cancelled_order_count: u32,
+            pub expired_order_count: u32,
+            pub rejected_order_count: u32,
+            pub active_buy_order_count: u32,
+            pub active_sell_order_count: u32,
+        }
+
+        impl Default for SxbOp149ProjectSessionWorkstationContextResultV1T {
+            fn default() -> Self {
+                Self {
+                    has_net_assets: false,
+                    net_assets_minor_units: 0,
+                    has_frozen_minor_units: false,
+                    frozen_minor_units: 0,
+                    risk_tone: None,
+                    completed_order_count: 0,
+                    cancelled_order_count: 0,
+                    expired_order_count: 0,
+                    rejected_order_count: 0,
+                    active_buy_order_count: 0,
+                    active_sell_order_count: 0,
+                }
+            }
+        }
+
+        impl SxbOp149ProjectSessionWorkstationContextResultV1T {
+            pub fn pack<'b, A: ::flatbuffers::Allocator + 'b>(
+                &self,
+                _fbb: &mut ::flatbuffers::FlatBufferBuilder<'b, A>
+            ) -> ::flatbuffers::WIPOffset<SxbOp149ProjectSessionWorkstationContextResultV1<'b>> {
+                let has_net_assets = self.has_net_assets;
+                let net_assets_minor_units = self.net_assets_minor_units;
+                let has_frozen_minor_units = self.has_frozen_minor_units;
+                let frozen_minor_units = self.frozen_minor_units;
+                let risk_tone = self.risk_tone.as_ref().map(|x|{
+                    _fbb.create_string(x)
+                });
+                let completed_order_count = self.completed_order_count;
+                let cancelled_order_count = self.cancelled_order_count;
+                let expired_order_count = self.expired_order_count;
+                let rejected_order_count = self.rejected_order_count;
+                let active_buy_order_count = self.active_buy_order_count;
+                let active_sell_order_count = self.active_sell_order_count;
+                SxbOp149ProjectSessionWorkstationContextResultV1::create(_fbb, &SxbOp149ProjectSessionWorkstationContextResultV1Args{
+                    has_net_assets,
+                    net_assets_minor_units,
+                    has_frozen_minor_units,
+                    frozen_minor_units,
+                    risk_tone,
+                    completed_order_count,
+                    cancelled_order_count,
+                    expired_order_count,
+                    rejected_order_count,
+                    active_buy_order_count,
+                    active_sell_order_count,
                 })
             }
         }
@@ -338475,6 +339718,11 @@ pub mod sxb {
                     OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => OperationRequestHighT::SxbOp148ProjectSessionMarketViewRequestV1(alloc::boxed::Box::new(
                         self.high_body_as_sxb_op_148_project_session_market_view_request_v1()
                             .expect("Invalid union table, expected `OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1`.")
+                            .unpack()
+                    )),
+                    OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => OperationRequestHighT::SxbOp149ProjectSessionWorkstationContextRequestV1(alloc::boxed::Box::new(
+                        self.high_body_as_sxb_op_149_project_session_workstation_context_request_v1()
+                            .expect("Invalid union table, expected `OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1`.")
                             .unpack()
                     )),
                     _ => OperationRequestHighT::NONE,
@@ -340787,6 +342035,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_body_as_sxb_op_149_project_session_workstation_context_request_v1(&self) -> Option<SxbOp149ProjectSessionWorkstationContextRequestV1<'a>> {
+                if self.high_body_type() == OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 {
+                    self.high_body().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp149ProjectSessionWorkstationContextRequestV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for RequestEnvelopeV1<'_> {
@@ -340955,6 +342218,7 @@ pub mod sxb {
                             OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp146FlushDiagnosticSessionRequestV1>>("OperationRequestHigh::SxbOp146FlushDiagnosticSessionRequestV1", pos),
                             OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp147CloseDiagnosticSessionRequestV1>>("OperationRequestHigh::SxbOp147CloseDiagnosticSessionRequestV1", pos),
                             OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewRequestV1>>("OperationRequestHigh::SxbOp148ProjectSessionMarketViewRequestV1", pos),
+                            OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextRequestV1>>("OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -342111,6 +343375,13 @@ pub mod sxb {
                             ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
                         }
                     },
+                    OperationRequestHigh::SxbOp149ProjectSessionWorkstationContextRequestV1 => {
+                        if let Some(x) = self.high_body_as_sxb_op_149_project_session_workstation_context_request_v1() {
+                            ds.field("high_body", &x)
+                        } else {
+                            ds.field("high_body", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
                     _ => {
                         let x: Option<()> = None;
                         ds.field("high_body", &x)
@@ -342996,6 +344267,11 @@ pub mod sxb {
                     OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => OperationResultHighT::SxbOp148ProjectSessionMarketViewResultV1(alloc::boxed::Box::new(
                         self.high_result_as_sxb_op_148_project_session_market_view_result_v1()
                             .expect("Invalid union table, expected `OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1`.")
+                            .unpack()
+                    )),
+                    OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => OperationResultHighT::SxbOp149ProjectSessionWorkstationContextResultV1(alloc::boxed::Box::new(
+                        self.high_result_as_sxb_op_149_project_session_workstation_context_result_v1()
+                            .expect("Invalid union table, expected `OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1`.")
                             .unpack()
                     )),
                     _ => OperationResultHighT::NONE,
@@ -345368,6 +346644,21 @@ pub mod sxb {
                     None
                 }
             }
+
+            #[inline]
+            #[allow(non_snake_case)]
+            pub fn high_result_as_sxb_op_149_project_session_workstation_context_result_v1(&self) -> Option<SxbOp149ProjectSessionWorkstationContextResultV1<'a>> {
+                if self.high_result_type() == OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 {
+                    self.high_result().map(|t| {
+                        // Safety:
+                        // Created from a valid Table for this object
+                        // Which contains a valid union in this slot
+                        unsafe { SxbOp149ProjectSessionWorkstationContextResultV1::init_from_table(t) }
+                    })
+                } else {
+                    None
+                }
+            }
         }
 
         impl ::flatbuffers::Verifiable for ResponseEnvelopeV1<'_> {
@@ -345540,6 +346831,7 @@ pub mod sxb {
                             OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp146FlushDiagnosticSessionResultV1>>("OperationResultHigh::SxbOp146FlushDiagnosticSessionResultV1", pos),
                             OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp147CloseDiagnosticSessionResultV1>>("OperationResultHigh::SxbOp147CloseDiagnosticSessionResultV1", pos),
                             OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp148ProjectSessionMarketViewResultV1>>("OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1", pos),
+                            OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => v.verify_union_variant::<::flatbuffers::ForwardsUOffset<SxbOp149ProjectSessionWorkstationContextResultV1>>("OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1", pos),
                             _ => Ok(()),
                         }
                     })?
@@ -346739,6 +348031,13 @@ pub mod sxb {
                     },
                     OperationResultHigh::SxbOp148ProjectSessionMarketViewResultV1 => {
                         if let Some(x) = self.high_result_as_sxb_op_148_project_session_market_view_result_v1() {
+                            ds.field("high_result", &x)
+                        } else {
+                            ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")
+                        }
+                    },
+                    OperationResultHigh::SxbOp149ProjectSessionWorkstationContextResultV1 => {
+                        if let Some(x) = self.high_result_as_sxb_op_149_project_session_workstation_context_result_v1() {
                             ds.field("high_result", &x)
                         } else {
                             ds.field("high_result", &"InvalidFlatbuffer: Union discriminant does not match value.")

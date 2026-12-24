@@ -1900,7 +1900,12 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
 
   void renderAccountHeader(TooltipMakerAPI ui, CommittedSnapshotV1 snapshot) {
     CashTradingAccountReadViewV1 account = snapshot.account();
-    long netAssets = accountNetAssetsMinorUnits(snapshot);
+    TradingRuntimeSessionV1.SessionWorkstationContextV1 context =
+        session().sessionWorkstationContext(snapshot);
+    String netAssetsText =
+        context != null && context.hasNetAssets
+            ? session().money(context.netAssetsMinorUnits)
+            : "-";
     ui.setParaFontDefault();
     addFittedPara(
         ui,
@@ -1908,7 +1913,7 @@ abstract class TradingTerminalWorkstationLayoutV1 extends TradingTerminalWorksta
             + "  |  "
             + session().label("sxb.ui.account.net_assets", "NET ASSETS")
             + "  "
-            + (netAssets == Long.MIN_VALUE ? "-" : session().money(netAssets)),
+            + netAssetsText,
         WORKSTATION_ACCENT,
         0f);
     addFittedPara(

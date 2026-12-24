@@ -3451,15 +3451,13 @@ class GameEntryContractTest {
         methodBody(dialog, "private static ContextHeaderContentV1.ToneV1 contextHeaderRiskTone(");
     String formRisk = methodBody(dialog, "private TradingFormContentV1.ToneV1 riskTone(");
     String readOnlyRisk =
-        methodBody(
-            dialog,
-            "private static ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(StockRiskStatusV1");
+        methodBody(dialog, "private ReadOnlyDataContentV1.ToneV1 readOnlyRiskTone(");
     String companyTone =
         methodBody(dialog, "private CompanyRailContentV1.ToneV1 companySelectionStatusTone(");
     String positionCard = methodBody(dialog, "private TradingFormContentV1 positionCardContent(");
     String ticket = methodBody(dialog, "private void buildTradeTicket(");
 
-    assertTrue(markets.contains("marketSectorAggregates(snapshot, ids)"));
+    assertTrue(markets.contains("projection.sectorAggregates"));
     assertTrue(markets.contains("sxb.ui.market.listed_companies"));
     assertTrue(markets.contains(".detailRight(right, ContextHeaderContentV1.ToneV1.INFO)"));
     assertTrue(orders.contains("if (session.terminalOrderHistory)"));

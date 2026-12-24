@@ -53,6 +53,7 @@ import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.CommittedSnaps
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.InstrumentMetadataV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketProjectionV1;
 import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionMarketRequestV1;
+import org.sectorbourse.bootstrap.runtime.TradingRuntimeSessionV1.SessionWorkstationContextV1;
 import org.sectorbourse.contracts.company.CompanyAggregationKindV1;
 import org.sectorbourse.contracts.company.CompanyCatalogEntryV1;
 import org.sectorbourse.contracts.company.CompanyCatalogIdentityModeV1;
@@ -838,6 +839,27 @@ abstract class TradingTerminalSessionPresenterV1 extends TradingTerminalSessionS
     sessionMarketProjectionRuntime = runtime;
     sessionMarketProjectionKey = key;
     sessionMarketProjection = projected;
+    return projected;
+  }
+
+  /** 返回同一不可变快照上的 ABI149 工作台账户/订单上下文；缺失时保持为空并由调用方失败关闭。 */
+  SessionWorkstationContextV1 sessionWorkstationContext(CommittedSnapshotV1 snapshot) {
+    TradingRuntimeSessionV1 runtime = displayRuntimeSession().orElse(null);
+    if (sessionWorkstationContextSnapshot == snapshot
+        && sessionWorkstationContextRuntime == runtime) {
+      return sessionWorkstationContext;
+    }
+    SessionWorkstationContextV1 projected = null;
+    if (runtime != null) {
+      try {
+        projected = runtime.projectSessionWorkstationContext(snapshot).orElse(null);
+      } catch (RuntimeException | LinkageError failure) {
+        logUiWarning("session workstation context projection unavailable", failure);
+      }
+    }
+    sessionWorkstationContextSnapshot = snapshot;
+    sessionWorkstationContextRuntime = runtime;
+    sessionWorkstationContext = projected;
     return projected;
   }
 

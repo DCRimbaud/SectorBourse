@@ -103,6 +103,18 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
   public int marketReturnsLength() { int o = __offset(42); return o != 0 ? __vector_len(o) : 0; }
   public sxb.protocol.SxbSessionMarketMarketReturnViewV1.Vector marketReturnsVector() { return marketReturnsVector(new sxb.protocol.SxbSessionMarketMarketReturnViewV1.Vector()); }
   public sxb.protocol.SxbSessionMarketMarketReturnViewV1.Vector marketReturnsVector(sxb.protocol.SxbSessionMarketMarketReturnViewV1.Vector obj) { int o = __offset(42); return o != 0 ? obj.__assign(__vector(o), 4, bb) : null; }
+  public sxb.protocol.SxbSessionMarketBreadthViewV1 marketBreadth() { return marketBreadth(new sxb.protocol.SxbSessionMarketBreadthViewV1()); }
+  public sxb.protocol.SxbSessionMarketBreadthViewV1 marketBreadth(sxb.protocol.SxbSessionMarketBreadthViewV1 obj) { int o = __offset(44); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public sxb.protocol.SxbSessionMarketBreadthViewV1 screenerBreadth() { return screenerBreadth(new sxb.protocol.SxbSessionMarketBreadthViewV1()); }
+  public sxb.protocol.SxbSessionMarketBreadthViewV1 screenerBreadth(sxb.protocol.SxbSessionMarketBreadthViewV1 obj) { int o = __offset(46); return o != 0 ? obj.__assign(__indirect(o + bb_pos), bb) : null; }
+  public boolean hasBestPeriodPerformer() { int o = __offset(48); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String bestPeriodInstrumentId() { int o = __offset(50); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer bestPeriodInstrumentIdAsByteBuffer() { return __vector_as_bytebuffer(50, 1); }
+  public ByteBuffer bestPeriodInstrumentIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 50, 1); }
+  public boolean hasWorstPeriodPerformer() { int o = __offset(52); return o != 0 ? 0!=bb.get(o + bb_pos) : false; }
+  public String worstPeriodInstrumentId() { int o = __offset(54); return o != 0 ? __string(o + bb_pos) : null; }
+  public ByteBuffer worstPeriodInstrumentIdAsByteBuffer() { return __vector_as_bytebuffer(54, 1); }
+  public ByteBuffer worstPeriodInstrumentIdInByteBuffer(ByteBuffer _bb) { return __vector_in_bytebuffer(_bb, 54, 1); }
 
   public static int createSxbSessionMarketProjectionResultV1(FlatBufferBuilder builder,
       long schemaVersion,
@@ -124,8 +136,18 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
       int screenerRowsOffset,
       int sectorAggregatesOffset,
       int sectorBreadthRowsOffset,
-      int marketReturnsOffset) {
-    builder.startTable(20);
+      int marketReturnsOffset,
+      int marketBreadthOffset,
+      int screenerBreadthOffset,
+      boolean hasBestPeriodPerformer,
+      int bestPeriodInstrumentIdOffset,
+      boolean hasWorstPeriodPerformer,
+      int worstPeriodInstrumentIdOffset) {
+    builder.startTable(26);
+    SxbSessionMarketProjectionResultV1.addWorstPeriodInstrumentId(builder, worstPeriodInstrumentIdOffset);
+    SxbSessionMarketProjectionResultV1.addBestPeriodInstrumentId(builder, bestPeriodInstrumentIdOffset);
+    SxbSessionMarketProjectionResultV1.addScreenerBreadth(builder, screenerBreadthOffset);
+    SxbSessionMarketProjectionResultV1.addMarketBreadth(builder, marketBreadthOffset);
     SxbSessionMarketProjectionResultV1.addMarketReturns(builder, marketReturnsOffset);
     SxbSessionMarketProjectionResultV1.addSectorBreadthRows(builder, sectorBreadthRowsOffset);
     SxbSessionMarketProjectionResultV1.addSectorAggregates(builder, sectorAggregatesOffset);
@@ -145,11 +167,13 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
     SxbSessionMarketProjectionResultV1.addDiagnosticCode(builder, diagnosticCodeOffset);
     SxbSessionMarketProjectionResultV1.addStatus(builder, statusOffset);
     SxbSessionMarketProjectionResultV1.addSchemaVersion(builder, schemaVersion);
+    SxbSessionMarketProjectionResultV1.addHasWorstPeriodPerformer(builder, hasWorstPeriodPerformer);
+    SxbSessionMarketProjectionResultV1.addHasBestPeriodPerformer(builder, hasBestPeriodPerformer);
     SxbSessionMarketProjectionResultV1.addCompanyFiltersActive(builder, companyFiltersActive);
     return SxbSessionMarketProjectionResultV1.endSxbSessionMarketProjectionResultV1(builder);
   }
 
-  public static void startSxbSessionMarketProjectionResultV1(FlatBufferBuilder builder) { builder.startTable(20); }
+  public static void startSxbSessionMarketProjectionResultV1(FlatBufferBuilder builder) { builder.startTable(26); }
   public static void addSchemaVersion(FlatBufferBuilder builder, long schemaVersion) { builder.addInt(0, (int) schemaVersion, (int) 0L); }
   public static void addStatus(FlatBufferBuilder builder, int statusOffset) { builder.addOffset(1, statusOffset, 0); }
   public static void addDiagnosticCode(FlatBufferBuilder builder, int diagnosticCodeOffset) { builder.addOffset(2, diagnosticCodeOffset, 0); }
@@ -202,6 +226,12 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
   public static void addMarketReturns(FlatBufferBuilder builder, int marketReturnsOffset) { builder.addOffset(19, marketReturnsOffset, 0); }
   public static int createMarketReturnsVector(FlatBufferBuilder builder, int[] data) { builder.startVector(4, data.length, 4); for (int i = data.length - 1; i >= 0; i--) builder.addOffset(data[i]); return builder.endVector(); }
   public static void startMarketReturnsVector(FlatBufferBuilder builder, int numElems) { builder.startVector(4, numElems, 4); }
+  public static void addMarketBreadth(FlatBufferBuilder builder, int marketBreadthOffset) { builder.addOffset(20, marketBreadthOffset, 0); }
+  public static void addScreenerBreadth(FlatBufferBuilder builder, int screenerBreadthOffset) { builder.addOffset(21, screenerBreadthOffset, 0); }
+  public static void addHasBestPeriodPerformer(FlatBufferBuilder builder, boolean hasBestPeriodPerformer) { builder.addBoolean(22, hasBestPeriodPerformer, false); }
+  public static void addBestPeriodInstrumentId(FlatBufferBuilder builder, int bestPeriodInstrumentIdOffset) { builder.addOffset(23, bestPeriodInstrumentIdOffset, 0); }
+  public static void addHasWorstPeriodPerformer(FlatBufferBuilder builder, boolean hasWorstPeriodPerformer) { builder.addBoolean(24, hasWorstPeriodPerformer, false); }
+  public static void addWorstPeriodInstrumentId(FlatBufferBuilder builder, int worstPeriodInstrumentIdOffset) { builder.addOffset(25, worstPeriodInstrumentIdOffset, 0); }
   public static int endSxbSessionMarketProjectionResultV1(FlatBufferBuilder builder) {
     int o = builder.endTable();
     return o;
@@ -275,6 +305,18 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
     sxb.protocol.SxbSessionMarketMarketReturnViewV1T[] _oMarketReturns = new sxb.protocol.SxbSessionMarketMarketReturnViewV1T[marketReturnsLength()];
     for (int _j = 0; _j < marketReturnsLength(); ++_j) {_oMarketReturns[_j] = (marketReturns(_j) != null ? marketReturns(_j).unpack() : null);}
     _o.setMarketReturns(_oMarketReturns);
+    if (marketBreadth() != null) _o.setMarketBreadth(marketBreadth().unpack());
+    else _o.setMarketBreadth(null);
+    if (screenerBreadth() != null) _o.setScreenerBreadth(screenerBreadth().unpack());
+    else _o.setScreenerBreadth(null);
+    boolean _oHasBestPeriodPerformer = hasBestPeriodPerformer();
+    _o.setHasBestPeriodPerformer(_oHasBestPeriodPerformer);
+    String _oBestPeriodInstrumentId = bestPeriodInstrumentId();
+    _o.setBestPeriodInstrumentId(_oBestPeriodInstrumentId);
+    boolean _oHasWorstPeriodPerformer = hasWorstPeriodPerformer();
+    _o.setHasWorstPeriodPerformer(_oHasWorstPeriodPerformer);
+    String _oWorstPeriodInstrumentId = worstPeriodInstrumentId();
+    _o.setWorstPeriodInstrumentId(_oWorstPeriodInstrumentId);
   }
   public static int pack(FlatBufferBuilder builder, SxbSessionMarketProjectionResultV1T _o) {
     if (_o == null) return 0;
@@ -392,6 +434,10 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
       for (sxb.protocol.SxbSessionMarketMarketReturnViewV1T _e : _o.getMarketReturns()) { __marketReturns[_j_loop16] = sxb.protocol.SxbSessionMarketMarketReturnViewV1.pack(builder, _e); _j_loop16++;}
       _marketReturns = createMarketReturnsVector(builder, __marketReturns);
     }
+    int _marketBreadth = _o.getMarketBreadth() == null ? 0 : sxb.protocol.SxbSessionMarketBreadthViewV1.pack(builder, _o.getMarketBreadth());
+    int _screenerBreadth = _o.getScreenerBreadth() == null ? 0 : sxb.protocol.SxbSessionMarketBreadthViewV1.pack(builder, _o.getScreenerBreadth());
+    int _bestPeriodInstrumentId = _o.getBestPeriodInstrumentId() == null ? 0 : builder.createString(_o.getBestPeriodInstrumentId());
+    int _worstPeriodInstrumentId = _o.getWorstPeriodInstrumentId() == null ? 0 : builder.createString(_o.getWorstPeriodInstrumentId());
     return createSxbSessionMarketProjectionResultV1(
       builder,
       _o.getSchemaVersion(),
@@ -413,6 +459,12 @@ public final class SxbSessionMarketProjectionResultV1 extends com.google.flatbuf
       _screenerRows,
       _sectorAggregates,
       _sectorBreadthRows,
-      _marketReturns);
+      _marketReturns,
+      _marketBreadth,
+      _screenerBreadth,
+      _o.getHasBestPeriodPerformer(),
+      _bestPeriodInstrumentId,
+      _o.getHasWorstPeriodPerformer(),
+      _worstPeriodInstrumentId);
   }
 }

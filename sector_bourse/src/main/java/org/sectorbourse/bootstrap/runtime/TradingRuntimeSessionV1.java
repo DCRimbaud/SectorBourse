@@ -159,6 +159,17 @@ public interface TradingRuntimeSessionV1
     return Optional.empty();
   }
 
+  /**
+   * 批量投影工作台账户与订单上下文。
+   *
+   * <p>实现必须在同一 handle 栅栏内计算净资产、冻结资金、风险 tone 与订单计数；默认空实现仅用于非 Rust 测试会话，调用方必须失败关闭。
+   */
+  default Optional<SessionWorkstationContextV1> projectSessionWorkstationContext(
+      CommittedSnapshotV1 snapshot) {
+    Objects.requireNonNull(snapshot, "snapshot");
+    return Optional.empty();
+  }
+
   /** 返回会话是否已关闭。 */
   boolean isClosed();
 
@@ -220,6 +231,36 @@ public interface TradingRuntimeSessionV1
     public List<MarketReturnViewV1> marketReturns = Collections.emptyList();
     public Map<String, MarketReturnViewV1> marketReturnsById = Collections.emptyMap();
     public Map<String, ScreenerRowV1> screenerRowsById = Collections.emptyMap();
+    public MarketBreadthViewV1 marketBreadth = new MarketBreadthViewV1();
+    public MarketBreadthViewV1 screenerBreadth = new MarketBreadthViewV1();
+    public boolean hasBestPeriodPerformer;
+    public String bestPeriodInstrumentId = "";
+    public boolean hasWorstPeriodPerformer;
+    public String worstPeriodInstrumentId = "";
+  }
+
+  /** 市场广度统计；全部计数由 Rust 在已筛选集合上计算。 */
+  final class MarketBreadthViewV1 {
+    public int advancing;
+    public int declining;
+    public int unchanged;
+    public int pending;
+    public int failed;
+  }
+
+  /** ABI149 一次返回的账户与订单工作台上下文。 */
+  final class SessionWorkstationContextV1 {
+    public boolean hasNetAssets;
+    public long netAssetsMinorUnits;
+    public boolean hasFrozenMinorUnits;
+    public long frozenMinorUnits;
+    public String riskTone = "";
+    public int completedOrderCount;
+    public int cancelledOrderCount;
+    public int expiredOrderCount;
+    public int rejectedOrderCount;
+    public int activeBuyOrderCount;
+    public int activeSellOrderCount;
   }
 
   /** 单个市场的周期与当日收益、语义色及市值投影。 */
