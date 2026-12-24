@@ -32,11 +32,8 @@ import org.sectorbourse.adapters.starsector.settings.CompanyCatalogSettings;
 import org.sectorbourse.adapters.starsector.wallet.StarsectorWalletCreditLimitSettings;
 import org.sectorbourse.contracts.company.CompanyCatalogV1;
 import org.sectorbourse.contracts.equity.EconomyCompanyProjectionPolicyV1;
-import org.sectorbourse.contracts.execution.fill.FillImpactTransitionPolicyV1;
 import org.sectorbourse.contracts.market.InstrumentSpec;
 import org.sectorbourse.contracts.market.Price;
-import org.sectorbourse.contracts.market.RateBps;
-import org.sectorbourse.contracts.market.RatePpm;
 import org.sectorbourse.contracts.order.OrderCapacityPolicyV1;
 import org.sectorbourse.contracts.order.OrderReservationPolicyV1;
 import org.sectorbourse.contracts.persistence.GenerationId;
@@ -190,7 +187,7 @@ public final class StarsectorFreshSessionBootstrap {
     request.setMaxActiveOrders(orderCapacityPolicy.maximumActiveOrdersPerAccount());
     request.setPrimaryInstrumentId(primaryInstrumentId);
     request.setReservationPolicy(encodeReservationPolicy(reservationPolicy()));
-    request.setImpactPolicy(encodeImpactPolicy(impactPolicy()));
+    request.setImpactPolicy(encodeImpactPolicy());
     request.setMarketConfiguration(encodeMarketConfiguration(marketConfiguration));
     request.setMarkets(encodeMarkets(bootstrapMarkets));
     request.setFirstDayObservation(
@@ -251,15 +248,14 @@ public final class StarsectorFreshSessionBootstrap {
     return result;
   }
 
-  private static SxbHostRuntimeBootstrapImpactPolicyDtoV1T encodeImpactPolicy(
-      FillImpactTransitionPolicyV1 policy) {
+  private static SxbHostRuntimeBootstrapImpactPolicyDtoV1T encodeImpactPolicy() {
     SxbHostRuntimeBootstrapImpactPolicyDtoV1T result =
         new SxbHostRuntimeBootstrapImpactPolicyDtoV1T();
-    result.setPressureRetentionPpm(policy.pressureRetentionPpm().ppm());
-    result.setPressurePerTurnoverBps(policy.pressurePerTurnoverBps().minorUnits());
-    result.setPlayerPressureCapBps(policy.playerPressureCapBps().minorUnits());
-    result.setRegimePressureTargetBps(policy.regimePressureTargetBps().minorUnits());
-    result.setMathAlgorithmVersion(policy.mathAlgorithmVersion());
+    result.setPressureRetentionPpm(1_000_000L);
+    result.setPressurePerTurnoverBps(8_000_000L);
+    result.setPlayerPressureCapBps(8_000_000L);
+    result.setRegimePressureTargetBps(0L);
+    result.setMathAlgorithmVersion("market-math-liquidity-v2");
     return result;
   }
 
@@ -361,15 +357,6 @@ public final class StarsectorFreshSessionBootstrap {
             + valuationPolicy.getPolicyHash()
             + " fallbackPriceRaw="
             + fallbackPrice.raw());
-  }
-
-  private static FillImpactTransitionPolicyV1 impactPolicy() {
-    return FillImpactTransitionPolicyV1.create(
-        RatePpm.ofUnitInterval(1_000_000L),
-        RateBps.ofBps(800L),
-        RateBps.ofBps(800L),
-        RateBps.ofBps(0L),
-        FillImpactTransitionPolicyV1.LIQUIDITY_MATH_VERSION);
   }
 
   private static OrderReservationPolicyV1 reservationPolicy() {
